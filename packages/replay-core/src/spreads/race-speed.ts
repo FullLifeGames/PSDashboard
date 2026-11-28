@@ -11,9 +11,9 @@ const memo = new Map<string, number>();
 
 const hasScarf = (dex: RulesDex): boolean => dex.items.get('choicescarf').exists && dex.items.get('choicescarf').gen <= dex.gen;
 
-function holderOf(dex: RulesDex, item: string): Pokemon {
+function holderOf(dex: RulesDex, item: string, ability = dex.gen >= 3 ? 'Own Tempo' : ''): Pokemon {
   const team = (held: string): PokemonSet[] => [{
-    name: 'Smeargle', species: 'Smeargle', item: held, ability: dex.gen >= 3 ? 'Own Tempo' : '', moves: ['Splash'], nature: 'Hardy', gender: '',
+    name: 'Smeargle', species: 'Smeargle', item: held, ability, moves: ['Splash'], nature: 'Hardy', gender: '',
     evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, level: 100,
   }];
   const battle = twinBattle(`gen${dex.gen}${dex.currentMod === CHAMPIONS_MOD ? 'champions' : ''}customgame`, { p1: { name: 'A', team: team(item) }, p2: { name: 'B', team: team('') } });
@@ -48,7 +48,8 @@ function effectHolder(dex: RulesDex, scarf: boolean, effects: RaceSpeedEffects):
   const key = `${dex.currentMod}:${scarf}:${JSON.stringify(effects)}`;
   let holder = effectHolders.get(key);
   if (!holder) {
-    holder = holderOf(dex, scarf && hasScarf(dex) ? 'Choice Scarf' : '');
+    holder = holderOf(dex, scarf && hasScarf(dex) ? 'Choice Scarf' : '', effects.ability && dex.abilities.get(effects.ability).name);
+    if (effects.status) holder.setStatus(effects.status);
     if (effects.stage) holder.boosts.spe = effects.stage;
     for (const id of effects.sideConditions ?? []) holder.side.addSideCondition(id, holder);
     if (effects.volatile) {

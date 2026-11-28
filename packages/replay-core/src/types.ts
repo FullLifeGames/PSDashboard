@@ -188,6 +188,8 @@ export interface RaceSpeedEffects {
   stage?: number;
   volatile?: string;
   sideConditions?: string[];
+  ability?: string;
+  status?: string;
 }
 
 /** A same-turn move order the log PROVED (`first` before `second` at equal priority): a hard speed constraint. */

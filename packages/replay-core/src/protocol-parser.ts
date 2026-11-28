@@ -29,7 +29,7 @@ function dispatch(state: ParserState, line: string) {
     handleResisted(state, line);
   } else if (line.startsWith('|-crit|')) {
     handleCrit(state, line);
-  } else if (/^\|-(?:start\|[^|]*\|(?:protosynthesis|quarkdrive)|(?:end)?ability\|)/.test(line)) {
+  } else if (/^\|-(?:start\|[^|]*\|(?:protosynthesis|quarkdrive|ability: Slow Start)|end\|[^|]*\|Slow Start|(?:end)?ability\|)/.test(line)) {
     noteAbilityState(state, line);
   } else if (/^\|-(?:activate|enditem|item)\|/.test(line)) {
     noteActivation(state, line);

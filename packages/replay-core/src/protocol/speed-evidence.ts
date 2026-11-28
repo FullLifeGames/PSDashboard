@@ -1,6 +1,6 @@
 import type { Generation } from '@pkmn/data';
 import { speedContaminatedAt, type ClientIdent, type ParserState, type PendingMove } from './parser-state.ts';
-import { raceEffects } from './speed-effects.ts';
+import { QUICK_FEET, raceEffects } from './speed-effects.ts';
 import type { SpeedOrderObservation } from '../types.ts';
 import { toId } from '../ids.ts';
 
@@ -266,7 +266,6 @@ function atFullHp(state: ParserState, ident: string): boolean {
   return !!mon && mon.hp === mon.maxhp;
 }
 
-// Prankster, Gale Wings, Triage and Grassy Glide give the move a bracket above Speed.
 function conditionalPriority(state: ParserState, ident: string, moveId: string): boolean {
   const move = state.battle.gens.get(state.genNum).moves.get(moveId);
   if (!move) return false;
@@ -276,7 +275,11 @@ function conditionalPriority(state: ParserState, ident: string, moveId: string):
   return moveId === 'grassyglide' && state.battle.field.terrain === 'Grassy';
 }
 
-// Weather and terrain speed abilities, and Unburden after a lost item, double the mover's Speed.
+function unrevealedQuickFeetUnderStatus(state: ParserState, ident: string): boolean {
+  const mon = state.battle.getPokemon(ident as ClientIdent);
+  return !!mon && !mon.ability && !!(mon.status || state.turnStart.get(mon)?.statused) && mayHaveAbility(state, ident, QUICK_FEET);
+}
+
 function fieldSpeed(state: ParserState, ident: string): boolean {
   const { weather, terrain } = state.battle.field;
   for (const [ability, pattern] of Object.entries(WEATHER_ABILITY)) {
@@ -284,6 +287,7 @@ function fieldSpeed(state: ParserState, ident: string): boolean {
   }
   if (terrain === 'Electric' && mayHaveAbility(state, ident, 'surgesurfer')) return true;
   const mon = state.battle.getPokemon(ident as ClientIdent);
+  if (unrevealedQuickFeetUnderStatus(state, ident)) return true;
   return !!mon && !mon.item && !!mon.lastItem && mayHaveAbility(state, ident, 'unburden');
 }
 

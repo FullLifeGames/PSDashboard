@@ -3,7 +3,7 @@ import type { GenerationNum } from '@pkmn/data';
 import { generationsFor } from '../format-generations.ts';
 import { toId } from '../ids.ts';
 import type { ItemReading } from './item-reading.ts';
-import { raceEffects, type SpeedPoint } from './speed-effects.ts';
+import { quickFeetHolds, raceEffects, type SpeedPoint } from './speed-effects.ts';
 import type { DamageObservation, HiddenPowerEvidence, PokemonSnapshot, SpeedOrderObservation, TurnSnapshot } from '../types.ts';
 
 export type ClientIdent = Parameters<Battle['getPokemon']>[0];
@@ -68,6 +68,7 @@ export interface ParserState {
   paradoxStages: Map<Pokemon, Record<string, number>>;
   /** Whose ability a `|-endability|` line took away (Gastro Acid): the client keeps no trace of it. */
   abilityEnded: Set<Pokemon>;
+  slowStartCounting: Set<Pokemon>;
   lastMove: PendingMove | null;
   capturedInitial: boolean;
 }
@@ -93,6 +94,7 @@ export function createParserState(format = ''): ParserState {
     scarfChanges: new Map<string, ScarfChange[]>(),
     paradoxStages: new Map<Pokemon, Record<string, number>>(),
     abilityEnded: new Set<Pokemon>(),
+    slowStartCounting: new Set<Pokemon>(),
     lastMove: null,
     capturedInitial: false,
   };
@@ -141,7 +143,7 @@ export function speedContaminatedAt(state: ParserState, ident: string, role: 'fi
   if ((battle.field.pseudoWeather as Record<string, unknown>)['trickroom']) return true;
   if (state.switchedThisTurn.has(ident)) return true;
   if (role === 'first') return state.genNum === 1 && (mon.boosts.spe ?? 0) > 0;
-  return mon.status === 'par' || (mon.boosts.spe ?? 0) < 0;
+  return (mon.status === 'par' && !quickFeetHolds(state, mon)) || (mon.boosts.spe ?? 0) < 0;
 }
 
 /** Every opposite-side pair of the turn's movers in action order is a race the earlier won (doubles: four movers). */

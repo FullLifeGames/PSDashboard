@@ -9,7 +9,14 @@ import type { ParserState } from './parser-state.ts';
 export interface SpeedSeen {
   effects: RaceSpeedEffects;
   lowered: boolean;
+  statused: boolean;
 }
+
+// eslint-disable-next-line names/no-new-dex-name -- reviewed: the two abilities whose handler reads state the log shows (speed-effects-sweep.spec.ts)
+export const QUICK_FEET = 'quickfeet'; const SLOW_START = 'slowstart';
+
+/** Quick Feet is shown and not held down: a status raises Speed, and paralysis halves nothing. */
+export const quickFeetHolds = (state: ParserState, mon: Pokemon): boolean => mon.ability === QUICK_FEET && !abilitySuppressed(state, mon);
 
 /** The Speed state of every active Pokémon at one point of a turn. */
 export type SpeedPoint = Map<Pokemon, SpeedSeen>;
@@ -27,15 +34,21 @@ function effectsOf(state: ParserState, mon: Pokemon): RaceSpeedEffects {
   const dex = rulesDex(state.genNum);
   const sideConditions = Object.keys(mon.side.sideConditions).filter(id => typeof (dex.conditions.get(id) as { onModifySpe?: unknown }).onModifySpe === 'function').sort();
   if (sideConditions.length > 0) effects.sideConditions = sideConditions;
+  if (!abilitySuppressed(state, mon) && state.slowStartCounting.has(mon)) effects.ability = SLOW_START;
+  else if (mon.status && quickFeetHolds(state, mon)) Object.assign(effects, { ability: QUICK_FEET, status: mon.status });
   return effects;
 }
 
 /** The Speed state of every active Pokémon now; a read, the client stays as it is. */
 export function speedPointOf(state: ParserState): SpeedPoint {
-  return new Map(state.battle.getAllActive().map(mon => [mon, {
-    effects: effectsOf(state, mon),
-    lowered: mon.status === 'par' || (mon.boosts.spe ?? 0) < 0,
-  }]));
+  return new Map(state.battle.getAllActive().map(mon => {
+    const effects = effectsOf(state, mon);
+    return [mon, {
+      effects,
+      lowered: (mon.status === 'par' && !quickFeetHolds(state, mon)) || (mon.boosts.spe ?? 0) < 0,
+      statused: !!mon.status,
+    }];
+  }));
 }
 
 const sameEffects = (a: RaceSpeedEffects, b: RaceSpeedEffects) => JSON.stringify(a) === JSON.stringify(b);

@@ -163,7 +163,6 @@ function formeStat(ctx: SolveContext, side: Side, species: string, entry: Option
   return stat;
 }
 
-// A later tier may add a Scarf decision, so the readings take the decisions of the moment.
 function readings(ctx: SolveContext, order: ReadOrder): [Reading, Reading] {
   const reading = (mover: RaceSide): Reading => {
     const scarf = racedWithScarf(ctx, mover);

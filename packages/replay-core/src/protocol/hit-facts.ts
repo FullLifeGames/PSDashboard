@@ -20,18 +20,32 @@ export function noteAbilityEnd(state: ParserState, line: string) {
   if (mon) state.abilityEnded.add(mon);
 }
 
+const SLOW_START_LINE = /^\|-(?:start\|[^|]*\|ability: |end\|[^|]*\|)Slow Start/;
+
+// The client keeps the Slow Start volatile past its end line, so the parser counts the ability itself.
+function noteSlowStart(state: ParserState, line: string) {
+  const mon = state.battle.getPokemon((line.split('|')[2] ?? '') as ClientIdent);
+  if (!mon) return;
+  if (line.startsWith('|-start|')) state.slowStartCounting.add(mon);
+  else state.slowStartCounting.delete(mon);
+}
+
 export function noteAbilityState(state: ParserState, line: string) {
   if (line.startsWith('|-endability|')) noteAbilityEnd(state, line);
   else if (line.startsWith('|-ability|')) noteSurvivalMarker(state, line);
+  else if (SLOW_START_LINE.test(line)) noteSlowStart(state, line);
   else noteParadoxStart(state, line);
 }
 
-/** A switch or drag gives the leaving Pokémon its ability back; call before the client applies the line. */
+/** A switch or drag ends the leaving Pokémon's Gastro Acid and Slow Start count; call before the client applies it. */
 export function forgetAbilityEnd(state: ParserState, line: string) {
   const ident = line.split('|')[2] ?? '';
   const side = ident.startsWith('p1') ? state.battle.p1 : state.battle.p2;
   const leaving = side.active[ident.charCodeAt(2) - 'a'.charCodeAt(0)];
-  if (leaving) state.abilityEnded.delete(leaving);
+  if (leaving) {
+    state.abilityEnded.delete(leaving);
+    state.slowStartCounting.delete(leaving);
+  }
 }
 
 /** Whether Gastro Acid or an active Neutralizing Gas (the client's `ngasActive`) takes the mover's ability. */
