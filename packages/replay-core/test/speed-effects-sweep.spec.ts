@@ -88,7 +88,8 @@ describe('the order handlers outside onModifySpe and where they are read', () =>
 interface Factor {
   title: string;
   effects: RaceSpeedEffects;
-  applies: (dex: RulesDex) => boolean;
+  handlers: string[];
+  applies: (dex: RulesDex, view: SimView) => boolean;
   setup: (view: SimView, scarf: boolean) => Battle;
 }
 
@@ -106,9 +107,14 @@ const PARADOX = [
   { volatile: 'quarkdrive', species: 'Iron Bundle', ability: 'Quark Drive', setter: 'electricterrain' },
 ];
 
+const QUICK_FEET = [
+  { title: 'paralysis', status: 'par', move: 'thunderwave' },
+  { title: 'sleep', status: 'slp', move: 'spore' },
+];
+
 const FACTORS: Factor[] = [
   {
-    title: 'a Speed stage', effects: { stage: 2 }, applies: dex => dex.gen >= 2,
+    title: 'a Speed stage', effects: { stage: 2 }, handlers: [], applies: dex => dex.gen >= 2,
     setup: (view, scarf) => {
       const battle = battleIn(view, team(view, ['Smeargle', ['agility', 'splash'], { item: scarf ? 'Choice Scarf' : '' }]), team(view, ['Smeargle', ['splash']]));
       play(battle, view, 'move agility');
@@ -116,7 +122,7 @@ const FACTORS: Factor[] = [
     },
   },
   {
-    title: 'Tailwind', effects: { sideConditions: ['tailwind'] }, applies: dex => dex.moves.get('tailwind').gen <= dex.gen && dex.moves.get('tailwind').exists,
+    title: 'Tailwind', effects: { sideConditions: ['tailwind'] }, handlers: ['tailwind'], applies: dex => dex.moves.get('tailwind').gen <= dex.gen && dex.moves.get('tailwind').exists,
     setup: (view, scarf) => {
       const battle = battleIn(view, team(view, ['Smeargle', ['tailwind', 'splash'], { item: scarf ? 'Choice Scarf' : '' }]), team(view, ['Smeargle', ['splash']]));
       play(battle, view, 'move tailwind');
@@ -126,6 +132,7 @@ const FACTORS: Factor[] = [
   ...PARADOX.map(paradox => ({
     title: `${paradox.species} under ${paradox.ability} Speed`,
     effects: { volatile: paradox.volatile } as RaceSpeedEffects,
+    handlers: [paradox.volatile],
     applies: (dex: RulesDex) => dex.gen >= 9 && dex.abilities.get(paradox.ability).exists,
     setup: (view: SimView, scarf: boolean) => {
       const own = mon(paradox.species, ['splash'], {
@@ -137,6 +144,33 @@ const FACTORS: Factor[] = [
       return battle;
     },
   })),
+  ...QUICK_FEET.map(quick => ({
+    title: `Quick Feet under ${quick.title}`,
+    effects: { ability: 'quickfeet', status: quick.status } as RaceSpeedEffects,
+    handlers: ['quickfeet'],
+    applies: (dex: RulesDex) => dex.gen >= 4 && dex.abilities.get('Quick Feet').exists,
+    setup: (view: SimView, scarf: boolean) => {
+      const own = mon('Smeargle', ['splash'], { item: scarf ? 'Choice Scarf' : '', ability: 'Quick Feet' });
+      const battle = battleIn(view, [own, ...(view.doubles ? [mon('Blissey', ['splash'])] : [])], [mon('Smeargle', [quick.move, 'splash']), ...(view.doubles ? [mon('Smeargle', ['splash'])] : [])]);
+      play(battle, view, 'move splash', `move ${quick.move}${view.doubles ? ' 1' : ''}`);
+      return battle;
+    },
+  })),
+  {
+    title: 'Slow Start', effects: { ability: 'slowstart' }, handlers: ['slowstart'],
+    applies: dex => dex.gen >= 4 && dex.abilities.get('Slow Start').exists,
+    setup: (view, scarf) => battleIn(view, team(view, ['Regigigas', ['splash'], { item: scarf ? 'Choice Scarf' : '', ability: 'Slow Start' }]), team(view, ['Smeargle', ['splash']])),
+  },
+  {
+    title: 'the Grass Pledge swamp', effects: { sideConditions: ['grasspledge'] }, handlers: ['grasspledge'],
+    applies: (dex, view) => view.doubles && dex.gen >= 5 && dex.moves.get('grasspledge').exists,
+    setup: (view, scarf) => {
+      const battle = battleIn(view, [mon('Blissey', ['splash'], { item: scarf ? 'Choice Scarf' : '' }), mon('Blissey', ['splash'])],
+        [mon('Smeargle', ['waterpledge', 'splash']), mon('Smeargle', ['grasspledge', 'splash'])]);
+      battle.makeChoices('move splash, move splash', 'move waterpledge 1, move grasspledge 1');
+      return battle;
+    },
+  },
 ];
 
 const SPEEDS = [100, 257, 412];
@@ -145,7 +179,7 @@ describe.each(RULE_VIEWS.filter(view => view.dex.gen >= 2))('a race Speed with e
   const dex = asDex(view);
   for (const scarf of [false, true]) {
     if (scarf && !hasScarf(dex)) continue;
-    for (const factor of FACTORS.filter(entry => entry.applies(dex))) {
+    for (const factor of FACTORS.filter(entry => entry.applies(dex, view))) {
       test(`${factor.title}, Scarf ${scarf ? 'on' : 'off'}`, () => {
         const battle = factor.setup(view, scarf);
         const holder = leadOf(battle);
@@ -154,6 +188,8 @@ describe.each(RULE_VIEWS.filter(view => view.dex.gen >= 2))('a race Speed with e
           expect(holder.volatiles[factor.effects.volatile].bestStat).toBe('spe');
         }
         if (factor.effects.stage) expect(holder.boosts.spe).toBe(factor.effects.stage);
+        if (factor.effects.status) expect(holder.status).toBe(factor.effects.status);
+        for (const id of factor.effects.sideConditions ?? []) expect(holder.side.sideConditions[id], 'the side condition stands').toBeDefined();
         for (const speed of SPEEDS) {
           holder.storedStats.spe = speed;
           expect(raceSpeed(dex, speed, scarf, [factor.effects]), `Speed ${speed}`).toBe(holder.getActionSpeed());
@@ -161,6 +197,13 @@ describe.each(RULE_VIEWS.filter(view => view.dex.gen >= 2))('a race Speed with e
       });
     }
   }
+});
+
+describe('every factor class of the table has a twin row', () => {
+  test('the factors the twin plays are the factor classes, the Scarf item and the stage aside', () => {
+    const classes = Object.keys(CLASSES).filter(id => CLASSES[id].class === 'factor' && id !== 'choicescarf').sort();
+    expect([...new Set(FACTORS.flatMap(factor => factor.handlers))].sort()).toEqual(classes);
+  });
 });
 
 describe('raceSpeed reads a list of effects by its pick', () => {
@@ -375,5 +418,91 @@ describe('the parser records the Speed effects the winner stood under', () => {
     ], ['|move|p1a: Zap|Thunderbolt|p2a: Snor', '|-damage|p2a: Snor|50/100', '|move|p2a: Snor|Body Slam|p1a: Zap', '|-damage|p1a: Zap|60/100']));
     expect(gen(2).map(race => race.firstSpeed)).toEqual([[{ stage: 1 }]]);
     expect(gen(1)).toEqual([]);
+  });
+});
+
+describe('the parser reads Quick Feet, Slow Start and the Grass Pledge swamp', () => {
+  const SIDES: Record<Kind, { own: string[]; foe: string[] }> = {
+    singles: { own: ['|switch|p1a: Jol|Jolteon|100/100'], foe: ['|switch|p2a: King|Kingambit, M|100/100'] },
+    doubles: {
+      own: ['|switch|p1a: Jol|Jolteon|100/100', '|switch|p1b: Gar|Garchomp, M|100/100'],
+      foe: ['|switch|p2a: King|Kingambit, M|100/100', '|switch|p2b: Gho|Gholdengo|100/100'],
+    },
+  };
+  const tier = (kind: Kind, gen = 9) => (kind === 'singles' ? `[Gen ${gen}] OU` : `[Gen ${gen}] Doubles OU`);
+  const jolteonFirst = ['|move|p1a: Jol|Thunderbolt|p2a: King', '|-damage|p2a: King|50/100', '|move|p2a: King|Iron Head|p1a: Jol', '|-damage|p1a: Jol|60/100'];
+  const jolteonFell = ['|move|p2a: King|Iron Head|p1a: Jol', '|-damage|p1a: Jol|0 fnt', '|faint|p1a: Jol'];
+  const scene = (kind: Kind, setup: string[], turn: string[]) => racesOf(sceneLog(kind, tier(kind), 9, [...SIDES[kind].own, ...SIDES[kind].foe, ...setup], turn));
+  const jolteonWon = (extra: object = {}) => ({ firstSide: 'p1', firstSpecies: 'Jolteon', secondSide: 'p2', secondSpecies: 'Kingambit', turn: 1, ...extra });
+  const jolteonLost = (extra: object = {}) => ({ firstSide: 'p2', firstSpecies: 'Kingambit', secondSide: 'p1', secondSpecies: 'Jolteon', turn: 1, knockOut: true, ...extra });
+
+  test.each(KINDS)('a statused Jolteon that may have Quick Feet drops the race it won: %s', kind => {
+    expect(scene(kind, ['|-status|p1a: Jol|brn'], jolteonFirst)).toEqual([]);
+    expect(scene(kind, ['|-status|p1a: Jol|par'], jolteonFirst)).toEqual([]);
+  });
+
+  test.each(KINDS)('a Jolteon whose other ability is shown, or that bears no status, keeps the race it won: %s', kind => {
+    expect(scene(kind, ['|-status|p1a: Jol|brn', '|-ability|p1a: Jol|Volt Absorb'], jolteonFirst)).toEqual([jolteonWon()]);
+    expect(scene(kind, [], jolteonFirst)).toEqual([jolteonWon()]);
+  });
+
+  test.each(KINDS)('a first mover statused at the turn\'s start and cured before its action still drops the race: %s', kind => {
+    expect(scene(kind, ['|-status|p1a: Jol|brn'], ['|-curestatus|p1a: Jol|brn', ...jolteonFirst])).toEqual([]);
+  });
+
+  test.each(KINDS)('a statused loser that may have Quick Feet keeps the race it lost: %s', kind => {
+    expect(scene(kind, ['|-status|p1a: Jol|brn'], jolteonFell)).toEqual([jolteonLost()]);
+  });
+
+  test.each(KINDS)('a revealed Quick Feet under paralysis is one factor, on the winner and on the loser: %s', kind => {
+    const quick = ['|-status|p1a: Jol|par', '|-ability|p1a: Jol|Quick Feet'];
+    expect(scene(kind, quick, jolteonFirst)).toEqual([jolteonWon({ firstSpeed: [{ ability: 'quickfeet', status: 'par' }] })]);
+    expect(scene(kind, quick, jolteonFell)).toEqual([jolteonLost({ secondSpeed: [{ ability: 'quickfeet', status: 'par' }] })]);
+  });
+
+  test.each(KINDS)('a revealed Quick Feet without a status records nothing, and Neutralizing Gas leaves paralysis a lowerer: %s', kind => {
+    expect(scene(kind, ['|-ability|p1a: Jol|Quick Feet'], jolteonFirst)).toEqual([jolteonWon()]);
+    expect(scene(kind, ['|-status|p1a: Jol|par', '|-ability|p1a: Jol|Quick Feet', '|-ability|p2a: King|Neutralizing Gas'], jolteonFell)).toEqual([]);
+  });
+
+  const regigigas = (kind: Kind, gen: number, setup: string[], turn: string[]) => {
+    const own = gen === 4 ? 'Garchomp, M' : 'Zamazenta';
+    const lead = kind === 'singles'
+      ? [`|switch|p1a: Zam|${own}|100/100`, '|switch|p2a: Regi|Regigigas|100/100']
+      : [`|switch|p1a: Zam|${own}|100/100`, '|switch|p1b: Gar|Garchomp, M|100/100', '|switch|p2a: Regi|Regigigas|100/100', '|switch|p2b: Gho|Blissey, F|100/100'];
+    return racesOf(sceneLog(kind, tier(kind, gen), gen, [...lead, ...setup], turn));
+  };
+  const regiFell = ['|move|p1a: Zam|Close Combat|p2a: Regi', '|-damage|p2a: Regi|0 fnt', '|faint|p2a: Regi'];
+  const regiFirst = ['|move|p2a: Regi|Body Slam|p1a: Zam', '|-damage|p1a: Zam|50/100', '|move|p1a: Zam|Close Combat|p2a: Regi', '|-damage|p2a: Regi|60/100'];
+  const slowStart = '|-start|p2a: Regi|ability: Slow Start';
+
+  test.each([9, 4].flatMap(gen => KINDS.map(kind => [gen, kind] as const)))('Slow Start on the loser enters its race: Gen %i %s', (gen, kind) => {
+    const races = regigigas(kind, gen, [slowStart], regiFell);
+    expect(races).toHaveLength(1);
+    expect(races[0].secondSpeed).toEqual([{ ability: 'slowstart' }]);
+  });
+
+  test.each(KINDS)('Slow Start on the winner enters its race: %s', kind => {
+    const races = regigigas(kind, 9, [slowStart], regiFirst);
+    expect(races.map(race => [race.firstSpecies, race.firstSpeed])).toEqual([['Regigigas', [{ ability: 'slowstart' }]]]);
+  });
+
+  test.each(KINDS)('Slow Start enters no race once its end line stood, and again after the next start: %s', kind => {
+    expect(regigigas(kind, 9, [slowStart, '|-end|p2a: Regi|Slow Start'], regiFell)[0].secondSpeed).toBeUndefined();
+    expect(regigigas(kind, 9, [slowStart, '|-end|p2a: Regi|Slow Start|[silent]'], regiFell)[0].secondSpeed).toBeUndefined();
+    expect(regigigas(kind, 9, [slowStart, '|-end|p2a: Regi|Slow Start', slowStart], regiFell)[0].secondSpeed).toEqual([{ ability: 'slowstart' }]);
+  });
+
+  test.each(KINDS)('a Slow Start that Neutralizing Gas holds down enters no race: %s', kind => {
+    const gas = '|-ability|p1a: Zam|Neutralizing Gas';
+    expect(regigigas(kind, 9, [slowStart, gas], regiFell)[0].secondSpeed).toBeUndefined();
+  });
+
+  test.each([5, 9].map(gen => [gen] as const))('the Grass Pledge swamp on the loser\'s side enters its race, and on the winner\'s: Gen %i doubles', gen => {
+    const lead = ['|switch|p1a: Zam|Zamazenta|100/100', '|switch|p1b: Gar|Garchomp, M|100/100', '|switch|p2a: King|Kingambit, M|100/100', '|switch|p2b: Gho|Gholdengo|100/100'];
+    const swamp = (side: 'p1' | 'p2') => racesOf(sceneLog('doubles', tier('doubles', gen), gen, [...lead, `|-sidestart|${side}: ${side === 'p1' ? 'Alice' : 'Bob'}|Grass Pledge`],
+      ['|move|p1a: Zam|Close Combat|p2a: King', '|-damage|p2a: King|50/100', '|move|p2a: King|Iron Head|p1a: Zam', '|-damage|p1a: Zam|60/100']));
+    expect(swamp('p2')).toEqual([expect.objectContaining({ secondSpeed: [{ sideConditions: ['grasspledge'] }] })]);
+    expect(swamp('p1')).toEqual([expect.objectContaining({ firstSpeed: [{ sideConditions: ['grasspledge'] }] })]);
   });
 });
