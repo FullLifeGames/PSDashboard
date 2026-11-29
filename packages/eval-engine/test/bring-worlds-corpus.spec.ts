@@ -1,16 +1,17 @@
 import { describe, expect, test } from 'vitest';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  getBranchSimulatorFormat, getReplayBringCount, inferOpponentTeam, parseReplayLog, replayBringList, replayRules, speciesBaseId, type ReplayData,
+  getBranchSimulatorFormat, inferOpponentTeam, parseReplayLog, replayBringList, replayRules, speciesBaseId, type ReplayData,
 } from '@fulllifegames/replay-core';
 import type { PokemonSet } from '@pkmn/sim';
 import { BRING_WORLD_CAP, bringWorlds, type BringWorld } from '../src/branch/bring-worlds';
 import { serializePreviewPosition } from '../src/branch-engine';
 import { loadSimMods } from '../src/forward/sim-mods';
+import { bringLimitedGames, CORPUS_FULL, corpusSample } from '../../../test/regression/corpus-sample';
 
-const FIT = join(process.cwd(), '.fit-corpus');
-const HAVE_CORPUS = existsSync(FIT);
+// A plain run plays the sample of `corpus-sample.ts` and every game with over three worlds; `CORPUS_SWEEP=full` all.
+const HAVE_CORPUS = existsSync(join(process.cwd(), '.fit-corpus'));
 
 type Family = 'VGC SV' | 'Champions VGC bo1' | 'Champions VGC bo3' | 'BSS';
 const familyOf = (formatid: string): Family =>
@@ -43,32 +44,24 @@ function worldProblems(id: string, source: ReplayData, count: number, world: Bri
   return problems;
 }
 
-function* bringLimitedGames(): Generator<{ id: string; source: ReplayData; count: number }> {
-  for (const name of readdirSync(FIT)) {
-    if (!/(vgc|battlestadium).*\.json$/.test(name) || name.startsWith('samples-cache')) continue;
-    const json = JSON.parse(readFileSync(join(FIT, name), 'utf8')) as ReplayData;
-    if (typeof json?.log !== 'string') continue;
-    const id = String(json.id ?? name.replace(/\.json$/, ''));
-    const source = { ...json, id, formatid: json.formatid ?? id.replace(/-\d.*$/, '') };
-    const count = getReplayBringCount(source);
-    if (count !== null) yield { id, source, count };
-  }
-}
-
 describe.skipIf(!HAVE_CORPUS)('the worlds of the corpus', () => {
   test('every world of every bring-limited game names preview bodies, holds the count on both sides and trims both teams to it', async () => {
     await loadSimMods('gen9championsvgc2026regmbbo3');
     const counts: Record<string, Counts> = {};
     const wrong: string[] = [];
+    const sampled = corpusSample();
     for (const { id, source, count } of bringLimitedGames()) {
+      const inSample = sampled(source.log);
+      const list = replayBringList(source, parseReplayLog(source.log));
+      const capped = !!list && bringWorlds(list, 1000)!.length > BRING_WORLD_CAP;
+      if (!inSample && !capped) continue;
       const family = (counts[familyOf(source.formatid)] ??= { games: 0, pinned: 0, short: 0, worlds: 0, capped: 0 });
       family.games++;
-      const list = replayBringList(source, parseReplayLog(source.log));
       const worlds = bringWorlds(list, BRING_WORLD_CAP);
       if (!list || !worlds) { wrong.push(`${id}: no list`); continue; }
       if (list.p1.open > 0 || list.p2.open > 0) family.short++; else family.pinned++;
       family.worlds += worlds.length;
-      if (bringWorlds(list, 1000)!.length > BRING_WORLD_CAP) family.capped++;
+      if (capped) family.capped++;
       const total = worlds.reduce((sum, world) => sum + world.weight, 0);
       if (Math.abs(total - 1) > 1e-9) wrong.push(`${id}: weights sum to ${total}`);
       const teams = { p1: blankTeam(source, 'p1'), p2: blankTeam(source, 'p2') };
@@ -76,10 +69,10 @@ describe.skipIf(!HAVE_CORPUS)('the worlds of the corpus', () => {
     }
     const all = Object.values(counts);
     expect(all.length).toBeGreaterThanOrEqual(3);
-    // 550 short games once a body that entered and fainted within one turn counts as fielded.
-    expect(all.reduce((sum, family) => sum + family.short, 0)).toBeGreaterThan(500);
-    // 80 games hold more than three worlds.
-    expect(all.reduce((sum, family) => sum + family.capped, 0)).toBeGreaterThan(50);
+    // 550 short games (161 in the sample) once a body that entered and fainted within one turn counts as fielded.
+    expect(all.reduce((sum, family) => sum + family.short, 0)).toBeGreaterThan(CORPUS_FULL ? 500 : 128);
+    // 80 games hold more than three worlds, all of them in the sample.
+    expect(all.reduce((sum, family) => sum + family.capped, 0)).toBeGreaterThan(CORPUS_FULL ? 50 : 64);
     expect(wrong, JSON.stringify(counts)).toEqual([]);
   }, 600_000);
 });

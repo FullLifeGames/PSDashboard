@@ -1,32 +1,38 @@
 import { describe, expect, test } from 'vitest';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  broughtSpeciesFor, getBranchSimulatorFormat, getReplayBringCount, inferOpponentTeam, parseReplayLog, replayBringOnly, replayRules,
-  speciesBaseId, type ReplayData,
+  broughtSpeciesFor, getBranchSimulatorFormat, inferOpponentTeam, parseReplayLog, replayBringOnly, replayRules, speciesBaseId,
 } from '@fulllifegames/replay-core';
 import { loadSimMods, serializePreviewPosition } from '@fulllifegames/eval-engine';
+import { bringLimitedGames, CORPUS_FULL, corpusSample } from './corpus-sample';
 
-// Skipped without `.fit-corpus`.
+// Skipped without `.fit-corpus`; a plain run plays the sample of `corpus-sample.ts`, `CORPUS_SWEEP=full` all.
 // A Ditto that copied a foe stands in the snapshot as the foe's species: the list must not name the copy.
-const FIT = join(process.cwd(), '.fit-corpus');
-const HAVE_CORPUS = existsSync(FIT);
+const HAVE_CORPUS = existsSync(join(process.cwd(), '.fit-corpus'));
 
-interface Game { id: string; source: ReplayData; count: number }
+const sampledGames = () => {
+  const keep = corpusSample();
+  return [...bringLimitedGames()].filter(game => keep(game.source.log));
+};
+// Sample floors: 80 % of the 549 sampled games (460 pin); the whole corpus holds 4,033 (3,483 pin).
+const MIN_GAMES = CORPUS_FULL ? 3000 : 439;
+const MIN_PINNED = CORPUS_FULL ? 3000 : 368;
 
-function bringLimitedGames(): Game[] {
-  const games: Game[] = [];
-  for (const name of readdirSync(FIT)) {
-    if (!/(vgc|battlestadium).*\.json$/.test(name) || name.startsWith('samples-cache')) continue;
-    const json = JSON.parse(readFileSync(join(FIT, name), 'utf8')) as ReplayData;
-    if (typeof json?.log !== 'string') continue;
-    const id = String(json.id ?? name.replace(/\.json$/, ''));
-    const source = { ...json, id, formatid: json.formatid ?? id.replace(/-\d.*$/, '') };
-    const count = getReplayBringCount(source);
-    if (count !== null) games.push({ id, source, count });
-  }
-  return games;
-}
+describe('the corpus sample', () => {
+  const log = (transform: boolean) => `|gen|9\n${transform ? '|-transform|p1a: Ditto|p2a: Dragonite\n' : ''}|turn|1`;
+  const played = (full: boolean, logs: boolean[]) => {
+    const keep = corpusSample(full);
+    return logs.flatMap((transform, index) => keep(log(transform)) ? [index] : []);
+  };
+  test('a plain run keeps every game with Transform and every 8th of the others, counted without the Transform games', () => {
+    const logs = Array.from({ length: 20 }, (_, index) => index === 3 || index === 9);
+    expect(played(false, logs)).toEqual([0, 3, 9, 10, 18]);
+  });
+  test('CORPUS_SWEEP=full keeps every game', () => {
+    expect(played(true, [false, false, true, false])).toEqual([0, 1, 2, 3]);
+  });
+});
 
 const SIDES = ['p1', 'p2'] as const;
 const previewOf = (log: string, side: string) => [...log.matchAll(new RegExp(`^\\|poke\\|${side}\\|([^|,]+)`, 'gm'))].map(match => match[1]);
@@ -34,8 +40,8 @@ const previewOf = (log: string, side: string) => [...log.matchAll(new RegExp(`^\
 describe.skipIf(!HAVE_CORPUS)('the bring lists of the corpus', () => {
   test('no list holds a base species outside its side\'s preview', async () => {
     await loadSimMods('gen9championsvgc2026regmbbo3');
-    const games = bringLimitedGames();
-    expect(games.length).toBeGreaterThan(3000);
+    const games = sampledGames();
+    expect(games.length).toBeGreaterThan(MIN_GAMES);
     const strangers: string[] = [];
     for (const { id, source } of games) {
       const rules = replayRules(source);
@@ -50,7 +56,7 @@ describe.skipIf(!HAVE_CORPUS)('the bring lists of the corpus', () => {
 
   test('every game that pins trims both sides to the bring count', async () => {
     await loadSimMods('gen9championsvgc2026regmbbo3');
-    const games = bringLimitedGames();
+    const games = sampledGames();
     let pinned = 0;
     const wrong: string[] = [];
     for (const { id, source, count } of games) {
@@ -70,8 +76,7 @@ describe.skipIf(!HAVE_CORPUS)('the bring lists of the corpus', () => {
         if (side.pokemon.length !== count) wrong.push(`p${index + 1} of ${id}: ${side.pokemon.length} of ${count} (team of ${(index === 0 ? p1Team : p2Team).length})`);
       });
     }
-    // 3,190 of the corpus' 4,033 bring-limited games pin.
-    expect(pinned).toBeGreaterThan(3000);
+    expect(pinned).toBeGreaterThan(MIN_PINNED);
     expect(wrong).toEqual([]);
   }, 1_200_000);
 });
