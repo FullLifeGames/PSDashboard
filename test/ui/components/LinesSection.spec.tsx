@@ -2,8 +2,8 @@ import { describe, expect, test, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { winPctText, type EvalLine, type EvalResult } from '@fulllifegames/eval-engine';
-import { LinesSection } from '../../../src/components/eval/LinesSection';
-import type { LinesHost } from '../../../src/lib/line-view';
+import { LineRows, LinesSection } from '../../../src/components/eval/LinesSection';
+import { lineBlocks, type LinesHost } from '../../../src/lib/line-view';
 import { EvalTurnAnalysis } from '../../../src/components/EvalTurnAnalysis';
 import { evalResult, rankedChoice } from '../fixtures/eval-result';
 import { turnAnalysis } from '../fixtures/analysis';
@@ -16,11 +16,10 @@ describe('LinesSection', () => {
   test('singles: a block per line with its head, its end value, its play button and one row per step', () => {
     render(<LinesSection turn={20} result={withLines([bothRolesLine, singlesLine, playedLine])} playerNames={SINGLES_NAMES} doubles={false} host={host()} />);
     expect(screen.queryByText('Lines')).toBeNull();
-    expect(screen.getByText('Tzon · played the engine\'s move: Draining Kiss')).toBeInTheDocument();
-    expect(screen.getByText('Pepitopalotin · engine: Hydro Pump')).toBeInTheDocument();
-    expect(screen.getByText('Pepitopalotin · played: Hyper Voice')).toBeInTheDocument();
+    expect([...document.querySelectorAll('.ps-eval-line-group')].map(group => group.textContent)).toEqual(['Tzon', 'Pepitopalotin']);
+    expect([...document.querySelectorAll('.ps-eval-line-head .role')].map(role => role.textContent)).toEqual(["played · engine's move", 'engine line', 'played line']);
     expect(screen.getAllByRole('button', { name: '▶ Play' })).toHaveLength(3);
-    expect(screen.getAllByText(/^ends at \d+% for /)).toHaveLength(3);
+    expect(screen.getAllByText(/^line ends \d+%$/)).toHaveLength(3);
     const turns = screen.getAllByText(/^T2\d$/).map(node => node.textContent);
     expect(turns).toEqual(['T20', 'T20', 'T21', 'T22', 'T20']);
     expect(screen.getByText('Hydro Pump: hits (80%)')).toBeInTheDocument();
@@ -65,15 +64,17 @@ describe('LinesSection', () => {
     expect(row.querySelector('.ps-eval-line-part')).toBeNull();
   });
 
-  test('a line that leaves a draw to the seed carries the note', () => {
-    render(<LinesSection turn={20} result={withLines([{ ...singlesLine, unforced: ['unnamed draw'] }])} playerNames={SINGLES_NAMES} doubles={false} host={host()} />);
-    expect(screen.getByText(/The click cannot force sleep turns, random targets and similar draws/)).toBeInTheDocument();
+  test.each([['singles', singlesLine, SINGLES_NAMES, false], ['doubles', doublesLine, DOUBLES_NAMES, true]] as const)('%s: a line that leaves a draw to the seed gets a short row, with the sentence as its title', (_kind, line, names, doubles) => {
+    render(<LinesSection turn={20} result={withLines([{ ...line, unforced: ['unnamed draw'] }])} playerNames={names} doubles={doubles} host={host()} />);
+    const row = screen.getByText('seed decides: sleep turns, random targets and similar draws');
+    expect(row).toHaveAttribute('title', 'The click cannot force sleep turns, random targets and similar draws. The seed decides them.');
+    expect(row.closest('.ps-eval-line-turn')).toHaveClass('stop');
   });
 
   test('without a play handler the line shows and has no button', () => {
     render(<LinesSection turn={20} result={withLines([singlesLine])} playerNames={SINGLES_NAMES} doubles={false} host={{ rules: { gen: 9, mod: undefined } }} />);
     expect(screen.queryByRole('button', { name: '▶ Play' })).toBeNull();
-    expect(screen.getByText('Pepitopalotin · engine: Hydro Pump')).toBeInTheDocument();
+    expect(screen.getByText('engine line')).toBeInTheDocument();
   });
 
   test('a turn whose result holds no line says so, and an external engine says that it sends none', () => {
@@ -105,12 +106,12 @@ describe('LinesSection', () => {
     const stale: EvalLine = { ...singlesLine, label: 'Surf', choice: 'move 4' };
     const analysis = turnAnalysis(20, { p2: { ...turnAnalysis(20).p2, best: rankedChoice('move 1', 'Hydro Pump', 0.1) } });
     const { unmount } = render(<LinesSection turn={20} result={withLines([stale, playedLine])} playerNames={SINGLES_NAMES} doubles={false} host={host()} analysis={analysis} />);
-    expect(screen.queryByText(/engine: Surf/)).toBeNull();
-    expect(screen.getByText('Pepitopalotin · played: Hyper Voice')).toBeInTheDocument();
+    expect([...document.querySelectorAll('.ps-eval-line-head .role')].map(role => role.textContent)).toEqual(['played line']);
+    expect(screen.queryByText('Surf')).toBeNull();
     unmount();
     const pair = turnAnalysis(4, { p1: { ...turnAnalysis(4).p1, best: rankedChoice('move 1, move 2', doublesLine.label, 0.37) } });
     render(<LinesSection turn={4} result={withLines([doublesLine, { ...doublesLine, label: 'Other pair', for: ['engine'] }])} playerNames={DOUBLES_NAMES} doubles host={host()} analysis={pair} />);
-    expect(screen.getAllByText(/^pixelfrost · engine: /)).toHaveLength(1);
+    expect(screen.getAllByText('engine line')).toHaveLength(1);
     expect(screen.queryByText(/Other pair/)).toBeNull();
   });
 
@@ -139,10 +140,23 @@ describe('LinesSection', () => {
   });
 });
 
+describe('LineRows without the short marks', () => {
+  test.each([['singles', singlesLine, SINGLES_NAMES, false], ['doubles', doublesLine, DOUBLES_NAMES, true]] as const)('%s: the win-paths panels pass none and get no tag, stop row, seed row or brighter choice', (_kind, line, names, doubles) => {
+    const ranks = { p1: [] as string[], p2: [] as string[] };
+    const [block] = lineBlocks([{ ...line, awaits: 'p1', unforced: ['unnamed draw'] }], { turn: 4, playerNames: names, doubles, rules: { gen: 9, mod: undefined }, ranks });
+    const { container } = render(<LineRows block={block} />);
+    expect(container.querySelector('.ps-eval-line-tag, .own, .stop')).toBeNull();
+    expect(container.textContent).not.toMatch(/stops before|seed decides/);
+  });
+});
+
 describe('a line that stops before a replacement', () => {
-  test.each([['singles', singlesLine, SINGLES_NAMES, false], ['doubles', doublesLine, DOUBLES_NAMES, true]] as const)('%s: the block says why it stops', (kind, line, names, doubles) => {
+  test.each([['singles', singlesLine, SINGLES_NAMES, false], ['doubles', doublesLine, DOUBLES_NAMES, true]] as const)('%s: the block ends in a short row that names the player, the rest of the reason is its title', (kind, line, names, doubles) => {
     render(<LinesSection turn={5} result={{ ...withLines([{ ...line, awaits: 'p1' }]), ...(doubles ? { kind: 'doubles' } : {}) } as EvalResult} playerNames={names} doubles={doubles} host={host()} />);
-    expect(screen.getByText(`The line stops before ${names[0]} sends in a replacement. Its end is the board before the switch-in.`)).toBeInTheDocument();
+    const row = screen.getByText(`stops before ${names[0]}'s replacement`);
+    expect(row).toHaveAttribute('title', 'Its end is the board before the switch-in.');
+    expect(row.closest('.ps-eval-line-turn')).toHaveClass('stop');
+    expect(screen.queryByText(/sends in a replacement/)).toBeNull();
   });
 });
 
@@ -150,9 +164,9 @@ describe('the Lines section in the turn card', () => {
   test('the card mounts it under its closed Lines toggle when its host hands one over, and not otherwise', async () => {
     const analysis = turnAnalysis(20, { p2: { ...turnAnalysis(20).p2, best: rankedChoice('move 1', 'Hydro Pump', 0.1) } });
     const { rerender } = render(<EvalTurnAnalysis analysis={analysis} playerNames={SINGLES_NAMES} result={withLines([singlesLine])} linesHost={host()} />);
-    expect(screen.queryByText('Pepitopalotin · engine: Hydro Pump')).toBeNull();
+    expect(screen.queryByText('engine line')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Lines' }));
-    expect(screen.getByText('Pepitopalotin · engine: Hydro Pump')).toBeInTheDocument();
+    expect(screen.getByText('engine line')).toBeInTheDocument();
     rerender(<EvalTurnAnalysis analysis={analysis} playerNames={SINGLES_NAMES} result={withLines([singlesLine])} />);
     expect(screen.queryByText('Lines')).toBeNull();
   });
@@ -164,41 +178,58 @@ describe('both numbers on a line', () => {
     const base = turnAnalysis(20).p2;
     return { ...base, best: rankedChoice('move 1', 'Hydro Pump', engineEv), played: rankedChoice('move 2', 'Hyper Voice', playedEv), ...(faintedFraction === undefined ? {} : { faintedFraction }) };
   };
+  const openHelp = () => userEvent.click(screen.getByRole('button', { name: 'How to read a line' }));
 
-  test('singles: the engine line and the played line each show their row and their end, and the sentence stands once under the section', () => {
+  test('singles: the engine line and the played line each show their row and their end, the sentence is their title and sits once in the closed fold', async () => {
     const analysis = turnAnalysis(20, { p2: p2Rows(0.1, 0.3) });
     render(<LinesSection turn={20} result={withLines([singlesLine, playedLine])} playerNames={SINGLES_NAMES} doubles={false} host={host()} analysis={analysis} />);
-    const engineEnd = `row ${winPctText(0.1)}, this line ends at ${winPctText(singlesLine.end, singlesLine.endFainted)}`;
-    const playedEnd = `row ${winPctText(0.3)}, this line ends at ${winPctText(playedLine.end, playedLine.endFainted)}`;
-    expect(screen.getByText(engineEnd)).toBeInTheDocument();
-    expect(screen.getByText(playedEnd)).toBeInTheDocument();
+    const engineEnd = `row ${winPctText(0.1)} · line ends ${winPctText(singlesLine.end, singlesLine.endFainted)}`;
+    const playedEnd = `row ${winPctText(0.3)} · line ends ${winPctText(playedLine.end, playedLine.endFainted)}`;
+    expect(screen.getByText(engineEnd)).toHaveAttribute('title', SENTENCE);
+    expect(screen.getByText(playedEnd)).toHaveAttribute('title', SENTENCE);
+    expect(screen.getByRole('button', { name: 'How to read a line' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+    await openHelp();
     expect(screen.getAllByText(SENTENCE)).toHaveLength(1);
   });
 
-  test('singles: a line that ends where its row stands needs no sentence', () => {
+  test('singles: a line that ends where its row stands shows both numbers, and the fold keeps the proven sentence out', async () => {
     const share = 0.1;
     const analysis = turnAnalysis(20, { p2: p2Rows(singlesLine.end, playedLine.end, share) });
     render(<LinesSection turn={20} result={withLines([singlesLine, playedLine])} playerNames={SINGLES_NAMES} doubles={false} host={host()} analysis={analysis} />);
-    const same = (line: EvalLine) => `row ${winPctText(line.end, share)}, this line ends at ${winPctText(line.end, line.endFainted)}`;
+    const same = (line: EvalLine) => `row ${winPctText(line.end, share)} · line ends ${winPctText(line.end, line.endFainted)}`;
     expect(screen.getByText(same(singlesLine))).toBeInTheDocument();
     expect(screen.getByText(same(playedLine))).toBeInTheDocument();
-    expect(screen.queryByText(SENTENCE)).toBeNull();
+    await openHelp();
+    expect(screen.queryByText(/A row at 100%/)).toBeNull();
   });
 
-  test('doubles: the pair line and the played pair line show both numbers, with the sentence once', () => {
+  test('doubles: the pair line and the played pair line show both numbers, with the sentence once in the fold', async () => {
     const otherPair: EvalLine = { ...doublesLine, label: 'Other pair', choice: 'move 3, move 4', for: ['played'], end: 0.2, endFainted: 0.3 };
     const base = turnAnalysis(4).p1;
     const analysis = turnAnalysis(4, { p1: { ...base, best: rankedChoice('move 1, move 2', doublesLine.label, 0.6), played: rankedChoice('move 3, move 4', 'Other pair', 0.1) } });
     render(<LinesSection turn={4} result={withLines([doublesLine, otherPair])} playerNames={DOUBLES_NAMES} doubles host={host()} analysis={analysis} />);
-    expect(screen.getByText(`row ${winPctText(0.6)}, this line ends at ${winPctText(doublesLine.end, doublesLine.endFainted)}`)).toBeInTheDocument();
-    expect(screen.getByText(`row ${winPctText(0.1)}, this line ends at ${winPctText(0.2, 0.3)}`)).toBeInTheDocument();
+    expect(screen.getByText(`row ${winPctText(0.6)} · line ends ${winPctText(doublesLine.end, doublesLine.endFainted)}`)).toBeInTheDocument();
+    expect(screen.getByText(`row ${winPctText(0.1)} · line ends ${winPctText(0.2, 0.3)}`)).toBeInTheDocument();
+    await openHelp();
     expect(screen.getAllByText(SENTENCE)).toHaveLength(1);
   });
 
-  test('without the card\'s analysis the section keeps its old end text and says nothing of rows', () => {
+  test('without the card\'s analysis the section shows the end alone', () => {
     render(<LinesSection turn={20} result={withLines([singlesLine])} playerNames={SINGLES_NAMES} doubles={false} host={host()} />);
-    expect(screen.getByText(/^ends at \d+% for Pepitopalotin$/)).toBeInTheDocument();
-    expect(screen.queryByText(SENTENCE)).toBeNull();
+    expect(screen.getByText(/^line ends \d+%$/)).toBeInTheDocument();
+  });
+
+  test.each([['singles', singlesLine, SINGLES_NAMES, false], ['doubles', doublesLine, DOUBLES_NAMES, true]] as const)('%s: the fold lists the stop and seed sentences only for a line that has them', async (_kind, line, names, doubles) => {
+    const { unmount } = render(<LinesSection turn={5} result={withLines([line])} playerNames={names} doubles={doubles} host={host()} />);
+    await openHelp();
+    expect(screen.queryByText(/stops before/)).toBeNull();
+    expect(screen.queryByText(/seed decides/)).toBeNull();
+    unmount();
+    render(<LinesSection turn={5} result={withLines([{ ...line, awaits: 'p1', unforced: ['random-target'] }])} playerNames={names} doubles={doubles} host={host()} />);
+    await openHelp();
+    expect(screen.getByText('A line that stops before a replacement ends on the board before the switch-in.')).toBeInTheDocument();
+    expect(screen.getByText('The click cannot force random targets. The seed decides them.')).toBeInTheDocument();
   });
 });
 
@@ -209,28 +240,30 @@ describe('the answer a line meets', () => {
     return { ...base, ...(kind === 'doubles' ? { kind: 'doubles' as const } : {}), perSide: { p1: labelled(rows.p1), p2: labelled(rows.p2) } };
   };
 
-  test('singles: the top answer reads plain, an answer further down carries the explanation as its title', () => {
+  test('singles: the top answer is tagged plain, an answer further down carries the explanation as its title, and the reply itself stays in step one', () => {
     const top = { ...ranked('singles', { p1: ['Draining Kiss', 'Surf'], p2: ['Hydro Pump'] }), lines: [singlesLine] };
     const { unmount } = render(<LinesSection turn={20} result={top} playerNames={SINGLES_NAMES} doubles={false} host={host()} />);
-    const plain = screen.getByText("vs Draining Kiss (Tzon's top choice)");
+    const plain = screen.getByText('(top choice)');
     expect(plain).not.toHaveAttribute('title');
+    expect(plain).toHaveClass('ps-eval-line-tag');
+    expect(plain.closest('.ps-eval-line-turn')).toHaveTextContent('Tzon Draining Kiss');
     unmount();
     const second = { ...ranked('singles', { p1: ['Surf', 'Draining Kiss'], p2: ['Hydro Pump'] }), lines: [singlesLine] };
     render(<LinesSection turn={20} result={second} playerNames={SINGLES_NAMES} doubles={false} host={host()} />);
-    const off = screen.getByText("vs Draining Kiss (Tzon's second choice in this search)");
-    expect(off).toHaveAttribute('title', expect.stringContaining('another answer'));
+    expect(screen.getByText('(second choice)')).toHaveAttribute('title', expect.stringContaining('another answer'));
   });
 
-  test('doubles: the pair of the other player is named with its rank', () => {
+  test('doubles: the tag stands on the other player\'s entry in step one, and the line\'s own choice reads brighter', () => {
     const pair = 'Sucker Punch → Terapagos + Protect';
     const result = { ...ranked('doubles', { p1: ['Fake Out → Rillaboom + Spore → Zamazenta'], p2: ['Other pair', pair] }), lines: [doublesLine] };
-    render(<LinesSection turn={4} result={result} playerNames={DOUBLES_NAMES} doubles host={host()} />);
-    expect(screen.getByText(`vs ${pair} (Mstr_Hawk's second choice in this search)`)).toBeInTheDocument();
+    const { container } = render(<LinesSection turn={4} result={result} playerNames={DOUBLES_NAMES} doubles host={host()} />);
+    expect(screen.getByText('(second choice)').closest('.ps-eval-line-turn')).toHaveTextContent('Mstr_Hawk Sucker Punch → Terapagos');
+    expect(container.querySelectorAll('.ps-eval-line-tag')).toHaveLength(1);
+    expect(container.querySelector('.ps-eval-line-turn .own')).toHaveTextContent('Fake Out → Rillaboom');
   });
 });
 
-describe('Hard mode in the Lines section', () => {
-  // Surf is the lowest cell of Hydro Pump's row: p1's highest cell of its column, 0.4.
+describe('the Lines section with Opponent reads my move on', () => {
   const hurtBy = (lines: EvalLine[]): EvalResult => {
     const base = withLines(lines);
     const p1 = [rankedChoice('move 0', 'Draining Kiss', 0.1), rankedChoice('move 1', 'Surf', 0.05)];
@@ -244,48 +277,63 @@ describe('Hard mode in the Lines section', () => {
     ...singlesLine, versus: 'worst', steps: [{ ...singlesLine.steps[0], p1: { choice: 'move 1', label: 'Surf', slots: [] } }, ...singlesLine.steps.slice(1)],
   };
   const hard = (): LinesHost => ({ ...host(), hardMode: true });
+  const read = (result: EvalResult, doubles = false, host = hard(), analysis?: Parameters<typeof LinesSection>[0]['analysis']) =>
+    render(<LinesSection turn={doubles ? 4 : 20} result={result} playerNames={doubles ? DOUBLES_NAMES : SINGLES_NAMES} doubles={doubles} host={host} analysis={analysis} mode="read" />);
+  const SENTENCE = 'Each line meets the reply that hurts its choice most, with each die at its likeliest result.';
 
-  test('singles, on: the worst line stands where the usual line stood, and its head names the reply', () => {
+  test('singles, usual mode: the setting changes nothing in Lines, the usual line stays and no worst line shows', () => {
     render(<LinesSection turn={20} result={hurtBy([singlesLine, meetsSurf])} playerNames={SINGLES_NAMES} doubles={false} host={hard()} />);
-    expect(screen.getByText('vs Surf (the reply the search rates lowest for this choice, 32% in its cell)')).toBeInTheDocument();
-    expect(screen.queryByText(/Tzon's top choice/)).toBeNull();
+    expect(screen.getByText('(top choice)')).toBeInTheDocument();
+    expect(screen.queryByText(/hurts most/)).toBeNull();
+    expect(screen.queryByText(/Opponent reads/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: '▶ Play' })).toHaveLength(1);
+  });
+
+  test('doubles, usual mode: the same, nothing of the setting', () => {
+    render(<LinesSection turn={4} result={withLines([doublesLine])} playerNames={DOUBLES_NAMES} doubles host={hard()} />);
+    expect(screen.queryByText(/hurts most/)).toBeNull();
+    expect(screen.queryByText(/Opponent reads/)).toBeNull();
+  });
+
+  test('singles, read mode: the sentence once on top, the worst line with "at worst" first and the tag "(hurts most)"', () => {
+    const { container } = read(hurtBy([singlesLine, meetsSurf]));
+    expect(container.querySelector('.ps-eval-lines-body')!.firstElementChild).toHaveTextContent(SENTENCE);
+    expect(screen.getAllByText(SENTENCE)).toHaveLength(1);
+    expect(screen.getByText(new RegExp(`^at worst 32% · line ends ${winPctText(singlesLine.end, singlesLine.endFainted)}$`))).toBeInTheDocument();
+    expect(screen.getByText('(hurts most)')).toHaveClass('read');
+    expect(screen.getByText('(hurts most)').closest('.ps-eval-line-turn')).toHaveTextContent('Tzon Surf');
     expect(screen.getAllByRole('button', { name: '▶ Play' })).toHaveLength(1);
     expect(screen.queryByText(/No line against/)).toBeNull();
   });
 
   test('the cell is printed with the card\'s fainted share', () => {
     const analysis = turnAnalysis(20, { p2: { ...turnAnalysis(20).p2, faintedFraction: 0.5, best: rankedChoice('move 1', 'Hydro Pump', 0.1) } });
-    render(<LinesSection turn={20} result={hurtBy([singlesLine, meetsSurf])} playerNames={SINGLES_NAMES} doubles={false} host={hard()} analysis={analysis} />);
-    expect(screen.getByText(`vs Surf (the reply the search rates lowest for this choice, ${winPctText(-0.4, 0.5)} in its cell)`)).toBeInTheDocument();
+    read(hurtBy([singlesLine, meetsSurf]), false, hard(), analysis);
+    expect(screen.getByText(new RegExp(`^at worst ${winPctText(-0.4, 0.5)} · `))).toBeInTheDocument();
   });
 
-  test('singles, on, and no tree holds a line against the reply: today\'s line, with the sentence that says so', () => {
-    render(<LinesSection turn={20} result={hurtBy([singlesLine])} playerNames={SINGLES_NAMES} doubles={false} host={hard()} />);
-    expect(screen.getByText("vs Draining Kiss (Tzon's top choice)")).toBeInTheDocument();
-    expect(screen.getByText('No line against Surf, the reply the search rates lowest for this choice. This line meets Draining Kiss.')).toBeInTheDocument();
+  test('singles, read mode, and no tree holds a line against the reply: one row, no copy of the steps and no play button', () => {
+    const { container } = read(hurtBy([singlesLine]));
+    expect(screen.getByText('no line against Surf, the reply that hurts most')).toHaveClass('ps-eval-line-same');
+    expect(screen.getByText('engine line')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '▶ Play' })).toBeNull();
+    expect(container.querySelector('.ps-eval-line-turn')).toBeNull();
   });
 
-  test('singles, off: the usual line and no worst line, no sentence', () => {
-    render(<LinesSection turn={20} result={hurtBy([singlesLine, meetsSurf])} playerNames={SINGLES_NAMES} doubles={false} host={host()} />);
-    expect(screen.getByText("vs Draining Kiss (Tzon's top choice)")).toBeInTheDocument();
-    expect(screen.queryByText(/rates lowest/)).toBeNull();
-    expect(screen.getAllByRole('button', { name: '▶ Play' })).toHaveLength(1);
-  });
-
-  test('a usual line that already meets the reply reads as the worst line; a thin cell says so', () => {
-    const asTop = { ...hurtBy([{ ...singlesLine, steps: meetsSurf.steps }]) };
-    render(<LinesSection turn={20} result={asTop} playerNames={SINGLES_NAMES} doubles={false} host={hard()} />);
-    expect(screen.getByText('vs Surf (the reply the search rates lowest for this choice, 32% in its cell)')).toBeInTheDocument();
-    cleanup();
-    const thinCells = { ...hurtBy([{ ...singlesLine, steps: meetsSurf.steps }]) };
+  test('a usual line that already meets the reply is one "same line as above" row, with the cell, or without it for a thin cell', () => {
+    const asTop = hurtBy([{ ...singlesLine, steps: meetsSurf.steps }]);
+    const { container, unmount } = read(asTop);
+    expect(screen.getByText('same line as above: its reply hurts most (at worst 32%)')).toHaveClass('ps-eval-line-same');
+    expect(container.querySelector('.ps-eval-line-turn')).toBeNull();
+    unmount();
+    const thinCells = hurtBy([{ ...singlesLine, steps: meetsSurf.steps }]);
     thinCells.matrix = { ...thinCells.matrix!, cells: [[{ visits: 2, verified: false }, { visits: 2, verified: false }], [{ visits: 2, verified: false }, { visits: 2, verified: false }]] };
-    thinCells.perSide.p1[1] = { ...thinCells.perSide.p1[1] };
     thinCells.perSide.p2[0] = { ...thinCells.perSide.p2[0], punishedBy: 'Surf' };
-    render(<LinesSection turn={20} result={thinCells} playerNames={SINGLES_NAMES} doubles={false} host={hard()} />);
-    expect(screen.getByText('vs Surf (the reply the search rates lowest for this choice, from a thinly searched cell)')).toBeInTheDocument();
+    read(thinCells);
+    expect(screen.getByText('same line as above: its reply hurts most')).toBeInTheDocument();
   });
 
-  test('doubles, on: the joint answer is named like a single one', () => {
+  test('doubles, read mode: the joint answer is tagged like a single one, "at worst" leads', () => {
     const pair = 'Sucker Punch → Terapagos + Protect';
     const other = 'Other pair';
     const base = withLines([], {});
@@ -296,34 +344,19 @@ describe('Hard mode in the Lines section', () => {
       matrix: { p1Labels: [p1[0].label], p2Labels: [other, pair], p1Choices: ['a'], p2Choices: ['b', 'c'], values: [[0.4, 0.2]], mixes: { p1: [1], p2: [1, 0] } },
       lines: [{ ...doublesLine, versus: 'worst' }, { ...doublesLine, steps: [{ ...doublesLine.steps[0], p2: { choice: 'b', label: other, slots: [] } }, ...doublesLine.steps.slice(1)] }],
     };
-    render(<LinesSection turn={4} result={result} playerNames={DOUBLES_NAMES} doubles host={hard()} />);
-    expect(screen.getByText(`vs ${pair} (the reply the search rates lowest for this choice, ${winPctText(0.2)} in its cell)`)).toBeInTheDocument();
+    read(result, true);
+    expect(screen.getByText(new RegExp(`^at worst ${winPctText(0.2)} · `))).toBeInTheDocument();
+    expect(screen.getByText('(hurts most)')).toBeInTheDocument();
+    expect(screen.getAllByText(SENTENCE)).toHaveLength(1);
   });
 
-  const MARKER = 'Opponent reads your move: each line meets the reply that hurts its choice most.';
-
-  test.each([
-    ['singles', () => render(<LinesSection turn={20} result={hurtBy([singlesLine, meetsSurf])} playerNames={SINGLES_NAMES} doubles={false} host={hard()} />)],
-    ['doubles', () => render(<LinesSection turn={4} result={withLines([doublesLine])} playerNames={DOUBLES_NAMES} doubles host={hard()} />)],
-  ])('%s, on: the body opens with the marker line, once', (_kind, draw) => {
-    const { container } = draw();
-    const body = container.querySelector('.ps-eval-lines-body')!;
-    expect(body.firstElementChild).toHaveTextContent(MARKER);
-    expect(body.firstElementChild).toHaveClass('ps-eval-line');
-    expect(screen.getAllByText(MARKER)).toHaveLength(1);
+  test('read mode on a turn without lines draws nothing', () => {
+    const { container } = read(withLines([]));
+    expect(container).toBeEmptyDOMElement();
   });
 
-  test.each([
-    ['singles', () => render(<LinesSection turn={20} result={hurtBy([singlesLine, meetsSurf])} playerNames={SINGLES_NAMES} doubles={false} host={host()} />)],
-    ['doubles', () => render(<LinesSection turn={4} result={withLines([doublesLine])} playerNames={DOUBLES_NAMES} doubles host={host()} />)],
-  ])('%s, off: no marker line', (_kind, draw) => {
-    draw();
-    expect(screen.queryByText(/Opponent reads your move/)).toBeNull();
-  });
-
-  test('on, and a turn without lines: the no-line sentence alone', () => {
+  test('usual mode on a turn without lines: the no-line sentence alone, with the setting on', () => {
     const { container } = render(<LinesSection turn={20} result={withLines([])} playerNames={SINGLES_NAMES} doubles={false} host={hard()} />);
-    expect(screen.queryByText(/Opponent reads your move/)).toBeNull();
     expect(container.querySelector('.ps-eval-lines-body')?.children).toHaveLength(1);
   });
 });

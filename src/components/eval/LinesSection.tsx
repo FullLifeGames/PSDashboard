@@ -1,9 +1,10 @@
 import { Fragment } from 'react';
-import type { EvalResult, TurnAnalysis } from '@fulllifegames/eval-engine';
+import type { EvalLine, EvalResult, TurnAnalysis } from '@fulllifegames/eval-engine';
+import { CardToggle } from './CardToggle';
 import { LineConfirm } from './LineConfirm';
 import { cardLines, neverActedOf, rowValueTexts } from './turn-copy';
 import { linesForMode, worstLookup } from '../../lib/worst-reply';
-import { activeNamesAt, differsSentences, lineAnchor, lineBlocks, ranksOf, READS_LINES_NOTE, REPLY_OFF_TOP_TITLE, type LineBlockView, type LinesHost, type LineSideView } from '../../lib/line-view';
+import { activeNamesAt, lineAnchor, lineBlocks, lineHelp, ranksOf, READS_FOLD_SENTENCE, type LineBlockView, type LineTag, type LinesHost, type LineSideView } from '../../lib/line-view';
 
 interface LinesSectionProps {
   turn: number;
@@ -12,20 +13,30 @@ interface LinesSectionProps {
   doubles: boolean;
   host: LinesHost;
   analysis?: Pick<TurnAnalysis, 'p1' | 'p2'> | null;
+  mode?: 'usual' | 'read';
 }
 
-function SideText({ view }: { view: LineSideView }) {
+interface Marks { own: boolean; tag: LineTag | null }
+
+function SideText({ view, marks }: { view: LineSideView; marks?: Marks }) {
   const [first, ...rest] = view.text.split(' + ');
+  const own = marks?.own ? 'own' : undefined;
   return (
     <span className="ps-eval-line-side">
-      <span className="ps-eval-line-lead"><span className="side">{view.player}</span> {first}</span>
-      {rest.map((part, index) => <span key={`${index}-${part}`} className="ps-eval-line-part"> + {part}</span>)}
+      <span className="ps-eval-line-lead"><span className="side">{view.player}</span> <span className={own}>{first}</span></span>
+      {rest.map((part, index) => <span key={`${index}-${part}`} className={own ? `ps-eval-line-part ${own}` : 'ps-eval-line-part'}> + {part}</span>)}
+      {marks?.tag && <span className={marks.tag.hurts ? 'ps-eval-line-tag read' : 'ps-eval-line-tag'} title={marks.tag.title}>{marks.tag.text}</span>}
       {view.chips.map((chip, index) => <span key={`${index}-${chip}`} className="ps-lines-chip">{chip}</span>)}
     </span>
   );
 }
 
-export function LineRows({ block }: { block: LineBlockView }) {
+export function LineRows({ block, short = false }: { block: LineBlockView; short?: boolean }) {
+  const marksOf = (row: LineBlockView['rows'][number], view: LineSideView): Marks | undefined => {
+    if (!short || !row.first) return undefined;
+    const own = view.side === block.line.side;
+    return { own, tag: own ? null : block.tag };
+  };
   return (
     <>
       {block.rows.map(row => (
@@ -33,11 +44,13 @@ export function LineRows({ block }: { block: LineBlockView }) {
           <span className="t">{row.turn}</span>
           <span>
             {row.sides.map((view, index) => (
-              <Fragment key={view.side}>{index > 0 && ' · '}<SideText view={view} /></Fragment>
+              <Fragment key={view.side}>{index > 0 && ' · '}<SideText view={view} marks={marksOf(row, view)} /></Fragment>
             ))}
           </span>
         </div>
       ))}
+      {short && block.seed && <div className="ps-eval-line-turn stop"><span className="t" /><span title={block.note ?? undefined}>{block.seed}</span></div>}
+      {short && block.stop && <div className="ps-eval-line-turn stop"><span className="t" /><span title={block.stopTitle}>{block.stop}</span></div>}
     </>
   );
 }
@@ -46,22 +59,25 @@ function LineBlock({ block, turn, onPlay, confirm }: { block: LineBlockView; tur
   return (
     <div className="ps-eval-line-block">
       <div className="ps-eval-line-head">
-        <span style={{ color: '#cde' }}>{block.player} · {block.role}</span>
-        {block.reply && (
-          <span style={{ color: '#9ab' }} title={block.reply.off ? REPLY_OFF_TOP_TITLE : undefined}>{`vs ${block.reply.label} (${block.reply.rank})`}</span>
-        )}
         {onPlay && (
           <button type="button" className="ps-btn ps-eval-inline-btn" title={block.tooltip} onClick={() => onPlay(block.line, turn, 'lines')}>
             ▶ Play
           </button>
         )}
-        <span style={{ color: '#778' }}>{block.end}</span>
+        <span className="role">{block.roleShort}</span>
+        <span className="nums" title={block.numbersTitle}>{block.numbers}</span>
       </div>
       {confirm && confirm.anchor === lineAnchor(block.line, turn) && <LineConfirm confirm={confirm} />}
-      <LineRows block={block} />
-      {block.note && <span className="ps-eval-line">{block.note}</span>}
-      {block.endNote && <span className="ps-eval-line">{block.endNote}</span>}
-      {block.worstNote && <span className="ps-eval-line">{block.worstNote}</span>}
+      <LineRows block={block} short />
+    </div>
+  );
+}
+
+function ReadRow({ block }: { block: LineBlockView }) {
+  return (
+    <div className="ps-eval-line-block">
+      <div className="ps-eval-line-head"><span className="role">{block.roleShort}</span></div>
+      <span className="ps-eval-line-same">{block.readRow}</span>
     </div>
   );
 }
@@ -75,10 +91,24 @@ function noLineSentence(result: EvalResult, coming: ReturnType<NonNullable<Lines
   return 'No line on this turn: the search kept none for these choices.';
 }
 
-export function LinesSection({ turn, result, playerNames, doubles, host, analysis }: LinesSectionProps) {
+function Groups({ blocks, playerNames, children }: { blocks: LineBlockView[]; playerNames: [string, string]; children: (block: LineBlockView) => React.ReactNode }) {
+  return (
+    <>
+      {(['p1', 'p2'] as const).map((side, index) => {
+        const own = blocks.filter(block => block.line.side === side);
+        if (own.length === 0) return null;
+        return <Fragment key={side}><div className="ps-eval-line-group">{playerNames[index]}</div>{own.map(children)}</Fragment>;
+      })}
+    </>
+  );
+}
+
+export function LinesSection({ turn, result, playerNames, doubles, host, analysis, mode = 'usual' }: LinesSectionProps) {
   if (!result) return null;
-  const lines = linesForMode(cardLines(result.lines ?? [], analysis), !!host.hardMode);
+  const read = mode === 'read';
+  const lines: EvalLine[] = linesForMode(cardLines(result.lines ?? [], analysis), read);
   if (lines.length === 0) {
+    if (read) return null;
     return (
       <div className="ps-eval-lines-body">
         <span className="ps-eval-line" style={{ marginTop: 0 }}>
@@ -87,12 +117,19 @@ export function LinesSection({ turn, result, playerNames, doubles, host, analysi
       </div>
     );
   }
-  const blocks = lineBlocks(lines, { turn, playerNames, doubles, rules: host.rules, actives: activeNamesAt(host.snapshot), rowValues: rowValueTexts(analysis), neverActed: neverActedOf(analysis), ranks: ranksOf(result), ...(host.hardMode ? { worst: worstLookup(result, { p1: analysis?.p1.faintedFraction, p2: analysis?.p2.faintedFraction }) } : {}) });
+  const worst = read ? { worst: worstLookup(result, { p1: analysis?.p1.faintedFraction, p2: analysis?.p2.faintedFraction }) } : {};
+  const blocks = lineBlocks(lines, { turn, playerNames, doubles, rules: host.rules, actives: activeNamesAt(host.snapshot), rowValues: rowValueTexts(analysis), neverActed: neverActedOf(analysis), ranks: ranksOf(result), ...worst });
   return (
     <div className="ps-eval-lines-body">
-      {host.hardMode && <span className="ps-eval-line">{READS_LINES_NOTE}</span>}
-      {blocks.map(block => <LineBlock key={block.key} block={block} turn={turn} onPlay={host.onPlay} confirm={host.confirm} />)}
-      {differsSentences(blocks).map(sentence => <span key={sentence} className="ps-eval-line">{sentence}</span>)}
+      {read && <span className="ps-eval-line" style={{ marginTop: 0 }}>{READS_FOLD_SENTENCE}</span>}
+      <Groups blocks={blocks} playerNames={playerNames}>
+        {block => (block.readRow ? <ReadRow key={block.key} block={block} /> : <LineBlock key={block.key} block={block} turn={turn} onPlay={host.onPlay} confirm={host.confirm} />)}
+      </Groups>
+      {!read && (
+        <CardToggle label="How to read a line" lazy>
+          <div className="ps-eval-help">{lineHelp(blocks).map(sentence => <span key={sentence}>{sentence}</span>)}</div>
+        </CardToggle>
+      )}
     </div>
   );
 }

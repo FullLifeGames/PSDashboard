@@ -1,7 +1,7 @@
 import { chanceGapText, REGRET_SPAN_MIN, regretText, TIER_THRESHOLDS, type EvalLine, type EvalResult, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
 import { opponentReadsEnabled } from '../../lib/feature-flags';
 import type { RowValues } from '../../lib/line-view';
-import { worstReply, type WorstReply } from '../../lib/worst-reply';
+import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
 
 /** The floor appears only as a labeled risk clause, and only when the row gave up mistake-sized safety. */
 export const RISK_DISPLAY_GAP = TIER_THRESHOLDS.mistake;
@@ -102,6 +102,8 @@ export function cardLines(lines: readonly EvalLine[], analysis: Pick<TurnAnalysi
     return [roles.length === line.for.length ? line : { ...line, for: roles }];
   });
 }
+
+export const usualLines = (result: Pick<EvalResult, 'lines'>, analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined): EvalLine[] => linesForMode(cardLines(result.lines ?? [], analysis), false);
 
 export function rowValueTexts(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined): { p1?: RowValues; p2?: RowValues } | undefined {
   if (!analysis) return undefined;
