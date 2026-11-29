@@ -10,47 +10,96 @@ import {
   solveMatrixGame, toResult, TIE_EPSILON, TREND_MARGIN, type ValueMatrix,
 } from '../src/rank';
 
-// Reads the average strategies: the only thing regret matching guarantees converges.
+const lcgMatrix = (rows: number, cols: number, seed: number): number[][] => {
+  let state = seed;
+  const next = (): number => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return (state / 4294967296) * 2 - 1;
+  };
+  return Array.from({ length: rows }, () => Array.from({ length: cols }, next));
+};
+const sumOf = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
+const rowEvsOf = (values: number[][], p2Mix: number[]): number[] =>
+  values.map(row => row.reduce((sum, cell, j) => sum + cell * p2Mix[j], 0));
+const dualityGap = (values: number[][], p1Mix: number[], p2Mix: number[]): number => {
+  const colEvs = values[0].map((_, j) => values.reduce((sum, row, i) => sum + row[j] * p1Mix[i], 0));
+  return Math.max(...rowEvsOf(values, p2Mix)) - Math.min(...colEvs);
+};
+
 describe('zero-sum matrix game solver', () => {
   test('matching pennies solves to the uniform mix at value 0', () => {
     const { value, p1Mix, p2Mix } = solveMatrixGame([[1, -1], [-1, 1]]);
-    expect(Math.abs(value)).toBeLessThan(0.02);
-    expect(p1Mix[0]).toBeGreaterThan(0.45);
-    expect(p1Mix[0]).toBeLessThan(0.55);
-    expect(p2Mix[0]).toBeGreaterThan(0.45);
-    expect(p2Mix[0]).toBeLessThan(0.55);
+    expect(value).toBeCloseTo(0, 12);
+    expect(p1Mix[0]).toBeCloseTo(0.5, 12);
+    expect(p2Mix[0]).toBeCloseTo(0.5, 12);
   });
 
   test('a dominant row takes the whole mix', () => {
     const { value, p1Mix } = solveMatrixGame([[1, 1], [0, 0]]);
-    expect(p1Mix[0]).toBeGreaterThan(0.95);
-    expect(value).toBeGreaterThan(0.95);
+    expect(p1Mix).toEqual([1, 0]);
+    expect(value).toBeCloseTo(1, 12);
   });
 
   test('a known mixed game hits its analytic solution', () => {
-    // [[2,−1],[−1,1]]: p1 plays row 0 with 2/5, game value 1/5.
+    // [[2,-1],[-1,1]]: p1 plays row 0 with 2/5, game value 1/5.
     const { value, p1Mix } = solveMatrixGame([[2, -1], [-1, 1]]);
-    expect(Math.abs(value - 0.2)).toBeLessThan(0.02);
-    expect(Math.abs(p1Mix[0] - 0.4)).toBeLessThan(0.03);
+    expect(value).toBeCloseTo(0.2, 12);
+    expect(p1Mix[0]).toBeCloseTo(0.4, 12);
   });
 
-  test('a pure saddle point is found exactly', () => {
+  test('a pure saddle point is found exactly, the other options carry exact zeros', () => {
     const { value, p1Mix, p2Mix } = solveMatrixGame([[1, 3], [2, 4]]);
-    expect(Math.abs(value - 2)).toBeLessThan(0.02);
-    expect(p1Mix[1]).toBeGreaterThan(0.95);
-    expect(p2Mix[0]).toBeGreaterThan(0.95);
+    expect(value).toBeCloseTo(2, 12);
+    expect(p1Mix).toEqual([0, 1]);
+    expect(p2Mix).toEqual([1, 0]);
   });
 
   test('degenerate shapes do not crash', () => {
     expect(solveMatrixGame([[0.3]]).value).toBeCloseTo(0.3, 10);
     expect(solveMatrixGame([]).p1Mix).toEqual([]);
     expect(solveMatrixGame([[]]).p2Mix).toEqual([]);
+    expect(solveMatrixGame([[0.1, -0.4, 0.2]])).toMatchObject({ value: -0.4, p1Mix: [1], p2Mix: [0, 1, 0] });
+    expect(solveMatrixGame([[0.1], [0.5], [-0.2]])).toMatchObject({ value: 0.5, p1Mix: [0, 1, 0], p2Mix: [1] });
   });
 
   test('the solver is deterministic', () => {
     const first = solveMatrixGame([[0.4, -0.2, 0.1], [-0.1, 0.3, -0.3], [0.0, 0.1, 0.2]]);
     const second = solveMatrixGame([[0.4, -0.2, 0.1], [-0.1, 0.3, -0.3], [0.0, 0.1, 0.2]]);
     expect(second).toEqual(first);
+  });
+
+  test('a 3x2 table reads the exact mix of its two tied rows', () => {
+    // Rows 0 and 1 cross where 0.498 + 0.243 q = 0.807 - 1.507 q, so q = 0.309 / 1.75 (the reduced 912045 t8 table).
+    const q = 0.309 / 1.75;
+    const { value, p2Mix } = solveMatrixGame([[0.741, 0.498], [-0.7, 0.807], [-0.362, 0.653]]);
+    expect(Math.abs(p2Mix[0] - q)).toBeLessThan(1e-12);
+    expect(Math.abs(value - (0.498 + 0.243 * q))).toBeLessThan(1e-12);
+  });
+
+  test.each([[20, 24, 7], [24, 24, 11]])('a seeded %ix%i table closes its duality gap and sums to 1', (rows, cols, seed) => {
+    const values = lcgMatrix(rows, cols, seed);
+    const { value, p1Mix, p2Mix } = solveMatrixGame(values);
+    expect(dualityGap(values, p1Mix, p2Mix)).toBeLessThan(1e-12);
+    expect(Math.abs(sumOf(p1Mix) - 1)).toBeLessThan(1e-12);
+    expect(Math.abs(sumOf(p2Mix) - 1)).toBeLessThan(1e-12);
+    expect(Math.abs(value - Math.max(...rowEvsOf(values, p2Mix)))).toBeLessThan(1e-12);
+  });
+
+  describe('degenerate tables terminate with finite mixes', () => {
+    const base = lcgMatrix(12, 4, 3);
+    const tables: [string, number[][], number | null][] = [
+      ['20x20 of 1, a won position', Array.from({ length: 20 }, () => new Array<number>(20).fill(1)), 1],
+      ['12x12 with every column duplicated', base.map(row => [...row, ...row, ...row]), null],
+      ['a face game with a flat optimal set', [[0.5, 0.5, 0.5], [0.6, 0.4, 0.5], [0, 0.2, 0.45]], 0.5],
+    ];
+    test.each(tables)('%s', (_name, values, expected) => {
+      const { value, p1Mix, p2Mix } = solveMatrixGame(values);
+      for (const entry of [value, ...p1Mix, ...p2Mix]) expect(Number.isFinite(entry)).toBe(true);
+      expect(Math.abs(sumOf(p1Mix) - 1)).toBeLessThan(1e-12);
+      expect(Math.abs(sumOf(p2Mix) - 1)).toBeLessThan(1e-12);
+      expect(dualityGap(values, p1Mix, p2Mix)).toBeLessThan(1e-12);
+      if (expected !== null) expect(Math.abs(value - expected)).toBeLessThan(1e-12);
+    });
   });
 });
 
@@ -77,6 +126,22 @@ describe('equilibrium-aware ranking', () => {
     expect(ranked.p1[0].worstCase).toBeCloseTo(-0.2, 10);
     expect(Math.max(...ranked.p1.map(choice => choice.worstCase))).toBeCloseTo(0.05, 10);
     for (const choice of ranked.p2) expect(choice.ev).toBeLessThan(-0.1);
+  });
+
+  test('a 3x2 table grades its third row against the exact mix', () => {
+    const ranked = rankFromMatrix(matrixOf([[0.741, 0.498], [-0.7, 0.807], [-0.362, 0.653]]), 0);
+    const q = 0.309 / 1.75;
+    const third = ranked.p1.find(choice => choice.choice === 'p1c2')!;
+    expect(Math.abs(ranked.p1[0].ev - third.ev - 0.067127)).toBeLessThan(1e-6);
+    expect(Math.abs(ranked.p1[0].ev - third.ev - ((0.498 + 0.243 * q) - (0.653 - 1.015 * q)))).toBeLessThan(1e-12);
+  });
+
+  test('rows tied at the game value order by their floor, on both sides', () => {
+    const ranked = rankFromMatrix(matrixOf([[1, -1], [-0.5, 0.5]]), 0);
+    expect(ranked.p1.map(choice => choice.choice)).toEqual(['p1c1', 'p1c0']);
+    expect(ranked.p1.map(choice => choice.ev)).toEqual([ranked.gameValue, ranked.gameValue]);
+    expect(ranked.p2.map(choice => choice.choice)).toEqual(['p2c1', 'p2c0']);
+    expect(ranked.p2.map(choice => choice.ev)).toEqual([-ranked.gameValue, -ranked.gameValue]);
   });
 
   test('the result score is the game value clamped into the maximin interval', () => {
