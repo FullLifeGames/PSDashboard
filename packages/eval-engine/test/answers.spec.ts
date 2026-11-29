@@ -396,6 +396,20 @@ describe('doubles-answers', () => {
       expect(analysis.p2.tier).toBe('mistake');
     });
 
+    test('only the offset-0 tree of a doubles root ships the legal lists; a singles root ships none', () => {
+      const lists = (name: string, offset: number) => {
+        const position = fixture(name);
+        const settings: EvalSettings = { depth: 1, samples: 1, mode: 'mcts', tera: position.tera, sleepClause: position.sleepClause };
+        const { p1Legal, p2Legal } = mctsTreeSearch(position.serialized, settings, offset);
+        return { p1Legal, p2Legal };
+      };
+      const doubles = lists('gen9vgc2026regi-2630685175-t8', 0);
+      expect(doubles.p1Legal?.length).toBeGreaterThan(0);
+      expect(doubles.p2Legal?.length).toBeGreaterThan(0);
+      expect(lists('gen9vgc2026regi-2630685175-t8', 1)).toEqual({ p1Legal: undefined, p2Legal: undefined });
+      expect(lists('smogtours-gen6ou-649664-t14-g1', 0)).toEqual({ p1Legal: undefined, p2Legal: undefined });
+    });
+
     test('a singles root has no answer round', { timeout: 120_000 }, async () => {
       const position = fixture('smogtours-gen6ou-649664-t14-g1');
       const withRound = await search(position);
