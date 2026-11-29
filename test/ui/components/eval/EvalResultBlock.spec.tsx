@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { winDeltaText, winPercent } from '@fulllifegames/eval-engine';
 import { EvalResultBlock } from '../../../../src/components/eval/EvalResultBlock';
+import { chanceGap } from '../../fixtures/analysis';
 import { evalResult, rankedChoice } from '../../fixtures/eval-result';
 
 const names: [string, string] = ['Alice', 'Bob'];
@@ -23,11 +24,18 @@ describe('EvalResultBlock', () => {
     expect(choices).toHaveLength(6);
     expect(choices[0].tagName).toBe('DIV');
     expect(choices[0]).toHaveTextContent(`1.Earthquake${winPercent(0.35)}%`);
-    expect(choices[1]).toHaveTextContent(`2.Swords Dance${winPercent(0.2)}%(${winDeltaText(0.2 - 0.35)})`);
+    expect(choices[1]).toHaveTextContent(`2.Swords Dance${winPercent(0.2)}%(${chanceGap(0.35, 0.2)})`);
     expect(choices[0]).toHaveAttribute('title', expect.stringContaining(`guaranteed at least ${winPercent(0.15)}%`));
     expect(choices[2]).toHaveAttribute('title', expect.stringContaining('(worst reply: Leech Seed)'));
     expect(choices[0]).not.toHaveAttribute('title', expect.stringContaining('Click to play'));
     expect(choices[3]).toHaveTextContent(`1.Leech Seed${winPercent(-0.3)}%`);
+  });
+
+  test.each([['singles'], ['doubles']] as const)('the win-chance bar says in its hover text that the search\'s value and the lines\' table can sit a few points apart (%s)', kind => {
+    render(<EvalResultBlock result={evalResult(kind)} status="done" playerNames={names} doubles={kind === 'doubles'} />);
+    const sentence = "The bar shows the search's value for this position; the lines below show the checked table of choices, and the two can sit a few points apart.";
+    expect(screen.getByRole('img', { name: /^Advantage estimate:/ })).toHaveAttribute('title', expect.stringContaining(sentence));
+    expect(document.querySelector('.ps-eval-labels')).toHaveAttribute('title', expect.stringContaining(sentence));
   });
 
   test('clicking a line hands the side, the line, and the other side\'s reply over; stale results are inert', async () => {
@@ -65,7 +73,7 @@ describe('EvalResultBlock', () => {
   test.each([
     ['singles', 0, '→ Rotom-Wash'],
     ['doubles', 0, 'Taunt → Amoonguss + Wood Hammer → Incineroar'],
-  ] as const)('%s: on, a row with a floor names the reply the click plays as its worst reply; off, the floor', (kind, row, reply) => {
+  ] as const)('%s: a row with a floor names the floor\'s reply as its worst reply, with and without the box, and the click names the reply it plays', (kind, row, reply) => {
     const base = evalResult(kind);
     const floor = base.matrix!.p2Labels[0];
     const perSide = { ...base.perSide, p1: [{ ...base.perSide.p1[row], punishedBy: floor }, ...base.perSide.p1.slice(1)] };
@@ -74,8 +82,26 @@ describe('EvalResultBlock', () => {
     const { rerender } = render(<EvalResultBlock {...shared} />);
     expect(first()).toContain(`(worst reply: ${floor})`);
     rerender(<EvalResultBlock {...shared} opponentReads />);
-    expect(first()).toContain(`(worst reply: ${reply})`);
+    expect(first()).toContain(`(worst reply: ${floor})`);
+    expect(first()).not.toContain(`(worst reply: ${reply})`);
     expect(first()).toContain(`the opponent reads your move and answers with ${reply}.`);
+  });
+
+  test.each([
+    ['singles', 'Earthquake', 'Dragon Claw', 'Swords Dance', undefined],
+    ['doubles', 'Fake Out → Rillaboom + Spore → Tornadus', 'Flare Blitz → Rillaboom + Rage Powder', 'Taunt → Amoonguss + Wood Hammer → Incineroar', 0.5],
+  ] as const)('%s: a row\'s bracket is the difference of the two printed chances, and a row printing the top row\'s chance has none', (kind, top, second, third, share) => {
+    const rows = [
+      rankedChoice('move 1', top, 0.35), rankedChoice('move 2', second, 0.349), rankedChoice('move 3', third, 0.1),
+    ];
+    const result = evalResult(kind, { perSide: { p1: rows, p2: [rankedChoice('move 9', 'Protect', -0.3)] }, matrix: undefined });
+    render(<EvalResultBlock result={result} status="done" playerNames={names} faintedFraction={share} />);
+    const choices = document.querySelectorAll('.ps-eval-choice');
+    expect(chanceGap(0.35, 0.349, share)).toBe('−0%');
+    expect(choices[1]).toHaveTextContent(`2.${second}${winPercent(0.349, share)}%`);
+    expect(choices[1].textContent).not.toContain('(');
+    expect(choices[2]).toHaveTextContent(`3.${third}${winPercent(0.1, share)}%(${chanceGap(0.35, 0.1, share)})`);
+    expect(chanceGap(0.35, 0.1, share)).not.toBe(winDeltaText(0.1 - 0.35));
   });
 
   test('a wide interval flags a toss-up; MCTS provenance and the follow-up line render; no matrix, no matrix button', () => {
@@ -116,6 +142,15 @@ describe('EvalResultBlock: a floor whose reply the matrix lists no column for', 
     const base = evalResult('doubles');
     const result = evalResult('doubles', { perSide: { ...base.perSide, p1: [{ ...base.perSide.p1[0], punishedBy: unlisted }, ...base.perSide.p1.slice(1)] } });
     expect(titleOf(result)).toContain(`(worst reply: ${unlisted}, which the matrix dialog does not list)`);
+  });
+
+  test('doubles: with the box on, the floor keeps its unlisted reply while the click names the reply it plays', () => {
+    const base = evalResult('doubles');
+    const result = evalResult('doubles', { perSide: { ...base.perSide, p1: [{ ...base.perSide.p1[0], punishedBy: unlisted }, ...base.perSide.p1.slice(1)] } });
+    render(<EvalResultBlock result={result} status="done" playerNames={names} onPickChoice={vi.fn()} opponentReads />);
+    const title = document.querySelector('button.ps-eval-choice')!.getAttribute('title')!;
+    expect(title).toContain(`(worst reply: ${unlisted}, which the matrix dialog does not list)`);
+    expect(title).toMatch(/answers with .+\.$/);
   });
 });
 

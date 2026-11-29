@@ -9,13 +9,20 @@ import { GameReviewPanel } from './GameReviewPanel';
 import { reviewMarks } from './game-review';
 import { EvalGraph } from '../EvalGraph';
 import { REVIEW_COLORS } from '../../lib/eval-graph-view';
-import { gameReviewEnabled } from '../../lib/feature-flags';
 import { EvalLeadAnalysis, EvalTurnAnalysis } from '../EvalTurnAnalysis';
 import { EvalReplacementAnalysis } from './EvalReplacementAnalysis';
 import type { LinesHost } from '../../lib/line-view';
 import type { VariationSeries } from '../../lib/eval-graph-view';
 
 type SelectTurn = ((turn: number, line?: 'main' | 'variation') => void) | undefined;
+
+const PROGRESS_NAMES = { key: 'key turns', rest: 'other turns' } as const;
+
+const PROGRESS_TITLE = 'After the quick pass over every turn, the key turns (where the game swung) get the full search first, then the other turns.';
+
+function progressText({ done, total, task }: NonNullable<EvalGraphState['progress']>): string {
+  return `${task ? PROGRESS_NAMES[task] : 'turn'} ${Math.max(1, done)}/${total}`;
+}
 
 function GraphHeader({ onAnalyzeGame, graph, onCancel, running, smogonPending, title }: {
   title: string;
@@ -30,8 +37,8 @@ function GraphHeader({ onAnalyzeGame, graph, onCancel, running, smogonPending, t
       <span style={{ fontWeight: 'bold', fontSize: 11, color: '#cde' }} title={title}>Game graph</span>
       {onAnalyzeGame && (graph.running ? (
         <>
-          <span style={{ color: '#fd6' }}>
-            analyzing…{graph.progress ? ` turn ${graph.progress.done}/${graph.progress.total}` : ''}
+          <span style={{ color: '#fd6' }} title={graph.progress?.task ? PROGRESS_TITLE : undefined}>
+            analyzing…{graph.progress ? ` ${progressText(graph.progress)}` : ''}
           </span>
           <button type="button" className="ps-btn" onClick={onCancel} style={{ padding: '1px 6px', fontSize: 10 }}>
             Cancel
@@ -102,7 +109,7 @@ interface TurnViewProps {
 }
 
 const backToMainTitle = (): string =>
-  `The game report${gameReviewEnabled() ? ' and the Game review show' : ' shows'} on the main line. Same as Main line in the Line selector`;
+  `The game report and the Game review show on the main line. Same as Main line in the Line selector`;
 
 const showHead = (box: HTMLElement | null) => box?.querySelector('.ps-eval-analysis-row')?.scrollIntoView({ block: 'nearest' });
 
@@ -138,7 +145,7 @@ function TurnCards({ leadAnalysis, analysis, playerNames, reads, onPickChoice, o
           />
         )}
       </div>
-      {gameReviewEnabled() && reviewAnalyses && linesHost && (
+      {reviewAnalyses && linesHost && (
         <GameReviewPanel
           analyses={reviewAnalyses} results={graph.results} playerNames={playerNames} doubles={!!doubles} host={linesHost}
           currentTurn={shown} open={reviewOpen} onToggle={onReviewToggle}
@@ -225,7 +232,7 @@ function GraphMarksLegend({ marks, playerNames }: { marks: ReturnType<typeof rev
 
 function GraphView(props: GameGraphSectionProps) {
   const { graph, playerNames, currentTurn, currentLine, selectTurn, reportLeads, variation, graphMaxTurn, reviewAnalyses } = props;
-  const marks = useMemo(() => (gameReviewEnabled() ? reviewMarks(reviewAnalyses) : []), [reviewAnalyses]);
+  const marks = useMemo(() => reviewMarks(reviewAnalyses), [reviewAnalyses]);
   return (
     <>
       <EvalGraph
@@ -250,19 +257,20 @@ function GraphView(props: GameGraphSectionProps) {
 
 function ReportOverview({ report, wantedRef, ...props }: GameGraphSectionProps & { report: GameReport; wantedRef: Wanted }) {
   const { graph, playerNames, selectTurn, reportLeads, reviewAnalyses, linesHost, doubles } = props;
+  const selectAndReveal = (turn: number) => { wantedRef.current = turn; selectTurn?.(turn); };
   return (
     <>
       <EvalGameReport
         report={report}
         playerNames={playerNames}
-        onSelectTurn={selectTurn}
+        onSelectTurn={selectAndReveal}
         leads={reportLeads}
         settingsFor={turn => (turn >= 1 ? graph.settings[turn - 1] ?? null : null)}
       />
-      {gameReviewEnabled() && reviewAnalyses && linesHost && (
+      {reviewAnalyses && linesHost && (
         <GameReviewPanel
           analyses={reviewAnalyses} results={graph.results} playerNames={playerNames} doubles={!!doubles}
-          host={linesHost} onSelectTurn={turn => { wantedRef.current = turn; selectTurn?.(turn); }} open={props.reviewOpen} onToggle={props.onReviewToggle}
+          host={linesHost} onSelectTurn={selectAndReveal} open={props.reviewOpen} onToggle={props.onReviewToggle}
         />
       )}
     </>

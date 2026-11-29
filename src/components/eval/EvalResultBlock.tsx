@@ -1,10 +1,12 @@
-import { type EvalResult, type RankedChoice, formatLine, winDeltaText, winPercent } from '@fulllifegames/eval-engine';
+import { type EvalResult, type RankedChoice, chanceGapPoints, formatLine, winPercent } from '@fulllifegames/eval-engine';
 import type { EvalStatus, TurnEvalSettings } from '../../hooks/useEvaluation';
 import { EvalMatrixView } from '../EvalMatrixView';
 import { MiniBar } from '../EvalTurnAnalysis';
 import { exploreTitle, readsReply } from './turn-copy';
 import { rowLineTail } from '../../lib/row-line';
 import { floorReplyUnlisted } from '../../lib/unlisted-floor';
+
+const BAR_TITLE = "The bar shows the search's value for this position; the lines below show the checked table of choices, and the two can sit a few points apart.";
 
 // Displayed values are win probabilities ("52%") and point deltas ("−8%").
 
@@ -16,7 +18,7 @@ function ChoiceDetail({ choice, index, best, faintedFraction, tail }: {
   tail?: { p1: string; p2: string }[];
 }) {
   const evPct = winPercent(choice.ev, faintedFraction);
-  const gap = best ? choice.ev - best.ev : 0;
+  const behind = best ? chanceGapPoints(best.ev, choice.ev, faintedFraction) : 0;
   return (
     <>
       <span className="ps-eval-choice-main">
@@ -25,7 +27,7 @@ function ChoiceDetail({ choice, index, best, faintedFraction, tail }: {
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', color: '#aab' }}>
           <MiniBar value={choice.ev} />
           {evPct}%
-          {index > 0 && gap < 0 && <span style={{ color: '#778' }}>({winDeltaText(gap)})</span>}
+          {index > 0 && behind > 0 && <span style={{ color: '#778' }}>(−{behind}%)</span>}
         </span>
       </span>
       {tail && tail.length > 0 && (
@@ -42,7 +44,7 @@ function choiceTooltip(
 ): string {
   return `Win probability ${winPercent(choice.ev, faintedFraction)}% vs balanced play; higher is better for this side` +
     ` · guaranteed at least ${winPercent(choice.worstCase, faintedFraction)}%` +
-    (choice.punishedBy ? ` (worst reply: ${reply ?? choice.punishedBy}${unlisted ? ', which the matrix dialog does not list' : ''})` : '') +
+    (choice.punishedBy ? ` (worst reply: ${choice.punishedBy}${unlisted ? ', which the matrix dialog does not list' : ''})` : '') +
     '. Choices are ranked by their value against balanced play.' +
     (clickable ? ' ' + exploreTitle(opponentReads, reply) : '');
 }
@@ -64,7 +66,7 @@ function ChoiceList({
     <div className="ps-eval-column">
       {choices.slice(0, 3).map((choice, index) => {
         const read = readsReply(opponentReads, { result, side }, choice)?.reply.label;
-        const unlisted = floorReplyUnlisted(result, side, { punishedBy: read ?? choice.punishedBy });
+        const unlisted = floorReplyUnlisted(result, side, choice);
         const tooltip = choiceTooltip(choice, !!onPickChoice, unlisted, faintedFraction, opponentReads, read);
         const detail = <ChoiceDetail choice={choice} index={index} best={best} faintedFraction={faintedFraction} tail={rowLineTail(result, side, choice)} />;
         return onPickChoice ? (
@@ -128,11 +130,11 @@ export function EvalResultBlock({ result, status, playerNames, positionLabel, re
       {positionLabel && (
         <div style={{ fontSize: 10, color: '#8fa3bd', marginBottom: 2 }}>{positionLabel}</div>
       )}
-      <div className="ps-eval-labels">
+      <div className="ps-eval-labels" title={BAR_TITLE}>
         <span className="ps-eval-bar-p1">{playerNames[0]} {p1Pct}%</span>
         <span className="ps-eval-bar-p2">{playerNames[1]} {100 - p1Pct}%</span>
       </div>
-      <div className="ps-eval-bar" role="img" aria-label={`Advantage estimate: ${playerNames[0]} ${p1Pct}%, ${playerNames[1]} ${100 - p1Pct}%`}>
+      <div className="ps-eval-bar" role="img" title={BAR_TITLE} aria-label={`Advantage estimate: ${playerNames[0]} ${p1Pct}%, ${playerNames[1]} ${100 - p1Pct}%`}>
         <div className="ps-eval-bar-fill" style={{ width: `${p1Pct}%` }} />
         <div className="ps-eval-bar-tick" />
       </div>

@@ -1,4 +1,4 @@
-import { regretText, TIER_THRESHOLDS, type EvalLine, type EvalResult, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText, winPercent } from '@fulllifegames/eval-engine';
+import { chanceGapText, REGRET_SPAN_MIN, regretText, TIER_THRESHOLDS, type EvalLine, type EvalResult, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
 import { opponentReadsEnabled } from '../../lib/feature-flags';
 import type { RowValues } from '../../lib/line-view';
 import { worstReply, type WorstReply } from '../../lib/worst-reply';
@@ -126,22 +126,17 @@ export function resultPositionLabel(
   return match && replacement ? `Replacement after turn ${turn - 1} · ${line}` : `Turn ${turn} · ${line}`;
 }
 
-const chanceGapText = (better: number, played: number, faintedFraction?: number | null): string =>
-  `−${Math.max(0, winPercent(better, faintedFraction) - winPercent(played, faintedFraction))}%`;
-
-/** Up to a regret of 1 the chip is the gap of the two chances the card prints; over 1 it names both. */
+/** The chip is the gap of the grade's own pair, in a read's frame too; over a regret of 1 it names both chances. */
 export function regretView(name: string, side: SideAnalysis, regret: number): { text: string; title: string } {
-  const from = side.best ? comparisonTarget(side, side.best).value : undefined;
+  const from = side.best ? (side.bestNull?.alternative ?? side.best).ev : undefined;
   const to = side.played?.ev;
   if (from === undefined || to === undefined) {
     return { text: winDeltaText(-regret), title: `${name} gave up this much win probability vs the engine's best.` };
   }
-  const spanned = regretText(regret, from, to, side.faintedFraction);
-  if (spanned === winDeltaText(-regret)) {
-    return { text: chanceGapText(from, to, side.faintedFraction), title: `${name} gave up this much win probability vs the engine's best.` };
-  }
+  const text = regretText(regret, from, to, side.faintedFraction);
+  if (regret <= REGRET_SPAN_MIN) return { text, title: `${name} gave up this much win probability vs the engine's best.` };
   return {
-    text: spanned,
+    text,
     title: `${name}'s win chance fell from ${winPctText(from, side.faintedFraction)} with the engine's line to ${winPctText(to, side.faintedFraction)} with the played choice ` +
       `(regret ${regret.toFixed(2)} on the score scale from −1 to 1).`,
   };

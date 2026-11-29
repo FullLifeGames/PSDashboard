@@ -173,6 +173,7 @@ value KEY_TURN_SWING
 value MIN_FORCED_MASS
 value PAYOFF_WINDOW
 value PROVER_BUDGET
+value REGRET_SPAN_MIN
 value REGRET_THRESHOLD
 value SEARCH_BUDGET_DEFAULT
 value SIM_FAST_DEFAULT
@@ -202,6 +203,8 @@ value captureSerializedPosition
 value cellKey
 value chainCount
 value chainResults
+value chanceGapPoints
+value chanceGapText
 value chanceRolled
 value checkEngine
 value checkGameTeams

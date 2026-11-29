@@ -76,6 +76,20 @@ describe('GameGraphSection', () => {
     expect(screen.getByText('analyzing… turn 3/12')).toBeInTheDocument();
   });
 
+  test.each([['singles', false], ['doubles', true]] as const)('%s: the counter starts at turn 1, and the later passes name the turns they check', (kind, doubles) => {
+    const shown = (progress: { done: number; total: number; task?: 'key' | 'rest' }) => {
+      const { unmount } = render(<GameGraphSection {...props({ doubles, graph: evalGraph(kind, { running: true, progress }) })} />);
+      const text = document.body.textContent ?? '';
+      unmount();
+      return text.match(/analyzing…[^C]*/)?.[0].trim();
+    };
+    expect(shown({ done: 0, total: 28 })).toBe('analyzing… turn 1/28');
+    expect(shown({ done: 11, total: 11 })).toBe('analyzing… turn 11/11');
+    expect(shown({ done: 0, total: 7, task: 'key' })).toBe('analyzing… key turns 1/7');
+    expect(shown({ done: 2, total: 7, task: 'key' })).toBe('analyzing… key turns 2/7');
+    expect(shown({ done: 2, total: 4, task: 'rest' })).toBe('analyzing… other turns 2/4');
+  });
+
   test('a sweep that a single evaluation stopped says where it stopped and offers Analyze again', () => {
     const stopped = evalGraph('singles', { running: false, stopped: { done: 1, total: 2 } });
     render(<GameGraphSection {...props({ graph: stopped })} />);
@@ -227,6 +241,13 @@ describe('GameGraphSection.review', () => {
       expect(container.querySelectorAll('[data-review-mark]')).toHaveLength(2);
     });
 
+    test.each([['singles', false], ['doubles', true]] as const)('%s: the report view draws the review, its marks and the legend', (kind, doubles) => {
+      const { container } = render(<GameGraphSection {...props({ graph: evalGraph(kind), doubles })} />);
+      expect(screen.getByRole('button', { name: /Game review · what the engine would have played/ })).toBeInTheDocument();
+      expect(container.querySelectorAll('[data-review-mark]')).toHaveLength(2);
+      expect(screen.getByTestId('graph-marks-legend')).toBeInTheDocument();
+    });
+
     describe.each([['singles', false], ['doubles', true]] as const)('%s: the review in the turn view', (kind, doubles) => {
       const graded = analyses.map(analysis => analysis);
       graded[3] = turnAnalysis(4, doubles
@@ -276,6 +297,22 @@ describe('GameGraphSection.review', () => {
         const { rerender } = render(<GameGraphSection {...wired} />);
         await userEvent.click(screen.getByRole('button', { name: /Game review/ }));
         await userEvent.click(screen.getByRole('button', { name: 'T7' }));
+        expect(wired.selectTurn).toHaveBeenCalledWith(7);
+        expect(scroll).not.toHaveBeenCalled();
+        rerender(<GameGraphSection {...turnView(7, { selectTurn: wired.selectTurn })} />);
+        expect(scroll).toHaveBeenCalledTimes(1);
+        expect((scroll.mock.contexts[0] as Element).matches('.ps-eval-analysis > .ps-eval-analysis-row')).toBe(true);
+        rerender(<GameGraphSection {...turnView(9, { selectTurn: wired.selectTurn })} />);
+        expect(scroll).toHaveBeenCalledTimes(1);
+      });
+
+      test('a click on a key-turn row of the game report brings the card into view once the turn view has opened', async () => {
+        const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+        onTestFinished(() => scroll.mockRestore());
+        const report = gameReport({ keyMoments: [turnAnalysis(7, { attribution: 'chance', swing: -0.35 })] });
+        const wired = props({ graph: evalGraph(kind), doubles, reviewAnalyses: graded, report });
+        const { rerender } = render(<GameGraphSection {...wired} />);
+        await userEvent.click(screen.getByRole('button', { name: /^T7/ }));
         expect(wired.selectTurn).toHaveBeenCalledWith(7);
         expect(scroll).not.toHaveBeenCalled();
         rerender(<GameGraphSection {...turnView(7, { selectTurn: wired.selectTurn })} />);
