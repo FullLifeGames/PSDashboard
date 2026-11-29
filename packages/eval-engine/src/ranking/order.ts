@@ -2,6 +2,11 @@ import type { EvalMatrix, EvalResult, RankedChoice } from '../types.ts';
 import { cellKey, type PvStep, type Ranked, type ValueMatrix } from './matrix.ts';
 import { snapToValue, solveMatrixGame, type MatrixSolution } from './solve.ts';
 
+/** The order of ranked options: value, then worst case, then the mean over the opponent's options, each descending. */
+export function byRank(a: Pick<RankedChoice, 'ev' | 'worstCase' | 'expected'>, b: Pick<RankedChoice, 'ev' | 'worstCase' | 'expected'>): number {
+  return b.ev - a.ev || b.worstCase - a.worstCase || b.expected - a.expected;
+}
+
 function rankRows(matrix: ValueMatrix, solution: MatrixSolution, rootValue: number): RankedChoice[] {
   const { p1Options, p2Options, values } = matrix;
   return p1Options.map((option, i) => {
@@ -27,10 +32,9 @@ function rankRows(matrix: ValueMatrix, solution: MatrixSolution, rootValue: numb
       choice: option.choice, label: option.label,
       worstCase: worst, expected: sum / p2Options.length, ev: snapToValue(ev, solution.value), punishedBy,
     };
-  }).sort((a, b) => b.ev - a.ev || b.worstCase - a.worstCase);
+  }).sort(byRank);
 }
 
-// p2's own perspective: its worst case is the p1 maximum, negated.
 function rankColumns(matrix: ValueMatrix, solution: MatrixSolution, rootValue: number): RankedChoice[] {
   const { p1Options, p2Options, values } = matrix;
   return p2Options.map((option, j) => {
@@ -56,7 +60,7 @@ function rankColumns(matrix: ValueMatrix, solution: MatrixSolution, rootValue: n
       choice: option.choice, label: option.label,
       worstCase: -worst, expected: -(sum / p1Options.length), ev: -snapToValue(ev, solution.value), punishedBy,
     };
-  }).sort((a, b) => b.ev - a.ev || b.worstCase - a.worstCase);
+  }).sort(byRank);
 }
 
 function solvedMatrixOut(matrix: ValueMatrix, solution: MatrixSolution): EvalMatrix {
