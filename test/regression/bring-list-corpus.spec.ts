@@ -7,7 +7,6 @@ import {
 import { loadSimMods, serializePreviewPosition } from '@fulllifegames/eval-engine';
 import { bringLimitedGames, CORPUS_FULL, corpusSample } from './corpus-sample';
 
-// Skipped without `.fit-corpus`; a plain run plays the sample of `corpus-sample.ts`, `CORPUS_SWEEP=full` all.
 // A Ditto that copied a foe stands in the snapshot as the foe's species: the list must not name the copy.
 const HAVE_CORPUS = existsSync(join(process.cwd(), '.fit-corpus'));
 

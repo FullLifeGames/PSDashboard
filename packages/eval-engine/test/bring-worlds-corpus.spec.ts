@@ -10,7 +10,6 @@ import { serializePreviewPosition } from '../src/branch-engine';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { bringLimitedGames, CORPUS_FULL, corpusSample } from '../../../test/regression/corpus-sample';
 
-// A plain run plays the sample of `corpus-sample.ts` and every game with over three worlds; `CORPUS_SWEEP=full` all.
 const HAVE_CORPUS = existsSync(join(process.cwd(), '.fit-corpus'));
 
 type Family = 'VGC SV' | 'Champions VGC bo1' | 'Champions VGC bo3' | 'BSS';
