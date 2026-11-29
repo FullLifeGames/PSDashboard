@@ -324,13 +324,14 @@ describe('the Lines section with Opponent reads my move on', () => {
     const asTop = hurtBy([{ ...singlesLine, steps: meetsSurf.steps }]);
     const { container, unmount } = read(asTop);
     expect(screen.getByText('same line as above: its reply hurts most (at worst 32%)')).toHaveClass('ps-eval-line-same');
+    expect(screen.getByText('same line as above: its reply hurts most (at worst 32%)')).toHaveAttribute('title', expect.stringMatching(/^At worst: .*averaged over every die the search tried/));
     expect(container.querySelector('.ps-eval-line-turn')).toBeNull();
     unmount();
     const thinCells = hurtBy([{ ...singlesLine, steps: meetsSurf.steps }]);
     thinCells.matrix = { ...thinCells.matrix!, cells: [[{ visits: 2, verified: false }, { visits: 2, verified: false }], [{ visits: 2, verified: false }, { visits: 2, verified: false }]] };
     thinCells.perSide.p2[0] = { ...thinCells.perSide.p2[0], punishedBy: 'Surf' };
     read(thinCells);
-    expect(screen.getByText('same line as above: its reply hurts most')).toBeInTheDocument();
+    expect(screen.getByText('same line as above: its reply hurts most')).not.toHaveAttribute('title');
   });
 
   test('doubles, read mode: the joint answer is tagged like a single one, "at worst" leads', () => {

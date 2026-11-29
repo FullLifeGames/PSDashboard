@@ -77,7 +77,7 @@ function ReadRow({ block }: { block: LineBlockView }) {
   return (
     <div className="ps-eval-line-block">
       <div className="ps-eval-line-head"><span className="role">{block.roleShort}</span></div>
-      <span className="ps-eval-line-same">{block.readRow}</span>
+      <span className="ps-eval-line-same" title={block.readTitle ?? undefined}>{block.readRow}</span>
     </div>
   );
 }

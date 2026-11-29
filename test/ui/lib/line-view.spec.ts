@@ -427,13 +427,15 @@ describe('the short head of a line in the Lines section', () => {
     expect(block.numbers).toBe(`at worst 49% · line ends ${winPctText(line.end, line.endFainted)}`);
     expect(block.numbersTitle).toBe(NUMBERS_TITLE);
     expect(block.tag).toEqual({ text: '(hurts most)', hurts: true, title: 'The lowest win chance for this choice among the replies the search ranks and tried often enough.' });
-    expect(block.readRow).toContain('same line as above: its reply hurts most (at worst 49%)');
+    expect(block.readRow).toBe('same line as above: its reply hurts most (at worst 49%)');
+    expect(block.readTitle).toBe(NUMBERS_TITLE);
   });
 
   test('a thin cell prices no "at worst", and the tag title says why', () => {
     const block = withLine(bothRolesLine, { ...singles, ranks, rowValues: { p1: { engine: '20%' } }, worst: worst('Hydro Pump', 'punisher') });
     expect(block.numbers).toBe(`row 20% · line ends ${winPctText(bothRolesLine.end, bothRolesLine.endFainted)}`);
     expect(block.tag?.title).toBe("No reply of this choice was tried often enough; this is the row's lowest reply, from a thinly searched cell.");
+    expect(block.readTitle).toBeNull();
   });
 
   test('a line against another reply gets the row that says no line exists, and a worst line gets none', () => {

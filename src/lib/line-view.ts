@@ -36,6 +36,7 @@ export interface LineBlockView {
   stopTitle: string;
   seed: string | null;
   readRow: string | null;
+  readTitle: string | null;
 }
 
 export interface LineTag { text: string; hurts: boolean; title?: string }
@@ -282,12 +283,13 @@ const tagOf = (parts: ReplyParts | null): LineTag | null => {
 
 const READ_NUMBERS_TITLE = 'At worst: the win chance against the reply that hurts this choice most, averaged over every die the search tried. Only replies the search ranks and tried often enough count. A line follows one answer with each die at its likeliest result.';
 
-function readRowOf(line: EvalLine, parts: ReplyParts | null, ctx: Pick<LineViewContext, 'worst'>): string | null {
+function readRowOf(line: EvalLine, parts: ReplyParts | null, ctx: Pick<LineViewContext, 'worst'>): { text: string; title: string | null } | null {
   if (!ctx.worst || line.versus === 'worst') return null;
   const hurt = ctx.worst(line.side, line);
-  if (hurt && hurt.basis !== 'best' && parts?.hurts) return `same line as above: its reply hurts most${hurt.cell === null ? '' : ` (at worst ${hurt.cell})`}`;
-  if (hurt && hurt.basis !== 'best' && parts) return `no line against ${hurt.label}, the reply that hurts most`;
-  return 'same line as above: the search names no reply that hurts it more';
+  const title = hurt?.cell ? READ_NUMBERS_TITLE : null;
+  if (hurt && hurt.basis !== 'best' && parts?.hurts) return { text: `same line as above: its reply hurts most${hurt.cell === null ? '' : ` (at worst ${hurt.cell})`}`, title };
+  if (hurt && hurt.basis !== 'best' && parts) return { text: `no line against ${hurt.label}, the reply that hurts most`, title: null };
+  return { text: 'same line as above: the search names no reply that hurts it more', title: null };
 }
 
 function worstNote(line: EvalLine, reply: LineReply | null, ctx: Pick<LineViewContext, 'worst'>): string | null {
@@ -301,15 +303,16 @@ function tooltipOf(every: string[]): string {
   return every.length === 0 ? `${head}: none to force.` : `${head}:\n${every.join('\n')}`;
 }
 
-type ShortHead = Pick<LineBlockView, 'roleShort' | 'numbers' | 'numbersTitle' | 'tag' | 'stop' | 'stopTitle' | 'seed' | 'readRow'>;
+type ShortHead = Pick<LineBlockView, 'roleShort' | 'numbers' | 'numbersTitle' | 'tag' | 'stop' | 'stopTitle' | 'seed' | 'readRow' | 'readTitle'>;
 
 function shortHead(line: EvalLine, parts: ReplyParts | null, row: string | null, ctx: LineViewContext): ShortHead {
   const endPct = winPctText(line.end, line.endFainted);
   const cell = parts?.hurts?.cell;
   const draws = unforcedParts(line);
+  const read = readRowOf(line, parts, ctx);
   return {
     roleShort: roleShortText(line, ctx.neverActed?.[line.side]), tag: tagOf(parts), stop: stopRow(line, ctx.playerNames), stopTitle: STOP_TITLE,
-    seed: draws && `seed decides: ${draws.words}`, readRow: readRowOf(line, parts, ctx),
+    seed: draws && `seed decides: ${draws.words}`, readRow: read?.text ?? null, readTitle: read?.title ?? null,
     numbers: cell ? `at worst ${cell} · line ends ${endPct}` : row === null ? `line ends ${endPct}` : `row ${row} · line ends ${endPct}`,
     numbersTitle: cell ? READ_NUMBERS_TITLE : LINE_DIFFERS_SENTENCE,
   };
