@@ -17,7 +17,7 @@ const DRAW_WORDS: Record<DieKind | 'unnamed draw', { words: string; plural: bool
   'end-of-turn': { words: 'chances at the end of the turn', plural: true },
   'random-target': { words: 'random targets', plural: true },
   'drag': { words: 'which Pokémon a move drags in', plural: false },
-  'unnamed draw': { words: 'sleep turns, random targets and similar draws', plural: true },
+  'unnamed draw': { words: 'draws that no die names', plural: true },
 };
 
 export function unforcedParts(line: EvalLine): { words: string; several: boolean } | null {

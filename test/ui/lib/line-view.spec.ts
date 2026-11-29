@@ -113,7 +113,7 @@ describe('lineBlocks', () => {
 
   test('a line that leaves a draw to the seed says what the click cannot force', () => {
     const [block] = lineBlocks([{ ...singlesLine, unforced: ['hit-count', 'unnamed draw'] }], singles);
-    expect(block.note).toBe('The click cannot force the number of hits of a multi-hit move, sleep turns, random targets and similar draws. The seed decides them.');
+    expect(block.note).toBe('The click cannot force the number of hits of a multi-hit move, draws that no die names. The seed decides them.');
     expect(lineBlocks([singlesLine], singles)[0].note).toBeNull();
   });
 });
@@ -459,7 +459,7 @@ describe('the short head of a line in the Lines section', () => {
     const block = withLine({ ...line, awaits, unforced: ['unnamed draw'] }, ctx);
     expect(block.stop).toBe(`stops before ${ctx.playerNames[awaits === 'p1' ? 0 : 1]}'s replacement`);
     expect(block.stopTitle).toBe('Its end is the board before the switch-in.');
-    expect(block.seed).toBe('seed decides: sleep turns, random targets and similar draws');
+    expect(block.seed).toBe('seed decides: draws that no die names');
     expect(withLine({ ...line, awaits: 'both' }, ctx).stop).toBe(`stops before ${ctx.playerNames[0]}'s and ${ctx.playerNames[1]}'s replacements`);
     expect(withLine(line, ctx)).toMatchObject({ stop: null, seed: null });
   });

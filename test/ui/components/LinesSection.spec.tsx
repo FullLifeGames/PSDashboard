@@ -66,8 +66,8 @@ describe('LinesSection', () => {
 
   test.each([['singles', singlesLine, SINGLES_NAMES, false], ['doubles', doublesLine, DOUBLES_NAMES, true]] as const)('%s: a line that leaves a draw to the seed gets a short row, with the sentence as its title', (_kind, line, names, doubles) => {
     render(<LinesSection turn={20} result={withLines([{ ...line, unforced: ['unnamed draw'] }])} playerNames={names} doubles={doubles} host={host()} />);
-    const row = screen.getByText('seed decides: sleep turns, random targets and similar draws');
-    expect(row).toHaveAttribute('title', 'The click cannot force sleep turns, random targets and similar draws. The seed decides them.');
+    const row = screen.getByText('seed decides: draws that no die names');
+    expect(row).toHaveAttribute('title', 'The click cannot force draws that no die names. The seed decides them.');
     expect(row.closest('.ps-eval-line-turn')).toHaveClass('stop');
   });
 
