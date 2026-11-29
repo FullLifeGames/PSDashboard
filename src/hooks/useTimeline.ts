@@ -123,12 +123,20 @@ type FrameTurnRef = { current: number | null };
 // The bound outlasts a new frame document's load (over four seconds under the full e2e suite).
 const PLAY_IN_GUARD_MS = 20_000;
 
-// `toFrame`: the pointer takes a turn the frame shows, never seeks it; `true`: the last turn any frame reported,
+// `toFrame`: the pointer takes a turn the frame shows, seeking only past it; `true`: the last turn any frame reported,
 // a number: the turn the frame is about to show (Watch from turn N).
 type Navigate = (
   position: TimelinePosition,
   opts?: { seek?: boolean; internal?: boolean; followPlay?: boolean; toFrame?: true | number },
 ) => void;
+
+function navigationSeeks(
+  opts: Parameters<Navigate>[1], frameTurn: number | null, atFrame: number | null, span: VariationSpan | null, ended: boolean,
+): boolean {
+  if (atFrame === null) return opts?.seek !== false;
+  if (opts?.toFrame !== true || frameTurn === null || span === null || frameTurn >= atFrame) return false;
+  return !(ended && atFrame === variationTip(span));
+}
 
 function useNavigateTo(args: NavArgs, seekIntentRef: SeekIntentRef, frameTurnRef: FrameTurnRef) {
   const { pointer, derived, interruptPlayOut, onNavigate, variationEnded } = args;
@@ -150,11 +158,11 @@ function useNavigateTo(args: NavArgs, seekIntentRef: SeekIntentRef, frameTurnRef
       : position.line;
     setViewLine(sticky);
     onNavigate();
-    if (atFrame !== null) {
-      seekIntentRef.current = null;
-    } else if (opts?.seek !== false) {
+    if (navigationSeeks(opts, frameTurn, atFrame, variationSpan, variationEnded)) {
       setNavSeek(prev => ({ turn: next.turn, seq: (prev?.seq ?? 0) + 1 }));
       seekIntentRef.current = { turn: next.turn, until: Date.now() + 4000 };
+    } else if (atFrame !== null) {
+      seekIntentRef.current = null;
     }
   }, [maxTurn, variationSpan, variationEnded, setViewTurn, setViewLine, setViewT0, setNavSeek, setFollowedPlay, interruptPlayOut, onNavigate, seekIntentRef, frameTurnRef]);
 
