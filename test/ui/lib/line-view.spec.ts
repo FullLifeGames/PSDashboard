@@ -394,6 +394,7 @@ describe('the short head of a line in the Lines section', () => {
   const ranks = { p1: ['Draining Kiss', 'Surf'], p2: ['Hydro Pump', 'Hyper Voice'] };
   const worst = (label: string, basis: 'cell' | 'punisher' = 'cell', cell: string | null = basis === 'cell' ? '49%' : null) => () => ({ label, basis, cell });
   const withLine = (line: EvalLine, ctx: LineViewContext) => lineBlocks([line], ctx)[0];
+  const NUMBERS_TITLE = 'At worst: the win chance against the reply that hurts this choice most, averaged over every die the search tried. Only replies the search ranks and tried often enough count. A line follows one answer with each die at its likeliest result.';
 
   test.each([
     ['engine line', singlesLine, {}],
@@ -424,14 +425,15 @@ describe('the short head of a line in the Lines section', () => {
   test.each([['singles', bothRolesLine, singles, 'Hydro Pump'], ['doubles', doublesLine, { ...doubles, ranks: { p1: [], p2: ['Sucker Punch → Terapagos + Protect'] } }, 'Sucker Punch → Terapagos + Protect']] as const)('%s: a reply that hurts most puts "at worst" before the line end and tags "(hurts most)"', (_kind, line, ctx, reply) => {
     const block = withLine(line, { ...ctx, ranks: ctx.ranks ?? ranks, worst: worst(reply) });
     expect(block.numbers).toBe(`at worst 49% · line ends ${winPctText(line.end, line.endFainted)}`);
-    expect(block.tag).toEqual({ text: '(hurts most)', hurts: true, title: 'The reply the search rates lowest for this choice.' });
+    expect(block.numbersTitle).toBe(NUMBERS_TITLE);
+    expect(block.tag).toEqual({ text: '(hurts most)', hurts: true, title: 'The lowest win chance for this choice among the replies the search ranks and tried often enough.' });
     expect(block.readRow).toContain('same line as above: its reply hurts most (at worst 49%)');
   });
 
   test('a thin cell prices no "at worst", and the tag title says why', () => {
     const block = withLine(bothRolesLine, { ...singles, ranks, rowValues: { p1: { engine: '20%' } }, worst: worst('Hydro Pump', 'punisher') });
     expect(block.numbers).toBe(`row 20% · line ends ${winPctText(bothRolesLine.end, bothRolesLine.endFainted)}`);
-    expect(block.tag?.title).toBe('The reply the search rates lowest for this choice, from a thinly searched cell.');
+    expect(block.tag?.title).toBe("No reply of this choice was tried often enough; this is the row's lowest reply, from a thinly searched cell.");
   });
 
   test('a line against another reply gets the row that says no line exists, and a worst line gets none', () => {

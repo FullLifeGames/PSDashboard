@@ -269,14 +269,18 @@ function replyParts(line: EvalLine, ctx: Pick<LineViewContext, 'ranks' | 'player
   return { label, rank: `${name}'s ${rankWords(at + 1)} in this search`, off: true, short: rankWords(at + 1) };
 }
 
+const CELL_TAG_TITLE = 'The lowest win chance for this choice among the replies the search ranks and tried often enough.';
+
+const THIN_TAG_TITLE = "No reply of this choice was tried often enough; this is the row's lowest reply, from a thinly searched cell.";
+
 const tagOf = (parts: ReplyParts | null): LineTag | null => {
   if (!parts) return null;
   const text = `(${parts.short})`;
-  if (parts.hurts) return { text, hurts: true, title: `The reply the search rates lowest for this choice${parts.hurts.thin ? ', from a thinly searched cell' : ''}.` };
+  if (parts.hurts) return { text, hurts: true, title: parts.hurts.thin ? THIN_TAG_TITLE : CELL_TAG_TITLE };
   return { text, hurts: false, ...(parts.off ? { title: REPLY_OFF_TOP_TITLE } : {}) };
 };
 
-const READ_NUMBERS_TITLE = 'At worst: the win chance against the reply that hurts this choice most. A line follows one answer with each die at its likeliest result.';
+const READ_NUMBERS_TITLE = 'At worst: the win chance against the reply that hurts this choice most, averaged over every die the search tried. Only replies the search ranks and tried often enough count. A line follows one answer with each die at its likeliest result.';
 
 function readRowOf(line: EvalLine, parts: ReplyParts | null, ctx: Pick<LineViewContext, 'worst'>): string | null {
   if (!ctx.worst || line.versus === 'worst') return null;
