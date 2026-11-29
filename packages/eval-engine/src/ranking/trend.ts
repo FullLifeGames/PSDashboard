@@ -1,5 +1,6 @@
 import type { EvalResult } from '../types.ts';
 import { cellKey, type ValueMatrix } from './matrix.ts';
+import { sortByRank } from './order.ts';
 import { MIN_TREND_WEIGHT, tieGroups, TREND_MARGIN, type TieRow } from './ties.ts';
 
 /** The mean of a cell's trends in one shared sum order, so the sync search and the orchestrator book the same bits. */
@@ -84,7 +85,9 @@ export function applyTrendExtrapolation(
   }
   if (applied) {
     for (const side of ['p1', 'p2'] as const) {
-      result.perSide[side].sort((a, b) => b.ev - a.ev || b.worstCase - a.worstCase);
+      const options = side === 'p1' ? matrix.p1Options : matrix.p2Options;
+      sortByRank(result.perSide[side], matrix.values, side, mixes[side],
+        entry => options.findIndex(option => option.choice === entry.choice));
     }
   }
   return applied;

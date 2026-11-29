@@ -2,7 +2,7 @@ import { positionBattle, type ChoiceOption, type SimPosition } from '../../forwa
 import type { TeraAllowance } from '../../types.ts';
 import type { StaticRuleset } from '../../score/weights.ts';
 import { endgameKey } from '../key.ts';
-import { byRank } from '../../ranking/order.ts';
+import { sortByRank } from '../../ranking/order.ts';
 import { snapToValue } from '../../ranking/solve.ts';
 import { oneTurnMatrix } from '../solver.ts';
 import type { WinMeter } from './budget.ts';
@@ -38,14 +38,14 @@ export class FirstChoice {
     if (matrix) {
       const rows = matrix.values;
       const cols = matrix.p2.map((_, col) => rows.map(row => row[col]));
-      const own = matrix.p1.map((option, row) => ({
+      const own = sortByRank(matrix.p1.map((option, row) => ({
         option, ev: snapToValue(matrix.p2Mix.reduce((sum, weight, col) => sum + weight * rows[row][col], 0), matrix.value),
         worstCase: Math.min(...rows[row]), expected: rows[row].reduce((sum, cell) => sum + cell, 0) / rows[row].length,
-      })).sort(byRank).map(({ option, ev }) => ({ option, value: ev }));
-      const foe = matrix.p2.map((option, col) => ({
+      })), rows, 'p1', matrix.p1Mix).map(({ option, ev }) => ({ option, value: ev }));
+      const foe = sortByRank(matrix.p2.map((option, col) => ({
         option, ev: -snapToValue(matrix.p1Mix.reduce((sum, weight, row) => sum + weight * rows[row][col], 0), matrix.value),
         worstCase: -Math.max(...cols[col]), expected: -(cols[col].reduce((sum, cell) => sum + cell, 0) / cols[col].length),
-      })).sort(byRank).map(({ option, ev }) => ({ option, value: ev }));
+      })), rows, 'p2', matrix.p2Mix).map(({ option, ev }) => ({ option, value: ev }));
       result = { p1: own[0].option, p2: foe[0].option, ranked: { p1: own, p2: foe } };
     }
     this.memo.set(key, result);

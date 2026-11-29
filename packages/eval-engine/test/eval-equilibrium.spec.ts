@@ -162,6 +162,23 @@ describe('equilibrium-aware ranking', () => {
     expect(ranked.p2.map(choice => choice.choice)).toEqual(['p2c1', 'p2c0']);
   });
 
+  test('rows tied on value and floor order by the side\'s own weight in the solution before the mean', () => {
+    const ranked = rankFromMatrix(matrixOf([[-0.6, -1, -0.6], [-1, 0.8, -0.6]]), 0);
+    expect(ranked.p1[0].ev).toBe(ranked.p1[1].ev);
+    expect(ranked.p1.map(choice => choice.worstCase)).toEqual([-1, -1]);
+    expect(ranked.p1.map(choice => choice.choice)).toEqual(['p1c0', 'p1c1']);
+    expect(ranked.p1[0].expected).toBeLessThan(ranked.p1[1].expected);
+    expect(ranked.p2[0].choice).toBe('p2c0');
+  });
+
+  test('a weakly dominated option ranks below its dominator even when the solution plays it', () => {
+    const ranked = rankFromMatrix(matrixOf([[0.9, 0.8], [0.9, 0.9]]), 0);
+    expect(ranked.p1.map(choice => choice.choice)).toEqual(['p1c1', 'p1c0']);
+    expect(ranked.p2.map(choice => choice.choice)).toEqual(['p2c1', 'p2c0']);
+    expect(ranked.p2[0].ev).toBe(ranked.p2[1].ev);
+    expect(ranked.p2.map(choice => choice.worstCase)).toEqual([-0.9, -0.9]);
+  });
+
   test('the result score is the game value clamped into the maximin interval', () => {
     const result = toResult(rankFromMatrix(matrixOf(mixedSpot), 0), 1);
     expect(result.gameValue).toBeCloseTo(0.2, 1);

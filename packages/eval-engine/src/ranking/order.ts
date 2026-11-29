@@ -2,14 +2,51 @@ import type { EvalMatrix, EvalResult, RankedChoice } from '../types.ts';
 import { cellKey, type PvStep, type Ranked, type ValueMatrix } from './matrix.ts';
 import { snapToValue, solveMatrixGame, type MatrixSolution } from './solve.ts';
 
-/** The order of ranked options: value, then worst case, then the mean over the opponent's options, each descending. */
-export function byRank(a: Pick<RankedChoice, 'ev' | 'worstCase' | 'expected'>, b: Pick<RankedChoice, 'ev' | 'worstCase' | 'expected'>): number {
-  return b.ev - a.ev || b.worstCase - a.worstCase || b.expected - a.expected;
+type RankKeys = Pick<RankedChoice, 'ev' | 'worstCase' | 'expected'>;
+interface TieKeys { dominated: number; weight: number }
+
+function weaklyDominated(values: number[][], side: 'p1' | 'p2', index: number): boolean {
+  const cells = (k: number): number[] => (side === 'p1' ? values[k] : values.map(row => -row[k]));
+  const mine = cells(index);
+  const count = side === 'p1' ? values.length : (values[0]?.length ?? 0);
+  for (let k = 0; k < count; k++) {
+    if (k === index) continue;
+    const other = cells(k);
+    if (other.every((cell, j) => cell >= mine[j]) && other.some((cell, j) => cell > mine[j])) return true;
+  }
+  return false;
+}
+
+/** Sorts options in place: value, worst case, undominated, own mix weight (1e-9 steps), mean; all descending. */
+export function sortByRank<T extends RankKeys>(
+  entries: T[],
+  values: number[][],
+  side: 'p1' | 'p2',
+  mix: number[],
+  optionIndex: (entry: T, position: number) => number = (_, position) => position,
+): T[] {
+  const tied = new Map<string, number>();
+  const tieKey = (entry: T): string => `${entry.ev}|${entry.worstCase}`;
+  for (const entry of entries) tied.set(tieKey(entry), (tied.get(tieKey(entry)) ?? 0) + 1);
+  const keys = new Map<T, TieKeys>();
+  entries.forEach((entry, position) => {
+    const index = optionIndex(entry, position);
+    const shared = (tied.get(tieKey(entry)) ?? 0) > 1 && index >= 0;
+    keys.set(entry, {
+      dominated: shared && weaklyDominated(values, side, index) ? 1 : 0,
+      weight: Math.round((mix[index] ?? 0) * 1e9),
+    });
+  });
+  return entries.sort((a, b) => {
+    const x = keys.get(a)!;
+    const y = keys.get(b)!;
+    return b.ev - a.ev || b.worstCase - a.worstCase || x.dominated - y.dominated || y.weight - x.weight || b.expected - a.expected;
+  });
 }
 
 function rankRows(matrix: ValueMatrix, solution: MatrixSolution, rootValue: number): RankedChoice[] {
   const { p1Options, p2Options, values } = matrix;
-  return p1Options.map((option, i) => {
+  return sortByRank(p1Options.map((option, i) => {
     if (p2Options.length === 0) {
       return {
         choice: option.choice, label: option.label,
@@ -32,12 +69,12 @@ function rankRows(matrix: ValueMatrix, solution: MatrixSolution, rootValue: numb
       choice: option.choice, label: option.label,
       worstCase: worst, expected: sum / p2Options.length, ev: snapToValue(ev, solution.value), punishedBy,
     };
-  }).sort(byRank);
+  }), values, 'p1', solution.p1Mix);
 }
 
 function rankColumns(matrix: ValueMatrix, solution: MatrixSolution, rootValue: number): RankedChoice[] {
   const { p1Options, p2Options, values } = matrix;
-  return p2Options.map((option, j) => {
+  return sortByRank(p2Options.map((option, j) => {
     if (p1Options.length === 0) {
       return {
         choice: option.choice, label: option.label,
@@ -60,7 +97,7 @@ function rankColumns(matrix: ValueMatrix, solution: MatrixSolution, rootValue: n
       choice: option.choice, label: option.label,
       worstCase: -worst, expected: -(sum / p1Options.length), ev: -snapToValue(ev, solution.value), punishedBy,
     };
-  }).sort(byRank);
+  }), values, 'p2', solution.p2Mix);
 }
 
 function solvedMatrixOut(matrix: ValueMatrix, solution: MatrixSolution): EvalMatrix {
