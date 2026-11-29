@@ -2,6 +2,7 @@ import { positionBattle, type ChoiceOption, type SimPosition } from '../../forwa
 import type { TeraAllowance } from '../../types.ts';
 import type { StaticRuleset } from '../../score/weights.ts';
 import { endgameKey } from '../key.ts';
+import { snapToValue } from '../../ranking/solve.ts';
 import { oneTurnMatrix } from '../solver.ts';
 import type { WinMeter } from './budget.ts';
 
@@ -37,8 +38,8 @@ export class FirstChoice {
     this.meter.cells += matrix?.cells ?? 0;
     let result: FirstChoices | null = null;
     if (matrix) {
-      const own = matrix.p1.map((option, row) => ({ option, value: matrix.p2Mix.reduce((sum, weight, col) => sum + weight * matrix.values[row][col], 0) })).sort(byValue);
-      const foe = matrix.p2.map((option, col) => ({ option, value: -matrix.p1Mix.reduce((sum, weight, row) => sum + weight * matrix.values[row][col], 0) })).sort(byValue);
+      const own = matrix.p1.map((option, row) => ({ option, value: snapToValue(matrix.p2Mix.reduce((sum, weight, col) => sum + weight * matrix.values[row][col], 0), matrix.value) })).sort(byValue);
+      const foe = matrix.p2.map((option, col) => ({ option, value: -snapToValue(matrix.p1Mix.reduce((sum, weight, row) => sum + weight * matrix.values[row][col], 0), matrix.value) })).sort(byValue);
       result = { p1: own[0].option, p2: foe[0].option, ranked: { p1: own, p2: foe } };
     }
     this.memo.set(key, result);

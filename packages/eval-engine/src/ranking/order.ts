@@ -1,6 +1,6 @@
 import type { EvalMatrix, EvalResult, RankedChoice } from '../types.ts';
 import { cellKey, type PvStep, type Ranked, type ValueMatrix } from './matrix.ts';
-import { solveMatrixGame, type MatrixSolution } from './solve.ts';
+import { snapToValue, solveMatrixGame, type MatrixSolution } from './solve.ts';
 
 function rankRows(matrix: ValueMatrix, solution: MatrixSolution, rootValue: number): RankedChoice[] {
   const { p1Options, p2Options, values } = matrix;
@@ -25,7 +25,7 @@ function rankRows(matrix: ValueMatrix, solution: MatrixSolution, rootValue: numb
     }
     return {
       choice: option.choice, label: option.label,
-      worstCase: worst, expected: sum / p2Options.length, ev, punishedBy,
+      worstCase: worst, expected: sum / p2Options.length, ev: snapToValue(ev, solution.value), punishedBy,
     };
   }).sort((a, b) => b.ev - a.ev || b.worstCase - a.worstCase);
 }
@@ -54,7 +54,7 @@ function rankColumns(matrix: ValueMatrix, solution: MatrixSolution, rootValue: n
     }
     return {
       choice: option.choice, label: option.label,
-      worstCase: -worst, expected: -(sum / p1Options.length), ev: -ev, punishedBy,
+      worstCase: -worst, expected: -(sum / p1Options.length), ev: -snapToValue(ev, solution.value), punishedBy,
     };
   }).sort((a, b) => b.ev - a.ev || b.worstCase - a.worstCase);
 }

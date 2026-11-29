@@ -58,8 +58,12 @@ describe('zero-sum matrix game solver', () => {
     expect(solveMatrixGame([[0.3]]).value).toBeCloseTo(0.3, 10);
     expect(solveMatrixGame([]).p1Mix).toEqual([]);
     expect(solveMatrixGame([[]]).p2Mix).toEqual([]);
-    expect(solveMatrixGame([[0.1, -0.4, 0.2]])).toMatchObject({ value: -0.4, p1Mix: [1], p2Mix: [0, 1, 0] });
-    expect(solveMatrixGame([[0.1], [0.5], [-0.2]])).toMatchObject({ value: 0.5, p1Mix: [0, 1, 0], p2Mix: [1] });
+    const oneRow = solveMatrixGame([[0.1, -0.4, 0.2]]);
+    expect(oneRow).toMatchObject({ p1Mix: [1], p2Mix: [0, 1, 0] });
+    expect(oneRow.value).toBeCloseTo(-0.4, 12);
+    const oneColumn = solveMatrixGame([[0.1], [0.5], [-0.2]]);
+    expect(oneColumn).toMatchObject({ p1Mix: [0, 1, 0], p2Mix: [1] });
+    expect(oneColumn.value).toBeCloseTo(0.5, 12);
   });
 
   test('the solver is deterministic', () => {
