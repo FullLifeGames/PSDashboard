@@ -1,4 +1,3 @@
-// Float noise on cells in [-1, 1] stays near 1e-15 after the shift, so these two tolerances sit far above it.
 const PIVOT = 1e-12;
 const SOLVE_TOLERANCE = 1e-9;
 
@@ -63,7 +62,7 @@ function cleanMix(mix: number[]): number[] {
   return kept.map(entry => entry / total);
 }
 
-/** Exact solve of the zero-sum matrix game by a simplex with Bland's rule. */
+/** Exact zero-sum solve by a simplex with Bland's rule; p1's mix is the reduced costs of the slack columns. */
 export function solveMatrixGame(values: number[][]): MatrixSolution {
   const rows = values.length;
   const cols = rows > 0 ? values[0].length : 0;
@@ -90,12 +89,11 @@ export function solveMatrixGame(values: number[][]): MatrixSolution {
   const total = tableau.cost[width];
   const y = new Array<number>(cols).fill(0);
   tableau.basis.forEach((column, i) => { if (column < cols) y[column] = tableau.rows[i][width]; });
-  // The reduced costs of the slack columns are p1's mix: the dual of p2's LP, read off the same tableau.
   const p1Mix = cleanMix(Array.from({ length: rows }, (_, i) => tableau.cost[cols + i]));
   return { value: 1 / total - shift, p1Mix, p2Mix: cleanMix(y) };
 }
 
-/** An option's value against the opponent's mix, set to the game value when it sits within the solve's tolerance. */
+/** An option's value against the opponent's mix, set to the game value within 1e-9 of it (noise is ~1e-15). */
 export function snapToValue(optionValue: number, gameValue: number): number {
   return Math.abs(optionValue - gameValue) <= SOLVE_TOLERANCE ? gameValue : optionValue;
 }

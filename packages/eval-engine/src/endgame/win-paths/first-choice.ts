@@ -6,7 +6,6 @@ import { snapToValue } from '../../ranking/solve.ts';
 import { oneTurnMatrix } from '../solver.ts';
 import type { WinMeter } from './budget.ts';
 
-// The engine's first choice past a win-path search's root: the best row of the one-turn matrix, memoized per position.
 /** An option with its value against the other side's mix, from the side's own view (-1 to 1). */
 export interface RankedOption { option: ChoiceOption; value: number }
 export interface FirstChoices { p1: ChoiceOption; p2: ChoiceOption; ranked: { p1: RankedOption[]; p2: RankedOption[] } }
