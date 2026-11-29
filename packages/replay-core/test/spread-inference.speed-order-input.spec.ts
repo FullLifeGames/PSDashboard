@@ -156,6 +156,50 @@ describe('a race is read at the Speed effects the log proves', () => {
   });
 });
 
+describe('a race under Trick Room is read on the room\'s action Speed', () => {
+  const WORLDS = [
+    { formatid: 'gen4ou', gen: calcGenerationFor(4), level: 100, max: 252 },
+    { formatid: 'gen6ou', gen: calcGenerationFor(6), level: 100, max: 252 },
+    { formatid: 'gen9ou', gen: calcGenerationFor(9), level: 100, max: 252 },
+    { formatid: 'gen9doublesou', gen: calcGenerationFor(9), level: 100, max: 252 },
+    { formatid: 'gen9vgc2026regi', gen: calcGenerationFor(9), level: 50, max: 252 },
+    { formatid: 'gen9championsou', gen: calcGenerationFor(0), level: 50, max: 32 },
+    { formatid: 'gen9championsvgc2026regma', gen: calcGenerationFor(0), level: 50, max: 32 },
+  ];
+  const evs = (spe: number): PokemonEvs => ({ hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe });
+  const known: Map<string, SpeedKnowledge> = new Map([['p2:garchomp', { itemKnown: false, scarfRuledOut: false, spreadKnown: true, spreads: [] }]]);
+
+  describe.each(WORLDS)('$formatid', world => {
+    const set = (species: string, nature: string, spe: number): PokemonSet => ({
+      name: species, species, item: '', ability: '', moves: ['Protect'], nature, evs: evs(spe),
+      ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, level: world.level, gender: '',
+    });
+    const order = (first: string, extra: Partial<SpeedOrderObservation> = {}): SpeedOrderObservation =>
+      ({ firstSide: 'p1', firstSpecies: first, secondSide: 'p2', secondSpecies: 'Garchomp', turn: 4, ...extra });
+    const speedOf = (species: string, solved: Map<string, PokemonSet>, sets: PokemonSet[]) => {
+      const mine = solved.get(`p1:${toId(species)}`) ?? sets[0];
+      return buildCalcPokemon(world.gen, species, { level: world.level, nature: mine.nature, evs: mine.evs as PokemonEvs }).stats.spe;
+    };
+
+    test('a winner faster than the loser is slowed below it', () => {
+      const sets = { p1: [set('Gengar', 'Hardy', world.max)], p2: [set('Garchomp', 'Hardy', 0)] };
+      const loser = buildCalcPokemon(world.gen, 'Garchomp', { level: world.level, nature: 'Hardy', evs: evs(0) }).stats.spe;
+      const plain = inferSpreads([], sets, world.formatid, [order('Gengar')], known) as Map<string, PokemonSet>;
+      expect(speedOf('Gengar', plain, sets.p1)).toBeGreaterThan(loser);
+      const solved = inferSpreads([], sets, world.formatid, [order('Gengar', { trickRoom: true })], known) as Map<string, PokemonSet>;
+      expect(speedOf('Gengar', solved, sets.p1)).toBeLessThanOrEqual(loser);
+    });
+
+    test('a winner that plain Speed could not explain without a Scarf needs none', () => {
+      const sets = { p1: [set('Tyranitar', 'Hardy', world.max)], p2: [set('Garchomp', 'Jolly', world.max)] };
+      const plain = inferSpreads([], sets, world.formatid, [order('Tyranitar')], known);
+      expect(plain.get('p1:tyranitar')).toMatchObject({ item: 'Choice Scarf', itemReason: 'moved-first' });
+      const solved = inferSpreads([], sets, world.formatid, [order('Tyranitar', { trickRoom: true })], known);
+      expect(solved.get('p1:tyranitar')?.itemReason).toBeUndefined();
+    });
+  });
+});
+
 describe('a knock-out order says the victim fell before acting', () => {
   // The victim's chosen move and its priority never show: a Trick Room or Roar it clicked would move last at any Speed.
   test('singles', () => {

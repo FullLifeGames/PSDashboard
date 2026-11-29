@@ -250,7 +250,7 @@ describe('speed-order evidence', () => {
     }]);
   });
 
-  test('Trick Room turns prove nothing (and the setup move has priority)', () => {
+  test('a race under Trick Room carries the flag, and the setup move itself races nothing (priority)', () => {
     const { speedOrders } = parseReplayLogWithObservations(speedLog([
       '|move|p1a: Fast|Trick Room|p1a: Fast',
       '|-fieldstart|move: Trick Room',
@@ -260,7 +260,11 @@ describe('speed-order evidence', () => {
       '|move|p1a: Fast|Air Slash|p2a: Val',
       '|turn|3',
     ]));
-    expect(speedOrders).toEqual([]);
+    expect(speedOrders).toEqual([{
+      firstSide: 'p2', firstSpecies: 'Iron Valiant',
+      secondSide: 'p1', secondSpecies: 'Noivern',
+      turn: 2, trickRoom: true,
+    }]);
   });
 
   test('a Speed stage on the first mover enters its race', () => {

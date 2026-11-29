@@ -199,6 +199,50 @@ describe.each(RULE_VIEWS.filter(view => view.dex.gen >= 2))('a race Speed with e
   }
 });
 
+const hasRoom = (dex: RulesDex) => dex.moves.get('trickroom').exists && dex.moves.get('trickroom').gen <= dex.gen;
+const putRoom = (battle: Battle): void => void battle.field.addPseudoWeather('trickroom', battle.sides[1].active[0]!);
+const ROOM_VIEWS = RULE_VIEWS.filter(view => hasRoom(asDex(view)));
+
+describe.each(ROOM_VIEWS)('a race Speed under Trick Room equals the simulator\'s action Speed: $name', view => {
+  const dex = asDex(view);
+  for (const scarf of [false, true]) {
+    if (scarf && !hasScarf(dex)) continue;
+    const bare = () => battleIn(view, team(view, ['Smeargle', ['splash'], { item: scarf ? 'Choice Scarf' : '' }]), team(view, ['Smeargle', ['splash']]));
+    const factors = FACTORS.filter(entry => entry.applies(dex, view)).map(entry => ({ title: entry.title, effects: [entry.effects], setup: () => entry.setup(view, scarf) }));
+    for (const factor of [{ title: 'no effect', effects: undefined, setup: bare }, ...factors]) {
+      test(`${factor.title}, Scarf ${scarf ? 'on' : 'off'}`, () => {
+        const battle = factor.setup();
+        putRoom(battle);
+        const holder = leadOf(battle);
+        for (const speed of [...SPEEDS, 1808, 1809, 2000]) {
+          holder.storedStats.spe = speed;
+          expect(raceSpeed(dex, speed, scarf, factor.effects, 'max', true), `Speed ${speed}`).toBe(holder.getActionSpeed());
+        }
+      });
+    }
+  }
+});
+
+describe.each(ROOM_VIEWS)('the simulator moves the slower Speed first under Trick Room: $name', view => {
+  const dex = asDex(view);
+  const slow: Parameters<typeof mon> = ['Smeargle', ['splash'], { nature: 'Brave', ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 0 } }];
+  const fast: Parameters<typeof mon> = ['Smeargle', ['splash'], { nature: 'Jolly', evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 252 } }];
+  const statOf = (lead: Parameters<typeof mon>) => leadOf(battleIn(view, team(view, lead), team(view, ['Smeargle', ['splash']]))).storedStats.spe;
+  const movedFirst = (room: boolean) => {
+    const battle = battleIn(view, team(view, slow), team(view, fast));
+    if (room) putRoom(battle);
+    play(battle, view, 'move splash');
+    return battle.log.find(line => /^\|move\|p[12]a/.test(line))!.slice(6, 8);
+  };
+
+  test('the order reads the action Speed raceSpeed reads, in the room and out of it', () => {
+    expect(movedFirst(false)).toBe('p2');
+    expect(movedFirst(true)).toBe('p1');
+    expect(raceSpeed(dex, statOf(slow), false, undefined, 'max', true)).toBeGreaterThan(raceSpeed(dex, statOf(fast), false, undefined, 'min', true));
+    expect(raceSpeed(dex, statOf(slow), false)).toBeLessThan(raceSpeed(dex, statOf(fast), false));
+  });
+});
+
 describe('every factor class of the table has a twin row', () => {
   test('the factors the twin plays are the factor classes, the Scarf item and the stage aside', () => {
     const classes = Object.keys(CLASSES).filter(id => CLASSES[id].class === 'factor' && id !== 'choicescarf').sort();
@@ -215,6 +259,11 @@ describe('raceSpeed reads a list of effects by its pick', () => {
     expect(raceSpeed(dex, 300, false, [plain, tailwind], 'max')).toBe(600);
     expect(raceSpeed(dex, 300, false, [plain, tailwind], 'min')).toBe(300);
     expect(raceSpeed(dex, 300, true, [plain, tailwind], 'min')).toBe(450);
+  });
+
+  test('under Trick Room the slower entry is the one that moves first: the entries read by the room\'s action Speed', () => {
+    expect(raceSpeed(dex, 300, false, [plain, tailwind], 'max', true)).toBe(raceSpeed(dex, 300, false, undefined, 'max', true));
+    expect(raceSpeed(dex, 300, false, [plain, tailwind], 'min', true)).toBe(raceSpeed(dex, 600, false, undefined, 'max', true));
   });
 
   test('an effect-less race keeps the plain and the Scarf path', () => {
@@ -408,10 +457,6 @@ describe('the parser records the Speed effects the winner stood under', () => {
     expect(wake([...lead('spe'), '|-ability|p2a: Wee|Neutralizing Gas'])).toEqual([kept]);
   });
 
-  test('Trick Room still drops a race whose winner is raised', () => {
-    expect(duel('doubles', ['|-sidestart|p1: Alice|move: Tailwind', '|-fieldstart|move: Trick Room'], zamFirst)).toEqual([]);
-  });
-
   test('Gen 2 records a stage on the winner and Gen 1, which keeps Speed in modifiedStats, drops the race', () => {
     const gen = (n: number) => racesOf(sceneLog('singles', `[Gen ${n}] OU`, n, [
       '|switch|p1a: Zap|Zapdos|100/100', '|switch|p2a: Snor|Snorlax, M|100/100', '|-boost|p1a: Zap|spe|1',
@@ -504,5 +549,67 @@ describe('the parser reads Quick Feet, Slow Start and the Grass Pledge swamp', (
       ['|move|p1a: Zam|Close Combat|p2a: King', '|-damage|p2a: King|50/100', '|move|p2a: King|Iron Head|p1a: Zam', '|-damage|p1a: Zam|60/100']));
     expect(swamp('p2')).toEqual([expect.objectContaining({ secondSpeed: [{ sideConditions: ['grasspledge'] }] })]);
     expect(swamp('p1')).toEqual([expect.objectContaining({ firstSpeed: [{ sideConditions: ['grasspledge'] }] })]);
+  });
+});
+
+describe('the parser reads a race under Trick Room on the room\'s action Speed', () => {
+  const GENS = [4, 5, 6, 7, 8, 9];
+  const ROOM = '|-fieldstart|move: Trick Room';
+  const CASES = GENS.flatMap(gen => KINDS.map(kind => [gen, kind] as const));
+  const tier = (kind: Kind, gen: number) => (kind === 'singles' ? `[Gen ${gen}] OU` : `[Gen ${gen}] Doubles OU`);
+  const scene = (kind: Kind, gen: number, setup: string[], turn: string[], own = 'Garchomp, M', foe = 'Gengar, M', format = tier(kind, gen)) => racesOf(sceneLog(
+    kind, format, gen, [
+      `|switch|p1a: Own|${own}|100/100`, ...(kind === 'doubles' ? ['|switch|p1b: Bli|Blissey, F|100/100'] : []),
+      `|switch|p2a: Foe|${foe}|100/100`, ...(kind === 'doubles' ? ['|switch|p2b: Sno|Snorlax, M|100/100'] : []), ...setup,
+    ], turn));
+  const ownFirst = ['|move|p1a: Own|Crunch|p2a: Foe', '|-damage|p2a: Foe|50/100', '|move|p2a: Foe|Shadow Ball|p1a: Own', '|-damage|p1a: Own|60/100'];
+  const foeFell = ['|move|p1a: Own|Crunch|p2a: Foe', '|-damage|p2a: Foe|0 fnt', '|faint|p2a: Foe'];
+  const pair = (extra: object = {}, own = 'Garchomp', foe = 'Gengar') => ({ firstSide: 'p1', firstSpecies: own, secondSide: 'p2', secondSpecies: foe, turn: 1, ...extra });
+
+  test.each(CASES)('a race the room stood over at the turn\'s start and at the first mover\'s action carries the flag, by a move and a knock-out: Gen %i %s', (gen, kind) => {
+    expect(scene(kind, gen, [ROOM], ownFirst)).toEqual([pair({ trickRoom: true })]);
+    expect(scene(kind, gen, [ROOM], foeFell)).toEqual([pair({ trickRoom: true, knockOut: true })]);
+    expect(scene(kind, gen, [ROOM], [...ownFirst, '|-fieldend|move: Trick Room'])).toEqual([pair({ trickRoom: true })]);
+  });
+
+  test.each(CASES)('a race without the room carries no flag, and a room that goes up after the pair acted leaves it plain: Gen %i %s', (gen, kind) => {
+    expect(scene(kind, gen, [], ownFirst)).toEqual([pair()]);
+    expect(scene(kind, gen, [], [...ownFirst, ROOM])).toEqual([pair()]);
+  });
+
+  test.each(CASES)('a room that ends or starts before the first mover acted drops the race: Gen %i %s', (gen, kind) => {
+    expect(scene(kind, gen, [ROOM], ['|-fieldend|move: Trick Room', ...ownFirst])).toEqual([]);
+    expect(scene(kind, gen, [], [ROOM, ...ownFirst])).toEqual([]);
+  });
+
+  test.each(CASES)('a winner raised by Tailwind keeps its race under the room, the raise recorded: Gen %i %s', (gen, kind) => {
+    expect(scene(kind, gen, [ROOM, '|-sidestart|p1: Alice|move: Tailwind'], ownFirst))
+      .toEqual([pair({ trickRoom: true, firstSpeed: [{ sideConditions: ['tailwind'] }] })]);
+  });
+
+  test.each(CASES)('paralysis or a negative stage drops the race on the winner and leaves it on the loser: Gen %i %s', (gen, kind) => {
+    expect(scene(kind, gen, [ROOM, '|-status|p1a: Own|par'], ownFirst)).toEqual([]);
+    expect(scene(kind, gen, [ROOM, '|-unboost|p1a: Own|spe|1'], ownFirst)).toEqual([]);
+    expect(scene(kind, gen, [ROOM, '|-status|p2a: Foe|par'], ownFirst)).toEqual([pair({ trickRoom: true })]);
+    expect(scene(kind, gen, [ROOM, '|-unboost|p2a: Foe|spe|1'], ownFirst)).toEqual([pair({ trickRoom: true })]);
+    expect(scene(kind, gen, ['|-status|p1a: Own|par'], ownFirst)).toEqual([pair()]);
+    expect(scene(kind, gen, ['|-status|p2a: Foe|par'], ownFirst)).toEqual([]);
+  });
+
+  test.each(CASES)('a possible Swift Swim drops the loser under the room and the winner out of it: Gen %i %s', (gen, kind) => {
+    const rain = '|-weather|RainDance';
+    expect(scene(kind, gen, [ROOM, rain], ownFirst, 'Kingdra, M')).toEqual([pair({ trickRoom: true }, 'Kingdra')]);
+    expect(scene(kind, gen, [ROOM, rain], ownFirst, 'Garchomp, M', 'Kingdra, M')).toEqual([]);
+    expect(scene(kind, gen, [rain], ownFirst, 'Kingdra, M')).toEqual([]);
+    expect(scene(kind, gen, [rain], ownFirst, 'Garchomp, M', 'Kingdra, M')).toEqual([pair({}, 'Garchomp', 'Kingdra')]);
+  });
+
+  test.each(CASES)('a second mover that may have Stall drops the race under the room: Gen %i %s', (gen, kind) => {
+    expect(scene(kind, gen, [ROOM], ownFirst, 'Garchomp, M', 'Sableye, M')).toEqual([]);
+  });
+
+  test.each(['singles', 'doubles'] as Kind[])('Champions reads the room too: %s', kind => {
+    const format = kind === 'singles' ? '[Gen 9 Champions] OU' : '[Gen 9 Champions] Doubles OU';
+    expect(scene(kind, 9, [ROOM], ownFirst, 'Garchomp, M', 'Gengar, M', format)).toEqual([pair({ trickRoom: true })]);
   });
 });
