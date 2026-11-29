@@ -23,6 +23,7 @@ function stubStats(files: Record<string, unknown>) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.doUnmock('../../../src/lib/smogon-stats');
 });
 
 // The fetcher caches per format for the life of the module, so every test reads a different format.
@@ -90,6 +91,15 @@ describe('useSmogonUsageStats', () => {
     const { result } = renderHook(() => useSmogonUsageStats('gen4uu'));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current).toMatchObject({ formatid: 'gen4uu', stats: null, error: 'Unable to load Smogon usage stats' });
+  });
+
+  test('a load that fails with an error of its own shows that message', async () => {
+    vi.doMock('../../../src/lib/smogon-stats', () => ({
+      fetchSmogonUsageStats: async () => { throw new Error('Failed to fetch dynamically imported module'); },
+    }));
+    const { result } = renderHook(() => useSmogonUsageStats('gen5ubers'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current).toMatchObject({ formatid: 'gen5ubers', stats: null, error: 'Failed to fetch dynamically imported module' });
   });
 
   test('a load cut short by a format change is not remembered: back on the format, the stats load', async () => {
