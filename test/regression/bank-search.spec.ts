@@ -80,14 +80,18 @@ test('auto at the default: an early singles position runs the matrix with three 
 
 test('auto reads the game type off the position: each game type follows its own split', { timeout: 600_000 }, async () => {
   configureSearchBudget(parseSearchBudget('singles-tree-from=0.25,singles-early-samples=1,doubles-tree-from=0,trees=1,iterations=50'));
+  const answers = process.env.EVAL_DOUBLES_ANSWERS;
   try {
     const singles = fixture('gen9ou-2658658993-t2');
     expect(await bankSearch({ serialized: singles, faintedFraction: 0, depth: 1, samples: 1, mode: 'auto', settings: { tera: false } }))
       .toEqual(singlesReference(1, 1));
     const doubles = fixture('gen9doublesou-2660802611-t2');
-    expect(await bankSearch({ serialized: doubles, faintedFraction: 0, depth: 1, samples: 1, mode: 'auto', settings: { tera: false } }))
-      .toEqual(await searchTreesOrchestrated(createLocalTreeExecutor(doubles), { depth: 1, samples: 1, mode: 'mcts', tera: false }));
+    process.env.EVAL_DOUBLES_ANSWERS = 'off';
+    expect(await bankSearch({ serialized: doubles, faintedFraction: 0, depth: 1, samples: 1, mode: 'auto', settings: { tera: false, prove: false } }))
+      .toEqual(await searchTreesOrchestrated(createLocalTreeExecutor(doubles), { depth: 1, samples: 1, mode: 'mcts', tera: false, prove: false }));
   } finally {
+    if (answers === undefined) delete process.env.EVAL_DOUBLES_ANSWERS;
+    else process.env.EVAL_DOUBLES_ANSWERS = answers;
     configureSearchBudget(null);
   }
 });
