@@ -194,7 +194,6 @@ export interface RaceSpeedEffects {
 
 /** A same-turn move order the log PROVED (`first` before `second` at equal priority): a hard speed constraint. */
 export interface SpeedOrderObservation {
-  // Kept only when no priority, Quick Claw, possible speed ability, same-turn switch-in, Trick Room or lowerer holds.
   firstSide: 'p1' | 'p2';
   firstSpecies: string;
   secondSide: 'p1' | 'p2';
@@ -211,6 +210,8 @@ export interface SpeedOrderObservation {
   /** The mover's effects at the turn's start and at the first mover's action (one entry if equal); absent if none. */
   firstSpeed?: RaceSpeedEffects[];
   secondSpeed?: RaceSpeedEffects[];
+  /** Trick Room stood at the turn's start and at both actions: the slower Speed moved first. */
+  trickRoom?: true;
 }
 
 /** Where a field's value comes from: the protocol, a guess, the user, an open team sheet, or nowhere. */

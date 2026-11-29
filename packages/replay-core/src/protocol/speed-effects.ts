@@ -10,15 +10,17 @@ export interface SpeedSeen {
   effects: RaceSpeedEffects;
   lowered: boolean;
   statused: boolean;
+  room: boolean;
 }
 
-// eslint-disable-next-line names/no-new-dex-name -- reviewed: the two abilities whose handler reads state the log shows (speed-effects-sweep.spec.ts)
-export const QUICK_FEET = 'quickfeet'; const SLOW_START = 'slowstart';
+// eslint-disable-next-line names/no-new-dex-name -- reviewed: two abilities and the room whose handlers read state the log shows (speed-effects-sweep.spec.ts)
+export const QUICK_FEET = 'quickfeet'; export const TRICK_ROOM = 'trickroom'; const SLOW_START = 'slowstart';
 
 /** Quick Feet is shown and not held down: a status raises Speed, and paralysis halves nothing. */
 export const quickFeetHolds = (state: ParserState, mon: Pokemon): boolean => mon.ability === QUICK_FEET && !abilitySuppressed(state, mon);
 
-/** The Speed state of every active Pokémon at one point of a turn. */
+export const roomStands = (state: ParserState): boolean => !!(state.battle.field.pseudoWeather as Record<string, unknown>)[TRICK_ROOM];
+
 export type SpeedPoint = Map<Pokemon, SpeedSeen>;
 
 // Gen 1 keeps Speed in `modifiedStats` with a history the log does not replay (gen1/scripts.js): it records no effect.
@@ -47,6 +49,7 @@ export function speedPointOf(state: ParserState): SpeedPoint {
       effects,
       lowered: (mon.status === 'par' && !quickFeetHolds(state, mon)) || (mon.boosts.spe ?? 0) < 0,
       statused: !!mon.status,
+      room: roomStands(state),
     }];
   }));
 }
@@ -65,4 +68,11 @@ export function raceEffects(state: ParserState, mon: Pokemon | null | undefined,
     ...(entries.some(entry => Object.keys(entry).length > 0) ? { effects: entries } : {}),
     lowered: points.some(point => point?.lowered),
   };
+}
+
+const roomOf = (point: SpeedPoint): boolean | undefined => point.values().next().value?.room;
+
+export function roomAcross(state: ParserState, ...later: (SpeedPoint | boolean)[]): boolean | null {
+  const rooms = new Set([roomOf(state.turnStart), ...later.map(point => (typeof point === 'boolean' ? point : roomOf(point)))].filter(room => room !== undefined));
+  return rooms.size > 1 ? null : rooms.has(true);
 }

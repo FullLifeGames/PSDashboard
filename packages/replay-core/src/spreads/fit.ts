@@ -41,15 +41,16 @@ export interface RaceSide {
   holder?: { side: 'p1' | 'p2'; species: string };
   speed?: RaceSpeedEffects[];
   pick?: RacePick;
+  room?: true;
 }
 
 export const firstOf = (order: ReadOrder): RaceSide => ({
   side: order.firstSide, species: order.firstSpecies, forme: order.firstForme, held: order.firstScarf, holder: order.firstHolder,
-  speed: order.firstSpeed, pick: 'max',
+  speed: order.firstSpeed, pick: 'max', room: order.trickRoom,
 });
 export const secondOf = (order: ReadOrder): RaceSide => ({
   side: order.secondSide, species: order.secondSpecies, forme: order.secondForme, held: order.secondScarf, holder: order.secondHolder,
-  speed: order.secondSpeed, pick: 'min',
+  speed: order.secondSpeed, pick: 'min', room: order.trickRoom,
 });
 
 export interface SolveContext {
@@ -275,7 +276,7 @@ export function racedWithScarf(ctx: SolveContext, mover: RaceSide): boolean {
 }
 
 function effectiveSpeed(ctx: SolveContext, mover: RaceSide, spread: SpreadCandidate): number {
-  return raceSpeed(dexOfCalc(ctx.gen), speedStat(ctx, mover.side, mover.species, spread, mover.forme), racedWithScarf(ctx, mover), mover.speed, mover.pick);
+  return raceSpeed(dexOfCalc(ctx.gen), speedStat(ctx, mover.side, mover.species, spread, mover.forme), racedWithScarf(ctx, mover), mover.speed, mover.pick, !!mover.room);
 }
 
 /** A knock-out on a victim whose set runs a move below priority 0 (Trick Room, Roar): it may have moved last. */

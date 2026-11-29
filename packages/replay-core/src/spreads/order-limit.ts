@@ -166,8 +166,8 @@ function formeStat(ctx: SolveContext, side: Side, species: string, entry: Option
 function readings(ctx: SolveContext, order: ReadOrder): [Reading, Reading] {
   const reading = (mover: RaceSide): Reading => {
     const scarf = racedWithScarf(ctx, mover);
-    const { side, species, forme, speed, pick } = mover;
-    return entry => raceSpeed(dexOfCalc(ctx.gen), forme ? formeStat(ctx, side, species, entry, forme) : entry.stat, scarf, speed, pick);
+    const { side, species, forme, speed, pick, room } = mover;
+    return entry => raceSpeed(dexOfCalc(ctx.gen), forme ? formeStat(ctx, side, species, entry, forme) : entry.stat, scarf, speed, pick, !!room);
   };
   return [reading(firstOf(order)), reading(secondOf(order))];
 }
@@ -258,7 +258,7 @@ function solve(ctx: SolveContext, knowledge: SpeedKnowledgeMap, racers: Racer[],
 
 function withScarf(ctx: SolveContext, knowledge: SpeedKnowledgeMap, racers: Racer[], races: Race[]): Map<string, Option> | null {
   // A copied race's item is its holder's, never the copied Pokémon's.
-  for (const racer of new Set(races.filter(race => race.broken && !race.order.firstHolder).map(race => race.first))) {
+  for (const racer of new Set(races.filter(race => race.broken && !race.order.firstHolder && !race.order.trickRoom).map(race => race.first))) {
     if (ctx.scarf.has(racer.key) || !scarfAllowed(ctx, racer.side, racer.species, knowledge)) continue;
     ctx.scarf.set(racer.key, 'holds');
     const settled = solve(ctx, knowledge, racers, races, 'legal');

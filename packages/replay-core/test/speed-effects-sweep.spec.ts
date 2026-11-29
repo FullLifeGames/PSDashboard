@@ -604,6 +604,11 @@ describe('the parser reads a race under Trick Room on the room\'s action Speed',
     expect(scene(kind, gen, [rain], ownFirst, 'Garchomp, M', 'Kingdra, M')).toEqual([pair({}, 'Garchomp', 'Kingdra')]);
   });
 
+  test.each(KINDS)('a statused Jolteon that may have Quick Feet keeps the race it won under the room and drops the one it lost: %s', kind => {
+    expect(scene(kind, 9, [ROOM, '|-status|p1a: Own|brn'], ownFirst, 'Jolteon')).toEqual([pair({ trickRoom: true }, 'Jolteon')]);
+    expect(scene(kind, 9, [ROOM, '|-status|p2a: Foe|brn'], ownFirst, 'Garchomp, M', 'Jolteon')).toEqual([]);
+  });
+
   test.each(CASES)('a second mover that may have Stall drops the race under the room: Gen %i %s', (gen, kind) => {
     expect(scene(kind, gen, [ROOM], ownFirst, 'Garchomp, M', 'Sableye, M')).toEqual([]);
   });

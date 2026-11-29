@@ -1,6 +1,6 @@
 import type { Generation } from '@pkmn/data';
-import { speedContaminatedAt, type ClientIdent, type ParserState, type PendingMove } from './parser-state.ts';
-import { QUICK_FEET, raceEffects } from './speed-effects.ts';
+import { raceOf, speedContaminatedAt, type ClientIdent, type ParserState, type PendingMove } from './parser-state.ts';
+import { QUICK_FEET, roomStands } from './speed-effects.ts';
 import type { SpeedOrderObservation } from '../types.ts';
 import { toId } from '../ids.ts';
 
@@ -292,12 +292,12 @@ function fieldSpeed(state: ParserState, ident: string): boolean {
 }
 
 export function firstMoverContaminated(state: ParserState, ident: string, moveId: string): boolean {
-  return state.quickActed.has(ident) || conditionalPriority(state, ident, moveId) || fieldSpeed(state, ident);
+  return state.quickActed.has(ident) || conditionalPriority(state, ident, moveId) || (!roomStands(state) && fieldSpeed(state, ident));
 }
 
-/** Anything that makes the second mover act last regardless of Speed (`null` move: a knocked-out victim). */
+/** What decides the second mover's place without its Speed: Stall, or in the room a raise (`null` move: a victim). */
 export function secondMoverContaminated(state: ParserState, ident: string, moveId: string | null): boolean {
-  if (mayHaveAbility(state, ident, 'stall')) return true;
+  if (mayHaveAbility(state, ident, 'stall') || (roomStands(state) && fieldSpeed(state, ident))) return true;
   if (moveId !== null && mayHaveAbility(state, ident, 'myceliummight')) {
     return state.battle.gens.get(state.genNum).moves.get(moveId)?.category === 'Status';
   }
@@ -320,16 +320,7 @@ export function recordFaintSpeedEvidence(state: ParserState, line: string) {
   if (!faintProvesOrder(state, victim, lastMove)) return;
   const victimMon = battle.getPokemon(victim as ClientIdent);
   if (!victimMon) return;
-  const { effects: secondSpeed, lowered } = raceEffects(state, victimMon, lastMove.seen);
-  if (lowered) return;
-  const { effects: firstSpeed } = raceEffects(state, battle.getPokemon(lastMove.attacker as ClientIdent), lastMove.seen);
-  state.speedOrders.push({
-    firstSide: lastMove.attackerSide, firstSpecies: lastMove.attackerSpecies,
-    secondSide: victim.startsWith('p1') ? 'p1' : 'p2',
-    secondSpecies: victimMon.speciesForme,
-    turn: state.speedTurn,
-    knockOut: true,
-    ...(firstSpeed ? { firstSpeed } : {}),
-    ...(secondSpeed ? { secondSpeed } : {}),
-  });
+  const attacker = { side: lastMove.attackerSide, species: lastMove.attackerSpecies, mon: battle.getPokemon(lastMove.attacker as ClientIdent) };
+  const race = raceOf(state, attacker, { side: victim.startsWith('p1') ? 'p1' : 'p2', species: victimMon.speciesForme, mon: victimMon }, lastMove.seen, roomStands(state), true);
+  if (race) state.speedOrders.push(race);
 }

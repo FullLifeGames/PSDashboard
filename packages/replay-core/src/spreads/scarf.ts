@@ -115,12 +115,12 @@ function decide(ctx: SolveContext, order: ReadOrder, first: Mover, second: Mover
   return racedAs(ctx, firstOf(order), max, false) >= ref ? null : scarfIn(ctx, order, first, max, ref);
 }
 
-// A weak race never earns an item (the settling drops it first), nor does a copied race: its Speed is the copied one's.
+// A weak race (the settling drops it first), a copied one (its Speed is the copied one's) and a room race earn no item.
 /** One pass over the orders before the ladder; the first decision per mon stands. */
 export function decideScarfs(ctx: SolveContext, knowledge: SpeedKnowledgeMap): Map<string, ItemDecision> {
   const decisions = new Map<string, ItemDecision>();
   for (const order of ctx.speedOrders) {
-    if (weakRace(ctx, order) || order.firstHolder || order.secondHolder) continue;
+    if (weakRace(ctx, order) || order.firstHolder || order.secondHolder || order.trickRoom) continue;
     const first = mover(ctx, order.firstSide, order.firstSpecies, knowledge, order.firstForme);
     const second = mover(ctx, order.secondSide, order.secondSpecies, knowledge, order.secondForme);
     if (!first || !second) continue;

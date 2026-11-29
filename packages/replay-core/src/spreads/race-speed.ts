@@ -1,6 +1,7 @@
 import type { PokemonSet, Pokemon } from '@pkmn/sim';
 import { CHAMPIONS_MOD } from '../calc-gen.ts';
 import type { RulesDex } from '../rules-dex.ts';
+import { TRICK_ROOM } from '../protocol/speed-effects.ts';
 import { twinBattle } from '../sim-ask/twin.ts';
 import type { RaceSpeedEffects } from '../types.ts';
 
@@ -44,8 +45,8 @@ export function scarfedSpeed(dex: RulesDex, stat: number): number {
 const effectHolders = new Map<string, Pokemon>();
 
 // A trap: the paradox volatile picks its stat when it starts, so the stat the log showed is written on its state.
-function effectHolder(dex: RulesDex, scarf: boolean, effects: RaceSpeedEffects): Pokemon {
-  const key = `${dex.currentMod}:${scarf}:${JSON.stringify(effects)}`;
+function effectHolder(dex: RulesDex, scarf: boolean, effects: RaceSpeedEffects, room: boolean): Pokemon {
+  const key = `${dex.currentMod}:${scarf}:${room}:${JSON.stringify(effects)}`;
   let holder = effectHolders.get(key);
   if (!holder) {
     holder = holderOf(dex, scarf && hasScarf(dex) ? 'Choice Scarf' : '', effects.ability && dex.abilities.get(effects.ability).name);
@@ -56,6 +57,7 @@ function effectHolder(dex: RulesDex, scarf: boolean, effects: RaceSpeedEffects):
       holder.addVolatile(effects.volatile);
       holder.volatiles[effects.volatile].bestStat = 'spe';
     }
+    if (room) holder.battle.field.addPseudoWeather(TRICK_ROOM, holder);
     effectHolders.set(key, holder);
   }
   return holder;
@@ -63,14 +65,14 @@ function effectHolder(dex: RulesDex, scarf: boolean, effects: RaceSpeedEffects):
 
 const effectMemo = new Map<string, number>();
 
-function effectSpeed(dex: RulesDex, stat: number, scarf: boolean, effects: RaceSpeedEffects): number {
-  if (Object.keys(effects).length === 0) return scarf ? scarfedSpeed(dex, stat) : stat;
-  const key = `${dex.currentMod}:${scarf}:${stat}:${JSON.stringify(effects)}`;
+function effectSpeed(dex: RulesDex, stat: number, scarf: boolean, effects: RaceSpeedEffects, room: boolean): number {
+  if (!room && Object.keys(effects).length === 0) return scarf ? scarfedSpeed(dex, stat) : stat;
+  const key = `${dex.currentMod}:${scarf}:${room}:${stat}:${JSON.stringify(effects)}`;
   let speed = effectMemo.get(key);
   if (speed === undefined) {
-    const holder = effectHolder(dex, scarf, effects);
+    const holder = effectHolder(dex, scarf, effects, room);
     holder.storedStats.spe = stat;
-    speed = holder.getStat('spe');
+    speed = room ? holder.getActionSpeed() : holder.getStat('spe');
     effectMemo.set(key, speed);
   }
   return speed;
@@ -79,9 +81,9 @@ function effectSpeed(dex: RulesDex, stat: number, scarf: boolean, effects: RaceS
 /** Which of a mover's entries the race reads: the winner's faster one, the loser's slower one. */
 export type RacePick = 'max' | 'min';
 
-/** A mover's Speed in a race: the stat with its Scarf and the proven effects, read through a simulator twin. */
-export function raceSpeed(dex: RulesDex, stat: number, scarf: boolean, effects?: RaceSpeedEffects[], pick: RacePick = 'max'): number {
-  if (!effects || effects.length === 0) return scarf ? scarfedSpeed(dex, stat) : stat;
-  const speeds = effects.map(entry => effectSpeed(dex, stat, scarf, entry));
+/** A mover's Speed in a race through a simulator twin; in Trick Room its action Speed, the larger first. */
+export function raceSpeed(dex: RulesDex, stat: number, scarf: boolean, effects?: RaceSpeedEffects[], pick: RacePick = 'max', room = false): number {
+  if (!room && (!effects || effects.length === 0)) return scarf ? scarfedSpeed(dex, stat) : stat;
+  const speeds = (effects?.length ? effects : [{}]).map(entry => effectSpeed(dex, stat, scarf, entry, room));
   return pick === 'max' ? Math.max(...speeds) : Math.min(...speeds);
 }

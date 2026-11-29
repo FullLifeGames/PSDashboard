@@ -3,7 +3,7 @@ import type { GenerationNum } from '@pkmn/data';
 import { generationsFor } from '../format-generations.ts';
 import { toId } from '../ids.ts';
 import type { ItemReading } from './item-reading.ts';
-import { quickFeetHolds, raceEffects, type SpeedPoint } from './speed-effects.ts';
+import { quickFeetHolds, raceEffects, roomAcross, roomStands, type SpeedPoint } from './speed-effects.ts';
 import type { DamageObservation, HiddenPowerEvidence, PokemonSnapshot, SpeedOrderObservation, TurnSnapshot } from '../types.ts';
 
 export type ClientIdent = Parameters<Battle['getPokemon']>[0];
@@ -135,15 +135,32 @@ export function ppUsedOf(mon: Pokemon): PokemonSnapshot['ppUsed'] {
   }));
 }
 
-/** A factor the race cannot price: a lowerer on the second mover, in Generation 1 a stage on the first. */
+/** A factor the race cannot price: a lowerer on the slower-reading mover, in Generation 1 a stage on the first. */
 export function speedContaminatedAt(state: ParserState, ident: string, role: 'first' | 'second'): boolean {
-  const { battle } = state;
-  const mon = battle.getPokemon(ident as ClientIdent);
+  const mon = state.battle.getPokemon(ident as ClientIdent);
   if (!mon) return true;
-  if ((battle.field.pseudoWeather as Record<string, unknown>)['trickroom']) return true;
   if (state.switchedThisTurn.has(ident)) return true;
-  if (role === 'first') return state.genNum === 1 && (mon.boosts.spe ?? 0) > 0;
-  return (mon.status === 'par' && !quickFeetHolds(state, mon)) || (mon.boosts.spe ?? 0) < 0;
+  const lowered = (mon.status === 'par' && !quickFeetHolds(state, mon)) || (mon.boosts.spe ?? 0) < 0;
+  if (roomStands(state)) return role === 'first' && lowered;
+  return role === 'first' ? state.genNum === 1 && (mon.boosts.spe ?? 0) > 0 : lowered;
+}
+
+interface Racer { side: 'p1' | 'p2'; species: string; mon: Pokemon | null | undefined }
+
+/** The race the first mover won at its action `seen`; null when the room changed or a lowerer hides the order. */
+export function raceOf(state: ParserState, first: Racer, second: Racer, seen: SpeedPoint, later: SpeedPoint | boolean, knockOut = false): SpeedOrderObservation | null {
+  const room = roomAcross(state, seen, later);
+  if (room === null) return null;
+  const { effects: secondSpeed, lowered: secondLowered } = raceEffects(state, second.mon, seen);
+  const { effects: firstSpeed, lowered: firstLowered } = raceEffects(state, first.mon, seen);
+  if (room ? firstLowered : secondLowered) return null;
+  return {
+    firstSide: first.side, firstSpecies: first.species, secondSide: second.side, secondSpecies: second.species, turn: state.speedTurn,
+    ...(knockOut ? { knockOut: true as const } : {}),
+    ...(firstSpeed ? { firstSpeed } : {}),
+    ...(secondSpeed ? { secondSpeed } : {}),
+    ...(room ? { trickRoom: true as const } : {}),
+  };
 }
 
 /** Every opposite-side pair of the turn's movers in action order is a race the earlier won (doubles: four movers). */
@@ -156,16 +173,8 @@ export function flushSpeedOrder(state: ParserState) {
       if (first.side === second.side || !first.species || !second.species) continue;
       if (!first.cleanFirst || !second.cleanSecond) continue;
       if (state.reordered.has(first.ident) || state.reordered.has(second.ident)) continue;
-      const { effects: secondSpeed, lowered } = raceEffects(state, second.mon, first.seen);
-      if (lowered) continue;
-      const { effects: firstSpeed } = raceEffects(state, first.mon, first.seen);
-      state.speedOrders.push({
-        firstSide: first.side, firstSpecies: first.species,
-        secondSide: second.side, secondSpecies: second.species,
-        turn: state.speedTurn,
-        ...(firstSpeed ? { firstSpeed } : {}),
-        ...(secondSpeed ? { secondSpeed } : {}),
-      });
+      const race = raceOf(state, first, second, first.seen, second.seen);
+      if (race) state.speedOrders.push(race);
     }
   }
   state.turnMovers = [];
