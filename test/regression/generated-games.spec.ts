@@ -6,11 +6,14 @@ import { ExhaustiveRunner } from '@pkmn/sim/tools';
 import { buildTeamsFromReplay, generationsFor, inferOpponentTeam, parseReplayLogWithObservations } from '@fulllifegames/replay-core';
 
 
-const PREFIX: Record<string, number> = { gen7customgame: 85 };
-const DEFAULT_PREFIX = 40;
+const FULL = process.env.DICE_SWEEPS === 'full';
+const PLAIN_PREFIX = 20;
+const FULL_PREFIX: Record<string, number> = { gen7customgame: 85 };
+const DEFAULT_FULL_PREFIX = 40;
+const prefixOf = (format: string) => FULL ? FULL_PREFIX[format] ?? DEFAULT_FULL_PREFIX : PLAIN_PREFIX;
 
-// Floors: 80 % of what the fixed seeds gave under @pkmn/sim 0.10.11; a changed sequence turns a count below red.
-const FLOORS: Record<string, { sides: number; revealed: number }> = {
+// Floors: 80 % of what the fixed seeds gave under @pkmn/sim 0.10.11 at the mode's prefix; a changed sequence is red.
+const FULL_FLOORS: Record<string, { sides: number; revealed: number }> = {
   gen9customgame: { sides: 62, revealed: 692 }, gen9doublescustomgame: { sides: 58, revealed: 619 },
   gen8customgame: { sides: 28, revealed: 157 }, gen8doublescustomgame: { sides: 28, revealed: 268 },
   gen7customgame: { sides: 37, revealed: 321 }, gen7doublescustomgame: { sides: 20, revealed: 189 },
@@ -20,7 +23,17 @@ const FLOORS: Record<string, { sides: number; revealed: number }> = {
   gen3customgame: { sides: 64, revealed: 392 }, gen3doublescustomgame: { sides: 64, revealed: 451 },
   gen2customgame: { sides: 64, revealed: 416 }, gen1customgame: { sides: 40, revealed: 217 },
 };
-const floorOf = (format: string) => FLOORS[format] ?? { sides: 1, revealed: 1 };
+const PLAIN_FLOORS: Record<string, { sides: number; revealed: number }> = {
+  gen9customgame: { sides: 31, revealed: 337 }, gen9doublescustomgame: { sides: 28, revealed: 315 },
+  gen8customgame: { sides: 12, revealed: 85 }, gen8doublescustomgame: { sides: 15, revealed: 99 },
+  gen7customgame: { sides: 7, revealed: 84 }, gen7doublescustomgame: { sides: 12, revealed: 127 },
+  gen6customgame: { sides: 28, revealed: 123 }, gen6doublescustomgame: { sides: 30, revealed: 148 },
+  gen5customgame: { sides: 31, revealed: 212 }, gen5doublescustomgame: { sides: 31, revealed: 156 },
+  gen4customgame: { sides: 32, revealed: 186 }, gen4doublescustomgame: { sides: 32, revealed: 187 },
+  gen3customgame: { sides: 32, revealed: 212 }, gen3doublescustomgame: { sides: 32, revealed: 207 },
+  gen2customgame: { sides: 32, revealed: 172 }, gen1customgame: { sides: 32, revealed: 160 },
+};
+const floorOf = (format: string) => (FULL ? FULL_FLOORS : PLAIN_FLOORS)[format] ?? { sides: 1, revealed: 1 };
 
 type Teams2 = { p1: PokemonSet[]; p2: PokemonSet[] };
 type Game = { log: string; teams: Teams2 };
@@ -50,7 +63,7 @@ async function play(o: RunnerOptions, format: string): Promise<Game> {
 async function generate(format: string): Promise<Game[]> {
   const games: Game[] = [];
   const runner = new ExhaustiveRunner({
-    format, maxGames: PREFIX[format] ?? DEFAULT_PREFIX, cycles: 1, prng: [1, 2, 3, 4], maxFailures: 3, log: false,
+    format, maxGames: prefixOf(format), cycles: 1, prng: [1, 2, 3, 4], maxFailures: 3, log: false,
     runner: async (o: RunnerOptions) => { games.push(await play(o, format)); },
   } as unknown as ConstructorParameters<typeof ExhaustiveRunner>[0]);
   expect(await runner.run(), `${format}: the simulator's own runner failed on a generated game`).toBe(0);
@@ -108,7 +121,7 @@ describe.each(FORMATS)('generated games, %s', format => {
   beforeAll(async () => { games = await generate(format); }, 120_000);
 
   test('the cycle reaches the populations the checks need', () => {
-    const wanted = PREFIX[format] ?? DEFAULT_PREFIX;
+    const wanted = prefixOf(format);
     expect(games.length, `${format}: games played`).toBeGreaterThanOrEqual(Math.min(wanted, 25));
     const sides = games.reduce((sum, game) => sum + legalSides(format, game).length, 0);
     expect(sides, `${format}: sides with a legal generated team`).toBeGreaterThanOrEqual(floorOf(format).sides);
