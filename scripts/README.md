@@ -497,7 +497,7 @@ node scripts/rows-collect.mjs <out.json> [--raw <vitest list --json output>] [vi
 node scripts/rows-compare.mjs <before.json> <after.json> [--map <table.json>] [--expect-lost <names.json>] [--expect-gained <names.json>]
 ```
 
-A fold or a split of spec files keeps every row. `rows-collect.mjs` runs `vitest list --json --staticParse=false` (the files run to collect, so helper-registered rows and `test.each` titles are filled in) and writes one entry per row (`name`, `file`, `projectName`); it prints the row count and the count per project. Collect both lists with the same `DICE_SWEEPS` value. Exit 1 when Vitest fails, 3 on a usage error.
+A fold or a split of spec files keeps every row. `rows-collect.mjs` runs `vitest list --json --staticParse=false` (the files run to collect, so helper-registered rows and `test.each` titles are filled in) and writes one entry per row (`name`, `file`, `projectName`); it prints the row count and the count per project. Collect both lists with the same `DICE_SWEEPS` and `CORPUS_SWEEP` values (`CORPUS_SWEEP=full` adds the corpus games of `logged-move-corpus-ids.json` that the plain list leaves out, where `.fit-corpus` exists). Exit 1 when Vitest fails, 3 on a usage error.
 
 `rows-compare.mjs` compares the two lists by project and full row name, ignoring the file, as multisets, and prints the rows lost and gained with the file each came from. It exits 1 when a row is lost or gained.
 

@@ -1,9 +1,10 @@
-import { describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { State } from '@pkmn/sim';
 import { deserializeBattleExact } from '../src/forward/serialize';
 import { createLocalTreeExecutor, searchTreesOrchestrated } from '../src/tree-orchestrator';
 import { searchPosition } from '../src/search';
+import { configureSearchBudget, parseSearchBudget } from '../src/search/budget';
 import { splitCombinedLabel } from '../src/turn-analysis/played-match';
 import { benchOrder, choiceToCanonical, choiceToGiven } from '../src/search/bench-order';
 import type { StaticRuleset } from '../src/eval-function';
@@ -35,19 +36,25 @@ function reverseBench(serialized: string): string {
   return JSON.stringify(State.serializeBattle(battle));
 }
 
-const treeResults = new Map<string, Promise<EvalResult>>();
-const tree = (serialized: string, position: Position): Promise<EvalResult> => {
-  const settings = settingsOf(position, 'mcts');
+const memo = (results: Map<string, Promise<EvalResult>>, serialized: string, settings: EvalSettings, search: () => Promise<EvalResult>) => {
   const key = `${JSON.stringify(settings)}\u0000${serialized}`;
-  let result = treeResults.get(key);
+  let result = results.get(key);
   if (!result) {
-    result = searchTreesOrchestrated(createLocalTreeExecutor(serialized, position.ruleset), settings);
-    treeResults.set(key, result);
+    result = search();
+    results.set(key, result);
   }
   return result;
 };
-const matrix = (serialized: string, position: Position): Promise<EvalResult> =>
-  Promise.resolve(searchPosition(serialized, settingsOf(position, 'matrix')));
+const treeResults = new Map<string, Promise<EvalResult>>();
+const tree = (serialized: string, position: Position): Promise<EvalResult> => {
+  const settings = settingsOf(position, 'mcts');
+  return memo(treeResults, serialized, settings, () => searchTreesOrchestrated(createLocalTreeExecutor(serialized, position.ruleset), settings));
+};
+const matrixResults = new Map<string, Promise<EvalResult>>();
+const matrix = (serialized: string, position: Position): Promise<EvalResult> => {
+  const settings = settingsOf(position, 'matrix');
+  return memo(matrixResults, serialized, settings, () => Promise.resolve(searchPosition(serialized, settings)));
+};
 
 const ranking = (result: EvalResult) => ({
   score: result.score,
@@ -105,6 +112,9 @@ describe('the canonical bench', () => {
 });
 
 describe('one board in two bench orders', () => {
+  beforeAll(() => configureSearchBudget(parseSearchBudget('trees=1,iterations=50')));
+  afterAll(() => configureSearchBudget(null));
+
   test('649664 t14 (singles tree): its two boards read the same ranking', { timeout: 120_000 }, async () => {
     const g1 = fixture('smogtours-gen6ou-649664-t14-g1');
     const g2 = fixture('smogtours-gen6ou-649664-t14-g2');

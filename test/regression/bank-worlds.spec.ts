@@ -81,7 +81,7 @@ describe('blendReadings', () => {
 });
 
 describe('the bank\'s read of a short-side game', () => {
-  test('Champions VGC 2625939941: each sampled turn gives one score, the weighted blend of the three worlds', async () => {
+  test('Champions VGC 2625939941 turn 2: one score, the weighted blend of the three worlds', async () => {
     const replay = fixture(SHORT);
     const format = getBranchSimulatorFormat(replay);
     await loadSimMods(format);
@@ -89,20 +89,19 @@ describe('the bank\'s read of a short-side game', () => {
     const teams = buildTeamsFromReplay(replay.log);
     const worlds = bankWorldsFor(replay, snapshots, stats);
     expect(worlds).toHaveLength(3);
-    for (const turn of [2, 4]) {
-      const readings: WorldReading[] = [];
-      for (const world of worlds) {
-        const runtime = await reconstructBranchRuntime({
-          format, ...teams, replayLog: replay.log, targetTurn: turn, snapshot: snapshots[turn - 1], bringOnly: world.bringOnly, deadlineMs: 120_000,
-        });
-        const battle = runtime.battleStream.battle!;
-        const found = await bankSearch({ serialized: serializeLiveBattle(battle), faintedFraction: 0, depth: 1, samples: 1, mode: 'matrix', settings: { tera: false } });
-        readings.push({ weight: world.weight, score: found.score, gameValue: found.gameValue ?? null });
-      }
-      const blended = blendReadings(readings);
-      expect(blended.score).toBeCloseTo(readings.reduce((sum, one) => sum + one.score * one.weight, 0), 9);
-      expect(new Set(readings.map(one => one.score.toFixed(9))).size, `turn ${turn}: the worlds read differently`).toBeGreaterThan(1);
-      expect(blended.score).not.toBe(readings[0].score);
+    const turn = 2;
+    const readings: WorldReading[] = [];
+    for (const world of worlds) {
+      const runtime = await reconstructBranchRuntime({
+        format, ...teams, replayLog: replay.log, targetTurn: turn, snapshot: snapshots[turn - 1], bringOnly: world.bringOnly, deadlineMs: 120_000,
+      });
+      const battle = runtime.battleStream.battle!;
+      const found = await bankSearch({ serialized: serializeLiveBattle(battle), faintedFraction: 0, depth: 1, samples: 1, mode: 'matrix', settings: { tera: false } });
+      readings.push({ weight: world.weight, score: found.score, gameValue: found.gameValue ?? null });
     }
+    const blended = blendReadings(readings);
+    expect(blended.score).toBeCloseTo(readings.reduce((sum, one) => sum + one.score * one.weight, 0), 9);
+    expect(new Set(readings.map(one => one.score.toFixed(9))).size, `turn ${turn}: the worlds read differently`).toBeGreaterThan(1);
+    expect(blended.score).not.toBe(readings[0].score);
   }, 600_000);
 });

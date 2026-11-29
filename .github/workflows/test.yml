@@ -143,6 +143,7 @@ jobs:
             files: >-
               packages/eval-engine/test/board-key-census.spec.ts
               packages/eval-engine/test/switch-out-sweep.spec.ts
+              test/regression/generated-games.spec.ts
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
