@@ -246,7 +246,8 @@ describe('a round that changes the best row sends the new row through one more v
     depth: 1, samples: 1, mode: 'mcts', tera: position.tera, sleepClause: position.sleepClause, ruleset: position.ruleset, keepPlayed: position.keepPlayed,
   };
 
-  async function run(trees: MctsTreeStats[], merged: EvalResult, target: number, verified = new Map<number, EvalCellValue>()) {
+  async function run(trees: MctsTreeStats[], merged: EvalResult, target: number, rejectRecheck = false) {
+    const verified = new Map<number, EvalCellValue>();
     const listed1 = merged.matrix!.p1Choices!.length;
     const listed2 = merged.matrix!.p2Choices!.length;
     const bestRow = merged.matrix!.p1Choices!.indexOf(merged.perSide.p1[0].choice);
@@ -257,6 +258,7 @@ describe('a round that changes the best row sends the new row through one more v
       ...base,
       evalCells: async (jobs: EvalCellJob[]): Promise<EvalCellValue[]> => {
         log.calls.push(jobs);
+        if (rejectRecheck && jobs.some(job => job.deepen !== undefined && !job.plain)) throw new Error('recheck failed');
         if (extension) log.afterCheck.push(jobs);
         return jobs.map(job => {
           const p1Side = job.j >= listed2;
@@ -311,6 +313,23 @@ describe('a round that changes the best row sends the new row through one more v
     await recheckedRound(spy(againLog), trees, priced, leading(target), () => leading(target), settings);
     expect(againLog.flat().some(job => job.i === skip.i && job.j === skip.j)).toBe(false);
     expect(againLog.flat().length).toBe(log[0].length - 1);
+  });
+
+  test('a failed re-check leaves the graded ranking, a successful one regrades on the re-merged cells', { timeout: 240_000 }, async () => {
+    const trees = await Promise.all([0, 1].map(offset => mctsTreeSearch(position.serialized, settings, offset)));
+    const merged = mergeMctsTrees(trees);
+    const choices = merged.matrix!.p1Choices!;
+    const bestRow = choices.indexOf(merged.perSide.p1[0].choice);
+    const target = choices.findIndex((_, row) => row !== bestRow && starvedSupportCells(trees, { ...merged, perSide: { ...merged.perSide, p1: [merged.perSide.p1.find(entry => entry.choice === choices[row])!] } }, {}).some(job => job.i === row));
+    expect(target).toBeGreaterThanOrEqual(0);
+    const failed = await run(trees, merged, target, true);
+    const regraded = await run(trees, merged, target);
+    expect(rechecks(regraded.log)).toHaveLength(1);
+    expect(regraded.result.perSide.p1[0].choice).toBe(choices[target]);
+    expect(regraded.result.perSide.p1[0].worstCase).toBeGreaterThan(failed.result.perSide.p1[0].worstCase);
+    expect(rechecks(failed.log)).toHaveLength(1);
+    expect(failed.log.subSearches).toBeGreaterThan(0);
+    expect(failed.result.perSide.p1[0].choice).toBe(choices[target]);
   });
 
   test('the answer round prices the deep rows of the added column one ply deeper, takes the depth check’s cells as they are, and re-checks at most once', { timeout: 240_000 }, async () => {
@@ -450,6 +469,30 @@ describe('doubles-answers', () => {
       expect(byLabel.get('A + B')!.punishedBy).toBe('Protect + Protect');
       expect(byLabel.get('C + D')!.worstCase).toBeCloseTo(0.5, 12);
       expect(ranked[0].label).toBe('C + D');
+    });
+
+    test('a graded row keeps the line the merged result gave it, and a row without one stays without', () => {
+      const { view, result, tree } = scene();
+      const line = [{ p1: 'move a 1, move b 1', p2: 'move x 1, move y 1' }];
+      const withLine = { ...result, perSide: { ...result.perSide, p1: [{ ...result.perSide.p1[0], line }] } } as EvalResult;
+      const ranked = gradedRanking(view, withLine, tree, [2], [{ i: 0, j: 2, value: 0.1, ended: false }, { i: 1, j: 2, value: 0.5, ended: false }]);
+      const byLabel = new Map(ranked.map(row => [row.label, row]));
+      expect(byLabel.get('A + B')!.line).toEqual(line);
+      expect(byLabel.get('C + D')!.line).toBeUndefined();
+    });
+
+    test('a best row punished by an answer outside the listed options adds no support cell, a listed punisher adds its cell', () => {
+      const { tree, result } = scene();
+      const bare = { ...tree, cells: [] } as unknown as MctsTreeStats;
+      const punishedBy = (label: string): EvalResult => ({
+        ...result,
+        matrix: { ...result.matrix!, mixes: { p1: [0, 0], p2: [1, 0] } },
+        perSide: { p1: [{ ...result.perSide.p1[0], punishedBy: label }], p2: [] },
+      } as EvalResult);
+      const cells = (label: string) => sorted(starvedSupportCells([bare], punishedBy(label)));
+      expect(cells('X + Y')).toEqual(['0:0']);
+      expect(cells('X2 + Y2')).toEqual(['0:0', '0:1']);
+      expect(cells('Protect + Protect')).toEqual(['0:0']);
     });
   });
 });
