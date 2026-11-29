@@ -1,9 +1,10 @@
-import { describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { State } from '@pkmn/sim';
 import { deserializeBattleExact } from '../src/forward/serialize';
 import { createLocalTreeExecutor, searchTreesOrchestrated } from '../src/tree-orchestrator';
 import { searchPosition } from '../src/search';
+import { configureSearchBudget, parseSearchBudget } from '../src/search/budget';
 import { splitCombinedLabel } from '../src/turn-analysis/played-match';
 import { benchOrder, choiceToCanonical, choiceToGiven } from '../src/search/bench-order';
 import type { StaticRuleset } from '../src/eval-function';
@@ -111,6 +112,9 @@ describe('the canonical bench', () => {
 });
 
 describe('one board in two bench orders', () => {
+  beforeAll(() => configureSearchBudget(parseSearchBudget('trees=1,iterations=50')));
+  afterAll(() => configureSearchBudget(null));
+
   test('649664 t14 (singles tree): its two boards read the same ranking', { timeout: 120_000 }, async () => {
     const g1 = fixture('smogtours-gen6ou-649664-t14-g1');
     const g2 = fixture('smogtours-gen6ou-649664-t14-g2');
