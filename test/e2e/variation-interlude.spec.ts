@@ -91,7 +91,6 @@ test.describe('the dock on the inner turns of a variation with a replacement', (
     const notice = page.getByText(/Play-out (finished|stopped)/);
     await expect(notice).toBeVisible({ timeout: 360_000 });
 
-    // The play-out is deterministic: four turns inside the replay's eight, a replacement on one side after turns 2, 3.
     const played = Number(/after (\d+) turns?/.exec(await notice.innerText())?.[1] ?? -1);
     const { max } = await slider(page);
     expect(played, 'the turns the notice names').toBeGreaterThan(3);
