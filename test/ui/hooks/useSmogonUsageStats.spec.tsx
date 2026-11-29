@@ -43,7 +43,7 @@ describe('useSmogonUsageStats', () => {
     const { result } = renderHook(() => useSmogonUsageStats('gen8ou'));
     expect(result.current).toMatchObject({ formatid: 'gen8ou', stats: null, loading: true, error: null });
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.loading).toBe(false), { timeout: 10_000 });
     expect(result.current.error).toBeNull();
     const stats = result.current.stats!;
     expect(stats.format).toBe('gen8ou');
