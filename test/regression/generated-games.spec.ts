@@ -60,6 +60,23 @@ async function play(o: RunnerOptions, format: string): Promise<Game> {
   return { log: spectator.join('\n'), teams: { p1: o.p1options.team, p2: o.p2options.team } };
 }
 
+async function scripted(format: string, teams: Teams2, turns: Record<(typeof SIDES)[number], string>[]): Promise<Game> {
+  const streams = BattleStreams.getPlayerStreams(new BattleStreams.BattleStream());
+  const spectator: string[] = [];
+  const reading = (async () => { for await (const chunk of streams.spectator) spectator.push(String(chunk)); })();
+  const choices = turns.map(turn => `>p1 ${turn.p1}\n>p2 ${turn.p2}`).join('\n');
+  void streams.omniscient.write([
+    `>start ${JSON.stringify({ formatid: format, seed: [1, 2, 3, 4] })}`,
+    `>player p1 ${JSON.stringify({ name: 'Bot 1', team: Teams.pack(teams.p1) })}`,
+    `>player p2 ${JSON.stringify({ name: 'Bot 2', team: Teams.pack(teams.p2) })}`,
+    '>p1 default', '>p2 default', choices, '>forcetie',
+  ].join('\n'));
+  for await (const chunk of streams.omniscient) void chunk;
+  await streams.omniscient.writeEnd();
+  await reading;
+  return { log: spectator.join('\n'), teams };
+}
+
 async function generate(format: string): Promise<Game[]> {
   const games: Game[] = [];
   const runner = new ExhaustiveRunner({
@@ -116,6 +133,53 @@ const CRLF_EVERY = 4;
 
 const baseOf = (format: string, species: string) => toID(Dex.forFormat(format).species.get(species).baseSpecies || species);
 
+function rosterMismatches(format: string, game: Game): string[] {
+  const wrong: string[] = [];
+  for (const side of legalSides(format, game)) {
+    const species = readingsOf(game)[side].pokemon.map(info => baseOf(format, info.species));
+    const roster = clientRoster(format, game.log, side);
+    if (species.length !== roster.length) wrong.push(`${side}: ${species.length} inferred, ${roster.length} in the client roster`);
+    if (new Set(species).size !== species.length) wrong.push(`${side}: a species twice in ${species.join(',')}`);
+  }
+  return wrong;
+}
+
+const MEGA_FORMATS = FORMATS.filter(format => {
+  const dex = Dex.forFormat(format);
+  return dex.items.all().some(item => item.megaStone && item.gen <= dex.gen);
+});
+
+describe.each(MEGA_FORMATS)('a Mega that switches out and back is one body, %s', format => {
+  test('the inferred team matches the client roster after the Mega Evolution switches in again', async () => {
+    const dex = Dex.forFormat(format);
+    const doubles = /doubles/.test(format);
+    const stone = dex.items.all().find(item => item.megaStone && item.gen <= dex.gen)!;
+    const holder = dex.species.get(Object.keys(stone.megaStone!)[0]);
+    const idle = dex.moves.all().find(move => move.category === 'Status' && move.target === 'self' && !move.isNonstandard
+      && !move.boosts && !move.heal && !move.volatileStatus && !move.sideCondition && !move.weather && !move.terrain
+      && !move.pseudoWeather && !move.selfSwitch && !move.flags.charge && !move.onTry && !move.onHit && !move.onPrepareHit && !move.onTryHit)!;
+    const fillers = dex.species.all().filter(species => species.exists && !species.isNonstandard && !species.forme && !species.battleOnly
+      && species.gen <= dex.gen && species.num > 0 && species.num !== holder.num && !species.abilities['1'] && species.abilities['0'] !== 'Illusion');
+    const set = (species: typeof holder, item = ''): PokemonSet => ({
+      name: species.name, species: species.name, item, ability: species.abilities['0'], moves: [idle.name],
+      nature: '', gender: '', evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, level: 100,
+    });
+    const bench = doubles ? 3 : 2;
+    const teams = {
+      p1: fillers.slice(0, bench).map(species => set(species)),
+      p2: [set(holder, stone.name), ...fillers.slice(bench, 2 * bench - 1).map(species => set(species))],
+    };
+    const lead = (choice: string) => (doubles ? `${choice}, move 1` : choice);
+    const game = await scripted(format, teams, [
+      { p1: doubles ? 'move 1, move 1' : 'move 1', p2: lead('move 1 mega') },
+      { p1: doubles ? 'move 1, move 1' : 'move 1', p2: lead(`switch ${bench}`) },
+      { p1: doubles ? 'move 1, move 1' : 'move 1', p2: lead(`switch ${bench}`) },
+    ]);
+    expect(game.log, 'the Mega Evolution switches in again').toMatch(new RegExp(`\\|switch\\|p2a: [^|]*\\|${holder.baseSpecies}-Mega`));
+    expect(rosterMismatches(format, game)).toEqual([]);
+  });
+});
+
 describe.each(FORMATS)('generated games, %s', format => {
   let games: Game[] = [];
   beforeAll(async () => { games = await generate(format); }, 120_000);
@@ -170,15 +234,6 @@ describe.each(FORMATS)('generated games, %s', format => {
   });
 
   test('one roster entry per body: the inferred team matches the client\'s roster', () => {
-    const wrong: string[] = [];
-    games.forEach((game, index) => {
-      for (const side of legalSides(format, game)) {
-        const species = readingsOf(game)[side].pokemon.map(info => baseOf(format, info.species));
-        const roster = clientRoster(format, game.log, side);
-        if (species.length !== roster.length) wrong.push(`game ${index} ${side}: ${species.length} inferred, ${roster.length} in the client roster`);
-        if (new Set(species).size !== species.length) wrong.push(`game ${index} ${side}: a species twice in ${species.join(',')}`);
-      }
-    });
-    expect(wrong).toEqual([]);
+    expect(games.flatMap((game, index) => rosterMismatches(format, game).map(wrong => `game ${index} ${wrong}`))).toEqual([]);
   });
 });
