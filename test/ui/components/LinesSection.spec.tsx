@@ -314,7 +314,8 @@ describe('the Lines section with Opponent reads my move on', () => {
 
   test('singles, read mode, and no tree holds a line against the reply: one row, no copy of the steps and no play button', () => {
     const { container } = read(hurtBy([singlesLine]));
-    expect(screen.getByText('no line against Surf, the reply that hurts most')).toHaveClass('ps-eval-line-same');
+    expect(screen.getByText('no line against Surf, the reply that hurts most (at worst 32%)')).toHaveClass('ps-eval-line-same');
+    expect(screen.getByText(/^no line against Surf/)).toHaveAttribute('title', expect.stringMatching(/^At worst: /));
     expect(screen.getByText('engine line')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '▶ Play' })).toBeNull();
     expect(container.querySelector('.ps-eval-line-turn')).toBeNull();

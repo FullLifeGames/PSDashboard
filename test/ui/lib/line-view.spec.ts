@@ -440,10 +440,18 @@ describe('the short head of a line in the Lines section', () => {
 
   test('a line against another reply gets the row that says no line exists, and a worst line gets none', () => {
     const missing = withLine(bothRolesLine, { ...singles, ranks, worst: worst('Hyper Voice') });
-    expect(missing.readRow).toBe('no line against Hyper Voice, the reply that hurts most');
+    expect(missing.readRow).toBe('no line against Hyper Voice, the reply that hurts most (at worst 49%)');
+    expect(missing.readTitle).toBe(NUMBERS_TITLE);
+    const floor = withLine(bothRolesLine, { ...singles, ranks, worst: worst('Hyper Voice', 'punisher') });
+    expect(floor).toMatchObject({ readRow: 'no line against Hyper Voice, the reply that hurts most', readTitle: null });
     expect(withLine({ ...bothRolesLine, versus: 'worst' }, { ...singles, ranks, worst: worst('Hydro Pump') }).readRow).toBeNull();
     expect(withLine(bothRolesLine, { ...singles, ranks }).readRow).toBeNull();
     expect(withLine(bothRolesLine, { ...singles, ranks, worst: () => null }).readRow).toBe('same line as above: the search names no reply that hurts it more');
+  });
+
+  test('doubles: the row that says no line exists names the joint reply and its cell', () => {
+    const block = withLine(doublesLine, { ...doubles, ranks: { p1: [], p2: ['Sucker Punch → Terapagos + Protect'] }, worst: worst('Fake Out → Rillaboom + Spore → Zamazenta') });
+    expect(block).toMatchObject({ readRow: 'no line against Fake Out → Rillaboom + Spore → Zamazenta, the reply that hurts most (at worst 49%)', readTitle: NUMBERS_TITLE });
   });
 
   test.each([['singles', 'p1', singles], ['doubles', 'p2', doubles]] as const)('%s: a stop is a short row naming the player, with the second sentence as its title, and a draw is a short seed row', (_kind, awaits, ctx) => {

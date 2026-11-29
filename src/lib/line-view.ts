@@ -288,7 +288,7 @@ function readRowOf(line: EvalLine, parts: ReplyParts | null, ctx: Pick<LineViewC
   const hurt = ctx.worst(line.side, line);
   const title = hurt?.cell ? READ_NUMBERS_TITLE : null;
   if (hurt && hurt.basis !== 'best' && parts?.hurts) return { text: `same line as above: its reply hurts most${hurt.cell === null ? '' : ` (at worst ${hurt.cell})`}`, title };
-  if (hurt && hurt.basis !== 'best' && parts) return { text: `no line against ${hurt.label}, the reply that hurts most`, title: null };
+  if (hurt && hurt.basis !== 'best' && parts) return { text: `no line against ${hurt.label}, the reply that hurts most${hurt.cell === null ? '' : ` (at worst ${hurt.cell})`}`, title };
   return { text: 'same line as above: the search names no reply that hurts it more', title: null };
 }
 
