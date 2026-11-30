@@ -106,6 +106,141 @@ describe('the solver reads a race with the Scarf the order names', () => {
   }
 });
 
+describe('a race is read at the Speed effects the log proves', () => {
+  type Side = 'p1' | 'p2';
+  const set = (species: string, nature: string, spe: number, item = ''): PokemonSet => ({
+    name: species, species, item, ability: '', moves: ['Hydro Steam'], nature,
+    evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, level: 100, gender: '',
+  });
+  const knowledge = (known: string[]): Map<string, SpeedKnowledge> => new Map(known.map(key => [key, {
+    itemKnown: false, scarfRuledOut: false, spreadKnown: true, spreads: [],
+  }]));
+  const race = (first: [Side, string], second: [Side, string], extra: Partial<SpeedOrderObservation>): SpeedOrderObservation => ({
+    firstSide: first[0], firstSpecies: first[1], secondSide: second[0], secondSpecies: second[1], turn: 35, ...extra,
+  });
+
+  test('a loser under Protosynthesis Speed gives the winner Choice Scarf (925992 t35, singles)', () => {
+    // Zamazenta (412) knocked out Walking Wake, whose slowest Speed is 317 and 475 under Protosynthesis.
+    const sets = { p1: [set('Walking Wake', 'Hardy', 252)], p2: [set('Zamazenta', 'Jolly', 252, 'Light Clay')] };
+    const order = race(['p2', 'Zamazenta'], ['p1', 'Walking Wake'], { knockOut: true });
+    const plain = inferSpreads([], sets, 'gen9ou', [order], knowledge(['p1:walkingwake']));
+    expect(plain.get('p2:zamazenta')?.itemReason).toBeUndefined();
+    const solved = inferSpreads([], sets, 'gen9ou', [{ ...order, secondSpeed: [{ volatile: 'protosynthesis' }] }], knowledge(['p1:walkingwake']));
+    expect(solved.get('p2:zamazenta')).toMatchObject({ item: 'Choice Scarf', itemReason: 'moved-first' });
+    expect(solved.get('p1:walkingwake')?.itemReason).toBeUndefined();
+  });
+
+  test('a loser under Tailwind gives the winner Choice Scarf (VGC)', () => {
+    const sets = { p1: [set('Garchomp', 'Jolly', 252)], p2: [set('Kingambit', 'Hardy', 252)] };
+    const order = race(['p1', 'Garchomp'], ['p2', 'Kingambit'], {});
+    expect(inferSpreads([], sets, 'gen9doublesou', [order], knowledge(['p2:kingambit'])).get('p1:garchomp')?.itemReason).toBeUndefined();
+    const solved = inferSpreads([], sets, 'gen9doublesou', [{ ...order, secondSpeed: [{ sideConditions: ['tailwind'] }] }], knowledge(['p2:kingambit']));
+    expect(solved.get('p1:garchomp')).toMatchObject({ item: 'Choice Scarf', itemReason: 'moved-first' });
+  });
+
+  test('a winner under Tailwind that outruns a faster loser needs no Scarf (VGC)', () => {
+    const sets = { p1: [set('Ferrothorn', 'Jolly', 252)], p2: [set('Kingambit', 'Hardy', 252)] };
+    const order = race(['p1', 'Ferrothorn'], ['p2', 'Kingambit'], {});
+    expect(inferSpreads([], sets, 'gen9doublesou', [order], knowledge(['p2:kingambit'])).get('p1:ferrothorn')?.item).toBe('Choice Scarf');
+    const solved = inferSpreads([], sets, 'gen9doublesou', [{ ...order, firstSpeed: [{ sideConditions: ['tailwind'] }] }], knowledge(['p2:kingambit']));
+    expect(solved.get('p1:ferrothorn')?.itemReason).toBeUndefined();
+  });
+
+  test('a raised loser with a guessed Scarf keeps it', () => {
+    // Garchomp (333) beat Walking Wake: 317 plain, 475 under Protosynthesis. Read plain, the Scarf guess was refuted.
+    const sets = { p1: [set('Walking Wake', 'Hardy', 252, 'Choice Scarf')], p2: [set('Garchomp', 'Jolly', 252)] };
+    const order = race(['p2', 'Garchomp'], ['p1', 'Walking Wake'], { knockOut: true });
+    expect(inferSpreads([], sets, 'gen9ou', [order], knowledge(['p1:walkingwake'])).get('p1:walkingwake')?.itemReason).toBe('moved-second');
+    const solved = inferSpreads([], sets, 'gen9ou', [{ ...order, secondSpeed: [{ volatile: 'protosynthesis' }] }], knowledge(['p1:walkingwake']));
+    expect(solved.get('p1:walkingwake')?.itemReason).toBeUndefined();
+  });
+});
+
+describe('a race under Trick Room is read on the room\'s action Speed', () => {
+  const WORLDS = [
+    { formatid: 'gen4ou', gen: calcGenerationFor(4), level: 100, max: 252 },
+    { formatid: 'gen6ou', gen: calcGenerationFor(6), level: 100, max: 252 },
+    { formatid: 'gen9ou', gen: calcGenerationFor(9), level: 100, max: 252 },
+    { formatid: 'gen9doublesou', gen: calcGenerationFor(9), level: 100, max: 252 },
+    { formatid: 'gen9vgc2026regi', gen: calcGenerationFor(9), level: 50, max: 252 },
+    { formatid: 'gen9championsou', gen: calcGenerationFor(0), level: 50, max: 32 },
+    { formatid: 'gen9championsvgc2026regma', gen: calcGenerationFor(0), level: 50, max: 32 },
+  ];
+  const evs = (spe: number): PokemonEvs => ({ hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe });
+  const known: Map<string, SpeedKnowledge> = new Map([['p2:garchomp', { itemKnown: false, scarfRuledOut: false, spreadKnown: true, spreads: [] }]]);
+
+  describe.each(WORLDS)('$formatid', world => {
+    const set = (species: string, nature: string, spe: number, item = ''): PokemonSet => ({
+      name: species, species, item, ability: '', moves: ['Protect'], nature, evs: evs(spe),
+      ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, level: world.level, gender: '',
+    });
+    const order = (first: string, extra: Partial<SpeedOrderObservation> = {}): SpeedOrderObservation =>
+      ({ firstSide: 'p1', firstSpecies: first, secondSide: 'p2', secondSpecies: 'Garchomp', turn: 4, ...extra });
+    const speedOf = (species: string, solved: Map<string, PokemonSet>, sets: PokemonSet[]) => {
+      const mine = solved.get(`p1:${toId(species)}`) ?? sets[0];
+      return buildCalcPokemon(world.gen, species, { level: world.level, nature: mine.nature, evs: mine.evs as PokemonEvs }).stats.spe;
+    };
+
+    test('a winner faster than the loser is slowed below it', () => {
+      const sets = { p1: [set('Gengar', 'Hardy', world.max)], p2: [set('Garchomp', 'Hardy', 0)] };
+      const loser = buildCalcPokemon(world.gen, 'Garchomp', { level: world.level, nature: 'Hardy', evs: evs(0) }).stats.spe;
+      const plain = inferSpreads([], sets, world.formatid, [order('Gengar')], known) as Map<string, PokemonSet>;
+      expect(speedOf('Gengar', plain, sets.p1)).toBeGreaterThan(loser);
+      const solved = inferSpreads([], sets, world.formatid, [order('Gengar', { trickRoom: true })], known) as Map<string, PokemonSet>;
+      expect(speedOf('Gengar', solved, sets.p1)).toBeLessThanOrEqual(loser);
+    });
+
+    test('a winner that plain Speed could not explain without a Scarf needs none', () => {
+      const sets = { p1: [set('Tyranitar', 'Hardy', world.max)], p2: [set('Garchomp', 'Jolly', world.max)] };
+      const plain = inferSpreads([], sets, world.formatid, [order('Tyranitar')], known);
+      expect(plain.get('p1:tyranitar')).toMatchObject({ item: 'Choice Scarf', itemReason: 'moved-first' });
+      const solved = inferSpreads([], sets, world.formatid, [order('Tyranitar', { trickRoom: true })], known);
+      expect(solved.get('p1:tyranitar')?.itemReason).toBeUndefined();
+    });
+
+    describe('the later mover is the faster one: a Choice Scarf explains it as it explains an early mover outside the room', () => {
+      const later = (first: string, second: string, extra: Partial<SpeedOrderObservation> = {}): SpeedOrderObservation =>
+        ({ firstSide: 'p2', firstSpecies: first, secondSide: 'p1', secondSpecies: second, turn: 4, ...extra });
+      const fastFirst = { p1: [set('Tyranitar', 'Hardy', world.max)], p2: [set('Garchomp', 'Jolly', world.max)] };
+
+      test('a second mover that plain Speed could not explain gets a Scarf, and the first mover none', () => {
+        const plain = inferSpreads([], fastFirst, world.formatid, [later('Garchomp', 'Tyranitar')], known);
+        expect(plain.get('p1:tyranitar')?.itemReason).toBeUndefined();
+        const solved = inferSpreads([], fastFirst, world.formatid, [later('Garchomp', 'Tyranitar', { trickRoom: true })], known);
+        expect(solved.get('p1:tyranitar')).toMatchObject({ item: 'Choice Scarf', itemReason: 'moved-second-room' });
+        expect(solved.get('p2:garchomp')?.itemReason).toBeUndefined();
+      });
+
+      test('a second mover that the plain Speeds explain gets none', () => {
+        const sets = { p1: [set('Gengar', 'Hardy', world.max)], p2: [set('Garchomp', 'Hardy', 0)] };
+        const solved = inferSpreads([], sets, world.formatid, [later('Garchomp', 'Gengar', { trickRoom: true })], known);
+        expect(solved.get('p1:gengar')?.itemReason).toBeUndefined();
+      });
+
+      test('a Scarf guessed on the first mover is ruled out when the order holds without it, as on a slow loser', () => {
+        const sets = { p1: [set('Gengar', 'Hardy', world.max)], p2: [set('Garchomp', 'Hardy', 0, 'Choice Scarf')] };
+        const slowLoser: SpeedOrderObservation = { firstSide: 'p1', firstSpecies: 'Gengar', secondSide: 'p2', secondSpecies: 'Garchomp', turn: 4 };
+        expect(inferSpreads([], sets, world.formatid, [slowLoser]).get('p2:garchomp')).toMatchObject({ item: '', itemReason: 'moved-second' });
+        const solved = inferSpreads([], sets, world.formatid, [later('Garchomp', 'Gengar', { trickRoom: true })]);
+        expect(solved.get('p2:garchomp')).toMatchObject({ item: '', itemReason: 'moved-first-room' });
+      });
+
+      const caveats: [string, Partial<SpeedKnowledge>, Partial<SpeedOrderObservation>][] = [
+        ['the item is known', { itemKnown: true }, {}],
+        ['two moves ruled the item out', { scarfRuledOut: true }, {}],
+        ['the order names the Scarf the mover held that turn', {}, { secondScarf: false }],
+        ['the second mover ran a copy\'s Speed', {}, { secondHolder: { side: 'p1', species: 'Tyranitar' } }],
+        ['the species\' usage spreads invest nothing in Speed', { spreads: [{ nature: 'Brave', evs: evs(0), probability: 1 }] }, {}],
+      ];
+      test.each(caveats)('no Scarf when %s', (_title, knowledge, extra) => {
+        const withKnowledge = new Map([...known, ['p1:tyranitar', { itemKnown: false, scarfRuledOut: false, spreadKnown: false, spreads: [], ...knowledge }]]);
+        const solved = inferSpreads([], fastFirst, world.formatid, [later('Garchomp', 'Tyranitar', { trickRoom: true, ...extra })], withKnowledge);
+        expect(solved.get('p1:tyranitar')?.itemReason).toBeUndefined();
+      });
+    });
+  });
+});
+
 describe('a knock-out order says the victim fell before acting', () => {
   // The victim's chosen move and its priority never show: a Trick Room or Roar it clicked would move last at any Speed.
   test('singles', () => {

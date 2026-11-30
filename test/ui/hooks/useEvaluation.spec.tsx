@@ -98,41 +98,23 @@ describe('useEvaluation preferences: Hard mode', () => {
   });
 });
 
-describe('useEvaluation preferences: Opponent reads my move behind its flag', () => {
-  beforeEach(() => vi.stubEnv('VITE_FEATURE_OPPONENT_READS', ''));
-  afterEach(() => vi.unstubAllEnvs());
-
-  test('a stored hardMode true reads as unset and the search request does not carry it', async () => {
+describe('useEvaluation preferences: Opponent reads my move', () => {
+  test('a stored hardMode true is read as stored, and the search request does not carry it', async () => {
     localStorage.setItem(PREFS_KEY, JSON.stringify({ depth: 1, mode: 'matrix', hardMode: true }));
     script.calls.length = 0;
     script.evaluate = async serialized => evalResult('doubles', { score: scoreOf(serialized) });
     const { result } = renderHook(() => useEvaluation());
-    expect(result.current.prefs.hardMode).toBeUndefined();
+    expect(result.current.prefs.hardMode).toBe(true);
     act(() => result.current.evaluate({ cacheKey: null, tera: false, acquire: async () => doublesPosition(0), tag: 'main:2' }));
     await waitFor(() => expect(result.current.status).toBe('done'));
     expect(script.calls.length).toBeGreaterThan(0);
     for (const call of script.calls) expect(JSON.stringify(call.settings)).not.toContain('hardMode');
   });
 
-  test('a later preference change keeps the stored true untouched, and the hook still reads it as unset', () => {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ depth: 1, mode: 'matrix', hardMode: true }));
-    const { result } = renderHook(() => useEvaluation());
-    act(() => result.current.setPrefs({ ...result.current.prefs, depth: 2 }));
-    expect(result.current.prefs.depth).toBe(2);
-    expect(result.current.prefs.hardMode).toBeUndefined();
-    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toMatchObject({ depth: 2, hardMode: true });
-  });
-
   test('nothing stored stays nothing: a change adds no hardMode key', () => {
     const { result } = renderHook(() => useEvaluation());
     act(() => result.current.setPrefs({ ...result.current.prefs, depth: 2 }));
     expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).not.toHaveProperty('hardMode');
-  });
-
-  test('with the flag back on, the stored true is read again', () => {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ depth: 1, mode: 'matrix', hardMode: true }));
-    vi.stubEnv('VITE_FEATURE_OPPONENT_READS', '1');
-    expect(renderHook(() => useEvaluation()).result.current.prefs.hardMode).toBe(true);
   });
 });
 

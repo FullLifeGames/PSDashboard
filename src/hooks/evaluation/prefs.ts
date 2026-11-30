@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import { autoTurnSettings, searchBudget, type EvalPreferences, type EvalSettings } from '@fulllifegames/eval-engine';
-import { opponentReadsEnabled } from '../../lib/feature-flags';
 
 const PREFS_KEY = 'ps-replay-interceptor:eval-prefs';
 const DEFAULT_PREFS: EvalPreferences = { depth: 2, samples: 3, mode: 'auto', auto: false, autoAnalyze: false, tera: 'auto' };
@@ -17,19 +16,10 @@ function loadPrefs(): EvalPreferences {
       auto: !!parsed.auto,
       autoAnalyze: !!parsed.autoAnalyze,
       tera: parsed.tera === 'on' || parsed.tera === 'off' || parsed.tera === 'revealed' ? parsed.tera : 'auto',
-      ...(parsed.hardMode === true && opponentReadsEnabled() ? { hardMode: true } : {}),
+      ...(parsed.hardMode === true ? { hardMode: true } : {}),
     };
   } catch {
     return DEFAULT_PREFS;
-  }
-}
-
-// A stored hardMode is kept while the flag hides it: a write of the other preferences must not drop it.
-function storedHardMode(): true | undefined {
-  try {
-    return (JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null') as { hardMode?: unknown } | null)?.hardMode === true ? true : undefined;
-  } catch {
-    return undefined;
   }
 }
 
@@ -45,8 +35,7 @@ export function usePrefsState() {
     prefsRef.current = next;
     setPrefsState(next);
     try {
-      const kept = opponentReadsEnabled() ? undefined : storedHardMode();
-      localStorage.setItem(PREFS_KEY, JSON.stringify(kept ? { ...next, hardMode: kept } : next));
+      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
     } catch {
       // Storage full or blocked: the prefs still apply for this session.
     }

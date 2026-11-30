@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { opponentReadsEnabled } from '../lib/feature-flags';
 import { SearchSelects, type SearchSelectsProps } from './SearchSelects';
 import { SizeSelect } from './SizeSelect';
 
@@ -31,7 +30,6 @@ function OpponentReadsBox({ checked, onChange }: { checked: boolean; onChange: (
   );
 }
 
-/** The "Opponent reads my move" box is drawn only with the flag `opponentReadsEnabled` (`src/lib/feature-flags.ts`). */
 export function SetupMenu({ animateBranchTurns, onAnimateChange, opponentReads, onOpponentReadsChange, onEditSide, onOpenSets, search }: SetupMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -72,7 +70,7 @@ export function SetupMenu({ animateBranchTurns, onAnimateChange, opponentReads, 
             <input type="checkbox" checked={animateBranchTurns} onChange={event => onAnimateChange(event.target.checked)} />
             Animate branch turns
           </label>
-          {opponentReadsEnabled() && <OpponentReadsBox checked={opponentReads} onChange={onOpponentReadsChange} />}
+          <OpponentReadsBox checked={opponentReads} onChange={onOpponentReadsChange} />
           {search && <SearchSelects {...search} />}
           <SizeSelect />
           <button type="button" className="ps-btn" onClick={pick(() => onEditSide('p1'))}>Edit Player</button>

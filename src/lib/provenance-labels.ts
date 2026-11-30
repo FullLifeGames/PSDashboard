@@ -1,5 +1,5 @@
 import {
-  INFERRED_ITEM_DETAIL, INFERRED_SPREAD_DETAIL, MEASURED_HP_SPREAD_DETAIL, ORDER_SPREAD_DETAIL, type KnowledgeSource,
+  isInferredItemDetail, INFERRED_SPREAD_DETAIL, MEASURED_HP_SPREAD_DETAIL, ORDER_SPREAD_DETAIL, type KnowledgeSource,
 } from '@fulllifegames/replay-core';
 
 export function sourceAccent(source: KnowledgeSource): string {
@@ -31,7 +31,7 @@ export function sourceLabel(source: KnowledgeSource, probability?: number, sourc
       if (sourceDetail === INFERRED_SPREAD_DETAIL) return 'fitted';
       if (sourceDetail === ORDER_SPREAD_DETAIL) return 'from move order';
       if (sourceDetail === MEASURED_HP_SPREAD_DETAIL) return 'HP from log';
-      if (sourceDetail === INFERRED_ITEM_DETAIL) return 'inferred';
+      if (isInferredItemDetail(sourceDetail)) return 'inferred';
       return probability === undefined ? 'guessed' : `guessed ${formatProbability(probability)}`;
     case 'manual':
       return 'manual';

@@ -1,5 +1,6 @@
 import type { Generation } from '@pkmn/data';
-import type { ClientIdent, ParserState } from './parser-state.ts';
+import { raceOf, speedContaminatedAt, type ClientIdent, type ParserState, type PendingMove } from './parser-state.ts';
+import { QUICK_FEET, roomStands } from './speed-effects.ts';
 import type { SpeedOrderObservation } from '../types.ts';
 import { toId } from '../ids.ts';
 
@@ -265,7 +266,6 @@ function atFullHp(state: ParserState, ident: string): boolean {
   return !!mon && mon.hp === mon.maxhp;
 }
 
-// Prankster, Gale Wings, Triage and Grassy Glide give the move a bracket above Speed.
 function conditionalPriority(state: ParserState, ident: string, moveId: string): boolean {
   const move = state.battle.gens.get(state.genNum).moves.get(moveId);
   if (!move) return false;
@@ -275,7 +275,11 @@ function conditionalPriority(state: ParserState, ident: string, moveId: string):
   return moveId === 'grassyglide' && state.battle.field.terrain === 'Grassy';
 }
 
-// Weather and terrain speed abilities, and Unburden after a lost item, double the mover's Speed.
+function unrevealedQuickFeetUnderStatus(state: ParserState, ident: string): boolean {
+  const mon = state.battle.getPokemon(ident as ClientIdent);
+  return !!mon && !mon.ability && !!(mon.status || state.turnStart.get(mon)?.statused) && mayHaveAbility(state, ident, QUICK_FEET);
+}
+
 function fieldSpeed(state: ParserState, ident: string): boolean {
   const { weather, terrain } = state.battle.field;
   for (const [ability, pattern] of Object.entries(WEATHER_ABILITY)) {
@@ -283,18 +287,40 @@ function fieldSpeed(state: ParserState, ident: string): boolean {
   }
   if (terrain === 'Electric' && mayHaveAbility(state, ident, 'surgesurfer')) return true;
   const mon = state.battle.getPokemon(ident as ClientIdent);
+  if (unrevealedQuickFeetUnderStatus(state, ident)) return true;
   return !!mon && !mon.item && !!mon.lastItem && mayHaveAbility(state, ident, 'unburden');
 }
 
 export function firstMoverContaminated(state: ParserState, ident: string, moveId: string): boolean {
-  return state.quickActed.has(ident) || conditionalPriority(state, ident, moveId) || fieldSpeed(state, ident);
+  return state.quickActed.has(ident) || conditionalPriority(state, ident, moveId) || (!roomStands(state) && fieldSpeed(state, ident));
 }
 
-/** Anything that makes the second mover act last regardless of Speed (`null` move: a knocked-out victim). */
+/** What decides the second mover's place without its Speed: Stall, or in the room a raise (`null` move: a victim). */
 export function secondMoverContaminated(state: ParserState, ident: string, moveId: string | null): boolean {
-  if (mayHaveAbility(state, ident, 'stall')) return true;
+  if (mayHaveAbility(state, ident, 'stall') || (roomStands(state) && fieldSpeed(state, ident))) return true;
   if (moveId !== null && mayHaveAbility(state, ident, 'myceliummight')) {
     return state.battle.gens.get(state.genNum).moves.get(moveId)?.category === 'Status';
   }
   return false;
+}
+
+// Earthquake and Explosion hit the partner too, so the target must stand on the other side.
+function faintProvesOrder(state: ParserState, victim: string, lastMove: PendingMove): boolean {
+  return victim === lastMove.target && victim !== lastMove.attacker &&
+    victim.slice(0, 2) !== lastMove.attacker.slice(0, 2) &&
+    lastMove.speedClean && !state.actedThisTurn.has(victim) && !state.reordered.has(victim) &&
+    !speedContaminatedAt(state, victim, 'second') && !secondMoverContaminated(state, victim, null);
+}
+
+// A KO before the victim acted proves the attacker faster: a chosen switch would have resolved first and left a line.
+export function recordFaintSpeedEvidence(state: ParserState, line: string) {
+  const { lastMove, battle } = state;
+  if (!(line.startsWith('|faint|') && lastMove)) return;
+  const victim = line.split('|')[2] ?? '';
+  if (!faintProvesOrder(state, victim, lastMove)) return;
+  const victimMon = battle.getPokemon(victim as ClientIdent);
+  if (!victimMon) return;
+  const attacker = { side: lastMove.attackerSide, species: lastMove.attackerSpecies, mon: battle.getPokemon(lastMove.attacker as ClientIdent) };
+  const race = raceOf(state, attacker, { side: victim.startsWith('p1') ? 'p1' : 'p2', species: victimMon.speciesForme, mon: victimMon }, lastMove.seen, roomStands(state), true);
+  if (race) state.speedOrders.push(race);
 }

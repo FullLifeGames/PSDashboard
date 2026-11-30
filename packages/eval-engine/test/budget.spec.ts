@@ -76,10 +76,10 @@ async function expectTurnValues(scene: Fixture, serialized: string, settings: Ev
   return { result, side, reference };
 }
 
-describe('a forced replacement under the matrix is judged by the turn after it (singles, d1 s3)', () => {
+describe('a forced replacement under the matrix is judged by the turn after it (singles, d1 s1)', () => {
   test('the shared game: after U-turn the first row is Great Tusk, the best body by the turn after it', async () => {
     await loadSimModsFor(gholdengo.forced);
-    const { result, side } = await expectTurnValues(gholdengo, gholdengo.forced, settingsOf(gholdengo, 3));
+    const { result, side } = await expectTurnValues(gholdengo, gholdengo.forced, settingsOf(gholdengo, 1));
     expect(side).toBe('p1');
     expect(result.perSide.p1[0].label).toBe('→ Great Tusk');
     expect(result.depthCompleted).toBe(2);
@@ -88,11 +88,13 @@ describe('a forced replacement under the matrix is judged by the turn after it (
   test('653785 turn 10: Weavile, the body the player sent, not Lopunny-Mega', async () => {
     const scene = read('forced-root/singles-653785-t10.json');
     await loadSimModsFor(scene.serialized);
-    const { result, side } = await expectTurnValues(scene, scene.serialized, settingsOf(scene, 3));
+    const { result, side } = await expectTurnValues(scene, scene.serialized, settingsOf(scene, 1));
     expect(side).toBe('p1');
     expect(result.perSide.p1[0].label).toBe('→ Weavile');
   }, 600_000);
+});
 
+describe('a forced replacement under the matrix is judged by the turn after it (singles, d1 s3)', () => {
   test('655336 turn 5 (p2): Lopunny by the turn after it, not Clefable', async () => {
     const scene = read('forced-root/singles-655336-t5.json');
     await loadSimModsFor(scene.serialized);

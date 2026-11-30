@@ -211,7 +211,7 @@ describe('the spread solver reads Champions Stat Points', () => {
         'p1:garchomp': { spreads: [{ nature: 'Jolly', evs: sp(2, 32, 0, 0, 0, 32), probability: 1 }] },
         'p2:dragapult': { spreadKnown: true },
       }));
-      expect(decisions.get('p1:garchomp')).toBe('holds');
+      expect(decisions.get('p1:garchomp')).toEqual({ holds: true, room: false });
     });
   }
 

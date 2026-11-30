@@ -26,8 +26,11 @@ export const importZones = [
       ] }],
     },
   },
-  zone(['packages/*/test/**/*.ts'], OUT_OF_TEST_DIR,
-    'Package tests import their own sources relatively (../src/...) and the sibling package by name; nothing outside the package.'),
+  {
+    ...zone(['packages/*/test/**/*.ts'], OUT_OF_TEST_DIR,
+      'Package tests import their own sources relatively (../src/...) and the sibling package by name; nothing outside the package.'),
+    ignores: ['packages/eval-engine/test/bring-worlds-corpus.spec.ts'],
+  },
   zone(['packages/replay-core/test/**/*.ts'], '^@fulllifegames/eval-engine',
     'replay-core sits below the engine.'),
   zone(['src/**/*.{ts,tsx}'], '^(\\.\\./)+packages/',

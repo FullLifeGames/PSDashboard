@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { DIE_KINDS, winPctText, type EvalLine, type ForcedDie, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
-import { LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, differsSentences, lineBlocks, type LineViewContext } from '../../../src/lib/line-view';
+import { LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, RANK_TITLE, REPLY_OFF_TOP_TITLE, STOP_HELP, differsSentences, lineBlocks, lineHelp, type LineViewContext } from '../../../src/lib/line-view';
 import { bothRolesLine, doublesLine, DOUBLES_NAMES, playedLine, singlesLine, SINGLES_NAMES } from '../fixtures/lines';
 
 const singles: LineViewContext = { turn: 20, playerNames: SINGLES_NAMES, doubles: false, rules: { gen: 9, mod: undefined } };
@@ -113,7 +113,7 @@ describe('lineBlocks', () => {
 
   test('a line that leaves a draw to the seed says what the click cannot force', () => {
     const [block] = lineBlocks([{ ...singlesLine, unforced: ['hit-count', 'unnamed draw'] }], singles);
-    expect(block.note).toBe('The click cannot force the number of hits of a multi-hit move, sleep turns, random targets and similar draws. The seed decides them.');
+    expect(block.note).toBe('The click cannot force the number of hits of a multi-hit move, draws that no die names. The seed decides them.');
     expect(lineBlocks([singlesLine], singles)[0].note).toBeNull();
   });
 });
@@ -387,5 +387,111 @@ describe('a replacement names the bodies that come in, not the slot that passes'
   test('the row of the Lines section', () => {
     const [block] = lineBlocks([withPass], doubles);
     expect(block.rows[2].sides[0].text).toBe('replaces: → Zamazenta-Crowned');
+  });
+});
+
+describe('the short head of a line in the Lines section', () => {
+  const ranks = { p1: ['Draining Kiss', 'Surf'], p2: ['Hydro Pump', 'Hyper Voice'] };
+  const worst = (label: string, basis: 'cell' | 'punisher' = 'cell', cell: string | null = basis === 'cell' ? '49%' : null) => () => ({ label, basis, cell });
+  const withLine = (line: EvalLine, ctx: LineViewContext) => lineBlocks([line], ctx)[0];
+  const NUMBERS_TITLE = 'At worst: the win chance against the reply that hurts this choice most, averaged over every die the search tried. Only replies the search ranks and tried often enough count. A line follows one answer with each die at its likeliest result.';
+
+  test.each([
+    ['engine line', singlesLine, {}],
+    ['played line', playedLine, {}],
+    ["played · engine's move", bothRolesLine, {}],
+    ['staying in', playedLine, { neverActed: { p2: true } }],
+    ['engine line', { ...playedLine, for: ['engine', 'played'] } as EvalLine, { neverActed: { p2: true } }],
+  ])('the role reads "%s" without the choice, which step one names', (text, line, extra) => {
+    expect(withLine(line, { ...singles, ...extra }).roleShort).toBe(text);
+  });
+
+  test.each([['singles', singlesLine, singles], ['doubles', doublesLine, doubles]] as const)('%s: the numbers lead with the row and end, with no sentence in the text', (_kind, line, ctx) => {
+    const withRow = { ...ctx, rowValues: { [line.side]: { engine: '12%' } } };
+    expect(withLine(line, withRow).numbers).toBe(`row 12% · line ends ${winPctText(line.end, line.endFainted)}`);
+    expect(withLine(line, ctx).numbers).toBe(`line ends ${winPctText(line.end, line.endFainted)}`);
+    expect(withLine(line, withRow).numbersTitle).toBe(LINE_DIFFERS_SENTENCE);
+  });
+
+  test.each([
+    ['top choice', ['Hydro Pump', 'Surf'], false],
+    ['second choice', ['Surf', 'Hydro Pump'], true],
+    ['not ranked', ['Surf'], true],
+  ] as const)('the tag of the reply reads "(%s)", its title says it counts the order of the opponent\'s choices on the card, and the off-top explanation follows when the reply is not the top one', (short, order, off) => {
+    const { tag } = withLine(bothRolesLine, { ...singles, ranks: { ...ranks, p2: [...order] } });
+    expect(tag).toEqual({ text: `(${short})`, hurts: false, title: off ? `${RANK_TITLE} ${REPLY_OFF_TOP_TITLE}` : RANK_TITLE });
+  });
+
+  test('the rank title names the order of the opponent\'s choices on the card and the matrix share', () => {
+    expect(RANK_TITLE).toBe("The order of the opponent's choices in this search, which can differ from the share the matrix shows; the card lists the top three.");
+  });
+
+  test('doubles: the tag of a pair reply carries the same title', () => {
+    const pair = 'Sucker Punch → Terapagos + Protect';
+    const { tag } = withLine(doublesLine, { ...doubles, ranks: { p1: [], p2: ['Other pair', pair] } });
+    expect(tag).toEqual({ text: '(second choice)', hurts: false, title: `${RANK_TITLE} ${REPLY_OFF_TOP_TITLE}` });
+  });
+
+  test.each([['singles', bothRolesLine, singles, 'Hydro Pump'], ['doubles', doublesLine, { ...doubles, ranks: { p1: [], p2: ['Sucker Punch → Terapagos + Protect'] } }, 'Sucker Punch → Terapagos + Protect']] as const)('%s: a reply that hurts most puts "at worst" before the line end and tags "(hurts most)"', (_kind, line, ctx, reply) => {
+    const block = withLine(line, { ...ctx, ranks: ctx.ranks ?? ranks, worst: worst(reply) });
+    expect(block.numbers).toBe(`at worst 49% · line ends ${winPctText(line.end, line.endFainted)}`);
+    expect(block.numbersTitle).toBe(NUMBERS_TITLE);
+    expect(block.tag).toEqual({ text: '(hurts most)', hurts: true, title: 'The lowest win chance for this choice among the replies the search ranks and tried often enough.' });
+    expect(block.readRow).toBe('same line as above: its reply hurts most (at worst 49%)');
+    expect(block.readTitle).toBe(NUMBERS_TITLE);
+  });
+
+  test('a thin cell prices no "at worst", and the tag title says why', () => {
+    const block = withLine(bothRolesLine, { ...singles, ranks, rowValues: { p1: { engine: '20%' } }, worst: worst('Hydro Pump', 'punisher') });
+    expect(block.numbers).toBe(`row 20% · line ends ${winPctText(bothRolesLine.end, bothRolesLine.endFainted)}`);
+    expect(block.tag?.title).toBe("No reply of this choice was tried often enough; this is the row's lowest reply, from a thinly searched cell.");
+    expect(block.readTitle).toBeNull();
+  });
+
+  test('a line against another reply gets the row that says no line exists, and a worst line gets none', () => {
+    const missing = withLine(bothRolesLine, { ...singles, ranks, worst: worst('Hyper Voice') });
+    expect(missing.readRow).toBe('no line against Hyper Voice, the reply that hurts most (at worst 49%)');
+    expect(missing.readTitle).toBe(NUMBERS_TITLE);
+    const floor = withLine(bothRolesLine, { ...singles, ranks, worst: worst('Hyper Voice', 'punisher') });
+    expect(floor).toMatchObject({ readRow: 'no line against Hyper Voice, the reply that hurts most', readTitle: null });
+    expect(withLine({ ...bothRolesLine, versus: 'worst' }, { ...singles, ranks, worst: worst('Hydro Pump') }).readRow).toBeNull();
+    expect(withLine(bothRolesLine, { ...singles, ranks }).readRow).toBeNull();
+    expect(withLine(bothRolesLine, { ...singles, ranks, worst: () => null }).readRow).toBe('same line as above: the search names no reply that hurts it more');
+  });
+
+  test('doubles: the row that says no line exists names the joint reply and its cell', () => {
+    const block = withLine(doublesLine, { ...doubles, ranks: { p1: [], p2: ['Sucker Punch → Terapagos + Protect'] }, worst: worst('Fake Out → Rillaboom + Spore → Zamazenta') });
+    expect(block).toMatchObject({ readRow: 'no line against Fake Out → Rillaboom + Spore → Zamazenta, the reply that hurts most (at worst 49%)', readTitle: NUMBERS_TITLE });
+  });
+
+  test.each([['singles', 'p1', singles], ['doubles', 'p2', doubles]] as const)('%s: a stop is a short row naming the player, with the second sentence as its title, and a draw is a short seed row', (_kind, awaits, ctx) => {
+    const line = ctx.doubles ? doublesLine : singlesLine;
+    const block = withLine({ ...line, awaits, unforced: ['unnamed draw'] }, ctx);
+    expect(block.stop).toBe(`stops before ${ctx.playerNames[awaits === 'p1' ? 0 : 1]}'s replacement`);
+    expect(block.stopTitle).toBe('Its end is the board before the switch-in.');
+    expect(block.seed).toBe('seed decides: draws that no die names');
+    expect(withLine({ ...line, awaits: 'both' }, ctx).stop).toBe(`stops before ${ctx.playerNames[0]}'s and ${ctx.playerNames[1]}'s replacements`);
+    expect(withLine(line, ctx)).toMatchObject({ stop: null, seed: null });
+  });
+});
+
+describe('the sentences of "How to read a line"', () => {
+  test.each([['singles', singlesLine, singles], ['doubles', doublesLine, doubles]] as const)('%s: the numbers sentence always, the proven sentence for a proven row, the stop and seed sentences only where a line has them', (_kind, line, ctx) => {
+    const plain = lineBlocks([line], ctx);
+    expect(lineHelp(plain)).toEqual([LINE_DIFFERS_SENTENCE]);
+    const proven = lineBlocks([line], { ...ctx, rowValues: { [line.side]: { engine: '100%' } } });
+    expect(lineHelp(proven)).toEqual([LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE]);
+    const stopped = lineBlocks([{ ...line, awaits: 'p1', unforced: ['random-target'] }], ctx);
+    expect(lineHelp(stopped)).toEqual([LINE_DIFFERS_SENTENCE, STOP_HELP, 'The click cannot force random targets. The seed decides them.']);
+  });
+
+  test('two lines with the same draw note give it once', () => {
+    const drawn = { ...singlesLine, unforced: ['random-target'] } as EvalLine;
+    expect(lineHelp(lineBlocks([drawn, { ...playedLine, unforced: ['random-target'] }], singles)).filter(sentence => sentence.startsWith('The click'))).toHaveLength(1);
+  });
+
+  test('every row of a step carries whether it belongs to the first step, one row per side in doubles', () => {
+    expect(lineBlocks([singlesLine], singles)[0].rows.map(row => row.first)).toEqual([true, false, false]);
+    expect(lineBlocks([doublesLine], doubles)[0].rows.map(row => row.first)).toEqual([true, true, false, false, false]);
   });
 });

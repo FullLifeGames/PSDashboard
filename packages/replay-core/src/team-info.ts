@@ -5,7 +5,7 @@ import { applyCoherenceVetoes, itemFromChosenSet, publishedIvs, selectCuratedSet
 import { isChampionsFormat } from './champions-format.ts';
 import type { SpreadCandidate } from './spreads/ladder.ts';
 import {
-  INFERRED_SPREAD_DETAIL, ORDER_SPREAD_DETAIL, MEASURED_HP_SPREAD_DETAIL, INFERRED_ITEM_DETAIL, RULED_OUT_ITEM_DETAIL, NO_BOOST_ITEM_DETAIL, KNOCKOUT_BOOST_ITEM_DETAIL,
+  INFERRED_SPREAD_DETAIL, ORDER_SPREAD_DETAIL, MEASURED_HP_SPREAD_DETAIL, INFERRED_ITEM_DETAIL, RULED_OUT_ITEM_DETAIL, NO_BOOST_ITEM_DETAIL, KNOCKOUT_BOOST_ITEM_DETAIL, isInferredItemDetail, isRuledOutItemDetail,
   ITEM_DETAIL, ORIGIN_DETAIL,
 } from './team/provenance-details.ts';
 import { settleOpenMoves, unfilledOpenMoves } from './team/open-moves.ts';
@@ -55,7 +55,7 @@ export function manualMove(name: string): PokemonMoveInfo {
 }
 
 export {
-  INFERRED_SPREAD_DETAIL, ORDER_SPREAD_DETAIL, MEASURED_HP_SPREAD_DETAIL, INFERRED_ITEM_DETAIL, RULED_OUT_ITEM_DETAIL, NO_BOOST_ITEM_DETAIL, KNOCKOUT_BOOST_ITEM_DETAIL,
+  INFERRED_SPREAD_DETAIL, ORDER_SPREAD_DETAIL, MEASURED_HP_SPREAD_DETAIL, INFERRED_ITEM_DETAIL, RULED_OUT_ITEM_DETAIL, NO_BOOST_ITEM_DETAIL, KNOCKOUT_BOOST_ITEM_DETAIL, isInferredItemDetail, isRuledOutItemDetail,
 };
 
 function overlayItem(pokemon: RevealedPokemonInfo, candidate: SpreadCandidate): PokemonFieldInfo {
