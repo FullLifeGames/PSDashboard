@@ -170,8 +170,8 @@ describe('a race under Trick Room is read on the room\'s action Speed', () => {
   const known: Map<string, SpeedKnowledge> = new Map([['p2:garchomp', { itemKnown: false, scarfRuledOut: false, spreadKnown: true, spreads: [] }]]);
 
   describe.each(WORLDS)('$formatid', world => {
-    const set = (species: string, nature: string, spe: number): PokemonSet => ({
-      name: species, species, item: '', ability: '', moves: ['Protect'], nature, evs: evs(spe),
+    const set = (species: string, nature: string, spe: number, item = ''): PokemonSet => ({
+      name: species, species, item, ability: '', moves: ['Protect'], nature, evs: evs(spe),
       ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, level: world.level, gender: '',
     });
     const order = (first: string, extra: Partial<SpeedOrderObservation> = {}): SpeedOrderObservation =>
@@ -196,6 +196,47 @@ describe('a race under Trick Room is read on the room\'s action Speed', () => {
       expect(plain.get('p1:tyranitar')).toMatchObject({ item: 'Choice Scarf', itemReason: 'moved-first' });
       const solved = inferSpreads([], sets, world.formatid, [order('Tyranitar', { trickRoom: true })], known);
       expect(solved.get('p1:tyranitar')?.itemReason).toBeUndefined();
+    });
+
+    describe('the later mover is the faster one: a Choice Scarf explains it as it explains an early mover outside the room', () => {
+      const later = (first: string, second: string, extra: Partial<SpeedOrderObservation> = {}): SpeedOrderObservation =>
+        ({ firstSide: 'p2', firstSpecies: first, secondSide: 'p1', secondSpecies: second, turn: 4, ...extra });
+      const fastFirst = { p1: [set('Tyranitar', 'Hardy', world.max)], p2: [set('Garchomp', 'Jolly', world.max)] };
+
+      test('a second mover that plain Speed could not explain gets a Scarf, and the first mover none', () => {
+        const plain = inferSpreads([], fastFirst, world.formatid, [later('Garchomp', 'Tyranitar')], known);
+        expect(plain.get('p1:tyranitar')?.itemReason).toBeUndefined();
+        const solved = inferSpreads([], fastFirst, world.formatid, [later('Garchomp', 'Tyranitar', { trickRoom: true })], known);
+        expect(solved.get('p1:tyranitar')).toMatchObject({ item: 'Choice Scarf', itemReason: 'moved-first' });
+        expect(solved.get('p2:garchomp')?.itemReason).toBeUndefined();
+      });
+
+      test('a second mover that the plain Speeds explain gets none', () => {
+        const sets = { p1: [set('Gengar', 'Hardy', world.max)], p2: [set('Garchomp', 'Hardy', 0)] };
+        const solved = inferSpreads([], sets, world.formatid, [later('Garchomp', 'Gengar', { trickRoom: true })], known);
+        expect(solved.get('p1:gengar')?.itemReason).toBeUndefined();
+      });
+
+      test('a Scarf guessed on the first mover is ruled out when the order holds without it, as on a slow loser', () => {
+        const sets = { p1: [set('Gengar', 'Hardy', world.max)], p2: [set('Garchomp', 'Hardy', 0, 'Choice Scarf')] };
+        const slowLoser: SpeedOrderObservation = { firstSide: 'p1', firstSpecies: 'Gengar', secondSide: 'p2', secondSpecies: 'Garchomp', turn: 4 };
+        expect(inferSpreads([], sets, world.formatid, [slowLoser]).get('p2:garchomp')).toMatchObject({ item: '', itemReason: 'moved-second' });
+        const solved = inferSpreads([], sets, world.formatid, [later('Garchomp', 'Gengar', { trickRoom: true })]);
+        expect(solved.get('p2:garchomp')).toMatchObject({ item: '', itemReason: 'moved-second' });
+      });
+
+      const caveats: [string, Partial<SpeedKnowledge>, Partial<SpeedOrderObservation>][] = [
+        ['the item is known', { itemKnown: true }, {}],
+        ['two moves ruled the item out', { scarfRuledOut: true }, {}],
+        ['the order names the Scarf the mover held that turn', {}, { secondScarf: false }],
+        ['the second mover ran a copy\'s Speed', {}, { secondHolder: { side: 'p1', species: 'Tyranitar' } }],
+        ['the species\' usage spreads invest nothing in Speed', { spreads: [{ nature: 'Brave', evs: evs(0), probability: 1 }] }, {}],
+      ];
+      test.each(caveats)('no Scarf when %s', (_title, knowledge, extra) => {
+        const withKnowledge = new Map([...known, ['p1:tyranitar', { itemKnown: false, scarfRuledOut: false, spreadKnown: false, spreads: [], ...knowledge }]]);
+        const solved = inferSpreads([], fastFirst, world.formatid, [later('Garchomp', 'Tyranitar', { trickRoom: true, ...extra })], withKnowledge);
+        expect(solved.get('p1:tyranitar')?.itemReason).toBeUndefined();
+      });
     });
   });
 });

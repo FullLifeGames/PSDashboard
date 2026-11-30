@@ -241,6 +241,21 @@ describe.each(ROOM_VIEWS)('the simulator moves the slower Speed first under Tric
     expect(raceSpeed(dex, statOf(slow), false, undefined, 'max', true)).toBeGreaterThan(raceSpeed(dex, statOf(fast), false, undefined, 'min', true));
     expect(raceSpeed(dex, statOf(slow), false)).toBeLessThan(raceSpeed(dex, statOf(fast), false));
   });
+
+  test.runIf(hasScarf(dex))('a Choice Scarf moves its holder first out of the room and last in it, at equal base Speed', () => {
+    const plain: Parameters<typeof mon> = ['Smeargle', ['splash']];
+    const scarfedFirst = (room: boolean) => {
+      const battle = battleIn(view, team(view, ['Smeargle', ['splash'], { item: 'Choice Scarf' }]), team(view, plain));
+      if (room) putRoom(battle);
+      play(battle, view, 'move splash');
+      return battle.log.find(line => /^\|move\|p[12]a/.test(line))!.slice(6, 8) === 'p1';
+    };
+    expect(scarfedFirst(false)).toBe(true);
+    expect(scarfedFirst(true)).toBe(false);
+    const stat = statOf(plain);
+    expect(raceSpeed(dex, stat, true)).toBeGreaterThan(raceSpeed(dex, stat, false));
+    expect(raceSpeed(dex, stat, true, undefined, 'max', true)).toBeLessThan(raceSpeed(dex, stat, false, undefined, 'max', true));
+  });
 });
 
 describe('every factor class of the table has a twin row', () => {
