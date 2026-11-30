@@ -1,5 +1,6 @@
 import type { Battle } from '@pkmn/sim';
 import { boardFacts } from '../endgame/board-facts.ts';
+import type { SecondaryDie } from '../search/secondary-classes.ts';
 import { CHANCE_KINDS } from './answer.ts';
 import { chanceDie, type FlipTurn } from './flip.ts';
 import { genShape } from './recognize.ts';
@@ -7,7 +8,14 @@ import { medianStep, TreePRNG, type Drawn, type RollStand } from './tree-prng.ts
 import { dieKey, tieName, type DieResult, type ForcedDie } from './types.ts';
 import { watchBattle } from './watch.ts';
 
-export interface TreeLeaf { battle: Battle; logStart: number; share: number; path: readonly string[]; unnamed: number }
+export interface TreeLeaf {
+  battle: Battle;
+  logStart: number;
+  share: number;
+  path: readonly string[];
+  unnamed: number;
+  secondaries: readonly SecondaryDie[];
+}
 
 export type FallbackReason = 'untaken' | 'sum' | 'cap';
 
@@ -110,7 +118,13 @@ class Walker {
   }
 
   private leaf(node: Node, played: Played): void {
-    this.leaves.push({ battle: played.battle, logStart: played.logStart, share: node.share, path: node.path, unnamed: played.unnamed });
+    const secondaries = played.drawn.flatMap((entry): SecondaryDie[] => {
+      if (entry.name.kind !== 'secondary' || !entry.name.effectId) return [];
+      const answer = node.answers.get(entry.id);
+      const happened = answer && 'happens' in answer ? answer.happens : (chanceDie(entry.id, entry.name, entry.draw, { from: entry.draw.from, to: entry.draw.to, value: entry.natural })?.drew ?? false);
+      return [{ slot: entry.name.slot, moveId: entry.name.moveId, effectId: entry.name.effectId, happened }];
+    });
+    this.leaves.push({ battle: played.battle, logStart: played.logStart, share: node.share, path: node.path, unnamed: played.unnamed, secondaries });
   }
 
   expand(node: Node): void {
@@ -206,11 +220,11 @@ export function buildCellTree(turn: Pick<FlipTurn, 'fork' | 'play' | 'ties'>, op
   }
 }
 
-export function mergeLeaves(leaves: readonly TreeLeaf[], key: (battle: Battle) => string): (TreeLeaf & { merged: number })[] {
+export function mergeLeaves(leaves: readonly TreeLeaf[], key: (battle: Battle, leaf: TreeLeaf) => string): (TreeLeaf & { merged: number })[] {
   const classes = new Map<string, TreeLeaf & { merged: number }>();
   const tops = new Map<string, number>();
   for (const leaf of leaves) {
-    const id = key(leaf.battle);
+    const id = key(leaf.battle, leaf);
     const held = classes.get(id);
     if (!held) {
       classes.set(id, { ...leaf, merged: 1 });
@@ -219,7 +233,7 @@ export function mergeLeaves(leaves: readonly TreeLeaf[], key: (battle: Battle) =
       held.share += leaf.share;
       held.merged += 1;
       if (leaf.share > tops.get(id)!) {
-        Object.assign(held, { battle: leaf.battle, logStart: leaf.logStart, path: leaf.path, unnamed: leaf.unnamed });
+        Object.assign(held, { battle: leaf.battle, logStart: leaf.logStart, path: leaf.path, unnamed: leaf.unnamed, secondaries: leaf.secondaries });
         tops.set(id, leaf.share);
       }
     }

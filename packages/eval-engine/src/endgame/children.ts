@@ -7,12 +7,12 @@ import { classChildren, drawChild, median, totalHp, type Draw } from '../search/
 import { createMatchupCache } from '../eval-function.ts';
 import { battleRuleset } from '../forward/ruleset.ts';
 import { drawPair } from '../pair/draw.ts';
-import { forkBattle, toPosition } from '../forward/position.ts';
-import { applyChoice, resolveForcedSwitches } from '../forward/switches.ts';
+import { toPosition } from '../forward/position.ts';
 import { flipTurn, recordTurn, type FlipDie, type FlipTurn } from '../dice/flip.ts';
-import { heldTies } from '../dice/cell-tree.ts';
-import type { ForcedDie } from '../dice/types.ts';
+import { heldTies, type FallbackReason } from '../dice/cell-tree.ts';
 import { boardFacts } from './board-facts.ts';
+import { cellTurn } from './cell-turn.ts';
+import { treeChildren } from './tree-children.ts';
 
 /** One matrix cell's child for the endgame solver: a class representative with an analytic weight, or a median. */
 export interface EndgameChild {
@@ -38,6 +38,9 @@ export interface EndgameChildren {
   events: CellEvent[];
   /** On an unpriced plain cell: its children read through the recorded dice; null when they explain no draw. */
   delaySplit?: () => EndgameChild[] | null;
+  tree?: true;
+  fell?: FallbackReason;
+  plays?: number;
 }
 
 /** The draws of the plain path for a damaging pair; the count is the proof's confidence (`cellSeeds` holds 16). */
@@ -64,18 +67,6 @@ function doublesTie(root: SimPosition, battle: Battle, p1Choice: string, p2Choic
   if (battle.gameType === 'singles') return false;
   return drawPair(root, p1Choice, p2Choice, cellSeeds(root, p1Choice, p2Choice)[0], new Map(), createMatchupCache(battleRuleset(battle))).records
     .some(record => record.kind === 'tie');
-}
-
-function cellTurn(root: SimPosition, p1Choice: string, p2Choice: string, seed: PRNGSeed, ties?: readonly ForcedDie[]): FlipTurn {
-  return {
-    fork: () => forkBattle(root, seed),
-    play: battle => {
-      applyChoice(battle, 'p1', p1Choice);
-      applyChoice(battle, 'p2', p2Choice);
-      resolveForcedSwitches(battle, seed, { p1: p1Choice.split(' > ')[1], p2: p2Choice.split(' > ')[1] });
-    },
-    ties,
-  };
 }
 
 interface PricedGroup { children: { position: SimPosition; share: number; ended: boolean; turned?: true }[]; unpriced: boolean; spread: boolean }
@@ -173,13 +164,17 @@ function plainChildren(root: SimPosition, battle: Battle, rootHp: number, p1Choi
   return { children: weighed(priced.children), unpriced: priced.unpriced, plain: true, spread: priced.spread, missing: [], events: [] };
 }
 
-/** The children of one matrix cell; `drawBudget` caps the forced draws for classes the base seeds never showed. */
-export function endgameChildren(root: SimPosition, p1Choice: string, p2Choice: string, drawBudget = BOUNDARY_DRAW_BUDGET): EndgameChildren {
+/** One cell's children: its dice tree, else the class path, else the plain path; `tree: false` skips the tree. */
+export function endgameChildren(
+  root: SimPosition, p1Choice: string, p2Choice: string, drawBudget = BOUNDARY_DRAW_BUDGET, options: { tree?: boolean } = {},
+): EndgameChildren {
   const battle = positionBattle(root);
+  const tree = options.tree === false ? null : treeChildren(root, battle, p1Choice, p2Choice);
+  if (tree && 'children' in tree) return tree;
   const classes = classChildren(root, p1Choice, p2Choice, { baseSeeds: cellSeeds(root, p1Choice, p2Choice).slice(0, BASE_DRAWS), forcedCap: drawBudget });
   if (classes) {
     const children = classes.children.map(child => ({ position: child.position, weight: child.weight, share: child.share, ended: child.ended, key: child.key }));
-    return { children, unpriced: classes.missing.length > 0, plain: false, spread: false, missing: classes.missing, events: classes.events };
+    return { children, unpriced: classes.missing.length > 0, plain: false, spread: false, missing: classes.missing, events: classes.events, ...tree };
   }
-  return plainChildren(root, battle, totalHp(battle), p1Choice, p2Choice);
+  return { ...plainChildren(root, battle, totalHp(battle), p1Choice, p2Choice), ...tree };
 }

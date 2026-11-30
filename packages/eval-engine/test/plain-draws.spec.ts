@@ -50,7 +50,7 @@ function makeBattle(p1Sets: PokemonSet[], p2Sets: PokemonSet[], formatid: string
 
 function drawsOf(serialized: string, p1Choice: string, p2Choice: string): { draws: number; plain: boolean } {
   vi.mocked(drawChild).mockClear();
-  const result = endgameChildren(createRootPosition(serialized), p1Choice, p2Choice);
+  const result = endgameChildren(createRootPosition(serialized), p1Choice, p2Choice, undefined, { tree: false });
   return { draws: vi.mocked(drawChild).mock.calls.length / result.children.length, plain: result.plain };
 }
 

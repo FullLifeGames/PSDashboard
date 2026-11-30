@@ -114,7 +114,7 @@ describe.each(WITH_STALL.filter(({ rules }) => has(rules, ['protect'])))('a repe
   test('the second Protect: every cell whose draws disagree is priced through its dice, and a hit is the failure times the recorded chance', () => {
     for (const pp of sweepSelection(PP_LISTS, 'pool')) {
       const cell = stalledCell(rules, mode, miss!, 'protect', pp);
-      const children = endgameChildren(cell.root, cell.own, cell.foe);
+      const children = endgameChildren(cell.root, cell.own, cell.foe, undefined, { tree: false });
       if (!children.unpriced) continue;
       const read = children.delaySplit?.();
       expect(read, `own PP ${pp.own}, foe PP ${pp.foe}: the recorded dice explain every draw`).toBeTruthy();

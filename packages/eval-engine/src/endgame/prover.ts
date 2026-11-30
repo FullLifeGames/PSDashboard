@@ -15,7 +15,7 @@ import { cachedStrike, strikeNames } from './prover-strike.ts';
 
 export { dominates } from './prover-order.ts';
 
-/** The forced-win prover: an AND/OR proof search; design in EVALUATION.md "The forced-win prover" and ADR 0020. */
+/** The forced-win prover: an AND/OR proof search; design in EVALUATION.md "The forced-win prover" and ADR 0026. */
 
 export interface ProverBudget {
   states: number;
@@ -284,7 +284,7 @@ export class ForcedWinProver {
     let turns = 0;
     let delayShare = 0;
     let delay: string | undefined;
-    let caveat: ForcedWinCaveat = sampled(root, cell) ? 'sampled-rolls' : this.survivedHit(root, view, proofs) ? 'barring-crit' : 'none';
+    let caveat = this.cellCaveat(root, cell, view, proofs);
     const credit = (share: number, proof: Proven) => {
       mass += share * proof.mass;
       if (proof.mass > 0) {
@@ -305,6 +305,11 @@ export class ForcedWinProver {
       read.delays.forEach((isDelay, index) => { if (isDelay) proofs[index] = { mass, turns, caveat }; });
     }
     return { cell: view, proofs, proven: { mass, turns: turns + 1, caveat, ...(delay ? { delay } : {}) } };
+  }
+
+  private cellCaveat(root: Battle, cell: Cell, view: Cell, proofs: Proven[]): ForcedWinCaveat {
+    if (cell.tree) return 'none';
+    return sampled(root, cell) ? 'sampled-rolls' : this.survivedHit(root, view, proofs) ? 'barring-crit' : 'none';
   }
 
   /** A defender hit by a critable move and still standing in a PROVEN child: the class plan never priced the crit. */
