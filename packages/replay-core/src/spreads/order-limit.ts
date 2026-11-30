@@ -4,14 +4,13 @@ import type { PokemonSet } from '@pkmn/sim';
 import type { PokemonEvs, SpeedOrderObservation } from '../types.ts';
 import { capToBudget, evStep, evsOfSet, onBudgetScale, ZERO_EVS } from './ev-budget.ts';
 import {
-  firstOf, keyOf, physicalAttackerFor, racedWithScarf, secondOf, setOf, speedStat, weakRace, type RaceSide, type ReadOrder, type SolveContext,
+  fasterOf, firstOf, keyOf, physicalAttackerFor, racedWithScarf, secondOf, setOf, speedStat, weakRace, type RaceSide, type ReadOrder, type SolveContext,
 } from './fit.ts';
 import { raceSpeed } from './race-speed.ts';
 import { originIn } from './battle-forme.ts';
 import { plausibleFor, scarfAllowed, type SpeedKnowledgeMap } from './scarf.ts';
 import { natureOf, type SpreadCandidate } from './ladder.ts';
 
-// Design: EVALUATION.md "Fitted spreads and inferred Scarf".
 
 type Side = 'p1' | 'p2';
 type Sets = { p1: PokemonSet[]; p2: PokemonSet[] };
@@ -87,7 +86,6 @@ function speedNatures(dex: RulesDex, prior: string, physical: boolean): string[]
   return [...new Set([lowered, neutral, raised])];
 }
 
-// A changed nature costs more than any EV move, so a Speed the prior's nature reaches keeps it.
 function cost(ctx: SolveContext, spread: SpreadCandidate, prior: SpreadCandidate): number {
   const stats = Object.keys(ZERO_EVS) as StatId[];
   return stats.reduce((sum, stat) => sum + Math.abs((spread.evs[stat] ?? 0) - (prior.evs[stat] ?? 0)), 0) +
@@ -137,7 +135,6 @@ function slowOptions(ctx: SolveContext, racer: Racer): Option[] {
   });
 }
 
-// The log's order refutes the published Speed IV before it asks for a Speed EV: cheaper than any legal Speed.
 function restoredOptions(ctx: SolveContext, racer: Racer): Option[] {
   if (!lowSpeedIv(ctx, racer)) return [];
   const entry = option(ctx, racer, { ...racer.prior, ivs: restoredIvs(racer) }, false);
@@ -166,12 +163,11 @@ function formeStat(ctx: SolveContext, side: Side, species: string, entry: Option
   return stat;
 }
 
-// A later tier may add a Scarf decision, so the readings take the decisions of the moment.
 function readings(ctx: SolveContext, order: ReadOrder): [Reading, Reading] {
   const reading = (mover: RaceSide): Reading => {
     const scarf = racedWithScarf(ctx, mover);
-    const { side, species, forme } = mover;
-    return entry => raceSpeed(dexOfCalc(ctx.gen), forme ? formeStat(ctx, side, species, entry, forme) : entry.stat, scarf);
+    const { side, species, forme, speed, pick, room } = mover;
+    return entry => raceSpeed(dexOfCalc(ctx.gen), forme ? formeStat(ctx, side, species, entry, forme) : entry.stat, scarf, speed, pick, !!room);
   };
   return [reading(firstOf(order)), reading(secondOf(order))];
 }
@@ -210,7 +206,6 @@ function fix(start: Map<string, Option[]>, bounds: Bound[], racers: Racer[]): Ma
   return new Map([...domains].map(([key, options]) => [key, options[0]]));
 }
 
-// Who keeps its Speed first: a known spread, then more own Speed evidence, then a first mover (the second yields).
 function keepingOrder(racers: Racer[], bounds: Bound[]): Racer[] {
   const evidence = (racer: Racer) => bounds.filter(bound => !bound.broken && (bound.first === racer || bound.second === racer)).length;
   const yielding = (racer: Racer) => bounds.filter(bound => bound.broken && bound.second === racer).length;
@@ -218,7 +213,6 @@ function keepingOrder(racers: Racer[], bounds: Bound[]): Racer[] {
     yielding(a) - yielding(b) || a.key.localeCompare(b.key));
 }
 
-// Both directions seen: only a tie explains the races of a cycle.
 function cyclic(races: Race[]): Set<Race> {
   const next = new Map<Racer, Racer[]>();
   for (const race of races) next.set(race.first, [...(next.get(race.first) ?? []), race.second]);
@@ -238,8 +232,6 @@ function cyclic(races: Race[]): Set<Race> {
   return new Set(races.filter(race => reaches(race.second, race.first)));
 }
 
-// Every race ends strict (no coin flip on an order the log showed) unless its priors tie it or it sits in a cycle.
-// When that fails, only the races that cannot end strict may tie; the rest stay strict while the rest settles.
 function solve(ctx: SolveContext, knowledge: SpeedKnowledgeMap, racers: Racer[], races: Race[], tier: Tier): Map<string, Option> | null {
   const loops = cyclic(races);
   const strict = races.map(race => {
@@ -266,9 +258,12 @@ function solve(ctx: SolveContext, knowledge: SpeedKnowledgeMap, racers: Racer[],
 
 function withScarf(ctx: SolveContext, knowledge: SpeedKnowledgeMap, racers: Racer[], races: Race[]): Map<string, Option> | null {
   // A copied race's item is its holder's, never the copied Pokémon's.
-  for (const racer of new Set(races.filter(race => race.broken && !race.order.firstHolder).map(race => race.first))) {
+  const fasterRacer = (race: Race) => (race.order.trickRoom ? race.second : race.first);
+  const offered = new Map<Racer, boolean>();
+  for (const race of races.filter(race => race.broken && !fasterOf(race.order).holder)) offered.set(fasterRacer(race), offered.get(fasterRacer(race)) ?? !!race.order.trickRoom);
+  for (const [racer, room] of offered) {
     if (ctx.scarf.has(racer.key) || !scarfAllowed(ctx, racer.side, racer.species, knowledge)) continue;
-    ctx.scarf.set(racer.key, 'holds');
+    ctx.scarf.set(racer.key, { holds: true, room });
     const settled = solve(ctx, knowledge, racers, races, 'legal');
     if (settled) return settled;
     ctx.scarf.delete(racer.key);
@@ -276,8 +271,6 @@ function withScarf(ctx: SolveContext, knowledge: SpeedKnowledgeMap, racers: Race
   return null;
 }
 
-// The weak races go before a Speed IV below 31 (a weak race may be no race, so it asks for nothing), and both
-// before a new Scarf.
 function settleComponent(ctx: SolveContext, knowledge: SpeedKnowledgeMap, racers: Racer[], races: Race[]): Map<string, Option> | null {
   const strong = races.filter(race => !race.weak);
   return solve(ctx, knowledge, racers, races, 'plausible') ??
