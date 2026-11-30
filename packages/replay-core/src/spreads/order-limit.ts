@@ -4,7 +4,7 @@ import type { PokemonSet } from '@pkmn/sim';
 import type { PokemonEvs, SpeedOrderObservation } from '../types.ts';
 import { capToBudget, evStep, evsOfSet, onBudgetScale, ZERO_EVS } from './ev-budget.ts';
 import {
-  firstOf, keyOf, physicalAttackerFor, racedWithScarf, secondOf, setOf, speedStat, weakRace, type RaceSide, type ReadOrder, type SolveContext,
+  fasterOf, firstOf, keyOf, physicalAttackerFor, racedWithScarf, secondOf, setOf, speedStat, weakRace, type RaceSide, type ReadOrder, type SolveContext,
 } from './fit.ts';
 import { raceSpeed } from './race-speed.ts';
 import { originIn } from './battle-forme.ts';
@@ -258,7 +258,8 @@ function solve(ctx: SolveContext, knowledge: SpeedKnowledgeMap, racers: Racer[],
 
 function withScarf(ctx: SolveContext, knowledge: SpeedKnowledgeMap, racers: Racer[], races: Race[]): Map<string, Option> | null {
   // A copied race's item is its holder's, never the copied Pokémon's.
-  for (const racer of new Set(races.filter(race => race.broken && !race.order.firstHolder && !race.order.trickRoom).map(race => race.first))) {
+  const fasterRacer = (race: Race) => (race.order.trickRoom ? race.second : race.first);
+  for (const racer of new Set(races.filter(race => race.broken && !fasterOf(race.order).holder).map(fasterRacer))) {
     if (ctx.scarf.has(racer.key) || !scarfAllowed(ctx, racer.side, racer.species, knowledge)) continue;
     ctx.scarf.set(racer.key, 'holds');
     const settled = solve(ctx, knowledge, racers, races, 'legal');

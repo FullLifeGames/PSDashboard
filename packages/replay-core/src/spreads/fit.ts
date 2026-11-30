@@ -53,6 +53,10 @@ export const secondOf = (order: ReadOrder): RaceSide => ({
   speed: order.secondSpeed, pick: 'min', room: order.trickRoom,
 });
 
+/** The higher-Speed mover: the first, under Trick Room the second (its action Speed falls as Speed rises). */
+export const fasterOf = (order: ReadOrder): RaceSide => (order.trickRoom ? secondOf(order) : firstOf(order));
+export const slowerOf = (order: ReadOrder): RaceSide => (order.trickRoom ? firstOf(order) : secondOf(order));
+
 export interface SolveContext {
   gen: CalcGeneration;
   /** The battle plays the Champions mod (the format's answer: the calculator's generation is not the simulator's). */
