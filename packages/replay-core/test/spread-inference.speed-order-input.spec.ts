@@ -207,7 +207,7 @@ describe('a race under Trick Room is read on the room\'s action Speed', () => {
         const plain = inferSpreads([], fastFirst, world.formatid, [later('Garchomp', 'Tyranitar')], known);
         expect(plain.get('p1:tyranitar')?.itemReason).toBeUndefined();
         const solved = inferSpreads([], fastFirst, world.formatid, [later('Garchomp', 'Tyranitar', { trickRoom: true })], known);
-        expect(solved.get('p1:tyranitar')).toMatchObject({ item: 'Choice Scarf', itemReason: 'moved-first' });
+        expect(solved.get('p1:tyranitar')).toMatchObject({ item: 'Choice Scarf', itemReason: 'moved-second-room' });
         expect(solved.get('p2:garchomp')?.itemReason).toBeUndefined();
       });
 
@@ -222,7 +222,7 @@ describe('a race under Trick Room is read on the room\'s action Speed', () => {
         const slowLoser: SpeedOrderObservation = { firstSide: 'p1', firstSpecies: 'Gengar', secondSide: 'p2', secondSpecies: 'Garchomp', turn: 4 };
         expect(inferSpreads([], sets, world.formatid, [slowLoser]).get('p2:garchomp')).toMatchObject({ item: '', itemReason: 'moved-second' });
         const solved = inferSpreads([], sets, world.formatid, [later('Garchomp', 'Gengar', { trickRoom: true })]);
-        expect(solved.get('p2:garchomp')).toMatchObject({ item: '', itemReason: 'moved-second' });
+        expect(solved.get('p2:garchomp')).toMatchObject({ item: '', itemReason: 'moved-first-room' });
       });
 
       const caveats: [string, Partial<SpeedKnowledge>, Partial<SpeedOrderObservation>][] = [

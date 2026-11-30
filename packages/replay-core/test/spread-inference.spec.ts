@@ -427,6 +427,7 @@ describe('evidence that cannot measure keeps the prior', () => {
         return new Pokemon(gen, set.species, { level: 100, nature: spread.nature, evs: spread.evs }).stats.spe;
       };
       expect(solved.get('p1:toxapex')?.item).toBe('Choice Scarf');
+      expect(solved.get('p1:toxapex')?.itemReason).toBe(room ? 'moved-second-room' : 'moved-first');
       expect(speedOf('p1', sets.p1[0]) * 1.5).toBeGreaterThan(speedOf('p2', sets.p2[0]));
       const free = inferSpreads(observations, sets, formatid, []).get('p2:garchomp');
       expect(free?.evs.spe ?? 252).toBe(252);

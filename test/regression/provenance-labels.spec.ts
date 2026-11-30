@@ -32,6 +32,20 @@ describe('Choice Scarf inference reaches the build and the panel', () => {
   ]);
   const item = (species: string, info: OpponentTeamInfo) => info.pokemon.find(mon => mon.species === species)!.item;
 
+  test.each([
+    ['moved-first', 'moved-second', 'moved first, Choice Scarf inferred', 'moved second, Choice Scarf ruled out'],
+    ['moved-second-room', 'moved-first-room', 'moved second under Trick Room, Choice Scarf inferred', 'moved first under Trick Room, Choice Scarf ruled out'],
+  ] as const)('the reasons %s and %s read as "%s" and "%s", and the first marks the item', (inferredReason, ruledOutReason, inferredText, ruledOutText) => {
+    const inferred = new Map([['p1:magnezone', { ...scarfIn.get('p1:magnezone')!, itemReason: inferredReason }]]);
+    const ruledOut = new Map([['p1:garchomp', { ...scarfOut.get('p1:garchomp')!, itemReason: ruledOutReason }]]);
+    const magnezone = item('Magnezone', applyInferredSpreads(inferOpponentTeam(log(), 'p1'), 'p1', inferred));
+    const garchomp = item('Garchomp', applyInferredSpreads(inferOpponentTeam(log(), 'p1'), 'p1', ruledOut));
+    expect(magnezone.sourceDetail).toBe(inferredText);
+    expect(garchomp.sourceDetail).toBe(ruledOutText);
+    expect(sourceLabel(magnezone.source, magnezone.probability, magnezone.sourceDetail)).toBe('inferred');
+    expect(sourceLabel(garchomp.source, garchomp.probability, garchomp.sourceDetail)).toBe('guessed');
+  });
+
   test('an inferred Choice Scarf reaches the built set and the panel overlay as "inferred"', () => {
     const { p1Team } = buildTeamsFromReplay(log(), { inferredSpreads: scarfIn });
     expect(p1Team.find(set => set.species === 'Magnezone')?.item).toBe('Choice Scarf');
@@ -96,7 +110,10 @@ describe('Choice Scarf inference reaches the build and the panel', () => {
     expect(p2Team.find(set => set.species === 'Darkrai')?.item).toBe('Choice Scarf');
   });
 
-  test('sensitivity probes skip an inferred Scarf and keep a dropped one out of the alternatives', () => {
+  test.each([
+    [INFERRED_ITEM_DETAIL, RULED_OUT_ITEM_DETAIL],
+    ['moved second under Trick Room, Choice Scarf inferred', 'moved first under Trick Room, Choice Scarf ruled out'],
+  ])('sensitivity probes skip an inferred Scarf and keep a dropped one out of the alternatives ("%s")', (inferredText, ruledOutText) => {
     const usage: SmogonUsageStats = {
       format: 'gen8ou', month: '2026-08', source: 'test',
       pokemon: {
@@ -125,8 +142,8 @@ describe('Choice Scarf inference reaches the build and the panel', () => {
       evs: { value: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, source: 'unknown' }, level: 100, gender: '',
     });
     const info: OpponentTeamInfo = { pokemon: [
-      mon('Magnezone', 'Choice Scarf', INFERRED_ITEM_DETAIL),
-      mon('Garchomp', 'Leftovers', RULED_OUT_ITEM_DETAIL),
+      mon('Magnezone', 'Choice Scarf', inferredText),
+      mon('Garchomp', 'Leftovers', ruledOutText),
     ] };
     expect(buildSensitivityTargets(info, usage)).toEqual([{ species: 'Garchomp', items: ['Rocky Helmet'] }]);
   });
