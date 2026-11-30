@@ -289,6 +289,49 @@ describe.each([
     expect(screen.queryByRole('button', { name: 'Lines' })).toBeNull();
   });
 
+  const READS = 'Lines if the opponent reads the move';
+
+  test('with the setting on and lines on the turn, a second fold follows Lines: closed at first, opening on a click, closed again on the next turn', async () => {
+    const host = { rules, onPlay: vi.fn(), hardMode: true };
+    const card = (turn: number) => <EvalTurnAnalysis analysis={turnAnalysis(turn)} playerNames={names} linesHost={host} result={result} doubles={doubles} />;
+    const { rerender } = render(card(4));
+    const reads = screen.getByRole('button', { name: READS });
+    expect(reads).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getAllByRole('button', { name: /^(Lines|Lines if the opponent reads the move)$/ }).map(button => button.textContent?.replace(/^[▸▾] /, ''))).toEqual(['Lines', READS]);
+    await userEvent.click(reads);
+    expect(reads).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Each line meets the reply that hurts its choice most, with each die at its likeliest result.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Lines' })).toHaveAttribute('aria-expanded', 'false');
+    rerender(card(5));
+    expect(screen.getByRole('button', { name: READS })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('the two folds keep their own state: Lines open does not open the reads fold, and its body shows no "How to read a line"', async () => {
+    const host = { rules, onPlay: vi.fn(), hardMode: true };
+    render(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={host} result={result} doubles={doubles} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Lines' }));
+    expect(screen.getByRole('button', { name: READS })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getAllByRole('button', { name: 'How to read a line' })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: READS }));
+    expect(screen.getAllByRole('button', { name: '▶ Play' })).toHaveLength(1);
+  });
+
+  test.each([['off', { rules, onPlay: vi.fn() }], ['unset', { rules, onPlay: vi.fn(), hardMode: false }]])('with the setting %s the card has no reads fold', (_name, host) => {
+    render(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={host} result={result} doubles={doubles} />);
+    expect(screen.getByRole('button', { name: 'Lines' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: READS })).toBeNull();
+  });
+
+  test('with the setting on and no line on the turn, there is no reads fold, and with no result no Lines either', () => {
+    const host = { rules, hardMode: true };
+    const { rerender } = render(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={host} result={{ ...result, lines: [] }} doubles={doubles} />);
+    expect(screen.getByRole('button', { name: 'Lines' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: READS })).toBeNull();
+    rerender(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={host} doubles={doubles} />);
+    expect(screen.queryByRole('button', { name: 'Lines' })).toBeNull();
+    expect(screen.queryByRole('button', { name: READS })).toBeNull();
+  });
+
   test('the win-path question is a closed toggle: a click asks the host for the card\'s run, and the panel shows for that run only', async () => {
     const closed = { rules, winPaths: winPaths() };
     const { rerender } = render(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={closed} doubles={doubles} />);

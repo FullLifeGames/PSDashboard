@@ -37,8 +37,6 @@ export default defineConfig({
       project('ui', 'test/ui/**/*.spec.{ts,tsx}', {
         environment: 'jsdom',
         setupFiles: [fileURLToPath(new URL('./test/ui/setup.ts', import.meta.url))],
-        // The flag is off in every build; specs of the off state switch it off with `vi.stubEnv`.
-        env: { VITE_FEATURE_OPPONENT_READS: '1' },
       }),
     ],
   },

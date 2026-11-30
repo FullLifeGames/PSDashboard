@@ -456,7 +456,6 @@ npm run test:feedback -- [playwright arguments]
 Starts the Vite dev server on `127.0.0.1` with `--strictPort`, waits until the dependency pre-bundle is complete and stable (a cold cache would reload open pages and abort a running test's dynamic imports), runs `playwright test` with the remaining arguments and stops the server. It exits with Playwright's exit code.
 
 - The port is `--dev-port <n>` (or `--dev-port=<n>`), else `PS_DEV_PORT`, else 5174. The script passes it on as `PS_DEV_PORT`, so the Playwright config builds the same base URL. `test:feedback` uses 5176 and `capture-eval-store.mjs` 5177. A busy port stops the run with a message; find the owner, check its command line and stop it yourself.
-- The e2e server starts with `VITE_FEATURE_OPPONENT_READS=1` unless the environment sets it. A run with `playwright.feedback.config.ts` keeps the shipped build.
 
 ### capture-eval-store.mjs
 
@@ -464,7 +463,7 @@ Starts the Vite dev server on `127.0.0.1` with `--strictPort`, waits until the d
 npm run capture:eval-store -- [--dev-port <n>] [--only <replay id or file name>]
 ```
 
-Captures the saved engine results the browser specs seed (`test/e2e/eval-store.ts`, `test/e2e-capture/`). It runs `run-e2e.mjs` with `playwright.capture.config.ts` and one worker: the analysis of every capture runs once in the browser on a dev server with the feature flags on, and the IndexedDB records land in `test/e2e/fixtures/eval-store/`. Run it when a spec says "fixture stale", then commit the files. The port defaults to `PS_DEV_PORT`, else 5177; `--only` limits the run to one capture (it sets `EVAL_STORE_ONLY`). Exit 2 for an unknown argument.
+Captures the saved engine results the browser specs seed (`test/e2e/eval-store.ts`, `test/e2e-capture/`). It runs `run-e2e.mjs` with `playwright.capture.config.ts` and one worker: the analysis of every capture runs once in the browser on a dev server, and the IndexedDB records land in `test/e2e/fixtures/eval-store/`. Run it when a spec says "fixture stale", then commit the files. The port defaults to `PS_DEV_PORT`, else 5177; `--only` limits the run to one capture (it sets `EVAL_STORE_ONLY`). Exit 2 for an unknown argument.
 
 ### capture-showdown-client.mjs
 

@@ -23,7 +23,7 @@ describe('the replace question of ▶ Play', () => {
     const banner = screen.getByRole('alertdialog');
     expect(banner).toHaveTextContent(MESSAGE);
     const block = banner.closest('.ps-eval-line-block') as HTMLElement;
-    expect(within(block).getByText('Pepitopalotin · played: Hyper Voice')).toBeInTheDocument();
+    expect(within(block).getByText('played line')).toBeInTheDocument();
     expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
     await userEvent.click(within(banner).getByRole('button', { name: 'Replace' }));
     expect(proceed).toHaveBeenCalledTimes(1);

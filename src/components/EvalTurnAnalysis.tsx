@@ -9,9 +9,9 @@ import { CardToggle } from './eval/CardToggle';
 import { LinesSection } from './eval/LinesSection';
 import { MatrixDialogButton } from './eval/MatrixDialog';
 import { WinPathsEntry } from './eval/WinPathsEntry';
-import { activeNamesAt, type LinesHost } from '../lib/line-view';
+import { activeNamesAt, READS_FOLD_LABEL, type LinesHost } from '../lib/line-view';
 import { SideRow } from './eval/SideRow';
-import { evTitle, leadGradeSize } from './eval/turn-copy';
+import { evTitle, leadGradeSize, usualLines } from './eval/turn-copy';
 import { sideIndex } from '@fulllifegames/replay-core';
 
 export { MiniBar } from './eval/analysis-bits';
@@ -89,9 +89,39 @@ function OpenTurnAnalysis({ analysis, playerNames, reads, onExplore, result, onP
   );
 }
 
+type Fold = readonly [open: boolean, set: (next: boolean) => void];
+
+function useTurnFold(turn: number): Fold {
+  const [state, setState] = useState({ turn, open: false });
+  if (state.turn !== turn) setState({ turn, open: false });
+  return [state.turn === turn && state.open, next => setState({ turn, open: next })];
+}
+
+interface LinesFoldsProps { analysis: TurnAnalysis; result: EvalResult; playerNames: [string, string]; doubles: boolean; host: LinesHost; lines: Fold; reads: Fold }
+
+function LinesFolds({ analysis, result, playerNames, doubles, host, lines, reads }: LinesFoldsProps) {
+  const section = { turn: analysis.turn, result, playerNames, doubles, host, analysis };
+  return (
+    <>
+      <div className="ps-eval-lines">
+        <CardToggle label="Lines" lazy open={lines[0]} onToggle={lines[1]}>
+          <LinesSection {...section} />
+        </CardToggle>
+      </div>
+      {host.hardMode && usualLines(result, analysis).length > 0 && (
+        <div className="ps-eval-lines">
+          <CardToggle label={READS_FOLD_LABEL} lazy open={reads[0]} onToggle={reads[1]}>
+            <LinesSection {...section} mode="read" />
+          </CardToggle>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function EvalTurnAnalysis({ analysis, playerNames, reads, onExplore, result, linesHost, doubles, open = false, onPickPair, opponentReads }: EvalTurnAnalysisProps) {
-  const [lines, setLines] = useState({ turn: analysis.turn, open: false });
-  if (lines.turn !== analysis.turn) setLines({ turn: analysis.turn, open: false });
+  const lines = useTurnFold(analysis.turn);
+  const readLines = useTurnFold(analysis.turn);
   if (open) return <OpenTurnAnalysis analysis={analysis} playerNames={playerNames} reads={reads} onExplore={onExplore} result={result} onPickPair={onPickPair} opponentReads={opponentReads} />;
   const badge = attributionBadge(analysis, playerNames);
   const slotNames = activeNamesAt(linesHost?.snapshot);
@@ -122,13 +152,7 @@ export function EvalTurnAnalysis({ analysis, playerNames, reads, onExplore, resu
         </>
       )}
       <ReadRows reads={reads} playerNames={playerNames} faintedFraction={analysis.faintedFraction} />
-      {linesHost && result && (
-        <div className="ps-eval-lines">
-          <CardToggle label="Lines" lazy open={lines.turn === analysis.turn && lines.open} onToggle={next => setLines({ turn: analysis.turn, open: next })}>
-            <LinesSection turn={analysis.turn} result={result} playerNames={playerNames} doubles={!!doubles} host={linesHost} analysis={analysis} />
-          </CardToggle>
-        </div>
-      )}
+      {linesHost && result && <LinesFolds analysis={analysis} result={result} playerNames={playerNames} doubles={!!doubles} host={linesHost} lines={lines} reads={readLines} />}
       {linesHost && <WinPathsEntry turn={analysis.turn} host={linesHost} playerNames={playerNames} doubles={!!doubles} />}
     </div>
   );
