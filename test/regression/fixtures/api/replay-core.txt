@@ -116,6 +116,8 @@ value historyPower
 value inferOpponentTeam
 value inferReplayFormatId
 value isChampionsFormat
+value isInferredItemDetail
+value isRuledOutItemDetail
 value isScreen
 value isSitrusBerry
 value itemSetValue

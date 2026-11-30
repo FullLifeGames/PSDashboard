@@ -268,8 +268,7 @@ export function speedStat(ctx: SolveContext, side: 'p1' | 'p2', species: string,
 
 function holdsScarf(ctx: SolveContext, side: 'p1' | 'p2', species: string): boolean {
   const decision = ctx.scarf.get(keyOf(side, species));
-  if (decision === 'holds') return true;
-  if (decision === 'lacks') return false;
+  if (decision) return decision.holds;
   return toId(setOf(ctx, side, species)?.item ?? '') === 'choicescarf';
 }
 

@@ -23,7 +23,12 @@ export interface SpeedKnowledge {
 }
 /** Keyed `side:speciesId`. */
 export type SpeedKnowledgeMap = Map<string, SpeedKnowledge>;
-export type ItemDecision = 'holds' | 'lacks';
+export interface ItemDecision { holds: boolean; room: boolean }
+export function scarfReason({ holds, room }: ItemDecision): NonNullable<SpreadCandidate['itemReason']> {
+  if (holds) return room ? 'moved-second-room' : 'moved-first';
+  return room ? 'moved-first-room' : 'moved-second';
+}
+const decision = (holds: boolean, faster: RaceSide): ItemDecision => ({ holds, room: !!faster.room });
 
 const PLAUSIBLE_SHARE = 0.05;
 // Speed EVs from which a spread counts as tempo-invested; 25 Stat Points give the same Speed.
@@ -96,7 +101,7 @@ const racedAs = (ctx: SolveContext, mover: RaceSide, stat: number, scarf: boolea
 const reaches = (faster: RaceSide, speed: number, ref: number) => (faster.room ? speed <= ref : speed >= ref);
 
 function scarfIn(ctx: SolveContext, faster: RaceSide, mover: Mover, max: number, ref: number): [string, ItemDecision] | null {
-  return scarfInAllowed(mover) && reaches(faster, racedAs(ctx, faster, max, true), ref) ? [mover.key, 'holds'] : null;
+  return scarfInAllowed(mover) && reaches(faster, racedAs(ctx, faster, max, true), ref) ? [mover.key, decision(true, faster)] : null;
 }
 
 function decideAgainstGuessedScarf(
@@ -105,7 +110,7 @@ function decideAgainstGuessedScarf(
   const scarfRef = racedAs(ctx, slower, investedFloor(ctx, slowMover), true);
   const fastest = racedAs(ctx, faster, max, false);
   if (reaches(faster, fastest, scarfRef)) return null;
-  if (reaches(faster, fastest, racedAs(ctx, slower, floor(ctx, slowMover), false))) return [slowMover.key, 'lacks'];
+  if (reaches(faster, fastest, racedAs(ctx, slower, floor(ctx, slowMover), false))) return [slowMover.key, decision(false, faster)];
   return scarfIn(ctx, faster, fastMover, max, scarfRef);
 }
 
@@ -133,8 +138,8 @@ export function decideScarfs(ctx: SolveContext, knowledge: SpeedKnowledgeMap): M
     const fastMover = mover(ctx, faster.side, faster.species, knowledge, faster.forme);
     const slowMover = mover(ctx, slower.side, slower.species, knowledge, slower.forme);
     if (!fastMover || !slowMover) continue;
-    const decision = decide(ctx, order, fastMover, slowMover);
-    if (decision && !decisions.has(decision[0])) decisions.set(decision[0], decision[1]);
+    const decided = decide(ctx, order, fastMover, slowMover);
+    if (decided && !decisions.has(decided[0])) decisions.set(decided[0], decided[1]);
   }
   return decisions;
 }

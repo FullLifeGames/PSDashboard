@@ -6,7 +6,7 @@ import {
   buildSolveContext, hpBasisOf, keyOf, observationError, physicalAttackerFor, priorDistance, setOf, speedError, spreadFor,
   type SolveContext,
 } from './spreads/fit.ts';
-import { decideScarfs, type SpeedKnowledgeMap } from './spreads/scarf.ts';
+import { decideScarfs, scarfReason, type SpeedKnowledgeMap } from './spreads/scarf.ts';
 import { defenderSideOf } from './spreads/observation-read.ts';
 import { paradoxError } from './spreads/paradox.ts';
 import { hpEvsForMaxHp, type ObservedMaxHp } from './spreads/max-hp.ts';
@@ -307,8 +307,8 @@ export function inferSpreads(
     const base = ctx.solved.get(key) ?? { ...spreadFor(ctx, side, species), origin: 'prior' as const };
     ctx.solved.set(key, {
       ...base,
-      item: decision === 'holds' ? 'Choice Scarf' : '',
-      itemReason: decision === 'holds' ? 'moved-first' : 'moved-second',
+      item: decision.holds ? 'Choice Scarf' : '',
+      itemReason: scarfReason(decision),
     });
   }
   return ctx.solved;

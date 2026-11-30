@@ -259,9 +259,11 @@ function solve(ctx: SolveContext, knowledge: SpeedKnowledgeMap, racers: Racer[],
 function withScarf(ctx: SolveContext, knowledge: SpeedKnowledgeMap, racers: Racer[], races: Race[]): Map<string, Option> | null {
   // A copied race's item is its holder's, never the copied Pokémon's.
   const fasterRacer = (race: Race) => (race.order.trickRoom ? race.second : race.first);
-  for (const racer of new Set(races.filter(race => race.broken && !fasterOf(race.order).holder).map(fasterRacer))) {
+  const offered = new Map<Racer, boolean>();
+  for (const race of races.filter(race => race.broken && !fasterOf(race.order).holder)) offered.set(fasterRacer(race), offered.get(fasterRacer(race)) ?? !!race.order.trickRoom);
+  for (const [racer, room] of offered) {
     if (ctx.scarf.has(racer.key) || !scarfAllowed(ctx, racer.side, racer.species, knowledge)) continue;
-    ctx.scarf.set(racer.key, 'holds');
+    ctx.scarf.set(racer.key, { holds: true, room });
     const settled = solve(ctx, knowledge, racers, races, 'legal');
     if (settled) return settled;
     ctx.scarf.delete(racer.key);
