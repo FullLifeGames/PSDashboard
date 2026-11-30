@@ -11,6 +11,10 @@ import { deserializeBattleExact } from '../src/forward/serialize';
 import { endgameChildren } from '../src/endgame/children';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
+import { searchOptions } from '../src/search/options';
+import { CHAMPIONS, RULES } from './dice-fixtures';
+import { freezeBoard, type Freeze } from './freeze-board';
+import { delayBoard, proofOf, rulesetOf } from './forced-win-delay-support';
 
 function makeSet(name: string, species: string, moves: string[], level = 100): PokemonSet {
   return {
@@ -503,3 +507,49 @@ describe('plain-dice-scenes', () => {
     });
   });
 });
+
+describe('the prover prices every cell over its dice', () => {
+  const [GEN5, GEN8, GEN9] = [RULES[4], RULES[7], RULES[8]];
+  const seeds = ['7001,7002,7003,7004', '7005,7006,7007,7008', '7017,7018,7019,7020'];
+
+  async function freezeMass(board: Freeze) {
+    await loadSimMods('gen9championsou');
+    const ruleset = rulesetOf(board.rules);
+    const root = createRootPosition(freezeBoard(board), ruleset);
+    const own = searchOptions(root, 'p1', { tera: false }).find(option => option.choice.includes('icebeam'))!;
+    return new Prover('p1', { tera: false, ruleset }, { ...PROVER_BUDGET }, { states: 0, cells: 0 }, { floor: 0 }).candidateProof(root, own).proven;
+  }
+
+  test.each(seeds.map(seed => ({ rules: GEN9, mode: 'singles' as const, fast: true, seed })))('Gen 9 singles, the freeze board under seed $seed: the win reads the freeze 0.1 x no thaw 0.8', async board => {
+    const proven = await freezeMass(board);
+    expect(proven.mass).toBeCloseTo(0.08, 9);
+    expect(proven.caveat).toBe('none');
+  });
+
+  test.each([
+    { rules: GEN9, mode: 'singles' as const, fast: false, seed: '1,2,3,4', mass: 0.08 },
+    { rules: GEN9, mode: 'doubles' as const, fast: true, seed: seeds[0], mass: 0.08 },
+    { rules: GEN9, mode: 'doubles' as const, fast: true, seed: seeds[1], mass: 0.08 },
+    { rules: CHAMPIONS, mode: 'singles' as const, fast: true, seed: seeds[0], mass: 0.075 },
+    { rules: CHAMPIONS, mode: 'singles' as const, fast: false, seed: seeds[1], mass: 0.075 },
+    { rules: CHAMPIONS, mode: 'doubles' as const, fast: true, seed: seeds[0], mass: 0.075 },
+  ])('$rules.name $mode, fast $fast under seed $seed: the win reads the game\'s share, caveat none', async ({ mass, ...board }) => {
+    const proven = await freezeMass(board);
+    expect(proven.mass).toBeCloseTo(mass, 9);
+    expect(proven.caveat).toBe('none');
+  });
+
+  test.each([seeds[0], seeds[1]])('Gen 9 doubles, a crit with one of the top three rolls knocks the foe out in 1 of 128, seed %s: the win reads 1/128 + 127/128 x 0.08', async seed => {
+    const proven = await freezeMass({ rules: GEN9, mode: 'doubles', fast: false, seed });
+    expect(proven.mass).toBeCloseTo(1 / 128 + (127 / 128) * 0.08, 9);
+    expect(proven.caveat).toBe('none');
+  });
+
+  test.each([
+    { rules: GEN5, mode: 'doubles' as const }, { rules: GEN8, mode: 'doubles' as const }, { rules: GEN9, mode: 'doubles' as const }, { rules: GEN8, mode: 'singles' as const },
+  ])('$rules.name $mode: an 80 % Hydro Pump with 8 PP against Splash at 1 HP reads 1 - 0.2^8', async ({ rules, mode }) => {
+    await loadSimMods('gen9championsou');
+    expect(proofOf(delayBoard(rules, mode, 'hydropump', { stall: 'splash' }), rules).mass).toBeCloseTo(1 - 0.2 ** 8, 9);
+  });
+});
+

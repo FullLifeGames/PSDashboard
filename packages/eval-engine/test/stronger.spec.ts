@@ -279,6 +279,16 @@ describe('a stronger play on the corpus', () => {
     expect(won(await playLineOn((await rebuild()).runtime, step.line!), scene.side)).toBe(true);
   }, 300_000);
 
+  test('2630685175 t10 (VGC): the played High Horsepower + Fake Out proves 2 in 3, the second Protect holding one time in three', async () => {
+    const name = 'gen9vgc2026regi-2630685175';
+    const { runtime } = await reconstruct(name, 10, fixture(name));
+    const serialized = serializeLiveBattle(runtime.battleStream.battle!);
+    const settings = { depth: 1 as const, samples: 1, mode: 'matrix' as const, ruleset: 'vgc', tera: true };
+    const rootOrder = forcedWinInput(searchPosition(serialized, settings), settings).rootOrder.p1;
+    const step = strongerStep(serialized, REQUEST('p1', { turns: 2, tera: true, ruleset: 'vgc', rootOrder, proof: {}, played: 'move highhorsepower 2, move fakeout 2' }));
+    expect(step.played).toBeCloseTo(2 / 3, 9);
+  }, 300_000);
+
   test('Champions VGC 2695803506 t10: juacox300 (doubles 1 v 1), every legal reply of Delphox-Mega is answered inside the budget', async () => {
     const name = 'gen9championsvgc2026regmc-2695803506';
     const { runtime } = await reconstruct(`champions/${name}`, 10, fixture(name));

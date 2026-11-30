@@ -353,6 +353,12 @@ describe('the four Champions scenes the user reported', () => {
     expect(alone.mass).toBeCloseTo(1, 9);
   });
 
+  test('Champions VGC 2694505370 turn 10, priced by its dice: the held Protect is one third of the cell, the failed one wins, so the proof reads 2/3', () => {
+    const proof = sceneProof(scene('forced-win-delay/champions-vgc-2694505370-t10'));
+    expect(proof.delay).toBeUndefined();
+    expect(proof.mass).toBeCloseTo(2 / 3, 9);
+  });
+
   test('Champions VGC 2628166702 turn 7: Umbreon\'s Leftovers heal each held Protect, no forced win (the game gives P1 about 0.64); without the item it is a delay and proves', () => {
     const board = scene('forced-win-delay/champions-vgc-2628166702-t7');
     const proof = sceneProof(board);
