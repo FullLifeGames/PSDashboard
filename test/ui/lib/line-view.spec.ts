@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { DIE_KINDS, winPctText, type EvalLine, type ForcedDie, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
-import { LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, STOP_HELP, differsSentences, lineBlocks, lineHelp, type LineViewContext } from '../../../src/lib/line-view';
+import { LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, RANK_TITLE, REPLY_OFF_TOP_TITLE, STOP_HELP, differsSentences, lineBlocks, lineHelp, type LineViewContext } from '../../../src/lib/line-view';
 import { bothRolesLine, doublesLine, DOUBLES_NAMES, playedLine, singlesLine, SINGLES_NAMES } from '../fixtures/lines';
 
 const singles: LineViewContext = { turn: 20, playerNames: SINGLES_NAMES, doubles: false, rules: { gen: 9, mod: undefined } };
@@ -417,9 +417,19 @@ describe('the short head of a line in the Lines section', () => {
     ['top choice', ['Hydro Pump', 'Surf'], false],
     ['second choice', ['Surf', 'Hydro Pump'], true],
     ['not ranked', ['Surf'], true],
-  ] as const)('the tag of the reply reads "(%s)", with the off-top explanation as its title when the reply is not the top one', (short, order, off) => {
+  ] as const)('the tag of the reply reads "(%s)", its title says it counts the order of the opponent\'s choices on the card, and the off-top explanation follows when the reply is not the top one', (short, order, off) => {
     const { tag } = withLine(bothRolesLine, { ...singles, ranks: { ...ranks, p2: [...order] } });
-    expect(tag).toEqual({ text: `(${short})`, hurts: false, ...(off ? { title: expect.stringContaining('another answer') } : {}) });
+    expect(tag).toEqual({ text: `(${short})`, hurts: false, title: off ? `${RANK_TITLE} ${REPLY_OFF_TOP_TITLE}` : RANK_TITLE });
+  });
+
+  test('the rank title names the order of the opponent\'s choices on the card and the matrix share', () => {
+    expect(RANK_TITLE).toBe("The order of the opponent's choices on this card, which can differ from the share the matrix shows.");
+  });
+
+  test('doubles: the tag of a pair reply carries the same title', () => {
+    const pair = 'Sucker Punch → Terapagos + Protect';
+    const { tag } = withLine(doublesLine, { ...doubles, ranks: { p1: [], p2: ['Other pair', pair] } });
+    expect(tag).toEqual({ text: '(second choice)', hurts: false, title: `${RANK_TITLE} ${REPLY_OFF_TOP_TITLE}` });
   });
 
   test.each([['singles', bothRolesLine, singles, 'Hydro Pump'], ['doubles', doublesLine, { ...doubles, ranks: { p1: [], p2: ['Sucker Punch → Terapagos + Protect'] } }, 'Sucker Punch → Terapagos + Protect']] as const)('%s: a reply that hurts most puts "at worst" before the line end and tags "(hurts most)"', (_kind, line, ctx, reply) => {

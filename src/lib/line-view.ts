@@ -274,11 +274,13 @@ const CELL_TAG_TITLE = 'The lowest win chance for this choice among the replies 
 
 const THIN_TAG_TITLE = "No reply of this choice was tried often enough; this is the row's lowest reply, from a thinly searched cell.";
 
+export const RANK_TITLE = "The order of the opponent's choices on this card, which can differ from the share the matrix shows.";
+
 const tagOf = (parts: ReplyParts | null): LineTag | null => {
   if (!parts) return null;
   const text = `(${parts.short})`;
   if (parts.hurts) return { text, hurts: true, title: parts.hurts.thin ? THIN_TAG_TITLE : CELL_TAG_TITLE };
-  return { text, hurts: false, ...(parts.off ? { title: REPLY_OFF_TOP_TITLE } : {}) };
+  return { text, hurts: false, title: parts.off ? `${RANK_TITLE} ${REPLY_OFF_TOP_TITLE}` : RANK_TITLE };
 };
 
 const READ_NUMBERS_TITLE = 'At worst: the win chance against the reply that hurts this choice most, averaged over every die the search tried. Only replies the search ranks and tried often enough count. A line follows one answer with each die at its likeliest result.';
