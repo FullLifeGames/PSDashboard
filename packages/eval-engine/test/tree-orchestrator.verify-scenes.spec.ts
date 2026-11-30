@@ -91,7 +91,7 @@ describe('verify scenes: every class one ply deeper (boards and settings of the 
     expect(modes).toEqual(['matrix', 'mcts', 'mcts']);
   });
 
-  test('648453 t13: AcrOne carries no tier (matrix 0.0550; MC 0.0732 and 0.0779 on two seed blocks)', { timeout: 300_000 }, async () => {
+  test('648453 t13: AcrOne carries no tier (matrix 0.0546; MC 0.0661, 0.0654 and 0.0658 on three seed blocks)', { timeout: 300_000 }, async () => {
     const position = board('smogtours-gen6ou-648453-t13');
     const analysis = flat(position, await searchAsApp(position));
     expect(analysis.p1.played?.label).toBe('Hidden Power Ice');
@@ -99,7 +99,7 @@ describe('verify scenes: every class one ply deeper (boards and settings of the 
     expect(Math.abs(analysis.p1.regret! - 0.065)).toBeLessThan(0.03);
   });
 
-  test('573756 t73: Body Press carries no tier (0.0100; MC 0.0078 and 0.0077 on two seed blocks)', { timeout: 300_000 }, async () => {
+  test('573756 t73: Body Press carries no tier (matrix 0; MC 0 on three seed blocks)', { timeout: 300_000 }, async () => {
     const position = board('smogtours-gen8ou-573756-t73');
     const analysis = flat(position, await searchAsApp(position));
     expect(analysis.p1.played?.label).toBe('Body Press');
@@ -107,7 +107,7 @@ describe('verify scenes: every class one ply deeper (boards and settings of the 
     expect(Math.abs(analysis.p1.regret! - 0.009)).toBeLessThan(0.02);
   });
 
-  test("912045 t8 (doubles): p1's Blood Moon line carries no tier (0.066; MC 0.0445 and 0.0511 on two seed blocks)", { timeout: 300_000 }, async () => {
+  test("912045 t8 (doubles): p1's Blood Moon line carries no tier (0.038; MC 0.0547, 0.0371 and 0.0545 on three seed blocks)", { timeout: 300_000 }, async () => {
     const position = board('smogtours-gen9doublesou-912045-t8');
     const analysis = flat(position, await searchAsApp(position));
     expect(analysis.p1.played?.label).toBe('Blood Moon→Okidogi + Matcha Gotcha');
@@ -117,7 +117,7 @@ describe('verify scenes: every class one ply deeper (boards and settings of the 
 });
 
 describe('verify scenes: doubles boundary cells and the played column', () => {
-  test("2629703929 t13 (VGC): p2's winning Psychic Fangs carries no tier once Flare Blitz's kill odds are priced (0.2618 before)", { timeout: 300_000 }, async () => {
+  test("2629703929 t13 (VGC): p2's winning Psychic Fangs carries no tier once Flare Blitz's kill odds are priced (0; 0.2618 before; MC 0 on three seed blocks)", { timeout: 300_000 }, async () => {
     const position = scene('gen9vgc2026regi-2629703929-t13');
     const analysis = flat(position, await search(position));
     expect(analysis.p2.played?.label).toContain('Psychic Fangs');
