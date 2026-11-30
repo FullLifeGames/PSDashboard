@@ -3,6 +3,7 @@ import { analyzeTurn, type SideAnalysis, type AnalyzeTurnParams } from '../src/a
 import type { PlayedTurn } from '../src/played';
 import type { EvalMatrix, EvalResult, RankedChoice } from '../src/types';
 import type { TurnRolls } from '../src/dice-events';
+import { rankFromMatrix, toResult } from '../src/rank';
 
 const rowOf = (choice: string, label: string, ev: number): RankedChoice => ({ choice, label, worstCase: ev - 0.1, expected: ev, ev, punishedBy: 'Reply' });
 
@@ -208,4 +209,50 @@ test("the null guard reads the defender's Tera type from the other side", () => 
   });
   expect(analysis.p2.bestNull?.reason).toBe('Gholdengo (Tera Flying) is immune to Ground-type moves');
   expect(analysis.p1.bestNull?.reason).toBe('Snorlax is immune to Ghost-type moves');
+});
+
+describe('the played choice is graded against the kindest mix of the opponent', () => {
+  const face = [[0.5, 0.5, 0.5], [0.6, 0.4, 0.5], [0, 0.2, 0.45]];
+
+  test('singles, face game (row 3 reads 0.1 at the solver vertex, 0.45 at the kindest mix): no tier, and the card reads 0.45', () => {
+    const labels1 = ['Iron Head', 'Earth Power', 'Flamethrower'];
+    const labels2 = ['Seismic Toss', 'Earthquake', 'Recover'];
+    const matrix = {
+      p1Options: labels1.map(label => ({ choice: `move ${label.toLowerCase().replace(' ', '')}`, label })),
+      p2Options: labels2.map(label => ({ choice: `move ${label.toLowerCase().replace(' ', '')}`, label })),
+      values: face, ended: face.map(row => row.map(() => false)),
+    };
+    const result = toResult(rankFromMatrix(matrix, 0), 1);
+    const side = analyzeTurn({
+      turn: 8, result, played: { p1: { kind: 'move', name: 'Flamethrower', tera: false }, p2: { kind: 'move', name: 'Recover', tera: false } },
+      playedOutcome: 0, scoreBefore: 0, scoreAfter: 0,
+    }).p1;
+    expect(side.played?.label).toBe('Flamethrower');
+    expect(side.tier).toBeUndefined();
+    expect(Math.abs((side.regret ?? 1) - 0.05)).toBeLessThan(1e-9);
+    expect(Math.abs((side.played?.ev ?? 0) - 0.45)).toBeLessThan(1e-9);
+    expect(side.best?.ev).toBe(0.5);
+  });
+
+  test('doubles: a hidden slot takes the consistent combo with the higher graded value, not the higher solver value', () => {
+    const rows: RankedChoice[] = [
+      { ...ranked('move rockslide, move protect', 'Rock Slide + Protect', 0.1, 0.3, 0.4) },
+      { ...ranked('move icywind, move protect', 'Icy Wind + Protect', 0.1, 0.2, 0.2) },
+      { ...ranked('move icywind, move tackle 1', 'Icy Wind + Tackle', -0.2, 0.1, 0.12), kindGain: 0.25 },
+    ];
+    const foe = [ranked('move protect, move drainpunch 1', 'Protect + Drain Punch', -0.1, -0.3, -0.4)];
+    const side = analyzeTurn({
+      turn: 8, result: { score: 0.2, interval: 0, depthCompleted: 1, perSide: { p1: rows, p2: foe } },
+      played: {
+        p1: null, p2: null,
+        p1Slots: [{ kind: 'move', name: 'Icy Wind', targetLoc: null }, null],
+        p2Slots: [{ kind: 'move', name: 'Protect', targetLoc: null }, { kind: 'move', name: 'Drain Punch', targetLoc: 1 }],
+      },
+      playedOutcome: 0, scoreBefore: 0.2, scoreAfter: 0.2,
+    }).p1;
+    expect(side.played?.label).toBe('Icy Wind + Tackle');
+    expect(side.tier).toBeUndefined();
+    expect(Math.abs((side.regret ?? 1) - 0.03)).toBeLessThan(1e-9);
+    expect(Math.abs((side.played?.ev ?? 0) - 0.37)).toBeLessThan(1e-9);
+  });
 });

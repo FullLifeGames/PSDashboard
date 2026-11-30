@@ -7,7 +7,7 @@ vi.mock('../../../src/hooks/evaluation/sweep-types', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../src/hooks/evaluation/sweep-types')>()),
   matchOrPhantom: (result: EvalResult, side: 'p1' | 'p2') => result.perSide[side][1],
 }));
-const { probeSensitivity } = await import('../../../src/hooks/evaluation/sweep-verify');
+const { probeSensitivity, verifyFlagged } = await import('../../../src/hooks/evaluation/sweep-verify');
 
 const mon = (species: string, item: string) => ({ set: { species, item }, item: item.toLowerCase(), isActive: true });
 const position = (...species: string[]) => JSON.stringify({ formatid: 'gen9customgame', sides: [{ pokemon: [] }, { pokemon: species.map(name => mon(name, 'Leftovers')) }] });
@@ -50,5 +50,20 @@ describe('the item-sensitivity probe over the worlds', () => {
     await probeSensitivity(env(), async () => alone, result, null, { depth: 1, samples: 1, tera: false, ruleset: 'vgc' }, null);
     expect(asked.length).toBeGreaterThan(0);
     expect(worldPositionsOf(asked[0])).toBeNull();
+  });
+});
+
+describe('a played choice within the graded gap of the best starts no deep check', () => {
+  const kind: EvalResult = {
+    ...result,
+    perSide: { ...result.perSide, p1: [row('move 1', 0.5), { ...row('move 2', 0.28), kindGain: 0.2 }] },
+  };
+  const settings = { depth: 1, samples: 1, tera: false, ruleset: 'vgc' } as never;
+
+  test.each(['singles', 'doubles'])('%s: a choice 0.22 below the best at the solver mix and 0.02 below it at the kindest mix asks no worker', async () => {
+    const alone = position('Heatran', 'Kingambit');
+    expect(await verifyFlagged(env(), async () => alone, kind, null, settings)).toBeNull();
+    expect(await probeSensitivity(env(), async () => alone, kind, null, settings, null)).toBeNull();
+    expect(asked).toEqual([]);
   });
 });

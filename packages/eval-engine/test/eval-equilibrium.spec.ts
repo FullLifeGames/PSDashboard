@@ -179,6 +179,39 @@ describe('equilibrium-aware ranking', () => {
     expect(ranked.p2.map(choice => choice.worstCase)).toEqual([-0.9, -0.9]);
   });
 
+  describe('the kindest mix of the opponent', () => {
+    const face = [[0.5, 0.5, 0.5], [0.6, 0.4, 0.5], [0, 0.2, 0.45]];
+    const faceTransposed = face[0].map((_, j) => face.map(row => -row[j]));
+    const gradedOf = (choice: { ev: number; kindGain?: number }): number => choice.ev + (choice.kindGain ?? 0);
+
+    test('face game (value 0.5, p2 optimal when q0 <= q1): row 3 reads 0.45 at q = (0, 0, 1), graded against that, not the vertex', () => {
+      const ranked = rankFromMatrix(matrixOf(face), 0);
+      const third = ranked.p1.find(choice => choice.choice === 'p1c2')!;
+      expect(Math.abs(gradedOf(third) - 0.45)).toBeLessThan(1e-9);
+      expect(Math.abs(ranked.p1[0].ev - gradedOf(third) - 0.05)).toBeLessThan(1e-9);
+      expect(ranked.p1.find(choice => choice.choice === 'p1c0')!.kindGain).toBeUndefined();
+    });
+
+    test('the transposed and negated game gives p2\'s third column the same graded value', () => {
+      const ranked = rankFromMatrix(matrixOf(faceTransposed), 0);
+      const third = ranked.p2.find(choice => choice.choice === 'p2c2')!;
+      expect(Math.abs(gradedOf(third) - 0.45)).toBeLessThan(1e-9);
+      expect(Math.abs(ranked.p2[0].ev - gradedOf(third) - 0.05)).toBeLessThan(1e-9);
+    });
+
+    test('a unique equilibrium costs no second solve: no option carries a gain', () => {
+      const ranked = rankFromMatrix(matrixOf([[0.741, 0.498], [-0.7, 0.807], [-0.362, 0.653]]), 0);
+      for (const choice of [...ranked.p1, ...ranked.p2]) expect('kindGain' in choice).toBe(false);
+    });
+
+    test('the ranking keeps the solver\'s mix: ev, order and mixes do not move', () => {
+      const ranked = rankFromMatrix(matrixOf(face), 0);
+      const third = ranked.p1.find(choice => choice.choice === 'p1c2')!;
+      expect(third.ev).toBeLessThan(0.45);
+      expect(ranked.p1[2].choice).toBe('p1c2');
+    });
+  });
+
   test('the result score is the game value clamped into the maximin interval', () => {
     const result = toResult(rankFromMatrix(matrixOf(mixedSpot), 0), 1);
     expect(result.gameValue).toBeCloseTo(0.2, 1);

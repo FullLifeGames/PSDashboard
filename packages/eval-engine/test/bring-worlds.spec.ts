@@ -270,6 +270,16 @@ describe('blendWorlds', () => {
     expect(onlyHeavy.lines?.every(entry => entry.for.includes('played') || entry.label === onlyHeavy.perSide[entry.side][0].label)).toBe(true);
   });
 
+  test('kindGain blends like ev over the worlds that hold the row; a world without a gain counts as 0', () => {
+    const heavy = result({ perSide: { p1: [row('a', 0.3, { kindGain: 0.2 }), row('b', 0.1, { kindGain: 0.4 })], p2: [] } });
+    const light = result({ perSide: { p1: [row('a', 0.3), row('b', 0.1, { kindGain: 0.4 })], p2: [] } });
+    const blended = blendWorlds([heavy, light], [0.75, 0.25]);
+    expect(blended.perSide.p1.find(entry => entry.choice === 'a')?.kindGain).toBeCloseTo(0.15, 12);
+    expect(blended.perSide.p1.find(entry => entry.choice === 'b')?.kindGain).toBeCloseTo(0.4, 12);
+    const none = blendWorlds([result({ perSide: { p1: [row('a', 0.3)], p2: [] } }), result({ perSide: { p1: [row('a', 0.3)], p2: [] } })], [0.5, 0.5]);
+    expect('kindGain' in none.perSide.p1[0]).toBe(false);
+  });
+
   test('equal blended evs keep the heaviest world\'s order', () => {
     const heavy = result({ perSide: { p1: [row('a', 0.3), row('b', 0.3), row('c', 0.1)], p2: [] } });
     const light = result({ perSide: { p1: [row('c', 0.1), row('b', 0.3), row('a', 0.3)], p2: [] } });

@@ -62,6 +62,13 @@ describe('analyzeReplacements: singles', () => {
     expect(side.agrees).toBe(true);
   });
 
+  test('a pick the solver\'s vertex punishes reads the kindest mix: regret and agreement follow it', () => {
+    const kind = [option('→ Zapdos-Galar', 0.5), { ...option('→ Toxapex', 0.1), kindGain: 0.35 }];
+    const side = analyzeReplacements(singles(['Toxapex'], kind)).p1!;
+    expect(side.regret).toBeCloseTo(0.05, 10);
+    expect(side.agrees).toBe(true);
+  });
+
   test('the waiting side has no record, and a forced side with no options has none to match', () => {
     const analysis = analyzeReplacements(singles(['Toxapex'], ranked));
     expect(analysis.p2).toBeNull();
@@ -82,6 +89,14 @@ describe('analyzeReplacements: doubles', () => {
     expect(analysis.p2?.slots).toBe(1);
     expect(analysis.p2?.played?.label).toBe('→ Rotom-Wash');
     expect(analysis.p2?.regret).toBeCloseTo(0.1, 10);
+  });
+
+  test('one slot of two: a pick the solver\'s vertex punishes reads the kindest mix', () => {
+    const data: ReplacementEvalData = {
+      ...one(['Rotom-Wash']),
+      result: resultOf(WAIT, [option('→ Ting-Lu', 0.6, 'switch 5'), { ...option('→ Rotom-Wash', 0.2, 'switch 4'), kindGain: 0.35 }]),
+    };
+    expect(analyzeReplacements(data).p2?.regret).toBeCloseTo(0.05, 10);
   });
 
   const both = (played: string[], options: RankedChoice[]): ReplacementEvalData => ({

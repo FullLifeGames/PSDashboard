@@ -41,6 +41,25 @@ describe('lead (turn 0) analysis', () => {
     expect(analysis.p2.tier).toBeUndefined();
   });
 
+  test.each([
+    ['singles', ['Lead Scizor', 'Lead Sneasler'], ['Sneasler']],
+    ['doubles', ['Lead Scizor + Sneasler', 'Lead Sneasler + Eelektross'], ['Sneasler', 'Eelektross']],
+  ])('%s: a played lead the solver\'s vertex punishes is graded against the kindest mix', (_name, labels, played) => {
+    const kind: EvalResult = {
+      score: 0.1, interval: 0, depthCompleted: 1,
+      perSide: {
+        p1: [
+          option('team 12', labels[0], 0.5),
+          { ...option('team 23', labels[1], 0.1), kindGain: 0.35 },
+        ],
+        p2: [option('team 12', 'Lead Grimmsnarl', -0.5)],
+      },
+    };
+    const analysis = analyzeLeads(kind, { p1: played, p2: null });
+    expect(analysis.p1.regret).toBeCloseTo(0.05, 10);
+    expect(analysis.p1.tier).toBeUndefined();
+  });
+
   test('parseLeadSpecies reads the leads from the start block only', () => {
     const log = [
       '|player|p1|Alice|', '|player|p2|Bob|', '|gametype|doubles', '|start',
