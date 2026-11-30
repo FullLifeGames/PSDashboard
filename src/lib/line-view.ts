@@ -274,7 +274,7 @@ const CELL_TAG_TITLE = 'The lowest win chance for this choice among the replies 
 
 const THIN_TAG_TITLE = "No reply of this choice was tried often enough; this is the row's lowest reply, from a thinly searched cell.";
 
-export const RANK_TITLE = "The order of the opponent's choices on this card, which can differ from the share the matrix shows.";
+export const RANK_TITLE = "The order of the opponent's choices in this search, which can differ from the share the matrix shows; the card lists the top three.";
 
 const tagOf = (parts: ReplyParts | null): LineTag | null => {
   if (!parts) return null;

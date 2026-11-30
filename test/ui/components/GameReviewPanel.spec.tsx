@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { winPctText, type EvalLine, type EvalResult, type SideAnalysis, type TurnAnalysis } from '@fulllifegames/eval-engine';
 import { GameReviewPanel } from '../../../src/components/eval/GameReviewPanel';
-import type { LinesHost } from '../../../src/lib/line-view';
+import { RANK_TITLE, REPLY_OFF_TOP_TITLE, type LinesHost } from '../../../src/lib/line-view';
 import { misplayedSide, turnAnalysis } from '../fixtures/analysis';
 import { evalResult, rankedChoice } from '../fixtures/eval-result';
 import type { WinPathsHost } from '../../../src/lib/win-paths-host';
@@ -67,6 +67,17 @@ describe('GameReviewPanel, singles', () => {
     expect(onPlay).toHaveBeenLastCalledWith(playedLine, 20, 'review');
   });
 
+  test('the rank words of an answer further down carry the rank title on their line; the top choice carries the plain one', () => {
+    const { analyses, results } = singlesGame();
+    const { unmount } = render(<GameReviewPanel open analyses={analyses} results={results} playerNames={SINGLES_NAMES} doubles={false} host={host()} />);
+    expect(screen.getByText(/Hyper Voice vs Draining Kiss \(Tzon's top choice\)/)).toHaveAttribute('title', RANK_TITLE);
+    unmount();
+    const second: EvalResult = { ...withLines('singles', [singlesLine, playedLine]), perSide: { p1: topped(['Surf', 'Draining Kiss']), p2: topped(['Hydro Pump']) } };
+    render(<GameReviewPanel open analyses={analyses} results={results.map((result, index) => (index === 19 ? second : result))} playerNames={SINGLES_NAMES} doubles={false} host={host()} />);
+    const line = screen.getByText(/Hyper Voice vs Draining Kiss \(Tzon's second choice in this search\)/);
+    expect(line).toHaveAttribute('title', `${RANK_TITLE} ${REPLY_OFF_TOP_TITLE}`);
+  });
+
   test('a click on the turn opens it', async () => {
     const { analyses, results } = singlesGame();
     const onSelectTurn = vi.fn();
@@ -105,6 +116,14 @@ describe('GameReviewPanel, doubles', () => {
     await userEvent.click(within(group).getByRole('button', { name: '▶ Play' }));
     expect(onPlay).toHaveBeenCalledWith(doublesLine, 4, 'review');
     expect(screen.getByText('Mstr_Hawk: no inaccuracy, mistake or blunder.')).toBeInTheDocument();
+  });
+
+  test('the rank words of an answer further down carry the rank title on their line', () => {
+    const analyses: (TurnAnalysis | null)[] = [null, null, null, turnAnalysis(4, { p1: { ...misplayedSide('mistake'), best: rankedChoice('move 1, move 2', doublesLine.label, 0.37) } })];
+    const result: EvalResult = { ...withLines('doubles', [doublesLine]), perSide: { p1: topped([doublesLine.label]), p2: topped(['Protect + Protect', 'Sucker Punch → Terapagos + Protect']) } };
+    render(<GameReviewPanel open analyses={analyses} results={[null, null, null, result]} playerNames={DOUBLES_NAMES} doubles host={host(vi.fn())} />);
+    const line = screen.getByText(/Mstr_Hawk: Sucker Punch → Terapagos \+ Protect \(Mstr_Hawk's second choice in this search\)/);
+    expect(line).toHaveAttribute('title', `${RANK_TITLE} ${REPLY_OFF_TOP_TITLE}`);
   });
 
   test('a line is labelled "engine line:" or "played line:", so the head\'s "engine" is not repeated by its line', () => {
