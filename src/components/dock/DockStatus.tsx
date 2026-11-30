@@ -1,5 +1,4 @@
 import type { PickerSource } from '../../lib/picker-state';
-import { opponentReadsEnabled } from '../../lib/feature-flags';
 import type { DockReads } from '../../lib/dock-fill';
 import { DICE_WAIT_NOTE } from '../branch/DiceChips';
 import type { DockModel, DockSlotModel } from './dock-model';
@@ -56,7 +55,7 @@ export function DockStatus({ source, acquiringExact, executeError, model, diceOp
   const waitingFor = [...(model.flags.p1Waits ? ['P2'] : []), ...(model.flags.p2Waits ? ['P1'] : [])];
   return (
     <div className="ps-dock-status">
-      {opponentReads && opponentReadsEnabled() && <OpponentReadsNote reads={reads} onTurnOff={() => onOpponentReadsChange?.(false)} />}
+      {opponentReads && <OpponentReadsNote reads={reads} onTurnOff={() => onOpponentReadsChange?.(false)} />}
       {source === 'stored' && <span className="ps-dock-source">{game ? 'Choices from the game\'s position' : 'Choices from the reconstructed position'}</span>}
       {source === 'snapshot' && (
         <span className="ps-dock-source">

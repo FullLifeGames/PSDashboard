@@ -1,5 +1,4 @@
 import { chanceGapText, REGRET_SPAN_MIN, regretText, TIER_THRESHOLDS, type EvalLine, type EvalResult, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
-import { opponentReadsEnabled } from '../../lib/feature-flags';
 import type { RowValues } from '../../lib/line-view';
 import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
 
@@ -144,14 +143,14 @@ export function regretView(name: string, side: SideAnalysis, regret: number): { 
   };
 }
 
-export const exploreTitle = (opponentReads = false, reply?: string): string => opponentReads && opponentReadsEnabled()
+export const exploreTitle = (opponentReads = false, reply?: string): string => opponentReads
   ? `Play this turn in a variation; the opponent reads your move and ${reply ? `answers with ${reply}` : 'plays the reply the search rates lowest for it'}.`
   : 'Play this turn in a variation; the opponent plays its top choice.';
 
 type RowLines = { result: EvalResult | null | undefined; side: 'p1' | 'p2' };
 
 export function readsReply(opponentReads: boolean | undefined, rowLines: RowLines | undefined, row: RankedChoice): WorstReply | null {
-  return opponentReads && opponentReadsEnabled() && rowLines?.result ? worstReply(rowLines.result, rowLines.side, row) : null;
+  return opponentReads && rowLines?.result ? worstReply(rowLines.result, rowLines.side, row) : null;
 }
 
 export function readsWorstLabel(reads: WorstReply | null, row: RankedChoice): { label: string; title?: string } | null {
