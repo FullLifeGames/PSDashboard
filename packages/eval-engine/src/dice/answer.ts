@@ -27,7 +27,7 @@ function answerChance(happens: boolean, draw: Draw): Answered {
   return happens ? { value: 0 } : { value: Math.floor(draw.from ?? 1) - 1 };
 }
 
-const CHANCE_KINDS: ReadonlySet<DieKind> = new Set(['accuracy', 'crit', 'secondary', 'self-effect', 'stalling', 'power', 'status-check', 'move-first', 'ability-proc', 'item-proc', 'end-of-turn']);
+export const CHANCE_KINDS: ReadonlySet<DieKind> = new Set(['accuracy', 'crit', 'secondary', 'self-effect', 'stalling', 'power', 'status-check', 'move-first', 'ability-proc', 'item-proc', 'end-of-turn']);
 
 // A random with no upper end (Loaded Dice's second draw, Population Bomb's) holds a count the draw alone does not name.
 function answerHits(hits: number, draw: Draw): Answered | null {

@@ -10,7 +10,8 @@ import { drawPair } from '../pair/draw.ts';
 import { forkBattle, toPosition } from '../forward/position.ts';
 import { applyChoice, resolveForcedSwitches } from '../forward/switches.ts';
 import { flipTurn, recordTurn, type FlipDie, type FlipTurn } from '../dice/flip.ts';
-import { tieName, type ForcedDie } from '../dice/types.ts';
+import { heldTies } from '../dice/cell-tree.ts';
+import type { ForcedDie } from '../dice/types.ts';
 import { boardFacts } from './board-facts.ts';
 
 /** One matrix cell's child for the endgame solver: a class representative with an analytic weight, or a median. */
@@ -120,16 +121,6 @@ function pricedGroup(turn: FlipTurn, draws: Draw[], spread: boolean): PricedGrou
   }
   const unexplained = draws.some(draw => !facts.has(boardFacts(positionBattle(draw.position))));
   return { children, unpriced: unexplained || recorded.repeated.length > 0, spread: spread || deciding.length > 0 };
-}
-
-function heldTies(tied: string[][], first: 'p1' | 'p2'): ForcedDie[] {
-  const dice = new Map<string, ForcedDie>();
-  for (const slots of tied) {
-    for (const a of slots.filter(slot => slot.startsWith(first))) {
-      for (const b of slots.filter(slot => !slot.startsWith(first))) dice.set(`${a}|${b}`, { name: tieName(a, b), result: { first: a } });
-    }
-  }
-  return [...dice.values()];
 }
 
 type Group = ReturnType<typeof plainGroup>;

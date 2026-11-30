@@ -142,6 +142,7 @@ jobs:
           - part: 3
             files: >-
               packages/eval-engine/test/board-key-census.spec.ts
+              packages/eval-engine/test/cell-tree-sweep.spec.ts
               packages/eval-engine/test/switch-out-sweep.spec.ts
               test/regression/generated-games.spec.ts
     steps:

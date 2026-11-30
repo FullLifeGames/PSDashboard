@@ -68,7 +68,7 @@ export interface FlippedTurn {
   drawn: ReadonlySet<string>;
 }
 
-function chanceDie(key: string, name: DieName, shape: Draw | undefined, first: Answer | undefined): FlipDie | null {
+export function chanceDie(key: string, name: DieName, shape: Draw | undefined, first: Answer | undefined): FlipDie | null {
   if (!shape || !first) return null;
   let chance: number;
   let drew: boolean;
