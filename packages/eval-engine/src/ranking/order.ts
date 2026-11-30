@@ -1,6 +1,6 @@
 import type { EvalMatrix, EvalResult, RankedChoice } from '../types.ts';
 import { cellKey, type PvStep, type Ranked, type ValueMatrix } from './matrix.ts';
-import { snapToValue, solveMatrixGame, type MatrixSolution } from './solve.ts';
+import { kindGains, snapToValue, solveMatrixGame, type MatrixSolution } from './solve.ts';
 
 type RankKeys = Pick<RankedChoice, 'ev' | 'worstCase' | 'expected'>;
 interface TieKeys { dominated: number; weight: number }
@@ -44,8 +44,14 @@ export function sortByRank<T extends RankKeys>(
   });
 }
 
+/** The value the grade reads for an option: its `ev` plus the gain against the opponent's kindest optimal mix. */
+export const gradedEv = (choice: Pick<RankedChoice, 'ev' | 'kindGain'>): number => choice.ev + (choice.kindGain ?? 0);
+
+const gainField = (gain: number | undefined): { kindGain?: number } => (gain ? { kindGain: gain } : {});
+
 function rankRows(matrix: ValueMatrix, solution: MatrixSolution, rootValue: number): RankedChoice[] {
   const { p1Options, p2Options, values } = matrix;
+  const gains = kindGains(values, solution.p2Mix);
   return sortByRank(p1Options.map((option, i) => {
     if (p2Options.length === 0) {
       return {
@@ -68,12 +74,14 @@ function rankRows(matrix: ValueMatrix, solution: MatrixSolution, rootValue: numb
     return {
       choice: option.choice, label: option.label,
       worstCase: worst, expected: sum / p2Options.length, ev: snapToValue(ev, solution.value), punishedBy,
+      ...gainField(gains[i]),
     };
   }), values, 'p1', solution.p1Mix);
 }
 
 function rankColumns(matrix: ValueMatrix, solution: MatrixSolution, rootValue: number): RankedChoice[] {
   const { p1Options, p2Options, values } = matrix;
+  const gains = kindGains(values[0]?.map((_, j) => values.map(row => -row[j])) ?? [], solution.p1Mix);
   return sortByRank(p2Options.map((option, j) => {
     if (p1Options.length === 0) {
       return {
@@ -96,6 +104,7 @@ function rankColumns(matrix: ValueMatrix, solution: MatrixSolution, rootValue: n
     return {
       choice: option.choice, label: option.label,
       worstCase: -worst, expected: -(sum / p1Options.length), ev: -snapToValue(ev, solution.value), punishedBy,
+      ...gainField(gains[j]),
     };
   }), values, 'p2', solution.p2Mix);
 }

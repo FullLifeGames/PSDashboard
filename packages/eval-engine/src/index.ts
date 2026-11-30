@@ -98,7 +98,7 @@ export {
   parsePlayedActions, parseLeadSpecies, parsePlayedActionsDoubles, allTurnEvents, detectSacks,
 } from './played.ts';
 export type { PlayedAction, PlayedTurn, SackInfo } from './played.ts';
-export { cellKey } from './rank.ts';
+export { cellKey, gradedEv } from './rank.ts';
 export { KEY_MOMENT_SWING, buildGameReport } from './report.ts';
 export type { GameReport } from './report.ts';
 export { rollToCopy } from './biggest-roll.ts';

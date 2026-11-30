@@ -1,5 +1,6 @@
 import { toId } from '@fulllifegames/replay-core';
 import { TIER_THRESHOLDS } from './analysis.ts';
+import { gradedEv } from './rank.ts';
 import type { EvalResult, RankedChoice } from './types.ts';
 
 /** Sweep payload of one replacement point: the open forced request is the root, the options are bench switches. */
@@ -17,7 +18,7 @@ export interface ReplacementSideAnalysis {
   /** The replay's replacement matched into the ranked list; null where no option names it. */
   played: RankedChoice | null;
   best: RankedChoice | null;
-  /** best.ev − played.ev (own perspective), floored at 0. */
+  /** best.ev − the played pick's graded value (own perspective), floored at 0. */
   regret: number | null;
   /** The played replacement is the engine's pick, or trails it by less than the inaccuracy bar. */
   agrees: boolean;
@@ -66,7 +67,7 @@ function analyzeSide(data: ReplacementEvalData, side: 'p1' | 'p2'): ReplacementS
   const options = data.result.perSide[side];
   const best = options[0] ?? null;
   const played = matchReplacementOption(options, data.played[side]);
-  const regret = played && best ? Math.max(0, best.ev - played.ev) : null;
+  const regret = played && best ? Math.max(0, best.ev - gradedEv(played)) : null;
   const agrees = regret !== null && regret < TIER_THRESHOLDS.inaccuracy;
   return { slots, played, best, regret, agrees, onlyChoice: bodiesToChoose(options) <= 1, options: options.slice(0, 3) };
 }

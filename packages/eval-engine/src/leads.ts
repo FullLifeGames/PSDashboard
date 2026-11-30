@@ -1,13 +1,12 @@
 import { TIER_THRESHOLDS, type VerdictTier } from './analysis.ts';
+import { gradedEv } from './rank.ts';
 import type { EvalResult, RankedChoice } from './types.ts';
-
-// Graded like any other simultaneous choice, with no decided-position leniency; pure, no sim imports.
 
 /** The grade of one side's lead choice. */
 export interface LeadSideAnalysis {
   played: RankedChoice | null;
   best: RankedChoice | null;
-  /** best.ev − played.ev (own perspective), floored at 0. */
+  /** best.ev − the played pair's graded value (own perspective), floored at 0. */
   regret: number | null;
   tier?: VerdictTier;
 }
@@ -47,7 +46,7 @@ export function analyzeLeads(
     const options = result.perSide[key];
     const best = options[0] ?? null;
     const matched = matchLeadOption(options, played[key]);
-    const regret = matched && best ? Math.max(0, best.ev - matched.ev) : null;
+    const regret = matched && best ? Math.max(0, best.ev - gradedEv(matched)) : null;
     let tier: VerdictTier | undefined;
     if (regret !== null) {
       if (regret >= TIER_THRESHOLDS.blunder) tier = 'blunder';

@@ -1,4 +1,5 @@
 import { dexOf } from '@fulllifegames/replay-core';
+import { gradedEv } from '../rank.ts';
 import type { RankedChoice } from '../types.ts';
 import type { PlayedAction, SackInfo } from '../played.ts';
 import {
@@ -57,7 +58,7 @@ function verifiedRegret(
   played: RankedChoice | null,
   best: RankedChoice | null,
 ): { regret: number | null; verifiedAtDepth: boolean } {
-  let regret = played && best ? Math.max(0, best.ev - played.ev) : null;
+  let regret = played && best ? Math.max(0, best.ev - gradedEv(played)) : null;
   let verifiedAtDepth = false;
   const verifiedSide = params.verified?.[key];
   if (verifiedSide && regret !== null && regret >= REGRET_THRESHOLD) {
@@ -164,7 +165,6 @@ export interface SideGrading {
   sensitivity: SideAnalysis['sensitivity'];
 }
 
-// Both sides' matched played lines go to the one rule that builds `rolledFor` (luck.ts); only a side with a sack asks.
 function rolledForTurn(params: AnalyzeTurnParams, key: Side, played: RankedChoice | null): { p1: boolean; p2: boolean } | undefined {
   if (!params.sacks?.[key]) return undefined;
   const foe: Side = key === 'p1' ? 'p2' : 'p1';
@@ -172,6 +172,13 @@ function rolledForTurn(params: AnalyzeTurnParams, key: Side, played: RankedChoic
   const own = { played };
   const other = { played: foePlayed };
   return turnRolledFor(params, key === 'p1' ? own : other, key === 'p1' ? other : own);
+}
+
+function atGradedEv(choice: RankedChoice | null): RankedChoice | null {
+  if (!choice?.kindGain) return choice;
+  const shown = { ...choice, ev: gradedEv(choice) };
+  delete shown.kindGain;
+  return shown;
 }
 
 export function gradeSide(params: AnalyzeTurnParams, key: Side): SideGrading {
@@ -190,7 +197,7 @@ export function gradeSide(params: AnalyzeTurnParams, key: Side): SideGrading {
   });
   const acquittal = sensitivityAcquittal(verdict.tier, params.sensitivity?.[key]);
   return {
-    playedRaw, playedSlots, played, playedPartial, neverActed, noChoice, options, best, safe, regret, verifiedAtDepth,
+    playedRaw, playedSlots, played: atGradedEv(played), playedPartial, neverActed, noChoice, options, best, safe, regret, verifiedAtDepth,
     tier: acquittal.tier, sack, sacrificed: verdict.sacrificed, feedVerified: verdict.feedVerified,
     sensitivity: acquittal.sensitivity,
   };

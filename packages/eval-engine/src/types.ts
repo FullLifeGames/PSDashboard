@@ -141,6 +141,8 @@ export interface RankedChoice {
   expected: number;
   /** Expected value against the OPPONENT's equilibrium mixture (own perspective), the primary grading reference. */
   ev: number;
+  /** How far `ev` rises against the opponent's optimal mix kindest to this choice; absent when 0. */
+  kindGain?: number;
   /** Label of the opponent reply that achieves worstCase; null when the opponent has no choices. */
   punishedBy: string | null;
   /** Principal variation after the punishing reply, one best pair of labels per turn; only where depth ≥ 2 expanded. */

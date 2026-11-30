@@ -95,7 +95,7 @@ export interface SideAnalysis {
   best: RankedChoice | null;
   /** The max-floor choice, "the engine's safe line". */
   safe: RankedChoice | null;
-  /** best.ev − played.ev (own perspective), floored at 0. */
+  /** best.ev − the played choice's graded value (own perspective), floored at 0. */
   regret: number | null;
   /** The regret's floor priced in a punisher the opponent did not click: a read that came true. */
   riskUnpunished?: boolean;

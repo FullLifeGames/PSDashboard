@@ -1,3 +1,4 @@
+import { gradedEv } from '../rank.ts';
 import type { EvalResult, RankedChoice } from '../types.ts';
 import type { PlayedAction, PlayedBounds, PlayedTurn, SlotBound } from '../played.ts';
 import type { NoChoiceSlot, SideAnalysis } from './types.ts';
@@ -109,7 +110,7 @@ export function matchPlayedSlots(
   if (consistent.length === 0 || !slots?.some(action => action === null)) {
     return { played: null, partial: false };
   }
-  const played = withinBounds(consistent, slots, bounds).reduce((a, b) => (b.ev > a.ev ? b : a));
+  const played = withinBounds(consistent, slots, bounds).reduce((a, b) => (gradedEv(b) > gradedEv(a) ? b : a));
   return { played, partial: true };
 }
 

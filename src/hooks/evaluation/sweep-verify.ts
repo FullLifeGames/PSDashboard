@@ -1,5 +1,5 @@
 import {
-  REGRET_THRESHOLD, type SensitivityProbe, type TurnSensitivity, type TurnVerification, patchSerializedItem,
+  REGRET_THRESHOLD, gradedEv, type SensitivityProbe, type TurnSensitivity, type TurnVerification, patchSerializedItem,
   selectProbeCombos, type PlayedTurn, type EvalResult, type RankedChoice,
 } from '@fulllifegames/eval-engine';
 import { EvalWorkerClient, type AppEvalSettings } from '../../lib/eval/worker-client';
@@ -30,7 +30,7 @@ export async function verifyFlagged(
   if (!p1Choice || !p2Choice) return null;
   const flaggedBest = (side: 'p1' | 'p2', chosen: RankedChoice): RankedChoice | null => {
     const best = result.perSide[side][0];
-    return best && best.ev - chosen.ev >= REGRET_THRESHOLD ? best : null;
+    return best && best.ev - gradedEv(chosen) >= REGRET_THRESHOLD ? best : null;
   };
   const p1Best = flaggedBest('p1', p1Choice);
   const p2Best = flaggedBest('p2', p2Choice);
@@ -94,7 +94,7 @@ async function probeSide(env: SweepEnv, args: {
   const { side, getSerialized, result, p1Choice, p2Choice, probeSettings, turnVerified } = args;
   const chosen = side === 'p1' ? p1Choice : p2Choice;
   const best = result.perSide[side][0];
-  if (!best || best.ev - chosen.ev < REGRET_THRESHOLD) return null;
+  if (!best || best.ev - gradedEv(chosen) < REGRET_THRESHOLD) return null;
   const sign = side === 'p1' ? 1 : -1;
   const deepSide = turnVerified?.[side];
   if (deepSide && Math.max(0, sign * (deepSide.bestDeep - deepSide.playedDeep)) < REGRET_THRESHOLD) return null;

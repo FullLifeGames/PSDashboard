@@ -29,13 +29,13 @@ function pivotOn(tableau: Tableau, leaving: number, entering: number): void {
   tableau.basis[leaving] = entering;
 }
 
-function pivotUntilOptimal(tableau: Tableau): void {
+function pivotUntilOptimal(tableau: Tableau, frozen?: boolean[]): void {
   const { rows, cost, basis, width } = tableau;
   const cap = 50 * (width + 1);
   for (let step = 0; step < cap; step++) {
     let entering = -1;
     for (let j = 0; j < width; j++) {
-      if (cost[j] < -PIVOT) { entering = j; break; }
+      if (cost[j] < -PIVOT && !frozen?.[j]) { entering = j; break; }
     }
     if (entering < 0) return;
     let leaving = -1;
@@ -62,12 +62,9 @@ function cleanMix(mix: number[]): number[] {
   return kept.map(entry => entry / total);
 }
 
-/** Exact zero-sum solve by a simplex with Bland's rule; p1's mix is the reduced costs of the slack columns. */
-export function solveMatrixGame(values: number[][]): MatrixSolution {
+function optimalTableau(values: number[][]): { tableau: Tableau; shift: number; cols: number } {
   const rows = values.length;
-  const cols = rows > 0 ? values[0].length : 0;
-  if (rows === 0 || cols === 0) return { value: 0, p1Mix: [], p2Mix: [] };
-
+  const cols = values[0].length;
   let lowest = Infinity;
   for (const row of values) for (const cell of row) if (cell < lowest) lowest = cell;
   const shift = 1 - lowest;
@@ -85,12 +82,44 @@ export function solveMatrixGame(values: number[][]): MatrixSolution {
     width,
   };
   pivotUntilOptimal(tableau);
+  return { tableau, shift, cols };
+}
 
-  const total = tableau.cost[width];
+/** Exact zero-sum solve by a simplex with Bland's rule; p1's mix is the reduced costs of the slack columns. */
+export function solveMatrixGame(values: number[][]): MatrixSolution {
+  if (values.length === 0 || values[0].length === 0) return { value: 0, p1Mix: [], p2Mix: [] };
+  const { tableau, shift, cols } = optimalTableau(values);
+  const { width } = tableau;
   const y = new Array<number>(cols).fill(0);
   tableau.basis.forEach((column, i) => { if (column < cols) y[column] = tableau.rows[i][width]; });
-  const p1Mix = cleanMix(Array.from({ length: rows }, (_, i) => tableau.cost[cols + i]));
-  return { value: 1 / total - shift, p1Mix, p2Mix: cleanMix(y) };
+  const p1Mix = cleanMix(Array.from({ length: values.length }, (_, i) => tableau.cost[cols + i]));
+  return { value: 1 / tableau.cost[width] - shift, p1Mix, p2Mix: cleanMix(y) };
+}
+
+/** Per row, how far its value against `mix` rises against the column player's kindest optimal mix (0 when none). */
+export function kindGains(values: number[][], mix: number[]): number[] {
+  const gains = values.map(() => 0);
+  if (values.length === 0 || values[0].length === 0) return gains;
+  const { tableau, shift, cols } = optimalTableau(values);
+  const { width, cost, basis } = tableau;
+  const frozen = cost.slice(0, width).map(entry => !(entry <= SOLVE_TOLERANCE));
+  const basic = new Set(basis);
+  if (!frozen.some((flag, j) => !flag && !basic.has(j))) return gains;
+  const weight = 1 / cost[width];
+  const value = weight - shift;
+  values.forEach((row, r) => {
+    const own = row.reduce((sum, cell, j) => sum + cell * (mix[j] ?? 0), 0);
+    if (own >= value - SOLVE_TOLERANCE) return;
+    const trial: Tableau = { rows: tableau.rows.map(line => [...line]), cost: new Array<number>(width + 1).fill(0), basis: [...basis], width };
+    trial.cost[cols + r] = 1;
+    const at = basis.indexOf(cols + r);
+    if (at >= 0) for (let j = 0; j <= width; j++) trial.cost[j] -= trial.rows[at][j];
+    pivotUntilOptimal(trial, frozen);
+    const slack = trial.basis.indexOf(cols + r);
+    const kind = value - weight * (slack >= 0 ? trial.rows[slack][width] : 0);
+    if (kind - own > SOLVE_TOLERANCE) gains[r] = kind - own;
+  });
+  return gains;
 }
 
 /** An option's value against the opponent's mix, set to the game value within 1e-9 of it (noise is ~1e-15). */

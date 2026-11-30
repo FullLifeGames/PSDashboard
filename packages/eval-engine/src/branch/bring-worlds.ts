@@ -84,12 +84,16 @@ function blendRows(sides: { rows: RankedChoice[]; weight: number }[]): RankedCho
       const match = rows.find(entry => entry.choice === base.choice);
       if (match) held.push({ entry: match, weight });
     }
-    return {
+    const gain = blendHeld(held, entry => entry.kindGain ?? 0)!;
+    const row: RankedChoice = {
       ...base,
       worstCase: blendHeld(held, entry => entry.worstCase)!,
       expected: blendHeld(held, entry => entry.expected)!,
       ev: blendHeld(held, entry => entry.ev)!,
     };
+    if (gain > 0) row.kindGain = gain;
+    else delete row.kindGain;
+    return row;
   });
   // Array.prototype.sort is stable: equal evs stay in the order the heaviest world listed them.
   return blended.sort((a, b) => b.ev - a.ev);
@@ -134,7 +138,6 @@ function blendMatrix(frame: EvalMatrix, others: { matrix: EvalMatrix | undefined
   return { ...frame, values, ...(cells ? { cells } : {}), mixes: { p1: mix(rowIds, 'p1'), p2: mix(columnIds, 'p2') } };
 }
 
-// A line stays when its row is the blend's best row of its side or the played row; nothing reads `lines` to score.
 function blendLines(entries: { entry: EvalResult }[], perSide: EvalResult['perSide']): EvalLine[] | undefined {
   const merged = new Map<string, EvalLine>();
   for (const { entry } of entries) {

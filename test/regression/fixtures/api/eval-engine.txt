@@ -238,6 +238,7 @@ value forcedWinSeenKey
 value forcedWinSpeaks
 value formatLine
 value formatRead
+value gradedEv
 value heldDecided
 value hiddenPowerFacts
 value hiddenSlots
