@@ -69,7 +69,7 @@ Every value is a win expectation from -1 (lost) to +1 (won). A minimal answer:
 }
 ```
 
-With a matrix the dashboard solves the game with the ranking its own engine uses: each option's floor, the reply that punishes it, the equilibrium and the reads. Without one the dashboard takes `score` and `values` as given, and the analysis shows the values and the verdict tiers.
+With a matrix the dashboard solves the game with the ranking its own engine uses: each option's floor, the reply that punishes it, the equilibrium and the reads. It also takes the played choice's gain against the opponent's kindest equally good mix from the solve, so a matrix needs no extra field for it. Without one the dashboard takes `score` and `values` as given, and the analysis shows the values and the verdict tiers.
 
 The dashboard refuses an answer that breaks the protocol and shows the reason in the panel: another protocol string, a value outside -1 to 1, a missing or unknown option id, a matrix that does not list every option once or lacks a cell. It gives up 5 seconds after the budget ends. `check-engine` runs the same checks.
 
