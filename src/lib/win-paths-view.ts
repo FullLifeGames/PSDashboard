@@ -1,4 +1,4 @@
-import type { WinStep } from '@fulllifegames/eval-engine';
+import type { ForcedWinCaveat, WinStep } from '@fulllifegames/eval-engine';
 import { activeNamesAt, lineBlocks, rankWords, type LineBlockView, type LinesHost } from './line-view';
 
 type Side = 'p1' | 'p2';
@@ -89,9 +89,11 @@ function playedSentence(step: WinStep, ctx: WinPathsViewContext): string {
   return `What ${player} played${ctx.playedLabel ? `, ${showdownWords(ctx.playedLabel)},` : ''} wins in ${chance} of the dice.`;
 }
 
+const CAVEAT_SUFFIX: Partial<Record<ForcedWinCaveat, string>> = { 'middle-roll': ' (with the middle damage roll after a hit)', 'sampled-rolls': ' (over sampled rolls)' };
+
 function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string): string | null {
   const own = step.line?.label ?? 'This choice';
-  const sampled = ctx.doubles ? ' (over sampled rolls)' : '';
+  const sampled = step.caveat === undefined ? (ctx.doubles ? CAVEAT_SUFFIX['sampled-rolls'] : '') : CAVEAT_SUFFIX[step.caveat] ?? '';
   const wins = step.chance === undefined ? '' : `${own} wins within ${turnWords((ctx.question === 'proof' ? step.turns : undefined) ?? ctx.turns ?? TURNS)} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
   return [wins, playedSentence(step, ctx)].filter(Boolean).join(' ') || null;
 }

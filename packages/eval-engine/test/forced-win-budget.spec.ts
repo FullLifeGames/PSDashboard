@@ -63,6 +63,17 @@ describe('the heaviest children prove first, so a small branch cannot take the c
   ])('%s', async (_title, name) => expectProof(name));
 });
 
+describe('the caveat of a proof that plays on after a damage roll', () => {
+  test.each([
+    ['Champions VGC 2688023429 turn 8 plays on after a hit', 'gen9championsvgc2026regmbbo3-2688023429-t8', 'middle-roll'],
+    ['Doubles OU 2695084835 turn 8 is a one-turn proof, whatever its 0.2 % tail does', 'gen9doublesou-2695084835-t8', 'none'],
+  ])('%s', async (_title, name, caveat) => {
+    const board = budgetScene(name);
+    await loadSimModsFor(board.serialized);
+    expect(forcedWinFor(createRootPosition(board.serialized, board.input.ruleset), board.input)!.proof.caveat).toBe(caveat);
+  });
+});
+
 describe('a die turned for the price marks its child (singles and doubles)', () => {
   test('singles: a second Spiky Shield holds one time in three; the one child the recorded turn does not show is turned', async () => {
     await loadSimMods('gen9championsou');

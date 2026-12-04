@@ -314,3 +314,28 @@ describe('a stronger play on the corpus', () => {
     expect(step.spent.cells).toBeLessThan(600);
   }, 300_000);
 });
+
+describe('the caveat of the proof a stronger step reports', () => {
+  const HITS = (format: string, foes: number): Board => ({
+    format,
+    p1: [mon('Snorlax', ['Tackle'], { level: 100 })],
+    p2: [mon('Snorlax', ['Splash'], { level: 100 })],
+    prepare: battle => { battle.sides[1].pokemon[0].hp = foes; },
+  });
+  const DOUBLES_HITS: Board = {
+    format: 'gen9doublescustomgame',
+    p1: [mon('Pikachu', ['Splash', 'Earthquake']), mon('Pidgeot', ['Splash'])],
+    p2: [mon('Pikachu', ['Splash', 'Growl']), mon('Pikachu', ['Splash', 'Growl'])],
+  };
+
+  test.each([
+    { game: 'singles', board: HITS('gen9customgame', 150), order: ['move tackle'], caveat: 'middle-roll' },
+    { game: 'singles, one turn', board: HITS('gen9customgame', 1), order: ['move tackle'], caveat: 'none' },
+    { game: 'doubles', board: DOUBLES_HITS, order: ['move earthquake, move splash'], caveat: 'middle-roll' },
+  ])('$game: the step carries the caveat of its proof', async ({ board, order, caveat }) => {
+    const { serialized } = await serializedBoard(board);
+    const step = strongerStep(serialized, REQUEST('p1', { rootOrder: order }));
+    expect(step.status).toBe('found');
+    expect(step.caveat).toBe(caveat);
+  }, 120_000);
+});

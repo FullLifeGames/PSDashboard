@@ -26,6 +26,7 @@ export interface EndgameChild {
   key?: string;
   /** Plain path: the child of a chance die turned the other way for its price; the lazy pass leaves it aside. */
   turned?: true;
+  rolled?: true;
 }
 export interface EndgameChildren {
   children: EndgameChild[];

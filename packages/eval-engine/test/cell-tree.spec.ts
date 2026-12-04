@@ -90,6 +90,16 @@ describe.each(MODES)('the dice tree of one cell, %s', mode => {
     }
   });
 
+  test('a leaf says its roll stood in for steps that leave different HP: a hit that leaves the target up does, a knock-out and a move without a roll do not', () => {
+    expect(leavesOf(boardFor(GEN9, mode, 'wickedblow'), clicks).every(leaf => leaf.rolled)).toBe(true);
+    const board = boardFor(GEN9, mode, 'tackle');
+    monOf(board, 'p2a').hp = damageOf(board, clicks, 'tackle', true, genShape(9).roll.steps - 3);
+    const leaves = leavesOf(board, clicks);
+    expect(leaves.some(leaf => monOf(leaf.battle, 'p2a').fainted)).toBe(true);
+    for (const leaf of leaves) expect(leaf.rolled, `target down ${monOf(leaf.battle, 'p2a').fainted}`).toBe(!monOf(leaf.battle, 'p2a').fainted);
+    expect(leavesOf(boardFor(GEN9, mode, 'splash', undefined, { foe: 'Chansey' }), clicksFor(mode, false)).some(leaf => leaf.rolled)).toBe(false);
+  });
+
   test('a crit with one of the top three rolls knocks the target out in 1 of 128', () => {
     const board = boardFor(GEN9, mode, 'tackle');
     const top = genShape(9).roll.steps - 1;
@@ -162,6 +172,13 @@ describe.each(MODES)('the dice tree of one cell, %s', mode => {
     const board = boardFor(GEN9, mode, 'willowisp');
     expect(treeOf(board, clicks).ok, 'the default cap holds the cell').toBe(true);
     expect(treeOf(board, clicks, { maxPlays: 1 })).toMatchObject({ ok: false, reason: 'cap' });
+  });
+
+  test('merged leaves say their roll stood in when any member did', () => {
+    const [crit, plain] = leavesOf(boardFor(GEN9, mode, 'tackle'), clicks);
+    expect(mergeLeaves([{ ...crit, rolled: false }, { ...plain, rolled: true }], boardFacts)[0].rolled).toBe(true);
+    expect(mergeLeaves([{ ...crit, rolled: true }, { ...plain, rolled: false }], boardFacts)[0].rolled).toBe(true);
+    expect(mergeLeaves([{ ...crit, rolled: false }, { ...plain, rolled: false }], boardFacts)[0].rolled).toBe(false);
   });
 
   test('leaves merged by board facts sum to one and keep the heaviest leaf', () => {

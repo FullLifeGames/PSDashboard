@@ -70,3 +70,12 @@ describe('the prover with room', () => {
     expect(proof.caveat).toBe('sampled-rolls');
   });
 });
+
+describe('a proof that plays on after a damage roll says it stood in for the middle roll', () => {
+  test.each(['doubles-spread-2v1', 'toss-race-2v3'])('%s', name => {
+    const fixture = ENDGAME_FIXTURES.find(row => row.name === name)!;
+    const proof = proveForcedWin(JSON.stringify(State.serializeBattle(fixture.build())), { side: 'p1', rootOrder: [], tera: false });
+    expect(proof.turns).toBeGreaterThan(1);
+    expect(proof.caveat).toBe(name === 'toss-race-2v3' ? 'none' : 'middle-roll');
+  });
+});

@@ -6,12 +6,12 @@ import { isCombined } from '../search/hints.ts';
 import { leafValue } from '../search/leaf.ts';
 import { searchOptions } from '../search/options.ts';
 import { MIN_FORCED_MASS, type ForcedWinCaveat, type ForcedWinProof, type TeraAllowance } from '../types.ts';
-import { endgameChildren, type EndgameChildren } from './children.ts';
+import { endgameChildren, type EndgameChild, type EndgameChildren } from './children.ts';
 import { delayMass, readDelay } from './delay-rule.ts';
 import { endgameKey } from './key.ts';
 import { proveChildren } from './prover-children.ts';
 import { helpedSources } from './prover-helping.ts';
-import { critable, NONE, openFields, orderByOdds, dominates, orderByRanking, minWithin, other, proofTurns, sumWithin, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
+import { critable, NONE, openFields, orderByOdds, dominates, orderByRanking, minWithin, other, proofCaveat, proofTurns, sumWithin, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
 import { cachedStrike, strikeNames } from './prover-strike.ts';
 
 export { dominates } from './prover-order.ts';
@@ -51,7 +51,7 @@ interface ReplyProof { proven: Proven; cells: CellProof[]; plan?: ProofPlan; cho
 export interface ProverExtras { floor?: number; plan?: boolean }
 interface ProverOptions { tera?: TeraAllowance; sleepClause?: boolean; ruleset?: StaticRuleset }
 
-const CAVEAT_RANK: Record<ForcedWinCaveat, number> = { none: 0, 'barring-crit': 1, 'sampled-rolls': 2 };
+const CAVEAT_RANK: Record<ForcedWinCaveat, number> = { none: 0, 'barring-crit': 1, 'middle-roll': 2, 'sampled-rolls': 3 };
 const worse = (a: ForcedWinCaveat, b: ForcedWinCaveat): ForcedWinCaveat => (CAVEAT_RANK[b] > CAVEAT_RANK[a] ? b : a);
 
 const sampled = (root: Battle, cell: Cell): boolean => cell.plain && (root.gameType !== 'singles' || cell.spread);
@@ -280,19 +280,20 @@ export class ForcedWinProver {
     let delay: string | undefined;
     let caveat = this.cellCaveat(root, cell, view, proofs);
     const credited: Array<[number, number[]]> = [];
-    const credit = (share: number, proof: Proven) => {
+    const credit = (share: number, proof: Proven, child: EndgameChild) => {
       mass += share * proof.mass;
       credited.push([share, proof.within]);
       if (proof.mass > 0) {
+        if (child.rolled && !child.ended) caveat = worse(caveat, 'middle-roll');
         turns = Math.max(turns, proof.turns);
         caveat = worse(caveat, proof.caveat);
         delay ??= proof.delay;
       }
     };
-    proofs.forEach((proof, index) => (read?.delays[index] ? (delayShare += view.children[index].share) : credit(view.children[index].share, proof)));
+    proofs.forEach((proof, index) => (read?.delays[index] ? (delayShare += view.children[index].share) : credit(view.children[index].share, proof, view.children[index])));
     for (const gap of view.missing) {
       const index = view.children.findIndex(child => child.key !== undefined && dominates(child.key, gap.key, view.events, this.side));
-      if (index >= 0) credit(gap.share, proofs[index]);
+      if (index >= 0) credit(gap.share, proofs[index], view.children[index]);
     }
     const within = sumWithin(credited, delayShare, turns + 1);
     if (read) {
@@ -343,5 +344,5 @@ export function proveForcedWin(rootOrSerialized: string | SimPosition, request: 
     && !searchOptions(root, request.side, { tera: request.tera, sleepClause: request.sleepClause }).some(option => option.choice === choice);
   const choiceNames = outside && choice ? strikeNames(root, request.side, choice, request.tera) : undefined;
   const delayName = proven.delay ? battle.dex.moves.get(proven.delay).name : undefined;
-  return { mass: proven.mass, turns: proofTurns(proven), caveat: proven.caveat, ...(proven.delay ? { delay: proven.delay } : {}), ...fields, ...(outside ? { choice } : {}), ...(delayName ? { delayName } : {}), ...(choiceNames ? { choiceNames } : {}), states: prover.states, cells: prover.cells };
+  return { mass: proven.mass, turns: proofTurns(proven), caveat: proofCaveat(proven), ...(proven.delay ? { delay: proven.delay } : {}), ...fields, ...(outside ? { choice } : {}), ...(delayName ? { delayName } : {}), ...(choiceNames ? { choiceNames } : {}), states: prover.states, cells: prover.cells };
 }

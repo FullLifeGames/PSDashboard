@@ -33,10 +33,10 @@ export const playedVerb = (label: string): string =>
 
 export const percentBelowSure = (odds: number): number => (odds >= 1 ? 100 : Math.min(99, Math.round(odds * 100)));
 
-type ForcedCaveat = 'none' | 'barring-crit' | 'sampled-rolls';
+type ForcedCaveat = 'none' | 'barring-crit' | 'middle-roll' | 'sampled-rolls';
 
 export const caveatWords = (caveat: ForcedCaveat): string =>
-  caveat === 'barring-crit' ? ', barring a crit' : caveat === 'sampled-rolls' ? ' on the sampled rolls' : '';
+  caveat === 'barring-crit' ? ', barring a crit' : caveat === 'middle-roll' ? ', on the middle damage roll' : caveat === 'sampled-rolls' ? ' on the sampled rolls' : '';
 
 export function forcedQualifier(forced: { mass: number; caveat: ForcedCaveat }): string {
   const tail = caveatWords(forced.caveat);

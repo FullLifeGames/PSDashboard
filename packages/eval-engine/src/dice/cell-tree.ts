@@ -15,6 +15,7 @@ export interface TreeLeaf {
   path: readonly string[];
   unnamed: number;
   secondaries: readonly SecondaryDie[];
+  rolled: boolean;
 }
 
 export type FallbackReason = 'untaken' | 'sum' | 'cap';
@@ -35,6 +36,7 @@ interface Node {
   path: readonly string[];
   fresh: readonly string[];
   played?: Played;
+  rolled?: boolean;
 }
 
 interface Branch { result: DieResult; share: number; natural: boolean; label: string }
@@ -83,7 +85,9 @@ function branchesOf(entry: Drawn): Branch[] | null {
   ];
 }
 
-interface Run { from: number; to: number }
+interface Run { from: number; to: number; spread: boolean }
+
+const hpOf = (battle: Battle): string => battle.sides.map(side => side.pokemon.map(mon => mon.hp).join(',')).join('|');
 
 class Walker {
   plays = 0;
@@ -124,7 +128,7 @@ class Walker {
       const happened = answer && 'happens' in answer ? answer.happens : (chanceDie(entry.id, entry.name, entry.draw, { from: entry.draw.from, to: entry.draw.to, value: entry.natural })?.drew ?? false);
       return [{ slot: entry.name.slot, moveId: entry.name.moveId, effectId: entry.name.effectId, happened }];
     });
-    this.leaves.push({ battle: played.battle, logStart: played.logStart, share: node.share, path: node.path, unnamed: played.unnamed, secondaries });
+    this.leaves.push({ battle: played.battle, logStart: played.logStart, share: node.share, path: node.path, unnamed: played.unnamed, secondaries, rolled: node.rolled === true });
   }
 
   expand(node: Node): void {
@@ -157,35 +161,42 @@ class Walker {
   private rolls(node: Node, played: Played): void {
     const open = played.drawn.filter(entry => entry.name.kind === 'damage-roll' && !node.answers.has(entry.id) && !node.settled.has(entry.id));
     if (open.length === 0) return this.leaf(node, played);
-    if (boardFacts(this.play(node, 'low').battle) === boardFacts(this.play(node, 'high').battle)) return this.leaf(node, played);
+    const [low, high] = [this.play(node, 'low').battle, this.play(node, 'high').battle];
+    if (boardFacts(low) === boardFacts(high)) return this.leaf({ ...node, rolled: node.rolled || hpOf(low) !== hpOf(high) }, played);
     let settled = node.settled;
+    let rolled = node.rolled ?? false;
     for (const entry of open) {
       const runs = this.runsOf({ ...node, settled }, entry, played);
-      if (runs.length > 1) return this.splitRoll({ ...node, settled }, entry, played, runs);
+      if (runs.length > 1) return this.splitRoll({ ...node, settled, rolled }, entry, played, runs);
       settled = new Set([...settled, entry.id]);
+      rolled ||= runs[0].spread;
     }
-    this.leaf({ ...node, settled }, played);
+    this.leaf({ ...node, settled, rolled }, played);
   }
 
   private runsOf(node: Node, entry: Drawn, played: Played): Run[] {
     const steps = genShape(played.battle.gen).roll.steps;
-    const memo = new Map<number, string>();
-    const at = (step: number): string => {
-      let facts = memo.get(step);
-      if (facts === undefined) {
+    const memo = new Map<number, { facts: string; hp: string }>();
+    const read = (step: number) => {
+      let held = memo.get(step);
+      if (held === undefined) {
         const answers = new Map([...node.answers, [entry.id, { step }]]);
-        facts = boardFacts(this.play({ ...node, answers, fresh: [entry.id], played: undefined }).battle);
-        memo.set(step, facts);
+        const battle = this.play({ ...node, answers, fresh: [entry.id], played: undefined }).battle;
+        held = { facts: boardFacts(battle), hp: hpOf(battle) };
+        memo.set(step, held);
       }
-      return facts;
+      return held;
     };
+    const at = (step: number): string => read(step).facts;
+    const spread = (from: number, to: number): boolean => read(from).hp !== read(to).hp;
     const runs = (low: number, high: number): Run[] => {
-      if (at(low) === at(high)) return [{ from: low, to: high }];
-      if (high - low === 1) return [{ from: low, to: low }, { from: high, to: high }];
+      if (at(low) === at(high)) return [{ from: low, to: high, spread: spread(low, high) }];
+      if (high - low === 1) return [{ from: low, to: low, spread: false }, { from: high, to: high, spread: false }];
       const mid = (low + high) >> 1;
       const left = runs(low, mid);
       const right = runs(mid, high);
-      return [...left.slice(0, -1), { from: left[left.length - 1].from, to: right[0].to }, ...right.slice(1)];
+      const [from, to] = [left[left.length - 1].from, right[0].to];
+      return [...left.slice(0, -1), { from, to, spread: spread(from, to) }, ...right.slice(1)];
     };
     return runs(0, steps - 1);
   }
@@ -197,11 +208,12 @@ class Walker {
     for (const run of runs) {
       const share = node.share * ((run.to - run.from + 1) / shape.steps);
       const path = [...node.path, `${entry.id}=steps ${run.from}-${run.to}`];
+      const rolled = node.rolled || run.spread;
       if (run.from <= standing && standing <= run.to) {
-        this.expand({ ...node, settled: new Set([...node.settled, entry.id]), share, path, fresh: [], played });
+        this.expand({ ...node, settled: new Set([...node.settled, entry.id]), share, path, fresh: [], played, rolled });
       } else {
         const answers = new Map([...node.answers, [entry.id, { step: (run.from + run.to) >> 1 }]]);
-        this.expand({ ...node, answers, share, path, fresh: [entry.id], played: undefined });
+        this.expand({ ...node, answers, share, path, fresh: [entry.id], played: undefined, rolled });
       }
     }
   }
@@ -232,6 +244,7 @@ export function mergeLeaves(leaves: readonly TreeLeaf[], key: (battle: Battle, l
     } else {
       held.share += leaf.share;
       held.merged += 1;
+      held.rolled ||= leaf.rolled;
       if (leaf.share > tops.get(id)!) {
         Object.assign(held, { battle: leaf.battle, logStart: leaf.logStart, path: leaf.path, unnamed: leaf.unnamed, secondaries: leaf.secondaries });
         tops.set(id, leaf.share);

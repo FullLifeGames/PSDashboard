@@ -84,6 +84,14 @@ describe('win-reason detection', () => {
     expect(report.conversion).toEqual({ kind: 'forced', turn: 2, provenTurns: 3 });
   });
 
+  test('a forced win that plays on after a hit names the middle damage roll', () => {
+    const report = buildGameReport([
+      mk(1, 0.05, -0.9),
+      mk(2, -0.9, -0.95, { p2: { playedRaw: null, played: null, best: null, safe: null, regret: 0, forcedWin: { turns: 2, mass: 0.9, caveat: 'middle-roll', announce: true } } }),
+    ], names, 'p2');
+    expect(report.summary).toContain('every reply lost within 2 turns in 90% of the rolls, on the middle damage roll.');
+  });
+
   test('an earlier decided sweep speaks over a later forced win', () => {
     const report = buildGameReport([
       mk(1, 0.05, -0.75),

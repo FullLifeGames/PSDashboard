@@ -1,5 +1,5 @@
 import type { StaticRuleset } from '../../score/weights.ts';
-import type { EvalLine, TeraAllowance } from '../../types.ts';
+import type { EvalLine, ForcedWinCaveat, TeraAllowance } from '../../types.ts';
 
 /** The work a win-path step may spend: `cells` are matrix cells of the first choice, `turns` simulator turns. */
 export interface WinBudget { cells: number; turns: number }
@@ -39,6 +39,7 @@ export interface WinStep {
   chance?: number;
   played?: number;
   turns?: number;
+  caveat?: ForcedWinCaveat;
   deviation?: { turn: number; label: string; rank: number };
   /** For `failed`: the technical message, never a line of the app. */
   error?: string;

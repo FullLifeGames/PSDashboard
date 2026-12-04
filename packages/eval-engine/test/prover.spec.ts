@@ -621,3 +621,23 @@ describe('the turns of a proof are those by which the win reaches the share the 
     expect(proof).not.toHaveProperty('within');
   });
 });
+
+describe('a proof that plays on after a damage roll says it stood in for the middle roll', () => {
+  const thunderVsMachamp = (hp: number) => serializeAt(makeBattle(
+    [{ ...makeSet('Jolt', 'Jolteon', ['Thunderbolt']), evs: { hp: 0, atk: 0, def: 0, spa: 252, spd: 0, spe: 252 } }],
+    [makeSet('Champ', 'Machamp', ['Splash'])],
+  ), { p2: [hp] });
+
+  test('singles: a second hit after a first that leaves the foe standing reads the middle roll', () => {
+    const proof = proveForcedWin(thunderVsMachamp(165), { side: 'p1', rootOrder: ['move thunderbolt'], tera: false });
+    expect(proof.mass).toBe(1);
+    expect(proof.turns).toBe(2);
+    expect(proof.caveat).toBe('middle-roll');
+  });
+
+  test('singles: a one-turn knock-out through a roll keeps no caveat', () => {
+    const proof = proveForcedWin(thunderVsMachamp(1), { side: 'p1', rootOrder: ['move thunderbolt'], tera: false });
+    expect(proof.turns).toBe(1);
+    expect(proof.caveat).toBe('none');
+  });
+});

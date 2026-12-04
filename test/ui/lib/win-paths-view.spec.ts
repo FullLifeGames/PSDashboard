@@ -120,6 +120,15 @@ describe('the words of the winner\'s line', () => {
     expect(view.headline).toBe('Fake Out → Rillaboom + Spore → Zamazenta wins within 4 turns in 67 % of the dice whatever Mstr_Hawk plays (over sampled rolls).');
   });
 
+  test.each([
+    { game: 'singles', extra: {}, own: 'Hydro Pump' },
+    { game: 'doubles', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, own: 'Fake Out → Rillaboom + Spore → Zamazenta' },
+  ])('$game: a proof that plays on after a hit says it used the middle damage roll; a proof without that caveat says nothing', ({ extra, own }) => {
+    const found = (caveat: WinStep['caveat']) => winStepViews([step('stronger', 'found', { chance: 0.85, caveat, line: { ...(own === 'Hydro Pump' ? line() : { ...doublesLine, for: [] }) } })], proof({ ...extra, turns: 2 }))[0].headline;
+    expect(found('middle-roll')).toMatch(/ of the dice whatever \w+ plays \(with the middle damage roll after a hit\)\.$/);
+    expect(found('none')).toMatch(/ of the dice whatever \w+ plays\.$/);
+  });
+
   test('a line that opens with a faster win counts its own turns, in singles and doubles; the loser\'s step keeps its three', () => {
     const [single] = winStepViews([step('stronger', 'found', { chance: 1, played: 1, turns: 1, line: line() })], proof({ turns: 4, playedLabel: 'Hydro Pump' }));
     expect(single.headline).toBe('Hydro Pump wins within 1 turn in 100 % of the dice whatever Tzon plays. Pepitopalotin played this choice.');

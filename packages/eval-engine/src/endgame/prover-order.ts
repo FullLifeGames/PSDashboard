@@ -37,6 +37,8 @@ export function sumWithin(credited: Array<[number, number[]]>, delayShare: numbe
   return within;
 }
 
+export const proofCaveat = (proven: Proven): ForcedWinCaveat => (proofTurns(proven) === 1 && proven.caveat === 'middle-roll' ? 'none' : proven.caveat);
+
 export function proofTurns({ mass, turns, within }: Proven): number {
   if (mass >= 1) return turns;
   const printed = percentBelowSure(mass);

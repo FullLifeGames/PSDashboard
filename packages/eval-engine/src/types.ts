@@ -257,8 +257,8 @@ export interface NearDecidedSweep {
   click?: { move: string; target?: number };
 }
 
-/** What the proof leaves open: nothing, barring a crit, or on sampled damage rolls. */
-export type ForcedWinCaveat = 'none' | 'barring-crit' | 'sampled-rolls';
+/** What the proof leaves open: nothing, a crit, the middle damage roll after a hit, or sampled damage rolls. */
+export type ForcedWinCaveat = 'none' | 'barring-crit' | 'middle-roll' | 'sampled-rolls';
 
 /** The heaviest open outcome class of the proven root cell, for the sentence (own side's event only). */
 export interface ForcedWinOpen {

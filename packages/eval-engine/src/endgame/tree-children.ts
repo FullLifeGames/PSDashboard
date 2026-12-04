@@ -23,7 +23,7 @@ export function treeChildren(root: SimPosition, battle: Battle, p1Choice: string
   const keyOf = (leaf: TreeLeaf): string | undefined => (events ? classKey(leaf, events) : undefined);
   const children: EndgameChild[] = mergeLeaves(tree.leaves, (position, leaf) => `${endgameKey(position)}|${keyOf(leaf) ?? ''}`).map(leaf => {
     const key = keyOf(leaf);
-    return { position: toPosition(leaf.battle), weight: leaf.share, share: leaf.share, ended: leaf.battle.ended, ...(key ? { key } : {}) };
+    return { position: toPosition(leaf.battle), weight: leaf.share, share: leaf.share, ended: leaf.battle.ended, ...(key ? { key } : {}), ...(leaf.rolled ? { rolled: true as const } : {}) };
   });
   return { children, unpriced: false, plain: events === null, spread: false, missing: [], events: events ?? [], tree: true, plays: tree.plays };
 }
