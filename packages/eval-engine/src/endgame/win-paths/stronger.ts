@@ -87,7 +87,9 @@ export function strongerStep(serialized: string, request: WinPathsRequest, meter
   meter.cells = prover.cells;
   const beside = played === undefined ? {} : { played };
   if (!best || (!request.proof && best.mass <= (played ?? 0))) return done({ status: prover.capped ? 'stopped' : 'none', ...(best ? { chance: best.mass } : {}), ...beside });
-  const witness = luckUnder(serialized, { ...request, floor: 0 }, meter, planChooser(side, request, best.plan, meter, provers, turns));
-  meter.cells = [...provers.values()].reduce((sum, item) => sum + item.cells, 0);
+  const lineMeter = new WinMeter(request.budget);
+  const witness = luckUnder(serialized, { ...request, floor: 0 }, lineMeter, planChooser(side, request, best.plan, meter, provers, turns));
+  meter.cells = [...provers.values()].reduce((sum, item) => sum + item.cells, 0) + lineMeter.cells;
+  meter.turns += lineMeter.turns;
   return done({ status: 'found', chance: best.mass, turns: best.turns, ...beside, ...(witness.line ? { line: witness.line } : {}) });
 }
