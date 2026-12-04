@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { endgameChildren } from '../src/endgame/children';
 import { heldStall } from '../src/endgame/delay-facts';
 import { readDelay } from '../src/endgame/delay-rule';
-import { ForcedWinProver, PROVER_BUDGET, proveForcedWin } from '../src/endgame/prover';
+import { ForcedWinProver, PROVER_BUDGET, proveForcedWin, type ProveRequest } from '../src/endgame/prover';
 import { loadSimMods } from '../src/forward/sim-mods';
 import type { StaticRuleset } from '../src/eval-function';
 import { playClicks } from './dice-fixtures';
@@ -184,9 +184,9 @@ describe('forced-win trigger and bar', () => {
 interface Scene { serialized: string; side: 'p1' | 'p2'; rootOrder: string[]; tera: boolean; sleepClause: boolean; ruleset?: StaticRuleset }
 const scene = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf-8')) as Scene;
 
-const asProof = (serialized: string, ruleset: StaticRuleset | undefined, rootOrder: string[], side: 'p1' | 'p2' = 'p1'): ForcedWinProof =>
-  proveForcedWin(createRootPosition(serialized, ruleset), { side, rootOrder, tera: false, ruleset });
-const sceneProof = (board: Scene): ForcedWinProof => asProof(board.serialized, board.ruleset, board.rootOrder, board.side);
+const asProof = (serialized: string, ruleset: StaticRuleset | undefined, rootOrder: string[], side: 'p1' | 'p2' = 'p1', budget?: ProveRequest['budget']): ForcedWinProof =>
+  proveForcedWin(createRootPosition(serialized, ruleset), { side, rootOrder, tera: false, ruleset, budget });
+const sceneProof = (board: Scene, budget?: ProveRequest['budget']): ForcedWinProof => asProof(board.serialized, board.ruleset, board.rootOrder, board.side, budget);
 type BodyState = { hp: number; fainted: boolean; item: string };
 const withBody = (board: Scene, side: number, index: number, edit: (body: BodyState) => void): Scene => {
   const state = JSON.parse(board.serialized) as { sides: { pokemon: BodyState[] }[] };
@@ -354,7 +354,7 @@ describe('the four Champions scenes the user reported', () => {
   });
 
   test('Champions VGC 2694505370 turn 10, priced by its dice: the held Protect is one third of the cell and a Wood Hammer crit (1 in 24) ends the failed one', () => {
-    const proof = sceneProof(scene('forced-win-delay/champions-vgc-2694505370-t10'));
+    const proof = sceneProof(scene('forced-win-delay/champions-vgc-2694505370-t10'), { cells: 200 });
     expect(proof.delay).toBeUndefined();
     expect(proof.mass).toBeCloseTo((2 / 3) * (23 / 24), 9);
   });
