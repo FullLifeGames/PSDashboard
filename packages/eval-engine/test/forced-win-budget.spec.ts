@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { endgameChildren } from '../src/endgame/children';
 import { ForcedWinProver, PROVER_BUDGET } from '../src/endgame/prover';
 import { createRootPosition, positionBattle } from '../src/forward-model';
-import { loadSimMods } from '../src/forward/sim-mods';
+import { loadSimMods, loadSimModsFor } from '../src/forward/sim-mods';
 import type { StaticRuleset } from '../src/eval-function';
 import { forcedWinFor } from '../src/search/forced-win';
 import type { ForcedWinInput, TeraAllowance } from '../src/types';
@@ -35,23 +35,32 @@ const rankedScene = (name: string) => JSON.parse(readFileSync(new URL(`./fixture
 
 const modOf = (ruleset: StaticRuleset | undefined) => (ruleset === 'champions' ? 'gen9championsdoublescustomgame' : 'gen9doublescustomgame');
 
+async function expectProof(name: string) {
+  const board = budgetScene(name);
+  await loadSimModsFor(board.serialized);
+  const root = createRootPosition(board.serialized, board.input.ruleset);
+  const outcome = forcedWinFor(root, board.input);
+  expect(outcome, `${name} proves`).not.toBeNull();
+  expect(outcome!.side).toBe(board.expected.side);
+  expect(outcome!.proof.mass).toBeCloseTo(board.expected.mass, 9);
+  expect(outcome!.proof.turns).toBe(board.expected.turns);
+  expect(outcome!.proof.cells).toBeLessThanOrEqual(PROVER_BUDGET.cells);
+}
+
 describe('the budget scenes: the third root candidate finds its cells again', () => {
   test.each([
     ['Doubles OU 2695084835 turn 8 (the trace scene)', 'gen9doublesou-2695084835-t8'],
     ['VGC 2400507766 turn 7', 'gen9vgc2025regi-2400507766-t7'],
     ['VGC 2474083068 turn 10', 'gen9vgc2025regh-2474083068-t10'],
     ['VGC 2532857804 turn 7', 'gen9vgc2026regf-2532857804-t7'],
-  ])('%s', async (_title, name) => {
-    const board = budgetScene(name);
-    await loadSimMods('gen9doublescustomgame');
-    const root = createRootPosition(board.serialized, board.input.ruleset);
-    const outcome = forcedWinFor(root, board.input);
-    expect(outcome, `${name} proves`).not.toBeNull();
-    expect(outcome!.side).toBe(board.expected.side);
-    expect(outcome!.proof.mass).toBeCloseTo(board.expected.mass, 9);
-    expect(outcome!.proof.turns).toBe(board.expected.turns);
-    expect(outcome!.proof.cells).toBeLessThanOrEqual(PROVER_BUDGET.cells);
-  });
+  ])('%s', async (_title, name) => expectProof(name));
+});
+
+describe('the heaviest children prove first, so a small branch cannot take the cells of the large ones', () => {
+  test.each([
+    ['singles 2658661545 turn 20 keeps its proof within 100 cells', 'gen9ou-2658661545-t20'],
+    ['Champions VGC 2688023429 turn 8 keeps its proof within 100 cells', 'gen9championsvgc2026regmbbo3-2688023429-t8'],
+  ])('%s', async (_title, name) => expectProof(name));
 });
 
 describe('a die turned for the price marks its child (singles and doubles)', () => {

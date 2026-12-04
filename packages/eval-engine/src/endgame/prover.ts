@@ -9,8 +9,9 @@ import { MIN_FORCED_MASS, type ForcedWinCaveat, type ForcedWinProof, type TeraAl
 import { endgameChildren, type EndgameChildren } from './children.ts';
 import { delayMass, readDelay } from './delay-rule.ts';
 import { endgameKey } from './key.ts';
+import { proveChildren } from './prover-children.ts';
 import { helpedSources } from './prover-helping.ts';
-import { firstMoveId, openFields, orderByOdds, dominates, orderByRanking, other, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
+import { firstMoveId, NONE, openFields, orderByOdds, dominates, orderByRanking, other, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
 import { cachedStrike, strikeNames } from './prover-strike.ts';
 
 export { dominates } from './prover-order.ts';
@@ -50,7 +51,6 @@ interface ReplyProof { proven: Proven; cells: CellProof[]; plan?: ProofPlan; cho
 export interface ProverExtras { floor?: number; plan?: boolean }
 interface ProverOptions { tera?: TeraAllowance; sleepClause?: boolean; ruleset?: StaticRuleset }
 
-const NONE: Proven = { mass: 0, turns: 0, caveat: 'none' };
 const CAVEAT_RANK: Record<ForcedWinCaveat, number> = { none: 0, 'barring-crit': 1, 'sampled-rolls': 2 };
 const worse = (a: ForcedWinCaveat, b: ForcedWinCaveat): ForcedWinCaveat => (CAVEAT_RANK[b] > CAVEAT_RANK[a] ? b : a);
 
@@ -277,9 +277,9 @@ export class ForcedWinProver {
     if (cell.unpriced && cell.plain && !read) return { cell, proofs: [], proven: NONE };
     const view: Cell = read?.split ? { ...cell, children: read.children } : cell;
     const sources = read?.split ? view.children.map(() => -1) : helpedSources(cell, this.side);
+    const floor = !read && view.missing.length === 0 ? this.floor : 0;
     // A turned child that ended costs no cell and no state, so the lazy pass reads it.
-    const proofs: Proven[] = view.children.map((child, index) => (!read?.delays[index] && sources[index] < 0 && !(this.lazy && child.turned && !child.ended) ? this.prove(child.position, ply + 1) : NONE));
-    sources.forEach((source, index) => { if (source >= 0) proofs[index] = proofs[source]; });
+    const proofs = proveChildren(view.children, sources, floor, (child, index) => (!read?.delays[index] && !(this.lazy && child.turned && !child.ended) ? this.prove(child.position, ply + 1) : NONE));
     let mass = 0;
     let turns = 0;
     let delayShare = 0;

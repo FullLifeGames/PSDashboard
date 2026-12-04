@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ForcedWinProver, proveForcedWin } from '../src/endgame/prover';
+import { ForcedWinProver, PROVER_BUDGET, proveForcedWin } from '../src/endgame/prover';
 import { createRootPosition } from '../src/forward-model';
 import { searchOptions } from '../src/search/options';
 import { forcedWinInput } from '../src/search/forced-win-apply';
@@ -244,6 +244,17 @@ describe('a stronger play on the corpus', () => {
     expect(step.line!.label).toBe('High Jump Kick');
     expect(step.spent.cells).toBeLessThan(600);
     expect(won(await playLineOn((await rebuild()).runtime, step.line!), 'p2')).toBe(true);
+  }, 300_000);
+
+  test('649664 t23: the card\'s prover keeps devin\'s one-turn win within its 100 cells', async () => {
+    const name = 'smogtours-gen6ou-649664';
+    const { runtime } = await reconstruct(name, 23, fixture(name));
+    const serialized = serializeLiveBattle(runtime.battleStream.battle!);
+    const ranking = searchPosition(serialized, { depth: 1, samples: 1, mode: 'matrix', ruleset: 'standard', tera: true });
+    const proof = proveForcedWin(serialized, { side: 'p2', rootOrder: ranking.perSide.p2.map(row => row.choice), tera: true, ruleset: 'standard' });
+    expect(proof.mass).toBeCloseTo(0.5175, 4);
+    expect(proof.turns).toBe(1);
+    expect(proof.cells).toBeLessThanOrEqual(PROVER_BUDGET.cells);
   }, 300_000);
 
   test('562428 t22: BKC\'s Shadow Ball wins in every roll within three turns through the replacement after Dragapult\'s faint, and the foe\'s step answers none', async () => {

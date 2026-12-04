@@ -22,6 +22,8 @@ export interface Proven {
 export interface Cell extends EndgameChildren { reply: ChoiceOption; p1Choice: string; p2Choice: string }
 export interface CellProof { cell: Cell; proofs: Proven[]; proven: Proven }
 
+export const NONE: Proven = { mass: 0, turns: 0, caveat: 'none' };
+
 export const other = (side: Side): Side => (side === 'p1' ? 'p2' : 'p1');
 
 /** Won by the side: `battle.winner` is the player's name ('' on a tie). */
