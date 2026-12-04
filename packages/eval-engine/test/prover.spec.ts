@@ -185,7 +185,7 @@ describe('forced-win prover', () => {
     expect(proof.caveat).toBe('none');
   });
 
-  test('doubles: a plain-path proof carries the sampled-rolls label', () => {
+  test('doubles: a proof over tree cells carries no caveat', () => {
     const battle = makeBattle(
       [makeSet('Champ', 'Machamp', ['Seismic Toss']), makeSet('Champ2', 'Machamp', ['Seismic Toss'])],
       [makeSet('Egg', 'Chansey', ['Soft-Boiled']), makeSet('Chu', 'Pikachu', ['Tackle'], 5)],
@@ -306,6 +306,30 @@ describe('the proof of a plain-draws scene runs through the tree', () => {
     const { board, proof } = await proveScene('gen9doublesou-2694460841-t16');
     expect(board.p1Won).toBe(board.side === 'p1');
     expect(proof.mass).toBeCloseTo(0.995, 9);
+    expect(proof.turns).toBe(2);
+    expect(proof.caveat).toBe('sampled-rolls');
+  });
+});
+
+describe('a cell the dice tree gives back keeps its caveat', () => {
+  test('singles: a Bullet Seed cell over the plays cap reads its sampled rolls', () => {
+    const serialized = serializeAt(makeBattle([makeSet('Brel', 'Breloom', ['Bullet Seed'])], [makeSet('Egg', 'Chansey', ['Splash'])]), { p2: [692] });
+    const cell = endgameChildren(createRootPosition(serialized), 'move bulletseed', 'move splash', 6);
+    expect(cell.fell).toBe('cap');
+    const proof = proveForcedWin(serialized, { side: 'p1', rootOrder: ['move bulletseed'], tera: false });
+    expect(proof.mass).toBe(1);
+    expect(proof.turns).toBe(2);
+    expect(proof.caveat).toBe('sampled-rolls');
+  });
+
+  test('doubles: a Discharge into two foes over the plays cap reads its sampled rolls', () => {
+    const serialized = serializeAt(makeBattle(
+      [makeSet('Jolt', 'Jolteon', ['Discharge']), makeSet('Mag', 'Magikarp', ['Splash'])],
+      [makeSet('Egg', 'Chansey', ['Splash']), makeSet('Bliss', 'Blissey', ['Splash'])], 'gen9doublescustomgame'), { p2: [100, 100] });
+    const cell = endgameChildren(createRootPosition(serialized), 'move discharge, move splash', 'move splash, move splash', 6);
+    expect(cell.fell).toBe('cap');
+    const proof = proveForcedWin(serialized, { side: 'p1', rootOrder: ['move discharge, move splash'], tera: false });
+    expect(proof.mass).toBeGreaterThan(0.5);
     expect(proof.turns).toBe(2);
     expect(proof.caveat).toBe('sampled-rolls');
   });
