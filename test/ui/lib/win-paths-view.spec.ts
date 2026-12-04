@@ -26,7 +26,7 @@ describe('the win-path words', () => {
 
   test('step 1 names the chance whatever the opponent answers, beside the played choice', () => {
     const [view] = winStepViews([step('stronger', 'found', { chance: 0.5175, played: 0, line: line() })], ctx({ playedLabel: 'Hydro Pump' }));
-    expect(view.headline).toBe('Hydro Pump wins within 3 turns in 52 % of the dice whatever Tzon plays. What Pepitopalotin played, Hydro Pump, wins in 0 % of the dice.');
+    expect(view.headline).toBe('Hydro Pump wins within 3 turns in 52 % of the dice whatever Tzon plays. The engine proves no win within 3 turns for what Pepitopalotin played, Hydro Pump.');
     expect(view.empty).toBeNull();
     expect(view.block?.line.label).toBe('Hydro Pump');
     expect(view.block?.tooltip).toContain('Play this line as a variation');
@@ -118,6 +118,32 @@ describe('the words of the winner\'s line', () => {
   test('in doubles the sentence says the rolls were sampled', () => {
     const [view] = winStepViews([step('stronger', 'found', { chance: 0.667, line: { ...doublesLine, for: [] } })], proof({ playerNames: DOUBLES_NAMES, doubles: true, side: 'p1', turns: 4 }));
     expect(view.headline).toBe('Fake Out → Rillaboom + Spore → Zamazenta wins within 4 turns in 67 % of the dice whatever Mstr_Hawk plays (over sampled rolls).');
+  });
+
+  test.each([
+    { game: 'singles', extra: {}, own: 'Hydro Pump', rival: 'Tzon', turns: 3 },
+    { game: 'doubles', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, own: 'Fake Out → Rillaboom + Spore → Zamazenta', rival: 'Mstr_Hawk', turns: 2 },
+  ])('$game: a played choice with no proven win says the engine proves none, with the proof\'s turns, not 0 %', ({ extra, own, rival, turns }) => {
+    const base = { chance: 0.5, played: 0, caveat: 'none' as const, turns, line: own === 'Hydro Pump' ? line() : { ...doublesLine, for: [] } };
+    const [lost] = winStepViews([step('stronger', 'found', base)], ctx({ ...extra, playedLabel: 'Protect' }));
+    expect(lost.headline).toContain(`The engine proves no win within 3 turns for what ${extra.playerNames ? 'pixelfrost' : 'Pepitopalotin'} played, Protect.`);
+    const [won] = winStepViews([step('stronger', 'found', base)], ctx({ ...extra, question: 'proof', turns: 4, playedLabel: 'Protect' }));
+    expect(won.headline).toBe(`${own} wins within ${turns} turns in 50 % of the dice whatever ${rival} plays. The engine proves no win within ${turns} turns for what ${extra.playerNames ? 'pixelfrost' : 'Pepitopalotin'} played, Protect.`);
+    expect(`${lost.headline}${won.headline}`).not.toMatch(/\b0 % of the dice/);
+  });
+
+  test('a body knocked out before it moved, with no proven win for staying in, says the engine proves none', () => {
+    const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
+    const [view] = winStepViews([step('stronger', 'found', { chance: 0.106, played: 0, line: line() })], ctx({ host, playedLabel: 'stayed in (KO’d before acting)', playedNeverActed: true }));
+    expect(view.headline).toBe('Hydro Pump wins within 3 turns in 10.6 % of the dice whatever Tzon plays. Rotom-Wash was knocked out before it moved, so the log shows no choice; the engine proves no win within 3 turns for staying in.');
+  });
+
+  test.each([
+    { game: 'singles', extra: {}, own: 'Hydro Pump' },
+    { game: 'doubles', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, own: 'Fake Out → Rillaboom + Spore → Zamazenta' },
+  ])('$game: a proof over sampled rolls says so, in singles as in doubles', ({ extra, own }) => {
+    const [view] = winStepViews([step('stronger', 'found', { chance: 0.85, caveat: 'sampled-rolls', line: own === 'Hydro Pump' ? line() : { ...doublesLine, for: [] } })], ctx({ ...extra, question: 'proof', turns: 2 }));
+    expect(view.headline).toMatch(/ of the dice whatever \w+ plays \(over sampled rolls\)\.$/);
   });
 
   test.each([
