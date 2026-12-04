@@ -7,7 +7,7 @@ import { cellSeeds } from '../src/search/root-quantile';
 import { proveForcedWin } from '../src/endgame/prover';
 import type { ForcedWinProof } from '../src/types';
 import { CHAMPIONS, mon, playClicks, seedOf, type Mode, type Rules } from './dice-fixtures';
-import { dexOfRules } from './dice-sweep-support';
+import { dexOfRules, inGame } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
 
 export const rulesetOf = (rules: Rules): 'champions' | 'standard' => (rules === CHAMPIONS ? 'champions' : 'standard');
@@ -55,8 +55,7 @@ type DexMove = ReturnType<ReturnType<typeof dexOfRules>['moves']['get']>;
 const plainDamage = (move: DexMove): boolean => move.basePower > 0 && move.priority === 0 && !move.flags['charge'] && !move.flags['recharge']
   && !move.selfdestruct && !move.multihit && !move.self && !move.secondaries && !move.recoil;
 
-const playable = (dex: ReturnType<typeof dexOfRules>, move: DexMove): boolean => move.exists && !move.isZ && !move.isMax && move.gen <= dex.gen
-  && (move.isNonstandard === null || move.isNonstandard === undefined || move.isNonstandard === 'Past');
+const playable = (dex: ReturnType<typeof dexOfRules>, move: DexMove): boolean => inGame(dex, move) && !move.isZ && !move.isMax;
 
 function strikeBy(rules: Rules, mode: Mode, nonContact: boolean, accuracy: (move: DexMove) => boolean, tries: number): Strike | null {
   const dex = dexOfRules(rules);

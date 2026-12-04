@@ -4,7 +4,7 @@ import { loadSimMods } from '../src/forward/sim-mods';
 import type { Battle } from '@pkmn/sim';
 import { mon, playClicks, seedOf, sweepSelection, type Mode, type Rules } from './dice-fixtures';
 import { endgameChildren } from '../src/endgame/children';
-import { dexOfRules, SWEEP_CASES, sweepMoves } from './dice-sweep-support';
+import { dexOfRules, inGame, SWEEP_CASES, sweepMoves } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
 import { chancesOf, delayBoard, foeClick, missOf, ownClick, PP_LISTS, proofOf, stalledCell, strikeOf, WELL_UNDER_100 } from './forced-win-delay-support';
 
@@ -15,7 +15,10 @@ const WITH_STALL = SWEEP_CASES.filter(({ rules }) => rules.generation >= 2);
 const SEEDS = 300;
 const TURNS = 12;
 
-const has = (rules: Rules, ids: string[]): boolean => ids.every(id => dexOfRules(rules).moves.get(id).exists || dexOfRules(rules).items.get(id).exists);
+const has = (rules: Rules, ids: string[]): boolean => {
+  const dex = dexOfRules(rules);
+  return ids.every(id => inGame(dex, dex.moves.get(id)) || inGame(dex, dex.items.get(id)));
+};
 
 function winRate(build: (seed: string) => Battle, own: string, foe: string): number {
   let wins = 0;
@@ -69,6 +72,12 @@ const KINDS: Kind[] = [
     },
   },
 ];
+
+describe.each(WITH_STALL)('the sweep plays only what the game has, $name', ({ rules }) => {
+  test('Spiky Shield, a Gen 6 move, is in the game from Gen 6 on', () => {
+    expect(has(rules, ['spikyshield'])).toBe(rules.generation >= 6);
+  });
+});
 
 describe.each(WITH_STALL)('a repeated stall is a delay, $name', ({ rules, mode }) => {
   const dex = dexOfRules(rules);
