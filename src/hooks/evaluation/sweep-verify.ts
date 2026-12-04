@@ -15,6 +15,30 @@ export function verificationDeepSettings(settings: AppEvalSettings): AppEvalSett
   return { ...settings, depth: (settings.depth + 1) as 2 | 3, mode: 'matrix', keepPlayed: undefined };
 }
 
+interface TiedBest { row: RankedChoice; weight: number }
+
+function tiedBest(result: EvalResult, side: 'p1' | 'p2'): TiedBest[] {
+  const rows = result.perSide[side];
+  const first = rows[0];
+  if (!first) return [];
+  const matrix = result.matrix;
+  const choices = side === 'p1' ? matrix?.p1Choices : matrix?.p2Choices;
+  const mix = matrix?.mixes[side];
+  const weighted = rows.filter(row => row.ev === first.ev).map(row => ({ row, weight: mix?.[choices?.indexOf(row.choice) ?? -1] ?? 0 }))
+    .filter(entry => entry.weight > 0);
+  return weighted.length > 0 ? weighted : [{ row: first, weight: 1 }];
+}
+
+async function mixedValue(tied: TiedBest[], value: (best: RankedChoice) => Promise<number>): Promise<number> {
+  let sum = 0;
+  let total = 0;
+  for (const { row, weight } of tied) {
+    sum += weight * await value(row);
+    total += weight;
+  }
+  return sum / total;
+}
+
 /** Deep re-search before a misplay verdict sticks; the position is acquired only when a flag needs it. */
 export async function verifyFlagged(
   env: SweepEnv,
@@ -28,27 +52,28 @@ export async function verifyFlagged(
   const p1Choice = matchOrPhantom(result, 'p1', turnPlayed, env.params.rules);
   const p2Choice = matchOrPhantom(result, 'p2', turnPlayed, env.params.rules);
   if (!p1Choice || !p2Choice) return null;
-  const flaggedBest = (side: 'p1' | 'p2', chosen: RankedChoice): RankedChoice | null => {
+  const flaggedBest = (side: 'p1' | 'p2', chosen: RankedChoice): TiedBest[] | null => {
     const best = result.perSide[side][0];
-    return best && best.ev - gradedEv(chosen) >= REGRET_THRESHOLD ? best : null;
+    return best && best.ev - gradedEv(chosen) >= REGRET_THRESHOLD ? tiedBest(result, side) : null;
   };
   const p1Best = flaggedBest('p1', p1Choice);
   const p2Best = flaggedBest('p2', p2Choice);
   if (!p1Best && !p2Best) return null;
   const serialized = await getSerialized();
   env.clientRef.current ??= new EvalWorkerClient();
-  const playedDeep = await env.clientRef.current.evalPair(serialized, p1Choice.choice, p2Choice.choice, deep);
+  const client = env.clientRef.current;
+  const playedDeep = await client.evalPair(serialized, p1Choice.choice, p2Choice.choice, deep);
   const verification: TurnVerification = {};
   if (p1Best) {
     verification.p1 = {
       playedDeep,
-      bestDeep: await env.clientRef.current.evalPair(serialized, p1Best.choice, p2Choice.choice, deep),
+      bestDeep: await mixedValue(p1Best, best => client.evalPair(serialized, best.choice, p2Choice.choice, deep)),
     };
   }
   if (p2Best) {
     verification.p2 = {
       playedDeep,
-      bestDeep: await env.clientRef.current.evalPair(serialized, p1Choice.choice, p2Best.choice, deep),
+      bestDeep: await mixedValue(p2Best, best => client.evalPair(serialized, p1Choice.choice, best.choice, deep)),
     };
   }
   return verification;
@@ -61,7 +86,7 @@ async function runProbeCombos(env: SweepEnv, args: {
   sign: number;
   p1Choice: RankedChoice;
   p2Choice: RankedChoice;
-  best: RankedChoice;
+  best: TiedBest[];
   probeSettings: AppEvalSettings;
 }): Promise<SensitivityProbe[]> {
   const { combos, serialized, side, sign, p1Choice, p2Choice, best, probeSettings } = args;
@@ -73,10 +98,11 @@ async function runProbeCombos(env: SweepEnv, args: {
     // The edited item is valued in every world of a short-side position; a world without the body leaves the blend.
     registerPatchedWorlds(serialized, patched, world => patchSerializedItem(world, opposing, combo.species, combo.item));
     env.clientRef.current ??= new EvalWorkerClient();
-    const playedEv = await env.clientRef.current.evalPair(patched, p1Choice.choice, p2Choice.choice, probeSettings);
-    const bestEv = side === 'p1'
-      ? await env.clientRef.current.evalPair(patched, best.choice, p2Choice.choice, probeSettings)
-      : await env.clientRef.current.evalPair(patched, p1Choice.choice, best.choice, probeSettings);
+    const client = env.clientRef.current;
+    const playedEv = await client.evalPair(patched, p1Choice.choice, p2Choice.choice, probeSettings);
+    const bestEv = await mixedValue(best, entry => side === 'p1'
+      ? client.evalPair(patched, entry.choice, p2Choice.choice, probeSettings)
+      : client.evalPair(patched, p1Choice.choice, entry.choice, probeSettings));
     probes.push({ species: combo.species, item: combo.item, playedEv: sign * playedEv, bestEv: sign * bestEv });
   }
   return probes;
@@ -93,8 +119,8 @@ async function probeSide(env: SweepEnv, args: {
 }): Promise<SensitivityProbe[] | null> {
   const { side, getSerialized, result, p1Choice, p2Choice, probeSettings, turnVerified } = args;
   const chosen = side === 'p1' ? p1Choice : p2Choice;
-  const best = result.perSide[side][0];
-  if (!best || best.ev - gradedEv(chosen) < REGRET_THRESHOLD) return null;
+  const first = result.perSide[side][0];
+  if (!first || first.ev - gradedEv(chosen) < REGRET_THRESHOLD) return null;
   const sign = side === 'p1' ? 1 : -1;
   const deepSide = turnVerified?.[side];
   if (deepSide && Math.max(0, sign * (deepSide.bestDeep - deepSide.playedDeep)) < REGRET_THRESHOLD) return null;
@@ -105,7 +131,7 @@ async function probeSide(env: SweepEnv, args: {
   const opposingPlayed = side === 'p1' ? p2Choice : p1Choice;
   const opposingLabels = [opposingPlayed.label, ...(result.perSide[opposing][0] ? [result.perSide[opposing][0].label] : [])];
   const combos = selectProbeCombos(serialized, opposing, targets, opposingLabels);
-  const probes = await runProbeCombos(env, { combos, serialized, side, sign, p1Choice, p2Choice, best, probeSettings });
+  const probes = await runProbeCombos(env, { combos, serialized, side, sign, p1Choice, p2Choice, best: tiedBest(result, side), probeSettings });
   return probes.length > 0 ? probes : null;
 }
 
