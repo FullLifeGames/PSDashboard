@@ -9,7 +9,7 @@ import { lineRequests } from './search/line-donors.ts';
 import { createLocalExecutor } from './search/position.ts';
 import type { EvalCellJob, EvalCellValue, EvalResult, EvalSettings, MctsTreeStats, SearchProgress } from './types.ts';
 import type { StaticRuleset } from './score/weights.ts';
-import { boundaryCheckCells, playedIndices, rowCompletedCells, starvedSupportCells, VERIFY_CELL_CAP, type VerifyFocus } from './verify-select.ts';
+import { boundaryCheckCells, decidingCells, playedIndices, rowCompletedCells, starvedSupportCells, VERIFY_CELL_CAP, type VerifyFocus } from './verify-select.ts';
 import {
   addedAnswers, answerSides, answersMode, confirmedAnswers, confirmedCells, confirmJobs, deepRows, detectionJobs, extensionJobs, gradedRanking, refutations, siblingJobs,
   type AnswerSide, type AnswersMode,
@@ -88,7 +88,6 @@ async function pairPlanBoundary(
 
 export interface Verified { result: EvalResult; values: Map<number, EvalCellValue>; focus: VerifyFocus }
 
-// Re-prices thin cells with the multi-seed sampler until the support it ends on is covered; the score stays the mean.
 async function verifiedMerge(
   executor: TreeExecutor, trees: MctsTreeStats[], settings: EvalSettings, callbacks?: OrchestratorCallbacks,
 ): Promise<Verified> {
@@ -101,10 +100,14 @@ async function verifiedMerge(
     const focus: VerifyFocus = { played, boundary: await pairPlanBoundary(executor, trees, merged, played) };
     if (stopped(callbacks)) return unverified;
     const values = new Map<number, EvalCellValue>();
-    const select = (current: EvalResult): EvalCellJob[] =>
-      perfSync('main:starved-cells', () => rowCompletedCells(trees, current, starvedSupportCells(trees, current, focus), focus))
-        .filter(job => !values.has(cellKey(job.i, job.j)))
-        .slice(0, VERIFY_CELL_CAP - values.size);
+    let first = true;
+    const select = (current: EvalResult): EvalCellJob[] => {
+      const wanted = first
+        ? perfSync('main:starved-cells', () => rowCompletedCells(trees, current, starvedSupportCells(trees, current, focus), focus))
+        : decidingCells(trees, current, focus);
+      first = false;
+      return wanted.filter(job => !values.has(cellKey(job.i, job.j))).slice(0, VERIFY_CELL_CAP - values.size);
+    };
     let jobs = select(merged);
     if (jobs.length === 0) return { ...unverified, focus };
     callbacks?.onPartial?.(merged);

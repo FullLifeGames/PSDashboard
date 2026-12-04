@@ -1,5 +1,6 @@
-import { cellKey } from './rank.ts';
+import { cellKey, gradedEv } from './rank.ts';
 import { matchPlayedSide } from './turn-analysis/played-match.ts';
+import { TIER_THRESHOLDS } from './turn-analysis/types.ts';
 import type { EvalCellJob, EvalResult, EvalSettings, MctsTreeStats, RankedChoice } from './types.ts';
 
 export const VERIFY_MIN_VISITS = 8;
@@ -147,6 +148,34 @@ export function starvedSupportCells(trees: MctsTreeStats[], merged: EvalResult, 
     .sort((a, b) => b[1] - a[1])
     .slice(0, VERIFY_CELL_CAP)
     .map(([key]) => cellJob(trees[0], key));
+}
+
+/** Where a played choice reads an inaccuracy behind: the cells of its played and mix rows against the other mix. */
+export function decidingCells(trees: MctsTreeStats[], current: EvalResult, focus: VerifyFocus): EvalCellJob[] {
+  const matrix = current.matrix;
+  if (!matrix) return [];
+  const base = trees[0];
+  const ended = new Set(trees.flatMap(tree => tree.cells.filter(cell => cell.ended).map(cell => cell.key)));
+  const mass = new Map<number, number>();
+  for (const side of ['p1', 'p2'] as const) {
+    const played = focus.played?.[side];
+    const ranked = current.perSide[side];
+    if (played === undefined || ranked.length === 0) continue;
+    const row = ranked.find(entry => entry.choice === (side === 'p1' ? base.p1Options : base.p2Options)[played].choice);
+    if (!row || ranked[0].ev - gradedEv(row) < TIER_THRESHOLDS.inaccuracy) continue;
+    const own = matrix.mixes[side];
+    const opponent = matrix.mixes[side === 'p1' ? 'p2' : 'p1'];
+    const rows = new Set([played, ...own.flatMap((weight, index) => (weight >= SUPPORT_MIX ? [index] : []))]);
+    for (const r of rows) {
+      opponent.forEach((weight, c) => {
+        if (weight < SUPPORT_MIX) return;
+        const key = side === 'p1' ? cellKey(r, c) : cellKey(c, r);
+        if (ended.has(key)) return;
+        mass.set(key, Math.max(mass.get(key) ?? 0, weight * (r === played ? 1 : own[r])));
+      });
+    }
+  }
+  return [...mass.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([key]) => cellJob(base, key));
 }
 
 /** Doubles: the support and played cells the visit stats leave ineligible, for the pair plan; empty for singles. */
