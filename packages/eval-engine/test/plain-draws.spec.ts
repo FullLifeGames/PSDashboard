@@ -1,32 +1,14 @@
 import { describe, expect, test, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { Battle, State, Teams, toID } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
 import { endgameChildren } from '../src/endgame/children';
-import { proveForcedWin } from '../src/endgame/prover';
 import { createRootPosition } from '../src/forward-model';
-import { loadSimMods } from '../src/forward/sim-mods';
-import type { StaticRuleset } from '../src/eval-function';
-import type { TeraAllowance } from '../src/types';
 
 vi.mock('../src/search/outcome-children', async importOriginal => {
   const real = await importOriginal<typeof import('../src/search/outcome-children')>();
   return { ...real, drawChild: vi.fn(real.drawChild) };
 });
 import { drawChild } from '../src/search/outcome-children';
-
-interface Scene {
-  id: string;
-  turn: number;
-  serialized: string;
-  tera: TeraAllowance;
-  sleepClause: boolean;
-  ruleset: StaticRuleset;
-  side: 'p1' | 'p2';
-  p1Won: boolean;
-}
-const scene = (name: string) =>
-  JSON.parse(readFileSync(new URL(`./fixtures/positions/${name}.json`, import.meta.url), 'utf-8')) as Scene;
 
 function makeSet(name: string, species: string, moves: string[]): PokemonSet {
   return {
@@ -69,22 +51,5 @@ describe('plain draws of the endgame children', () => {
     );
     expect(drawsOf(serialized, 'move seismictoss 1, move seismictoss 2', 'move pound 1, move pound 2')).toEqual({ draws: 5, plain: true });
     expect(drawsOf(serialized, 'move splash, move splash', 'move splash, move splash').draws).toBe(1);
-  });
-
-  test('doubles, gen9vgc2025regi-2391814405-t9: three agreeing draws prove nothing once five must agree', async () => {
-    const board = scene('gen9vgc2025regi-2391814405-t9');
-    await loadSimMods('gen9doublescustomgame');
-    const proof = proveForcedWin(board.serialized, { side: board.side, rootOrder: [], tera: board.tera, sleepClause: board.sleepClause, ruleset: board.ruleset });
-    expect(proof.mass).toBe(0);
-  });
-
-  test('doubles, gen9doublesou-2694460841-t16: the sure strike proves the winner (P3) where five draws once proved nothing', async () => {
-    const board = scene('gen9doublesou-2694460841-t16');
-    await loadSimMods('gen9doublescustomgame');
-    const proof = proveForcedWin(board.serialized, { side: board.side, rootOrder: [], tera: board.tera, sleepClause: board.sleepClause, ruleset: board.ruleset });
-    expect(board.p1Won).toBe(board.side === 'p1');
-    expect(proof.mass).toBeCloseTo(0.995, 9);
-    expect(proof.turns).toBe(2);
-    expect(proof.caveat).toBe('sampled-rolls');
   });
 });

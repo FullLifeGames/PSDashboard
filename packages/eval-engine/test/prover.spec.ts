@@ -289,6 +289,28 @@ describe('the forced-win proof without the greedy scout', () => {
   });
 });
 
+describe('the proof of a plain-draws scene runs through the tree', () => {
+  type Positioned = Scene & { p1Won: boolean };
+  const proveScene = async (name: string) => {
+    const board = scene(name, 'positions') as Positioned;
+    await loadSimMods('gen9doublescustomgame');
+    return { board, proof: prove(board) };
+  };
+
+  test('doubles, gen9vgc2025regi-2391814405 turn 9: the survivors\' draws prove nothing', async () => {
+    const { proof } = await proveScene('gen9vgc2025regi-2391814405-t9');
+    expect(proof.mass).toBe(0);
+  });
+
+  test('doubles, gen9doublesou-2694460841 turn 16: the sure strike wins in the first turn and the continuation after a miss adds the rest', async () => {
+    const { board, proof } = await proveScene('gen9doublesou-2694460841-t16');
+    expect(board.p1Won).toBe(board.side === 'p1');
+    expect(proof.mass).toBeCloseTo(0.995, 9);
+    expect(proof.turns).toBe(2);
+    expect(proof.caveat).toBe('sampled-rolls');
+  });
+});
+
 describe('forced-win-doubles-replies', () => {
   interface Scene {
     id: string;
