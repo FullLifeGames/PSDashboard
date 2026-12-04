@@ -11,7 +11,7 @@ import { delayMass, readDelay } from './delay-rule.ts';
 import { endgameKey } from './key.ts';
 import { proveChildren } from './prover-children.ts';
 import { helpedSources } from './prover-helping.ts';
-import { firstMoveId, NONE, openFields, orderByOdds, dominates, orderByRanking, other, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
+import { critable, NONE, openFields, orderByOdds, dominates, orderByRanking, minWithin, other, proofTurns, sumWithin, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
 import { cachedStrike, strikeNames } from './prover-strike.ts';
 
 export { dominates } from './prover-order.ts';
@@ -54,13 +54,6 @@ interface ProverOptions { tera?: TeraAllowance; sleepClause?: boolean; ruleset?:
 const CAVEAT_RANK: Record<ForcedWinCaveat, number> = { none: 0, 'barring-crit': 1, 'sampled-rolls': 2 };
 const worse = (a: ForcedWinCaveat, b: ForcedWinCaveat): ForcedWinCaveat => (CAVEAT_RANK[b] > CAVEAT_RANK[a] ? b : a);
 
-function critable(battle: Battle, choice: string): boolean {
-  const id = firstMoveId(choice);
-  if (!id) return false;
-  const move = battle.dex.moves.get(id);
-  return move.exists && move.basePower > 0;
-}
-
 const sampled = (root: Battle, cell: Cell): boolean => cell.plain && (root.gameType !== 'singles' || cell.spread);
 
 export class ForcedWinProver {
@@ -95,7 +88,7 @@ export class ForcedWinProver {
 
   prove(position: SimPosition, ply: number): Proven {
     const battle = positionBattle(position);
-    if (battle.ended) return wonBy(battle, this.side) ? { mass: 1, turns: 0, caveat: 'none' } : NONE;
+    if (battle.ended) return wonBy(battle, this.side) ? { mass: 1, turns: 0, caveat: 'none', within: [1] } : NONE;
     const key = endgameKey(battle);
     const hit = this.memo.get(key);
     if (hit && (hit.mass >= 1 || hit.remaining >= this.budget.depth - ply)) return hit;
@@ -262,7 +255,8 @@ export class ForcedWinProver {
       caveat = worse(caveat, proof.proven.caveat);
       delay ??= proof.proven.delay;
     }
-    return { proven: { mass, turns, caveat, ...(delay ? { delay } : {}) }, cells: proofs };
+    const within = minWithin(proofs.map(proof => proof.proven.within), turns);
+    return { proven: { mass, turns, caveat, within, ...(delay ? { delay } : {}) }, cells: proofs };
   }
 
   private ownStatic(cell: Cell): number {
@@ -285,8 +279,10 @@ export class ForcedWinProver {
     let delayShare = 0;
     let delay: string | undefined;
     let caveat = this.cellCaveat(root, cell, view, proofs);
+    const credited: Array<[number, number[]]> = [];
     const credit = (share: number, proof: Proven) => {
       mass += share * proof.mass;
+      credited.push([share, proof.within]);
       if (proof.mass > 0) {
         turns = Math.max(turns, proof.turns);
         caveat = worse(caveat, proof.caveat);
@@ -298,13 +294,14 @@ export class ForcedWinProver {
       const index = view.children.findIndex(child => child.key !== undefined && dominates(child.key, gap.key, view.events, this.side));
       if (index >= 0) credit(gap.share, proofs[index]);
     }
+    const within = sumWithin(credited, delayShare, turns + 1);
     if (read) {
       mass = delayMass(mass, delayShare);
       if (mass > 0) delay = read.move;
       // The delay children read as the cell itself (the parent with a weaker stall): the bar's open share is 1 - mass.
-      read.delays.forEach((isDelay, index) => { if (isDelay) proofs[index] = { mass, turns, caveat }; });
+      read.delays.forEach((isDelay, index) => { if (isDelay) proofs[index] = { mass, turns, caveat, within }; });
     }
-    return { cell: view, proofs, proven: { mass, turns: turns + 1, caveat, ...(delay ? { delay } : {}) } };
+    return { cell: view, proofs, proven: { mass, turns: turns + 1, caveat, within, ...(delay ? { delay } : {}) } };
   }
 
   private cellCaveat(root: Battle, cell: Cell, view: Cell, proofs: Proven[]): ForcedWinCaveat {
@@ -346,5 +343,5 @@ export function proveForcedWin(rootOrSerialized: string | SimPosition, request: 
     && !searchOptions(root, request.side, { tera: request.tera, sleepClause: request.sleepClause }).some(option => option.choice === choice);
   const choiceNames = outside && choice ? strikeNames(root, request.side, choice, request.tera) : undefined;
   const delayName = proven.delay ? battle.dex.moves.get(proven.delay).name : undefined;
-  return { ...proven, ...fields, ...(outside ? { choice } : {}), ...(delayName ? { delayName } : {}), ...(choiceNames ? { choiceNames } : {}), states: prover.states, cells: prover.cells };
+  return { mass: proven.mass, turns: proofTurns(proven), caveat: proven.caveat, ...(proven.delay ? { delay: proven.delay } : {}), ...fields, ...(outside ? { choice } : {}), ...(delayName ? { delayName } : {}), ...(choiceNames ? { choiceNames } : {}), states: prover.states, cells: prover.cells };
 }

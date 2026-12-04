@@ -1,7 +1,7 @@
 import { createRootPosition, legalChoices, positionBattle, type ChoiceOption, type SimPosition } from '../../forward-model.ts';
 import { searchOptions } from '../../search/options.ts';
 import { ForcedWinProver, type ProofPlan } from '../prover.ts';
-import { orderByOdds, orderByRanking, type Side } from '../prover-order.ts';
+import { orderByOdds, orderByRanking, proofTurns, type Side } from '../prover-order.ts';
 import { WinMeter } from './budget.ts';
 import { luckUnder, type Chooser } from './luck.ts';
 import { awaitsReplacement } from './luck-path.ts';
@@ -53,7 +53,7 @@ interface Choice { mass: number; turns: number; plan: ProofPlan }
 const sameMass = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
 
 const choiceOf = (proof: ReturnType<ForcedWinProver['candidateProof']>): Choice | null =>
-  proof.plan && proof.proven.mass > 0 ? { mass: proof.proven.mass, turns: proof.proven.turns, plan: proof.plan } : null;
+  proof.plan && proof.proven.mass > 0 ? { mass: proof.proven.mass, turns: proofTurns(proof.proven), plan: proof.plan } : null;
 
 const playedOpens = (played: Choice | null, best: Choice | null): boolean =>
   !!played && !!best && (played.mass > best.mass || sameMass(played.mass, best.mass)) && played.turns <= best.turns;

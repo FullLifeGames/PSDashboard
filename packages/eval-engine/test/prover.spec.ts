@@ -2,6 +2,7 @@ import { test, expect, describe } from 'vitest';
 import { Battle, State, Teams, toID, PRNG } from '@pkmn/sim';
 import type { PokemonSet, PRNGSeed } from '@pkmn/sim';
 import { proveForcedWin, PROVER_BUDGET, ForcedWinProver as Prover } from '../src/endgame/prover';
+import { proofTurns } from '../src/endgame/prover-order';
 import { MIN_FORCED_MASS, type TeraAllowance } from '../src/types';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { loadSimMods } from '../src/forward/sim-mods';
@@ -599,3 +600,24 @@ describe('the prover prices every cell over its dice', () => {
   });
 });
 
+
+describe('the turns of a proof are those by which the win reaches the share the card prints', () => {
+  test.each([
+    ['a sure win keeps the turns by which every branch has won', { mass: 1, turns: 3, within: [0, 0.9, 0.99, 1] }, 3],
+    ['a tail of 0.2 % does not move the turns of a 95 % win', { mass: 0.9502, turns: 7, within: [0, 0.9496, 0.9496, 0.9498, 0.9499, 0.95, 0.9501, 0.9502] }, 1],
+    ['the turns are the first whose share prints the mass', { mass: 0.8, turns: 3, within: [0, 0.5, 0.798, 0.8] }, 2],
+    ['a 99 % cap prints the same share for 0.992 and 0.99999', { mass: 0.99999, turns: 6, within: [0, 0.8, 0.96, 0.992, 0.998, 0.9996, 0.99999] }, 3],
+    ['a mass no turn within the proof reaches keeps the proof\'s turns', { mass: 0.9, turns: 2, within: [0, 0.4, 0.6] }, 2],
+  ] as const)('%s', (_title, proven, turns) => {
+    expect(proofTurns({ ...proven, within: [...proven.within], caveat: 'none' })).toBe(turns);
+  });
+
+  test.each([
+    { rules: RULES[4], mode: 'doubles' as const }, { rules: RULES[7], mode: 'doubles' as const }, { rules: RULES[8], mode: 'doubles' as const }, { rules: RULES[7], mode: 'singles' as const },
+  ])('$rules.name $mode: an 80 % Hydro Pump with 8 PP against Splash at 1 HP wins within 3 turns in 99 % of the rolls', async ({ rules, mode }) => {
+    await loadSimMods('gen9championsou');
+    const proof = proofOf(delayBoard(rules, mode, 'hydropump', { stall: 'splash' }), rules);
+    expect(proof.turns).toBe(3);
+    expect(proof).not.toHaveProperty('within');
+  });
+});

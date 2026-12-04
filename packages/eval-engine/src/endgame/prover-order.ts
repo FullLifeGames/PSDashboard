@@ -6,6 +6,7 @@ import { positionBattle, type ChoiceOption } from '../forward-model.ts';
 import { boundaryEvent } from '../ko-odds.ts';
 import { leafValue } from '../search/leaf.ts';
 import type { ForcedWinCaveat, ForcedWinOpen, ForcedWinProof } from '../types.ts';
+import { percentBelowSure } from '../prose/phrases.ts';
 import type { EndgameChildren } from './children.ts';
 import { splitOutcome } from '../search/secondary-classes.ts';
 import { splitClassKey } from './prover-helping.ts';
@@ -16,13 +17,32 @@ export interface Proven {
   mass: number;
   turns: number;
   caveat: ForcedWinCaveat;
+  within: number[];
   /** The stalling move whose repeat the proof delays; absent when no cell of the proof leans on a delay. */
   delay?: string;
 }
 export interface Cell extends EndgameChildren { reply: ChoiceOption; p1Choice: string; p2Choice: string }
 export interface CellProof { cell: Cell; proofs: Proven[]; proven: Proven }
 
-export const NONE: Proven = { mass: 0, turns: 0, caveat: 'none' };
+export const NONE: Proven = { mass: 0, turns: 0, caveat: 'none', within: [0] };
+
+export const withinAt = (within: number[], turn: number): number => within[Math.min(Math.max(turn, 0), within.length - 1)];
+
+export const minWithin = (all: number[][], turns: number): number[] =>
+  Array.from({ length: turns + 1 }, (_, turn) => Math.min(...all.map(won => withinAt(won, turn))));
+
+export function sumWithin(credited: Array<[number, number[]]>, delayShare: number, turns: number): number[] {
+  const within = [0];
+  for (let turn = 1; turn <= turns; turn++) within.push(credited.reduce((sum, [share, won]) => sum + share * withinAt(won, turn - 1), delayShare * within[turn - 1]));
+  return within;
+}
+
+export function proofTurns({ mass, turns, within }: Proven): number {
+  if (mass >= 1) return turns;
+  const printed = percentBelowSure(mass);
+  const first = within.findIndex(share => percentBelowSure(share) === printed);
+  return first >= 0 && first < turns ? first : turns;
+}
 
 export const other = (side: Side): Side => (side === 'p1' ? 'p2' : 'p1');
 
@@ -35,6 +55,13 @@ export function firstMoveId(choice: string): string | null {
     if (tokens[0] === 'move' && tokens[1]) return tokens[1];
   }
   return null;
+}
+
+export function critable(battle: Battle, choice: string): boolean {
+  const id = firstMoveId(choice);
+  if (!id) return false;
+  const move = battle.dex.moves.get(id);
+  return move.exists && move.basePower > 0;
 }
 
 export function orderByRanking(options: ChoiceOption[], rootOrder: string[]): ChoiceOption[] {
