@@ -63,6 +63,8 @@ The vetoes trim only guessed fills; revealed and manual knowledge is proof and i
 
 ### The verify round and the answer round
 
+**The rounds of the verify step** ([`tree-orchestrator.ts`](./packages/eval-engine/src/tree-orchestrator.ts), `verifiedMerge`). The first round prices the support cells of the trees' own mix. The new mix after the re-pricing can rest on a row whose suspect cells nobody priced, so the step merges again, selects with the same focus (the played option and the doubles boundary cells of the first round), drops the cells it holds and keeps the first `VERIFY_CELL_CAP` minus the priced count. It ends when no cell is left; the cap bounds the rounds together, so a search never prices a cell twice. A round that fails keeps the result of the rounds before it, and a stop starts no further cell. The doubles boundary check runs once, on the first support.
+
 **What a verified cell contributes** ([`mcts-merge.ts`](./packages/eval-engine/src/mcts-merge.ts)). The sampler prices the root chance split, and a tree's depth counts only where the pool has played the cell out and agrees. A cell without a class blend takes the pooled tree value when the pool is deep and the sampler's value otherwise. With a blend, every class is priced on its own: an ended class by its exact leaves, an open class by the pool of the trees that drew it when that pool is deep (from two trees), else by the sampler's class mean. Trees without a recorded class join a pool only when exactly one class is open. The verify step takes every open class one ply deeper and a plain cell's outcome groups mixed by share, so no verified cell mixes depths.
 
 ### Matchup, hazard and race terms

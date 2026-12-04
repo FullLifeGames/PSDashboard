@@ -5,6 +5,7 @@ import { mergeMctsTrees, rowCompletedCells, starvedSupportCells } from '../src/m
 import { boundaryCheckCells, playedIndices, VERIFY_CELL_CAP } from '../src/verify-select';
 import { cellKey } from '../src/rank';
 import { createLocalTreeExecutor, searchTreesOrchestrated, type TreeExecutor } from '../src/tree-orchestrator';
+import type { EvalCellValue } from '../src/executor-types';
 import type { EvalCellJob, EvalSettings, MctsTreeStats } from '../src/types';
 import type { PlayedAction } from '../src/played';
 
@@ -124,4 +125,70 @@ describe('doubles boundary cells come from the pair plan', () => {
     const singles = await rounds('smogtours-gen8ou-573756-t73');
     expect(singles.calls.length).toBe(1);
   });
+});
+
+describe('the verify round covers the support it ends on', () => {
+  const emptyResult = { score: 0, interval: 0, depthCompleted: 2, perSide: { p1: [], p2: [] } };
+  const pooled = [0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2];
+  const cell = (i: number, j: number, mean: number) => ({ key: cellKey(i, j), visits: 1, total: mean, value: mean, ended: false });
+  const treeOf = (rows: number, p1: (i: number) => string, p2: string[]): MctsTreeStats => ({
+    p1Options: pooled.slice(0, rows).map((_, i) => ({ choice: p1(i), label: p1(i) })), p2Options: p2.map(choice => ({ choice, label: choice })),
+    p1N: pooled.slice(0, rows).map(() => 10), p1W: pooled.slice(0, rows).map(value => value * 10), p2N: p2.map(() => 10), p2W: p2.map(() => 0),
+    visits: 60, depth: 2, rootValue: 0, result: emptyResult, boundaryCells: [],
+    cells: pooled.slice(0, rows).flatMap((mean, i) => p2.map((_, j) => cell(i, j, mean))),
+  });
+  const shapes = {
+    singles: { p1: (i: number) => `move ${'abcdefg'[i]}`, p2: ['move x', 'move y'] },
+    doubles: { p1: (i: number) => `move ${'abcdefg'[i]} 1, move h 2`, p2: ['move x 1, move z 2', 'move y 1, move z 2'] },
+  };
+
+  const run = async (shape: keyof typeof shapes, rows: number, lowered: number[], hooks: { throwAt?: number; stopAfter?: number } = {}) => {
+    const { p1, p2 } = shapes[shape];
+    const trees = [0, 1, 2].map(() => treeOf(rows, p1, p2));
+    const calls: EvalCellJob[][] = [];
+    const executor: TreeExecutor = {
+      ...createLocalTreeExecutor('unused'),
+      tree: async (_s, offset) => trees[offset % trees.length],
+      evalCells: async jobs => {
+        calls.push(jobs);
+        if (calls.length === hooks.throwAt) throw new Error('replay failed');
+        return jobs.map((job): EvalCellValue => ({ i: job.i, j: job.j, value: lowered.includes(job.i) ? -0.9 : pooled[job.i], ended: false }));
+      },
+    };
+    const callbacks = hooks.stopAfter === undefined ? undefined : { shouldStop: () => calls.length >= hooks.stopAfter! };
+    const result = await searchTreesOrchestrated(executor, { depth: 1, samples: 1, mode: 'mcts', tera: false, prove: false }, callbacks);
+    return { calls, result, p1 };
+  };
+  const keys = (jobs: EvalCellJob[]) => jobs.map(job => cellKey(job.i, job.j));
+
+  for (const shape of ['singles', 'doubles'] as const) {
+    test(`a row the re-pricing lifts into the support gets its suspect cells priced (${shape})`, async () => {
+      const { calls, result, p1 } = await run(shape, 5, [0, 1, 2]);
+      expect(keys(calls[0])).toEqual(expect.arrayContaining([cellKey(0, 0), cellKey(2, 1)]));
+      expect(keys(calls[0])).not.toContain(cellKey(3, 0));
+      expect(keys(calls.flat())).toEqual(expect.arrayContaining([cellKey(3, 0), cellKey(3, 1)]));
+      expect(result.perSide.p1[0].choice).toBe(p1(3));
+      expect(result.matrix?.cells?.[3].map(entry => entry.verified)).toEqual([true, true]);
+    });
+
+    test(`all rounds together price at most the cap, no cell twice (${shape})`, async () => {
+      const { calls } = await run(shape, 7, [0, 1, 2, 3, 4, 5]);
+      const all = keys(calls.flat());
+      expect(calls.length).toBeGreaterThan(1);
+      expect(all.length).toBeLessThanOrEqual(VERIFY_CELL_CAP);
+      expect(new Set(all).size).toBe(all.length);
+    });
+
+    test(`a later round that throws keeps the first round's result (${shape})`, async () => {
+      const { calls, result } = await run(shape, 5, [0, 1, 2], { throwAt: 2 });
+      expect(calls.length).toBe(2);
+      expect(result.matrix?.cells?.[0].map(entry => entry.verified)).toEqual([true, true]);
+      expect(result.matrix?.cells?.[3].map(entry => entry.verified)).toEqual([false, false]);
+    });
+
+    test(`a stop after the first round starts no further cell (${shape})`, async () => {
+      const { calls } = await run(shape, 5, [0, 1, 2], { stopAfter: 1 });
+      expect(calls.length).toBe(1);
+    });
+  }
 });

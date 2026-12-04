@@ -9,7 +9,7 @@ import { lineRequests } from './search/line-donors.ts';
 import { createLocalExecutor } from './search/position.ts';
 import type { EvalCellJob, EvalCellValue, EvalResult, EvalSettings, MctsTreeStats, SearchProgress } from './types.ts';
 import type { StaticRuleset } from './score/weights.ts';
-import { boundaryCheckCells, playedIndices, rowCompletedCells, starvedSupportCells, type VerifyFocus } from './verify-select.ts';
+import { boundaryCheckCells, playedIndices, rowCompletedCells, starvedSupportCells, VERIFY_CELL_CAP, type VerifyFocus } from './verify-select.ts';
 import {
   addedAnswers, answerSides, answersMode, confirmedAnswers, confirmedCells, confirmJobs, deepRows, detectionJobs, extensionJobs, gradedRanking, refutations, siblingJobs,
   type AnswerSide, type AnswersMode,
@@ -88,25 +88,35 @@ async function pairPlanBoundary(
 
 export interface Verified { result: EvalResult; values: Map<number, EvalCellValue>; focus: VerifyFocus }
 
-// Re-prices thin cells with the multi-seed sampler; the score stays the visit mean, only rankings sharpen.
+// Re-prices thin cells with the multi-seed sampler until the support it ends on is covered; the score stays the mean.
 async function verifiedMerge(
   executor: TreeExecutor, trees: MctsTreeStats[], settings: EvalSettings, callbacks?: OrchestratorCallbacks,
 ): Promise<Verified> {
   const merged = perfSync('main:mcts-merge', () => mergeMctsTrees(trees));
   const unverified: Verified = { result: merged, values: new Map(), focus: {} };
   if (stopped(callbacks)) return unverified;
+  let latest = unverified;
   try {
     const played = playedIndices(trees, merged, settings.keepPlayed);
     const focus: VerifyFocus = { played, boundary: await pairPlanBoundary(executor, trees, merged, played) };
     if (stopped(callbacks)) return unverified;
-    const jobs = perfSync('main:starved-cells', () => rowCompletedCells(trees, merged, starvedSupportCells(trees, merged, focus), focus));
+    const values = new Map<number, EvalCellValue>();
+    const select = (current: EvalResult): EvalCellJob[] =>
+      perfSync('main:starved-cells', () => rowCompletedCells(trees, current, starvedSupportCells(trees, current, focus), focus))
+        .filter(job => !values.has(cellKey(job.i, job.j)))
+        .slice(0, VERIFY_CELL_CAP - values.size);
+    let jobs = select(merged);
     if (jobs.length === 0) return { ...unverified, focus };
     callbacks?.onPartial?.(merged);
-    const values = new Map((await verifyCells(executor, jobs, settings)).map(value => [cellKey(value.i, value.j), value]));
-    if (stopped(callbacks)) return unverified;
-    return { result: perfSync('main:mcts-merge', () => mergeMctsTrees(trees, values)), values, focus };
+    while (jobs.length > 0) {
+      for (const value of await verifyCells(executor, jobs, settings)) values.set(cellKey(value.i, value.j), value);
+      if (stopped(callbacks)) return latest;
+      latest = { result: perfSync('main:mcts-merge', () => mergeMctsTrees(trees, new Map(values))), values: new Map(values), focus };
+      jobs = select(latest.result);
+    }
+    return latest;
   } catch {
-    return unverified;
+    return latest;
   }
 }
 
