@@ -4,6 +4,9 @@ import { loadSimMods } from '../src/forward/sim-mods';
 import type { Battle } from '@pkmn/sim';
 import { mon, playClicks, seedOf, sweepSelection, type Mode, type Rules } from './dice-fixtures';
 import { endgameChildren } from '../src/endgame/children';
+import { delayFacts, heldStall } from '../src/endgame/delay-facts';
+import { readDelay } from '../src/endgame/delay-rule';
+import { positionBattle } from '../src/forward-model';
 import { dexOfRules, inGame, SWEEP_CASES, sweepMoves } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
 import { chancesOf, delayBoard, foeClick, missOf, ownClick, PP_LISTS, proofOf, stalledCell, strikeOf, WELL_UNDER_100 } from './forced-win-delay-support';
@@ -131,6 +134,17 @@ describe.each(WITH_STALL.filter(({ rules }) => has(rules, ['protect'])))('a repe
       expect(read!.reduce((total, child) => total + child.share, 0)).toBeLessThanOrEqual(1 + 1e-12);
       expect(read!.filter(child => child.ended).reduce((total, child) => total + child.share, 0), `own PP ${pp.own}, foe PP ${pp.foe}`).toBeCloseTo((1 - hold) * hit, 12);
     }
+  });
+
+  test('a miss after a failed hold is a new position, not a delay: the foe\'s stall counter is back at its start', () => {
+    const cell = stalledCell(rules, mode, miss!, 'protect', { own: 12, foe: 4 });
+    const root = positionBattle(cell.root);
+    const children = endgameChildren(cell.root, cell.own, cell.foe);
+    const failedHold = children.children.findIndex(child => !child.ended && !heldStall(root, positionBattle(child.position), 'p2') && delayFacts(positionBattle(child.position), 'p2') === delayFacts(root, 'p2'));
+    expect(failedHold, 'a child where the Protect failed and the move missed').toBeGreaterThanOrEqual(0);
+    const read = readDelay(root, 'p1', { ...children, p1Choice: cell.own, p2Choice: cell.foe });
+    expect(read, 'the held Protect is still a delay').not.toBeNull();
+    expect(read!.delays[failedHold]).toBe(false);
   });
 
   test('a foe at 1 HP whose Protect PP the attacker\'s PP passes: the proof claims no more than the rollouts win', () => {

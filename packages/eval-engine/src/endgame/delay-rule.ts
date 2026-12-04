@@ -42,7 +42,8 @@ export function readDelay(root: Battle, side: Side, cell: DelayCell): DelayRead 
   const reads = children.map(child => {
     if (child.ended) return { held: false, delay: false };
     const battle = positionBattle(child.position);
-    return { held: heldStall(root, battle, foe), delay: delayFacts(battle, foe) === parent };
+    const held = heldStall(root, battle, foe);
+    return { held, delay: held && delayFacts(battle, foe) === parent };
   });
   if (!reads.some(read => read.delay) || reads.some(read => read.held && !read.delay)) return null;
   if (!stallMargin(root, side, own)) return null;
