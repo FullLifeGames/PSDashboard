@@ -416,6 +416,43 @@ describe('the eight-seed cells read their dice, doubles', () => {
     }
   });
 
+  describe('a frozen Machamp against attacking foes, a doubles cell holds its damage roll and reads its tree in at most 8 plays', () => {
+    const aimed = (move: string): string => `move ${move}${move === 'splash' ? '' : ' 1'}`;
+    const scene = (foeMoves: string[]): { root: SimPosition; p1: string; p2: string } => {
+      const board = battleOf(
+        'gen9doublescustomgame',
+        [mon('Machamp', ['tackle', 'splash']), mon('Blissey', ['splash']), mon('Gengar', ['splash'])],
+        [mon('Chansey', ['tackle', 'splash']), mon('Snorlax', ['tackle', 'splash']), mon('Jolteon', ['splash'])],
+      );
+      board.sides[0].active[0]!.setStatus('frz');
+      const root = rootOf(board);
+      const [p1, p2] = [choice(root, 'p1', 'move tackle 1, move splash'), choice(root, 'p2', foeMoves.map(aimed).join(', '))];
+      expect(reasonOf(root, p1, p2)).toBe('prevented:frz');
+      return { root, p1, p2 };
+    };
+
+    test('eight leaves (thaw, own crit, one foe crit) read the tree, not the eight seeds', () => {
+      const { root, p1, p2 } = scene(['tackle', 'splash']);
+      const check = (acts: boolean) => happens(dieOf('p1a', 'tackle', 'status-check', { effectId: 'frz' }), acts);
+      const own = (answer: boolean) => happens(dieOf('p1a', 'tackle', 'crit', { targetSlot: 'p2a' }), answer);
+      const foe = (answer: boolean) => happens(dieOf('p2a', 'tackle', 'crit', { targetSlot: 'p1a' }), answer);
+      const chance = (answer: boolean): number => (answer ? 1 / 24 : 23 / 24);
+      let expected = 0;
+      for (const foeCrit of [false, true]) {
+        expected += 0.8 * chance(foeCrit) * forcedLeaf(root, p1, p2, cache, [check(false), foe(foeCrit)]);
+        for (const ownCrit of [false, true]) expected += 0.2 * chance(foeCrit) * chance(ownCrit) * forcedLeaf(root, p1, p2, cache, [check(true), own(ownCrit), foe(foeCrit)]);
+      }
+      const value = sample(root, p1, p2).value;
+      expect(value).toBeCloseTo(expected, 12);
+      expect(value).not.toBe(eightMean(root, p1, p2));
+    });
+
+    test('sixteen leaves need more than 8 plays and keep the mean of eight seeds', () => {
+      const { root, p1, p2 } = scene(['tackle', 'tackle']);
+      expect(sample(root, p1, p2).value).toBe(eightMean(root, p1, p2));
+    });
+  });
+
   test('a doubles cell without a chance die reads its seed\'s play digit for digit', () => {
     const root = rootOf(threeBodiesASide('gen9doublescustomgame', mon('Snorlax', ['splash', 'irondefense'])));
     const [p1, p2] = [choice(root, 'p1', 'move irondefense, move splash'), choice(root, 'p2', 'move splash, move splash')];

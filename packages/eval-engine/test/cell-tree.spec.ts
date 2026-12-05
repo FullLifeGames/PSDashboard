@@ -114,6 +114,27 @@ describe.each(MODES)('the dice tree of one cell, %s', mode => {
     expect(total(leaves)).toBeCloseTo(1, 12);
   });
 
+  test('with the damage roll held, a knock-out that rests on the roll gives one leaf per crit branch and plays no roll probe', () => {
+    const board = boardFor(GEN9, mode, 'tackle');
+    const steps = genShape(9).roll.steps;
+    monOf(board, 'p2a').hp = damageOf(board, clicks, 'tackle', true, steps - 3);
+    const open = treeOf(board, clicks);
+    const held = treeOf(board, clicks, { holdRolls: true });
+    expect(open.ok && open.leaves, 'the roll splits the crit branch in two without the hold').toHaveLength(3);
+    expect(held.ok && held.leaves).toHaveLength(2);
+    expect(held.ok && held.plays, 'one play per leaf').toBe(2);
+    expect(held.plays).toBeLessThan(open.plays);
+    const leaves = held.ok ? held.leaves : [];
+    const median = Math.floor((steps - 1) / 2);
+    for (const leaf of leaves) {
+      const crit = critCount(leaf.battle, leaf.logStart) > 0;
+      expect(monOf(leaf.battle, 'p2a').maxhp - monOf(leaf.battle, 'p2a').hp, `crit ${crit}`).toBe(damageOf(board, clicks, 'tackle', crit, median));
+      expect(monOf(leaf.battle, 'p2a').fainted).toBe(false);
+    }
+    expect(sharesBy(leaves, leaf => `crit ${critCount(leaf.battle, leaf.logStart)}`).get('crit 1')).toBeCloseTo(1 / 24, 12);
+    expect(total(leaves)).toBeCloseTo(1, 12);
+  });
+
   test('a Sitrus Berry threshold splits the roll in two classes by the steps that eat the berry', () => {
     const board = boardFor(GEN9, mode, 'wickedblow', undefined, { foeItem: 'Sitrus Berry' });
     const steps = genShape(9).roll.steps;
