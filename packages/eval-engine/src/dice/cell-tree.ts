@@ -26,6 +26,7 @@ export interface TreeOptions {
   representative: RollStand;
   maxPlays?: number;
   estimate?: boolean;
+  holdRolls?: boolean;
 }
 
 export const MAX_TREE_PLAYS = 160;
@@ -116,12 +117,14 @@ class Walker {
   private readonly stand: RollStand;
   private readonly max: number;
   private readonly estimating: boolean;
+  private readonly holdRolls: boolean;
 
-  constructor(turn: Pick<FlipTurn, 'fork' | 'play' | 'ties'>, stand: RollStand, max: number, estimating: boolean) {
+  constructor(turn: Pick<FlipTurn, 'fork' | 'play' | 'ties'>, stand: RollStand, max: number, estimating: boolean, holdRolls: boolean) {
     this.turn = turn;
     this.stand = stand;
     this.max = max;
     this.estimating = estimating;
+    this.holdRolls = holdRolls;
   }
 
   start(node: Node): void {
@@ -187,7 +190,7 @@ class Walker {
 
   private rolls(node: Node, played: Played): void {
     const open = played.drawn.filter(entry => entry.name.kind === 'damage-roll' && !node.answers.has(entry.id) && !node.settled.has(entry.id));
-    if (open.length === 0) return this.leaf(node, played);
+    if (open.length === 0 || this.holdRolls) return this.leaf(node, played);
     const [low, high] = [this.play(node, 'low').battle, this.play(node, 'high').battle];
     if (boardFacts(low) === boardFacts(high)) return this.leaf({ ...node, rolled: node.rolled || hpOf(low) !== hpOf(high) }, played);
     let settled = node.settled;
@@ -247,7 +250,7 @@ class Walker {
 }
 
 export function buildCellTree(turn: Pick<FlipTurn, 'fork' | 'play' | 'ties'>, options: TreeOptions): CellTree {
-  const walker = new Walker(turn, options.representative, options.maxPlays ?? MAX_TREE_PLAYS, options.estimate === true);
+  const walker = new Walker(turn, options.representative, options.maxPlays ?? MAX_TREE_PLAYS, options.estimate === true, options.holdRolls === true);
   try {
     walker.start({ answers: new Map(), settled: new Set(), ties: turn.ties ?? [], share: 1, path: [], fresh: [] });
     const total = walker.leaves.reduce((sum, leaf) => sum + leaf.share, 0);

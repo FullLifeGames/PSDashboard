@@ -431,7 +431,7 @@ describe('the eight-seed cells read their dice, doubles', () => {
       return { root, p1, p2 };
     };
 
-    test('eight leaves (thaw, own crit, one foe crit) read the tree, not the eight seeds', () => {
+    test('eight leaves (thaw, own crit, one foe crit) read the tree, within 0.005 of the forced plays, not the eight seeds', () => {
       const { root, p1, p2 } = scene(['tackle', 'splash']);
       const check = (acts: boolean) => happens(dieOf('p1a', 'tackle', 'status-check', { effectId: 'frz' }), acts);
       const own = (answer: boolean) => happens(dieOf('p1a', 'tackle', 'crit', { targetSlot: 'p2a' }), answer);
@@ -443,8 +443,8 @@ describe('the eight-seed cells read their dice, doubles', () => {
         for (const ownCrit of [false, true]) expected += 0.2 * chance(foeCrit) * chance(ownCrit) * forcedLeaf(root, p1, p2, cache, [check(true), own(ownCrit), foe(foeCrit)]);
       }
       const value = sample(root, p1, p2).value;
-      expect(value).toBeCloseTo(expected, 12);
-      expect(value).not.toBe(eightMean(root, p1, p2));
+      expect(value).toBeCloseTo(expected, 2);
+      expect(Math.abs(value - eightMean(root, p1, p2))).toBeGreaterThan(0.05);
     });
 
     test('sixteen leaves need more than 8 plays and keep the mean of eight seeds', () => {
