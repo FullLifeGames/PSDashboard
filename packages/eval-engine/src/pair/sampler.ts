@@ -13,9 +13,6 @@ import { readPattern, type EntriesFor, type PairEvent, type PairOutcome, type Pa
 import { eventSecondaries } from '../search/secondary-classes.ts';
 import type { PairScript } from './prng.ts';
 
-// The first natural draw names the events; the heaviest unseen outcome is drawn next, its event answered the other way.
-// It stops at coverage 0.95, at the draw budget or when no candidate carries 0.01 of mass; unpriced rules use the mean.
-
 export const PAIR_DRAW_BUDGET = 16;
 export const FALLBACK_DRAWS = BASE_DRAWS + 3;
 const COVER_TARGET = 0.95;

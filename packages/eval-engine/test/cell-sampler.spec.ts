@@ -311,11 +311,11 @@ describe('cell-plan-tie-verify', () => {
 
 describe('the search\'s seed cells read their dice, singles', () => {
   const rootOf = (board: Battle): SimPosition => createRootPosition(JSON.stringify(State.serializeBattle(board)));
-  // Three bodies a side: a 1v1 reads as the last-pair race, which saturates at +-0.9 and hides a hit.
-  const teams = (format: string, moves: string[], extra: Partial<PokemonSet> = {}): Battle => battleOf(
+  const threeBodiesASide = (format: string, moves: string[], seed = '1,2,3,4'): Battle => battleOf(
     format,
-    [dexSet('Snorlax', moves, extra), dexSet('Blissey', ['splash']), dexSet('Gengar', ['splash'])],
+    [dexSet('Snorlax', moves), dexSet('Blissey', ['splash']), dexSet('Gengar', ['splash'])],
     [dexSet('Machamp', ['splash', 'tackle']), dexSet('Chansey', ['splash']), dexSet('Jolteon', ['splash'])],
+    seed,
   );
   const seedLeaf = (root: SimPosition, p1: string, p2: string, index = 0): number =>
     leafValue(positionBattle(advancePosition(root, p1, p2, cellSeeds(root, p1, p2)[index])), cache);
@@ -323,20 +323,22 @@ describe('the search\'s seed cells read their dice, singles', () => {
   const crit = (answer: boolean) => happens(dieOf('p1a', 'tackle', 'crit', { targetSlot: 'p2a' }), answer);
   const par = (acts: boolean) => happens(dieOf('p1a', 'tackle', 'status-check', { effectId: 'par' }), acts);
   const [p1, p2] = ['move tackle', 'move splash'];
+  const SEED_WHOSE_PICK_HAS_DICE = '2,3,4,5';
 
-  test('Tackle into Splash reads 23 of 24 plain hits and 1 of 24 crits, not the seed\'s draw', () => {
-    const root = rootOf(teams('gen9customgame', ['tackle']));
+  test('Tackle into Splash reads 23 of 24 plain hits and 1 of 24 crits (sim critMult stage 0), not the seed\'s draw', () => {
+    const root = rootOf(threeBodiesASide('gen9customgame', ['tackle']));
     expect(planCellEvents(positionBattle(root), p1, p2).kind).toBe('none');
     const [plain, crits] = [false, true].map(answer => forcedLeaf(root, p1, p2, cache, [crit(answer)]));
     expect(plain).not.toBe(crits);
-    // sim/battle-actions.js critMult [0, 24, 8, 2, 1]: stage 0 is 1 in 24
     expect(sample(root, p1, p2).value).toBeCloseTo((23 / 24) * plain + (1 / 24) * crits, 12);
   });
 
-  // data/conditions.js par.onBeforeMove randomChance(1, 4); the Champions mod's randomChance(1, 8)
-  describe.each([['gen9customgame', 1 / 4], ['gen9championscustomgame', 1 / 8]] as [string, number][])('a paralysed Snorlax\'s Tackle into Splash, %s', (format, stopped) => {
-    test(`reads ${stopped} of the full paralysis, not the seed's draw`, () => {
-      const board = teams(format, ['tackle']);
+  describe.each([
+    ['gen9customgame', 1 / 4, 'data/conditions.js par.onBeforeMove randomChance(1, 4)'],
+    ['gen9championscustomgame', 1 / 8, 'the champions mod par.onBeforeMove randomChance(1, 8)'],
+  ] as [string, number, string][])('a paralysed Snorlax\'s Tackle into Splash, %s', (format, stopped, source) => {
+    test(`reads ${stopped} of the full paralysis (${source}), not the seed's draw`, () => {
+      const board = threeBodiesASide(format, ['tackle']);
       monOf(board, 'p1a').setStatus('par');
       const root = rootOf(board);
       expect(planCellEvents(positionBattle(root), p1, p2).kind).toBe('fail');
@@ -348,7 +350,7 @@ describe('the search\'s seed cells read their dice, singles', () => {
   });
 
   test('a cell without a chance die reads its seed\'s play digit for digit', () => {
-    const root = rootOf(teams('gen9customgame', ['irondefense']));
+    const root = rootOf(threeBodiesASide('gen9customgame', ['irondefense']));
     const [guard1, guard2] = ['move irondefense', 'move splash'];
     const cell = sample(root, guard1, guard2);
     expect(cell.value).toBe(seedLeaf(root, guard1, guard2));
@@ -356,7 +358,7 @@ describe('the search\'s seed cells read their dice, singles', () => {
   });
 
   test('Metronome keeps the mean of its seeds', () => {
-    const root = rootOf(teams('gen9customgame', ['metronome']));
+    const root = rootOf(threeBodiesASide('gen9customgame', ['metronome'], SEED_WHOSE_PICK_HAS_DICE));
     const [pick1, pick2] = ['move metronome', 'move splash'];
     expect(rollSensitivePair(positionBattle(root), pick1, pick2)).toBe(true);
     const mean = (seedLeaf(root, pick1, pick2, 0) + seedLeaf(root, pick1, pick2, 1) + seedLeaf(root, pick1, pick2, 2)) / 3;

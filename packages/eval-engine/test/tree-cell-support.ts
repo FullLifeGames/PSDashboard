@@ -9,7 +9,6 @@ import type { SimPosition } from '../src/forward-model';
 import { leafValue } from '../src/search/leaf';
 import { cellSeeds } from '../src/search/root-quantile';
 
-/** The first seed's leaf with `forced` answered and the other dice as the seed drew them; `took` is each die's fate. */
 export function forcedLeaf(root: SimPosition, p1Choice: string, p2Choice: string, cache: MatchupCache, forced: ForcedDie[], took: DieTook = 'applied'): number {
   const seed = cellSeeds(root, p1Choice, p2Choice)[0];
   const live = forkBattle(root, seed);
@@ -22,7 +21,8 @@ export const happens = (name: DieName, answer: boolean): ForcedDie => ({ name, r
 
 export const dieOf = (slot: string, moveId: string, kind: DieName['kind'], extra: Partial<DieName> = {}): DieName => ({ slot, moveId, kind, ...extra });
 
-// Gen 9 crit table (sim/battle-actions.js critMult [0, 24, 8, 2, 1]): a crit stage 0 hit draws randomChance(1, 24).
+const CRIT_STAGE_0 = 24;
+
 class CritScript extends PRNG {
   private readonly crits: boolean[];
 
@@ -33,11 +33,10 @@ class CritScript extends PRNG {
 
   override randomChance(numerator: number, denominator: number): boolean {
     const natural = super.randomChance(numerator, denominator);
-    return denominator === 24 ? (this.crits.shift() ?? natural) : natural;
+    return denominator === CRIT_STAGE_0 ? (this.crits.shift() ?? natural) : natural;
   }
 }
 
-/** The first seed's leaf with the nth stage 0 crit draw answered `crits[n]` (a multi-hit move draws one per hit). */
 export function critLeaf(root: SimPosition, p1Choice: string, p2Choice: string, cache: MatchupCache, crits: boolean[]): number {
   const seed = cellSeeds(root, p1Choice, p2Choice)[0];
   const battle = forkBattle(root, seed);

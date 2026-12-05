@@ -8,7 +8,9 @@ import type { CellBlend, CellBlendClass, CellDraw, KoOddsMismatch } from '../typ
 import { DiceSink, type RollScripts, type SecondaryRecord } from '../forward/scripted-prng.ts';
 import { mergeScripts, scriptsFor } from './outcome-children.ts';
 import { hasSecondary, worthForcing } from './secondary-classes.ts';
-import { countFainted, leafValue, rollSensitivePair, BASE_DRAWS, speedTie, tieOrderScripts } from './leaf.ts';
+import { countFainted, leafValue, randomCallPair, rollSensitivePair, BASE_DRAWS, speedTie } from './leaf.ts';
+import { tiedSample } from './tie-sample.ts';
+import { treeCellSample } from './tree-cell.ts';
 import { pairCellSample, type FirstDraw } from '../pair/sampler.ts';
 import { cellSeeds } from './root-quantile.ts';
 import {
@@ -89,6 +91,17 @@ function plainCellSample(
     sum += leafValue(positionBattle(child), matchupCache);
   }
   return { value: sum / draws, ended, firstChild, ...leadingDraws(draws) };
+}
+
+function plainCell(
+  root: SimPosition, rootBattle: ReturnType<typeof positionBattle>, rootFainted: number, p1Choice: string, p2Choice: string, samples: number,
+  matchupCache: MatchupCache, blendRoot: boolean, plainDraws?: number, scripts?: RollScripts, first?: FirstDraw,
+): CellSample {
+  const byDice = blendRoot && !plainDraws && !scripts && !randomCallPair(rootBattle, p1Choice, p2Choice);
+  const tree = byDice
+    ? treeCellSample(root, p1Choice, p2Choice, matchupCache, () => first?.child ?? advanceChild(root, p1Choice, p2Choice, cellSeeds(root, p1Choice, p2Choice)[0]))
+    : null;
+  return tree ?? plainCellSample(root, rootBattle, rootFainted, p1Choice, p2Choice, samples, matchupCache, first, plainDraws, scripts);
 }
 
 interface Draw {
@@ -286,22 +299,6 @@ function blendCellSample(
   return blendFromClasses(expected, classes, weightTotal, missing, draws, p1Choice, p2Choice, pools);
 }
 
-// Class keys carry the order prefix (`p1:hit-kill`), as the pair plan's tie cells and the tree's root keys write them.
-function mixOrders(first: CellSample, second: CellSample): CellSample {
-  const mixed: CellSample = { value: (first.value + second.value) / 2, ended: first.ended && second.ended, firstChild: first.firstChild };
-  const diagnostic = first.diagnostic ?? second.diagnostic;
-  if (diagnostic) mixed.diagnostic = diagnostic;
-  const ordered = (order: 'p1' | 'p2', sample: CellSample): CellDraw[] => (sample.baseDraws ?? [{ index: 0 }]).map(draw => ({ ...draw, first: order }));
-  mixed.baseDraws = [...ordered('p1', first), ...ordered('p2', second)];
-  if (!first.blend || !second.blend) return mixed;
-  const prefixed = (order: string, blend: CellBlend, hasFirst: boolean): CellBlendClass[] =>
-    blend.classes.map(cls => ({ ...cls, key: `${order}:${cls.key}`, weight: cls.weight / 2, hasFirst: hasFirst && cls.hasFirst }));
-  mixed.blend = { classes: [...prefixed('p1', first.blend, true), ...prefixed('p2', second.blend, false)], firstLeaf: first.blend.firstLeaf };
-  const children = (order: string, sample: CellSample) => [...(sample.classChildren ?? [])].map(([key, child]) => [`${order}:${key}`, child] as const);
-  mixed.classChildren = new Map([...children('p1', first), ...children('p2', second)]);
-  return mixed;
-}
-
 // A child that ended the game is exact only without an accuracy or random roll: such cells take at least three seeds.
 /** Prices one cell: one sim where nothing fainted, the full seed spread where a KO or an accuracy roll is in play. */
 export function sampleCell(
@@ -324,13 +321,12 @@ export function sampleCell(
   const tied = blendRoot && speedTie(rootBattle, p1Choice, p2Choice);
   if (plainDraws && (plan?.kind === 'fail' || tied)) return plainVerifySample(root, p1Choice, p2Choice, plainDraws, matchupCache);
   const price = (scripts?: RollScripts): CellSample => {
-    if (plan?.kind !== 'events') return plainCellSample(root, rootBattle, rootFainted, p1Choice, p2Choice, samples, matchupCache, undefined, plainDraws, scripts);
+    if (plan?.kind !== 'events') return plainCell(root, rootBattle, rootFainted, p1Choice, p2Choice, samples, matchupCache, blendRoot, plainDraws, scripts);
     const blended = blendCellSample(root, plan.events, p1Choice, p2Choice, samples, matchupCache, plainDraws, scripts);
     return plainDraws ? blended : { ...blended, ...leadingDraws(blendBaseDraws(samples)) };
   };
   if (tied && !plainDraws) {
-    const orders = tieOrderScripts(p1Choice, p2Choice);
-    return mixOrders(price(orders.p1), price(orders.p2));
+    return tiedSample(root, rootBattle, p1Choice, p2Choice, matchupCache, plan?.kind === 'events', price, scripts => advanceChild(root, p1Choice, p2Choice, cellSeeds(root, p1Choice, p2Choice)[0], scripts));
   }
   return price();
 }

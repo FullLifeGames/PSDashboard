@@ -22,7 +22,11 @@ export type FallbackReason = 'untaken' | 'sum' | 'cap';
 
 export type CellTree = { ok: true; leaves: TreeLeaf[]; plays: number } | { ok: false; reason: FallbackReason; plays: number };
 
-export interface TreeOptions { representative: RollStand; maxPlays?: number }
+export interface TreeOptions {
+  representative: RollStand;
+  maxPlays?: number;
+  estimate?: boolean;
+}
 
 export const MAX_TREE_PLAYS = 160;
 
@@ -87,6 +91,21 @@ function branchesOf(entry: Drawn): Branch[] | null {
 
 interface Run { from: number; to: number; spread: boolean }
 
+function leavesOf(played: Played): number {
+  const open = new Set<string>();
+  for (const slots of played.tied) {
+    for (const a of slots.filter(slot => slot.startsWith('p1'))) {
+      for (const b of slots.filter(slot => slot.startsWith('p2'))) open.add(dieKey(tieName(a, b)));
+    }
+  }
+  let leaves = 2 ** open.size;
+  for (const entry of played.drawn) {
+    if (entry.name.kind === 'damage-roll') continue;
+    leaves *= branchesOf(entry)?.length ?? 1;
+  }
+  return leaves;
+}
+
 const hpOf = (battle: Battle): string => battle.sides.map(side => side.pokemon.map(mon => mon.hp).join(',')).join('|');
 
 class Walker {
@@ -96,11 +115,19 @@ class Walker {
   private readonly turn: Pick<FlipTurn, 'fork' | 'play' | 'ties'>;
   private readonly stand: RollStand;
   private readonly max: number;
+  private readonly estimating: boolean;
 
-  constructor(turn: Pick<FlipTurn, 'fork' | 'play' | 'ties'>, stand: RollStand, max: number) {
+  constructor(turn: Pick<FlipTurn, 'fork' | 'play' | 'ties'>, stand: RollStand, max: number, estimating: boolean) {
     this.turn = turn;
     this.stand = stand;
     this.max = max;
+    this.estimating = estimating;
+  }
+
+  start(node: Node): void {
+    const played = this.play(node);
+    if (this.estimating && leavesOf(played) > this.max) throw new Abort('cap');
+    this.expand({ ...node, played });
   }
 
   private play(node: Node, probe?: 'low' | 'high'): Played {
@@ -220,9 +247,9 @@ class Walker {
 }
 
 export function buildCellTree(turn: Pick<FlipTurn, 'fork' | 'play' | 'ties'>, options: TreeOptions): CellTree {
-  const walker = new Walker(turn, options.representative, options.maxPlays ?? MAX_TREE_PLAYS);
+  const walker = new Walker(turn, options.representative, options.maxPlays ?? MAX_TREE_PLAYS, options.estimate === true);
   try {
-    walker.expand({ answers: new Map(), settled: new Set(), ties: turn.ties ?? [], share: 1, path: [], fresh: [] });
+    walker.start({ answers: new Map(), settled: new Set(), ties: turn.ties ?? [], share: 1, path: [], fresh: [] });
     const total = walker.leaves.reduce((sum, leaf) => sum + leaf.share, 0);
     if (Math.abs(total - 1) > 1e-9) throw new Abort('sum');
     return { ok: true, leaves: walker.leaves, plays: walker.plays };
