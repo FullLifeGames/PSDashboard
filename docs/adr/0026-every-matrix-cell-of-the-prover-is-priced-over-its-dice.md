@@ -34,5 +34,6 @@ What the proof still takes from the cell's seed: the draws that no die names (th
 - ADR 0020 stays as the record of the prover's design and of the class model that is now the fallback.
 - Score-touching: the cache version moves once in round 91, and the measurement is D3 (bank, the four holdouts, three byte-identical feedback runs, the tier census).
 - #243 closes with this decision.
+- The search's seed cells read the same tree with the damage roll held: see ADR 0027.
 
 Sources: `docs/adr/0020-a-forced-win-prover-lifts-the-score-after-the-root-search.md`, `docs/adr/0022-the-reconstruction-forces-the-logged-dice.md`, #241, #243, #145, the user gates of 29.11.2026 and 30.11.2026.

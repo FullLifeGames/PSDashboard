@@ -1,5 +1,5 @@
 ---
-Status: superseded by ADR 0023 (round 89, #57): the tree machinery it kept is deleted
+Status: superseded by ADR 0023 (round 89, #57): the tree machinery it kept is deleted. The +20 % cost budget of its consequences is exceeded by the user's choice in ADR 0027 (05.12.2026)
 ---
 
 # Chance is priced by outcome classes at the cells, and chance nodes in the search tree stay built and switched off
