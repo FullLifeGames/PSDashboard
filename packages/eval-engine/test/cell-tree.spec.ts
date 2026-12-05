@@ -174,6 +174,13 @@ describe.each(MODES)('the dice tree of one cell, %s', mode => {
     expect(treeOf(board, clicks, { maxPlays: 1 })).toMatchObject({ ok: false, reason: 'cap' });
   });
 
+  test('a cell whose first play draws more dice than the cap allows stops after one play', () => {
+    const board = boardFor(GEN9, mode, 'flamethrower');
+    // Flamethrower draws a crit and a burn die (two answers each): four leaves
+    expect(treeOf(board, clicks, { maxPlays: 3, estimate: true })).toMatchObject({ ok: false, reason: 'cap', plays: 1 });
+    expect(treeOf(board, clicks, { maxPlays: 4, estimate: true }).ok).toBe(true);
+  });
+
   test('merged leaves say their roll stood in when any member did', () => {
     const [crit, plain] = leavesOf(boardFor(GEN9, mode, 'tackle'), clicks);
     expect(mergeLeaves([{ ...crit, rolled: false }, { ...plain, rolled: true }], boardFacts)[0].rolled).toBe(true);

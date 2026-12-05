@@ -89,6 +89,20 @@ describe('the trend probe reads the cell from its base draws', () => {
     searched.forEach((ev, index) => expect(ev).toBeCloseTo(old.after[index], 9));
   });
 
+  test('a cell priced by its dice probes its seed\'s child against that child\'s own leaf', () => {
+    const cell = sampleCell(createRootPosition(SURE), 0, 'move hex', 'switch 2', 3, createMatchupCache(), true);
+    expect(cell.baseDraws).toEqual([{ index: 0 }]);
+    const ownLeaf: Trend = ({ root, cache, p1Choice, p2Choice }) => {
+      const child = advancePosition(root, p1Choice, p2Choice, cellSeeds(root, p1Choice, p2Choice)[0]);
+      return subSearchDepth1(child.serialized, PROBE_SETTINGS, cache).score - leafValue(positionBattle(child), cache);
+    };
+    const reference = byHand(SURE, ownLeaf);
+    expect(reference.probes).toEqual(['Hex x → Skarmory', 'Hex x → Skarmory']);
+    const searched = evs(searchPosition(SURE, SETTINGS));
+    expect(searched).toHaveLength(reference.after.length);
+    searched.forEach((ev, index) => expect(ev).toBeCloseTo(reference.after[index], 9));
+  });
+
   test('with one draw per cell the whole search is the single-draw search, rolling cells included', () => {
     for (const serialized of [ROLLING, SURE]) {
       const old = byHand(serialized, todaysProbe, 1);
