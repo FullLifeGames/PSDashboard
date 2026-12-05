@@ -1,9 +1,9 @@
 import { dexOfCalc } from '../rules-dex.ts';
 import type { PokemonSet } from '@pkmn/sim';
 import type { PokemonEvs } from '../types.ts';
-import { keyOf, speedStat, weakRace, type ReadOrder, type SolveContext } from './fit.ts';
+import { fasterOf, keyOf, slowerOf, speedStat, weakRace, type RaceSide, type ReadOrder, type SolveContext } from './fit.ts';
 import { evsOfSet, onBudgetScale, statPointsOfEv, ZERO_EVS, type EvBudget } from './ev-budget.ts';
-import { raceSpeed, scarfedSpeed } from './race-speed.ts';
+import { raceSpeed } from './race-speed.ts';
 import type { SpreadCandidate } from './ladder.ts';
 import { toId } from '../ids.ts';
 
@@ -23,7 +23,12 @@ export interface SpeedKnowledge {
 }
 /** Keyed `side:speciesId`. */
 export type SpeedKnowledgeMap = Map<string, SpeedKnowledge>;
-export type ItemDecision = 'holds' | 'lacks';
+export interface ItemDecision { holds: boolean; room: boolean }
+export function scarfReason({ holds, room }: ItemDecision): NonNullable<SpreadCandidate['itemReason']> {
+  if (holds) return room ? 'moved-second-room' : 'moved-first';
+  return room ? 'moved-first-room' : 'moved-second';
+}
+const decision = (holds: boolean, faster: RaceSide): ItemDecision => ({ holds, room: !!faster.room });
 
 const PLAUSIBLE_SHARE = 0.05;
 // Speed EVs from which a spread counts as tempo-invested; 25 Stat Points give the same Speed.
@@ -90,38 +95,51 @@ function scarfInAllowed(m: Mover): boolean {
   return !m.know.itemKnown && !m.know.scarfRuledOut && toId(m.set.item ?? '') !== 'choicescarf' && tempoSpecies(m);
 }
 
-function scarfIn(ctx: SolveContext, first: Mover, max: number, ref: number): [string, ItemDecision] | null {
-  return scarfInAllowed(first) && scarfedSpeed(dexOfCalc(ctx.gen), max) >= ref ? [first.key, 'holds'] : null;
+const racedAs = (ctx: SolveContext, mover: RaceSide, stat: number, scarf: boolean) =>
+  raceSpeed(dexOfCalc(ctx.gen), stat, scarf, mover.speed, mover.pick, !!mover.room);
+
+const reaches = (faster: RaceSide, speed: number, ref: number) => (faster.room ? speed <= ref : speed >= ref);
+
+function scarfIn(ctx: SolveContext, faster: RaceSide, mover: Mover, max: number, ref: number): [string, ItemDecision] | null {
+  return scarfInAllowed(mover) && reaches(faster, racedAs(ctx, faster, max, true), ref) ? [mover.key, decision(true, faster)] : null;
 }
 
-function decideAgainstGuessedScarf(ctx: SolveContext, first: Mover, second: Mover, max: number): [string, ItemDecision] | null {
-  const scarfRef = scarfedSpeed(dexOfCalc(ctx.gen), investedFloor(ctx, second));
-  if (max >= scarfRef) return null;
-  if (floor(ctx, second) <= max) return [second.key, 'lacks'];
-  return scarfIn(ctx, first, max, scarfRef);
+function decideAgainstGuessedScarf(
+  ctx: SolveContext, faster: RaceSide, slower: RaceSide, fastMover: Mover, slowMover: Mover, max: number,
+): [string, ItemDecision] | null {
+  const scarfRef = racedAs(ctx, slower, investedFloor(ctx, slowMover), true);
+  const fastest = racedAs(ctx, faster, max, false);
+  if (reaches(faster, fastest, scarfRef)) return null;
+  if (reaches(faster, fastest, racedAs(ctx, slower, floor(ctx, slowMover), false))) return [slowMover.key, decision(false, faster)];
+  return scarfIn(ctx, faster, fastMover, max, scarfRef);
 }
 
 // A race read with the Scarf a mover held that turn decides nothing about that mover's set item.
-function decide(ctx: SolveContext, order: ReadOrder, first: Mover, second: Mover): [string, ItemDecision] | null {
-  const max = maxSpeed(ctx, first);
-  if (max === 0 || order.firstScarf !== undefined || toId(first.set.item ?? '') === 'choicescarf') return null;
-  const secondScarf = order.secondScarf ?? toId(second.set.item ?? '') === 'choicescarf';
-  if (secondScarf && order.secondScarf === undefined && !second.know.itemKnown) return decideAgainstGuessedScarf(ctx, first, second, max);
-  const ref = raceSpeed(dexOfCalc(ctx.gen), floor(ctx, second), secondScarf);
-  return max >= ref ? null : scarfIn(ctx, first, max, ref);
+function decide(ctx: SolveContext, order: ReadOrder, fastMover: Mover, slowMover: Mover): [string, ItemDecision] | null {
+  const faster = fasterOf(order);
+  const slower = slowerOf(order);
+  const max = maxSpeed(ctx, fastMover);
+  if (max === 0 || faster.held !== undefined || toId(fastMover.set.item ?? '') === 'choicescarf') return null;
+  const slowScarf = slower.held ?? toId(slowMover.set.item ?? '') === 'choicescarf';
+  if (slowScarf && slower.held === undefined && !slowMover.know.itemKnown) {
+    return decideAgainstGuessedScarf(ctx, faster, slower, fastMover, slowMover, max);
+  }
+  const ref = racedAs(ctx, slower, floor(ctx, slowMover), slowScarf);
+  return reaches(faster, racedAs(ctx, faster, max, false), ref) ? null : scarfIn(ctx, faster, fastMover, max, ref);
 }
 
-// A weak race never earns an item (the settling drops it first), nor does a copied race: its Speed is the copied one's.
 /** One pass over the orders before the ladder; the first decision per mon stands. */
 export function decideScarfs(ctx: SolveContext, knowledge: SpeedKnowledgeMap): Map<string, ItemDecision> {
   const decisions = new Map<string, ItemDecision>();
   for (const order of ctx.speedOrders) {
     if (weakRace(ctx, order) || order.firstHolder || order.secondHolder) continue;
-    const first = mover(ctx, order.firstSide, order.firstSpecies, knowledge, order.firstForme);
-    const second = mover(ctx, order.secondSide, order.secondSpecies, knowledge, order.secondForme);
-    if (!first || !second) continue;
-    const decision = decide(ctx, order, first, second);
-    if (decision && !decisions.has(decision[0])) decisions.set(decision[0], decision[1]);
+    const faster = fasterOf(order);
+    const slower = slowerOf(order);
+    const fastMover = mover(ctx, faster.side, faster.species, knowledge, faster.forme);
+    const slowMover = mover(ctx, slower.side, slower.species, knowledge, slower.forme);
+    if (!fastMover || !slowMover) continue;
+    const decided = decide(ctx, order, fastMover, slowMover);
+    if (decided && !decisions.has(decided[0])) decisions.set(decided[0], decided[1]);
   }
   return decisions;
 }
@@ -131,7 +149,7 @@ export function plausibleFor(ctx: SolveContext, side: 'p1' | 'p2', species: stri
   return mover(ctx, side, species, knowledge)?.plausible ?? [];
 }
 
-/** The rule for a Scarf the solver may give a first mover, asked after any legal Speed. */
+/** The rule for a Scarf the solver may give the faster mover of an order, asked after any legal Speed. */
 export function scarfAllowed(ctx: SolveContext, side: 'p1' | 'p2', species: string, knowledge: SpeedKnowledgeMap): boolean {
   const m = mover(ctx, side, species, knowledge);
   return !!m && scarfInAllowed(m);

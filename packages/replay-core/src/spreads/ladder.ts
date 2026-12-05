@@ -15,7 +15,7 @@ export interface SpreadCandidate {
   /** An item the move-order evidence decided: 'Choice Scarf', or '' for "not the guessed Scarf". */
   item?: string;
   /** Why the item is decided: the move order, a dropped guessed boost item, or a knockout's boost item (`item`). */
-  itemReason?: 'moved-first' | 'moved-second' | 'no-boost' | 'boost';
+  itemReason?: 'moved-first' | 'moved-second' | 'moved-first-room' | 'moved-second-room' | 'no-boost' | 'boost';
   /** IVs a seen move order needed (a Speed IV below 31 only when no other Speed keeps the order). */
   ivs?: PokemonEvs;
 }

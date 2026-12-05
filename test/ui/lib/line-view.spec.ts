@@ -423,7 +423,7 @@ describe('the short head of a line in the Lines section', () => {
   });
 
   test('the rank title names the order of the opponent\'s choices on the card and the matrix share', () => {
-    expect(RANK_TITLE).toBe("The order of the opponent's choices on this card, which can differ from the share the matrix shows.");
+    expect(RANK_TITLE).toBe("The order of the opponent's choices in this search, which can differ from the share the matrix shows; the card lists the top three.");
   });
 
   test('doubles: the tag of a pair reply carries the same title', () => {

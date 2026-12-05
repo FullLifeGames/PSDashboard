@@ -244,7 +244,7 @@ describe('the answer a line meets', () => {
     const top = { ...ranked('singles', { p1: ['Draining Kiss', 'Surf'], p2: ['Hydro Pump'] }), lines: [singlesLine] };
     const { unmount } = render(<LinesSection turn={20} result={top} playerNames={SINGLES_NAMES} doubles={false} host={host()} />);
     const plain = screen.getByText('(top choice)');
-    expect(plain).toHaveAttribute('title', expect.stringContaining("order of the opponent's choices on this card"));
+    expect(plain).toHaveAttribute('title', expect.stringContaining("order of the opponent's choices in this search"));
     expect(plain.getAttribute('title')).not.toContain('another answer');
     expect(plain).toHaveClass('ps-eval-line-tag');
     expect(plain.closest('.ps-eval-line-turn')).toHaveTextContent('Tzon Draining Kiss');

@@ -419,7 +419,7 @@ describe('useTimeline.frame', () => {
     return { ...hook, base };
   }
 
-  describe("the pointer takes the frame's turn without a seek", () => {
+  describe("the pointer takes the frame's turn", () => {
     const variation = (length: number, base: TimelineInputs, extra: Partial<TimelineInputs> = {}) => ({
       ...base, branching: true, variationStartTurn: 2, history: Array.from({ length }, (_, index) => entry(2 + index)), ...extra,
     });
@@ -452,13 +452,25 @@ describe('useTimeline.frame', () => {
       expect(result.current.viewTurn).toBe(5);
     });
 
+    test('a frame on the start turn, which may stand before a replacement, gets a seek to the first covered turn', () => {
+      const { result, rerender, base } = setup();
+      rerender(variation(3, base)); // start 2, tip 5
+      const navSeek = result.current.navSeek;
+      act(() => result.current.handleReplayTurn(2));
+      act(() => result.current.navigateTo({ turn: 5, line: 'variation' }, toFrame));
+      expect(result.current.viewTurn).toBe(3);
+      expect(result.current.navSeek).toEqual({ turn: 3, seq: (navSeek?.seq ?? 0) + 1 });
+    });
+
     test('an ended variation with the frame on the last played turn keeps the pointer on the end position', () => {
       const { result, rerender, base } = setup();
       rerender(variation(2, base, { variationEnded: true })); // start 2, tip 4, frame lands on 3
       expect(result.current).toMatchObject({ viewTurn: 4, atVariationEnd: true });
+      const navSeek = result.current.navSeek;
       act(() => result.current.handleReplayTurn(3));
       act(() => result.current.navigateTo({ turn: 4, line: 'variation' }, toFrame));
       expect(result.current).toMatchObject({ viewTurn: 4, viewingVariation: true, atVariationEnd: true });
+      expect(result.current.navSeek).toBe(navSeek);
     });
 
     test('without a report the pointer takes the position it was given', () => {

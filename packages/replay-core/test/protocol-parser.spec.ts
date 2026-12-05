@@ -16,8 +16,7 @@ const obsHeader = [
 
 describe('protocol parser fault tolerance', () => {
   test('a malformed event after a faint does not kill the whole parse', () => {
-    // Video-reconstructed logs can emit impossible orderings: a `|-fail|` for a mon that just fainted, which
-    // @pkmn/client resolves to null and crashes on.
+    // Video logs can emit impossible orderings: a `|-fail|` for a mon that just fainted, which @pkmn/client crashes on.
     const log = [
       '|player|p1|Alice|',
       '|player|p2|Bob|',
@@ -188,7 +187,7 @@ describe('speed-order evidence', () => {
     expect(speedOrders).toEqual([]);
   });
 
-  test('Tailwind spans exclude later turns but not the turn it went up', () => {
+  test('a Tailwind that goes up on the first mover\'s side enters the race of the turn it went up', () => {
     const { speedOrders } = parseReplayLogWithObservations(speedLog([
       '|move|p1a: Fast|Tailwind|p1a: Fast',
       '|-sidestart|p1: Alice|move: Tailwind',
@@ -198,8 +197,7 @@ describe('speed-order evidence', () => {
       '|move|p2a: Val|Moonblast|p1a: Fast',
       '|turn|3',
     ]));
-    expect(speedOrders).toHaveLength(1);
-    expect(speedOrders[0].turn).toBe(1);
+    expect(speedOrders.map(race => [race.turn, race.firstSpeed])).toEqual([[1, undefined], [2, [{ sideConditions: ['tailwind'] }]]]);
   });
 
   test('paralysis is directional: it excuses the slow, never the fast', () => {
@@ -231,7 +229,7 @@ describe('speed-order evidence', () => {
     expect(speedOrders).toEqual([{
       firstSide: 'p1', firstSpecies: 'Noivern',
       secondSide: 'p2', secondSpecies: 'Iron Valiant',
-      turn: 2,
+      turn: 2, secondSpeed: [{ sideConditions: ['tailwind'] }],
     }]);
   });
 
@@ -252,7 +250,7 @@ describe('speed-order evidence', () => {
     }]);
   });
 
-  test('Trick Room turns prove nothing (and the setup move has priority)', () => {
+  test('a race under Trick Room carries the flag, and the setup move itself races nothing (priority)', () => {
     const { speedOrders } = parseReplayLogWithObservations(speedLog([
       '|move|p1a: Fast|Trick Room|p1a: Fast',
       '|-fieldstart|move: Trick Room',
@@ -262,10 +260,14 @@ describe('speed-order evidence', () => {
       '|move|p1a: Fast|Air Slash|p2a: Val',
       '|turn|3',
     ]));
-    expect(speedOrders).toEqual([]);
+    expect(speedOrders).toEqual([{
+      firstSide: 'p2', firstSpecies: 'Iron Valiant',
+      secondSide: 'p1', secondSpecies: 'Noivern',
+      turn: 2, trickRoom: true,
+    }]);
   });
 
-  test('speed stages void the evidence', () => {
+  test('a Speed stage on the first mover enters its race', () => {
     const { speedOrders } = parseReplayLogWithObservations(speedLog([
       '|move|p1a: Fast|Dragon Dance|p1a: Fast',
       '|-boost|p1a: Fast|atk|1',
@@ -276,8 +278,7 @@ describe('speed-order evidence', () => {
       '|move|p2a: Val|Moonblast|p1a: Fast',
       '|turn|3',
     ]));
-    expect(speedOrders).toHaveLength(1);
-    expect(speedOrders[0].turn).toBe(1);
+    expect(speedOrders.map(race => [race.turn, race.firstSpeed])).toEqual([[1, undefined], [2, [{ stage: 1 }]]]);
   });
 
   test('a Sleep Talk follow-up line is the same action, not a second mover', () => {
@@ -519,8 +520,7 @@ describe('KO-before-acting speed evidence', () => {
   ].join('\n');
 
   test('a KO before the victim ever acted proves the attacker was faster', () => {
-    // The victim chose a move (a chosen switch would have resolved BEFORE
-    // the attack and left a line) and died before executing it.
+    // The victim chose a move (a chosen switch would have resolved BEFORE the attack and left a line) and died unmoved.
     const { speedOrders } = parseReplayLogWithObservations(koLog([
       '|move|p1a: Fast|Draco Meteor|p2a: Val',
       '|-damage|p2a: Val|0 fnt',
@@ -569,7 +569,7 @@ describe('KO-before-acting speed evidence', () => {
     expect(speedOrders[0].turn).toBe(1);
   });
 
-  test('a paradox booster is directional: it voids the fast, not the outrun', () => {
+  test('a paradox booster enters the race on the attacker as well as on the victim', () => {
     const boostedVictim = parseReplayLogWithObservations(koLog([
       '|-activate|p2a: Val|ability: Quark Drive',
       '|-start|p2a: Val|quarkdrivespe',
@@ -581,7 +581,7 @@ describe('KO-before-acting speed evidence', () => {
     expect(boostedVictim.speedOrders).toEqual([{
       firstSide: 'p1', firstSpecies: 'Noivern',
       secondSide: 'p2', secondSpecies: 'Iron Valiant',
-      turn: 1, knockOut: true,
+      turn: 1, knockOut: true, secondSpeed: [{}, { volatile: 'quarkdrive' }],
     }]);
     const boostedAttacker = parseReplayLogWithObservations(koLog([
       '|-activate|p1a: Fast|ability: Protosynthesis',
@@ -591,7 +591,11 @@ describe('KO-before-acting speed evidence', () => {
       '|faint|p2a: Val',
       '|turn|2',
     ]));
-    expect(boostedAttacker.speedOrders).toEqual([]);
+    expect(boostedAttacker.speedOrders).toEqual([{
+      firstSide: 'p1', firstSpecies: 'Noivern',
+      secondSide: 'p2', secondSpecies: 'Iron Valiant',
+      turn: 1, knockOut: true, firstSpeed: [{}, { volatile: 'protosynthesis' }],
+    }]);
   });
 });
 
