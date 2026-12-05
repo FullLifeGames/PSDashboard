@@ -31,6 +31,8 @@ export function parsePairChoice(battle: Battle, sideIdx: 0 | 1, choice: string):
   return parts.map((part, index) => parseAction(part, living[index]));
 }
 
+export const SEED_BOUND: ReadonlySet<string> = new Set(['random-call', 'random-target', 'drag']);
+
 function moverFallback(battle: Battle, mon: Pokemon, moveId: string, foes: number): string | null {
   const move = battle.dex.moves.get(moveId);
   if (mon.status === 'par' || mon.status === 'frz') return `prevented:${mon.status}`;

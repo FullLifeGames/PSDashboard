@@ -52,7 +52,6 @@ function verifyPool(
   return drawsMore || pool.outcomes!.length > 1 || pool.outcomes![0].groups ? pool : null;
 }
 
-// A chance miss of 16 draws leaves a class of weight 0.197 or less out; from 0.207 up the model has a gap.
 /** The analytic weight of unreached classes from which on a blend cell prices as the mean of its draws. */
 export const MISSING_WEIGHT_CUT = 0.2;
 
@@ -313,9 +312,9 @@ export function sampleCell(
 ): CellSample {
   const rootBattle = positionBattle(root);
   if (blendRoot && rootBattle.gameType === 'doubles') {
-    const pair = pairCellSample(root, p1Choice, p2Choice, samples, matchupCache, plainDraws);
+    const pair = pairCellSample(root, p1Choice, p2Choice, samples, matchupCache, plainDraws, true);
     if (pair.kind === 'sample') return pair.sample;
-    if (pair.kind === 'plain') return plainCellSample(root, rootBattle, rootFainted, p1Choice, p2Choice, samples, matchupCache, pair.first, plainDraws);
+    if (pair.kind === 'plain') return plainCell(root, rootBattle, rootFainted, p1Choice, p2Choice, samples, matchupCache, true, plainDraws, undefined, pair.first);
   }
   const plan = blendRoot ? planCellEvents(rootBattle, p1Choice, p2Choice) : null;
   const tied = blendRoot && speedTie(rootBattle, p1Choice, p2Choice);

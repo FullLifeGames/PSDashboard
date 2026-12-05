@@ -19,9 +19,8 @@ import { sampleCell, type CellSample } from '../src/search/cell-sampler';
 import { cellSeeds } from '../src/search/root-quantile';
 import { tieName } from '../src/dice/types';
 import { loadSimMods } from '../src/forward/sim-mods';
-import { monOf } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
-import { critLeaf, dieOf, forcedLeaf, happens } from './tree-cell-support';
+import { critLeaf, dieOf, forcedLeaf, frozenMachampRoot, happens } from './tree-cell-support';
 
 
 const position = JSON.parse(readFileSync(new URL('./fixtures/positions/gen9vgc2026regi-2630685175-t7-played.json', import.meta.url), 'utf-8')) as {
@@ -349,9 +348,7 @@ describe('the eight-seed cells read their dice, doubles', () => {
     ['gen9championsdoublescustomgame', 1 / 4, 'the champions mod frz.onBeforeMove randomChance(1, 4) on the first turn'],
   ] as [string, number, string][])('a frozen Machamp, %s', (format, thaw, source) => {
     test(`thaws before its Close Combat in ${thaw} of the cell (${source}), not k of 8 seeds`, () => {
-      const board = threeBodiesASide(format, mon('Machamp', ['closecombat', 'splash']));
-      monOf(board, 'p1a').setStatus('frz');
-      const root = rootOf(board);
+      const root = frozenMachampRoot(format);
       const [p1, p2] = [choice(root, 'p1', 'move closecombat 1, move splash'), choice(root, 'p2', 'move splash, move splash')];
       expect(reasonOf(root, p1, p2)).toBe('prevented:frz');
       const check = (acts: boolean) => happens(dieOf('p1a', 'closecombat', 'status-check', { effectId: 'frz' }), acts);

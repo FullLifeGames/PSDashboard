@@ -13,6 +13,9 @@ import { createLocalExecutor } from '../src/search/position';
 import { cellHash, positionKey } from '../src/search/root-quantile';
 import { FALLBACK_SEEDS, PROBE_SEEDS, SEARCH_SEEDS, VERIFY_PLAIN_SEEDS } from './seed-streams';
 import type { EvalSettings } from '../src/types';
+import { subSearchDepth1 } from '../src/search/position';
+import { cellSeeds } from '../src/search/root-quantile';
+import { dieOf, forcedLeaf, frozenMachampRoot, happens } from './tree-cell-support';
 
 const seen = vi.hoisted(() => ({
   reads: [] as { p1: string; p2: string; seed: string }[],
@@ -250,5 +253,27 @@ describe('(c) the paths share the cell\'s slots', () => {
     }
     expect(checked).toBeGreaterThan(20);
     expect(wrong).toEqual([]);
+  });
+});
+
+describe('(d) the answer round prices a plain cell over its dice', () => {
+  const root = frozenMachampRoot('gen9doublescustomgame');
+  const [p1, p2] = ['move closecombat 1, move splash', 'move splash, move splash'];
+  const cache = createMatchupCache();
+
+  test('a frozen mover without a deepening reads its thaw: 1 in 5, then the hit', { timeout: 280_000 }, async () => {
+    const check = (acts: boolean) => happens(dieOf('p1a', 'closecombat', 'status-check', { effectId: 'frz' }), acts);
+    const crit = (answer: boolean) => happens(dieOf('p1a', 'closecombat', 'crit', { targetSlot: 'p2a' }), answer);
+    const held = forcedLeaf(root, p1, p2, cache, [check(false)]);
+    const [plain, crits] = [false, true].map(answer => forcedLeaf(root, p1, p2, cache, [check(true), crit(answer)]));
+    const [cell] = await createLocalExecutor(root.serialized).evalCells([{ i: 0, j: 0, p1Choice: p1, p2Choice: p2, samples: 1, plain: true }]);
+    expect(cell.value).toBeCloseTo(0.8 * held + 0.2 * ((23 / 24) * plain + (1 / 24) * crits), 12);
+  });
+
+  test('with a deepening the cell keeps its first seed\'s child', { timeout: 280_000 }, async () => {
+    const child = advancePosition(root, p1, p2, cellSeeds(root, p1, p2)[0]);
+    const deepen: EvalSettings = { ...SETTINGS, depth: 1 };
+    const [cell] = await createLocalExecutor(root.serialized).evalCells([{ i: 0, j: 0, p1Choice: p1, p2Choice: p2, samples: 1, plain: true, deepen }]);
+    expect(cell.value).toBe(subSearchDepth1(child.serialized, deepen, cache, true).score);
   });
 });
