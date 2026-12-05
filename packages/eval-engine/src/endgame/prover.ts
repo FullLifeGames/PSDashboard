@@ -12,7 +12,7 @@ import { endgameKey } from './key.ts';
 import { proveChildren } from './prover-children.ts';
 import { helpedSources } from './prover-helping.ts';
 import { critable, NONE, openFields, orderByOdds, dominates, orderByRanking, minWithin, other, proofCaveat, proofTurns, sumWithin, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
-import { cachedStrike, strikeNames } from './prover-strike.ts';
+import { cachedStrike, rootChoiceFields } from './prover-strike.ts';
 
 export { dominates } from './prover-order.ts';
 
@@ -340,9 +340,6 @@ export function proveForcedWin(rootOrSerialized: string | SimPosition, request: 
   prover.states += 1;
   const { proven, cells, choice } = prover.expand(root, 0, candidates);
   const fields = openFields(battle, request.side, cells, createMatchupCache(request.ruleset));
-  const outside = choice !== undefined && proven.mass > 0
-    && !searchOptions(root, request.side, { tera: request.tera, sleepClause: request.sleepClause }).some(option => option.choice === choice);
-  const choiceNames = outside && choice ? strikeNames(root, request.side, choice, request.tera) : undefined;
   const delayName = proven.delay ? battle.dex.moves.get(proven.delay).name : undefined;
-  return { mass: proven.mass, turns: proofTurns(proven), caveat: proofCaveat(proven), ...(proven.delay ? { delay: proven.delay } : {}), ...fields, ...(outside ? { choice } : {}), ...(delayName ? { delayName } : {}), ...(choiceNames ? { choiceNames } : {}), states: prover.states, cells: prover.cells };
+  return { mass: proven.mass, turns: proofTurns(proven), caveat: proofCaveat(proven), ...(proven.delay ? { delay: proven.delay } : {}), ...fields, ...rootChoiceFields(root, request.side, { tera: request.tera, sleepClause: request.sleepClause }, choice, proven.mass), ...(delayName ? { delayName } : {}), states: prover.states, cells: prover.cells };
 }

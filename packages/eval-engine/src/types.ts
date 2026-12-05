@@ -280,8 +280,9 @@ export interface ForcedWin {
   caveat: ForcedWinCaveat;
   /** The id of the stalling move whose repeats the proof delays (a foe that Protects again only postpones). */
   delay?: string;
-  /** The root choice that proves the win, when the search's own list does not hold it (a sure strike). */
+  /** The root choice that proves the win if the list lacks it (a sure strike); `rootChoice` is the one it won with. */
   choice?: string;
+  rootChoice?: string;
   /** The Dex names the card prints for `delay` ("Protect") and `choice` (the first striker, in doubles its partner). */
   delayName?: string; choiceNames?: { first: string; partner?: string };
   open?: ForcedWinOpen;
@@ -308,8 +309,8 @@ export interface ForcedWinInput {
   ruleset?: StaticRuleset;
 }
 
-/** The prover's answer; `delay`, `choice` and their names are `ForcedWin`'s optional fields, handed on unchanged. */
-export interface ForcedWinProof extends Pick<ForcedWin, 'delay' | 'choice' | 'delayName' | 'choiceNames'> {
+/** The prover's answer; `delay`, `choice`, `rootChoice` and the names are `ForcedWin`'s fields, handed on unchanged. */
+export interface ForcedWinProof extends Pick<ForcedWin, 'delay' | 'choice' | 'rootChoice' | 'delayName' | 'choiceNames'> {
   mass: number;
   turns: number;
   caveat: ForcedWinCaveat;

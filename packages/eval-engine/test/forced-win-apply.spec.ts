@@ -134,7 +134,7 @@ describe('forced-win trigger and bar', () => {
     expect(outcome?.proof.mass).toBe(1);
     applyForcedWin(result, outcome);
     expect(result.score).toBe(1);
-    expect(result.forcedWin).toEqual({ side: 'p1', turns: 1, mass: 1, caveat: 'none', engineScore: 0.4, states: outcome!.proof.states });
+    expect(result.forcedWin).toEqual({ side: 'p1', turns: 1, mass: 1, caveat: 'none', rootChoice: 'move seismictoss', engineScore: 0.4, states: outcome!.proof.states });
   });
 
   test('the bar blends a partial mass with the open branch static', () => {
@@ -178,6 +178,27 @@ describe('forced-win trigger and bar', () => {
     const outcome = forcedWinFor(createRootPosition(serialized), forcedWinInput(result, { depth: 1, samples: 1, tera: false }));
     expect(outcome?.side).toBe('p1');
     expect(outcome?.proof.caveat).toBe('sampled-rolls');
+  });
+
+  test.each([
+    ['singles', 'gen9customgame', 'move seismictoss'],
+    ['doubles', 'gen9doublescustomgame', 'move seismictoss 1, move seismictoss 1'],
+  ])('%s: the proof names the root choice it wins with, one the search\'s list holds', (_kind, format, expected) => {
+    const doubles = format === 'gen9doublescustomgame';
+    const battle = makeBattle(
+      doubles ? [makeSet('Champ', 'Machamp', ['Seismic Toss']), makeSet('Champ2', 'Machamp', ['Seismic Toss'])] : [makeSet('Champ', 'Machamp', ['Seismic Toss', 'Protect'])],
+      doubles ? [makeSet('Egg', 'Chansey', ['Soft-Boiled']), makeSet('Chu', 'Pikachu', ['Tackle'], 5)] : [makeSet('Egg', 'Chansey', ['Soft-Boiled'])],
+      format,
+    );
+    if (doubles) { battle.sides[1].active[1]!.faint(); battle.resolveFaints(); }
+    const root = createRootPosition(serializeAt(battle, { p2: [1] }));
+    const result = resultWith(0.1, [], []);
+    const outcome = forcedWinFor(root, forcedWinInput(result, { depth: 1, samples: 1, tera: false }));
+    expect(outcome?.proof.rootChoice).toBe(expected);
+    expect(legalChoices(root, 'p1').map(option => option.choice)).toContain(expected);
+    applyForcedWin(result, outcome);
+    expect(result.forcedWin?.rootChoice).toBe(expected);
+    expect(result.forcedWin?.choice, 'a choice the list holds stays off `choice`').toBeUndefined();
   });
 });
 

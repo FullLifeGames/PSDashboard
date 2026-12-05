@@ -17,7 +17,8 @@ export interface WinPathsRequestArgs {
 function proofFields(result: EvalResult | null | undefined, side: Side, proof: boolean): Pick<WinPathsRequest, 'turns' | 'rootOrder' | 'proof'> | null {
   const forced = proof ? result?.forcedWin : undefined;
   if (!result || !forced) return null;
-  return { turns: forced.turns, rootOrder: forcedWinInput(result, { depth: 1, samples: 1 }).rootOrder[side], proof: forced.choice ? { choice: forced.choice } : {} };
+  const choice = forced.rootChoice ?? forced.choice;
+  return { turns: forced.turns, rootOrder: forcedWinInput(result, { depth: 1, samples: 1 }).rootOrder[side], proof: choice ? { choice } : {} };
 }
 
 export function winPathsRequest({ side, turn, result, analysis, tera, sleepClause, ruleset, proof = false }: WinPathsRequestArgs): WinPathsRequest {

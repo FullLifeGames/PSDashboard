@@ -10,6 +10,8 @@ import type { ReplayData } from '@fulllifegames/replay-core';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { serializeLiveBattle } from '../src/serialize';
 import { searchPosition } from '../src/search/position';
+import { forcedWinFor } from '../src/search/forced-win';
+import type { ForcedWinInput } from '../src/types';
 import { reconstruct } from './arrival-turn';
 
 
@@ -165,6 +167,22 @@ describe('a stronger play, doubles', () => {
     expect(step.line!.end, 'the line ends in the proof side\'s favor').toBeGreaterThan(0.9);
     expect(step.spent.cells).toBeLessThan(600);
   }, 300_000);
+
+  test('Champions VGC 2658157857 turn 7: proof mode with the card\'s root choice first finds the card\'s win, where the label order\'s first candidate spends the cap', async () => {
+    await loadSimMods('gen9championsdoublescustomgame');
+    const board = JSON.parse(readFileSync(new URL('./fixtures/forced-win/panel-cap-gen9championsvgc2026regmb-2658157857-t7.json', import.meta.url), 'utf-8')) as
+      { serialized: string; input: ForcedWinInput; expected: { side: 'p1' | 'p2'; mass: number; turns: number } };
+    const card = forcedWinFor(createRootPosition(board.serialized, board.input.ruleset), board.input)!;
+    expect(card.side).toBe(board.expected.side);
+    expect(card.proof.mass).toBeCloseTo(board.expected.mass, 9);
+    expect(card.proof.turns).toBe(board.expected.turns);
+    const rootOrder = board.input.rootOrder[card.side];
+    expect(card.proof.rootChoice, 'the card names the choice it proved').toBeDefined();
+    const step = strongerStep(board.serialized, REQUEST(card.side, { rootOrder, turns: card.proof.turns, tera: board.input.tera, sleepClause: board.input.sleepClause, ruleset: board.input.ruleset, proof: { choice: card.proof.rootChoice } }));
+    expect(step.status).toBe('found');
+    expect(step.chance!).toBeGreaterThanOrEqual(card.proof.mass - 1e-9);
+    expect(step.line!.choice).toBe(card.proof.rootChoice);
+  }, 600_000);
 });
 
 await loadSimMods('gen9championsou');
