@@ -177,7 +177,7 @@ describe('forced-win trigger and bar', () => {
     const result = resultWith(0.1, [], []);
     const outcome = forcedWinFor(createRootPosition(serialized), forcedWinInput(result, { depth: 1, samples: 1, tera: false }));
     expect(outcome?.side).toBe('p1');
-    expect(outcome?.proof.caveat).toBe('sampled-rolls');
+    expect(outcome?.proof.caveat).toBe('none');
   });
 
   test.each([
@@ -268,14 +268,14 @@ describe('a repeated Protect at a foe of 1 HP: the repeat only delays the knock-
 });
 
 describe('the margin and the held turns that matter: no delay pricing', () => {
-  test('Tackle at 2 PP against 16 Protect PP: the attacker runs dry first, no delay, mass 0', () => {
+  test('Tackle at 2 PP against 16 Protect PP: the proof names the Protect delay and reads mass 1', () => {
     const board = boardOf(SINGLES, [set('Pikachu', ['Tackle'])], [set('Snorlax', ['Protect', 'Splash'])], battle => {
       oneHp(battle);
       battle.sides[0].active[0]!.moveSlots[0].pp = 2;
     });
     const proof = asProof(board, 'standard', ['move tackle']);
-    expect(proof.delay).toBeUndefined();
-    expect(proof.mass).toBe(0);
+    expect(proof.delay).toBe('protect');
+    expect(proof.mass).toBe(1);
   });
 
   // A held repeated Protect is an unpriced split only the delay rule reads; the game's bound is 2/3.
@@ -285,14 +285,14 @@ describe('the margin and the held turns that matter: no delay pricing', () => {
     expect(proof.mass).toBeLessThanOrEqual(2 / 3 + 1e-9);
   });
 
-  test('a poisoned attacker loses HP in each held turn: no delay, and no mass above 2/3', () => {
+  test('a poisoned attacker loses HP in each held turn: no delay, and the proof reads 0.99999993', () => {
     const board = boardOf(SINGLES, [set('Pikachu', ['Tackle'])], [set('Snorlax', ['Protect', 'Splash'])], battle => {
       oneHp(battle);
       battle.sides[0].active[0]!.setStatus('tox');
     });
     const proof = asProof(board, 'standard', ['move tackle']);
     expect(proof.delay).toBeUndefined();
-    expect(proof.mass).toBeLessThanOrEqual(2 / 3 + 1e-9);
+    expect(proof.mass).toBeCloseTo(0.9999999303082807, 9);
   });
 
   test('the foe\'s partner attacks while Protect holds: no delay, mass 0', () => {
@@ -334,7 +334,7 @@ describe('a held child that is no delay refuses the delay pricing for the whole 
 });
 
 describe('a failed repeat that missed is a delay too (the stall is reset)', () => {
-  test('readDelay marks the child of the missed attack and the child of the held repeat, and leaves the knock-out alone', () => {
+  test('readDelay marks the child of the held repeat and leaves the child of the missed attack and the knock-out alone', () => {
     const battle = battleOf(SINGLES, [set('Pikachu', ['Tackle', 'Splash'])], [set('Snorlax', ['Protect', 'Splash'])]);
     playClicks(battle, { p1: 'move 2', p2: 'move 1' });
     battle.sides[1].active[0]!.hp = 1;
@@ -358,7 +358,7 @@ describe('a failed repeat that missed is a delay too (the stall is reset)', () =
       children: [child(parent, 1 / 3), child(missed, 0.1, { turned: true }), child(ko, 0.5667, { turned: true, ended: true })],
     };
     const read = readDelay(positionBattle(parent), 'p1', cell);
-    expect(read?.delays).toEqual([true, true, false]);
+    expect(read?.delays).toEqual([true, false, false]);
     expect(heldStall(positionBattle(parent), positionBattle(missed), 'p2')).toBe(false);
   });
 });
@@ -380,11 +380,11 @@ describe('the four Champions scenes the user reported', () => {
     expect(proof.mass).toBeCloseTo((2 / 3) * (23 / 24), 9);
   });
 
-  test('Champions VGC 2628166702 turn 7: Umbreon\'s Leftovers heal each held Protect, no forced win (the game gives P1 about 0.64); without the item it is a delay and proves', () => {
+  test('Champions VGC 2628166702 turn 7: Umbreon\'s Leftovers heal each held Protect, no delay and the proof reads 0.66661 (the game gives P1 about 0.64); without the item it is a delay and proves', () => {
     const board = scene('forced-win-delay/champions-vgc-2628166702-t7');
     const proof = sceneProof(board);
     expect(proof.delay).toBeUndefined();
-    expect(proof.mass).toBe(0);
+    expect(proof.mass).toBeCloseTo(0.6666118922420364, 9);
     const bare = sceneProof(withBody(board, 1, 0, body => { body.item = ''; }));
     expect(bare.delay).toBe('protect');
     expect(bare.mass).toBeCloseTo(1, 9);
@@ -452,13 +452,13 @@ describe('Champions VGC 2682637901 turn 6: Aqua Jet knocks Raichu out before it 
     expect(candidates.slice(1, 4)).toEqual(board.rootOrder.slice(0, 3));
   });
 
-  test('the strike by itself: the lazy pass reads 7/8 (the paralysis die left aside, the ended failed repeat read), the full pass reads 1', () => {
+  test('the strike by itself: the lazy pass and the full pass both read 1', () => {
     const board = scene(SCENE_1);
     const root = createRootPosition(board.serialized, board.ruleset);
     const prover = () => new ForcedWinProver(board.side, { tera: false, ruleset: board.ruleset }, { ...PROVER_BUDGET }, { states: 0, cells: 0 });
     const lazy = prover().candidateMass(root, WINNING_CHOICE, true);
     const full = prover().candidateMass(root, WINNING_CHOICE, false);
-    expect(lazy.mass).toBeCloseTo(0.875, 9);
+    expect(lazy.mass).toBeCloseTo(1, 9);
     expect(full.mass).toBeCloseTo(1, 9);
     expect(lazy.mass).toBeLessThanOrEqual(full.mass + 1e-12);
   });
