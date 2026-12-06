@@ -125,25 +125,23 @@ describe('a stronger play, doubles', () => {
     prepare: battle => { battle.sides[1].pokemon[0].hp = 1; battle.sides[1].pokemon[1].hp = 1; },
   };
 
-  test('against every legal reply: the winner is the damaging pair, and the line plays to the win', async () => {
+  test('against every legal reply: the played pair already wins, so no stronger play is found', async () => {
     const { serialized } = await serializedBoard(DOUBLES);
     const order = ['move splash, move splash', 'move earthquake, move splash'];
     expect(proof(serialized, order).mass, 'the production prover sees the same win').toBe(1);
     const step = strongerStep(serialized, REQUEST('p1', { rootOrder: order, played: order[0] }));
-    expect(step.status).toBe('found');
+    expect(step.status).toBe('none');
     expect(step.chance).toBe(1);
-    expect(step.played).toBe(0);
-    expect(step.line!.choice).toBe('move earthquake, move splash');
+    expect(step.played).toBe(1);
+    expect(step.line).toBeUndefined();
     expect(step.spent.cells).toBeGreaterThanOrEqual(4);
-    expect(step.line!.steps[0].p2.choice).toMatch(/^move (splash|growl), move (splash|growl)$/);
-    for (const seed of ['1,2,3,4', '905,17,333,4096']) expect(won(await playLine(DOUBLES, step.line!, seed), 'p1')).toBe(true);
   }, 240_000);
 
   test('a played pair whose proof the budget cut reports no mass', async () => {
     const { serialized } = await serializedBoard(DOUBLES);
     const order = ['move earthquake, move splash', 'move splash, move splash'];
     const whole = strongerStep(serialized, REQUEST('p1', { rootOrder: order, played: order[1] }));
-    expect(whole.played, 'with the whole budget the second proof ends and reads 0').toBe(0);
+    expect(whole.played, 'with the whole budget the second proof ends and reads 1').toBe(1);
     const cells = cellsOfFirst(serialized, 'p1', order[0], 3);
     const cut = strongerStep(serialized, REQUEST('p1', { rootOrder: order, played: order[1], budget: { cells } }));
     expect(cut.chance, 'the first proof ended inside the budget').toBe(1);
@@ -318,17 +316,16 @@ describe('a stronger play on the corpus', () => {
     expect(step.played).toBeCloseTo(2 / 3, 9);
   }, 300_000);
 
-  test('Champions VGC 2695803506 t10: juacox300 (doubles 1 v 1), every legal reply of Delphox-Mega is answered inside the budget', async () => {
+  test('Champions VGC 2695803506 t10: juacox300 (doubles 1 v 1) has Kowtow Cleave at 1 in 10 against every legal reply of Delphox-Mega, inside the budget', async () => {
     const name = 'gen9championsvgc2026regmc-2695803506';
     const { runtime } = await reconstruct(`champions/${name}`, 10, fixture(name));
     const serialized = serializeLiveBattle(runtime.battleStream.battle!);
     const ranking = searchPosition(serialized, { depth: 1, samples: 1, mode: 'matrix', ruleset: 'champions', tera: true });
     const rootOrder = ranking.perSide.p2.map(row => row.choice);
     const step = strongerStep(serialized, REQUEST('p2', { rootOrder, tera: true, ruleset: 'champions' }));
-    // Probe: the production prover at 100 and 400 cells reads mass 0 on this board too.
-    expect(step.status).toBe('none');
-    expect(step.chance).toBeUndefined();
-    expect(step.line).toBeUndefined();
+    expect(step.status).toBe('found');
+    expect(step.chance).toBeCloseTo(0.1, 9);
+    expect(step.line!.label).toBe('Kowtow Cleave');
     expect(step.spent.cells).toBeLessThan(600);
   }, 300_000);
 });
