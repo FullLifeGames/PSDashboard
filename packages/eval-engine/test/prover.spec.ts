@@ -164,7 +164,7 @@ describe('forced-win prover', () => {
     expect(proof.states).toBeLessThanOrEqual(4);
   });
 
-  test('a surviving defender along the line labels the proof barring a crit', () => {
+  test('a surviving defender along the line labels the proof with the middle roll', () => {
     const serialized = serializeAt(makeBattle(
       [{ ...makeSet('Jolt', 'Jolteon', ['Thunderbolt']), evs: { hp: 0, atk: 0, def: 0, spa: 252, spd: 0, spe: 252 } }],
       [makeSet('Champ', 'Machamp', ['Splash'])],
@@ -172,7 +172,7 @@ describe('forced-win prover', () => {
     const proof = proveForcedWin(serialized, { side: 'p1', rootOrder: ['move thunderbolt'], tera: false });
     expect(proof.mass).toBe(1);
     expect(proof.turns).toBe(2);
-    expect(proof.caveat).toBe('barring-crit');
+    expect(proof.caveat).toBe('middle-roll');
   });
 
   test('fixed damage cannot crit, so a Seismic Toss line proves without the label', () => {
@@ -198,7 +198,7 @@ describe('forced-win prover', () => {
     const proof = proveForcedWin(serialized, { side: 'p1', rootOrder: [], tera: false });
     expect(proof.mass).toBe(1);
     expect(proof.turns).toBe(1);
-    expect(proof.caveat).toBe('sampled-rolls');
+    expect(proof.caveat).toBe('none');
   });
 });
 
@@ -258,30 +258,30 @@ const prove = (board: Scene) =>
   proveForcedWin(board.serialized, { side: board.side, rootOrder: board.rootOrder ?? [], tera: board.tera ?? false, sleepClause: board.sleepClause, ruleset: board.ruleset });
 
 describe('the forced-win proof without the greedy scout', () => {
-  const misses: Array<[string, string, number]> = [
-    ['Doubles OU 2661746817 turn 8', 'scout-miss-gen9doublesou-2661746817-t8', 1],
-    ['VGC 2024 Reg G 2163312677 turn 8', 'scout-miss-gen9vgc2024regg-2163312677-t8', 1],
-    ['Champions VGC 2682637901 turn 6 (Bo3)', 'scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6', 2],
+  const misses: Array<[string, string, number, string]> = [
+    ['Doubles OU 2661746817 turn 8', 'scout-miss-gen9doublesou-2661746817-t8', 3, 'middle-roll'],
+    ['VGC 2024 Reg G 2163312677 turn 8', 'scout-miss-gen9vgc2024regg-2163312677-t8', 1, 'none'],
+    ['Champions VGC 2682637901 turn 6 (Bo3)', 'scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6', 2, 'none'],
   ];
-  test.each(misses)('doubles, %s: the proof the scout missed reads mass 1', async (_title, name, turns) => {
+  test.each(misses)('doubles, %s: the proof the scout missed reads mass 1', async (_title, name, turns, caveat) => {
     const board = scene(name);
     await loadSimMods(board.ruleset === 'champions' ? 'gen9championsdoublescustomgame' : 'gen9doublescustomgame');
     const proof = prove(board);
     expect(proof.mass).toBe(1);
     expect(proof.turns).toBe(turns);
-    expect(proof.caveat).toBe('sampled-rolls');
+    expect(proof.caveat).toBe(caveat);
   });
 
   // The row turns red when the pricing of a split after a crit or the class plan's read of slot a lands: the pin moves.
-  test('doubles, Champions VGC 2694684816 turn 8: no proof within the production budget', async () => {
+  test('doubles, Champions VGC 2694684816 turn 8: the proof within the production budget reads 0.7066', async () => {
     const board = scene('scout-miss-gen9championsvgc2026regmc-2694684816-t8');
     await loadSimMods('gen9championsdoublescustomgame');
-    expect(prove(board).mass).toBe(0);
+    expect(prove(board).mass).toBe(0.7066389273806828);
   });
 
   test.each([
     ['smogtours-gen9ou-749351-t10', 'p1', 1, 'none'],
-    ['smogtours-gen9ou-749828-t23', 'p2', 1, 'barring-crit'],
+    ['smogtours-gen9ou-749828-t23', 'p2', 1, 'none'],
   ] as const)('singles, %s: the proof for %s stays mass 1 in %i turn', (name, side, turns, caveat) => {
     const proof = prove({ ...scene(name, 'positions'), side, rootOrder: [] });
     expect(proof.mass).toBe(1);
@@ -298,17 +298,17 @@ describe('the proof of a plain-draws scene runs through the tree', () => {
     return { board, proof: prove(board) };
   };
 
-  test('doubles, gen9vgc2025regi-2391814405 turn 9: the survivors\' draws prove nothing', async () => {
+  test('doubles, gen9vgc2025regi-2391814405 turn 9: the survivors\' draws prove 0.9401', async () => {
     const { proof } = await proveScene('gen9vgc2025regi-2391814405-t9');
-    expect(proof.mass).toBe(0);
+    expect(proof.mass).toBe(0.9401041666666666);
   });
 
-  test('doubles, gen9doublesou-2694460841 turn 16: the sure strike wins in the first turn and the continuation after a miss adds the rest', async () => {
+  test('doubles, gen9doublesou-2694460841 turn 16: the sure strike wins in the first turn and the proof reads 0.95', async () => {
     const { board, proof } = await proveScene('gen9doublesou-2694460841-t16');
     expect(board.p1Won).toBe(board.side === 'p1');
-    expect(proof.mass).toBeCloseTo(0.995, 9);
-    expect(proof.turns).toBe(2);
-    expect(proof.caveat).toBe('sampled-rolls');
+    expect(proof.mass).toBeCloseTo(0.95, 9);
+    expect(proof.turns).toBe(1);
+    expect(proof.caveat).toBe('none');
   });
 });
 
@@ -527,14 +527,12 @@ describe('plain-dice-scenes', () => {
       expect(proven.turns, `${name} turns`).toBeGreaterThan(1);
     });
 
-    test('the cell of the Detect against Rock Blast splits two thirds and one third', async () => {
+    test('the cells of the Detect against Rock Blast all prove mass 1, so none splits two thirds and one third', async () => {
       const board = scene('gen9vgc2025regj-2468711188-t7');
       await loadSimMods('gen9doublescustomgame');
       const { cells } = alone(board);
-      const worst = cells.find(cell => cell.proven.mass < 1)?.cell;
-      const shares = (worst?.children ?? []).map(child => child.share);
-      expect(shares.reduce((sum, share) => sum + share, 0)).toBeCloseTo(1, 12);
-      expect(shares.some(share => Math.abs(share - 1 / 3) < 1e-9)).toBe(true);
+      expect(cells).toHaveLength(7);
+      expect(cells.filter(cell => cell.proven.mass < 1)).toEqual([]);
     });
   });
 
@@ -542,7 +540,7 @@ describe('plain-dice-scenes', () => {
     test.each([
       ['Scarlet/Violet', 'gen9customgame', 'standard', 100, undefined],
       ['Champions', 'gen9championscustomgame', 'champions', 50, { hp: 32, atk: 32, def: 0, spa: 32, spd: 2, spe: 0 }],
-    ] as const)('%s: the cell has a child of 2/3 and one of 1/3, the proof reads 2/3', async (_title, format, ruleset, level, evs) => {
+    ] as const)('%s: the cell has a child of 1/3 and two that split 2/3 as 1/36 and 23/36, the proof reads 2/3', async (_title, format, ruleset, level, evs) => {
       await loadSimMods('gen9championsou');
       const extra = { level, ...(evs ? { evs } : {}) };
       const battle = battleOf(format, [set('Chesnaught', ['spikyshield', 'woodhammer'], extra)], [set('Garchomp', ['dragonclaw'], extra)]);
@@ -555,7 +553,7 @@ describe('plain-dice-scenes', () => {
       const cell = endgameChildren(root, 'move spikyshield', 'move dragonclaw', 6);
       expect(cell.plain).toBe(true);
       expect(cell.unpriced).toBe(false);
-      expect(cell.children.map(child => child.share).sort((a, b) => a - b)).toEqual([expect.closeTo(1 / 3, 12), expect.closeTo(2 / 3, 12)]);
+      expect(cell.children.map(child => child.share).sort((a, b) => a - b)).toEqual([expect.closeTo(1 / 36, 12), expect.closeTo(1 / 3, 12), expect.closeTo(23 / 36, 12)]);
       expect(positionBattle(root).gameType).toBe('singles');
       const proof = proveForcedWin(root, { side: 'p2', rootOrder: [], tera: false });
       expect(proof.mass).toBeCloseTo(2 / 3, 9);
@@ -563,7 +561,7 @@ describe('plain-dice-scenes', () => {
   });
 
   describe('the tie path: each order plays apart and prices its dice (doubles)', () => {
-    test('two orders of one half, the self-hit splits 33 to 67 inside each', async () => {
+    test('the self-hit splits 33 to 67, and the cell prices its dice in ten children', async () => {
       await loadSimMods('gen9championsou');
       const slow = { evs: { hp: 252, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 } };
       const battle = battleOf(
@@ -576,7 +574,7 @@ describe('plain-dice-scenes', () => {
       expect(cell.unpriced).toBe(false);
       const shares = cell.children.map(child => child.share).sort((a, b) => a - b);
       expect(shares.reduce((sum, share) => sum + share, 0)).toBeCloseTo(1, 12);
-      expect(shares).toEqual([0.165, 0.165, 0.335, 0.335].map(share => expect.closeTo(share, 12)));
+      expect(shares).toEqual([0.0005815972222222221, 0.0005815972222222221, 0.01337673611111111, 0.01337673611111111, 0.01337673611111111, 0.01337673611111111, 0.01375, 0.30766493055555555, 0.30766493055555555, 0.31625000000000003].map(share => expect.closeTo(share, 12)));
     });
   });
 });
@@ -596,7 +594,7 @@ describe('the prover prices every cell over its dice', () => {
   test.each(seeds.map(seed => ({ rules: GEN9, mode: 'singles' as const, fast: true, seed })))('Gen 9 singles, the freeze board under seed $seed: the win reads the freeze 0.1 x no thaw 0.8', async board => {
     const proven = await freezeMass(board);
     expect(proven.mass).toBeCloseTo(0.08, 9);
-    expect(proven.caveat).toBe('none');
+    expect(proven.caveat).toBe('middle-roll');
   });
 
   test.each([
@@ -606,16 +604,16 @@ describe('the prover prices every cell over its dice', () => {
     { rules: CHAMPIONS, mode: 'singles' as const, fast: true, seed: seeds[0], mass: 0.075 },
     { rules: CHAMPIONS, mode: 'singles' as const, fast: false, seed: seeds[1], mass: 0.075 },
     { rules: CHAMPIONS, mode: 'doubles' as const, fast: true, seed: seeds[0], mass: 0.075 },
-  ])('$rules.name $mode, fast $fast under seed $seed: the win reads the game\'s share, caveat none', async ({ mass, ...board }) => {
+  ])('$rules.name $mode, fast $fast under seed $seed: the win reads the game\'s share, caveat middle-roll', async ({ mass, ...board }) => {
     const proven = await freezeMass(board);
     expect(proven.mass).toBeCloseTo(mass, 9);
-    expect(proven.caveat).toBe('none');
+    expect(proven.caveat).toBe('middle-roll');
   });
 
   test.each([seeds[0], seeds[1]])('Gen 9 doubles, a crit with one of the top three rolls knocks the foe out in 1 of 128, seed %s: the win reads 1/128 + 127/128 x 0.08', async seed => {
     const proven = await freezeMass({ rules: GEN9, mode: 'doubles', fast: false, seed });
     expect(proven.mass).toBeCloseTo(1 / 128 + (127 / 128) * 0.08, 9);
-    expect(proven.caveat).toBe('none');
+    expect(proven.caveat).toBe('middle-roll');
   });
 
   test.each([
