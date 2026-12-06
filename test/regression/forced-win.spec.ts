@@ -21,7 +21,7 @@ const EXPECTED: Record<string, Expected> = {
   'toxic-stall': { side: 'p2', mass: 1, turns: 2, caveat: 'middle-roll' },
   'one-v-two-breaker': { side: 'p1', mass: 1, turns: 4, caveat: 'middle-roll' },
   'two-v-one-sack': { side: 'p1', mass: null },
-  // Each cell rolls its own dice, so the memo merges nothing: 281 to 420 cells prove all of it, PROVER_BUDGET.cells allows 100.
+  // Each cell rolls its own dice, so the memo merges nothing: 281 to 420 cells prove all, the budget allows 100.
   'focus-blast-range': { side: 'p1', mass: 0.8604041250000001, turns: 11, caveat: 'middle-roll' },
   'struggle-lock': { side: 'p2', mass: 0.9680079142252604, digits: 5, turns: 5, caveat: 'middle-roll' },
   // 10,000 simulated games: Toxapex falls in every one, by turn 6 in 88 % of them.
