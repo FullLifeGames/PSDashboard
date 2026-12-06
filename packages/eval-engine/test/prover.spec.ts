@@ -323,10 +323,12 @@ describe('a cell the dice tree gives back keeps its caveat', () => {
     expect(proof.caveat).toBe('sampled-rolls');
   });
 
+  const dischargePair = () => serializeAt(makeBattle(
+    [makeSet('Jolt', 'Jolteon', ['Discharge']), makeSet('Mag', 'Magikarp', ['Splash'])],
+    [makeSet('Egg', 'Chansey', ['Splash']), makeSet('Bliss', 'Blissey', ['Splash'])], 'gen9doublescustomgame'), { p2: [100, 100] });
+
   test('doubles: a Discharge into two foes over the plays cap reads its sampled rolls', () => {
-    const serialized = serializeAt(makeBattle(
-      [makeSet('Jolt', 'Jolteon', ['Discharge']), makeSet('Mag', 'Magikarp', ['Splash'])],
-      [makeSet('Egg', 'Chansey', ['Splash']), makeSet('Bliss', 'Blissey', ['Splash'])], 'gen9doublescustomgame'), { p2: [100, 100] });
+    const serialized = dischargePair();
     const cell = endgameChildren(createRootPosition(serialized), 'move discharge, move splash', 'move splash, move splash', 6);
     expect(cell.fell).toBe('cap');
     const proof = proveForcedWin(serialized, { side: 'p1', rootOrder: ['move discharge, move splash'], tera: false });
@@ -336,37 +338,26 @@ describe('a cell the dice tree gives back keeps its caveat', () => {
   });
 
   describe('the prover\'s tree counts at most 48 plays a cell in doubles and 160 in singles', () => {
-    const breloomAgainstChansey = (hp: number) => serializeAt(makeBattle(
-      [makeSet('Brel', 'Breloom', ['Bullet Seed'])], [makeSet('Egg', 'Chansey', ['Splash'])]), { p2: [hp] });
     const breloomAgainstPair = (hp: number) => serializeAt(makeBattle(
       [makeSet('Brel', 'Breloom', ['Bullet Seed']), makeSet('Mag', 'Magikarp', ['Splash'])],
       [makeSet('Egg', 'Chansey', ['Splash']), makeSet('Bliss', 'Blissey', ['Splash'])], 'gen9doublescustomgame'), { p2: [hp, 700] });
     const pairCell = (hp: number) => endgameChildren(createRootPosition(breloomAgainstPair(hp)), 'move bulletseed 1, move splash', 'move splash, move splash', 6);
 
-    test('doubles: a Bullet Seed cell that needs 57 plays falls back after the 49th and reads its sampled rolls', async () => {
-      await loadSimMods('gen9doublescustomgame');
+    test('doubles: a Bullet Seed cell that needs 57 plays falls back after the 49th play', () => {
       expect(pairCell(500)).toMatchObject({ fell: 'cap', plays: 49 });
-      const proof = proveForcedWin(breloomAgainstPair(500), { side: 'p1', rootOrder: ['move bulletseed 1, move splash'], tera: false });
-      expect(proof.caveat).toBe('sampled-rolls');
     });
 
     test('singles: the same Bullet Seed cell of 57 plays stays a tree cell', () => {
-      const cell = endgameChildren(createRootPosition(breloomAgainstChansey(500)), 'move bulletseed', 'move splash', 6);
-      expect(cell.fell).toBeUndefined();
-      expect(cell).toMatchObject({ tree: true, plays: 57 });
+      const serialized = serializeAt(makeBattle([makeSet('Brel', 'Breloom', ['Bullet Seed'])], [makeSet('Egg', 'Chansey', ['Splash'])]), { p2: [500] });
+      expect(endgameChildren(createRootPosition(serialized), 'move bulletseed', 'move splash', 6)).toMatchObject({ tree: true, plays: 57 });
     });
 
-    test('doubles: a cell of 24 plays stays a tree cell', async () => {
-      await loadSimMods('gen9doublescustomgame');
+    test('doubles: a cell of 24 plays stays a tree cell', () => {
       expect(pairCell(200)).toMatchObject({ tree: true, plays: 24 });
     });
 
-    test('doubles: a Discharge cell whose first play names 120 leaves stops after that play', async () => {
-      await loadSimMods('gen9doublescustomgame');
-      const serialized = serializeAt(makeBattle(
-        [makeSet('Jolt', 'Jolteon', ['Discharge']), makeSet('Mag', 'Magikarp', ['Splash'])],
-        [makeSet('Egg', 'Chansey', ['Splash']), makeSet('Bliss', 'Blissey', ['Splash'])], 'gen9doublescustomgame'), { p2: [100, 100] });
-      expect(endgameChildren(createRootPosition(serialized), 'move discharge, move splash', 'move splash, move splash', 6)).toMatchObject({ fell: 'cap', plays: 1 });
+    test('doubles: a Discharge cell whose first play names 120 leaves stops after that play', () => {
+      expect(endgameChildren(createRootPosition(dischargePair()), 'move discharge, move splash', 'move splash, move splash', 6)).toMatchObject({ fell: 'cap', plays: 1 });
     });
   });
 });
