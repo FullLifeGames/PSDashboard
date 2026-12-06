@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { lower, missingReleaseTags, parseVersion, remoteTagNames } from './release-tags.mjs';
 
 // Dependency order: a package comes after the packages it depends on.
-const PACKAGES = ['replay-core', 'eval-engine'];
+const PACKAGES = ['replay-core', 'eval-engine', 'replay-scout'];
 const SCOPE = '@fulllifegames';
 
 const args = process.argv.slice(2);

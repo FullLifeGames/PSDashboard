@@ -11,6 +11,7 @@ export const SPEC_PROJECTS = {
   app: 'test/regression',
   'replay-core': 'packages/replay-core/test',
   'eval-engine': 'packages/eval-engine/test',
+  'replay-scout': 'packages/replay-scout/test',
   ui: 'test/ui',
   e2e: 'test/e2e',
   'e2e-feedback': 'test/e2e-feedback',
