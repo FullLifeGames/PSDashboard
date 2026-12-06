@@ -34,6 +34,6 @@ export const BOARD_FIELDS: Record<Owner, Record<string, FieldPair>> = {
   battle: Object.fromEntries([
     ...same('ended gameType gen started activePerHalf forceRandomChance', 'key'),
     ...same('activeMove activePokemon activeTarget effect effectState event eventDepth faintQueue lastDamage lastMove lastMoveLine lastSuccessfulMoveThisTurn midTurn queue quickClawRoll turn', 'read'),
-    ...same('FAIL HIT_SUBSTITUTE NOT_FAIL SILENT_FAIL actions debugMode deserialized dex effectOrder events field format formatData hints id inputLog log messageLog prng prngSeed rated reportExactHP reportPercentages requestState ruleTable sentEnd sentLogPos sentRequests sides speedOrder strictChoices supportCancel teamGenerator', 'inert'),
+    ...same('FAIL HIT_SUBSTITUTE NOT_FAIL SILENT_FAIL actions debugMode deserialized dex effectOrder events field format formatData hints id inputLog log messageLog prng prngSeed rated reportExactHP reportPercentages requestState ruleTable sentEnd sentLogPos sentRequests sides speedOrder strictChoices supportCancel switchRequestsThisTurn teamGenerator', 'inert'),
   ]),
 };
