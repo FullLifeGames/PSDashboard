@@ -62,7 +62,7 @@ const sharesOf = (cell: ReturnType<typeof endgameChildren>): number[] => cell.ch
 function cellOf(board: Battle, rules: Rules, clicks: { p1: string; p2: string }) {
   const before = liveState(board);
   const [p1Choice, p2Choice] = choicesOf(board, clicks);
-  const cell = endgameChildren(positionOf(board, rules), p1Choice, p2Choice, 6);
+  const cell = endgameChildren(positionOf(board, rules), p1Choice, p2Choice, 6, { tree: false });
   expect(liveState(board), 'the live board').toBe(before);
   return { cell, shares: sharesOf(cell), p1Choice, p2Choice };
 }

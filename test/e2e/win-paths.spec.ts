@@ -103,7 +103,7 @@ for (const game of GAMES) {
 
 const PROOF_GAMES = [
   { kind: 'singles (Gen 6 OU 649664), turn 24', replay: GAMES[0].replay, turn: 24 },
-  { kind: 'VGC 2629703929 (doubles), turn 13', replay: GAMES[2].replay, turn: 13 },
+  { kind: 'VGC 2629703929 (doubles), turn 10', replay: GAMES[2].replay, turn: 10 },
 ];
 
 for (const game of PROOF_GAMES) {

@@ -5,7 +5,8 @@ import { isCombined } from '../search/hints.ts';
 import { boundaryEvent } from '../ko-odds.ts';
 import { cellSeeds } from '../search/root-quantile.ts';
 import { queuePlace, type QueuePlace } from '../sim-ask/action-order.ts';
-import type { TeraAllowance } from '../types.ts';
+import { searchOptions } from '../search/options.ts';
+import type { ForcedWinProof, TeraAllowance } from '../types.ts';
 import { plainDrawCount } from './children.ts';
 import { other, wonBy, type Side } from './prover-order.ts';
 
@@ -137,4 +138,13 @@ export function cachedStrike(cache: WeakMap<SimPosition, ChoiceOption | null>, p
   }, tera);
   cache.set(position, strike);
   return strike;
+}
+
+export function rootChoiceFields(
+  position: SimPosition, side: Side, opts: { tera?: TeraAllowance; sleepClause?: boolean }, choice: string | undefined, mass: number,
+): Pick<ForcedWinProof, 'choice' | 'rootChoice' | 'choiceNames'> {
+  if (choice === undefined || mass <= 0) return {};
+  if (searchOptions(position, side, opts).some(option => option.choice === choice)) return { rootChoice: choice };
+  const choiceNames = strikeNames(position, side, choice, opts.tera);
+  return { rootChoice: choice, choice, ...(choiceNames ? { choiceNames } : {}) };
 }

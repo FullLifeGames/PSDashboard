@@ -25,6 +25,8 @@ export function hpAfterHit(log: readonly string[], from: number, targetSlot: str
   return null;
 }
 
+export const isDrag = (line: string): boolean => line.startsWith('|drag|');
+
 /** A random outcome the plan does not price; a |cant| a recorded secondary die explains is no deviation. */
 export function randomDeviation(log: readonly string[], explained: ReadonlySet<string> = new Set()): string | null {
   for (const line of log) {
@@ -32,7 +34,7 @@ export function randomDeviation(log: readonly string[], explained: ReadonlySet<s
     const reason = parts[3] ?? '';
     if (parts[1] === 'cant' && RANDOM_CANT.has(reason) && !explained.has(`${(parts[2] ?? '').split(':')[0]}|${reason.toLowerCase()}`)) return `cant:${reason}`;
     if (parts[1] === '-activate' && parts[3] === 'confusion') return 'confusion';
-    if (parts[1] === 'drag') return 'drag';
+    if (isDrag(line)) return 'drag';
   }
   return null;
 }

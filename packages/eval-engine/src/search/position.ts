@@ -13,6 +13,7 @@ import type { CellDraw, EvalCellJob, EvalResult, EvalSettings, RankedChoice } fr
 import { countFainted, leafValue } from './leaf.ts';
 import { cellSeeds } from './root-quantile.ts';
 import { sampleCell, type CellSample } from './cell-sampler.ts';
+import { treeCellSample } from './tree-cell.ts';
 import { probeDraw } from './trend-probe.ts';
 import { deepenVerifiedCell, lightOptions, VERIFY_CHEAP, VERIFY_DEEPEN_COVER, VERIFY_LIGHT, VERIFY_PLAIN_DRAWS, type CheapDeepening } from './verify-cell.ts';
 import { isCombined } from './hints.ts';
@@ -257,6 +258,16 @@ function cellValueOf(job: EvalCellJob, cell: CellSample): CellValue {
   };
 }
 
+function plainValue(root: SimPosition, job: EvalCellJob, matchupCache: MatchupCache): { value: number; ended: boolean } {
+  const child = advancePosition(root, job.p1Choice, job.p2Choice, cellSeeds(root, job.p1Choice, job.p2Choice)[0]);
+  const battle = positionBattle(child);
+  const tree = job.deepen === undefined ? treeCellSample(root, job.p1Choice, job.p2Choice, matchupCache, () => child) : null;
+  if (tree) return { value: tree.value, ended: tree.ended };
+  if (job.deepen === undefined || battle.ended) return { value: leafValue(battle, matchupCache), ended: battle.ended };
+  perfCount('answer-sub-light');
+  return { value: subSearchDepth1(child.serialized, job.deepen, matchupCache, true).score, ended: false };
+}
+
 function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): SearchExecutor {
   const matchupCache = createMatchupCache(ruleset);
   const root = createRootPosition(serializedBattle, ruleset);
@@ -287,12 +298,7 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
       let completed = 0;
       for (const job of jobs) {
         if (job.plain) {
-          const child = advancePosition(root, job.p1Choice, job.p2Choice, cellSeeds(root, job.p1Choice, job.p2Choice)[0]);
-          const battle = positionBattle(child);
-          const deeper = job.deepen !== undefined && !battle.ended;
-          if (deeper) perfCount('answer-sub-light');
-          const value = deeper ? subSearchDepth1(child.serialized, job.deepen!, matchupCache, true).score : leafValue(battle, matchupCache);
-          out.push({ i: job.i, j: job.j, value, ended: battle.ended });
+          out.push({ i: job.i, j: job.j, ...plainValue(root, job, matchupCache) });
           completed += 1;
           onDone?.(completed);
           continue;

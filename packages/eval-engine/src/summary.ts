@@ -39,7 +39,7 @@ function estimateSentence(analysis: TurnAnalysis, playerNames: PlayerNames): str
 function forcedWinSentence(side: SideAnalysis, player: string, ownBar: number): string | null {
   const forced = side.forcedWin;
   if (!forced || !forcedWinSpeaks(forced, ownBar)) return null;
-  // `turns` is the deepest proven line in own moves, so the win comes within it.
+  // `turns` is the fewest own moves by which the win reaches the printed share (`proofTurns`).
   const head = `${player} wins within ${forced.turns} turn${forced.turns === 1 ? '' : 's'} against every reply`;
   if (forced.open && forced.mass < 1) {
     const verb = forced.open.kind === 'hit' ? 'lands' : 'knocks out';

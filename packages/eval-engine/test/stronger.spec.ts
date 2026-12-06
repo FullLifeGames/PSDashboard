@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ForcedWinProver, proveForcedWin } from '../src/endgame/prover';
+import { ForcedWinProver, PROVER_BUDGET, proveForcedWin } from '../src/endgame/prover';
 import { createRootPosition } from '../src/forward-model';
 import { searchOptions } from '../src/search/options';
 import { forcedWinInput } from '../src/search/forced-win-apply';
@@ -10,6 +10,8 @@ import type { ReplayData } from '@fulllifegames/replay-core';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { serializeLiveBattle } from '../src/serialize';
 import { searchPosition } from '../src/search/position';
+import { forcedWinFor } from '../src/search/forced-win';
+import type { ForcedWinInput } from '../src/types';
 import { reconstruct } from './arrival-turn';
 
 
@@ -123,25 +125,23 @@ describe('a stronger play, doubles', () => {
     prepare: battle => { battle.sides[1].pokemon[0].hp = 1; battle.sides[1].pokemon[1].hp = 1; },
   };
 
-  test('against every legal reply: the winner is the damaging pair, and the line plays to the win', async () => {
+  test('against every legal reply: the played pair already wins, so no stronger play is found', async () => {
     const { serialized } = await serializedBoard(DOUBLES);
     const order = ['move splash, move splash', 'move earthquake, move splash'];
     expect(proof(serialized, order).mass, 'the production prover sees the same win').toBe(1);
     const step = strongerStep(serialized, REQUEST('p1', { rootOrder: order, played: order[0] }));
-    expect(step.status).toBe('found');
+    expect(step.status).toBe('none');
     expect(step.chance).toBe(1);
-    expect(step.played).toBe(0);
-    expect(step.line!.choice).toBe('move earthquake, move splash');
+    expect(step.played).toBe(1);
+    expect(step.line).toBeUndefined();
     expect(step.spent.cells).toBeGreaterThanOrEqual(4);
-    expect(step.line!.steps[0].p2.choice).toMatch(/^move (splash|growl), move (splash|growl)$/);
-    for (const seed of ['1,2,3,4', '905,17,333,4096']) expect(won(await playLine(DOUBLES, step.line!, seed), 'p1')).toBe(true);
   }, 240_000);
 
   test('a played pair whose proof the budget cut reports no mass', async () => {
     const { serialized } = await serializedBoard(DOUBLES);
     const order = ['move earthquake, move splash', 'move splash, move splash'];
     const whole = strongerStep(serialized, REQUEST('p1', { rootOrder: order, played: order[1] }));
-    expect(whole.played, 'with the whole budget the second proof ends and reads 0').toBe(0);
+    expect(whole.played, 'with the whole budget the second proof ends and reads 1').toBe(1);
     const cells = cellsOfFirst(serialized, 'p1', order[0], 3);
     const cut = strongerStep(serialized, REQUEST('p1', { rootOrder: order, played: order[1], budget: { cells } }));
     expect(cut.chance, 'the first proof ended inside the budget').toBe(1);
@@ -165,6 +165,22 @@ describe('a stronger play, doubles', () => {
     expect(step.line!.end, 'the line ends in the proof side\'s favor').toBeGreaterThan(0.9);
     expect(step.spent.cells).toBeLessThan(600);
   }, 300_000);
+
+  test('Champions VGC 2658157857 turn 7: proof mode with the card\'s root choice first finds the card\'s win, where the label order\'s first candidate spends the cap', async () => {
+    await loadSimMods('gen9championsdoublescustomgame');
+    const board = JSON.parse(readFileSync(new URL('./fixtures/forced-win/panel-cap-gen9championsvgc2026regmb-2658157857-t7.json', import.meta.url), 'utf-8')) as
+      { serialized: string; input: ForcedWinInput; expected: { side: 'p1' | 'p2'; mass: number; turns: number } };
+    const card = forcedWinFor(createRootPosition(board.serialized, board.input.ruleset), board.input)!;
+    expect(card.side).toBe(board.expected.side);
+    expect(card.proof.mass).toBeCloseTo(board.expected.mass, 9);
+    expect(card.proof.turns).toBe(board.expected.turns);
+    const rootOrder = board.input.rootOrder[card.side];
+    expect(card.proof.rootChoice, 'the card names the choice it proved').toBeDefined();
+    const step = strongerStep(board.serialized, REQUEST(card.side, { rootOrder, turns: card.proof.turns, tera: board.input.tera, sleepClause: board.input.sleepClause, ruleset: board.input.ruleset, proof: { choice: card.proof.rootChoice } }));
+    expect(step.status).toBe('found');
+    expect(step.chance!).toBeGreaterThanOrEqual(card.proof.mass - 1e-9);
+    expect(step.line!.choice).toBe(card.proof.rootChoice);
+  }, 600_000);
 });
 
 await loadSimMods('gen9championsou');
@@ -246,6 +262,17 @@ describe('a stronger play on the corpus', () => {
     expect(won(await playLineOn((await rebuild()).runtime, step.line!), 'p2')).toBe(true);
   }, 300_000);
 
+  test('649664 t23: the card\'s prover keeps devin\'s one-turn win within its 100 cells', async () => {
+    const name = 'smogtours-gen6ou-649664';
+    const { runtime } = await reconstruct(name, 23, fixture(name));
+    const serialized = serializeLiveBattle(runtime.battleStream.battle!);
+    const ranking = searchPosition(serialized, { depth: 1, samples: 1, mode: 'matrix', ruleset: 'standard', tera: true });
+    const proof = proveForcedWin(serialized, { side: 'p2', rootOrder: ranking.perSide.p2.map(row => row.choice), tera: true, ruleset: 'standard' });
+    expect(proof.mass).toBeCloseTo(0.5175, 4);
+    expect(proof.turns).toBe(1);
+    expect(proof.cells).toBeLessThanOrEqual(PROVER_BUDGET.cells);
+  }, 300_000);
+
   test('562428 t22: BKC\'s Shadow Ball wins in every roll within three turns through the replacement after Dragapult\'s faint, and the foe\'s step answers none', async () => {
     const name = 'smogtours-gen8ou-562428';
     const rebuild = () => reconstruct(name, 22, fixture(name));
@@ -279,17 +306,51 @@ describe('a stronger play on the corpus', () => {
     expect(won(await playLineOn((await rebuild()).runtime, step.line!), scene.side)).toBe(true);
   }, 300_000);
 
-  test('Champions VGC 2695803506 t10: juacox300 (doubles 1 v 1), every legal reply of Delphox-Mega is answered inside the budget', async () => {
+  test('2630685175 t10 (VGC): the played High Horsepower + Fake Out proves 2 in 3, the second Protect holding one time in three', async () => {
+    const name = 'gen9vgc2026regi-2630685175';
+    const { runtime } = await reconstruct(name, 10, fixture(name));
+    const serialized = serializeLiveBattle(runtime.battleStream.battle!);
+    const settings = { depth: 1 as const, samples: 1, mode: 'matrix' as const, ruleset: 'vgc', tera: true };
+    const rootOrder = forcedWinInput(searchPosition(serialized, settings), settings).rootOrder.p1;
+    const step = strongerStep(serialized, REQUEST('p1', { turns: 2, tera: true, ruleset: 'vgc', rootOrder, proof: {}, played: 'move highhorsepower 2, move fakeout 2' }));
+    expect(step.played).toBeCloseTo(2 / 3, 9);
+  }, 300_000);
+
+  test('Champions VGC 2695803506 t10: juacox300 (doubles 1 v 1) has Kowtow Cleave at 1 in 10 against every legal reply of Delphox-Mega, inside the budget', async () => {
     const name = 'gen9championsvgc2026regmc-2695803506';
     const { runtime } = await reconstruct(`champions/${name}`, 10, fixture(name));
     const serialized = serializeLiveBattle(runtime.battleStream.battle!);
     const ranking = searchPosition(serialized, { depth: 1, samples: 1, mode: 'matrix', ruleset: 'champions', tera: true });
     const rootOrder = ranking.perSide.p2.map(row => row.choice);
     const step = strongerStep(serialized, REQUEST('p2', { rootOrder, tera: true, ruleset: 'champions' }));
-    // Probe: the production prover at 100 and 400 cells reads mass 0 on this board too.
-    expect(step.status).toBe('none');
-    expect(step.chance).toBeUndefined();
-    expect(step.line).toBeUndefined();
+    expect(step.status).toBe('found');
+    expect(step.chance).toBeCloseTo(0.1, 9);
+    expect(step.line!.label).toBe('Kowtow Cleave');
     expect(step.spent.cells).toBeLessThan(600);
   }, 300_000);
+});
+
+describe('the caveat of the proof a stronger step reports', () => {
+  const HITS = (format: string, foes: number): Board => ({
+    format,
+    p1: [mon('Snorlax', ['Tackle'], { level: 100 })],
+    p2: [mon('Snorlax', ['Splash'], { level: 100 })],
+    prepare: battle => { battle.sides[1].pokemon[0].hp = foes; },
+  });
+  const DOUBLES_HITS: Board = {
+    format: 'gen9doublescustomgame',
+    p1: [mon('Pikachu', ['Splash', 'Earthquake']), mon('Pidgeot', ['Splash'])],
+    p2: [mon('Pikachu', ['Splash', 'Growl']), mon('Pikachu', ['Splash', 'Growl'])],
+  };
+
+  test.each([
+    { game: 'singles', board: HITS('gen9customgame', 150), order: ['move tackle'], caveat: 'middle-roll' },
+    { game: 'singles, one turn', board: HITS('gen9customgame', 1), order: ['move tackle'], caveat: 'none' },
+    { game: 'doubles', board: DOUBLES_HITS, order: ['move earthquake, move splash'], caveat: 'middle-roll' },
+  ])('$game: the step carries the caveat of its proof', async ({ board, order, caveat }) => {
+    const { serialized } = await serializedBoard(board);
+    const step = strongerStep(serialized, REQUEST('p1', { rootOrder: order }));
+    expect(step.status).toBe('found');
+    expect(step.caveat).toBe(caveat);
+  }, 120_000);
 });

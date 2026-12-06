@@ -45,7 +45,7 @@ const problem = validateBranchRuntime(runtime);
 if (problem) throw new Error(problem);
 if (!reconstructionReached(runtime, turn)) throw new Error(`the guessed sets could not reproduce turn ${turn}`);
 
-// depth 1 = the full joint matrix of this turn, one seed per cell: seconds,
+// depth 1 = the full joint matrix of this turn, one cell per pair of choices: seconds,
 // not minutes. Deeper settings and the MCTS mode take the same call.
 const result = searchPosition(serializeLiveBattle(runtime.battleStream.battle), { depth: 1, samples: 1 });
 

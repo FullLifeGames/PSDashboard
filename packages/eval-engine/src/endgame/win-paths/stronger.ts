@@ -1,11 +1,12 @@
 import { createRootPosition, legalChoices, positionBattle, type ChoiceOption, type SimPosition } from '../../forward-model.ts';
 import { searchOptions } from '../../search/options.ts';
 import { ForcedWinProver, type ProofPlan } from '../prover.ts';
-import { orderByOdds, orderByRanking, type Side } from '../prover-order.ts';
+import { orderByOdds, orderByRanking, proofCaveat, proofTurns, type Side } from '../prover-order.ts';
 import { WinMeter } from './budget.ts';
 import { luckUnder, type Chooser } from './luck.ts';
 import { awaitsReplacement } from './luck-path.ts';
 import { greedyReplacements } from './replacement.ts';
+import type { ForcedWinCaveat } from '../../types.ts';
 import type { WinPathsRequest, WinStep } from './types.ts';
 
 // Each own choice is proved in ranking order, the best mass is the chance; the line is a witness, re-proved if missed.
@@ -48,12 +49,12 @@ function candidatesOf(root: SimPosition, side: Side, request: WinPathsRequest): 
   return named ? [named, ...ranked.filter(option => option.choice !== choice)] : ranked;
 }
 
-interface Choice { mass: number; turns: number; plan: ProofPlan }
+interface Choice { mass: number; turns: number; caveat: ForcedWinCaveat; plan: ProofPlan }
 
 const sameMass = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
 
 const choiceOf = (proof: ReturnType<ForcedWinProver['candidateProof']>): Choice | null =>
-  proof.plan && proof.proven.mass > 0 ? { mass: proof.proven.mass, turns: proof.proven.turns, plan: proof.plan } : null;
+  proof.plan && proof.proven.mass > 0 ? { mass: proof.proven.mass, turns: proofTurns(proof.proven), caveat: proofCaveat(proof.proven), plan: proof.plan } : null;
 
 const playedOpens = (played: Choice | null, best: Choice | null): boolean =>
   !!played && !!best && (played.mass > best.mass || sameMass(played.mass, best.mass)) && played.turns <= best.turns;
@@ -87,7 +88,9 @@ export function strongerStep(serialized: string, request: WinPathsRequest, meter
   meter.cells = prover.cells;
   const beside = played === undefined ? {} : { played };
   if (!best || (!request.proof && best.mass <= (played ?? 0))) return done({ status: prover.capped ? 'stopped' : 'none', ...(best ? { chance: best.mass } : {}), ...beside });
-  const witness = luckUnder(serialized, { ...request, floor: 0 }, meter, planChooser(side, request, best.plan, meter, provers, turns));
-  meter.cells = [...provers.values()].reduce((sum, item) => sum + item.cells, 0);
-  return done({ status: 'found', chance: best.mass, turns: best.turns, ...beside, ...(witness.line ? { line: witness.line } : {}) });
+  const lineMeter = new WinMeter(request.budget);
+  const witness = luckUnder(serialized, { ...request, floor: 0 }, lineMeter, planChooser(side, request, best.plan, meter, provers, turns));
+  meter.cells = [...provers.values()].reduce((sum, item) => sum + item.cells, 0) + lineMeter.cells;
+  meter.turns += lineMeter.turns;
+  return done({ status: 'found', chance: best.mass, turns: best.turns, caveat: best.caveat, ...beside, ...(witness.line ? { line: witness.line } : {}) });
 }

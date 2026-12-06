@@ -1,4 +1,4 @@
-import type { WinStep } from '@fulllifegames/eval-engine';
+import type { ForcedWinCaveat, WinStep } from '@fulllifegames/eval-engine';
 import { activeNamesAt, lineBlocks, rankWords, type LineBlockView, type LinesHost } from './line-view';
 
 type Side = 'p1' | 'p2';
@@ -77,22 +77,30 @@ export function showdownWords(label: string): string {
   return out.join(' + ');
 }
 
+const stepTurns = (step: WinStep, ctx: WinPathsViewContext): number => (ctx.question === 'proof' ? step.turns : undefined) ?? ctx.turns ?? TURNS;
+
+function neverActedSentence(step: WinStep, ctx: WinPathsViewContext, played: number): string {
+  const body = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side][0] || 'The Pokémon';
+  const staying = played > 0 ? `staying in wins in ${chanceText(played)} of the dice` : `the engine proves no win within ${turnWords(stepTurns(step, ctx))} for staying in`;
+  return `${body} was knocked out before it moved, so the log shows no choice; ${staying}.`;
+}
+
 function playedSentence(step: WinStep, ctx: WinPathsViewContext): string {
   if (step.played === undefined) return '';
+  if (ctx.playedNeverActed) return neverActedSentence(step, ctx, step.played);
   const player = ctx.playerNames[ctx.side === 'p1' ? 0 : 1];
-  const chance = chanceText(step.played);
-  if (ctx.playedNeverActed) {
-    const body = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side][0] || 'The Pokémon';
-    return `${body} was knocked out before it moved, so the log shows no choice; staying in wins in ${chance} of the dice.`;
-  }
   if (ctx.question === 'proof' && ctx.playedLabel !== null && ctx.playedLabel === step.line?.label) return `${player} played this choice.`;
-  return `What ${player} played${ctx.playedLabel ? `, ${showdownWords(ctx.playedLabel)},` : ''} wins in ${chance} of the dice.`;
+  const choice = ctx.playedLabel ? `, ${showdownWords(ctx.playedLabel)}` : '';
+  if (step.played === 0) return `The engine proves no win within ${turnWords(stepTurns(step, ctx))} for what ${player} played${choice}.`;
+  return `What ${player} played${choice ? `${choice},` : ''} wins in ${chanceText(step.played)} of the dice.`;
 }
+
+const CAVEAT_SUFFIX: Partial<Record<ForcedWinCaveat, string>> = { 'middle-roll': ' (with the middle damage roll after a hit)', 'sampled-rolls': ' (over sampled rolls)' };
 
 function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string): string | null {
   const own = step.line?.label ?? 'This choice';
-  const sampled = ctx.doubles ? ' (over sampled rolls)' : '';
-  const wins = step.chance === undefined ? '' : `${own} wins within ${turnWords((ctx.question === 'proof' ? step.turns : undefined) ?? ctx.turns ?? TURNS)} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
+  const sampled = step.caveat === undefined ? (ctx.doubles ? CAVEAT_SUFFIX['sampled-rolls'] : '') : CAVEAT_SUFFIX[step.caveat] ?? '';
+  const wins = step.chance === undefined ? '' : `${own} wins within ${turnWords(stepTurns(step, ctx))} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
   return [wins, playedSentence(step, ctx)].filter(Boolean).join(' ') || null;
 }
 

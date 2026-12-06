@@ -47,7 +47,7 @@ describe('WinPathsPanel, singles', () => {
     const panel = screen.getByRole('region', { name: 'How could Pepitopalotin have won?' });
     expect(within(panel).getByText('How could Pepitopalotin have won?')).toBeInTheDocument();
     expect(within(panel).getAllByText(/^[123] · /).map(node => node.textContent)).toEqual(['1 · A stronger play', '2 · Luck', '3 · A mistake by Tzon']);
-    expect(within(panel).getByText('Hydro Pump wins within 3 turns in 52 % of the dice whatever Tzon plays. What Pepitopalotin played, Hydro Pump, wins in 0 % of the dice.')).toBeInTheDocument();
+    expect(within(panel).getByText('Hydro Pump wins within 3 turns in 52 % of the dice whatever Tzon plays. The engine proves no win within 3 turns for what Pepitopalotin played, Hydro Pump.')).toBeInTheDocument();
     expect(within(panel).getByText('This sequence: 10.8 %.')).toBeInTheDocument();
     expect(within(panel).getAllByText(/^A sequence's chance multiplies the dice whose other result would change who faints/)).toHaveLength(1);
     expect(within(panel).getByText('If Tzon had played Scald (its second choice) on turn 24, Pepitopalotin wins: this sequence has 84 %.')).toBeInTheDocument();

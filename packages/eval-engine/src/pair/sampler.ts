@@ -6,15 +6,13 @@ import { BASE_DRAWS, leafValue } from '../search/leaf.ts';
 import type { CellSample } from '../search/cell-sampler.ts';
 import { drawPlain, firstDraw, outcomeGroups, stateGroups, VERIFY_STATE_RULE, type StateGroup } from '../search/verify-cell.ts';
 import { cellSeeds } from '../search/root-quantile.ts';
+import { treeCellSample } from '../search/tree-cell.ts';
 import { drawPair, type PairDraw } from './draw.ts';
-import { parsePairChoice, planTimeFallback } from './guards.ts';
+import { parsePairChoice, planTimeFallback, SEED_BOUND } from './guards.ts';
 import { memoKillTable, type KillTable } from './kill-table.ts';
 import { readPattern, type EntriesFor, type PairEvent, type PairOutcome, type Pattern, type PatternRead, type TableFor } from './pattern.ts';
 import { eventSecondaries } from '../search/secondary-classes.ts';
 import type { PairScript } from './prng.ts';
-
-// The first natural draw names the events; the heaviest unseen outcome is drawn next, its event answered the other way.
-// It stops at coverage 0.95, at the draw budget or when no candidate carries 0.01 of mass; unpriced rules use the mean.
 
 export const PAIR_DRAW_BUDGET = 16;
 export const FALLBACK_DRAWS = BASE_DRAWS + 3;
@@ -38,7 +36,7 @@ interface Found {
 }
 interface Candidate { parent: string; id: string; prior: number; branch: Branch; prefix: PairEvent[]; flipKey: string; outcome: PairOutcome; tokens?: string[] }
 interface Cell {
-  root: SimPosition; p1Choice: string; p2Choice: string; samples: number; matchupCache: MatchupCache; tableFor: TableFor; entriesFor: EntriesFor; plainDraws?: number;
+  root: SimPosition; p1Choice: string; p2Choice: string; samples: number; matchupCache: MatchupCache; tableFor: TableFor; entriesFor: EntriesFor; plainDraws?: number; byDice: boolean;
   /** The cell's own seed list, slot s where slot s of the fixed lists stood (the matrix's first draw is slot 0). */
   seeds: readonly PRNGSeed[];
 }
@@ -70,8 +68,13 @@ export function entriesOf(battle: Battle): EntriesFor {
   };
 }
 
-// Rule F: the plain mean over the eight fallback seeds; a verify cell draws `plainDraws` seeds.
+// Rule F: the cell's dice tree, else the mean of the eight fallback seeds; a verify cell draws `plainDraws` seeds.
 function fallbackCell(cell: Cell, first: PairDraw | null, reason: string, spent: number): PairCell {
+  if (cell.byDice && !cell.plainDraws && !SEED_BOUND.has(reason)) {
+    const seedChild = (): SimPosition => first?.child ?? advancePosition(cell.root, cell.p1Choice, cell.p2Choice, cell.seeds[0]);
+    const tree = treeCellSample(cell.root, cell.p1Choice, cell.p2Choice, cell.matchupCache, seedChild);
+    if (tree) return { kind: 'sample', sample: tree, via: 'fallback', reason, draws: spent + 1 };
+  }
   if (cell.plainDraws) {
     const draws = cell.seeds.slice(0, cell.plainDraws).map((seed, index) =>
       (index === 0 && first ? first : drawPlain(cell.root, cell.p1Choice, cell.p2Choice, seed, cell.matchupCache)));
@@ -235,13 +238,13 @@ function plan(cell: Cell, first: PairDraw, firstPattern: Pattern): PairCell {
 }
 
 export function pairCellSample(
-  root: SimPosition, p1Choice: string, p2Choice: string, samples: number, matchupCache: MatchupCache, plainDraws?: number,
+  root: SimPosition, p1Choice: string, p2Choice: string, samples: number, matchupCache: MatchupCache, plainDraws?: number, byDice = false,
 ): PairCell {
   const battle = positionBattle(root);
   const p1 = parsePairChoice(battle, 0, p1Choice);
   const p2 = parsePairChoice(battle, 1, p2Choice);
   if (!p1 || !p2) return { kind: 'skip' };
-  const cell: Cell = { root, p1Choice, p2Choice, samples, matchupCache, tableFor: tablesFor(root), entriesFor: entriesOf(battle), seeds: cellSeeds(root, p1Choice, p2Choice), ...(plainDraws ? { plainDraws } : {}) };
+  const cell: Cell = { root, p1Choice, p2Choice, samples, matchupCache, tableFor: tablesFor(root), entriesFor: entriesOf(battle), seeds: cellSeeds(root, p1Choice, p2Choice), byDice, ...(plainDraws ? { plainDraws } : {}) };
   const early = planTimeFallback(battle, [p1, p2]);
   if (early) return fallbackCell(cell, null, early, 0);
   const first = drawn(cell, cell.seeds[0], NO_SCRIPTS);

@@ -246,6 +246,16 @@ describe('useWinPaths, the winner\'s line', () => {
     expect(hook.current.run).toMatchObject({ question: 'lost', side: 'p2' });
   });
 
+  test.each([['singles', 'move scald', 'move hydropump'], ['doubles', 'move scald 1, move protect', 'move hydropump 1, move protect']])('%s: a proof whose root choice is in the list asks with that choice first', async (kind, first, second) => {
+    const own = [rankedChoice(first, 'Scald', 0.3), rankedChoice(second, 'Hydro Pump', 0.29)];
+    const proved: EvalResult = { ...evalResult(kind as 'singles' | 'doubles'), perSide: { ...evalResult('singles').perSide, p1: own }, forcedWin: proofOf({ rootChoice: second }) };
+    const { result: hook } = renderHook(() => useWinPaths(app({ results: [null, null, proved, null] }), REPLAY(`g33${kind}`, 'BKC')));
+    act(() => hook.current.show(3, 'card', 'proof'));
+    await flush();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].request).toMatchObject({ side: 'p1', turns: 2, rootOrder: [own[1].choice, own[0].choice], proof: { choice: second } });
+  });
+
   test('a proof without a sure strike asks with an empty proof, and a game without a loser still offers it', async () => {
     const results = [null, null, { ...evalResult('singles'), forcedWin: proofOf({ side: 'p2', turns: 1 }) }, null];
     const { result: hook } = renderHook(() => useWinPaths(app({ results }), { ...REPLAY('g31'), log: '|turn|4\n|tie' }));

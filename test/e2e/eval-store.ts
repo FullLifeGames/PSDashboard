@@ -36,7 +36,7 @@ export const EVAL_STORE_CAPTURES: EvalStoreCapture[] = [
   { replay: 'gen9championsou-2691703002', settings: S_MATRIX, turns: [8, 12, 5] },
   { replay: 'smogtours-gen6ou-649664', settings: S_MATRIX, winPaths: true, proofTurns: [24] },
   { replay: 'gen9championsvgc2026regmc-2695803506', settings: S_MATRIX, winPaths: true },
-  { replay: 'gen9vgc2026regi-2629703929', settings: S_MATRIX, winPaths: true, proofTurns: [13] },
+  { replay: 'gen9vgc2026regi-2629703929', settings: S_MATRIX, winPaths: true, proofTurns: [10] },
   { replay: 'smogtours-gen9doublesou-912045', settings: S_MATRIX, winPaths: true },
 ];
 

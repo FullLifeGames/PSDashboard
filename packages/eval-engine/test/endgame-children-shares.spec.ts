@@ -22,13 +22,13 @@ async function afterFirstProtect(name: string): Promise<SimPosition> {
   await loadSimMods('gen9championsdoublescustomgame');
   const board = scene(name);
   const root = createRootPosition(board.serialized, board.ruleset);
-  return endgameChildren(root, OWN, 'move protect', 6).children[0].position;
+  return endgameChildren(root, OWN, 'move protect', 6, { tree: false }).children[0].position;
 }
 
 describe.each(SCENE_1)('Champions VGC 2682637901 turn 6, the second Protect against Heat Wave and Aqua Jet (%s)', name => {
   test('the failed repeat ends the game before the paralysis die is drawn: its share is 2/3, the shares sum to 1', async () => {
     const child = await afterFirstProtect(name);
-    const cell = endgameChildren(child, OWN, 'move protect', 3);
+    const cell = endgameChildren(child, OWN, 'move protect', 3, { tree: false });
     expect(cell.unpriced).toBe(true);
     const split = cell.delaySplit?.();
     expect(split, 'the recorded dice explain every draw of the cell').toBeTruthy();
@@ -71,7 +71,7 @@ describe('two dice that both fall in every branch keep the product of the other 
     expect(dice.length).toBe(2);
     const [a, b] = dice;
     const expected = [a.held * b.held, a.other * b.held, b.other * a.held].sort((x, y) => x - y);
-    const cell = endgameChildren(root, 'move tackle', 'move tackle', 6);
+    const cell = endgameChildren(root, 'move tackle', 'move tackle', 6, { tree: false });
     expect(cell.children.map(child => child.share).sort((x, y) => x - y)).toEqual(expected.map(share => expect.closeTo(share, 12)));
     expect(positionBattle(root).gameType).toBe('singles');
   });
@@ -88,7 +88,7 @@ describe.each(['singles', 'doubles'] as const)('the second Protect against a mov
     let split = 0;
     for (const pp of PP_LISTS) {
       const cell = stalledCell(rules, mode, strike, 'protect', pp);
-      const children = endgameChildren(cell.root, cell.own, cell.foe);
+      const children = endgameChildren(cell.root, cell.own, cell.foe, undefined, { tree: false });
       if (!children.unpriced) continue;
       const read = children.delaySplit?.();
       expect(read, `own PP ${pp.own}, foe PP ${pp.foe}: the recorded dice explain every draw`).toBeTruthy();
@@ -109,7 +109,7 @@ describe('a flipped miss that reaches a die the recorded turn never drew', () =>
     await loadSimMods('gen9championsou');
     const board = scene('forced-win/tripleaxel-miss-gen9championsou-2691886974-t22');
     const root = createRootPosition(board.serialized, board.ruleset);
-    const cell = endgameChildren(root, 'move tripleaxel', 'move dracometeor', 6);
+    const cell = endgameChildren(root, 'move tripleaxel', 'move dracometeor', 6, { tree: false });
     const triple = accuracy(CHAMPIONS, 'tripleaxel');
     const draco = accuracy(CHAMPIONS, 'dracometeor');
     expect(cell.children.reduce((total, child) => total + child.share, 0)).toBeCloseTo(1, 12);
@@ -120,7 +120,7 @@ describe('a flipped miss that reaches a die the recorded turn never drew', () =>
     await loadSimMods('gen9championsdoublescustomgame');
     const board = scene('forced-win/highhorsepower-miss-gen9championsvgc2026regmbbo3-2679036012-t6');
     const root = createRootPosition(board.serialized, board.ruleset);
-    const cell = endgameChildren(root, 'move highhorsepower 2, move psychocut 2', 'move heatwave', 6);
+    const cell = endgameChildren(root, 'move highhorsepower 2, move psychocut 2', 'move heatwave', 6, { tree: false });
     const turned = cell.children.filter(child => child.turned);
     const miss = 1 - accuracy(CHAMPIONS, 'highhorsepower');
     expect(turned.length).toBeGreaterThan(1);
