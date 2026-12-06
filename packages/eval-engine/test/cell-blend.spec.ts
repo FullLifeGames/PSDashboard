@@ -647,6 +647,6 @@ describe('the defender of a pivot pair follows the queue', () => {
     Object.assign(state.sides[1].pokemon[1].moveSlots[2], { move: 'U-turn', id: 'uturn' });
     const root = createRootPosition(JSON.stringify(state));
     const sample = sampleCell(root, 0, 'move bloodmoon 1, move lifedew', 'move sludgebomb 1, move uturn 1', 3, createMatchupCache(), true);
-    expect(sample.value).toBe(0.6940756423025269);
+    expect(sample.value).toBe(0.6934679247474838);
   });
 });

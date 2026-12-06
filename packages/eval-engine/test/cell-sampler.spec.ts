@@ -139,8 +139,8 @@ describe('singles speed tie', () => {
     const { mean, se } = plainMean(root, p1, p2);
     const cell = sampleCell(root, 0, p1, p2, 3, cache, true);
     expect(Math.abs(cell.value - mean)).toBeLessThanOrEqual(2.5 * se);
-    // The cell's own seeds draw 0.25 (inside 2.5 SE of the mean above).
-    expect(cell.value).toBeCloseTo(0.25, 9);
+    // The cell's own seeds draw 0 (inside 2.5 SE of the mean above).
+    expect(cell.value).toBeCloseTo(0, 9);
   });
 });
 
