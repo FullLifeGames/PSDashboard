@@ -1,8 +1,9 @@
-import { State, type Battle } from '@pkmn/sim';
+import type { Battle } from '@pkmn/sim';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { mergeLeaves } from '../src/dice/cell-tree';
 import { genShape } from '../src/dice/recognize';
 import { boardFacts } from '../src/endgame/board-facts';
+import { serializeBattleStable } from '../src/forward/serialize';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { boardOf, CHAMPIONS, clicksOf, PIKACHU, playClicks, RULES, stableLog, type Mode, type Rules } from './dice-fixtures';
 import { dieOf, forcedOn, monOf, outfitBoard } from './dice-sweep-support';
@@ -52,7 +53,7 @@ describe.each(MODES)('the dice tree of one cell, %s', mode => {
     const natural = naturalOf(board, clicks);
     expect(leaf.share).toBe(1);
     expect(stableLog(leaf.battle)).toBe(stableLog(natural));
-    expect(JSON.stringify(State.serializeBattle(leaf.battle))).toBe(JSON.stringify(State.serializeBattle(natural)));
+    expect(serializeBattleStable(leaf.battle)).toBe(serializeBattleStable(natural));
     expect(leaf.battle.prng.getSeed()).toEqual(natural.prng.getSeed());
     expect(tree.ok && tree.plays).toBe(1);
     expect(liveState(board), 'the live board').toBe(before);
