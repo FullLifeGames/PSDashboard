@@ -100,7 +100,7 @@ export function createParserState(format = ''): ParserState {
   };
 }
 
-// @pkmn/client 0.7.4 never charges Pressure's extra PP point: `getPressurePP` compares an ID with the name `Pressure`.
+// @pkmn/client 0.7.5 `getPressurePP` throws for a species outside the generation (no null check): this copy guards it.
 // eslint-disable-next-line names/no-new-dex-name -- the client's own ability ID, held to the simulator by the Pressure rows of low-pp-sweep.spec.ts
 const PRESSURE = 'pressure';
 type PressurePP = number | [number, number];
