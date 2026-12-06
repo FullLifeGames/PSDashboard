@@ -1,0 +1,159 @@
+{
+  "id": "gen1randombattle-638045391",
+  "details": {
+    "gen": 1,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": false,
+    "turns": 19,
+    "winner": "p1",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "MCVPodge",
+        "leads": [
+          "Zapdos"
+        ],
+        "brought": [
+          "Zapdos",
+          "Meowth",
+          "Magneton"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Lord meganium",
+        "leads": [
+          "Hitmonchan"
+        ],
+        "brought": [
+          "Hitmonchan",
+          "Snorlax",
+          "Mr. Mime",
+          "Beedrill",
+          "Articuno",
+          "Pidgey"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Snorlax",
+        "turn": 5
+      },
+      {
+        "side": "p2",
+        "pokemon": "Hitmonchan",
+        "turn": 9
+      },
+      {
+        "side": "p1",
+        "pokemon": "Zapdos",
+        "turn": 11
+      },
+      {
+        "side": "p2",
+        "pokemon": "Mr. Mime",
+        "turn": 12
+      },
+      {
+        "side": "p2",
+        "pokemon": "Beedrill",
+        "turn": 14
+      },
+      {
+        "side": "p1",
+        "pokemon": "Meowth",
+        "turn": 15
+      },
+      {
+        "side": "p2",
+        "pokemon": "Articuno",
+        "turn": 17
+      },
+      {
+        "side": "p2",
+        "pokemon": "Pidgey",
+        "turn": 19
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Zapdos",
+        "lead": true,
+        "moves": [
+          "Drill Peck",
+          "Thunder Wave",
+          "Agility",
+          "Thunderbolt"
+        ]
+      },
+      {
+        "name": "Meowth",
+        "lead": false,
+        "moves": [
+          "Slash"
+        ]
+      },
+      {
+        "name": "Magneton",
+        "lead": false,
+        "moves": [
+          "Thunder Wave",
+          "Thunderbolt"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Hitmonchan",
+        "lead": true,
+        "moves": [
+          "Agility",
+          "Seismic Toss"
+        ]
+      },
+      {
+        "name": "Snorlax",
+        "lead": false,
+        "moves": [
+          "Amnesia",
+          "Body Slam"
+        ]
+      },
+      {
+        "name": "Mr. Mime",
+        "lead": false,
+        "moves": [
+          "Psychic"
+        ]
+      },
+      {
+        "name": "Beedrill",
+        "lead": false,
+        "moves": [
+          "Double-Edge"
+        ]
+      },
+      {
+        "name": "Articuno",
+        "lead": false,
+        "moves": [
+          "Ice Beam",
+          "Blizzard"
+        ]
+      },
+      {
+        "name": "Pidgey",
+        "lead": false,
+        "moves": [
+          "Mirror Move"
+        ]
+      }
+    ]
+  ]
+}

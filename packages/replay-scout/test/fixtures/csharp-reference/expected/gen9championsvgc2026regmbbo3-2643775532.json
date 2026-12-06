@@ -1,0 +1,203 @@
+{
+  "id": "gen9championsvgc2026regmbbo3-2643775532",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 3,
+    "winner": "p2",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "DubiousVGC",
+        "leads": [
+          "Charizard",
+          "Basculegion"
+        ],
+        "brought": [
+          "Gholdengo",
+          "Charizard",
+          "Basculegion",
+          "Whimsicott"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "jmodri",
+        "leads": [
+          "Aerodactyl",
+          "Kingambit"
+        ],
+        "brought": [
+          "Aerodactyl",
+          "Kingambit"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Basculegion",
+        "turn": 1
+      },
+      {
+        "side": "p1",
+        "pokemon": "Whimsicott",
+        "turn": 3
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Gholdengo",
+        "ability": "Good as Gold",
+        "item": "Spell Tag",
+        "lead": false,
+        "moves": [
+          "Make It Rain",
+          "Shadow Ball",
+          "Nasty Plot",
+          "Protect"
+        ]
+      },
+      {
+        "name": "Incineroar",
+        "ability": "Intimidate",
+        "item": "Sitrus Berry",
+        "lead": false,
+        "moves": [
+          "Flare Blitz",
+          "Throat Chop",
+          "Parting Shot",
+          "Fake Out"
+        ]
+      },
+      {
+        "name": "Charizard",
+        "ability": "Blaze",
+        "item": "Charizardite Y",
+        "lead": false,
+        "moves": [
+          "Heat Wave",
+          "Weather Ball",
+          "Solar Beam",
+          "Protect"
+        ]
+      },
+      {
+        "name": "Garchomp",
+        "ability": "Rough Skin",
+        "item": "Life Orb",
+        "lead": false,
+        "moves": [
+          "Earthquake",
+          "Dragon Claw",
+          "Rock Slide",
+          "Protect"
+        ]
+      },
+      {
+        "name": "Basculegion",
+        "ability": "Adaptability",
+        "item": "Choice Scarf",
+        "lead": false,
+        "moves": [
+          "Wave Crash",
+          "Last Respects",
+          "Aqua Jet",
+          "Flip Turn"
+        ]
+      },
+      {
+        "name": "Whimsicott",
+        "ability": "Prankster",
+        "item": "Focus Sash",
+        "lead": false,
+        "moves": [
+          "Moonblast",
+          "Encore",
+          "Tailwind",
+          "Protect"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Aerodactyl",
+        "formName": "Aerodactyl-Mega",
+        "ability": "Unnerve",
+        "item": "Aerodactylite",
+        "lead": false,
+        "moves": [
+          "Rock Slide",
+          "Dual Wingbeat",
+          "Ice Fang",
+          "Tailwind"
+        ]
+      },
+      {
+        "name": "Garchomp",
+        "ability": "Rough Skin",
+        "item": "Life Orb",
+        "lead": false,
+        "moves": [
+          "Protect",
+          "Dragon Claw",
+          "Earthquake",
+          "Stomping Tantrum"
+        ]
+      },
+      {
+        "name": "Kingambit",
+        "ability": "Defiant",
+        "item": "Focus Sash",
+        "lead": false,
+        "moves": [
+          "Kowtow Cleave",
+          "Iron Head",
+          "Sucker Punch",
+          "Low Kick"
+        ]
+      },
+      {
+        "name": "Charizard",
+        "ability": "Blaze",
+        "item": "Charizardite Y",
+        "lead": false,
+        "moves": [
+          "Protect",
+          "Heat Wave",
+          "Solar Beam",
+          "Weather Ball"
+        ]
+      },
+      {
+        "name": "Sylveon",
+        "ability": "Pixilate",
+        "item": "Fairy Feather",
+        "lead": false,
+        "moves": [
+          "Protect",
+          "Hyper Voice",
+          "Hyper Beam",
+          "Quick Attack"
+        ]
+      },
+      {
+        "name": "Farigiraf",
+        "ability": "Armor Tail",
+        "item": "Sitrus Berry",
+        "lead": false,
+        "moves": [
+          "Trick Room",
+          "Roar",
+          "Twin Beam",
+          "Thunderbolt"
+        ]
+      }
+    ]
+  ]
+}

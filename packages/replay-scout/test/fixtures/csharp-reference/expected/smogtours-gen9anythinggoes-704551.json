@@ -1,0 +1,184 @@
+{
+  "id": "smogtours-gen9anythinggoes-704551",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 27,
+    "winner": "p2",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Inder",
+        "leads": [
+          "Miraidon"
+        ],
+        "brought": [
+          "Calyrex-Shadow",
+          "Miraidon",
+          "Arceus",
+          "Giratina-Origin",
+          "Skeledirge",
+          "Ting-Lu"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "SOULWIND",
+        "leads": [
+          "Arceus-Fairy"
+        ],
+        "brought": [
+          "Arceus-Ground",
+          "Arceus-Fairy",
+          "Miraidon",
+          "Arceus-Dark"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Skeledirge",
+        "turn": 4
+      },
+      {
+        "side": "p2",
+        "pokemon": "Arceus-Ground",
+        "turn": 16
+      },
+      {
+        "side": "p1",
+        "pokemon": "Ting-Lu",
+        "turn": 18
+      },
+      {
+        "side": "p1",
+        "pokemon": "Calyrex-Shadow",
+        "turn": 19
+      },
+      {
+        "side": "p1",
+        "pokemon": "Miraidon",
+        "turn": 21
+      },
+      {
+        "side": "p2",
+        "pokemon": "Arceus-Fairy",
+        "turn": 22
+      },
+      {
+        "side": "p1",
+        "pokemon": "Giratina-Origin",
+        "turn": 25
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Calyrex-Shadow",
+        "ability": "As One (Spectrier)",
+        "lead": false,
+        "moves": [
+          "Grass Knot",
+          "Astral Barrage"
+        ]
+      },
+      {
+        "name": "Miraidon",
+        "ability": "Hadron Engine",
+        "lead": false,
+        "moves": [
+          "Volt Switch",
+          "Draco Meteor"
+        ]
+      },
+      {
+        "name": "Arceus",
+        "lead": false,
+        "moves": [
+          "Swords Dance",
+          "Extreme Speed"
+        ]
+      },
+      {
+        "name": "Giratina-Origin",
+        "lead": false,
+        "moves": [
+          "Will-O-Wisp",
+          "Dragon Tail"
+        ]
+      },
+      {
+        "name": "Skeledirge",
+        "lead": false,
+        "moves": [
+          "Will-O-Wisp",
+          "Torch Song"
+        ]
+      },
+      {
+        "name": "Ting-Lu",
+        "ability": "Vessel of Ruin",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Spikes",
+          "Ruination"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Calyrex-Shadow",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Arceus-Ground",
+        "lead": false,
+        "moves": [
+          "Judgment",
+          "Recover",
+          "Ice Beam",
+          "Taunt"
+        ]
+      },
+      {
+        "name": "Arceus-Fairy",
+        "lead": false,
+        "moves": [
+          "Judgment",
+          "Recover",
+          "Calm Mind",
+          "Taunt"
+        ]
+      },
+      {
+        "name": "Giratina-Origin",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Miraidon",
+        "ability": "Hadron Engine",
+        "lead": false,
+        "moves": [
+          "Electro Drift",
+          "Taunt"
+        ]
+      },
+      {
+        "name": "Arceus-Dark",
+        "lead": false,
+        "moves": [
+          "Will-O-Wisp",
+          "Taunt"
+        ]
+      }
+    ]
+  ]
+}

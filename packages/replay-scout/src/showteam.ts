@@ -1,7 +1,7 @@
 import { DEX } from './data.ts';
 import { toId } from './ids.ts';
 import { arg, type LogLine } from './log-line.ts';
-import { addUnique, newMember, type Member, type ReaderState, type SideState } from './state.ts';
+import { addUnique, isFormOf, newMember, type Member, type ReaderState, type SideState } from './state.ts';
 
 // One entry of a packed sheet: NICKNAME|SPECIES|ITEM|ABILITY|MOVES|NATURE|EVS|GENDER|IVS|SHINY|LEVEL|MISC.
 interface SheetEntry {
@@ -42,8 +42,9 @@ export function readShowteam(state: ReaderState, line: LogLine): void {
 
 function speciesMember(side: SideState, species: string, claimed: Set<Member>): Member | undefined {
   const id = toId(species);
-  return side.team.find(member => !claimed.has(member)
-    && [member.name, member.formName, member.entryForme].some(name => name !== null && toId(name) === id));
+  const unclaimed = side.team.filter(member => !claimed.has(member));
+  return unclaimed.find(member => [member.name, member.formName, member.entryForme].some(name => name !== null && toId(name) === id))
+    ?? unclaimed.find(member => member.hidden && isFormOf(species, member.name));
 }
 
 function applyEntry(side: SideState, entry: SheetEntry, claimed: Set<Member>): void {
@@ -56,6 +57,7 @@ function applyEntry(side: SideState, entry: SheetEntry, claimed: Set<Member>): v
     side.team.push(member);
   }
   claimed.add(member);
+  if (member.hidden) member.entryForme ??= species;
   addUnique(member.altNames, nickname);
   addUnique(member.nicknames, nickname);
   const shown = (kind: 'moves' | 'items' | 'abilities') => side.team.flatMap(other => other[kind]);

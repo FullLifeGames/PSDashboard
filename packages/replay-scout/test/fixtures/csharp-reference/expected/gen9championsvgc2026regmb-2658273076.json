@@ -1,0 +1,174 @@
+{
+  "id": "gen9championsvgc2026regmb-2658273076",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 8,
+    "winner": "p2",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "rainha456",
+        "rating": 1743,
+        "leads": [
+          "Ampharos",
+          "Cofagrigus"
+        ],
+        "brought": [
+          "Ampharos",
+          "Cofagrigus",
+          "Mudsdale",
+          "Kangaskhan"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "lakaka siuuu",
+        "rating": 1699,
+        "leads": [
+          "Starmie",
+          "Kingambit"
+        ],
+        "brought": [
+          "Starmie",
+          "Kingambit",
+          "Garchomp",
+          "Farigiraf"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Cofagrigus",
+        "turn": 2
+      },
+      {
+        "side": "p2",
+        "pokemon": "Farigiraf",
+        "turn": 3
+      },
+      {
+        "side": "p2",
+        "pokemon": "Kingambit",
+        "turn": 4
+      },
+      {
+        "side": "p1",
+        "pokemon": "Ampharos",
+        "turn": 5
+      },
+      {
+        "side": "p1",
+        "pokemon": "Mudsdale",
+        "turn": 7
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Farigiraf",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Torkoal",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Ampharos",
+        "formName": "Ampharos-Mega",
+        "item": "Ampharosite",
+        "lead": false,
+        "moves": [
+          "Cotton Guard",
+          "Dragon Pulse",
+          "Protect"
+        ]
+      },
+      {
+        "name": "Cofagrigus",
+        "ability": "Mummy",
+        "lead": false,
+        "moves": [
+          "Trick Room",
+          "Body Press"
+        ]
+      },
+      {
+        "name": "Mudsdale",
+        "ability": "Inner Focus",
+        "item": "Life Orb",
+        "lead": false,
+        "moves": [
+          "Heavy Slam",
+          "High Horsepower"
+        ]
+      },
+      {
+        "name": "Kangaskhan",
+        "lead": false,
+        "moves": [
+          "Fake Out",
+          "Last Resort"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Starmie",
+        "formName": "Starmie-Mega",
+        "item": "Starminite",
+        "lead": false,
+        "moves": [
+          "Ice Spinner",
+          "Protect",
+          "Liquidation"
+        ]
+      },
+      {
+        "name": "Blaziken",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Kingambit",
+        "ability": "Defiant",
+        "item": "Chople Berry",
+        "lead": false,
+        "moves": [
+          "Kowtow Cleave"
+        ]
+      },
+      {
+        "name": "Garchomp",
+        "ability": "Rough Skin",
+        "item": "Life Orb",
+        "lead": false,
+        "moves": [
+          "Stomping Tantrum",
+          "Dragon Claw"
+        ]
+      },
+      {
+        "name": "Sylveon",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Farigiraf",
+        "item": "Sitrus Berry",
+        "lead": false,
+        "moves": [
+          "Trick Room",
+          "Twin Beam"
+        ]
+      }
+    ]
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "id": "smogtours-gen9challengecup1v1-888552",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 1,
+    "winner": "p2",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "methemoiselle",
+        "leads": [
+          "Ditto"
+        ],
+        "brought": [
+          "Ditto"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "starmaster",
+        "leads": [
+          "Zekrom"
+        ],
+        "brought": [
+          "Zekrom"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Ditto",
+        "turn": 1
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Surskit",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Infernape",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Wigglytuff",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Charmeleon",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Pikipek",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Ditto",
+        "ability": "Imposter",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Zekrom",
+        "ability": "Teravolt",
+        "lead": false,
+        "moves": [
+          "Outrage"
+        ]
+      },
+      {
+        "name": "Weezing-Galar",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Gothita",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Krookodile",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Goomy",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Frogadier",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

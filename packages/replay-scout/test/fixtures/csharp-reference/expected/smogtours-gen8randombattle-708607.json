@@ -1,0 +1,204 @@
+{
+  "id": "smogtours-gen8randombattle-708607",
+  "details": {
+    "gen": 8,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": false,
+    "turns": 26,
+    "winner": "p1",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "SOULWIND",
+        "leads": [
+          "Corsola"
+        ],
+        "brought": [
+          "Corsola",
+          "Cloyster",
+          "Jolteon",
+          "Obstagoon",
+          "Darmanitan",
+          "Mew"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Tuthur",
+        "leads": [
+          "Slowbro"
+        ],
+        "brought": [
+          "Slowbro",
+          "Rhydon",
+          "Alcremie",
+          "Shedinja",
+          "Golurk",
+          "Gyarados"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Corsola",
+        "turn": 3
+      },
+      {
+        "side": "p2",
+        "pokemon": "Rhydon",
+        "turn": 9
+      },
+      {
+        "side": "p1",
+        "pokemon": "Obstagoon",
+        "turn": 11
+      },
+      {
+        "side": "p2",
+        "pokemon": "Shedinja",
+        "turn": 17
+      },
+      {
+        "side": "p1",
+        "pokemon": "Cloyster",
+        "turn": 19
+      },
+      {
+        "side": "p2",
+        "pokemon": "Alcremie",
+        "turn": 20
+      },
+      {
+        "side": "p2",
+        "pokemon": "Slowbro",
+        "turn": 21
+      },
+      {
+        "side": "p2",
+        "pokemon": "Golurk",
+        "turn": 22
+      },
+      {
+        "side": "p1",
+        "pokemon": "Darmanitan",
+        "turn": 25
+      },
+      {
+        "side": "p2",
+        "pokemon": "Gyarados",
+        "turn": 26
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Corsola",
+        "lead": true,
+        "moves": [
+          "Stealth Rock",
+          "Scald"
+        ]
+      },
+      {
+        "name": "Cloyster",
+        "lead": false,
+        "moves": [
+          "Icicle Spear"
+        ]
+      },
+      {
+        "name": "Jolteon",
+        "lead": false,
+        "moves": [
+          "Shadow Ball",
+          "Thunderbolt"
+        ]
+      },
+      {
+        "name": "Obstagoon",
+        "item": "Flame Orb",
+        "lead": false,
+        "moves": [
+          "Knock Off",
+          "Close Combat",
+          "Facade"
+        ]
+      },
+      {
+        "name": "Darmanitan",
+        "item": "Life Orb",
+        "lead": false,
+        "moves": [
+          "U-turn",
+          "Flare Blitz",
+          "Rock Slide"
+        ]
+      },
+      {
+        "name": "Mew",
+        "lead": false,
+        "moves": [
+          "Psychic Fangs"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Slowbro",
+        "item": "Leftovers",
+        "lead": true,
+        "moves": [
+          "Scald",
+          "Teleport",
+          "Future Sight"
+        ]
+      },
+      {
+        "name": "Rhydon",
+        "item": "Eviolite",
+        "lead": false,
+        "moves": [
+          "Earthquake",
+          "Stealth Rock",
+          "Megahorn"
+        ]
+      },
+      {
+        "name": "Alcremie",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Recover",
+          "Dazzling Gleam"
+        ]
+      },
+      {
+        "name": "Shedinja",
+        "ability": "Wonder Guard",
+        "lead": false,
+        "moves": [
+          "Swords Dance"
+        ]
+      },
+      {
+        "name": "Golurk",
+        "item": "Life Orb",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Gyarados",
+        "ability": "Moxie",
+        "lead": false,
+        "moves": [
+          "Dragon Dance",
+          "Waterfall"
+        ]
+      }
+    ]
+  ]
+}

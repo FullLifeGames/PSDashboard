@@ -1,0 +1,180 @@
+{
+  "id": "gen9championsvgc2026regmb-2658843090",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 9,
+    "winner": "p1",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "crosseczek",
+        "rating": 1742,
+        "leads": [
+          "Incineroar",
+          "Farigiraf"
+        ],
+        "brought": [
+          "Mawile",
+          "Whimsicott",
+          "Incineroar",
+          "Farigiraf"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Shockey7",
+        "rating": 1799,
+        "leads": [
+          "Tyranitar",
+          "Scizor"
+        ],
+        "brought": [
+          "Garchomp",
+          "Tyranitar",
+          "Basculegion",
+          "Scizor"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Tyranitar",
+        "turn": 3
+      },
+      {
+        "side": "p2",
+        "pokemon": "Basculegion",
+        "turn": 5
+      },
+      {
+        "side": "p1",
+        "pokemon": "Farigiraf",
+        "turn": 5
+      },
+      {
+        "side": "p1",
+        "pokemon": "Mawile",
+        "turn": 7
+      },
+      {
+        "side": "p2",
+        "pokemon": "Scizor",
+        "turn": 7
+      },
+      {
+        "side": "p1",
+        "pokemon": "Incineroar",
+        "turn": 7
+      },
+      {
+        "side": "p2",
+        "pokemon": "Garchomp",
+        "turn": 9
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Mawile",
+        "formName": "Mawile-Mega",
+        "item": "Mawilite",
+        "lead": false,
+        "moves": [
+          "Play Rough",
+          "Rock Slide"
+        ]
+      },
+      {
+        "name": "Maushold",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Whimsicott",
+        "lead": false,
+        "moves": [
+          "Moonblast"
+        ]
+      },
+      {
+        "name": "Raichu",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Incineroar",
+        "ability": "Intimidate",
+        "item": "Life Orb",
+        "lead": false,
+        "moves": [
+          "Fake Out",
+          "Flare Blitz"
+        ]
+      },
+      {
+        "name": "Farigiraf",
+        "ability": "Armor Tail",
+        "item": "Colbur Berry",
+        "lead": false,
+        "moves": [
+          "Trick Room",
+          "Psychic"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Garchomp",
+        "formName": "Garchomp-Mega",
+        "item": "Garchompite",
+        "lead": false,
+        "moves": [
+          "Protect",
+          "Earth Power",
+          "Power Gem"
+        ]
+      },
+      {
+        "name": "Sneasler",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Tyranitar",
+        "ability": "Sand Stream",
+        "lead": false,
+        "moves": [
+          "Rock Slide"
+        ]
+      },
+      {
+        "name": "Corviknight",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Basculegion",
+        "lead": false,
+        "moves": [
+          "Protect"
+        ]
+      },
+      {
+        "name": "Scizor",
+        "item": "Life Orb",
+        "lead": false,
+        "moves": [
+          "Protect",
+          "Bullet Punch",
+          "Bug Bite"
+        ]
+      }
+    ]
+  ]
+}

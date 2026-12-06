@@ -82,7 +82,13 @@ SkelyStealth, Terastallized Latias into Ghost on turn 28:
 
 The barrel is the API. `test/regression/fixtures/api/replay-scout.txt` in the repository pins it.
 
-The package ports the log reading of the C# Replay Scouter, and the two are meant to read every replay alike. `test/replay-core-sweep.spec.ts` compares it with `@fulllifegames/replay-core` on that package's fixtures and lists each known difference with its reason.
+The package ports the log reading of the C# Replay Scouter, and the two read every replay alike. `test/csharp-reference-sweep.spec.ts` holds it to the C# reader on 38 replays: every generation's OU, VGC with and without Open Team Sheets, Champions, and the logs that test a rule (Illusion, Imposter, Trace, Skill Swap, Mummy, Fling, Bug Bite, Sticky Barb, As One, timer, tie). The C# reader wrote `test/fixtures/csharp-reference/expected/` from `test/fixtures/csharp-reference/logs/`; after a change to either reader, rewrite it from a ShowdownReplayScouter checkout:
+
+```sh
+dotnet run --project ShowdownReplayScouter.Cmd -- reference <logs> <expected>
+```
+
+`test/replay-core-sweep.spec.ts` compares it with `@fulllifegames/replay-core` on that package's fixtures and lists each known difference with its reason.
 
 ## Tests
 

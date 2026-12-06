@@ -1,0 +1,168 @@
+{
+  "id": "gen9vgc2026regi-2600840693",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 9,
+    "winner": "p1",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Sunny_zong",
+        "rating": 1557,
+        "leads": [
+          "Glimmora",
+          "Grimmsnarl"
+        ],
+        "brought": [
+          "Glimmora",
+          "Tatsugiri",
+          "Dondozo",
+          "Grimmsnarl"
+        ],
+        "tera": {
+          "pokemon": "Dondozo",
+          "type": "Grass",
+          "turn": 3
+        }
+      },
+      {
+        "side": "p2",
+        "player": "roykeenkennedy",
+        "rating": 1682,
+        "leads": [
+          "Grimmsnarl",
+          "Miraidon"
+        ],
+        "brought": [
+          "Calyrex-Ice",
+          "Grimmsnarl",
+          "Sinistcha-Masterpiece",
+          "Miraidon"
+        ],
+        "tera": {
+          "pokemon": "Miraidon",
+          "type": "Electric",
+          "turn": 1
+        }
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Glimmora",
+        "turn": 2
+      },
+      {
+        "side": "p2",
+        "pokemon": "Sinistcha-Masterpiece",
+        "turn": 3
+      },
+      {
+        "side": "p2",
+        "pokemon": "Calyrex-Ice",
+        "turn": 8
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Glimmora",
+        "item": "Focus Sash",
+        "lead": false,
+        "moves": [
+          "Toxic Spikes",
+          "Mortal Spin"
+        ]
+      },
+      {
+        "name": "Tatsugiri",
+        "ability": "Commander",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Dondozo",
+        "item": "Leftovers",
+        "teraType": "Grass",
+        "lead": false,
+        "moves": [
+          "Order Up",
+          "Protect",
+          "Dive"
+        ]
+      },
+      {
+        "name": "Calyrex-Shadow",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Kyogre",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Grimmsnarl",
+        "item": "Sticky Barb",
+        "lead": false,
+        "moves": [
+          "Light Screen",
+          "Trick"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Calyrex-Ice",
+        "ability": "As One (Glastrier)",
+        "lead": false,
+        "moves": [
+          "Glacial Lance",
+          "Trick Room"
+        ]
+      },
+      {
+        "name": "Annihilape",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Grimmsnarl",
+        "lead": false,
+        "moves": [
+          "Spirit Break",
+          "Reflect"
+        ]
+      },
+      {
+        "name": "Sinistcha-Masterpiece",
+        "item": "Rocky Helmet",
+        "lead": false,
+        "moves": [
+          "Matcha Gotcha"
+        ]
+      },
+      {
+        "name": "Miraidon",
+        "ability": "Hadron Engine",
+        "item": "Assault Vest",
+        "teraType": "Electric",
+        "lead": false,
+        "moves": [
+          "Electro Drift",
+          "Draco Meteor"
+        ]
+      },
+      {
+        "name": "Iron Hands",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

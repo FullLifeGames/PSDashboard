@@ -1,0 +1,116 @@
+{
+  "id": "smogtours-gen9challengecup1v1-923895",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 7,
+    "winner": "p2",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "starmaster",
+        "leads": [
+          "Hypno"
+        ],
+        "brought": [
+          "Hypno"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "watashi",
+        "leads": [
+          "Quagsire"
+        ],
+        "brought": [
+          "Quagsire"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Hypno",
+        "turn": 7
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Magby",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Lumineon",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Litleo",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Dachsbun",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Shinx",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Hypno",
+        "ability": "Forewarn",
+        "lead": false,
+        "moves": [
+          "Psycho Cut"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Fomantis",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Zebstrika",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Quagsire",
+        "item": "Zap Plate",
+        "lead": false,
+        "moves": [
+          "Ice Beam",
+          "Stockpile",
+          "Recover",
+          "Fling"
+        ]
+      },
+      {
+        "name": "Thundurus-Therian",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Mesprit",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Gible",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

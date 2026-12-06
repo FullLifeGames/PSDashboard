@@ -1,0 +1,116 @@
+{
+  "id": "smogtours-gen9challengecup1v1-923840",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 4,
+    "winner": "p1",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "starmaster",
+        "leads": [
+          "Porygon2"
+        ],
+        "brought": [
+          "Porygon2"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "watashi",
+        "leads": [
+          "Stantler"
+        ],
+        "brought": [
+          "Stantler"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Stantler",
+        "turn": 4
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Dusclops",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Porygon2",
+        "ability": "Trace",
+        "item": "Spell Tag",
+        "lead": false,
+        "moves": [
+          "Psychic",
+          "Trick Room"
+        ]
+      },
+      {
+        "name": "Flutter Mane",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Slugma",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Litleo",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Torterra",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Raboot",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Stantler",
+        "ability": "Frisk",
+        "item": "Punching Glove",
+        "lead": false,
+        "moves": [
+          "Stomp"
+        ]
+      },
+      {
+        "name": "Calyrex-Shadow",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Talonflame",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Hitmontop",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Rellor",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

@@ -24,3 +24,11 @@ test('a packed name that splitting at capitals cannot restore comes from the Dex
     '|move|p1a: Ogerpon|U-turn|p2a: Foe', '|showteam|p1|Ogerpon-Hearthflame||HeavyDutyBoots|MoldBreaker|Uturn,WillOWisp|||F|||50|']);
   expect(pokemonOf(game, 'p1', 'Ogerpon-Hearthflame')).toMatchObject({ items: ['Heavy-Duty Boots'], moves: ['U-turn', 'Will-O-Wisp'] });
 });
+
+test('a sheet names the forme the team preview hid, and the Pokémon stays one', () => {
+  const game = read([...vgc, '|poke|p1|Urshifu-*, L50, F|',
+    '|showteam|p1|Urshifu-Rapid-Strike||ChoiceScarf|UnseenFist|SurgingStrikes,CloseCombat,Uturn,AquaJet||||||50|,,,,,Water']);
+  expect(game.sides[0].team.map(pokemon => pokemon.species))
+    .toEqual(['Ogerpon-Hearthflame', 'Rillaboom', 'Urshifu-Rapid-Strike']);
+  expect(pokemonOf(game, 'p1', 'Urshifu-Rapid-Strike')).toMatchObject({ items: ['Choice Scarf'], abilities: ['Unseen Fist'] });
+});

@@ -1,0 +1,112 @@
+{
+  "id": "smogtours-gen9challengecup1v1-921629",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 1,
+    "winner": "p2",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "elodin",
+        "leads": [
+          "Staravia"
+        ],
+        "brought": [
+          "Staravia"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "starmaster",
+        "leads": [
+          "Cramorant"
+        ],
+        "brought": [
+          "Cramorant"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Staravia",
+        "turn": 1
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Duskull",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Skeledirge",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Cufant",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Politoed",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Iron Jugulis",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Staravia",
+        "ability": "Intimidate",
+        "lead": false,
+        "moves": [
+          "Double-Edge"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Wo-Chien",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Grafaiai",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Lampent",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Amoonguss",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Solosis",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Cramorant",
+        "lead": false,
+        "moves": [
+          "Blizzard"
+        ]
+      }
+    ]
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "id": "gen9vgc2025regi-2408578566",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 6,
+    "winner": "p1",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "daniiivgc",
+        "rating": 1692,
+        "leads": [
+          "Infernape",
+          "Groudon"
+        ],
+        "brought": [
+          "Infernape",
+          "Groudon",
+          "Raging Bolt",
+          "Zacian-Crowned"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "trchlt1",
+        "rating": 1747,
+        "leads": [
+          "Zamazenta-Crowned",
+          "Iron Bundle"
+        ],
+        "brought": [
+          "Zamazenta-Crowned",
+          "Grimmsnarl",
+          "Iron Bundle",
+          "Iron Hands"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Iron Bundle",
+        "turn": 2
+      },
+      {
+        "side": "p1",
+        "pokemon": "Groudon",
+        "turn": 3
+      },
+      {
+        "side": "p2",
+        "pokemon": "Iron Hands",
+        "turn": 4
+      },
+      {
+        "side": "p1",
+        "pokemon": "Zacian-Crowned",
+        "turn": 5
+      },
+      {
+        "side": "p2",
+        "pokemon": "Zamazenta-Crowned",
+        "turn": 5
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Infernape",
+        "lead": false,
+        "moves": [
+          "Fake Out",
+          "Flamethrower"
+        ]
+      },
+      {
+        "name": "Groudon",
+        "ability": "Drought",
+        "lead": false,
+        "moves": [
+          "Precipice Blades"
+        ]
+      },
+      {
+        "name": "Walking Wake",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Raging Bolt",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Zacian",
+        "formName": "Zacian-Crowned",
+        "ability": "Intrepid Sword",
+        "lead": false,
+        "moves": [
+          "Play Rough"
+        ]
+      },
+      {
+        "name": "Annihilape",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Miraidon",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Zamazenta",
+        "formName": "Zamazenta-Crowned",
+        "ability": "Dauntless Shield",
+        "lead": false,
+        "moves": [
+          "Body Press"
+        ]
+      },
+      {
+        "name": "Entei",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Grimmsnarl",
+        "lead": false,
+        "moves": [
+          "Thunder Wave"
+        ]
+      },
+      {
+        "name": "Iron Bundle",
+        "lead": false,
+        "moves": [
+          "Encore"
+        ]
+      },
+      {
+        "name": "Iron Hands",
+        "lead": false,
+        "moves": [
+          "Low Kick"
+        ]
+      }
+    ]
+  ]
+}

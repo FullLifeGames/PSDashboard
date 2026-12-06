@@ -1,0 +1,64 @@
+{
+  "id": "sim-gen9-illusion-forewarn",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 4,
+    "end": "unfinished",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Alice",
+        "leads": [
+          "Blissey"
+        ],
+        "brought": [
+          "Blissey"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Bob",
+        "leads": [
+          "Zoroark"
+        ],
+        "brought": [
+          "Zoroark",
+          "Hypno"
+        ]
+      }
+    ],
+    "faints": []
+  },
+  "teams": [
+    [
+      {
+        "name": "Blissey",
+        "lead": false,
+        "moves": [
+          "Seismic Toss",
+          "Soft-Boiled"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Zoroark",
+        "lead": false,
+        "moves": [
+          "Nasty Plot"
+        ]
+      },
+      {
+        "name": "Hypno",
+        "ability": "Forewarn",
+        "lead": false,
+        "moves": [
+          "Toxic"
+        ]
+      }
+    ]
+  ]
+}

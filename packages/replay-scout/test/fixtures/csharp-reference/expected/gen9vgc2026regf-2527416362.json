@@ -1,0 +1,160 @@
+{
+  "id": "gen9vgc2026regf-2527416362",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 6,
+    "winner": "p2",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "3-0boyzSH33SH",
+        "rating": 1711,
+        "leads": [
+          "Cresselia",
+          "Urshifu-Rapid-Strike"
+        ],
+        "brought": [
+          "Archaludon",
+          "Cresselia",
+          "Urshifu-Rapid-Strike",
+          "Amoonguss"
+        ],
+        "tera": {
+          "pokemon": "Cresselia",
+          "type": "Steel",
+          "turn": 2
+        }
+      },
+      {
+        "side": "p2",
+        "player": "neebieplayersea",
+        "rating": 1738,
+        "leads": [
+          "Tornadus",
+          "Urshifu-Rapid-Strike"
+        ],
+        "brought": [
+          "Landorus",
+          "Tornadus",
+          "Urshifu-Rapid-Strike"
+        ],
+        "tera": {
+          "pokemon": "Urshifu-Rapid-Strike",
+          "type": "Water",
+          "turn": 1
+        }
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Cresselia",
+        "turn": 2
+      },
+      {
+        "side": "p1",
+        "pokemon": "Archaludon",
+        "turn": 4
+      },
+      {
+        "side": "p1",
+        "pokemon": "Urshifu-Rapid-Strike",
+        "turn": 5
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Archaludon",
+        "lead": false,
+        "moves": [
+          "Electro Shot",
+          "Dragon Pulse"
+        ]
+      },
+      {
+        "name": "Ursaluna",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Cresselia",
+        "teraType": "Steel",
+        "lead": false,
+        "moves": [
+          "Trick Room"
+        ]
+      },
+      {
+        "name": "Urshifu",
+        "formName": "Urshifu-Rapid-Strike",
+        "lead": false,
+        "moves": [
+          "U-turn"
+        ]
+      },
+      {
+        "name": "Amoonguss",
+        "lead": false,
+        "moves": [
+          "Spore"
+        ]
+      },
+      {
+        "name": "Pelipper",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Landorus",
+        "lead": false,
+        "moves": [
+          "Protect",
+          "Earth Power"
+        ]
+      },
+      {
+        "name": "Tornadus",
+        "item": "Rocky Helmet",
+        "lead": false,
+        "moves": [
+          "Bleakwind Storm"
+        ]
+      },
+      {
+        "name": "Flutter Mane",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Incineroar",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Urshifu",
+        "formName": "Urshifu-Rapid-Strike",
+        "teraType": "Water",
+        "lead": false,
+        "moves": [
+          "Surging Strikes",
+          "Aqua Jet",
+          "Detect",
+          "Close Combat"
+        ]
+      },
+      {
+        "name": "Rillaboom",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}
