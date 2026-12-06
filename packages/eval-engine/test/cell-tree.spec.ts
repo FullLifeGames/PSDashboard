@@ -40,10 +40,9 @@ describe.each(MODES)('the dice tree of one cell, %s', mode => {
   const clicks = clicksFor(mode);
 
   test.each(['seed', 'median'] as const)('a cell without a chance die gives one leaf that is the seed\'s play (%s)', representative => {
-    // The sim logs the wall-clock second of every turn: the leaf's play and the natural play can read different ones.
-    let second = 1_700_000_000;
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (second += 1000));
-    onTestFinished(() => clock.mockRestore());
+    let wallClockMs = 1_700_000_000;
+    const turnLogClock = vi.spyOn(Date, 'now').mockImplementation(() => (wallClockMs += 1000));
+    onTestFinished(() => turnLogClock.mockRestore());
     const board = boardFor(GEN9, mode, 'splash', undefined, { foe: 'Chansey' });
     const clicks = clicksFor(mode, false);
     const before = liveState(board);
