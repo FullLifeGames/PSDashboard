@@ -2,7 +2,8 @@ import './champions-mod';
 import * as pkmnClient from '@pkmn/client';
 import { test, expect, describe } from 'vitest';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
-import { Battle } from '@pkmn/sim';
+import { Battle, Dex } from '@pkmn/sim';
+import { Formats as championsFormats } from '@pkmn/mods/champions';
 import {
   formatEnforcesSleepClause,
   replayRuleset,
@@ -103,6 +104,19 @@ describe('replay format inference', () => {
     expect(getBranchSimulatorFormat({ id: 'gen9championsou-1', log: '|gametype|singles\n|gen|9\n|tier|[Gen 9 Champions] OU\n|rule|Sleep Clause Mod: Limit one foe put to sleep' }))
       .toBe('gen9championsou');
     expect(getBranchSimulatorFormat({ id: 'gen9championsou-2', log: '|gametype|singles\n|gen|9' })).toBe('gen9championsou');
+  });
+
+  test('a Champions format that holds Level Clause Mod branches on a base that keeps its level formula, in both game types', () => {
+    if (!Dex.formats.get('gen9championsnationaldex').exists) Dex.formats.extend(championsFormats as never);
+    const table = (format: string) => Dex.formats.getRuleTable(Dex.formats.get(format));
+    for (const [id, gameType] of [['gen9championsnationaldex', 'singles'], ['gen9championsrandombattle', 'singles'], ['gen9championsrandomdoublesbattle', 'doubles']]) {
+      const chosen = table(id);
+      expect(chosen.has('levelclausemod'), id).toBe(true);
+      const branch = getBranchSimulatorFormat({ id: `${id}-1`, log: `|gametype|${gameType}\n|gen|9\n|tier|[Gen 9 Champions] ${id}` });
+      expect(table(branch).has('levelclausemod'), `${id}: ${branch}`).toBe(true);
+      expect(table(branch).has('adjustlevel'), `${id}: ${branch}`).toBe(chosen.has('adjustlevel'));
+      expect(Dex.formats.get(branch).gameType, id).toBe(gameType);
+    }
   });
 
   test('preserves standard singles simulator formats', () => {

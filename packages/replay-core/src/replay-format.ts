@@ -355,19 +355,18 @@ export function replayRuleset(source: ReplayFormatSource): ReplayRuleset {
   return /vgc/.test(format) ? 'vgc' : 'standard';
 }
 
-/** Whether the branch format enforces Sleep Clause, by a custom-rule suffix or by its own rule table. */
-export function formatEnforcesSleepClause(format: string): boolean {
-  if (/@@@.*sleep ?clause/i.test(format)) return true;
+function ruleTableHas(format: string, rule: string): boolean {
   const base = simFormats().get(format.split('@@@')[0]);
-  try {
-    return base.exists && simFormats().getRuleTable(base).has('sleepclausemod');
-  } catch {
-    return false;
-  }
+  try { return base.exists && simFormats().getRuleTable(base).has(rule); } catch { return false; }
 }
 
-// Singles play the mod's OU; doubles its Doubles Custom Game, which brings the whole team as OU does (the
-// reconstruction trims to the brought ones). The regulation changes only legality; the base Dex takes no rule suffix.
+/** Whether the branch format enforces Sleep Clause, by a custom-rule suffix or by its own rule table. */
+export function formatEnforcesSleepClause(format: string): boolean {
+  return /@@@.*sleep ?clause/i.test(format) || ruleTableHas(format, 'sleepclausemod');
+}
+
+// Singles play the mod's OU, doubles its Doubles Custom Game (whole team; the reconstruction trims to the brought).
+// The mod's stat formula reads Level Clause Mod, which OU's Adjust Level = 50 hides: a format with it plays as itself.
 const CHAMPIONS_SINGLES_FORMAT = 'gen9championsou';
 const CHAMPIONS_DOUBLES_FORMAT = 'gen9championsdoublescustomgame';
 
@@ -378,7 +377,9 @@ export function getBranchSimulatorFormat(source: ReplayFormatSource): string {
   const gen = extractGen({ ...source, formatid });
   const doubles = gameType === 'doubles' || formatid.includes('doubles') || formatid.includes('vgc');
 
-  if (replayRuleset(source) === 'champions') return doubles ? CHAMPIONS_DOUBLES_FORMAT : CHAMPIONS_SINGLES_FORMAT;
+  if (replayRuleset(source) === 'champions') {
+    return ruleTableHas(formatid, 'levelclausemod') ? formatid : doubles ? CHAMPIONS_DOUBLES_FORMAT : CHAMPIONS_SINGLES_FORMAT;
+  }
   if (doubles) return `gen${gen}doublesou${joinRules(teraClause(source.log))}`;
 
   // An unknown formatid (draft leagues, video pipelines) runs as a rule-less custom game: clause suffixes need a base.
