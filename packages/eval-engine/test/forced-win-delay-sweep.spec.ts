@@ -44,6 +44,7 @@ interface Kind {
   needs: string[];
   stall: string;
   attack: string;
+  delay?: string;
   build(rules: Rules, mode: Mode, seed: string): Battle;
 }
 
@@ -58,7 +59,7 @@ const KINDS: Kind[] = [
     },
   },
   {
-    name: 'a weather that ticks', needs: ['protect', 'tackle', 'raindance'], stall: 'protect', attack: 'tackle',
+    name: 'a weather that ticks', needs: ['protect', 'tackle', 'raindance'], stall: 'protect', attack: 'tackle', delay: 'protect',
     build: (rules, mode, seed) => {
       const battle = delayBoard(rules, mode, 'tackle', { stall: 'protect' }, seed);
       battle.field.setWeather('raindance', battle.sides[1].active[0]!);
@@ -105,9 +106,9 @@ describe.each(WITH_STALL)('a repeated stall is a delay, $name', ({ rules, mode }
   });
 
   describe.each(KINDS.filter(kind => has(rules, kind.needs)))('the stall that matters: $name', kind => {
-    test('no delay, and no mass above what the simulator plays out', () => {
+    test(`${kind.delay ? 'a Protect delay once the weather ends' : 'no delay'}, and no mass above what the simulator plays out`, () => {
       const proof = proofOf(kind.build(rules, mode, '1,2,3,4'), rules);
-      expect(proof.delay, 'the held turn changes the board').toBeUndefined();
+      expect(proof.delay, kind.delay ? 'the weather ends, the held turns repeat' : 'the held turn changes the board').toBe(kind.delay);
       if (proof.mass === 0) return;
       const own = ownClick(mode, true, 1);
       const rates = [1, 2].map(slot => winRate(seed => kind.build(rules, mode, seed), own, foeClick(slot)));
