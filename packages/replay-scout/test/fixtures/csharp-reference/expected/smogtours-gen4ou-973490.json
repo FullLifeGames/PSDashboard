@@ -1,0 +1,127 @@
+{
+  "id": "smogtours-gen4ou-973490",
+  "details": {
+    "gen": 4,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": false,
+    "turns": 9,
+    "winner": "p1",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "starmaster",
+        "leads": [
+          "Roserade"
+        ],
+        "brought": [
+          "Roserade",
+          "Swampert",
+          "Heatran",
+          "Rotom-Wash"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Morgane & Kadabra",
+        "leads": [
+          "Jirachi"
+        ],
+        "brought": [
+          "Jirachi",
+          "Swampert",
+          "Gengar",
+          "Jolteon",
+          "Tyranitar"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Jolteon",
+        "turn": 7
+      },
+      {
+        "side": "p2",
+        "pokemon": "Gengar",
+        "turn": 9
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Roserade",
+        "lead": true,
+        "moves": [
+          "Toxic Spikes"
+        ]
+      },
+      {
+        "name": "Swampert",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Earthquake",
+          "Stealth Rock",
+          "Waterfall"
+        ]
+      },
+      {
+        "name": "Heatran",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Rotom-Wash",
+        "lead": false,
+        "moves": [
+          "Shadow Ball"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Jirachi",
+        "lead": true,
+        "moves": [
+          "Iron Head"
+        ]
+      },
+      {
+        "name": "Swampert",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Stealth Rock"
+        ]
+      },
+      {
+        "name": "Gengar",
+        "item": "Life Orb",
+        "lead": false,
+        "moves": [
+          "Shadow Ball",
+          "Focus Blast"
+        ]
+      },
+      {
+        "name": "Jolteon",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Tyranitar",
+        "ability": "Sand Stream",
+        "lead": false,
+        "moves": [
+          "Crunch"
+        ]
+      }
+    ]
+  ]
+}

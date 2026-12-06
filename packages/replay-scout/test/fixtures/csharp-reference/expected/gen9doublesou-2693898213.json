@@ -1,0 +1,151 @@
+{
+  "id": "gen9doublesou-2693898213",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 5,
+    "winner": "p2",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "ethemann",
+        "rating": 1434,
+        "leads": [
+          "Great Tusk",
+          "Tornadus"
+        ],
+        "brought": [
+          "Great Tusk",
+          "Primarina",
+          "Tornadus",
+          "Typhlosion-Hisui",
+          "Hydreigon"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Mina_Botiezo",
+        "rating": 1426,
+        "leads": [
+          "Zoroark-Hisui",
+          "Gallade"
+        ],
+        "brought": [
+          "Zoroark-Hisui",
+          "Gallade"
+        ],
+        "tera": {
+          "pokemon": "Gallade",
+          "type": "Ghost",
+          "turn": 1
+        }
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Great Tusk",
+        "turn": 2
+      },
+      {
+        "side": "p1",
+        "pokemon": "Primarina",
+        "turn": 3
+      },
+      {
+        "side": "p1",
+        "pokemon": "Typhlosion-Hisui",
+        "turn": 4
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Great Tusk",
+        "ability": "Protosynthesis",
+        "item": "Booster Energy",
+        "lead": false,
+        "moves": [
+          "Close Combat"
+        ]
+      },
+      {
+        "name": "Primarina",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Ambipom",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Tornadus",
+        "lead": false,
+        "moves": [
+          "Tailwind",
+          "Protect",
+          "Bleakwind Storm"
+        ]
+      },
+      {
+        "name": "Typhlosion-Hisui",
+        "ability": "Frisk",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Hydreigon",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Porygon2",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Lurantis",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Zoroark-Hisui",
+        "item": "Focus Sash",
+        "lead": false,
+        "moves": [
+          "Psychic",
+          "Sludge Bomb",
+          "Dark Pulse"
+        ]
+      },
+      {
+        "name": "Vaporeon",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Gallade",
+        "item": "Clear Amulet",
+        "teraType": "Ghost",
+        "lead": false,
+        "moves": [
+          "Trick Room",
+          "Sacred Sword",
+          "Psycho Cut"
+        ]
+      },
+      {
+        "name": "Regirock",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

@@ -1,0 +1,229 @@
+{
+  "id": "smogtours-gen3ou-795283",
+  "details": {
+    "gen": 3,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": false,
+    "turns": 54,
+    "end": "tie",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "SOULWIND",
+        "leads": [
+          "Zapdos"
+        ],
+        "brought": [
+          "Zapdos",
+          "Tyranitar",
+          "Blissey",
+          "Swampert",
+          "Forretress",
+          "Salamence"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "crucify",
+        "leads": [
+          "Jynx"
+        ],
+        "brought": [
+          "Jynx",
+          "Metagross",
+          "Gengar",
+          "Dugtrio",
+          "Claydol",
+          "Suicune"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Tyranitar",
+        "turn": 10
+      },
+      {
+        "side": "p2",
+        "pokemon": "Jynx",
+        "turn": 25
+      },
+      {
+        "side": "p2",
+        "pokemon": "Dugtrio",
+        "turn": 26
+      },
+      {
+        "side": "p2",
+        "pokemon": "Gengar",
+        "turn": 35
+      },
+      {
+        "side": "p1",
+        "pokemon": "Salamence",
+        "turn": 36
+      },
+      {
+        "side": "p1",
+        "pokemon": "Blissey",
+        "turn": 40
+      },
+      {
+        "side": "p1",
+        "pokemon": "Forretress",
+        "turn": 44
+      },
+      {
+        "side": "p2",
+        "pokemon": "Claydol",
+        "turn": 44
+      },
+      {
+        "side": "p2",
+        "pokemon": "Suicune",
+        "turn": 51
+      },
+      {
+        "side": "p1",
+        "pokemon": "Zapdos",
+        "turn": 52
+      },
+      {
+        "side": "p2",
+        "pokemon": "Metagross",
+        "turn": 54
+      },
+      {
+        "side": "p1",
+        "pokemon": "Swampert",
+        "turn": 54
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Zapdos",
+        "item": "Leftovers",
+        "lead": true,
+        "moves": [
+          "Thunderbolt",
+          "Rest",
+          "Roar"
+        ]
+      },
+      {
+        "name": "Tyranitar",
+        "ability": "Sand Stream",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Crunch"
+        ]
+      },
+      {
+        "name": "Blissey",
+        "ability": "Natural Cure",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Seismic Toss",
+          "Soft-Boiled",
+          "Ice Beam"
+        ]
+      },
+      {
+        "name": "Swampert",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Hydro Pump",
+          "Earthquake",
+          "Protect"
+        ]
+      },
+      {
+        "name": "Forretress",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Spikes",
+          "Earthquake",
+          "Explosion"
+        ]
+      },
+      {
+        "name": "Salamence",
+        "ability": "Intimidate",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Fire Blast",
+          "Dragon Claw"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Jynx",
+        "item": "Leftovers",
+        "lead": true,
+        "moves": [
+          "Lovely Kiss",
+          "Substitute",
+          "Ice Beam",
+          "Calm Mind"
+        ]
+      },
+      {
+        "name": "Metagross",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Meteor Mash",
+          "Earthquake",
+          "Agility",
+          "Explosion"
+        ]
+      },
+      {
+        "name": "Gengar",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Giga Drain",
+          "Will-O-Wisp",
+          "Taunt",
+          "Thunderbolt"
+        ]
+      },
+      {
+        "name": "Dugtrio",
+        "lead": false,
+        "moves": [
+          "Earthquake"
+        ]
+      },
+      {
+        "name": "Claydol",
+        "lead": false,
+        "moves": [
+          "Rapid Spin",
+          "Psychic",
+          "Earthquake"
+        ]
+      },
+      {
+        "name": "Suicune",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Ice Beam",
+          "Hydro Pump"
+        ]
+      }
+    ]
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "id": "sim-gen7-called-moves-zstatus",
+  "details": {
+    "gen": 7,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 6,
+    "end": "unfinished",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Alice",
+        "leads": [
+          "Liepard"
+        ],
+        "brought": [
+          "Liepard",
+          "Breloom"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Bob",
+        "leads": [
+          "Blissey"
+        ],
+        "brought": [
+          "Blissey"
+        ]
+      }
+    ],
+    "faints": []
+  },
+  "teams": [
+    [
+      {
+        "name": "Liepard",
+        "lead": false,
+        "moves": [
+          "Assist",
+          "Copycat",
+          "Magic Coat"
+        ]
+      },
+      {
+        "name": "Kommo-o",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Breloom",
+        "item": "Grassium Z",
+        "lead": false,
+        "moves": [
+          "Spore"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Blissey",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Calm Mind",
+          "Toxic"
+        ]
+      }
+    ]
+  ]
+}
