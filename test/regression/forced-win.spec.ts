@@ -9,37 +9,37 @@ const EXPECTED: Record<string, Expected> = {
   'toss-race-2v3': { side: 'p1', mass: 1, turns: 2, caveat: 'none' },
   'level-gap': { side: 'p1', mass: 1, turns: 1 },
   'priority-race': { side: 'p1', mass: 1, turns: 1 },
-  'doubles-toss-race': { side: 'p1', mass: 1, turns: 2, caveat: 'sampled-rolls' },
-  'doubles-level-gap': { side: 'p1', mass: 1, turns: 1, caveat: 'sampled-rolls' },
-  'doubles-priority': { side: 'p1', mass: 1, turns: 1, caveat: 'sampled-rolls' },
-  'doubles-ohko-tie': { side: 'p1', mass: 0.5, turns: 1, caveat: 'sampled-rolls' },
+  'doubles-toss-race': { side: 'p1', mass: 1, turns: 2, caveat: 'none' },
+  'doubles-level-gap': { side: 'p1', mass: 1, turns: 1, caveat: 'none' },
+  'doubles-priority': { side: 'p1', mass: 1, turns: 1, caveat: 'none' },
+  'doubles-ohko-tie': { side: 'p1', mass: 0.5, turns: 1, caveat: 'none' },
   'ohko-tie': { side: 'p1', mass: 0.5, turns: 1 },
   'speed-tie-2hko': { side: 'p1', mass: 0.5, turns: 1 },
   'toss-race-even': { side: 'p1', mass: 0.5, turns: 2 },
   'thunder-70': { side: 'p1', mass: 0.7, turns: 1, caveat: 'none' },
   'doubles-thunder-70': { side: 'p1', mass: 0.7, turns: 1, caveat: 'none' },
-  'toxic-stall': { side: 'p2', mass: 1, turns: 2, caveat: 'barring-crit' },
-  'one-v-two-breaker': { side: 'p1', mass: 1, turns: 4, caveat: 'barring-crit' },
+  'toxic-stall': { side: 'p2', mass: 1, turns: 2, caveat: 'middle-roll' },
+  'one-v-two-breaker': { side: 'p1', mass: 1, turns: 4, caveat: 'middle-roll' },
   'two-v-one-sack': { side: 'p1', mass: null },
-  // Each cell rolls its own dice, so the memo merges nothing: 281 to 420 cells needed, PROVER_BUDGET.cells allows 100.
-  'focus-blast-range': { side: 'p1', mass: null },
-  'struggle-lock': { side: 'p2', mass: 0.99584, digits: 5, turns: 5, caveat: 'sampled-rolls' },
+  // Each cell rolls its own dice, so the memo merges nothing: 281 to 420 cells prove all of it, PROVER_BUDGET.cells allows 100.
+  'focus-blast-range': { side: 'p1', mass: 0.8604041250000001, turns: 11, caveat: 'middle-roll' },
+  'struggle-lock': { side: 'p2', mass: 0.9680079142252604, digits: 5, turns: 5, caveat: 'middle-roll' },
   // 10,000 simulated games: Toxapex falls in every one, by turn 6 in 88 % of them.
-  'healer-vs-band': { side: 'p2', mass: 1, maxTurns: 9, caveat: 'sampled-rolls' },
-  'healer-burned': { side: 'p2', mass: 1, turns: 4, caveat: 'sampled-rolls' },
-  'choice-locked': { side: 'p2', mass: 1, turns: 3, caveat: 'sampled-rolls' },
+  'healer-vs-band': { side: 'p2', mass: 1, maxTurns: 9, caveat: 'middle-roll' },
+  'healer-burned': { side: 'p2', mass: 1, turns: 4, caveat: 'middle-roll' },
+  'choice-locked': { side: 'p2', mass: 1, turns: 3, caveat: 'middle-roll' },
   'fixed-vs-ghost': { side: 'p2', mass: null },
   'setup-vs-heal': { side: 'p1', mass: null },
   'two-v-one-switch-loop': { side: 'p2', mass: null },
-  'doubles-healer-vs-band': { side: 'p2', mass: 1, maxTurns: 9, caveat: 'sampled-rolls' },
-  'doubles-spread-2v1': { side: 'p1', mass: null },
-  'doubles-1v2-spread': { side: 'p1', mass: null },
+  'doubles-healer-vs-band': { side: 'p2', mass: 1, maxTurns: 9, caveat: 'middle-roll' },
+  'doubles-spread-2v1': { side: 'p1', mass: 0.9425998263888891, turns: 2, caveat: 'middle-roll' },
+  'doubles-1v2-spread': { side: 'p1', mass: 1, turns: 4, caveat: 'middle-roll' },
 };
 
 describe('forced-win prover over the synthetic endgames', () => {
   for (const fixture of ENDGAME_FIXTURES) {
     const expected = EXPECTED[fixture.name];
-    const title = expected ? (expected.mass === null ? 'no proof' : `mass ${expected.mass}`) : 'unlisted';
+    const title = expected ? (expected.mass === null ? 'no proof' : `mass ${Number(expected.mass.toPrecision(5))}`) : 'unlisted';
     test(`${fixture.name}: ${title}`, () => {
       expect(expected, `${fixture.name} needs a row in EXPECTED`).toBeDefined();
       const serialized = JSON.stringify(State.serializeBattle(fixture.build()));
@@ -60,14 +60,14 @@ describe('forced-win prover over the synthetic endgames', () => {
 
 describe('the prover with room', () => {
   // The game's win share is 0.999941 (5,000 simulated games); a proof is a lower bound under the class model.
-  test('focus-blast-range with 5,000 cells: 0.99 < mass <= 0.99995 in 12 turns', () => {
+  test('focus-blast-range with 5,000 cells: 0.99 < mass <= 0.99995 in 10 turns', () => {
     const fixture = ENDGAME_FIXTURES.find(row => row.name === 'focus-blast-range')!;
     const serialized = JSON.stringify(State.serializeBattle(fixture.build()));
     const proof = proveForcedWin(serialized, { side: 'p1', rootOrder: [], tera: false, budget: { cells: 5000, states: 5000 } });
     expect(proof.mass).toBeGreaterThan(0.99);
     expect(proof.mass).toBeLessThanOrEqual(0.99995);
-    expect(proof.turns).toBe(12);
-    expect(proof.caveat).toBe('sampled-rolls');
+    expect(proof.turns).toBe(10);
+    expect(proof.caveat).toBe('middle-roll');
   });
 });
 
