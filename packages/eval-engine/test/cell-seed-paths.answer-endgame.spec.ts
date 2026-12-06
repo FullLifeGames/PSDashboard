@@ -125,10 +125,10 @@ const logOrder = (cell: Cell) => {
 
 const endgame = (cell: Cell) => { endgameChildren(cell.root, cell.p1, cell.p2); };
 
-type Path = { cells: () => Cell[]; call: (cell: Cell) => void | Promise<unknown> };
+type Path = { cells: () => Cell[]; call: (cell: Cell) => void | Promise<unknown>; seeded?: { cells: number; checked: number } };
 const PATHS: Record<string, Path> = {
-  'singles endgame children': { cells: () => cellsOf(SINGLES, CELLS), call: endgame },
-  'doubles endgame children': { cells: () => cellsOf(DOUBLES, CELLS), call: endgame },
+  'singles endgame children, which read no seed': { cells: () => cellsOf(SINGLES, CELLS), call: endgame, seeded: { cells: 0, checked: 0 } },
+  'doubles endgame children, the cells that read a seed': { cells: () => cellsOf(DOUBLES, CELLS), call: endgame, seeded: { cells: 90, checked: 29 } },
   'singles log order': { cells: () => logCells(CELLS), call: logOrder },
 };
 const ASYNC_PATHS: Record<string, Pick<Path, 'cells'>> = {
@@ -159,9 +159,10 @@ function misses(firsts: string[]): string[] {
 
 describe('(a) a die at a fixed draw index of the first seed follows its chance over 200 cells of each path', () => {
   test.each(Object.keys(PATHS))('%s', { timeout: 280_000 }, name => {
-    const { cells, call } = PATHS[name];
+    const { cells, call, seeded } = PATHS[name];
     const firsts = cells().map(cell => readsOf(call, cell)[0]).filter(Boolean);
-    expect(firsts.length).toBeGreaterThanOrEqual(name.includes('log') ? CELLS * 0.75 : CELLS * 0.9);
+    if (seeded) expect(firsts.length).toBe(seeded.cells);
+    else expect(firsts.length).toBeGreaterThanOrEqual(name.includes('log') ? CELLS * 0.75 : CELLS * 0.9);
     expect(misses(firsts)).toEqual([]);
   });
 
@@ -178,7 +179,7 @@ describe('(a) a die at a fixed draw index of the first seed follows its chance o
 
 describe('(b) every seed a path reads belongs to its cell\'s list, never to a fixed list', () => {
   test.each(Object.keys(PATHS))('%s', { timeout: 280_000 }, name => {
-    const { cells, call } = PATHS[name];
+    const { cells, call, seeded } = PATHS[name];
     const stray: string[] = [];
     let reads = 0;
     for (const cell of cells().slice(0, 60)) {
@@ -187,7 +188,8 @@ describe('(b) every seed a path reads belongs to its cell\'s list, never to a fi
       reads += seeds.length;
       for (const seed of seeds) if (FIXED.has(seed) || !own.has(seed)) stray.push(`${cell.p1} / ${cell.p2}: ${seed}`);
     }
-    expect(reads).toBeGreaterThan(20);
+    if (seeded?.cells === 0) expect(reads).toBe(0);
+    else expect(reads).toBeGreaterThan(20);
     expect(stray).toEqual([]);
   });
 
@@ -229,7 +231,7 @@ describe('(c) the paths share the cell\'s slots', () => {
     expect(wrong).toEqual([]);
   });
 
-  test.each([['singles', SINGLES], ['doubles', DOUBLES]] as const)('%s: the endgame children read slots 0 to 4 of the cell and slot 0 first', { timeout: 280_000 }, (_, names) => {
+  test.each([['singles', SINGLES], ['doubles', DOUBLES]] as const)('%s: the endgame children that read a seed read slots 0 to 4 of the cell and slot 0 first', { timeout: 280_000 }, (game, names) => {
     const wrong: string[] = [];
     let checked = 0;
     for (const cell of cellsOf([...names], 80)) {
@@ -239,7 +241,7 @@ describe('(c) the paths share the cell\'s slots', () => {
       const slots = new Set(listOf(cell, BASE_DRAWS));
       if (seeds[0] !== listOf(cell, 1)[0] || seeds.some(seed => !slots.has(seed))) wrong.push(`${cell.p1} / ${cell.p2}: ${seeds.join(' ')}`);
     }
-    expect(checked).toBeGreaterThan(40);
+    expect(checked).toBe(game === 'singles' ? 0 : 29);
     expect(wrong).toEqual([]);
   });
 
