@@ -14,6 +14,8 @@ export const importZones = [
     'Packages import each other by name and never reach src/ or the UI layer.'),
   zone(['packages/replay-core/src/**/*.ts'], '^@fulllifegames/eval-engine',
     'replay-core sits below the engine.'),
+  zone(['packages/replay-scout/src/**/*.ts'], `${UI_LAYER}|${OUT_OF_PACKAGE}|^@fulllifegames/|^@pkmn/|^@smogon/`,
+    'replay-scout depends on nothing, so a browser page loads it without the simulator or the other packages.'),
   // Replaces the package zone for this file, so it repeats the zone's pattern: typescript-eslint knows `import type`.
   {
     files: ['packages/eval-engine/src/branch/execute.ts'],

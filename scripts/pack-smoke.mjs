@@ -8,16 +8,19 @@ const PEERS = ['@pkmn/sim', '@pkmn/dex', '@pkmn/data', '@pkmn/client', '@smogon/
 const EXAMPLES = [
   { pkg: 'eval-engine', file: 'evaluate-turn.mjs', args: ['2'], expect: /^Turn 2: TestPlayer1 wins \d+% of the time$/m },
   { pkg: 'replay-core', file: 'parse-replay.mjs', args: [], expect: /^4 turn snapshots; at turn 4 /m },
+  { pkg: 'replay-scout', file: 'scout-replay.mjs', args: [], expect: /^\[Gen 9\] OU: TestPlayer1 vs TestPlayer2, nobody won after 4 turns/m },
 ];
 const CHECK_TS = `import { parseReplayLog, type TurnSnapshot } from '@fulllifegames/replay-core';
 import { searchPosition, winPercent, type EvalResult, type EvalSettings } from '@fulllifegames/eval-engine';
+import { readGame, type ScoutGame } from '@fulllifegames/replay-scout';
 
 const settings: EvalSettings = { depth: 1, samples: 1 };
 // @ts-expect-error depth is 1 | 2 | 3 (this line fails as unused if EvalSettings resolved to any)
 const wrong: EvalSettings = { depth: 4, samples: 1 };
 const snapshots: TurnSnapshot[] = parseReplayLog('');
 const evaluate = (serialized: string): EvalResult => searchPosition(serialized, settings);
-export { evaluate, snapshots, wrong, winPercent };
+const game: ScoutGame = readGame('');
+export { evaluate, game, snapshots, wrong, winPercent };
 `;
 const CHECK_TSCONFIG = {
   compilerOptions: {
@@ -52,7 +55,7 @@ console.log(`smoke directory ${tmp}`);
 try {
   run('node', ['scripts/publish-packages.mjs', '--pack', tarballDir, '--all'], { stdio: 'inherit' });
   const tarballs = readdirSync(tarballDir).filter(name => name.endsWith('.tgz')).map(name => join(tarballDir, name));
-  if (tarballs.length !== 2) throw new Error(`expected two tarballs, found ${tarballs.length}`);
+  if (tarballs.length !== 3) throw new Error(`expected three tarballs, found ${tarballs.length}`);
   console.log(`[${elapsed()}] packed ${tarballs.map(file => file.split(/[\\/]/).at(-1)).join(', ')}`);
 
   mkdirSync(consumer);

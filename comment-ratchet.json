@@ -3,6 +3,7 @@
   "lines": {
     "source:eval-engine": 2366,
     "source:replay-core": 865,
+    "source:replay-scout": 101,
     "source:app": 891,
     "source:app-css": 33,
     "workflows": 26,
@@ -11,6 +12,7 @@
     "test:app": 213,
     "test:replay-core": 190,
     "test:eval-engine": 654,
+    "test:replay-scout": 8,
     "test:ui": 147,
     "test:e2e": 140,
     "test:e2e-feedback": 34,

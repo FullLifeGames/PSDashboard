@@ -1,0 +1,15 @@
+type Faint
+type GameEnd
+type PostedSet
+type ScoutGame
+type ScoutPokemon
+type ScoutSide
+type Side
+type Tera
+value editDistance
+value findSide
+value mergeTeams
+value parsePostedSets
+value readGame
+value teamKey
+value toId

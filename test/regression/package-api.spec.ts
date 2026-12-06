@@ -5,12 +5,14 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import * as replayCore from '@fulllifegames/replay-core';
 import * as evalEngine from '@fulllifegames/eval-engine';
+import * as replayScout from '@fulllifegames/replay-scout';
 import { PKMN_EXACT } from '../../scripts/upgrade-pkmn.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PACKAGES = [
   { name: 'replay-core', runtime: replayCore },
   { name: 'eval-engine', runtime: evalEngine },
+  { name: 'replay-scout', runtime: replayScout },
 ] as const;
 
 const fixturePath = (name: string) => resolve(repoRoot, 'test/regression/fixtures/api', `${name}.txt`);
@@ -52,7 +54,9 @@ const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) 
 describe('Package hygiene', () => {
   const rootLicense = readFileSync(resolve(repoRoot, 'LICENSE'), 'utf8');
   const rootVersion = readJson<{ version: string }>(resolve(repoRoot, 'package.json')).version;
-  const examples: Record<string, string> = { 'replay-core': 'parse-replay.mjs', 'eval-engine': 'evaluate-turn.mjs' };
+  const examples: Record<string, string> = {
+    'replay-core': 'parse-replay.mjs', 'eval-engine': 'evaluate-turn.mjs', 'replay-scout': 'scout-replay.mjs',
+  };
 
   for (const { name } of PACKAGES) {
     const dir = resolve(repoRoot, 'packages', name);

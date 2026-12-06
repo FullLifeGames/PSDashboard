@@ -12,6 +12,6 @@ The code has three layers (AGENTS.md: ingestion and inference, deterministic rec
 
 ## Consequences
 
-A rule that two layers share lives in one module and is imported (AGENTS.md); a deliberate copy needs a spec that compares both, because a package reaches the other only through its barrel. The three measurement chains (calibration, fit, endgame truth) and the speed-layer setting spec stay white-box, with named exceptions in the zones file. Each package owns its tests; specs that mix both stay at the root.
+A rule that two layers share lives in one module and is imported (AGENTS.md); a deliberate copy needs a spec that compares both, because a package reaches the other only through its barrel. The three measurement chains (calibration, fit, endgame truth) and the speed-layer setting spec stay white-box, with named exceptions in the zones file. Each package owns its tests; specs that mix both stay at the root. ADR 0026 adds replay-scout as a third package beside replay-core; it imports neither package, so the cycle above does not arise.
 
 Sources: `docs/superpowers/specs/2026-08-29-architecture-refactor-design.md` (4.1 to 4.3, phases 4 and 6, section 8), `docs/superpowers/plans/2026-09-02-phase-4-dedupe-boundaries.md`, `docs/superpowers/plans/2026-09-02-phase-6-workspace-split.md`, `docs/superpowers/specs/2026-07-31-eval-engine-design.md` (hard boundary), `docs/completed/architecture-refactor.md` (rounds 25 and 27), `ARCHITECTURE.md`, `README.md`.

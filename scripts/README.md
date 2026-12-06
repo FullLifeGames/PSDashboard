@@ -318,7 +318,7 @@ The script runs ESLint over the sources and tests, so it takes a while. It refus
 node scripts/spec-counts.mjs
 ```
 
-The check behind rule 5 of AGENTS.md "What earns a test": it counts `*.spec.ts` and `*.spec.tsx` files per test project (`SPEC_PROJECTS`: app, replay-core, eval-engine, ui, e2e, e2e-feedback, e2e-build, e2e-capture) and exits 1 when a project holds more than `spec-count-ratchet.json` says.
+The check behind rule 5 of AGENTS.md "What earns a test": it counts `*.spec.ts` and `*.spec.tsx` files per test project (`SPEC_PROJECTS`: app, replay-core, eval-engine, replay-scout, ui, e2e, e2e-feedback, e2e-build, e2e-capture) and exits 1 when a project holds more than `spec-count-ratchet.json` says.
 
 ### comment-counts.mjs
 
@@ -326,7 +326,7 @@ The check behind rule 5 of AGENTS.md "What earns a test": it counts `*.spec.ts` 
 node scripts/comment-counts.mjs [--shape [files...]]
 ```
 
-Without a flag it checks the two comment ratchets of `comment-ratchet.json` and exits 1 when one is above its baseline: comment lines per project (`source:eval-engine`, `source:replay-core`, `source:app`, `source:app-css`, `workflows`, `scripts`, `config` and one `test:<project>` each; the calibration ledger spec stays out) and history lines per workflow file. The history lines of the source files are held by the lint rule `comments/no-history`.
+Without a flag it checks the two comment ratchets of `comment-ratchet.json` and exits 1 when one is above its baseline: comment lines per project (`source:eval-engine`, `source:replay-core`, `source:replay-scout`, `source:app`, `source:app-css`, `workflows`, `scripts`, `config` and one `test:<project>` each; the calibration ledger spec stays out) and history lines per workflow file. The history lines of the source files are held by the lint rule `comments/no-history`.
 
 `--shape` also checks the shape of the workflow files and the app's stylesheets, which no lint rule reads; `npm run lint` passes it. With file arguments (paths from the current folder) it checks only those files, skips the ratchets and exits 1 on a hit.
 
@@ -377,7 +377,7 @@ node scripts/publish-packages.mjs --pack <dir> --all  # tarballs for every packa
 node scripts/publish-packages.mjs                     # publish the selected packages
 ```
 
-Publishes `@fulllifegames/replay-core` and `@fulllifegames/eval-engine`, in that order, as part of the release flow. Run it from the repository root. `release.yml` runs the last form, in CI through npm trusted publishing (the workflow holds the OIDC permission); locally the publish needs `npm login`.
+Publishes `@fulllifegames/replay-core`, `@fulllifegames/eval-engine` and `@fulllifegames/replay-scout`, in that order, as part of the release flow. Run it from the repository root. `release.yml` runs the last form, in CI through npm trusted publishing (the workflow holds the OIDC permission); locally the publish needs `npm login`.
 
 - One global version: every package manifest carries the version of the root `package.json` (`test/regression/package-api.spec.ts`), and the script writes it again while it runs.
 - Changed-only selection: a package is selected when its files changed since the previous release tag (the newest `v*` tag below the current version), when no earlier tag exists, or when the registry has no version of it yet. The release bump moves every manifest, so a release selects every package. `--all` selects both.
@@ -394,7 +394,7 @@ Exit: 1 on any failure; 2 when not run from the repository root.
 npm run pack:smoke          # or: node scripts/pack-smoke.mjs [--keep]
 ```
 
-Installs the packed workspace packages into a throwaway Node project and runs the README examples there, the way a consumer would. It packs both packages with `publish-packages.mjs --pack <dir> --all` (so it builds), installs the tarballs plus the `@pkmn` and `@smogon/calc` peers linked from this repository's `node_modules` (no registry), runs both examples against `test/e2e/fixtures/replay.json`, and type-checks a NodeNext TypeScript consumer against the shipped declarations. `--keep` leaves the temp directory behind; a failed run keeps it anyway and prints its path. Exit 1 on a failure.
+Installs the packed workspace packages into a throwaway Node project and runs the README examples there, the way a consumer would. It packs the three packages with `publish-packages.mjs --pack <dir> --all` (so it builds), installs the tarballs plus the `@pkmn` and `@smogon/calc` peers linked from this repository's `node_modules` (no registry), runs the three examples against `test/e2e/fixtures/replay.json`, and type-checks a NodeNext TypeScript consumer against the shipped declarations. `--keep` leaves the temp directory behind; a failed run keeps it anyway and prints its path. Exit 1 on a failure.
 
 ### upgrade-pkmn.mjs
 

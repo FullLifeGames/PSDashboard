@@ -7,13 +7,15 @@
     // same map as a resolve alias for the Node suites.
     "paths": {
       "@fulllifegames/replay-core": ["./packages/replay-core/src/index.ts"],
-      "@fulllifegames/eval-engine": ["./packages/eval-engine/src/index.ts"]
+      "@fulllifegames/eval-engine": ["./packages/eval-engine/src/index.ts"],
+      "@fulllifegames/replay-scout": ["./packages/replay-scout/src/index.ts"]
     }
   },
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" },
     { "path": "./packages/replay-core" },
-    { "path": "./packages/eval-engine" }
+    { "path": "./packages/eval-engine" },
+    { "path": "./packages/replay-scout" }
   ]
 }

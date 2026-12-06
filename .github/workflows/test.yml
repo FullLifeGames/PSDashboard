@@ -36,7 +36,7 @@ jobs:
         run: nproc && free -m
 
       - name: Run the Node suites
-        run: npx vitest run --project app --project replay-core --project ui
+        run: npx vitest run --project app --project replay-core --project replay-scout --project ui
 
   # The engine suite runs twice: speed layer forced off (the kill switch) and forced on (a break throws).
   engine-speed-layer:

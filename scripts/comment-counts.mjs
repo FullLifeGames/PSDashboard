@@ -8,7 +8,7 @@ import { SPEC_PROJECTS } from './spec-counts.mjs';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const COMMENT_BASELINE = path.join(ROOT, 'comment-ratchet.json');
 
-export const HISTORY_FOLDERS = ['packages/eval-engine/src', 'packages/replay-core/src', 'src'];
+export const HISTORY_FOLDERS = ['packages/eval-engine/src', 'packages/replay-core/src', 'packages/replay-scout/src', 'src'];
 
 const SOURCE = /\.(ts|tsx)$/;
 const CODE = /\.(m?js|cjs|ts)$/;
@@ -68,6 +68,7 @@ export function overBaseline(baseline, counts) {
 export const LINE_PROJECTS = {
   'source:eval-engine': { dir: 'packages/eval-engine/src', pattern: SOURCE },
   'source:replay-core': { dir: 'packages/replay-core/src', pattern: SOURCE },
+  'source:replay-scout': { dir: 'packages/replay-scout/src', pattern: SOURCE },
   'source:app': { dir: 'src', pattern: SOURCE },
   'source:app-css': { dir: 'src', pattern: /\.css$/ },
   workflows: { dir: WORKFLOW_FOLDER, pattern: YAML },

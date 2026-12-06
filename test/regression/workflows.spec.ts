@@ -320,14 +320,14 @@ describe('the Vitest projects of test.yml', () => {
   const nodeJob = /^ {2}node:\r?\n[\s\S]*?(?=^ {2}\S)/m.exec(text)?.[0] ?? '';
   const engineJob = /^ {2}engine-speed-layer:\r?\n[\s\S]*?(?=^ {2}\S)/m.exec(text)?.[0] ?? '';
 
-  test('vitest.config.ts holds the four projects the jobs name', () => {
-    expect(projectsConfigured).toEqual(['app', 'eval-engine', 'replay-core', 'ui']);
+  test('vitest.config.ts holds the five projects the jobs name', () => {
+    expect(projectsConfigured).toEqual(['app', 'eval-engine', 'replay-core', 'replay-scout', 'ui']);
   });
 
-  test('Node suites runs app, ui and replay-core, and not the engine project', () => {
+  test('Node suites runs app, ui, replay-core and replay-scout, and not the engine project', () => {
     const command = /run: (npx vitest run .*)$/m.exec(nodeJob)?.[1] ?? '';
     const projects = [...command.matchAll(/--project (\S+)/g)].map(match => match[1]).sort();
-    expect(projects).toEqual(['app', 'replay-core', 'ui']);
+    expect(projects).toEqual(['app', 'replay-core', 'replay-scout', 'ui']);
   });
 
   test('the engine job runs the engine project with the speed layer forced off and forced on', () => {

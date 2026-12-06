@@ -1,0 +1,21 @@
+{
+  "movesOutsideSets": ["Struggle"],
+  "callersOfForeignMoves": ["Metronome", "Assist", "Copycat", "Mirror Move", "Me First", "Magic Coat", "Nature Power", "Snatch"],
+  "moveReflectingAbilities": ["Magic Bounce"],
+  "moveRevealingAbilities": ["Forewarn"],
+  "itemSwapMoves": ["Trick", "Switcheroo"],
+  "itemRevealingMoves": ["Poltergeist"],
+  "itemTakingEffects": ["move: Thief", "move: Covet", "move: Bestow", "ability: Magician", "ability: Pickpocket", "ability: Pickup"],
+  "attackerHurtingItems": ["Rocky Helmet", "Jaboca Berry", "Rowap Berry"],
+  "itemsPassedOnContact": ["Sticky Barb"],
+  "itemThrowingMoves": ["Fling"],
+  "abilitySwappingMoves": ["Skill Swap"],
+  "abilityCopyingAbilities": ["Trace", "Receiver", "Power of Alchemy"],
+  "abilityPassingAbilities": ["Mummy", "Lingering Aroma"],
+  "itemRevealingAbilities": ["Frisk"],
+  "attackerHealingAbilities": ["Hospitality"],
+  "abilityAnnouncements": {
+    "As One (Glastrier)": ["Unnerve", "Chilling Neigh"],
+    "As One (Spectrier)": ["Unnerve", "Grim Neigh"]
+  }
+}
