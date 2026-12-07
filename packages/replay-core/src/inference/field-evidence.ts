@@ -54,9 +54,8 @@ function intervalOf(state: InferrerState, watch: FieldWatch, id: string, line: L
   };
 }
 
-// A new start replaces its kind (a replaced terrain logs no end); the same one again (own weather) keeps the count.
+// A new start replaces its kind (a replaced terrain logs no end).
 function onStart(state: InferrerState, watch: FieldWatch, kind: Kind, id: string, line: LogLine) {
-  if (watch.open.get(kind)?.id === id) return;
   watch.open.delete(kind);
   const interval = intervalOf(state, watch, id, line);
   if (interval) watch.open.set(kind, { id, interval });
