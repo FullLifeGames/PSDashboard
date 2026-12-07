@@ -5,6 +5,7 @@ import {
   matchPlayedSlots,
   noChoiceSlots,
   phantomStayIn,
+  referenceRow,
   standsIn,
   findConsistentOptions,
   findPlayedOption,
@@ -104,6 +105,44 @@ describe('doubles: the slots that show no choice in the log', () => {
   });
 });
 
+describe('doubles: the reference row of a side with a slot that showed no choice', () => {
+  const rows = [
+    option('switch 3, move protect', '→ Sinistcha + Protect', 0.9),
+    option('move scaleshot 1, move protect', 'Scale Shot→Foe + Protect', 0.7),
+    option('move shedtail, move icebeam 1', 'Shed Tail + Ice Beam→Foe', 0.6),
+    option('move shedtail, move surf', 'Shed Tail + Surf', 0.5),
+    option('move shedtail, move protect', 'Shed Tail + Protect', 0.4),
+  ];
+  const stood = rows[4];
+  const fell = [{ slot: 0, reason: 'fell' as const }];
+
+  test('the slot without a choice holds the stand-in part and the moved slot stays free', () => {
+    expect(referenceRow(rows, stood, fell)?.choice).toBe('move shedtail, move icebeam 1');
+    expect(referenceRow(rows, rows[2], fell)?.choice).toBe('move shedtail, move icebeam 1');
+  });
+
+  test('a slot the game ended before it moved is held like a fallen one', () => {
+    const second = [option('switch 3, move surf', '→ Mon + Surf', 0.95), option('move protect, move surf', 'Protect + Surf', 0.8), option('move protect, move earthpower 1', 'Protect + Earth Power→Foe', 0.3)];
+    expect(referenceRow(second, second[2], [{ slot: 0, reason: 'ended' }])?.choice).toBe('move protect, move surf');
+  });
+
+  test('either slot can be the one without a choice', () => {
+    const held = [{ slot: 1, reason: 'fell' as const }];
+    expect(referenceRow(rows, rows[0], held)?.choice).toBe('switch 3, move protect');
+    expect(referenceRow(rows, rows[2], held)?.choice).toBe('move shedtail, move icebeam 1');
+  });
+
+  test('a side with no slot without a choice, or with no played row, keeps the top row', () => {
+    expect(referenceRow(rows, stood, [])).toBe(rows[0]);
+    expect(referenceRow(rows, null, fell)).toBe(rows[0]);
+    expect(referenceRow([], null, fell)).toBeNull();
+  });
+
+  test('a played row that no listed row can hold falls back to the top row', () => {
+    expect(referenceRow(rows, option('move absent, move protect', 'Absent + Protect', 0), fell)).toBe(rows[0]);
+  });
+});
+
 describe('doubles: the grade of a side with a slot that showed no choice', () => {
   const mark = { before: [{ slot: 'p2a', move: 'Flare Blitz' }], speedMoved: false, activations: [] };
   const rows = (punisher: string): EvalResult => ({
@@ -128,6 +167,31 @@ describe('doubles: the grade of a side with a slot that showed no choice', () =>
     expect(fell.p1.playedPartial).toBe(true);
     expect([fell.p1.tier, fell.p1.regret, fell.p1.best?.choice]).toEqual([plain.p1.tier, plain.p1.regret, plain.p1.best?.choice]);
     expect(fell.p1.tier).toBe('blunder');
+  });
+
+  test('the fallen slot is graded on the slot that moved: the best row holds the stand-in, regret and tier read the moved slot', () => {
+    const result = rows('Flare Blitz→Foe + Stealth Rock');
+    result.perSide.p1.splice(1, 0,
+      option('switch 3, move protect', '→ Sinistcha + Protect', 0.1),
+      option('move irondefense, move surf 1', 'Iron Defense + Surf→Foe', 0.05));
+    result.playedBounds = { p1: [{ moves: [], switchOut: true }, null] };
+    const graded = (extra: Partial<PlayedTurn>) => analyzeTurn({
+      turn: 7, result, played: log(extra), playedOutcome: null, scoreBefore: 0, scoreAfter: 0, playedTracking: true,
+    }).p1;
+    const fell = graded({ fell: { p1: [mark, null] } });
+    expect(fell.best?.choice).toBe('move irondefense, move surf 1');
+    expect(fell.regret).toBeCloseTo(0.25, 6);
+    expect(fell.tier).toBe('mistake');
+    expect(graded({}).best?.choice).toBe('move surf 1, move earthpower 1');
+    expect(graded({}).regret).toBeCloseTo(0.7, 6);
+  });
+
+  test('a slot cut off by the end of the game is held at the stand-in: the played row is its own reference', () => {
+    const ended = turnOf(log({ ended: { p1: [true, false] } }));
+    expect(ended.p1.noChoiceSlots).toEqual([{ slot: 0, reason: 'ended' }]);
+    expect(ended.p1.best?.choice).toBe('move irondefense, move protect');
+    expect(ended.p1.regret).toBe(0);
+    expect(ended.p1.tier).toBeUndefined();
   });
 
   test('a stand-in earns no risk framing: the unpunished risk of the plain turn is gone', () => {

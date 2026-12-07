@@ -5,7 +5,7 @@ import {
   DECIDED_SCORE, REGRET_THRESHOLD, RISK_PAYOFF_MARGIN,
   TIER_THRESHOLDS, type AnalyzeTurnParams, type NoChoiceSlot, type SensitivityProbe, type Side, type SideAnalysis, type VerdictTier,
 } from './types.ts';
-import { matchPlayedChoice, matchPlayedSlots, noChoiceSlots, phantomStayIn, setupMoveClicked } from './played-match.ts';
+import { matchPlayedChoice, matchPlayedSlots, noChoiceSlots, phantomStayIn, referenceRow, setupMoveClicked } from './played-match.ts';
 import { rulesOfActives } from './rules.ts';
 import { turnRolledFor } from './luck.ts';
 import { praisedSack, sackGate, type SackGate, type SackGrade } from './sack-gates.ts';
@@ -50,17 +50,18 @@ function matchPlayedForSide(
   return { played, playedPartial, neverActed, noChoice };
 }
 
-// Verification can only ACQUIT: a deep pass that confirms the gap keeps the shallow equilibrium regret.
+// Verification only ACQUITS, and its deep pass priced the top row: a held reference keeps the shallow regret.
 function verifiedRegret(
   params: AnalyzeTurnParams,
   key: Side,
   played: RankedChoice | null,
   best: RankedChoice | null,
+  top: RankedChoice | null,
 ): { regret: number | null; verifiedAtDepth: boolean } {
   let regret = played && best ? Math.max(0, best.ev - played.ev) : null;
   let verifiedAtDepth = false;
   const verifiedSide = params.verified?.[key];
-  if (verifiedSide && regret !== null && regret >= REGRET_THRESHOLD) {
+  if (verifiedSide && best === top && regret !== null && regret >= REGRET_THRESHOLD) {
     const sign = key === 'p1' ? 1 : -1;
     const deepRegret = Math.max(0, sign * (verifiedSide.bestDeep - verifiedSide.playedDeep));
     if (deepRegret < REGRET_THRESHOLD) {
@@ -150,7 +151,6 @@ export interface SideGrading {
   neverActed: boolean;
   noChoice: NoChoiceSlot[];
   options: RankedChoice[];
-  /** The top choice by equilibrium EV, the grading reference. */
   best: RankedChoice | null;
   /** The max-floor choice, the engine's safe line. */
   safe: RankedChoice | null;
@@ -179,11 +179,11 @@ export function gradeSide(params: AnalyzeTurnParams, key: Side): SideGrading {
   const playedSlots = key === 'p1' ? params.played?.p1Slots : params.played?.p2Slots;
   const { played, playedPartial, neverActed, noChoice } = matchPlayedForSide(params, key, playedSlots, playedRaw);
   const options = params.result.perSide[key];
-  const best = options[0] ?? null;
+  const best = referenceRow(options, played, noChoice);
   const safe = options.length > 0
     ? options.reduce((a, b) => (b.worstCase > a.worstCase ? b : a))
     : null;
-  const { regret, verifiedAtDepth } = verifiedRegret(params, key, played, best);
+  const { regret, verifiedAtDepth } = verifiedRegret(params, key, played, best, options[0] ?? null);
   const sack = params.sacks?.[key];
   const verdict = sideVerdict(params, key, {
     sack, played, safe, regret, neverActed: neverActed || noChoice.length > 0, rolledFor: rolledForTurn(params, key, played),
