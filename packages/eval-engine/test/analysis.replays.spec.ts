@@ -4,6 +4,8 @@ import { State } from '@pkmn/sim';
 import { type ReplayData, logRules, formatEnforcesSleepClause, inferReplayFormatId, getBranchSimulatorFormat, parseReplayLogWithObservations, buildTeamsFromReplay } from '@fulllifegames/replay-core';
 import { reconstructBranchRuntime } from '../src/branch-engine';
 import { searchPosition } from '../src/search';
+import { searchOrchestrated } from '../src/orchestrator';
+import { createLocalExecutor } from '../src/search';
 import { analyzeTurn, TIER_THRESHOLDS } from '../src/analysis';
 import { DECIDED_SCORE, HEALTHY_SACK_FLOOR } from '../src/turn-analysis/types';
 import { detectSacks, parsePlayedActions, turnEvents } from '../src/played';
@@ -141,5 +143,42 @@ describe('draft replay end-to-end verdicts', () => {
 
     const d2 = rows(2);
     expect(d2.p2[0]).not.toBe(d2.recover);
+  });
+
+  test.each([
+    { turn: 10, scene: 'Rapid Spin into Palossand' },
+    { turn: 46, scene: 'Chilly Reception into Dragapult' },
+  ])('the played row outside the tie reads the best row\'s horizon, singles turn $turn ($scene)', { timeout: 240000 }, async ({ turn }) => {
+    const replay = JSON.parse(readFileSync(new URL('./fixtures/draft-replay.json', import.meta.url), 'utf-8')) as {
+      id: string; log: string; players: string[];
+    };
+    const formatid = inferReplayFormatId(replay);
+    const { snapshots, observations, speedOrders } = parseReplayLogWithObservations(replay.log);
+    const { p1Team, p2Team } = buildTeamsFromReplay(replay.log, { observations, speedOrders });
+    const runtime = await reconstructBranchRuntime({
+      format: getBranchSimulatorFormat(replay), p1Team, p2Team, replayLog: replay.log,
+      targetTurn: turn, snapshot: snapshots[turn - 1] ?? null,
+    });
+    const serialized = JSON.stringify(State.serializeBattle(runtime.battleStream.battle!));
+    const rules = logRules(replay.log);
+    const events = turnEvents(replay.log, turn);
+    const played = parsePlayedActions(events, rules);
+    const settings = {
+      depth: 1 as const, samples: 3 as const, mode: 'matrix' as const, tera: resolveTeraPreference('auto', formatid, replay.log),
+      sleepClause: formatEnforcesSleepClause(getBranchSimulatorFormat(replay)), keepPlayed: played, prove: false,
+    };
+    const result = searchPosition(serialized, settings);
+    const orchestrated = await searchOrchestrated(createLocalExecutor(serialized), settings);
+    expect(orchestrated.perSide).toEqual(result.perSide);
+
+    const analysis = analyzeTurn({
+      turn, result, played, playedOutcome: null, scoreBefore: result.score, scoreAfter: null,
+      sacks: detectSacks(events, snapshots[turn - 1] ?? null, rules),
+      actives: { p1: null, p2: null, gen: rules.gen, mod: rules.mod },
+    });
+    expect(analysis.p2.played?.label).toBe(turn === 10 ? 'Rapid Spin' : 'Chilly Reception → Dragapult');
+    expect(analysis.p2.regret!).toBeLessThan(TIER_THRESHOLDS.inaccuracy);
+    expect(analysis.p2.tier).toBeUndefined();
+    expect(analysis.p1.tier).toBeUndefined();
   });
 });
