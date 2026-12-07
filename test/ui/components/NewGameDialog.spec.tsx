@@ -95,12 +95,12 @@ describe('the format list', () => {
     }
   });
 
-  test('opens on the simulator\'s whole list: Calibrated and Custom Game on top, a group per generation, 178 formats to search', async () => {
+  test('opens on the simulator\'s whole list: Calibrated and Custom Game on top, a group per generation, 181 formats to search', async () => {
     const user = userEvent.setup();
     render(<NewGameDialog {...props()} />);
     await user.click(await screen.findByRole('button', { name: /^Format \[Gen 9\] OU/ }));
     const search = screen.getByRole('combobox', { name: 'Search formats' });
-    expect(search).toHaveAttribute('placeholder', 'Search 178 formats');
+    expect(search).toHaveAttribute('placeholder', 'Search 181 formats');
     const list = screen.getByRole('listbox', { name: 'Formats' });
     const headings = Array.from(list.querySelectorAll('.ps-combobox-group')).map(node => node.textContent);
     expect(headings).toEqual(['Calibrated', 'Custom Game', 'Champions', 'Gen 9', 'Gen 8', 'Gen 7', 'Gen 6', 'Gen 5', 'Gen 4', 'Gen 3', 'Gen 2', 'Gen 1']);

@@ -68,8 +68,8 @@ async function startOf(formatId: string) {
 }
 
 describe('a game starts from two legal teams in every playable format', () => {
-  test('the sweep lists the playable formats of the registry (178 after the Champions mod)', () => {
-    expect(playableFormatIds()).toHaveLength(178);
+  test('the sweep lists the playable formats of the registry (181 after the Champions mod)', () => {
+    expect(playableFormatIds()).toHaveLength(181);
     expect(playableFormatIds()).toEqual(expect.arrayContaining(['gen9ou', 'gen9championsou', 'gen9championsvgc2026regmc', 'gen9championscustomgame']));
   });
 

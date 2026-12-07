@@ -16,12 +16,12 @@ describe('the dialog\'s format list', () => {
     expect(groups.slice(2).map(group => group.label)).toEqual(['Champions', 'Gen 9', 'Gen 8', 'Gen 7', 'Gen 6', 'Gen 5', 'Gen 4', 'Gen 3', 'Gen 2', 'Gen 1']);
   });
 
-  test('the whole list of the simulator: 178 formats, each once; older Custom Games stay in their generation', () => {
+  test('the whole list of the simulator: 181 formats, each once; older Custom Games stay in their generation', () => {
     const ids = groups.flatMap(group => group.options.map(option => option.id));
-    expect(ids).toHaveLength(178);
-    expect(new Set(ids).size).toBe(178);
+    expect(ids).toHaveLength(181);
+    expect(new Set(ids).size).toBe(181);
     expect(groups.find(group => group.label === 'Gen 8')!.options.some(option => option.custom)).toBe(true);
-    expect(panelGroups().flatMap(group => group.options)).toHaveLength(178);
+    expect(panelGroups().flatMap(group => group.options)).toHaveLength(181);
   });
 
   test('the search matches a name or an id in any case and drops the groups it empties', () => {
