@@ -31,7 +31,7 @@ export interface StoredWinPaths {
 }
 
 // Bump when the engine's numbers change meaning: persisted results of another version never resurface.
-const EVAL_ENGINE_CACHE_VERSION = 80;
+const EVAL_ENGINE_CACHE_VERSION = 81;
 
 const WIN_PATHS_STORE_VERSION = 1;
 
