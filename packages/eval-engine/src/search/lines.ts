@@ -9,6 +9,7 @@ import { createMatchupCache, type MatchupCache } from '../eval-function.ts';
 import { createRootPosition, positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
 import { forkBattle, toPosition } from '../forward/position.ts';
 import { slotChoiceCounts } from '../forward/choice-counts.ts';
+import { replacementSides } from '../forward/assignments.ts';
 import { applyChoice } from '../forward/switches.ts';
 import { perfCount } from '../perf-trace.ts';
 import { copyOf } from '../sim-ask/copy.ts';
@@ -77,7 +78,7 @@ function replayDonor(root: SimPosition, donor: readonly TreeLineStep[], input: L
       break;
     }
     const { o1, o2, s1, s2, only } = resolved;
-    const replacement = battle.requestState === 'switch' ? (o1.choice === 'wait' ? 'p2' : o2.choice === 'wait' ? 'p1' : 'both') : undefined;
+    const replacement = battle.requestState === 'switch' ? replacementSides(o1.choice, o2.choice) : undefined;
     const play = (b: Battle): void => {
       perfCount('lines-sim-turns');
       applyChoice(b, 'p1', o1.choice);

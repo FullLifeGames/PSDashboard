@@ -1,4 +1,4 @@
-import { dieKey, dieLabel, replacementWords, winPctText, type DieWords, type EvalLine, type EvalResult, type LineChoice, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
+import { dieKey, dieLabel, replacesText, winPctText, type DieWords, type EvalLine, type EvalResult, type LineChoice, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
 import { wordsOf } from './branch-dice';
 import type { WinPathsHost } from './win-paths-host';
@@ -227,7 +227,7 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
         const entry = step.dice.find(candidate => dieKey(candidate.die.name) === dieKey(die.name));
         return entry?.shown ? [chipText(entry, wordsOfDie(entry, step, words))] : [];
       });
-      return { side, player: ctx.playerNames[SIDE_INDEX[side]], text: `${step.replacement ? `replaces: ${replacementWords(choice.label)}` : choice.label}${onlyChoiceNote(choice)}`, chips };
+      return { side, player: ctx.playerNames[SIDE_INDEX[side]], text: `${step.replacement ? replacesText([choice.label]) : choice.label}${onlyChoiceNote(choice)}`, chips };
     });
     // A replacement inside a turn plays on in the turn before it: its dice belong to that turn's number.
     for (const entry of step.dice) every.push(`${label || `T${turn - 1}`}: ${tooltipText(entry, wordsOfDie(entry, step, words))}`);

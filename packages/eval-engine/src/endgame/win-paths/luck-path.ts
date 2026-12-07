@@ -3,6 +3,7 @@ import { sideIndex } from '@fulllifegames/replay-core';
 import { fallen, otherResults, rollDecides, playTurnWith, type LikeliestDie } from '../../dice/likeliest.ts';
 import { createMatchupCache } from '../../eval-function.ts';
 import type { ChoiceOption } from '../../forward-model.ts';
+import { replacementSides } from '../../forward/assignments.ts';
 import { applyChoice } from '../../forward/switches.ts';
 import { battleFaintedFraction, leafValue } from '../../search/leaf.ts';
 import { lineDie, slotChoicesOf, withDice } from '../../search/lines.ts';
@@ -84,7 +85,7 @@ export function lineOfPath(side: 'p1' | 'p2', path: readonly PathStep[], ruleset
     const forced = kept.map(entry => entry.die);
     const dice = kept.map((entry, at) => lineDie(step.start, play, forced, entry, at));
     withDice(s1, s2, forced);
-    const replacement = awaitsReplacement(step.start) ? (step.p1.choice === 'wait' ? 'p2' : step.p2.choice === 'wait' ? 'p1' : 'both') : undefined;
+    const replacement = awaitsReplacement(step.start) ? replacementSides(step.p1.choice, step.p2.choice) : undefined;
     steps.push({ p1: { choice: step.p1.choice, label: step.p1.label, slots: s1 }, p2: { choice: step.p2.choice, label: step.p2.label, slots: s2 }, ...(replacement ? { replacement } : {}), dice });
     for (const kind of step.turn.unforced) unforced.add(kind);
     if (step.turn.unnamed > 0) unforced.add('unnamed draw');

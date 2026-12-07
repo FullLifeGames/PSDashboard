@@ -286,6 +286,7 @@ value releaseBrokenClaims
 value replacementRounds
 value replacementSpeciesOf
 value replacementWords
+value replacesText
 value requiredChoicesForActiveSlots
 value resolveSideChoices
 value resolveTeraPreference

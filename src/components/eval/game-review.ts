@@ -1,4 +1,4 @@
-import { lostGround, replacementWords, winPctText, type EvalLine, type EvalResult, type RankedChoice, type SideAnalysis, type TurnAnalysis, type VerdictTier } from '@fulllifegames/eval-engine';
+import { lostGround, replacesText, winPctText, type EvalLine, type EvalResult, type RankedChoice, type SideAnalysis, type TurnAnalysis, type VerdictTier } from '@fulllifegames/eval-engine';
 import { linesForMode } from '../../lib/worst-reply';
 import { activeNamesAt, lineBlocks, ranksOf, type LineBlockView, type LineReply, type LinesHost } from '../../lib/line-view';
 import { cardLines, engineChoice, neverActedOf, neverActedText, inaccuracyView, noChoiceText, playedSlotsLabel, regretView, rowValueTexts } from './turn-copy';
@@ -71,7 +71,7 @@ function lineText(line: EvalLine, playerNames: [string, string], doubles: boolea
   return line.steps.map((step, index) => {
     if (step.replacement) {
       const replacing: Side[] = step.replacement === 'both' ? ['p1', 'p2'] : [step.replacement];
-      return replacing.map(side => `${playerNames[SIDE_INDEX[side]]} replaces: ${replacementWords(step[side].label)}`).join(' and ');
+      return replacing.map(side => `${playerNames[SIDE_INDEX[side]]} ${replacesText([step[side].label])}`).join(' and ');
     }
     if (doubles) return `${playerNames[SIDE_INDEX[line.side]]}: ${step[line.side].label}; ${playerNames[SIDE_INDEX[other]]}: ${ranked(step[other].label, index)}`;
     return `${step[line.side].label} vs ${ranked(step[other].label, index)}`;

@@ -4,9 +4,11 @@ type Step = { p1: string; p2: string; replacement?: 'p1' | 'p2' | 'both' };
 
 export const replacementWords = (label: string): string => label.replace(/ \+ pass$/, '').replace(/^pass \+ /, '');
 
+export const replacesText = (labels: readonly string[], separator = ' · '): string => `replaces: ${labels.map(replacementWords).join(separator)}`;
+
 const stepText = (step: Step): string => {
   const labels = [step.p1, step.p2].filter(label => label !== WAITING_LABEL);
-  return step.replacement ? `replaces: ${labels.map(replacementWords).join(' · ')}` : labels.join(' · ');
+  return step.replacement ? replacesText(labels) : labels.join(' · ');
 };
 
 /** The line as text: a waiting side drops out, a replacement step reads "replaces: ...". */
