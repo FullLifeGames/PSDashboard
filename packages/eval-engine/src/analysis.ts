@@ -17,7 +17,7 @@ export type {
   TurnVerification, VerdictTier,
 } from './turn-analysis/types.ts';
 export {
-  diffChoices, findConsistentOptions, findPlayedOption, matchPlayedChoice, matchPlayedSide,
+  actedLabel, diffChoices, findConsistentOptions, findPlayedOption, matchPlayedChoice, matchPlayedSide,
   hiddenSlots, phantomStayIn, playedSetupMove, referenceForSide, splitCombinedLabel, standsIn,
 } from './turn-analysis/played-match.ts';
 

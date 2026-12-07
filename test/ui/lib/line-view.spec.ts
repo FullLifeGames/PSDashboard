@@ -29,6 +29,19 @@ describe('lineBlocks', () => {
     expect(lineBlocks([bothRolesLine], asNever)[0].role).toBe('played the engine\'s move: Draining Kiss');
   });
 
+  test.each([
+    ['fell', 'Incineroar was knocked out before it moved, so the log shows no choice'],
+    ['ended', 'Incineroar was cut off by the end of the game, so the log shows no choice'],
+  ] as const)('the role of a doubles line with a slot that showed no choice (%s) names the slot that moved and why, never the stand-in', (reason, words) => {
+    const standIn = { ...doublesLine, label: 'Fake Out → Rillaboom + Spore → Zamazenta', for: ['played'] } as EvalLine;
+    const ctx = { ...doubles, noChoice: { p1: { slots: [{ slot: 0, reason }], words } } } as LineViewContext;
+    expect(lineBlocks([standIn], ctx)[0].role).toBe(`played: Spore → Zamazenta · ${words}`);
+    expect(lineBlocks([{ ...standIn, for: ['engine', 'played'] }], ctx)[0].role).toBe(`played the engine's move: Spore → Zamazenta · ${words}`);
+    expect(lineBlocks([{ ...standIn, for: ['engine'] }], ctx)[0].role).toBe('engine: Fake Out → Rillaboom + Spore → Zamazenta');
+    expect(lineBlocks([{ ...standIn, side: 'p2' }], ctx)[0].role).toBe('played: Fake Out → Rillaboom + Spore → Zamazenta');
+    expect(lineBlocks([standIn], doubles)[0].role).toBe('played: Fake Out → Rillaboom + Spore → Zamazenta');
+  });
+
   test('chips name the dice that could have gone the other way and nothing quiet (3a)', () => {
     const [block] = lineBlocks([singlesLine], singles);
     const chips = block.rows.map(row => row.sides.map(side => side.chips));

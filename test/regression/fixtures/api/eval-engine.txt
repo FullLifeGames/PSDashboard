@@ -181,6 +181,7 @@ value SIM_FAST_LEVERS
 value SPOKEN_MASS
 value TIER_THRESHOLDS
 value WIN_BUDGET
+value actedLabel
 value adoptSerializedRuntime
 value allTurnEvents
 value analyzeLeads

@@ -1,7 +1,7 @@
 import { BREADTH_MIN_OPTIONS, TIER_THRESHOLDS, playedSetupMove, type SideAnalysis, type TurnAnalysis } from './analysis.ts';
 import { DECIDED_SCORE } from './turn-analysis/types.ts';
 import { KEY_TURN_SWING } from './graph.ts';
-import { NEVER_ACTED_WORDS, choiceSentence, delayClause, displayBest, forcedQualifier, koPhrase, phrase, regretText } from './prose/phrases.ts';
+import { NEVER_ACTED_WORDS, choiceSentence, delayClause, displayBest, forcedQualifier, koPhrase, partnerWas, phrase, playedLabel, regretText } from './prose/phrases.ts';
 import { chanceRolled, rollsCarry, type LuckSplit } from './turn-analysis/luck.ts';
 import { lostGround } from './turn-analysis/risk.ts';
 import { SPOKEN_MASS } from './types.ts';
@@ -327,7 +327,9 @@ export function seedPhrase(analysis: TurnAnalysis, loser: Side): string {
   const odds = side.hitStopped?.played ? undefined : side.played!.koOdds;
   const oddsBit = odds ? ` (${odds.label ? `${phrase(odds.label)}: ` : ''}${koPhrase(odds)})` : '';
   // A body that fell before it moved played nothing; the sentence says so instead of printing the stand-in's label.
-  const played = side.neverActed ? NEVER_ACTED_WORDS : `${phrase(side.played!.label)}${oddsBit}`;
+  const played = side.neverActed
+    ? NEVER_ACTED_WORDS
+    : `${phrase(playedLabel(side))}${oddsBit}${side.noChoiceSlots?.length ? `; ${partnerWas('its', side)}` : ''}`;
   return `turn ${analysis.turn} (${played}, ` +
     `${regretText(side.regret ?? 0, better.ev, side.played!.ev, side.faintedFraction)}; safer was ${phrase(better.label)}${setup})`;
 }

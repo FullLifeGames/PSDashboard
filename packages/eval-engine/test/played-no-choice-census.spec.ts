@@ -9,7 +9,7 @@ import { reconstructBranchRuntime } from '../src/branch-engine';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { serializeLiveBattle } from '../src/serialize';
 import { searchPosition } from '../src/search';
-import { analyzeTurn } from '../src/analysis';
+import { actedLabel, analyzeTurn } from '../src/analysis';
 import { allTurnEvents, parsePlayedActionsDoubles, turnEvents } from '../src/played';
 import { resolveTeraPreference } from '../src/tera';
 
@@ -141,5 +141,17 @@ describe('the grade of a slot that showed no choice reads the slot that moved', 
     expect(record.regret).toBeCloseTo(regret, 3);
     expect(record.tier).toBe(tier);
     expect(record.regret).toBeCloseTo(Math.max(0, record.best!.ev - record.played!.ev), 9);
+  }, 300_000);
+});
+
+describe('the played label of a slot that showed no choice leaves out the stand-in', () => {
+  test.each(GRADES)('$game, $id', async ({ scene, side, held }) => {
+    const { turn, file } = SCENES[scene];
+    const record = (await sceneOf(file, turn))[side];
+    const parts = record.played!.label.split(' + ');
+    const acted = actedLabel(record.played!.label, record.noChoiceSlots);
+    expect(parts).toHaveLength(2);
+    expect(acted).toBe(parts[1 - held]);
+    expect(acted).toContain(record.playedSlots![1 - held]!.name);
   }, 300_000);
 });

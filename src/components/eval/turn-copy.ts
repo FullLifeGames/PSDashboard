@@ -1,5 +1,5 @@
 import { chanceGapText, REGRET_SPAN_MIN, regretText, TIER_THRESHOLDS, type EvalLine, type EvalResult, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
-import type { RowValues } from '../../lib/line-view';
+import type { LineNoChoice, RowValues } from '../../lib/line-view';
 import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
 
 /** The floor appears only as a labeled risk clause, and only when the row gave up mistake-sized safety. */
@@ -49,6 +49,15 @@ export function noChoiceText(slots: readonly NoChoiceSlot[], names?: readonly st
 
 export function neverActedOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined): { p1: boolean; p2: boolean } | undefined {
   return analysis ? { p1: analysis.p1.neverActed === true, p2: analysis.p2.neverActed === true } : undefined;
+}
+
+export function noChoiceOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined, names?: { p1?: readonly string[]; p2?: readonly string[] }): { p1?: LineNoChoice; p2?: LineNoChoice } | undefined {
+  if (!analysis) return undefined;
+  const of = (key: 'p1' | 'p2'): { p1?: LineNoChoice; p2?: LineNoChoice } => {
+    const slots = analysis[key].noChoiceSlots;
+    return slots?.length ? { [key]: { slots, words: noChoiceText(slots, names?.[key]) } } : {};
+  };
+  return { ...of('p1'), ...of('p2') };
 }
 
 export function playedTextFor(side: SideAnalysis, names?: readonly string[]): { acted: boolean; playedText: string; noChoice?: string } {

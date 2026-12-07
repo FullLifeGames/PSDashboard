@@ -3,7 +3,7 @@ import {
 } from '@fulllifegames/eval-engine';
 import type { TurnEvalSettings } from '../hooks/useEvaluation';
 import { attributionBadge, leadTier } from './eval-badges';
-import { leadGradeSize, neverActedText } from './eval/turn-copy';
+import { leadGradeSize, neverActedText, noChoiceText } from './eval/turn-copy';
 import { sideIndex } from '@fulllifegames/replay-core';
 
 interface EvalGameReportProps {
@@ -98,7 +98,7 @@ function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor }: {
       <SettingsBadge turn={misplay.turn} settingsFor={settingsFor} />
       <span style={{ color: tone }}>{playerNames[sideIndex(misplay.side)]}</span>
       <span style={{ color: '#aab' }}>
-        {misplay.neverActed ? neverActedText({ played: { ev: misplay.neverActed.ev }, faintedFraction: misplay.neverActed.faintedFraction }) : misplay.played}
+        {misplay.neverActed ? neverActedText({ played: { ev: misplay.neverActed.ev }, faintedFraction: misplay.neverActed.faintedFraction }) : misplay.noChoice ? `${misplay.played} · ${noChoiceText(misplay.noChoice)}` : misplay.played}
       </span>
       {misplay.sacrifice
         ? <span style={{ color: tone }}>sack</span>

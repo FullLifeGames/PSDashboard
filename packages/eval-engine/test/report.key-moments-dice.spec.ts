@@ -125,6 +125,35 @@ describe('the game report on a side that never acted (singles)', () => {
   });
 });
 
+describe('the game report on a doubles side with a slot that showed no choice', () => {
+  const choice = (id: string, label: string, ev: number) => ({ choice: id, label, worstCase: ev, expected: ev, ev });
+  const side = (fields: Partial<TurnAnalysis['p1']>): TurnAnalysis['p1'] => ({ playedRaw: null, played: null, best: null, safe: null, regret: null, ...fields });
+  const standIn = choice('move protect, move bodypress 1', 'Protect + Body Press→Calyrex-Ice', -0.4);
+  const best = choice('move protect, move astralbarrage', 'Protect + Astral Barrage', 0.1);
+  const turn = (n: number, p2: TurnAnalysis['p2']): TurnAnalysis => ({
+    turn: n, scoreBefore: 0.2, scoreAfter: 0.2, swing: 0, playedOutcome: 0.2, decisionDelta: 0, chanceDelta: 0,
+    attribution: 'p2-decision', p1: side({}), p2,
+  });
+
+  test.each([['fell'], ['ended']] as const)('a slot that %s: the misplay names the slot that moved and carries the slots with no choice', reason => {
+    const noChoiceSlots = [{ slot: 0, reason }];
+    const idle = side({ played: standIn, best, regret: 0.5, tier: 'blunder', noChoiceSlots, playedPartial: true, faintedFraction: 0.25 });
+    const report = buildGameReport([turn(1, idle)], ['Alpha', 'Beta'], 'p1');
+    expect(report.misplays[0].played).toBe('Body Press→Calyrex-Ice');
+    expect(report.misplays[0].noChoice).toEqual(noChoiceSlots);
+    expect(report.misplays[0].better).toBe('Protect + Astral Barrage');
+    expect(report.misplays[0]).not.toHaveProperty('neverActed');
+    expect(seedPhrase(turn(1, idle), 'p2')).toContain('turn 1 (Body Press→Calyrex-Ice; its partner was');
+  });
+
+  test('a doubles side that acted keeps the full label and carries no slots', () => {
+    const acted = side({ played: choice('move protect, move bodypress 1', 'Protect + Body Press→Calyrex-Ice', -0.4), best, regret: 0.5, tier: 'blunder' });
+    const [misplay] = buildGameReport([turn(2, acted)], ['Alpha', 'Beta'], 'p1').misplays;
+    expect(misplay.played).toBe('Protect + Body Press→Calyrex-Ice');
+    expect(misplay).not.toHaveProperty('noChoice');
+  });
+});
+
 type Forced = NonNullable<TurnAnalysis['p2']['forcedWin']>;
 
 const mk = (turn: number, scoreBefore: number, scoreAfter: number | null, forcedWin?: Forced): TurnAnalysis => ({

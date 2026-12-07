@@ -36,6 +36,17 @@ describe('EvalGameReport', () => {
     expect(within(chip(6)).getByText('Stone Edge')).toBeInTheDocument();
   });
 
+  test.each([
+    ['fell', 'Slot A was knocked out before it moved, so the log shows no choice'],
+    ['ended', 'Slot A was cut off by the end of the game, so the log shows no choice'],
+  ] as const)('a doubles misplay with a slot that showed no choice (%s) prints the move that was played and the reason in the card\'s words', (reason, words) => {
+    const report = gameReport({
+      misplays: [{ turn: 9, side: 'p1', regret: 0.3, played: 'High Horsepower', better: 'Protect + Tera Starstorm', tier: 'mistake', noChoice: [{ slot: 0, reason }] }],
+    });
+    render(<EvalGameReport report={report} playerNames={names} />);
+    expect(within(chip(9)).getByText(`High Horsepower · ${words}`)).toBeInTheDocument();
+  });
+
   test('misplay, read, denied-end, and key-moment chips jump to their turn and carry the settings badge', async () => {
     const onSelectTurn = vi.fn();
     const report = gameReport({

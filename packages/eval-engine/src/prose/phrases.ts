@@ -1,6 +1,6 @@
-import type { SideAnalysis } from '../analysis.ts';
+import type { NoChoiceSlot, SideAnalysis } from '../analysis.ts';
 import type { KoOddsInfo } from '../types.ts';
-import { splitCombinedLabel } from '../turn-analysis/played-match.ts';
+import { actedLabel, splitCombinedLabel } from '../turn-analysis/played-match.ts';
 import { chanceGapText, winDeltaText, winPctText } from '../winprob.ts';
 
 export const phrase = (label: string): string => {
@@ -78,8 +78,17 @@ export const NEVER_ACTED_WORDS = 'knocked out before it moved, so the log shows 
 
 export const GAME_ENDED_WORDS = 'cut off by the end of the game, so the log shows no choice';
 
-export const cameInstead = (name: string, side: SideAnalysis): string =>
-  side.neverActed ? `${name} was ${NEVER_ACTED_WORDS}` : `${phrase(side.played!.label)} came instead`;
+export const playedLabel = (side: SideAnalysis): string => actedLabel(side.played!.label, side.noChoiceSlots);
+
+export const partnerWas = (owner: string, side: SideAnalysis): string =>
+  `${owner} partner was ${side.noChoiceSlots![0].reason === 'fell' ? NEVER_ACTED_WORDS : GAME_ENDED_WORDS}`;
+
+export const cameInstead = (name: string, side: SideAnalysis): string => {
+  if (side.neverActed) return `${name} was ${NEVER_ACTED_WORDS}`;
+  return side.noChoiceSlots?.length
+    ? `${phrase(playedLabel(side))} came instead (${partnerWas(`${name}'s`, side)})`
+    : `${phrase(side.played!.label)} came instead`;
+};
 
 export const playedBest = (side: SideAnalysis) =>
   side.played !== null && side.best !== null && side.played.choice === side.best.choice;
@@ -97,17 +106,28 @@ export const REGRET_SPAN_MIN = 1;
 export const regretText = (regret: number, from: number, to: number, faintedFraction?: number | null): string =>
   regret > REGRET_SPAN_MIN ? `${winPctText(from, faintedFraction)} to ${winPctText(to, faintedFraction)}` : chanceGapText(from, to, faintedFraction);
 
-export const regretSpanFor = (side: SideAnalysis): { span?: { from: number; to: number; faintedFraction?: number } } =>
+export interface MisplayExtras {
+  /** The body fell before it moved; `played` is the engine's stand-in label, so the display gives its chance. */
+  neverActed?: { ev: number; faintedFraction?: number };
+  noChoice?: NoChoiceSlot[];
+  /** The two values the grade reads (shown best, played) and the share they print at. */
+  span?: { from: number; to: number; faintedFraction?: number };
+}
+
+export const regretSpanFor = (side: SideAnalysis): Pick<MisplayExtras, 'span'> =>
   side.played && side.best
     ? { span: { from: displayBest(side).ev, to: side.played.ev, ...(side.faintedFraction === undefined ? {} : { faintedFraction: side.faintedFraction }) } }
     : {};
 
-export const neverActedFor = (side: SideAnalysis): { neverActed?: { ev: number; faintedFraction?: number } } =>
+export const neverActedFor = (side: SideAnalysis): Pick<MisplayExtras, 'neverActed'> =>
   side.neverActed && side.played
     ? { neverActed: { ev: side.played.ev, ...(side.faintedFraction === undefined ? {} : { faintedFraction: side.faintedFraction }) } }
     : {};
 
-export const misplayExtrasFor = (side: SideAnalysis) => ({ ...regretSpanFor(side), ...neverActedFor(side) });
+const noChoiceFor = (side: SideAnalysis): Pick<MisplayExtras, 'noChoice'> =>
+  side.noChoiceSlots?.length ? { noChoice: side.noChoiceSlots } : {};
+
+export const misplayExtrasFor = (side: SideAnalysis) => ({ ...regretSpanFor(side), ...neverActedFor(side), ...noChoiceFor(side) });
 
 export const nullNote = (side: SideAnalysis): string =>
   side.bestNull && !side.bestNull.alternative && side.best
@@ -130,7 +150,7 @@ export const oddsNote = (side: SideAnalysis): string => {
   const shown = displayBest(side);
   const shownOdds = side.bestNull?.alternative ? side.bestNull.alternative.koOdds : side.best?.koOdds;
   const parts: string[] = [];
-  if (side.played?.koOdds && side.played.choice !== side.best?.choice && !side.hitStopped?.played) parts.push(oddsPart(side.played.label, side.played.koOdds, 'was'));
+  if (side.played?.koOdds && side.played.choice !== side.best?.choice && !side.hitStopped?.played) parts.push(oddsPart(playedLabel(side), side.played.koOdds, 'was'));
   if (shownOdds && !side.hitStopped?.best) parts.push(oddsPart(shown.label, shownOdds, 'is'));
   return parts.length > 0 ? ` (True odds: ${parts.join('; ')}.)` : '';
 };

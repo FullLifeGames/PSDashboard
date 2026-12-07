@@ -1,7 +1,7 @@
 import { lostGround, replacesText, winPctText, type EvalLine, type EvalResult, type RankedChoice, type SideAnalysis, type TurnAnalysis, type VerdictTier } from '@fulllifegames/eval-engine';
 import { linesForMode } from '../../lib/worst-reply';
 import { activeNamesAt, lineBlocks, ranksOf, type LineBlockView, type LineReply, type LinesHost } from '../../lib/line-view';
-import { cardLines, engineChoice, neverActedOf, neverActedText, inaccuracyView, noChoiceText, playedSlotsLabel, regretView, rowValueTexts } from './turn-copy';
+import { cardLines, engineChoice, neverActedOf, neverActedText, inaccuracyView, noChoiceOf, noChoiceText, playedSlotsLabel, regretView, rowValueTexts } from './turn-copy';
 
 
 type Side = 'p1' | 'p2';
@@ -91,11 +91,13 @@ function rowLines(args: ReviewArgs, analysis: TurnAnalysis, side: Side): ReviewL
   const result = args.results[turn - 1];
   const lines = linesForMode(cardLines(result?.lines?.filter(line => line.side === side) ?? [], analysis), false);
   if (lines.length === 0) return [];
+  const actives = activeNamesAt(args.host.snapshotAt?.(turn) ?? args.host.snapshot);
   const ctx = {
     turn, playerNames: args.playerNames, doubles: args.doubles, rules: args.host.rules,
-    actives: activeNamesAt(args.host.snapshotAt?.(turn) ?? args.host.snapshot),
+    actives,
     rowValues: rowValueTexts(analysis),
     neverActed: neverActedOf(analysis),
+    noChoice: noChoiceOf(analysis, actives),
     ranks: result ? ranksOf(result) : undefined,
   };
   // `lineBlocks` puts the engine's line before the played line; a line that holds both roles reads as the engine's

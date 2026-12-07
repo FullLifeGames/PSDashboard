@@ -139,6 +139,19 @@ describe('gameReview, singles', () => {
     expect(rows(slotted)[0].engine).toBe(`Fake Out → Rillaboom + Spore → Tornadus ${winPctText(0.1)}`);
   });
 
+  test('the played line of a doubles row with a slot that showed no choice reads the slot that moved in its role', () => {
+    const filled = rankedChoice('move 1, move 2', 'Quiver Dance + Aqua Jet', -0.24);
+    const best = rankedChoice('move 3, move 4', 'Fake Out → Rillaboom + Spore → Tornadus', 0.1);
+    const side: SideAnalysis = {
+      playedRaw: null, playedSlots: [null, { kind: 'move', name: 'Aqua Jet' }], played: filled, best, safe: best, regret: 0.34, tier: 'mistake',
+      playedPartial: true, noChoiceSlots: [{ slot: 0, reason: 'ended' }],
+    };
+    const slotted = { rules: host.rules, snapshot: { p1: { pokemon: [{ name: 'Volcarona', isActive: true, slot: 0 }, { name: 'Partner', isActive: true, slot: 1 }] }, p2: { pokemon: [] } } } as unknown as LinesHost;
+    const result: EvalResult = { ...evalResult('doubles'), lines: [{ ...doublesLine, label: 'Quiver Dance + Aqua Jet', for: ['played'] }] };
+    const [row] = gameReview({ analyses: [turnAnalysis(1, { p1: side })], results: [result], playerNames: DOUBLES_NAMES, doubles: true, host: slotted })[0].rows;
+    expect(row.lines[0].block.role).toBe('played: Aqua Jet · Volcarona was cut off by the end of the game, so the log shows no choice');
+  });
+
   test('the lines of the row: the engine\'s line and the played line, each with its own text and block', () => {
     const lines = view[1].rows[0].lines;
     expect(lines.map(line => line.role)).toEqual(['engine', 'played']);

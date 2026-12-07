@@ -156,6 +156,12 @@ export const hiddenSlots = (side: Pick<SideAnalysis, 'playedSlots' | 'noChoiceSl
 export const standsIn = (side: Pick<SideAnalysis, 'neverActed' | 'noChoiceSlots'>): boolean =>
   side.neverActed === true || (side.noChoiceSlots?.length ?? 0) > 0;
 
+export function actedLabel(label: string, noChoice: readonly Pick<NoChoiceSlot, 'slot'>[] | undefined): string {
+  if (!noChoice?.length) return label;
+  const parts = splitCombinedLabel(label).filter((_, slot) => !noChoice.some(entry => entry.slot === slot));
+  return parts.length > 0 ? parts.join(' + ') : label;
+}
+
 const GIMMICK_NAMES: Record<string, string> = {
   mega: 'Mega Evolution',
   terastallize: 'Terastallization',
