@@ -96,7 +96,11 @@ function copiesMoves(log: string): boolean {
     if (p[1] === '-activate' && Dex.moves.get(p[4] ?? '').exists) return true;
     // Mimic names the move too (Disable as well: a superset).
     if (p[1] === '-start' && Dex.moves.get(p[3] ?? '').exists && Dex.moves.get(p[4] ?? '').exists) return true;
-    if (p[1] === 'move' && (Dex.moves.get(p[3] ?? '').callsMove || p.some(field => /^\[from\]\s*(move|ability):/.test(field)))) return true;
+    const viaOtherEffect = (field: string) => {
+      const from = /^\[from\]\s*(move|ability):\s*(.*)$/.exec(field);
+      return from !== null && !(from[1] === 'move' && toID(from[2]) === toID(p[3] ?? ''));
+    };
+    if (p[1] === 'move' && (Dex.moves.get(p[3] ?? '').callsMove || p.some(viaOtherEffect))) return true;
   }
   return false;
 }

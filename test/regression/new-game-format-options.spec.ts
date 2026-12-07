@@ -21,7 +21,7 @@ describe('the format list', () => {
     expect(groups[0].options.map(option => option.id)).toEqual(FEATURED);
     const ids = groups.flatMap(group => group.options.map(option => option.id));
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(178);
+    expect(ids).toHaveLength(181);
     expect(ids).not.toContain('gen9randombattle');
     expect(ids).not.toContain('gen6triplescustomgame');
     expect(ids).not.toContain('gen9championsrandombattle');

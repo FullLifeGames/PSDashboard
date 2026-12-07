@@ -150,6 +150,7 @@ export const CLASSES: Record<string, Class> = {
     open: 'Gen 1 draws a secondary effect against a Substitute inside the Substitute handler, which the secondary rule skips',
   },
   'abilities/forewarn/onStart': pick('sample(warnMoves)'),
+  'scripts/getRandomTarget/': pick('sample(adjacentAllies)', 'sample(adjacentFoes)', 'sample(foes)'),
   'abilities/moody/onResidual': pick('sample(stats)'),
   'abilities/pickup/onResidual': pick('sample(pickupTargets)'),
   'abilities/trace/onUpdate': pick('sample(possibleTargets)'),

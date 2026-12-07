@@ -1,7 +1,7 @@
 import { isChampionsFormat, registerChampionsDex, type RulesModData } from '@fulllifegames/replay-core';
 
 // The Champions mod's statModify reads Stat Points from the sets' `evs` (a stat is base + SP + 20, HP base + SP + 75).
-// It plays Regulation M-C and lists only its formats; a replay of an earlier regulation branches on its Custom Game.
+// It plays Regulation M-D (M-C is a banlist format) and lists only its formats; older regulations use the Custom Game.
 
 type ChampionsMod = typeof import('@pkmn/mods/champions');
 

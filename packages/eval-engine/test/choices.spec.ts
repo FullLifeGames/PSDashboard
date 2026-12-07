@@ -198,7 +198,7 @@ function countEntries(dex: ReturnType<typeof rulesDex>): CountEntry[] {
 }
 
 const keyOf = (action: Side['choice']['actions'][number]): string =>
-  JSON.stringify({ ...action, pokemon: undefined, order: undefined, target: action.target?.position });
+  JSON.stringify({ ...action, pokemon: undefined, order: undefined, originalChoice: undefined, target: action.target?.position });
 
 function countsScene(format: string, entry: CountEntry, doubles: boolean, bench: boolean): Battle | null {
   const lead = (moves: string[], fast: boolean) => set('Snorlax', moves, {

@@ -317,7 +317,7 @@ describe('board-key-history', () => {
 const RECORD = process.env.PERF_IDENTITY_RECORD === '1';
 const FIXTURE = fileURLToPath(new URL('./fixtures/fork-identity.json', import.meta.url));
 const SEEDS = ['1,2,3,4', '5,6,7,8'];
-const HISTORY_KEYS = ['log', 'inputLog', 'messageLog', 'sentLogPos', 'lastMoveLine', 'sentRequests', 'sentEnd'];
+const HISTORY_KEYS = ['log', 'inputLog', 'messageLog', 'sentLogPos', 'lastMoveLine', 'sentRequests', 'sentEnd', 'switchRequestsThisTurn'];
 
 function makeSet(name: string, species: string, moves: string[], level = 100): PokemonSet {
   return {

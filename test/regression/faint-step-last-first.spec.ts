@@ -16,9 +16,9 @@ interface Row { plays: number; log: string; records: string }
 const ROWS: Record<FixtureId, Row> = {
   'smogtours-gen8ou-573756': { plays: 306, log: '55385:-227915766', records: '12037:-849299304' },
   'smogtours-gen8ou-562428': { plays: 70, log: '14065:878376274', records: '1906:-1870928336' },
-  'smogtours-gen6ou-648453': { plays: 337, log: '17892:920104409', records: '3305:853411749' },
+  'smogtours-gen6ou-648453': { plays: 337, log: '17886:-2131308702', records: '3305:853411749' },
   'smogtours-gen6ou-649664': { plays: 90, log: '14045:-1895746750', records: '1993:-1082029582' },
-  'smogtours-gen6ou-653785': { plays: 194, log: '14309:-1595011329', records: '2168:818953523' },
+  'smogtours-gen6ou-653785': { plays: 194, log: '14303:-1938521642', records: '2168:818953523' },
   'smogtours-gen6ou-655336': { plays: 92, log: '14086:452960982', records: '2341:-2010242956' },
   'gen9championsou-2628340185': { plays: 171, log: '13124:-552174195', records: '2080:887372144' },
   'smogtours-gen9doublesou-912045': { plays: 68, log: '11907:-1096869823', records: '949:-3176020' },

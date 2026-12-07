@@ -266,3 +266,13 @@ describe('sets import validation sweep over the generations', () => {
     }
   });
 });
+
+describe.each([
+  ['singles', 'gen9championsou'],
+  ['doubles', 'gen9championsdoublesou'],
+])('sets import in a Champions format (%s)', (_kind, format) => {
+  test('Assault Vest on Primarina and Weakness Policy on Armarouge import', async () => {
+    const text = textOf('Primarina @ Assault Vest\nAbility: Torrent\n- Moonblast\n\nArmarouge @ Weakness Policy\nAbility: Flash Fire\n- Armor Cannon');
+    expect(await check(format, 9, team(entry('Primarina'), entry('Armarouge')), team(), text)).toEqual([]);
+  });
+});
