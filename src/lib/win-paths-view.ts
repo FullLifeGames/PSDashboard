@@ -11,6 +11,7 @@ export interface WinStepView {
   kind: WinStepKind;
   title: string;
   headline: string | null;
+  lineNote: string | null;
   empty: string | null;
   block: LineBlockView | null;
 }
@@ -95,6 +96,13 @@ function playedSentence(step: WinStep, ctx: WinPathsViewContext): string {
   return `What ${player} played${choice ? `${choice},` : ''} wins in ${chanceText(step.played)} of the dice.`;
 }
 
+function lineNoteOf(step: WinStep, ctx: WinPathsViewContext): string | null {
+  if (step.kind !== 'stronger' || !step.line) return null;
+  const taken = step.line.steps.filter(entry => !entry.replacement).length;
+  const span = stepTurns(step, ctx);
+  return taken < span ? `This line is the likeliest way to win and takes ${turnWords(taken)}; other winning dice take up to ${span}.` : null;
+}
+
 const CAVEAT_SUFFIX: Partial<Record<ForcedWinCaveat, string>> = { 'middle-roll': ' (with the middle damage roll after a hit)', 'sampled-rolls': ' (over sampled rolls)' };
 
 function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string): string | null {
@@ -129,6 +137,6 @@ export function winStepViews(steps: readonly WinStep[], ctx: WinPathsViewContext
     const [block] = step.status === 'found' && step.line
       ? lineBlocks([step.line], { turn: ctx.turn, playerNames: ctx.playerNames, doubles: ctx.doubles, rules: ctx.host.rules, actives: activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot) })
       : [];
-    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : TITLES[step.kind](opponent), headline: headlineOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
+    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : TITLES[step.kind](opponent), headline: headlineOf(step, ctx), lineNote: lineNoteOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
   });
 }

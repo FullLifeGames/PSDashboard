@@ -28,6 +28,7 @@ function StepView({ view, turn, host, clicked, onClick }: { view: WinStepView; t
         )}
       </div>
       {view.headline && <span className="ps-eval-line ps-winpaths-headline">{view.headline}</span>}
+      {view.lineNote && <span className="ps-eval-line ps-winpaths-line-note">{view.lineNote}</span>}
       {view.empty && <span className="ps-eval-line ps-winpaths-empty">{view.empty}</span>}
       {block && confirm && clicked && confirm.anchor === lineAnchor(block.line, turn) && <LineConfirm confirm={confirm} />}
       {block && <LineRows block={block} />}

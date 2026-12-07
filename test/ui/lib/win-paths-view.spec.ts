@@ -164,6 +164,23 @@ describe('the words of the winner\'s line', () => {
     expect(lost.headline).toContain('wins within 3 turns in 60 %');
   });
 
+  test.each([
+    { game: 'singles', extra: {}, base: singlesLine, steps: 1, turns: 2, note: 'This line is the likeliest way to win and takes 1 turn; other winning dice take up to 2.' },
+    { game: 'singles', extra: {}, base: singlesLine, steps: 2, turns: 2, note: null },
+    { game: 'doubles', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, base: doublesLine, steps: 1, turns: 3, note: 'This line is the likeliest way to win and takes 1 turn; other winning dice take up to 3.' },
+    { game: 'doubles', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, base: doublesLine, steps: 3, turns: 2, note: null },
+  ])('$game: a line of $steps step(s) under a proof of $turns turns: the likeliest way is told apart from the proof\'s span (a replacement is no turn)', ({ extra, base, steps, turns, note }) => {
+    const [view] = winStepViews([step('stronger', 'found', { chance: 0.8185, turns, line: { ...base, for: [], steps: base.steps.slice(0, steps) } })], proof({ ...extra, turns }));
+    expect(view.lineNote).toBe(note);
+  });
+
+  test('only a stronger step carries the note, and a step without a line has none', () => {
+    const [none] = winStepViews([step('stronger', 'found', { chance: 0.5 })], proof({ turns: 3 }));
+    expect(none.lineNote).toBeNull();
+    const [luck] = winStepViews([step('luck', 'found', { chance: 0.5, line: line({ steps: singlesLine.steps.slice(0, 1) }) })], proof({ turns: 3 }));
+    expect(luck.lineNote).toBeNull();
+  });
+
   test('a player who chose the line\'s first choice is told so; another choice keeps the sentence of the stronger play', () => {
     const found = step('stronger', 'found', { chance: 1, played: 1, line: line() });
     expect(winStepViews([found], proof({ playedLabel: 'Hydro Pump' }))[0].headline).toBe('Hydro Pump wins within 2 turns in 100 % of the dice whatever Tzon plays. Pepitopalotin played this choice.');
