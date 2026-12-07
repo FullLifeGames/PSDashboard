@@ -139,6 +139,16 @@ export function referenceRow(
   }) ?? options[0] ?? null;
 }
 
+export function referenceForSide(
+  result: EvalResult,
+  side: 'p1' | 'p2',
+  played: PlayedTurn | null,
+  playedChoice: RankedChoice | null,
+): RankedChoice | null {
+  const options = result.perSide[side];
+  return referenceRow(options, playedChoice, noChoiceSlots(played, side, options[0]?.choice.split(',').length ?? 0));
+}
+
 export const hiddenSlots = (side: Pick<SideAnalysis, 'playedSlots' | 'noChoiceSlots'>): number =>
   Math.max(0, (side.playedSlots?.filter(action => action === null).length ?? 1) - (side.noChoiceSlots?.length ?? 0));
 

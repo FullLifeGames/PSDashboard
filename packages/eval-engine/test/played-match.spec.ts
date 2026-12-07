@@ -186,6 +186,21 @@ describe('doubles: the grade of a side with a slot that showed no choice', () =>
     expect(graded({}).regret).toBeCloseTo(0.7, 6);
   });
 
+  test('a held reference is acquitted when the deep pair prices it, and kept when the deep pair still reads the regret', () => {
+    const result = rows('Flare Blitz→Foe + Stealth Rock');
+    result.perSide.p1.splice(1, 0, option('move irondefense, move surf 1', 'Iron Defense + Surf→Foe', 0.05));
+    const graded = (verified: { playedDeep: number; bestDeep: number }) => analyzeTurn({
+      turn: 7, result, played: log({ fell: { p1: [mark, null] } }), playedOutcome: null, scoreBefore: 0, scoreAfter: 0,
+      playedTracking: true, verified: { p1: verified },
+    }).p1;
+    const cleared = graded({ playedDeep: -0.1, bestDeep: 0.05 });
+    expect([cleared.best?.choice, cleared.verifiedAtDepth, cleared.tier]).toEqual(['move irondefense, move surf 1', true, 'inaccuracy']);
+    expect(cleared.regret).toBeCloseTo(0.15, 6);
+    const kept = graded({ playedDeep: -0.3, bestDeep: 0.05 });
+    expect([kept.verifiedAtDepth, kept.tier]).toEqual([undefined, 'mistake']);
+    expect(kept.regret).toBeCloseTo(0.25, 6);
+  });
+
   test('a slot cut off by the end of the game is held at the stand-in: the played row is its own reference', () => {
     const ended = turnOf(log({ ended: { p1: [true, false] } }));
     expect(ended.p1.noChoiceSlots).toEqual([{ slot: 0, reason: 'ended' }]);

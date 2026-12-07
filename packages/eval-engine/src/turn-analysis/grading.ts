@@ -50,18 +50,17 @@ function matchPlayedForSide(
   return { played, playedPartial, neverActed, noChoice };
 }
 
-// Verification only ACQUITS, and its deep pass priced the top row: a held reference keeps the shallow regret.
+// Verification only ACQUITS: its deep pass prices the reference row (`referenceForSide`), so it clears the same regret.
 function verifiedRegret(
   params: AnalyzeTurnParams,
   key: Side,
   played: RankedChoice | null,
   best: RankedChoice | null,
-  top: RankedChoice | null,
 ): { regret: number | null; verifiedAtDepth: boolean } {
   let regret = played && best ? Math.max(0, best.ev - played.ev) : null;
   let verifiedAtDepth = false;
   const verifiedSide = params.verified?.[key];
-  if (verifiedSide && best === top && regret !== null && regret >= REGRET_THRESHOLD) {
+  if (verifiedSide && regret !== null && regret >= REGRET_THRESHOLD) {
     const sign = key === 'p1' ? 1 : -1;
     const deepRegret = Math.max(0, sign * (verifiedSide.bestDeep - verifiedSide.playedDeep));
     if (deepRegret < REGRET_THRESHOLD) {
@@ -183,7 +182,7 @@ export function gradeSide(params: AnalyzeTurnParams, key: Side): SideGrading {
   const safe = options.length > 0
     ? options.reduce((a, b) => (b.worstCase > a.worstCase ? b : a))
     : null;
-  const { regret, verifiedAtDepth } = verifiedRegret(params, key, played, best, options[0] ?? null);
+  const { regret, verifiedAtDepth } = verifiedRegret(params, key, played, best);
   const sack = params.sacks?.[key];
   const verdict = sideVerdict(params, key, {
     sack, played, safe, regret, neverActed: neverActed || noChoice.length > 0, rolledFor: rolledForTurn(params, key, played),

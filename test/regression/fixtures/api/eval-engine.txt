@@ -281,6 +281,7 @@ value quietVoice
 value readGameSeed
 value reconstructBranchRuntime
 value reconstructionReached
+value referenceForSide
 value regretText
 value releaseBrokenClaims
 value replacementRounds
