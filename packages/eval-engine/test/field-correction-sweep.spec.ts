@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { parseReplayLogWithObservations } from '@fulllifegames/replay-core';
 import { correctFieldFromSnapshot } from '../src/branch/field-correction';
 import { loadSimMods } from '../src/forward/sim-mods';
-import { CHAMPIONS, mon, type Mode, type Rules } from './dice-fixtures';
+import { mon, type Mode, type Rules } from './dice-fixtures';
 import { dexOfRules, SWEEP_CASES, type DexMove } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
 
@@ -90,11 +90,8 @@ function playRow(rules: Rules, mode: Mode, row: Row): { simulator: number | unde
   return { simulator, synced: tableOf(battle, move)[id]?.duration };
 }
 
-// The client shows Fairy Lock only as `-fieldactivate` and lacks Lucky Chant, Mud Sport, Water Sport (Gens 8, 9);
-// the sync deletes them, so these rows are `test.fails` until the sync keeps them.
-const clientBlind = (rules: Rules, move: string): boolean =>
-  (move === 'fairylock' && rules.generation >= 6)
-  || (['luckychant', 'mudsport', 'watersport'].includes(move) && rules !== CHAMPIONS && rules.generation >= 8);
+// The client shows Fairy Lock only as `-fieldactivate`; the sync deletes it, so its rows are `test.fails`.
+const clientBlind = (rules: Rules, move: string): boolean => move === 'fairylock' && rules.generation >= 6;
 
 test('Gen 1 sets no side condition or pseudo weather by a move: its screens and Mist are volatiles', () => {
   expect(rowsOf(SWEEP_CASES[0].rules, 'singles')).toEqual([]);
