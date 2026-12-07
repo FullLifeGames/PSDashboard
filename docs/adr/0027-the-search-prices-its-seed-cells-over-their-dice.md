@@ -15,7 +15,7 @@ A root cell that no class plan covers (a singles cell with no accuracy or kill r
 
 ## Considered options
 
-- The full tree with the damage roll split into its fact classes: exact, but the search took 2.2 times the time in the singles matrix, 2.5 in the Doubles OU sketch and 4.5 in the VGC sketch (S3, round 91, against the base of the round). Turned down.
+- The full tree with the damage roll split into its fact classes: exact, but the search took 2.2 times the time in the singles matrix, 2.5 in the Doubles OU sketch and 4.5 in the VGC sketch (the cost measurement of round 91, against the base of the round). Turned down.
 - The tree for one-draw cells only, where the old code drew a single seed (singles): +49 % forks, and 25 of 1,319 cells stayed more than 0.05 off (4 with the held tree at +19 %).
 - Singles only: left Doubles OU with 50 of 1,680 cells more than 0.05 off and VGC with 39 of 652, where the held tree reads 0 and 4.
 - Doubles trees with the cap of 48 and the damage roll held: +53 % forks in the Doubles OU sketch and +75 % in the VGC sketch. VGC read 32 of 652 cells off against 4 with the cap of 8; the reference falls back to seeds on 13 % of the full tree's VGC calls, as the cap of 8 does on wide cells, so this count favours the cap of 8.
