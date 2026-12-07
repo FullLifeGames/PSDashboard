@@ -912,6 +912,299 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * static basis for this mass; the next lever, if any, is search/
  * planning-side.
  *
+ * ROUND 91 2026-11-25 to 2026-12-07 (improvement round 91, the wave of 1.2.1:
+ * the 48 open issues of the milestone close, 34 fully and 14 with a rest
+ * named under RESTS, beside #162, which closed before the round; branch r91
+ * from master 841ab8a6 with the lane branches r91-a to r91-l (r91-c as
+ * r91-c-rebased), r91-n, r91-p and r91-s and the follow-ups r91-a2, r91-c2,
+ * r91-d2, r91-k8 and r91-l2, merged lane by lane in the integrator's clone;
+ * 281 commits up to the release commit 2c077e5d (version 1.2.1 in the three
+ * manifests and the lockfile, the release line of AGENTS.md); 418 files,
+ * 82,266 lines added and 3,126 removed against master; probes
+ * docs/perf/probes/2026-11-25-r91/). Score-touching (D3) for the wave as a
+ * whole, lossless (D4) lane by lane where it held. EVAL_ENGINE_CACHE_VERSION
+ * 80 to 81 (d9a6dc05, once for the round; 8fb7e5c5 carries it into the
+ * cache-key row). Gates: review pages of versions 1 to 34, rulings 1 to 13 of
+ * the brief. Lane D's exact solver (r91-d3) did not ship (ruling 10) and
+ * stays a branch for 1.2.2. What drove it: the release's 39 approved issues
+ * grew to 48 through the gates, and the engine now reads the dice of a cell
+ * as a tree instead of a handful of seeds.
+ *
+ * DELIVERED, engine (packages/eval-engine). Options and rules: #158 and #218
+ * first-turn-only moves and Sleep Talk leave the options when the Pokemon
+ * cannot use them (918e7684, 175dd705; one rule in search/options.ts, sweep
+ * noop-moves-oracle.spec.ts, singles and doubles); #165 two bodies of one
+ * name both list as switches (0db565dd); #163 a held Protect under a pending
+ * Future Sight or Doom Desire (130daef4); #202 the random-target note leaves
+ * a line whose move turned into a spread move (a6dac045); #215 the depth
+ * label never falls (377eb02e); #195 a doubles slot that fell or never chose
+ * reads "no choice in the log" (5f0e65bb, 1416bef9, new PlayedTurn.ended);
+ * #199 Tera Auto in a new ladder game follows the format (25393207). Lines:
+ * #209 a matrix line names the faint and the replacement (154ac508 to
+ * 3c9c54f4); #210 each side's best row carries its "then ..." (5e31b624);
+ * #212 step 1, a line that stops before a replacement says so (10c08a4d);
+ * #198 "(only choice)" (134f854e, 61fb3a13, 0b4ae80d). Matrix and ranking:
+ * #204 the ranked floor is the row's lowest cell (9fbbc3dd, 895d8e5d); #213
+ * depth 2 deepens every pair (b9b02728, new spec
+ * eval-search.deepening.spec.ts; a depth-2 search costs 3 to 5 times more);
+ * #160 the pair plan's draw budget 8 to 16 with the unreached mass on the
+ * nearest class (4e272393; largest gap to the flat reading 0.160 to 0.050 on
+ * 873 sweep cells); #219 a pivot or switch pair prices a hit on the incoming
+ * body with its own Dex chance (5f00c4d7, 8e218a5a, 04bb629b, new
+ * cell-defender.ts); #244 a won endgame keeps the trees' value when the
+ * sampler sits outside the means of the rich trees (866f6b5c, acf7553c). Dice
+ * tree: #161 the delay reading through a move that can miss (0d2117cb); #241
+ * every matrix cell of the prover, the endgame solver and the search's seed
+ * cells is priced over its dice as a tree: dice/cell-tree.ts (9411291f), the
+ * prover and the endgame solver (58ff7d49), the doubles seed cells with the
+ * damage roll held (a87754f5 to d11a9298), 48 plays per doubles cell in the
+ * prover (8f200efb), the middle-roll warning and the turns rule on the card
+ * (031d38a0, 758fd3fd); ADR 0026 replaces ADR 0020, ADR 0027 is new, #243
+ * closes with it. Win paths: #200 the winner's line from the proof and "how
+ * could X have won" on every turn 0.3 or more behind plus the endgame
+ * (b565986a, c8148505, 9adff503, e6c1e16e); #235 the stronger step runs under
+ * the clone lever (06e88708).
+ *
+ * DELIVERED, replay-core. Set build: #159 the default ability respects the
+ * ban list (6c24c7b0); #234 one function serves the replay build and the
+ * new-game fill (ca76a0ca); #164 Protective Pads from a shown Rocky Helmet
+ * that did not answer a contact hit (455b7c91, new
+ * inference/contact-tell.ts); #175 self-announcing items ruled out when the
+ * log shows no line (c4521b9f, 94aa07a0); #233 White Herb, Mirror Herb and
+ * Adrenaline Orb (c2552539; Parting Shot's -enditem order fixed in the same
+ * commit). #246 a race reads the Speed effects the log proves on both movers
+ * (Choice Scarf for the replay of the report that started it): stage 1
+ * c02adb14 (the loser's proven raisers through the simulator twin, new
+ * speed-effects-sweep.spec.ts), stage 2 bd287190 to dbf3ca31 (a raised first
+ * mover keeps its race), stage 3 e0d539ee (Quick Feet, Slow Start), stage 4
+ * c99df714 and f3284bc2 (Trick Room reads reversed, one rule with a
+ * direction), 590cda5c (item texts name the room). #264 and #263 the @pkmn
+ * train 0.10.15 to 0.11.2 (b0d0cb9d) with the dev dependencies (f80b4a68) and
+ * the branch format of Champions formats that carry Level Clause Mod
+ * (a975221d); Assault Vest and Weakness Policy import in a Champions team
+ * again (e48a67c8).
+ *
+ * DELIVERED, app (src). Game review and Setup: #217 the Game review folded
+ * under the report and every turn card, switched on (958b1c7c, a8556ce8,
+ * 41031c70, 3244e456); #221 the setting "Opponent reads my move" ships off by
+ * default with a Setup note, a named reply and a second Lines fold, "at
+ * worst" (d410e6c2 to 5602d6b6, c9ec573c); #206 and #236 the size of an
+ * inaccuracy, mistake or blunder is the difference of the two printed chances
+ * (a5f83302, 04856d4e); #211 "Replacement after turn N" (75770c7b); #205 no
+ * "turn 0/?" (bf5e222c); #223 one header row, "Follow" and "On load", the
+ * Tera and Engine selects in Setup (9d11f2cc, ed64b940, b32e71ff); #203 four
+ * texts of the new-game dialog (bb91715b); #220 the lead picker (49074bb9);
+ * #224 an engine click on an old turn starts its variation (57a2c212); #225 a
+ * finished win-paths answer survives a reload (8defd5a5, 83676c2f, fab9f296,
+ * WIN_PATHS_STORE_VERSION 1, ADR 0025 amended); #229 (aa7a634a). Small fixes
+ * without an issue: the frame follows a finished play-out (9af9f8ed), the
+ * Tera row reads the format's offer (f431eb1f), the Setup column (f9c01a4a),
+ * the Tera select locks until the format check answers (c5047fd8), the report
+ * prints the card's size (32bff5b9), the Analyze game passes name their task
+ * (3e108af2), the engine name beside "Evaluation" (bad42759), the bar's hover
+ * sentence (09d11be6), key-turn rows bring their card into view (ed77bcaa),
+ * the rank title (51488998).
+ *
+ * DELIVERED, harness. #226 slow corpus, bank and search rows (lane H; own
+ * entry in docs/completed/test-infrastructure.md): identical searches shared
+ * (14e42b1d), two limits to 600 s (0dcecc6f), generated-games plays a prefix
+ * of 20 plain (7f3fcbbe), the corpus specs play a sample unless
+ * CORPUS_SWEEP=full (7d1bed8a to ec8c3067), four guard rows each with a
+ * mutation that turns it red (16ac62cc, 7e84dc57, 9f09ab32, fcb315fc). #227
+ * browser specs read a recorded copy of Showdown's client (3545e915,
+ * 6b859c40, e1a19e5d; the live comparison is the job showdown-client,
+ * f8f0a536, no required check). #214 two flaky rows (c7ca541d, 154bd1c6),
+ * #228 three weak rows (4ec20bb8), #232 four comment gaps (7c1d520e to
+ * bfca43ee), #191 item 1 (ffc22489). Package API: 12 lines more
+ * (NoChoiceSlot, REGRET_SPAN_MIN, chanceGapPoints, chanceGapText,
+ * hiddenSlots, replacementWords, standsIn, teraBanned, RaceSpeedEffects,
+ * firstAllowedAbility, isInferredItemDetail, isRuledOutItemDetail), named in
+ * the pull request. Spec files: replay-core 79 to 82, eval-engine 325 to 330,
+ * ui 207 to 206. ENGINE_PROTOCOL did not move. Documents moved with the lanes
+ * (README, GLOSSARY, ARCHITECTURE, ARCHITECTURE-DETAILS, ENGINES, EVALUATION,
+ * EVALUATION-DETAILS, the package READMEs, ADRs 0009, 0020, 0025, 0026 and
+ * 0027); the wave's document review of 07.12. confirmed about 90 changed
+ * claims and found 1 wrong, 7 stale and 8 unclear, all fixed in b3511f34 but
+ * the version and one spec comment.
+ *
+ * MEASUREMENT: the wave run of 07.12.2026 (12 of 12 CI runs exit 0), head
+ * d9a6dc05 (b3511f34 and 8fb7e5c5 move documents and one spec row, no code)
+ * against base master 841ab8a6. Bank r91-w against r91-wbase, 838 of 838 rows
+ * joined: fixed K all +6 bp [-2, +15], singles +3 [-4, +11], doubles +12
+ * [-10, +37], hq all +5 [-6, +17], luck-adjusted all +4 [-4, +13]; own K per
+ * phase all +4 [-3, +11]. No harm in any pooled row; one warning, hq singles
+ * early +16 [+2, +33], which own K does not repeat. Holdouts (fixed K, own K
+ * in brackets), none with harm: Doubles OU 1,092 rows +13 [-1, +29] (+9 [-2,
+ * +22]), its 24-row hq cell -80 [-188, -6]; Champions OU 445 rows +22 [-3,
+ * +55] (+20 [-1, +55]); Champions VGC 1,449 rows -6 [-18, +5] (-6 [-20, +4]),
+ * warning luck-adjusted early +20 (own K +17); VGC (holdout-vgc2) 4,218
+ * joined rows of 4,223 -7 [-18, +5], hq -12 [-26, +2], luck-adjusted -11
+ * [-26, +3], warning hq early +20, own K hq -14 [-26, -3] better. Feedback:
+ * three CI runs on each side, 12 dumps byte-identical within each side (head
+ * 22.3 to 24.7 min, base 19.1 to 25 min). Tier census master against r91
+ * (wave/census.txt): 29 moved turns. Singles 15 (Champions OU 2, Gen 6 648453
+ * 4, 649664 4, 653785 4, 655336 1); Doubles OU 6 (2663093831 2, 912045 4);
+ * VGC 4 (2629703929 1, 2630685175 3); Champions VGC 4. Tier counts
+ * inaccuracy, mistake, blunder: singles 36/8/1 to 30/9/1, doubles 9/5/1 to
+ * 9/5/0 (Doubles OU, VGC and Champions VGC together; the census file sums
+ * them). Expert pins: every status equal on both sides (ok 10, drift 2,
+ * gap-moved 1, gap-open 1). CI Tests run 47760412276 on 73c10750 (lanes K and
+ * P together): all nine required checks green; the non-required job
+ * showdown-client red, because the saved copy of the client differs from the
+ * live one in seven files. No CI run of b3511f34 or 8fb7e5c5 is recorded
+ * here; the release pull request's run covers them.
+ *
+ * Lane readings that fed the wave (each against the base of its day): #158 11
+ * moved turns (accepted); #161 7 of 162 prover roots move; #160 3 doubles
+ * turns move, bank unmoved; #219 scene draft t36 regret 0.1085 to 0.0303,
+ * Champions OU mid +1 bp (under the 5 bp of harm); #213 bank no harm (hq
+ * doubles 58 to 73 bp better), depth-2 holdouts without harm; #244 feedback 6
+ * late turns in 4 games, 2 tier changes; #195 0 moved turns, bank and
+ * holdouts byte-identical; #234 and #233 bank and feedback byte-identical,
+ * fit harness 45 sets in 45 games; #235 and #200 lossless, bank 838 rows and
+ * 12 of 12 dumps byte-identical; #246 first read bank +6 bp (harm by the
+ * rule, in 29 games with moved sets), after the Trick Room stage no harm in
+ * any pooled row, a spot check of 15 Choice Scarf changes: 13 confirmed, 0
+ * wrong, 2 unclear; #241 accepted over the line of +20 % wall time: singles
+ * early turns +26 %, Doubles OU +37 %, VGC +52 % in the worst group, prover
+ * cap census 3 winner proofs lost and 3 won back on 163 positions; #264 26
+ * rows moved by the new versions and re-pinned, all speed-layer hashes
+ * identical. Wave testers: lane C 17 work, 0 broken; lane J 1 broken (fixed);
+ * lane K 0 broken, 5 read wrong; lane L three passes ending at 0 broken, 2
+ * read wrong, 2 look off; the wave tester on d9a6dc05 0 broken, 5 read wrong,
+ * 2 look off, 5 questions.
+ *
+ * Final suite in the main checkout on b3511f34 plus 8fb7e5c5,
+ * CORPUS_SWEEP=full, four workers, 4,746 s: 753 files passed, 1 failed, 1
+ * skipped; 27,818 tests passed, 23 expected fail, 36 skipped, 1 failed, 1
+ * error. The failure was the cache-key row of
+ * eval-search-budget-setting.spec.ts reading v80 (fixed in 8fb7e5c5, 5 of 5
+ * green); the error was logged-move-corpus.spec.ts, whose worker hit the 2 GB
+ * heap limit after 201 of 328 rows (703 s; it repeats alone). Played by
+ * family in one process each, its 304 games hold every logged move on every
+ * build path (Champions OU 31, singles 87, VGC 79, Champions VGC 65, Doubles
+ * OU 42); the plain run passes 84 rows with 2 expected fail. The rows over
+ * all 304 games wait for one run with a larger heap. The 36 skipped rows are
+ * opt-in runs and the dice-sweep rows of a plain run
+ * (wave/final-suite-skipped.txt).
+ *
+ * GATE: ruling 1, 25.11.: no "then ..." under a waiting row, #212 stays open
+ * for step 1, Tera Auto stays off in a new Custom Game or draft game, the two
+ * header checkboxes share one row with names that say what each starts, the
+ * holdout manifest stays byte for byte, and an issue without an approved spec
+ * or diagnosis by the second gate leaves for 1.2.2. Ruling 2, 26.11.: lane
+ * A's 11 moved turns and the set-build lane accepted, the three #212, #198
+ * and #209 strings kept, the Tera and Engine selects move into Setup, White
+ * Herb, Mirror Herb and Adrenaline Orb join 1.2.1, mistake and blunder chips
+ * read like the inaccuracy chips, the new-game ability fill reads the ban
+ * rule, the Game review sits under the turn card and switches on after a
+ * tester run, #200 serves every turn 0.3 or more behind plus the endgame,
+ * #204's floor is the row's lowest cell, depth 2 deepens every pair, #219
+ * prices pivot and switch hits with the Dex chance, #161's dice fix is built
+ * now, finished win-paths answers are stored. Ruling 3, 27.11.: the endgame
+ * verify fix becomes a larger bug in 1.2.1, the 912045 turn 8 row gets a new
+ * band, #204 merges, #212 closes with step 1, the live client comparison
+ * moves into its own job that no branch rule requires, #191 closes with item
+ * 1, the Tera select of a new game locks until the format check answers.
+ * Ruling 4, 28.11.: the 912045 band stays and the cause gets a probe, the
+ * re-pins of #161 and #219 are accepted, the Heatran row pins "Heatran before
+ * Recover" at depth 1 and only "Recover does not lead" at depth 2, the replay
+ * in which a Pokemon outran a Protosynthesis-boosted foe gets its own lane
+ * with the winner's boosts read as factors, the Game review switches on, the
+ * number beside a grade reads the grade's pair. Ruling 5, 29.11.: lane N goes
+ * in with Trick Room read reversed and a refit becomes a 1.2.2 issue, the
+ * exact solver goes into 1.2.1 as part of #247 (reversed in ruling 10), #241
+ * widens into 1.2.1 with every cell exact, Lines takes a second fold for the
+ * reads, the final suite of every round sets CORPUS_SWEEP=full. Ruling 6,
+ * 30.11.: the Scarf rule mirrors under Trick Room as one rule with a
+ * direction, every crit is its own child of the dice tree, the doubles cells
+ * that fell back to one draw get the tree, the panel names the chance without
+ * a reason, "Opponent reads my move" ships off by default, #243 closes with
+ * #241. Ruling 7, 30.11.: every doubles seed cell gets the tree, item texts
+ * name the room, the rank title says the card lists the top three, lane N
+ * merges, #254 stays in 1.2.2. Ruling 8, 04.12.: the proof keeps the middle
+ * damage roll and warns on a multi-turn proof, the card names the turns by
+ * which the win reaches its share. Ruling 9, 04.12.: the proof's budget ships
+ * as it is and #261 and #262 are approved. Ruling 10, 05.12. and 06.12.: the
+ * exact solver stays out of 1.2.1 because its fixed test failed, the
+ * middle-roll rule stands after the corrected number, the search's seed cells
+ * read the tree with rolls held and the user accepted the wall-time cost
+ * above the line in chat, the prover's doubles tree counts at most 48 plays
+ * per cell. Ruling 11, 06.12.: the 100 re-pins of lane K. Ruling 12, 07.12.:
+ * the @pkmn 0.11.2 update ships and older Champions games play by Regulation
+ * M-D's rules until #265, the 26 re-pins. Ruling 13, 07.12.: release 1.2.1
+ * (the pull request merges once its checks are green), deploy after the
+ * merge, and the winner's question, four small findings, three dice-tree
+ * follow-ups, three test chores, the corpus memory and four free-text points
+ * become 1.2.2 issues.
+ *
+ * LESSONS: (1) The cache bump touches the constant and the key row of
+ * eval-search-budget-setting.spec.ts, which the two bumps before it had
+ * changed in the same commit; d9a6dc05 missed the row and the final suite
+ * found it. The next bump greps the old version string in the specs first.
+ * (2) Four gate cards carried a number that a probe had misread: a
+ * damage-roll probe that fell back to one child read 94.0 % where the game
+ * gives 89.6 %, and the user answered on it; the regret of the 912045 turn
+ * was the assertion's difference, 0.0661 against 0.0911; "17 games push it
+ * worse" was 9 worse and 5 better; the gate of #191 asked about items that
+ * round 90 had built. A page also reused an id, so an old answer sat under a
+ * new question. From then on a fresh reviewer read each card's numbers
+ * against the files before publication (one review found 14 wrong of about 45
+ * findings), and ids stay unique. (3) A pass line fixed before the build kept
+ * the exact solver out: lane D's rule E3 failed the line the integrator had
+ * written down first, so no further variant followed, although E3 itself had
+ * been chosen partly after seeing results; write the pass line before the
+ * first variant. (4) The corpus run outgrew one worker: logged-move-corpus
+ * needs about 5 GB of heap for its 304 games, and the final suite cannot play
+ * it whole in one process; by family it passes. (5) The wave tester returned
+ * its report in the hand-back and could not write its findings file, so the
+ * integrator wrote wave/tester/findings.md from it; a tester brief names the
+ * hand-back as the record. (6) Shared machine traps: a wait script let two
+ * heavy runs overlap (load 14) until run-heavy.sh took the lock with flock,
+ * and a node_modules symlink to another worktree resolved the workspace
+ * packages into that worktree's code after a branch switch.
+ *
+ * RESTS: milestone 1.2.2 holds 24 open issues from this wave: #207 cheaper
+ * forced-replacement search, #237 Pads on protection moves and Beak Blast,
+ * #238 legalChoices without Imprison and Struggle, #239 "replaces:" in one
+ * place and the principal-variation mark, #240 Sleep Talk in the same turn,
+ * #242 prover depth passes, #245 the replacement as a step of the line (#212
+ * step 2), #247 the exact solver with the round's findings (branch r91-d3
+ * continues), #248 contact play's heal function on a copy, #249 turn 1 item
+ * probes by load order, #250 Baton Pass and Shed Tail, #251 COVER_MIN 0.9,
+ * #252 and #253 the slot without a choice in the prose and the grade for the
+ * slot that moved, #254 refit of the weights to the new sets, #255 races
+ * decided by a Speed lowerer, #256 real samples for five sweep files, #257
+ * the last pair's race leaf, #258 two yardsticks in one matrix, #259 the
+ * weather-restart guard, #260 unnamed draws, #261 a move the log never
+ * showed, #262 a setup sweep that shows one turn late, #265 each Champions
+ * regulation by its own rules. New from the final gate: #266 the winner's
+ * question on a line that wins on 4 % of the dice, #267 four small findings
+ * of the click-through test,
+ * #268 the proof splits a damage roll by the HP it leaves, #269 the deeper
+ * searches read the dice tree, #270 the verify round reads the dice tree,
+ * #271 a Lines browser row passes only on its retry, #272 no row holds the
+ * guessed bodies a team-preview position forwards, #273 refresh the saved
+ * copy of Showdown's
+ * client, #274 the whole fit corpus no longer fits one test worker, #275 the
+ * review advises against a Rapid Spin that worked on turn 10 of the draft
+ * example, #276 an inaccuracy on turn 46 of the same game reads odd, #277
+ * the win-paths questions show no progress inside a search step, #278 the
+ * Follow
+ * option in a variation, name and function. Still open outside the milestone:
+ * #194 item 1 (a die drawn twice in one turn stays unpriced,
+ * endgame/children.ts) and #188 item 2 (1.3.0). Open for the user: whether
+ * #155 (a crit that splits a plain cell) closes with #241, and the final pull
+ * request's merge, tag and deploy. Upstream, for the user to file in Showdown
+ * itself: championsregmb inherits the doubled Toxic Boost, config/formats.ts
+ * lists no BSS Reg M-B, and no mod holds the rules of Reg M-A or M-C; T103
+ * stays parked (the new simulator reaches none of its seven points), #189 is
+ * fixed upstream, #134, #95, #93 and #97 are unchanged, #154 changed premise
+ * and joins #265. Not built: a double click on "Turn off" selects dock text,
+ * and a ranked row's "2." can break after its number at 1366 px. Disk
+ * clean-up of probe folders, one worktree and old runs waits for the user's
+ * okay after this booking.
+ *
  * ROUND 90 2026-11-22 to 2026-11-25 (improvement round 90, the clean-up
  * before 1.2.1: milestone "Clean-up before 1.2.1", no release and no version
  * bump; branch r90 from master c87b617d (release 1.2.0) with the lane
