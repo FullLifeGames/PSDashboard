@@ -13,6 +13,7 @@ interface EvalGameReportProps {
   /** Turn-0 verdicts; a doubles lead carries no mistake tier (`leadTier`). */
   leads?: LeadAnalysis | null;
   settingsFor?: (turn: number) => TurnEvalSettings | null;
+  slotNamesAt?: (turn: number, side: 'p1' | 'p2') => readonly string[] | undefined;
 }
 
 type SettingsFor = EvalGameReportProps['settingsFor'];
@@ -77,8 +78,8 @@ function LeadChips({ leads, playerNames, onSelectTurn }: { leads: LeadAnalysis; 
   );
 }
 
-function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor }: {
-  misplay: GameReport['misplays'][number]; playerNames: [string, string]; onSelectTurn: SelectTurn; settingsFor: SettingsFor;
+function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor, slotNames }: {
+  misplay: GameReport['misplays'][number]; playerNames: [string, string]; onSelectTurn: SelectTurn; settingsFor: SettingsFor; slotNames: readonly string[] | undefined;
 }) {
   const tone = misplay.sacrifice ? '#9aa5b1'
     : misplay.riskUnpunished ? '#b6a46a'
@@ -98,7 +99,7 @@ function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor }: {
       <SettingsBadge turn={misplay.turn} settingsFor={settingsFor} />
       <span style={{ color: tone }}>{playerNames[sideIndex(misplay.side)]}</span>
       <span style={{ color: '#aab' }}>
-        {misplay.neverActed ? neverActedText({ played: { ev: misplay.neverActed.ev }, faintedFraction: misplay.neverActed.faintedFraction }) : misplay.noChoice ? `${misplay.played} · ${noChoiceText(misplay.noChoice)}` : misplay.played}
+        {misplay.neverActed ? neverActedText({ played: { ev: misplay.neverActed.ev }, faintedFraction: misplay.neverActed.faintedFraction }) : misplay.noChoice ? `${misplay.played} · ${noChoiceText(misplay.noChoice, slotNames)}` : misplay.played}
       </span>
       {misplay.sacrifice
         ? <span style={{ color: tone }}>sack</span>
@@ -116,12 +117,12 @@ function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor }: {
   );
 }
 
-function MisplayChips({ report, playerNames, onSelectTurn, settingsFor }: EvalGameReportProps) {
+function MisplayChips({ report, playerNames, onSelectTurn, settingsFor, slotNamesAt }: EvalGameReportProps) {
   if (report.misplays.length === 0) return null;
   return (
     <div className="ps-eval-report-moments">
       {report.misplays.map(misplay => (
-        <MisplayChip key={`${misplay.turn}-${misplay.side}`} misplay={misplay} playerNames={playerNames} onSelectTurn={onSelectTurn} settingsFor={settingsFor} />
+        <MisplayChip key={`${misplay.turn}-${misplay.side}`} misplay={misplay} playerNames={playerNames} onSelectTurn={onSelectTurn} settingsFor={settingsFor} slotNames={slotNamesAt?.(misplay.turn, misplay.side)} />
       ))}
       {report.tracked && (['p1', 'p2'] as const)
         .filter(side => !report.misplays.some(misplay => misplay.side === side))

@@ -47,6 +47,18 @@ describe('EvalGameReport', () => {
     expect(within(chip(9)).getByText(`High Horsepower · ${words}`)).toBeInTheDocument();
   });
 
+  test.each([
+    ['p1', 'fell', 0, 'Orthworm was knocked out before it moved, so the log shows no choice'],
+    ['p2', 'ended', 1, 'Zamazenta was cut off by the end of the game, so the log shows no choice'],
+  ] as const)('a misplay chip names the Pokémon of the slot that showed no choice (%s, %s)', (side, reason, slot, words) => {
+    const report = gameReport({
+      misplays: [{ turn: 9, side, regret: 0.3, played: 'High Horsepower', better: 'Protect + Tera Starstorm', tier: 'mistake', noChoice: [{ slot, reason }] }],
+    });
+    const namesAt = (turn: number, key: 'p1' | 'p2') => (turn === 9 ? { p1: ['Orthworm', 'Hatterene'], p2: ['Calyrex-Ice', 'Zamazenta'] }[key] : undefined);
+    render(<EvalGameReport report={report} playerNames={names} slotNamesAt={namesAt} />);
+    expect(within(chip(9)).getByText(`High Horsepower · ${words}`)).toBeInTheDocument();
+  });
+
   test('misplay, read, denied-end, and key-moment chips jump to their turn and carry the settings badge', async () => {
     const onSelectTurn = vi.fn();
     const report = gameReport({
