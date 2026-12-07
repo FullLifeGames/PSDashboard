@@ -61,8 +61,8 @@ describe('Champions pools', () => {
 });
 
 describe('a Champions format the mod does not list', () => {
-  // The mod lists Regulation M-C only, so an M-B replay's format is unlisted too.
-  const UNLISTED = ['gen9championsubers', 'gen9championsvgc2026regmabo3', 'gen9championsvgc2026regmbbo3', 'gen9championsdoublesou'];
+  // The mod lists Regulation M-D only, so an M-A or M-B replay's format is unlisted too.
+  const UNLISTED = ['gen9championsubers', 'gen9championsvgc2026regmabo3', 'gen9championsvgc2026regmbbo3'];
 
   for (const format of UNLISTED) {
     test(`${format}: the simulator does not know it, the total is still the Champions ruleset's`, () => {
@@ -72,6 +72,13 @@ describe('a Champions format the mod does not list', () => {
       expect(getEvLimit(format)).toBe(listed);
     });
   }
+
+  test('gen9championsdoublesou: the simulator lists it, and its total is the Champions ruleset\'s', () => {
+    const format = Dex.formats.get('gen9championsdoublesou');
+    expect(format.exists).toBe(true);
+    expect(getEvLimit('gen9championsdoublesou')).toBe(Dex.formats.getRuleTable(format).evLimit);
+    expect(getEvLimit('gen9championsdoublesou')).toBe(66);
+  });
 
   test('a listed Champions custom game keeps the simulator\'s answer, none', () => {
     expect(getEvLimit('gen9championsdoublescustomgame')).toBeNull();

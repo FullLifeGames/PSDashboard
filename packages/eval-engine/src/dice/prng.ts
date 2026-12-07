@@ -78,7 +78,7 @@ const isMoveAction = (item: unknown): item is MoveAction =>
   typeof item === 'object' && item !== null && (item as { choice?: unknown }).choice === 'move'
   && typeof (item as { pokemon?: { getSlot?: unknown } }).pokemon?.getSlot === 'function';
 
-const moveSlots = (items: readonly unknown[], start: number, end: number): string[] =>
+export const moveSlots = (items: readonly unknown[], start: number, end: number): string[] =>
   items.slice(start, end).filter(isMoveAction).map(item => item.pokemon.getSlot());
 
 function respecting(slots: readonly string[], pairs: readonly (readonly [string, string])[]): string[] {

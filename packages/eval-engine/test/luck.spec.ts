@@ -206,6 +206,16 @@ describe('the win-paths job', () => {
     expect(third.line).toBeUndefined();
   }, 240_000);
 
+  test('proof mode runs the stronger step alone and streams that one step', async () => {
+    const { serialized } = await serializedBoard(COIN);
+    const request = REQUEST('p1', { rootOrder: ['move highjumpkick'], proof: {} });
+    const seen: string[] = [];
+    const result = winPaths(serialized, request, step => seen.push(step.kind));
+    expect(seen).toEqual(['stronger']);
+    expect(result.steps).toEqual([strongerStep(serialized, request)]);
+    expect(result.steps[0].status).toBe('found');
+  }, 240_000);
+
   test('a step that throws leaves the others: it reads failed with the message, the rest run', async () => {
     const { serialized } = await serializedBoard(COIN);
     const seen: WinStep[] = [];
@@ -233,17 +243,26 @@ describe('the win-paths job', () => {
 });
 
 describe('the win-paths job, doubles', () => {
-  test('the same order and the same lines: the stronger play wins under two seeds, luck reports its own meter', async () => {
+  test('the same order and the same lines: the stronger step finds nothing above the played pair, luck reports its own meter', async () => {
     const { serialized } = await serializedBoard(DOUBLES);
     const seen: string[] = [];
     const result = winPaths(serialized, REQUEST('p1', { rootOrder: DOUBLES_ORDER, played: DOUBLES_ORDER[0] }), step => seen.push(step.kind));
     expect(seen).toEqual(['stronger', 'luck', 'mistake']);
     const stronger = result.steps[0];
-    expect(stronger.status).toBe('found');
-    expect(stronger.line!.choice).toBe('move earthquake, move splash');
-    for (const seed of ['1,2,3,4', '905,17,333,4096']) expect(won(await playLine(DOUBLES, stronger.line!, seed), 'p1')).toBe(true);
+    expect(stronger.status).toBe('none');
+    expect(stronger.line).toBeUndefined();
     expect(result.steps[1]).toEqual(luckPath(serialized, REQUEST('p1', { rootOrder: DOUBLES_ORDER, played: DOUBLES_ORDER[0] })));
     expect(result.steps[2]).toEqual(mistakeStep(serialized, REQUEST('p1', { rootOrder: DOUBLES_ORDER, played: DOUBLES_ORDER[0] })));
+  }, 240_000);
+
+  test('proof mode runs the stronger step alone and streams that one step', async () => {
+    const { serialized } = await serializedBoard(DOUBLES);
+    const request = REQUEST('p1', { rootOrder: DOUBLES_ORDER, played: DOUBLES_ORDER[1], proof: {} });
+    const seen: string[] = [];
+    const result = winPaths(serialized, request, step => seen.push(step.kind));
+    expect(seen).toEqual(['stronger']);
+    expect(result.steps).toEqual([strongerStep(serialized, request)]);
+    expect(result.steps[0]).toMatchObject({ status: 'found', played: 1 });
   }, 240_000);
 });
 
@@ -293,10 +312,12 @@ describe('the luck step on the corpus', () => {
     expect(won((await playLineOn((await rebuild()).runtime, line)), 'p2')).toBe(true);
   }, 300_000);
 
-  test('Champions VGC 2695803506 t10: both sides on their first choice leave juacox300 nothing within three turns, inside the budget', async () => {
+  test('Champions VGC 2695803506 t10: both sides on their first choice leave juacox300 a Kowtow Cleave miss of 10 % within three turns, inside the budget', async () => {
     const { step } = await run(SCENES[1]);
-    expect(step.status).toBe('none');
-    expect(step.line).toBeUndefined();
+    expect(step.status).toBe('found');
+    expect(step.chance).toBeCloseTo(0.1, 9);
+    expect(step.line!.steps.at(-1)!.p2.label).toBe('Kowtow Cleave');
+    expect(shownDice(step.line!)).toEqual(['accuracy does not happen (10 %)']);
     expect(step.spent.cells).toBeLessThan(600);
     expect(step.spent.turns).toBeLessThan(400);
   }, 300_000);

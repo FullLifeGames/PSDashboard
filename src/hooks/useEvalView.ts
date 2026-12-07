@@ -5,6 +5,7 @@ import {
   type GameRules, type OpponentTeamInfo, type ReplayData, type TurnSnapshot, formatEnforcesSleepClause,
   getBranchSimulatorFormat, inferReplayFormatId, logRules, replayRuleset,
 } from '@fulllifegames/replay-core';
+import { useFormatOffersTera } from './useFormatOffersTera';
 import { resolveAutoTurnSettings, type TurnEvalSettings, useEvaluation } from './useEvaluation';
 import type { EvaluateParams } from './evaluation/single-eval';
 import type { useEvalAcquire } from './useEvalAcquire';
@@ -49,6 +50,7 @@ export interface EvalViewInputs {
   executing: boolean;
   branchPreparing: boolean;
   playOutActive: boolean;
+  replacementPending: boolean;
   smogonPending: boolean;
   acquire: Pick<Acquire, 'acquireBranchPosition' | 'acquireReplayPosition' | 'makeReplayAcquire' | 'makeSweepAcquireAll'>;
   sources: TeamBuildSources;
@@ -64,12 +66,12 @@ export interface EvalViewInputs {
 
 function useEvalFormat(inputs: EvalViewInputs) {
   const { replayData, evaluation, replayGameType } = inputs;
-  // Tera 'auto': off when the game never terastallized; in draft and custom formats only for species that did.
+  const formatId = replayData ? inferReplayFormatId(replayData) : '';
+  const newGame = !!replayData && isGameId(replayData.id);
+  const { offers: newGameOffersTera } = useFormatOffersTera(formatId, newGame && evaluation.prefs.tera === 'auto');
   const effectiveTera = useMemo(
-    () => (replayData
-      ? resolveTeraPreference(evaluation.prefs.tera, inferReplayFormatId(replayData), replayData.log)
-      : false),
-    [replayData, evaluation.prefs.tera],
+    () => (replayData ? resolveTeraPreference(evaluation.prefs.tera, formatId, replayData.log, { newGameOffersTera }) : false),
+    [replayData, formatId, evaluation.prefs.tera, newGameOffersTera],
   );
   // Serialization strips custom rules, so the eval candidate filter needs a Sleep Clause flag from the branch format.
   const effectiveSleepClause = useMemo(
@@ -99,7 +101,7 @@ export const turnCacheKey = (replayId: string, turn: number, snapshotCount: numb
 export type EvaluateOptions = Pick<EvaluateParams, 'onResult'>;
 
 function useEvaluateAction(inputs: EvalViewInputs, format: EvalFormat) {
-  const { replayData, snapshots, evalIsDoubles, evaluation, liveTip, viewingVariation, serializedAtView, viewTurn, setsFingerprint, evalViewKey, acquire, setVariationScores, tip, playOutActive } = inputs;
+  const { replayData, snapshots, evalIsDoubles, evaluation, liveTip, viewingVariation, serializedAtView, viewTurn, setsFingerprint, evalViewKey, acquire, setVariationScores, tip, playOutActive, replacementPending } = inputs;
   const { effectiveTera, effectiveSleepClause, effectiveRuleset } = format;
   // While a run is active, the live sim is the position wherever the pointer stands (a frame report can move it).
   const runAtTip = playOutActive && tip !== null ? tip : null;
@@ -108,7 +110,7 @@ function useEvaluateAction(inputs: EvalViewInputs, format: EvalFormat) {
     if (!replayData) return;
     const onResult = typeof options?.onResult === 'function' ? options.onResult : undefined;
     if (liveTip || runAtTip) {
-      evaluation.evaluate({ cacheKey: null, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: acquire.acquireBranchPosition, tag: runAtTip?.key ?? evalViewKey, onResult });
+      evaluation.evaluate({ cacheKey: null, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: acquire.acquireBranchPosition, tag: runAtTip?.key ?? evalViewKey, replacement: replacementPending, onResult });
     } else if (viewingVariation && serializedAtView) {
       const stored = serializedAtView;
       evaluation.evaluate({ cacheKey: null, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: async () => stored, tag: evalViewKey, onResult });
@@ -125,7 +127,7 @@ function useEvaluateAction(inputs: EvalViewInputs, format: EvalFormat) {
         keepPlayed: keptPlayed(playedOn(snapshots, viewTurn, evalIsDoubles, logRules(replayData.log))),
       });
     }
-  }, [replayData, snapshots, evalIsDoubles, liveTip, runAtTip, viewingVariation, serializedAtView, evaluation, effectiveTera, effectiveSleepClause, effectiveRuleset, acquire.acquireBranchPosition, acquire.acquireReplayPosition, viewTurn, setsFingerprint, evalViewKey]);
+  }, [replayData, snapshots, evalIsDoubles, liveTip, runAtTip, viewingVariation, serializedAtView, replacementPending, evaluation, effectiveTera, effectiveSleepClause, effectiveRuleset, acquire.acquireBranchPosition, acquire.acquireReplayPosition, viewTurn, setsFingerprint, evalViewKey]);
 
   // The score belongs to the position the run STARTED at: the tag guard keeps it out of a later turn's slot.
   const scored = runAtTip ?? { key: evalViewKey, turn: viewTurn, variation: viewingVariation };

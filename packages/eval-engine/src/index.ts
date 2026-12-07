@@ -2,10 +2,10 @@
 // test/regression/fixtures/api/eval-engine.txt (UPDATE_API_SNAPSHOT=1).
 export {
   analyzeTurn, PAYOFF_WINDOW, REGRET_THRESHOLD, TIER_THRESHOLDS, decidedSeenKey, forcedWinSeenKey, unansweredSeenKey,
-  diffChoices, matchPlayedSide, phantomStayIn, playedSetupMove,
+  diffChoices, hiddenSlots, matchPlayedSide, phantomStayIn, playedSetupMove, standsIn,
 } from './analysis.ts';
 export type {
-  AnalyzeTurnParams, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
+  AnalyzeTurnParams, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
   TurnVerification, VerdictTier,
 } from './analysis.ts';
 export {
@@ -123,8 +123,8 @@ export { serializeLiveBattle } from './serialize.ts';
 export type { StreakHistoryEntry, StreakOdds } from './streaks.ts';
 export { summarizeTurn, quietVoice, formatRead } from './summary.ts';
 export type { QuietVoice } from './prose/quiet.ts';
-export { formatLine } from './prose/line.ts';
-export { regretText, rollText } from './prose/phrases.ts';
+export { formatLine, replacementWords } from './prose/line.ts';
+export { REGRET_SPAN_MIN, regretText, rollText } from './prose/phrases.ts';
 export { heldDecided } from './turn-analysis/decided-held.ts';
 export { forcedWinSpeaks } from './turn-analysis/forced-speech.ts';
 export { noteSpokenClaim, releaseBrokenClaims } from './turn-analysis/decided-signals.ts';
@@ -133,6 +133,7 @@ export { lostGround, shownAttribution } from './turn-analysis/risk.ts';
 export { worstAnswer } from './turn-analysis/worst-answer.ts';
 export type { WorstAnswer } from './turn-analysis/worst-answer.ts';
 export { resolveTeraPreference, teraKey } from './tera.ts';
+export { teraBanned } from './tera-offer.ts';
 export type { TeraPreference } from './tera.ts';
 export { AUTO_MCTS_FAINTED_FRACTION } from './types.ts';
 export type {
@@ -144,4 +145,4 @@ export type {
   EvalLine, LineChoice, LineDie, LineRequest, LinesInput, LineStep, RowLines, TreeLineStep,
 } from './types.ts';
 export type { StaticRuleset } from './score/weights.ts';
-export { winProbability, winPercent, winPctText, winDeltaText } from './winprob.ts';
+export { winProbability, winPercent, winPctText, winDeltaText, chanceGapPoints, chanceGapText } from './winprob.ts';

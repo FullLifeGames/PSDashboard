@@ -13,12 +13,13 @@ import type { CellDraw, EvalCellJob, EvalResult, EvalSettings, RankedChoice } fr
 import { countFainted, leafValue } from './leaf.ts';
 import { cellSeeds } from './root-quantile.ts';
 import { sampleCell, type CellSample } from './cell-sampler.ts';
+import { treeCellSample } from './tree-cell.ts';
 import { probeDraw } from './trend-probe.ts';
 import { deepenVerifiedCell, lightOptions, VERIFY_CHEAP, VERIFY_DEEPEN_COVER, VERIFY_LIGHT, VERIFY_PLAIN_DRAWS, type CheapDeepening } from './verify-cell.ts';
 import { isCombined } from './hints.ts';
 import { expandPivotPairs, searchOptions } from './options.ts';
 import { attachRootPayload, type RootPayload } from './root-payload.ts';
-import { FORCED_ROOT_LEVEL, recordDeepenedCell, type DeepeningState } from './deepening.ts';
+import { FORCED_ROOT_LEVEL, deepenWholeLevel, recordDeepenedCell, withStaticPicks, type DeepeningState } from './deepening.ts';
 import { deepenForcedRoot, isForcedRoot } from './forced-root.ts';
 import { forcedWinFor } from './forced-win.ts';
 import { rootOptions, rootPayload } from './root-setup.ts';
@@ -87,13 +88,13 @@ interface Deepening extends DeepeningState {
 }
 
 // keepPlayed is a root-position hint: child positions have their own choice space.
-function deepenCell(state: Deepening, i: number, j: number, depth: number, expandedThisLevel: Set<number>): void {
+function cellSubSearch(state: Deepening, i: number, j: number, depth: number): EvalResult {
   const child = state.matrix.children[i][j];
-  const sub = subSearch(child.serialized, { ...state.settings, depth: (depth - 1) as 1 | 2, samples: 1, keepPlayed: undefined }, state.matchupCache);
-  recordDeepenedCell(state, i, j, sub, depth, expandedThisLevel);
+  return withStaticPicks(subSearch(child.serialized, { ...state.settings, depth: (depth - 1) as 1 | 2, samples: 1, keepPlayed: undefined }, state.matchupCache), child);
 }
 
-function deepenLevel(state: Deepening, depth: number): boolean {
+function deepenLevel(state: Deepening, depth: number, wholeLevel: boolean): boolean {
+  if (wholeLevel) return deepenWholeLevel(state, depth, (i, j) => cellSubSearch(state, i, j, depth));
   const expandedThisLevel = new Set<number>();
   const budget = TOP_EXPANSION * 2;
   let used = 0;
@@ -104,7 +105,7 @@ function deepenLevel(state: Deepening, depth: number): boolean {
 
     for (const [i, j] of wanted) {
       if (state.callbacks?.shouldStop?.()) return true;
-      deepenCell(state, i, j, depth, expandedThisLevel);
+      recordDeepenedCell(state, i, j, cellSubSearch(state, i, j, depth), depth, expandedThisLevel);
       used += 1;
       state.callbacks?.onProgress?.({ done: used, total: budget, depth });
     }
@@ -170,7 +171,7 @@ function deepenRoot(
   }
   for (let depth = firstLevel; depth <= settings.depth && !stopped; depth++) {
     if (callbacks?.shouldStop?.()) break;
-    if (deepenLevel(state, depth)) {
+    if (deepenLevel(state, depth, !restrictCandidates && depth === 2)) {
       stopped = true;
       break;
     }
@@ -257,6 +258,16 @@ function cellValueOf(job: EvalCellJob, cell: CellSample): CellValue {
   };
 }
 
+function plainValue(root: SimPosition, job: EvalCellJob, matchupCache: MatchupCache): { value: number; ended: boolean } {
+  const child = advancePosition(root, job.p1Choice, job.p2Choice, cellSeeds(root, job.p1Choice, job.p2Choice)[0]);
+  const battle = positionBattle(child);
+  const tree = job.deepen === undefined ? treeCellSample(root, job.p1Choice, job.p2Choice, matchupCache, () => child) : null;
+  if (tree) return { value: tree.value, ended: tree.ended };
+  if (job.deepen === undefined || battle.ended) return { value: leafValue(battle, matchupCache), ended: battle.ended };
+  perfCount('answer-sub-light');
+  return { value: subSearchDepth1(child.serialized, job.deepen, matchupCache, true).score, ended: false };
+}
+
 function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): SearchExecutor {
   const matchupCache = createMatchupCache(ruleset);
   const root = createRootPosition(serializedBattle, ruleset);
@@ -287,12 +298,7 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
       let completed = 0;
       for (const job of jobs) {
         if (job.plain) {
-          const child = advancePosition(root, job.p1Choice, job.p2Choice, cellSeeds(root, job.p1Choice, job.p2Choice)[0]);
-          const battle = positionBattle(child);
-          const deeper = job.deepen !== undefined && !battle.ended;
-          if (deeper) perfCount('answer-sub-light');
-          const value = deeper ? subSearchDepth1(child.serialized, job.deepen!, matchupCache, true).score : leafValue(battle, matchupCache);
-          out.push({ i: job.i, j: job.j, value, ended: battle.ended });
+          out.push({ i: job.i, j: job.j, ...plainValue(root, job, matchupCache) });
           completed += 1;
           onDone?.(completed);
           continue;
@@ -311,7 +317,7 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
       if (job.draw) return probeDraw(root, job.p1Choice, job.p2Choice, job.draw, serialized => subSearch(serialized, job.settings, matchupCache), matchupCache);
       const child = advancePosition(root, job.p1Choice, job.p2Choice, cellSeeds(root, job.p1Choice, job.p2Choice)[0]);
       if (job.turn) return searchPosition(child.serialized, job.settings, undefined, matchupCache);
-      return subSearch(child.serialized, job.settings, matchupCache);
+      return withStaticPicks(subSearch(child.serialized, job.settings, matchupCache), child);
     },
     async prove(input) {
       return forcedWinFor(root, input);

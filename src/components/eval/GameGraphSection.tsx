@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import {
   autoTurnSettings, heldDecided,
   type EvalPreferences, type EvalResult, type RankedChoice, type ReadRecommendation, type TurnAnalysis, type GameReport, type LeadAnalysis,
@@ -9,7 +9,6 @@ import { GameReviewPanel } from './GameReviewPanel';
 import { reviewMarks } from './game-review';
 import { EvalGraph } from '../EvalGraph';
 import { REVIEW_COLORS } from '../../lib/eval-graph-view';
-import { gameReviewEnabled } from '../../lib/feature-flags';
 import { EvalLeadAnalysis, EvalTurnAnalysis } from '../EvalTurnAnalysis';
 import { EvalReplacementAnalysis } from './EvalReplacementAnalysis';
 import type { LinesHost } from '../../lib/line-view';
@@ -17,22 +16,29 @@ import type { VariationSeries } from '../../lib/eval-graph-view';
 
 type SelectTurn = ((turn: number, line?: 'main' | 'variation') => void) | undefined;
 
-function GraphHeader({ onAnalyzeGame, graph, onCancel, running, smogonPending, hasGraph, title }: {
+const PROGRESS_NAMES = { key: 'key turns', rest: 'other turns' } as const;
+
+const PROGRESS_TITLE = 'After the quick pass over every turn, the key turns (where the game swung) get the full search first, then the other turns.';
+
+function progressText({ done, total, task }: NonNullable<EvalGraphState['progress']>): string {
+  return `${task ? PROGRESS_NAMES[task] : 'turn'} ${Math.max(1, done)}/${total}`;
+}
+
+function GraphHeader({ onAnalyzeGame, graph, onCancel, running, smogonPending, title }: {
   title: string;
   onAnalyzeGame?: () => void;
   graph: EvalGraphState;
   onCancel: () => void;
   running: boolean;
   smogonPending?: boolean;
-  hasGraph: boolean;
 }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 10, color: '#aabbcc' }}>
       <span style={{ fontWeight: 'bold', fontSize: 11, color: '#cde' }} title={title}>Game graph</span>
       {onAnalyzeGame && (graph.running ? (
         <>
-          <span style={{ color: '#fd6' }}>
-            analyzing… turn {graph.progress?.done ?? 0}/{graph.progress?.total ?? '?'}
+          <span style={{ color: '#fd6' }} title={graph.progress?.task ? PROGRESS_TITLE : undefined}>
+            analyzing…{graph.progress ? ` ${progressText(graph.progress)}` : ''}
           </span>
           <button type="button" className="ps-btn" onClick={onCancel} style={{ padding: '1px 6px', fontSize: 10 }}>
             Cancel
@@ -50,7 +56,7 @@ function GraphHeader({ onAnalyzeGame, graph, onCancel, running, smogonPending, h
               : "Evaluate every turn of the game in the background; the line dips where the game swung. The selected turn's analysis, ranked choices, and matrix follow automatically."}
             style={{ padding: '1px 6px', fontSize: 10 }}
           >
-            {hasGraph ? 'Re-analyze' : 'Analyze game'}
+            {graph.gameSwept ? 'Re-analyze' : 'Analyze game'}
           </button>
           {graph.stopped && (
             <span role="status" style={{ color: '#e6b36a' }}>
@@ -96,12 +102,62 @@ interface TurnViewProps {
   doubles?: boolean;
   openTurn?: number | null;
   opponentReads?: boolean;
+  selectTurn?: SelectTurn;
+  reviewAnalyses?: (TurnAnalysis | null)[] | null;
+  reviewOpen?: boolean;
+  onReviewToggle?: (open: boolean) => void;
 }
 
 const backToMainTitle = (): string =>
-  `The game report${gameReviewEnabled() ? ' and the Game review show' : ' shows'} on the main line. Same as Main line in the Line selector`;
+  `The game report and the Game review show on the main line. Same as Main line in the Line selector`;
 
-function TurnView({ report, onBackToReport, onBackToMain, result, currentTurn, graph, analyzeTurn, hasAnalyzeTurn, leadAnalysis, analysis, playerNames, reads, onPickChoice, onPickPair, linesHost, doubles, openTurn, opponentReads }: TurnViewProps) {
+const showHead = (box: HTMLElement | null) => box?.querySelector('.ps-eval-analysis-row')?.scrollIntoView({ block: 'nearest' });
+
+type Wanted = MutableRefObject<number | null>;
+
+function useRevealCard(shown: number | null, wantedRef: Wanted) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (wantedRef.current === null || wantedRef.current !== shown) return;
+    wantedRef.current = null;
+    showHead(ref.current);
+  }, [shown, wantedRef]);
+  const request = (turn: number) => {
+    if (turn === shown) showHead(ref.current);
+    else wantedRef.current = turn;
+  };
+  return [ref, request] as const;
+}
+
+function TurnCards({ leadAnalysis, analysis, playerNames, reads, onPickChoice, onPickPair, linesHost, doubles, openTurn, opponentReads, graph, selectTurn, reviewAnalyses, reviewOpen, onReviewToggle, wantedRef }: TurnViewProps & { wantedRef: Wanted }) {
+  const shown = leadAnalysis ? 0 : analysis?.turn ?? null;
+  const [cardRef, reveal] = useRevealCard(shown, wantedRef);
+  return (
+    <>
+      <div ref={cardRef}>
+        {leadAnalysis && <EvalLeadAnalysis leads={leadAnalysis} playerNames={playerNames} />}
+        {!leadAnalysis && analysis && <ReplacementNote analysis={analysis} graph={graph} playerNames={playerNames} />}
+        {!leadAnalysis && analysis && (
+          <EvalTurnAnalysis
+            analysis={analysis} playerNames={playerNames} reads={reads} onExplore={onPickChoice} onPickPair={onPickPair}
+            result={graph.results[analysis.turn - 1] ?? null} linesHost={linesHost} doubles={doubles}
+            open={analysis.turn === openTurn} opponentReads={opponentReads}
+          />
+        )}
+      </div>
+      {reviewAnalyses && linesHost && (
+        <GameReviewPanel
+          analyses={reviewAnalyses} results={graph.results} playerNames={playerNames} doubles={!!doubles} host={linesHost}
+          currentTurn={shown} open={reviewOpen} onToggle={onReviewToggle}
+          onSelectTurn={turn => { reveal(turn); selectTurn?.(turn); }}
+        />
+      )}
+    </>
+  );
+}
+
+function TurnView(props: TurnViewProps & { wantedRef: Wanted }) {
+  const { report, onBackToReport, onBackToMain, result, currentTurn, graph, analyzeTurn, hasAnalyzeTurn } = props;
   return (
     <>
       {report && (
@@ -134,15 +190,7 @@ function TurnView({ report, onBackToReport, onBackToMain, result, currentTurn, g
       {!result && hasAnalyzeTurn && (
         <div style={{ marginTop: 4 }}>{analyzeTurn}</div>
       )}
-      {leadAnalysis && <EvalLeadAnalysis leads={leadAnalysis} playerNames={playerNames} />}
-      {!leadAnalysis && analysis && <ReplacementNote analysis={analysis} graph={graph} playerNames={playerNames} />}
-      {!leadAnalysis && analysis && (
-        <EvalTurnAnalysis
-          analysis={analysis} playerNames={playerNames} reads={reads} onExplore={onPickChoice} onPickPair={onPickPair}
-          result={graph.results[analysis.turn - 1] ?? null} linesHost={linesHost} doubles={doubles}
-          open={analysis.turn === openTurn} opponentReads={opponentReads}
-        />
-      )}
+      <TurnCards {...props} />
     </>
   );
 }
@@ -160,7 +208,6 @@ export interface GameGraphSectionProps extends TurnViewProps {
   variation?: VariationSeries | null;
   graphMaxTurn?: number;
   showReportView: boolean;
-  reviewAnalyses?: (TurnAnalysis | null)[] | null;
   /** The card's fainted share per swept turn (any engine mode); the sweep's own record exists in auto only. */
   faintedShares?: (number | null)[];
 }
@@ -185,7 +232,7 @@ function GraphMarksLegend({ marks, playerNames }: { marks: ReturnType<typeof rev
 
 function GraphView(props: GameGraphSectionProps) {
   const { graph, playerNames, currentTurn, currentLine, selectTurn, reportLeads, variation, graphMaxTurn, reviewAnalyses } = props;
-  const marks = useMemo(() => (gameReviewEnabled() ? reviewMarks(reviewAnalyses) : []), [reviewAnalyses]);
+  const marks = useMemo(() => reviewMarks(reviewAnalyses), [reviewAnalyses]);
   return (
     <>
       <EvalGraph
@@ -208,21 +255,22 @@ function GraphView(props: GameGraphSectionProps) {
   );
 }
 
-function ReportOverview({ report, ...props }: GameGraphSectionProps & { report: GameReport }) {
+function ReportOverview({ report, wantedRef, ...props }: GameGraphSectionProps & { report: GameReport; wantedRef: Wanted }) {
   const { graph, playerNames, selectTurn, reportLeads, reviewAnalyses, linesHost, doubles } = props;
+  const selectAndReveal = (turn: number) => { wantedRef.current = turn; selectTurn?.(turn); };
   return (
     <>
       <EvalGameReport
         report={report}
         playerNames={playerNames}
-        onSelectTurn={selectTurn}
+        onSelectTurn={selectAndReveal}
         leads={reportLeads}
         settingsFor={turn => (turn >= 1 ? graph.settings[turn - 1] ?? null : null)}
       />
-      {gameReviewEnabled() && reviewAnalyses && linesHost && (
+      {reviewAnalyses && linesHost && (
         <GameReviewPanel
           analyses={reviewAnalyses} results={graph.results} playerNames={playerNames} doubles={!!doubles}
-          host={linesHost} onSelectTurn={selectTurn}
+          host={linesHost} onSelectTurn={selectAndReveal} open={props.reviewOpen} onToggle={props.onReviewToggle}
         />
       )}
     </>
@@ -234,9 +282,10 @@ export function GameGraphSection(props: GameGraphSectionProps) {
     onAnalyzeGame, onCancel, running, smogonPending, hasGraph, prefs, graph,
     variation, showReportView, report, analysis, doubles,
   } = props;
+  const wantedRef = useRef<number | null>(null);
   return (
     <div style={{ margin: '6px 0' }}>
-      <GraphHeader onAnalyzeGame={onAnalyzeGame} graph={graph} onCancel={onCancel} running={running} smogonPending={smogonPending} hasGraph={hasGraph} title={graphTitle(prefs, doubles)} />
+      <GraphHeader onAnalyzeGame={onAnalyzeGame} graph={graph} onCancel={onCancel} running={running} smogonPending={smogonPending} title={graphTitle(prefs, doubles)} />
       {graph.notice && (
         <div role="status" style={{ fontSize: 10, color: '#e6b36a', marginTop: 2, maxWidth: 520 }}>
           ⚠ {graph.notice}
@@ -253,8 +302,8 @@ export function GameGraphSection(props: GameGraphSectionProps) {
           Click a point for that turn's analysis; its movement lights up on the line.
         </div>
       )}
-      {showReportView && report && <ReportOverview {...props} report={report} />}
-      {!showReportView && <TurnView {...props} opponentReads={!!prefs.hardMode} />}
+      {showReportView && report && <ReportOverview {...props} report={report} wantedRef={wantedRef} />}
+      {!showReportView && <TurnView {...props} opponentReads={!!prefs.hardMode} wantedRef={wantedRef} />}
     </div>
   );
 }

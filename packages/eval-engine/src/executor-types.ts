@@ -31,7 +31,7 @@ export interface EvalCellJob {
   samples: number;
   /** The verify step's sub-search settings: the cell goes one ply deeper per outcome. */
   deepen?: EvalSettings;
-  /** One natural draw (the first search seed) and its leaf, no pair plan, no class blend. */
+  /** The cell over its dice tree, else its first seed's play (always, with `deepen`); no pair plan, no class blend. */
   plain?: boolean;
 }
 

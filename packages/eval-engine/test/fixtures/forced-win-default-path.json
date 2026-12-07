@@ -3,95 +3,105 @@
   "mass": 0.95,
   "turns": 1,
   "caveat": "sampled-rolls",
-  "openValue": 0.8976019026893985,
-  "states": 52,
+  "openValue": 0.8976019026893983,
+  "rootChoice": "move diamondstorm, move followme",
+  "states": 59,
   "cells": 100
  },
  "budget gen9vgc2026regf-2532857804-t7": {
   "mass": 1,
   "turns": 3,
-  "caveat": "sampled-rolls",
+  "caveat": "none",
   "delay": "detect",
   "openValue": null,
+  "rootChoice": "move dragonpulse 1",
   "delayName": "Detect",
-  "states": 9,
-  "cells": 96
+  "states": 4,
+  "cells": 24
  },
  "plain-dice-gen9championsvgc2026regmbbo3-2679549596-t7": {
   "mass": 1,
   "turns": 2,
-  "caveat": "sampled-rolls",
+  "caveat": "none",
   "delay": "protect",
   "openValue": null,
+  "rootChoice": "move dazzlinggleam, move flashcannon 2",
   "choice": "move dazzlinggleam, move flashcannon 2",
-  "delayName": "Protect",
   "choiceNames": {
    "first": "Flash Cannon",
    "partner": "Dazzling Gleam"
   },
+  "delayName": "Protect",
   "states": 2,
   "cells": 14
  },
  "plain-dice-gen9vgc2025regi-2408473310-t13": {
-  "mass": 0.6699999999999999,
-  "turns": 4,
-  "caveat": "sampled-rolls",
-  "openValue": 0.6,
-  "states": 9,
-  "cells": 11
+  "mass": 0.6623656021223958,
+  "turns": 6,
+  "caveat": "middle-roll",
+  "openValue": 0.5660828491161094,
+  "rootChoice": "move protect",
+  "states": 71,
+  "cells": 68
  },
  "scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6": {
   "mass": 1,
   "turns": 2,
-  "caveat": "sampled-rolls",
+  "caveat": "none",
   "delay": "protect",
   "openValue": null,
+  "rootChoice": "move heatwave, move aquajet 1",
   "choice": "move heatwave, move aquajet 1",
-  "delayName": "Protect",
   "choiceNames": {
    "first": "Aqua Jet",
    "partner": "Heat Wave"
   },
-  "states": 4,
+  "delayName": "Protect",
+  "states": 3,
   "cells": 15
  },
  "scout-miss-gen9championsvgc2026regmc-2694684816-t8": {
-  "mass": 0,
-  "turns": 0,
-  "caveat": "none",
-  "openValue": null,
-  "states": 63,
+  "mass": 0.7066389273806828,
+  "turns": 4,
+  "caveat": "middle-roll",
+  "openValue": 0.7542923195400679,
+  "rootChoice": "move dracometeor 1",
+  "states": 66,
   "cells": 100
  },
  "scout-miss-gen9doublesou-2661746817-t8": {
   "mass": 1,
-  "turns": 1,
-  "caveat": "sampled-rolls",
+  "turns": 3,
+  "caveat": "middle-roll",
   "openValue": null,
-  "states": 1,
-  "cells": 20
+  "rootChoice": "move breakingswipe, move bloodmoon 1",
+  "states": 8,
+  "cells": 50
  },
  "scout-miss-gen9vgc2024regg-2163312677-t8": {
   "mass": 1,
   "turns": 1,
-  "caveat": "sampled-rolls",
+  "caveat": "none",
   "openValue": null,
+  "rootChoice": "move earthquake, move bugbuzz 2",
   "states": 1,
-  "cells": 18
+  "cells": 6
  },
  "smogtours-gen9ou-749351-t10": {
   "mass": 1,
   "turns": 1,
   "caveat": "none",
   "openValue": null,
+  "rootChoice": "move earthpower",
   "states": 1,
   "cells": 4
  },
  "smogtours-gen9ou-749828-t23": {
   "mass": 1,
   "turns": 1,
-  "caveat": "barring-crit",
+  "caveat": "none",
   "openValue": null,
+  "rootChoice": "move grassyglide",
   "states": 1,
   "cells": 4
  }

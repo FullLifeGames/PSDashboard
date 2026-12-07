@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { analyzeTurn, findPlayedOption } from '../src/analysis';
 import { createMatchupCache } from '../src/eval-function';
-import { createRootPosition, advancePosition, positionBattle } from '../src/forward-model';
+import { createRootPosition, advancePosition, legalChoices, positionBattle, type SimPosition } from '../src/forward-model';
 import { mctsTreeSearch } from '../src/mcts';
 import { mergeMctsTrees } from '../src/mcts-merge';
 import { benchOrder } from '../src/search/bench-order';
@@ -13,10 +13,14 @@ import type { PlayedTurn } from '../src/played';
 import type { EvalSettings, MctsTreeStats, PlannedCell } from '../src/types';
 import type { StaticRuleset } from '../src/score/weights';
 import { anchorRoot, PLAYED, doublesRoot, pairSet, QUIET } from './pair-battles';
-import { Battle, State, Teams, toID } from '@pkmn/sim';
+import { Battle, State, Teams, toID, type PokemonSet } from '@pkmn/sim';
 import { countFainted, leafValue } from '../src/search/leaf';
 import { sampleCell, type CellSample } from '../src/search/cell-sampler';
 import { cellSeeds } from '../src/search/root-quantile';
+import { tieName } from '../src/dice/types';
+import { loadSimMods } from '../src/forward/sim-mods';
+import { battleOf } from './power-oracle';
+import { critLeaf, dieOf, forcedLeaf, frozenMachampRoot, happens } from './tree-cell-support';
 
 
 const position = JSON.parse(readFileSync(new URL('./fixtures/positions/gen9vgc2026regi-2630685175-t7-played.json', import.meta.url), 'utf-8')) as {
@@ -305,5 +309,156 @@ describe('the pair plan at the root', () => {
     const battle = new Battle({ formatid: toID('gen9doublescustomgame'), seed: '1,2,3,4', p1: { name: 'A', team: Teams.pack([set('a'), set('b')]) }, p2: { name: 'B', team: Teams.pack([set('c'), set('d')]) } });
     const root = createRootPosition(JSON.stringify(State.serializeBattle(battle)));
     expect(pairCellSample(root, 'team 12', 'team 12', 1, createMatchupCache())).toEqual({ kind: 'skip' });
+  });
+});
+
+await loadSimMods('gen9championsou');
+
+describe('the eight-seed cells read their dice, doubles', () => {
+  const cache = createMatchupCache();
+  const rootOf = (board: Battle): SimPosition => createRootPosition(JSON.stringify(State.serializeBattle(board)));
+  const mon = (species: string, moves: string[], extra: Partial<PokemonSet> = {}): PokemonSet => pairSet(species, species, moves, extra);
+  const threeBodiesASide = (format: string, first: PokemonSet, foe: PokemonSet = mon('Vaporeon', ['splash'])): Battle => battleOf(
+    format, [first, mon('Blissey', ['splash']), mon('Gengar', ['splash'])], [foe, mon('Chansey', ['splash']), mon('Jolteon', ['splash'])],
+  );
+  const duel = (p1: PokemonSet, p2: PokemonSet, setup: (board: Battle) => void = () => {}): SimPosition => {
+    const filler = () => mon('Pikachu', ['tackle'], { level: 5 });
+    const board = battleOf('gen9doublescustomgame', [p1, filler()], [p2, filler()]);
+    for (const side of board.sides) side.active[1]!.faint();
+    board.resolveFaints();
+    for (const side of board.sides) side.active[0]!.sethp(1);
+    setup(board);
+    return rootOf(board);
+  };
+  const choice = (root: SimPosition, side: 'p1' | 'p2', text: string): string => {
+    const found = legalChoices(root, side).map(option => option.choice).find(candidate => candidate === text);
+    expect(found, `${text} is legal`).toBeDefined();
+    return text;
+  };
+  const sample = (root: SimPosition, p1: string, p2: string) => sampleCell(root, 0, p1, p2, 3, cache, true);
+  const reasonOf = (root: SimPosition, p1: string, p2: string): string | null => {
+    const pair = pairCellSample(root, p1, p2, 3, cache);
+    return pair.kind === 'sample' && pair.via === 'fallback' ? pair.reason : pair.kind;
+  };
+  const eightMean = (root: SimPosition, p1: string, p2: string): number => cellSeeds(root, p1, p2).slice(0, FALLBACK_DRAWS)
+    .map(seed => leafValue(positionBattle(advancePosition(root, p1, p2, seed)), cache)).reduce((sum, leaf) => sum + leaf, 0) / FALLBACK_DRAWS;
+
+  describe.each([
+    ['gen9doublescustomgame', 1 / 5, 'data/conditions.js frz.onBeforeMove randomChance(1, 5)'],
+    ['gen9championsdoublescustomgame', 1 / 4, 'the champions mod frz.onBeforeMove randomChance(1, 4) on the first turn'],
+  ] as [string, number, string][])('a frozen Machamp, %s', (format, thaw, source) => {
+    test(`thaws before its Close Combat in ${thaw} of the cell (${source}), not k of 8 seeds`, () => {
+      const root = frozenMachampRoot(format);
+      const [p1, p2] = [choice(root, 'p1', 'move closecombat 1, move splash'), choice(root, 'p2', 'move splash, move splash')];
+      expect(reasonOf(root, p1, p2)).toBe('prevented:frz');
+      const check = (acts: boolean) => happens(dieOf('p1a', 'closecombat', 'status-check', { effectId: 'frz' }), acts);
+      const crit = (answer: boolean) => happens(dieOf('p1a', 'closecombat', 'crit', { targetSlot: 'p2a' }), answer);
+      const held = forcedLeaf(root, p1, p2, cache, [check(false)]);
+      const [plain, crits] = [false, true].map(answer => forcedLeaf(root, p1, p2, cache, [check(true), crit(answer)]));
+      expect(held).not.toBe(plain);
+      expect(sample(root, p1, p2).value).toBeCloseTo((1 - thaw) * held + thaw * ((23 / 24) * plain + (1 / 24) * crits), 12);
+    });
+  });
+
+  test('a slower Quick Claw Machamp wins the 1 HP race in 1 of 5 (data/items.js quickclaw randomChance(1, 5))', () => {
+    const slow = mon('Machamp', ['closecombat'], { level: 100, item: 'Quick Claw' });
+    const fast = mon('Machamp', ['closecombat'], { level: 100, evs: { hp: 252, atk: 252, def: 0, spa: 0, spd: 0, spe: 252 } });
+    const root = duel(slow, fast);
+    const [p1, p2] = [choice(root, 'p1', 'move closecombat 1'), choice(root, 'p2', 'move closecombat 1')];
+    expect(reasonOf(root, p1, p2)).toBe('quick');
+    const claw = (first: boolean) => happens(dieOf('p1a', '', 'move-first', { effectId: 'quickclaw' }), first);
+    const [first, last] = [true, false].map(answer => forcedLeaf(root, p1, p2, cache, [claw(answer)]));
+    expect([first, last]).toEqual([1, -1]);
+    expect(sample(root, p1, p2).value).toBeCloseTo(0.2 * first + 0.8 * last, 12);
+  });
+
+  test('a Protect after a Protect holds in 1 of 3 (data/conditions.js stall onStart counter 3, randomChance(1, counter))', () => {
+    const root = duel(mon('Machamp', ['protect'], { level: 100 }), mon('Machamp', ['closecombat'], { level: 100 }), board => {
+      board.sides[0].active[0]!.addVolatile('stall');
+    });
+    const [p1, p2] = [choice(root, 'p1', 'move protect'), choice(root, 'p2', 'move closecombat 1')];
+    expect(reasonOf(root, p1, p2)).toBe('stall');
+    const hold = (holds: boolean) => happens(dieOf('p1a', 'protect', 'stalling', { effectId: 'stall' }), holds);
+    const [held, knocked] = [true, false].map(answer => forcedLeaf(root, p1, p2, cache, [hold(answer)]));
+    expect(knocked).toBe(-1);
+    expect(held).not.toBe(knocked);
+    expect(sample(root, p1, p2).value).toBeCloseTo((1 / 3) * held + (2 / 3) * knocked, 12);
+  });
+
+  test('Double Kick prices both crits, each 1 in 24 (sim critMult stage 0)', () => {
+    const root = rootOf(threeBodiesASide('gen9doublescustomgame', mon('Machamp', ['doublekick', 'splash'])));
+    const [p1, p2] = [choice(root, 'p1', 'move doublekick 1, move splash'), choice(root, 'p2', 'move splash, move splash')];
+    expect(reasonOf(root, p1, p2)).toBe('multi-hit');
+    const leaf = (...crits: boolean[]) => critLeaf(root, p1, p2, cache, crits);
+    const expected = (23 / 24) ** 2 * leaf(false, false) + (23 / 24) * (1 / 24) * (leaf(true, false) + leaf(false, true)) + (1 / 24) ** 2 * leaf(true, true);
+    expect(leaf(false, false)).not.toBe(leaf(true, true));
+    expect(sample(root, p1, p2).value).toBeCloseTo(expected, 12);
+  });
+
+  test('doubles ohko tie: each order wins half, 0, not the eight seeds\' 0.25', () => {
+    const root = duel(mon('Machamp', ['closecombat'], { level: 100 }), mon('Machamp', ['closecombat'], { level: 100 }));
+    const [p1, p2] = [choice(root, 'p1', 'move closecombat 1'), choice(root, 'p2', 'move closecombat 1')];
+    expect(reasonOf(root, p1, p2)).toBe('tie');
+    const order = (first: string) => forcedLeaf(root, p1, p2, cache, [{ name: tieName('p1a', 'p2a'), result: { first } }], 'blocked');
+    expect([order('p1a'), order('p2a')]).toEqual([1, -1]);
+    expect(sample(root, p1, p2).value).toBeCloseTo(0, 12);
+  });
+
+  test('Outrage between two foes and Metronome keep the mean of eight seeds', () => {
+    for (const [moves, text, reason] of [
+      [['outrage', 'splash'], 'move outrage, move splash', 'random-target'],
+      [['metronome', 'splash'], 'move metronome, move splash', 'random-call'],
+    ] as const) {
+      const root = rootOf(threeBodiesASide('gen9doublescustomgame', mon('Machamp', [...moves])));
+      const [p1, p2] = [choice(root, 'p1', text), choice(root, 'p2', 'move splash, move splash')];
+      expect(reasonOf(root, p1, p2)).toBe(reason);
+      expect(sample(root, p1, p2).value).toBe(eightMean(root, p1, p2));
+    }
+  });
+
+  describe('a frozen Machamp against attacking foes, a doubles cell holds its damage roll and reads its tree in at most 8 plays', () => {
+    const aimed = (move: string): string => `move ${move}${move === 'splash' ? '' : ' 1'}`;
+    const scene = (foeMoves: string[]): { root: SimPosition; p1: string; p2: string } => {
+      const board = battleOf(
+        'gen9doublescustomgame',
+        [mon('Machamp', ['tackle', 'splash']), mon('Blissey', ['splash']), mon('Gengar', ['splash'])],
+        [mon('Chansey', ['tackle', 'splash']), mon('Snorlax', ['tackle', 'splash']), mon('Jolteon', ['splash'])],
+      );
+      board.sides[0].active[0]!.setStatus('frz');
+      const root = rootOf(board);
+      const [p1, p2] = [choice(root, 'p1', 'move tackle 1, move splash'), choice(root, 'p2', foeMoves.map(aimed).join(', '))];
+      expect(reasonOf(root, p1, p2)).toBe('prevented:frz');
+      return { root, p1, p2 };
+    };
+
+    test('eight leaves (thaw, own crit, one foe crit) read the tree, within 0.005 of the forced plays, not the eight seeds', () => {
+      const { root, p1, p2 } = scene(['tackle', 'splash']);
+      const check = (acts: boolean) => happens(dieOf('p1a', 'tackle', 'status-check', { effectId: 'frz' }), acts);
+      const own = (answer: boolean) => happens(dieOf('p1a', 'tackle', 'crit', { targetSlot: 'p2a' }), answer);
+      const foe = (answer: boolean) => happens(dieOf('p2a', 'tackle', 'crit', { targetSlot: 'p1a' }), answer);
+      const chance = (answer: boolean): number => (answer ? 1 / 24 : 23 / 24);
+      let expected = 0;
+      for (const foeCrit of [false, true]) {
+        expected += 0.8 * chance(foeCrit) * forcedLeaf(root, p1, p2, cache, [check(false), foe(foeCrit)]);
+        for (const ownCrit of [false, true]) expected += 0.2 * chance(foeCrit) * chance(ownCrit) * forcedLeaf(root, p1, p2, cache, [check(true), own(ownCrit), foe(foeCrit)]);
+      }
+      const value = sample(root, p1, p2).value;
+      expect(value).toBeCloseTo(expected, 2);
+      expect(Math.abs(value - eightMean(root, p1, p2))).toBeGreaterThan(0.05);
+    });
+
+    test('sixteen leaves need more than 8 plays and keep the mean of eight seeds', () => {
+      const { root, p1, p2 } = scene(['tackle', 'tackle']);
+      expect(sample(root, p1, p2).value).toBe(eightMean(root, p1, p2));
+    });
+  });
+
+  test('a doubles cell without a chance die reads its seed\'s play digit for digit', () => {
+    const root = rootOf(threeBodiesASide('gen9doublescustomgame', mon('Snorlax', ['splash', 'irondefense'])));
+    const [p1, p2] = [choice(root, 'p1', 'move irondefense, move splash'), choice(root, 'p2', 'move splash, move splash')];
+    expect(reasonOf(root, p1, p2)).toBe('plain');
+    const cell = sample(root, p1, p2);
+    expect(cell.value).toBe(leafValue(positionBattle(advancePosition(root, p1, p2, cellSeeds(root, p1, p2)[0])), cache));
+    expect(cell.baseDraws).toBeUndefined();
   });
 });

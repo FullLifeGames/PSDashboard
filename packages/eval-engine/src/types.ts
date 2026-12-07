@@ -144,7 +144,7 @@ export interface RankedChoice {
   /** Label of the opponent reply that achieves worstCase; null when the opponent has no choices. */
   punishedBy: string | null;
   /** Principal variation after the punishing reply, one best pair of labels per turn; only where depth ≥ 2 expanded. */
-  line?: { p1: string; p2: string }[];
+  line?: { p1: string; p2: string; replacement?: 'p1' | 'p2' | 'both' }[];
   /** Analytic kill odds of this option's move vs the pre-turn opposing active; only if 0 < killFraction < 1. */
   koOdds?: KoOddsInfo;
 }
@@ -176,6 +176,7 @@ export interface EvalResult {
   engine?: { id: string; name: string; version?: string };
   /** The answer of a trend probe (EvalSubSearchJob.draw): this result's score minus the draw's child leaf. */
   trend?: number;
+  staticPicks?: { p1: string; p2: string; replacement: 'p1' | 'p2' | 'both' }[];
   /**
    * The lines over the next turns, from the tree search: per side its best row's and played row's line, each with
    * every die at its likeliest result. Absent on a matrix search or an engine that sends none. No grade reads it.
@@ -189,7 +190,13 @@ export interface EvalResult {
 export interface LineDie { die: ForcedDie; chance?: number; shown: boolean; ko?: { rolls: number; of: number } }
 
 /** One side's click of a step: the engine's choice string and label, and the slot choices the branch layer replays. */
-export interface LineChoice { choice: string; label: string; slots: (BranchSlotChoice | null)[] }
+export interface LineChoice {
+  choice: string;
+  label: string;
+  slots: (BranchSlotChoice | null)[];
+  /** The slots (simulator order, from 0) where the request left this side one legal choice; absent when none. */
+  onlyChoice?: number[];
+}
 
 /** One step of a line: a turn, or a replacement after a faint or a pivot (`replacement` names who picks). */
 export interface LineStep { p1: LineChoice; p2: LineChoice; replacement?: 'p1' | 'p2' | 'both'; dice: LineDie[] }
@@ -250,8 +257,8 @@ export interface NearDecidedSweep {
   click?: { move: string; target?: number };
 }
 
-/** What the proof leaves open: nothing, barring a crit, or on sampled damage rolls. */
-export type ForcedWinCaveat = 'none' | 'barring-crit' | 'sampled-rolls';
+/** What the proof leaves open: nothing, a crit, the middle damage roll after a hit, or sampled damage rolls. */
+export type ForcedWinCaveat = 'none' | 'barring-crit' | 'middle-roll' | 'sampled-rolls';
 
 /** The heaviest open outcome class of the proven root cell, for the sentence (own side's event only). */
 export interface ForcedWinOpen {
@@ -273,8 +280,9 @@ export interface ForcedWin {
   caveat: ForcedWinCaveat;
   /** The id of the stalling move whose repeats the proof delays (a foe that Protects again only postpones). */
   delay?: string;
-  /** The root choice that proves the win, when the search's own list does not hold it (a sure strike). */
+  /** The root choice that proves the win if the list lacks it (a sure strike); `rootChoice` is the one it won with. */
   choice?: string;
+  rootChoice?: string;
   /** The Dex names the card prints for `delay` ("Protect") and `choice` (the first striker, in doubles its partner). */
   delayName?: string; choiceNames?: { first: string; partner?: string };
   open?: ForcedWinOpen;
@@ -301,8 +309,8 @@ export interface ForcedWinInput {
   ruleset?: StaticRuleset;
 }
 
-/** The prover's answer; `delay`, `choice` and their names are `ForcedWin`'s optional fields, handed on unchanged. */
-export interface ForcedWinProof extends Pick<ForcedWin, 'delay' | 'choice' | 'delayName' | 'choiceNames'> {
+/** The prover's answer; `delay`, `choice`, `rootChoice` and the names are `ForcedWin`'s fields, handed on unchanged. */
+export interface ForcedWinProof extends Pick<ForcedWin, 'delay' | 'choice' | 'rootChoice' | 'delayName' | 'choiceNames'> {
   mass: number;
   turns: number;
   caveat: ForcedWinCaveat;

@@ -93,6 +93,21 @@ async function withAnswers<T>(mode: 'off' | 'protect' | 'full', run: () => Promi
   }
 }
 
+const recordedRuns = new Map<string, Promise<{ result: EvalResult; record: Recording }>>();
+
+async function recorded(name: string, answers?: 'off'): Promise<{ result: EvalResult; record: Recording }> {
+  const key = `${name}|${answers ?? 'default'}|${JSON.stringify(searchBudget())}`;
+  if (!recordedRuns.has(key)) {
+    const run = async () => {
+      const { executor, record } = recordingExecutor(position(name));
+      const search = () => searchTreesOrchestrated(executor, settingsOf(name));
+      return { result: await (answers ? withAnswers(answers, search) : search()), record };
+    };
+    recordedRuns.set(key, run());
+  }
+  return structuredClone(await recordedRuns.get(key)!);
+}
+
 const withoutLines = <T extends { lines?: unknown }>(result: T): T => ({ ...result, lines: undefined });
 
 const settingsOf = (name: string, keepPlayed?: EvalSettings['keepPlayed']): EvalSettings => {
@@ -118,6 +133,26 @@ describe('tree orchestration through the executor', () => {
     expect(record.proofs[0].input.rootOrder).toEqual(forcedWinInput(result, settings).rootOrder);
   });
 
+  test.each([
+    ['singles', CASES[0], [4, 5, 4, 5]],
+    ['doubles', CASES[2], [4, 5, 3, 5]],
+    ['doubles with three trees of unequal depth', CASES[2], [2, 5, 3]],
+  ])('the depth the trees report never falls: %s', { timeout: 120_000 }, async (_name, name, depths) => {
+    configureSearchBudget({ ...searchBudget(), trees: depths.length, iterations: 30 });
+    onTestFinished(() => configureSearchBudget(null));
+    const local = createLocalTreeExecutor(position(name), rulesetOf(name));
+    const executor: TreeExecutor = {
+      ...local,
+      tree: (settings, offset, onProgress, onPartial) => {
+        onProgress?.({ done: 1, total: 30, depth: depths[offset] });
+        return local.tree(settings, offset, undefined, onPartial);
+      },
+    };
+    const seen: number[] = [];
+    await searchTreesOrchestrated(executor, settingsOf(name), { onProgress: progress => seen.push(progress.depth) });
+    expect(seen).toEqual(depths.map((_, at) => Math.max(...depths.slice(0, at + 1))));
+  });
+
   // Count the trees the budget in force runs: a constant beside it makes the late run wait for trees never started.
   test('a budget of three trees runs three offsets, whatever order they finish in', { timeout: 120_000 }, async () => {
     configureSearchBudget(parseSearchBudget('trees=3'));
@@ -131,9 +166,8 @@ describe('tree orchestration through the executor', () => {
   test('runs every tree offset once and merges them in offset order, whatever order they finish in', { timeout: 600_000 }, async () => {
     for (const name of VERIFYING) {
       const settings = settingsOf(name);
-      const inOrder = recordingExecutor(position(name));
       const late = recordingExecutor(position(name), true);
-      const expected = await searchTreesOrchestrated(inOrder.executor, settings);
+      const { result: expected } = await recorded(name);
       const result = await searchTreesOrchestrated(late.executor, settings);
       expect([...late.record.offsets].sort(), name).toEqual(Array.from({ length: searchBudget().trees }, (_, offset) => offset));
       expect(result, name).toEqual(expected);
@@ -144,8 +178,7 @@ describe('tree orchestration through the executor', () => {
     // The answer round adds rounds of its own where it finds an answer, so this contract runs with it off.
     for (const name of VERIFYING) {
       const settings = settingsOf(name);
-      const { executor, record } = recordingExecutor(position(name));
-      await withAnswers('off', () => searchTreesOrchestrated(executor, settings));
+      const { record } = await recorded(name, 'off');
       const doubles = name.includes('doubles');
       expect(record.rounds.filter(round => !round.jobs.some(job => job.plain)).length, name).toBe(doubles ? 2 : 1);
       const verify = verifyRound(record)!;
@@ -159,8 +192,7 @@ describe('tree orchestration through the executor', () => {
 
   test('the played row joins the verify set (singles: the same trees with and without the played turn)', { timeout: 600_000 }, async () => {
     const name = VERIFYING[0];
-    const without = recordingExecutor(position(name));
-    await searchTreesOrchestrated(without.executor, settingsOf(name));
+    const without = await recorded(name);
     const trees = without.record.trees;
     const visits = (i: number) => trees.reduce((sum, tree) => sum + tree.p1N[i], 0);
     const rare = trees[0].p1Options.map((option, i) => ({ option, i })).filter(entry => entry.option.label.startsWith('→ '))
@@ -195,8 +227,7 @@ describe('tree orchestration through the executor', () => {
     const shifted: string[] = [];
     for (const name of [...VERIFYING, 'smogtours-gen6ou-649664-t14-g1']) {
       const settings = settingsOf(name);
-      const { executor, record } = recordingExecutor(position(name));
-      const result = await withAnswers('off', () => searchTreesOrchestrated(executor, settings));
+      const { result, record } = await recorded(name, 'off');
       const values = verifyRound(record)!.values;
       const verified = mergeMctsTrees(record.trees, new Map(values.map(value => [cellKey(value.i, value.j), value])));
       const unverified = mergeMctsTrees(record.trees);

@@ -23,7 +23,7 @@ import {
 import { serializeLiveBattle } from '../src/serialize';
 import { loadSimModsFor } from '../src/forward/sim-mods';
 import type { StaticRuleset } from '../src/eval-function';
-import type { EvalResult, EvalSettings } from '../src/types';
+import type { EvalResult, EvalSettings, SearchProgress } from '../src/types';
 import { evaluatePosition } from '../src/eval-function';
 import { createMatchupCache } from '../src/score/threat';
 import { resetHitMemo } from '../src/score/contact';
@@ -76,10 +76,10 @@ async function expectTurnValues(scene: Fixture, serialized: string, settings: Ev
   return { result, side, reference };
 }
 
-describe('a forced replacement under the matrix is judged by the turn after it (singles, d1 s3)', () => {
+describe('a forced replacement under the matrix is judged by the turn after it (singles, d1 s1)', () => {
   test('the shared game: after U-turn the first row is Great Tusk, the best body by the turn after it', async () => {
     await loadSimModsFor(gholdengo.forced);
-    const { result, side } = await expectTurnValues(gholdengo, gholdengo.forced, settingsOf(gholdengo, 3));
+    const { result, side } = await expectTurnValues(gholdengo, gholdengo.forced, settingsOf(gholdengo, 1));
     expect(side).toBe('p1');
     expect(result.perSide.p1[0].label).toBe('→ Great Tusk');
     expect(result.depthCompleted).toBe(2);
@@ -88,11 +88,13 @@ describe('a forced replacement under the matrix is judged by the turn after it (
   test('653785 turn 10: Weavile, the body the player sent, not Lopunny-Mega', async () => {
     const scene = read('forced-root/singles-653785-t10.json');
     await loadSimModsFor(scene.serialized);
-    const { result, side } = await expectTurnValues(scene, scene.serialized, settingsOf(scene, 3));
+    const { result, side } = await expectTurnValues(scene, scene.serialized, settingsOf(scene, 1));
     expect(side).toBe('p1');
     expect(result.perSide.p1[0].label).toBe('→ Weavile');
   }, 600_000);
+});
 
+describe('a forced replacement under the matrix is judged by the turn after it (singles, d1 s3)', () => {
   test('655336 turn 5 (p2): Lopunny by the turn after it, not Clefable', async () => {
     const scene = read('forced-root/singles-655336-t5.json');
     await loadSimModsFor(scene.serialized);
@@ -206,6 +208,20 @@ describe('guards', () => {
     expect(autoTurnSettings(0.08, false)).toEqual({ depth: 1, samples: 3, mode: 'matrix' });
   });
 
+  test('the forced-root pass opens with an empty bar at depth 2, matrix and sync', async () => {
+    const settings = settingsOf(small, 3);
+    const orchestrated: SearchProgress[] = [];
+    await searchOrchestrated(createLocalExecutor(small.serialized, small.settings.ruleset), settings, { onProgress: progress => orchestrated.push(progress) });
+    const sync: SearchProgress[] = [];
+    searchPosition(small.serialized, settings, { onProgress: progress => sync.push(progress) });
+    for (const seen of [orchestrated, sync]) {
+      const turns = seen.filter(progress => progress.depth === 2);
+      expect(turns[0]).toMatchObject({ done: 0 });
+      expect(turns[0].total).toBeGreaterThan(0);
+      expect(turns.at(-1)!.done).toBe(turns[0].total);
+    }
+  }, 240_000);
+
   test('a stop before the turn searches leaves the depth-1 result, sync and orchestrated', async () => {
     const settings = settingsOf(small, 3);
     const { executor, turns } = counting(createLocalExecutor(small.serialized, small.settings.ruleset));
@@ -301,7 +317,7 @@ describe('board-key-history', () => {
 const RECORD = process.env.PERF_IDENTITY_RECORD === '1';
 const FIXTURE = fileURLToPath(new URL('./fixtures/fork-identity.json', import.meta.url));
 const SEEDS = ['1,2,3,4', '5,6,7,8'];
-const HISTORY_KEYS = ['log', 'inputLog', 'messageLog', 'sentLogPos', 'lastMoveLine', 'sentRequests', 'sentEnd'];
+const HISTORY_KEYS = ['log', 'inputLog', 'messageLog', 'sentLogPos', 'lastMoveLine', 'sentRequests', 'sentEnd', 'switchRequestsThisTurn'];
 
 function makeSet(name: string, species: string, moves: string[], level = 100): PokemonSet {
   return {

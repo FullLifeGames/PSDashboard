@@ -32,10 +32,10 @@ describe('the logged scope of a Champions format', () => {
     });
   }
 
-  test('a species the mod flags non-standard is a species of it: Heatran-Mega, and Absol-Mega-Z, legal since M-C', () => {
-    expect(mod.species.get('Heatran-Mega').isNonstandard).toBeTruthy();
-    expect(generationsFor(FORMATS.singles).get(9).species.get('Heatran-Mega')?.name).toBe('Heatran-Mega');
-    expect(BaseDex.species.get('Heatran-Mega').exists).toBe(true);
+  test('a species the mod flags non-standard is a species of it: Mewtwo-Mega-X, and Absol-Mega-Z, legal since M-C', () => {
+    expect(mod.species.get('Mewtwo-Mega-X').isNonstandard).toBeTruthy();
+    expect(generationsFor(FORMATS.singles).get(9).species.get('Mewtwo-Mega-X')?.name).toBe('Mewtwo-Mega-X');
+    expect(BaseDex.species.get('Mewtwo-Mega-X').exists).toBe(true);
     expect(mod.species.get('Absol-Mega-Z').isNonstandard).toBeFalsy();
     expect(generationsFor(FORMATS.singles).get(9).species.get('Absol-Mega-Z')?.name).toBe('Absol-Mega-Z');
   });
@@ -65,7 +65,7 @@ describe('the legal scope of a Champions format with the registered mod', () => 
     check('move', mod.moves.all(), name => gen.moves.get(name));
     check('ability', mod.abilities.all(), name => gen.abilities.get(name));
     expect(wrong).toEqual([]);
-    expect(gen.species.get('Heatran-Mega')).toBeUndefined();
+    expect(gen.species.get('Mewtwo-Mega-X')).toBeUndefined();
     expect(gen.species.get('Absol-Mega-Z')).toBeDefined();
     expect(gen.species.get('Meloetta-Pirouette')).toBeDefined();
   });

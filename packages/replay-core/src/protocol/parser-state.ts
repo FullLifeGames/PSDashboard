@@ -3,6 +3,7 @@ import type { GenerationNum } from '@pkmn/data';
 import { generationsFor } from '../format-generations.ts';
 import { toId } from '../ids.ts';
 import type { ItemReading } from './item-reading.ts';
+import { quickFeetHolds, raceEffects, roomAcross, roomStands, type SpeedPoint } from './speed-effects.ts';
 import type { DamageObservation, HiddenPowerEvidence, PokemonSnapshot, SpeedOrderObservation, TurnSnapshot } from '../types.ts';
 
 export type ClientIdent = Parameters<Battle['getPokemon']>[0];
@@ -11,6 +12,8 @@ interface TurnMover {
   side: 'p1' | 'p2';
   species: string;
   ident: string;
+  mon: Pokemon | undefined;
+  seen: SpeedPoint;
   cleanFirst: boolean;
   cleanSecond: boolean;
 }
@@ -38,6 +41,7 @@ export interface PendingMove {
   /** Targets with an item or ability line before their damage line: a Focus Sash, Sturdy or Endure may hold the hit. */
   marked: Set<string>;
   speedClean: boolean;
+  seen: SpeedPoint;
   attackerSide: 'p1' | 'p2';
   attackerSpecies: string;
   effectiveness?: 'super' | 'resisted';
@@ -52,8 +56,8 @@ export interface ParserState {
   currentTurnLines: string[];
   singles: boolean;
   genNum: GenerationNum;
-  // Speed-order evidence: a turn's |move| lines prove speed order between opposite sides when nothing else explains it.
   speedTurn: number;
+  turnStart: SpeedPoint;
   turnMovers: TurnMover[];
   switchedThisTurn: Set<string>;
   actedThisTurn: Set<string>;
@@ -64,6 +68,7 @@ export interface ParserState {
   paradoxStages: Map<Pokemon, Record<string, number>>;
   /** Whose ability a `|-endability|` line took away (Gastro Acid): the client keeps no trace of it. */
   abilityEnded: Set<Pokemon>;
+  slowStartCounting: Set<Pokemon>;
   lastMove: PendingMove | null;
   capturedInitial: boolean;
 }
@@ -80,6 +85,7 @@ export function createParserState(format = ''): ParserState {
     singles: true,
     genNum: 9,
     speedTurn: 0,
+    turnStart: new Map(),
     turnMovers: [],
     switchedThisTurn: new Set<string>(),
     actedThisTurn: new Set<string>(),
@@ -88,13 +94,13 @@ export function createParserState(format = ''): ParserState {
     scarfChanges: new Map<string, ScarfChange[]>(),
     paradoxStages: new Map<Pokemon, Record<string, number>>(),
     abilityEnded: new Set<Pokemon>(),
+    slowStartCounting: new Set<Pokemon>(),
     lastMove: null,
     capturedInitial: false,
   };
 }
 
-// @pkmn/client 0.7.4 never charges Pressure's extra PP point: `getPressurePP` compares an ID with the name `Pressure`.
-// This copy compares IDs; the Pressure row of `low-pp-sweep.spec.ts` holds it to the simulator.
+// @pkmn/client 0.7.5 `getPressurePP` throws for a species outside the generation (no null check): this copy guards it.
 // eslint-disable-next-line names/no-new-dex-name -- the client's own ability ID, held to the simulator by the Pressure rows of low-pp-sweep.spec.ts
 const PRESSURE = 'pressure';
 type PressurePP = number | [number, number];
@@ -129,21 +135,32 @@ export function ppUsedOf(mon: Pokemon): PokemonSnapshot['ppUsed'] {
   }));
 }
 
-/** Whether a factor could explain the observed order: a raiser on the first mover or a lowerer on the second. */
+/** A factor the race cannot price: a lowerer on the slower-reading mover, in Generation 1 a stage on the first. */
 export function speedContaminatedAt(state: ParserState, ident: string, role: 'first' | 'second'): boolean {
-  const { battle } = state;
-  const mon = battle.getPokemon(ident as ClientIdent);
+  const mon = state.battle.getPokemon(ident as ClientIdent);
   if (!mon) return true;
-  if ((battle.field.pseudoWeather as Record<string, unknown>)['trickroom']) return true;
   if (state.switchedThisTurn.has(ident)) return true;
-  if (role === 'first') {
-    const side = ident.startsWith('p1') ? battle.p1 : battle.p2;
-    const paradox = Object.keys((mon.volatiles ?? {}) as Record<string, unknown>)
-      .some(key => /^(protosynthesis|quarkdrive)/.test(key));
-    return paradox || (mon.boosts.spe ?? 0) > 0 ||
-      !!(side.sideConditions as Record<string, unknown>)['tailwind'];
-  }
-  return mon.status === 'par' || (mon.boosts.spe ?? 0) < 0;
+  const lowered = (mon.status === 'par' && !quickFeetHolds(state, mon)) || (mon.boosts.spe ?? 0) < 0;
+  if (roomStands(state)) return role === 'first' && lowered;
+  return role === 'first' ? state.genNum === 1 && (mon.boosts.spe ?? 0) > 0 : lowered;
+}
+
+interface Racer { side: 'p1' | 'p2'; species: string; mon: Pokemon | null | undefined }
+
+/** The race the first mover won at its action `seen`; null when the room changed or a lowerer hides the order. */
+export function raceOf(state: ParserState, first: Racer, second: Racer, seen: SpeedPoint, later: SpeedPoint | boolean, knockOut = false): SpeedOrderObservation | null {
+  const room = roomAcross(state, seen, later);
+  if (room === null) return null;
+  const { effects: secondSpeed, lowered: secondLowered } = raceEffects(state, second.mon, seen);
+  const { effects: firstSpeed, lowered: firstLowered } = raceEffects(state, first.mon, seen);
+  if (room ? firstLowered : secondLowered) return null;
+  return {
+    firstSide: first.side, firstSpecies: first.species, secondSide: second.side, secondSpecies: second.species, turn: state.speedTurn,
+    ...(knockOut ? { knockOut: true as const } : {}),
+    ...(firstSpeed ? { firstSpeed } : {}),
+    ...(secondSpeed ? { secondSpeed } : {}),
+    ...(room ? { trickRoom: true as const } : {}),
+  };
 }
 
 /** Every opposite-side pair of the turn's movers in action order is a race the earlier won (doubles: four movers). */
@@ -156,11 +173,8 @@ export function flushSpeedOrder(state: ParserState) {
       if (first.side === second.side || !first.species || !second.species) continue;
       if (!first.cleanFirst || !second.cleanSecond) continue;
       if (state.reordered.has(first.ident) || state.reordered.has(second.ident)) continue;
-      state.speedOrders.push({
-        firstSide: first.side, firstSpecies: first.species,
-        secondSide: second.side, secondSpecies: second.species,
-        turn: state.speedTurn,
-      });
+      const race = raceOf(state, first, second, first.seen, second.seen);
+      if (race) state.speedOrders.push(race);
     }
   }
   state.turnMovers = [];

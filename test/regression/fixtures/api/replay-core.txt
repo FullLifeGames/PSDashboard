@@ -26,6 +26,7 @@ type PokemonSetAssumption
 type PokemonSnapshot
 type PokemonUsageStats
 type ProtectKind
+type RaceSpeedEffects
 type ReplayData
 type ReplayRuleset
 type RevealedPokemonInfo
@@ -96,6 +97,7 @@ value extractTeamSheets
 value fieldOf
 value fillUsageMoves
 value finalPlayedTurn
+value firstAllowedAbility
 value formatEnforcesSleepClause
 value formatRules
 value generatesTeam
@@ -114,6 +116,8 @@ value historyPower
 value inferOpponentTeam
 value inferReplayFormatId
 value isChampionsFormat
+value isInferredItemDetail
+value isRuledOutItemDetail
 value isScreen
 value isSitrusBerry
 value itemSetValue

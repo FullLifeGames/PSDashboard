@@ -1,8 +1,8 @@
 {
   "app": 138,
-  "replay-core": 79,
-  "eval-engine": 325,
-  "ui": 207,
+  "replay-core": 82,
+  "eval-engine": 330,
+  "ui": 206,
   "e2e": 45,
   "e2e-feedback": 1,
   "e2e-build": 1,

@@ -98,12 +98,15 @@ export function tieOrderScripts(p1Choice: string, p2Choice: string): Record<'p1'
   return { p1: script('p1'), p2: script('p2') };
 }
 
+export function randomCallPair(battle: ReturnType<typeof positionBattle>, p1Choice: string, p2Choice: string): boolean {
+  return [...choiceMoveIds(p1Choice), ...choiceMoveIds(p2Choice)].some(id => randomCallMoves(battle.dex).has(battle.dex.moves.get(id).id));
+}
+
 export function rollSensitivePair(battle: ReturnType<typeof positionBattle>, p1Choice: string, p2Choice: string): boolean {
   if (speedTie(battle, p1Choice, p2Choice)) return true;
+  if (randomCallPair(battle, p1Choice, p2Choice)) return true;
   return [...choiceMoveIds(p1Choice), ...choiceMoveIds(p2Choice)].some(id => {
     const move = battle.dex.moves.get(id);
-    if (!move.exists) return false;
-    if (randomCallMoves(battle.dex).has(move.id)) return true;
-    return typeof move.accuracy === 'number' && move.accuracy < 100;
+    return move.exists && typeof move.accuracy === 'number' && move.accuracy < 100;
   });
 }

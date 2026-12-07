@@ -98,41 +98,23 @@ describe('useEvaluation preferences: Hard mode', () => {
   });
 });
 
-describe('useEvaluation preferences: Opponent reads my move behind its flag', () => {
-  beforeEach(() => vi.stubEnv('VITE_FEATURE_OPPONENT_READS', ''));
-  afterEach(() => vi.unstubAllEnvs());
-
-  test('a stored hardMode true reads as unset and the search request does not carry it', async () => {
+describe('useEvaluation preferences: Opponent reads my move', () => {
+  test('a stored hardMode true is read as stored, and the search request does not carry it', async () => {
     localStorage.setItem(PREFS_KEY, JSON.stringify({ depth: 1, mode: 'matrix', hardMode: true }));
     script.calls.length = 0;
     script.evaluate = async serialized => evalResult('doubles', { score: scoreOf(serialized) });
     const { result } = renderHook(() => useEvaluation());
-    expect(result.current.prefs.hardMode).toBeUndefined();
+    expect(result.current.prefs.hardMode).toBe(true);
     act(() => result.current.evaluate({ cacheKey: null, tera: false, acquire: async () => doublesPosition(0), tag: 'main:2' }));
     await waitFor(() => expect(result.current.status).toBe('done'));
     expect(script.calls.length).toBeGreaterThan(0);
     for (const call of script.calls) expect(JSON.stringify(call.settings)).not.toContain('hardMode');
   });
 
-  test('a later preference change keeps the stored true untouched, and the hook still reads it as unset', () => {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ depth: 1, mode: 'matrix', hardMode: true }));
-    const { result } = renderHook(() => useEvaluation());
-    act(() => result.current.setPrefs({ ...result.current.prefs, depth: 2 }));
-    expect(result.current.prefs.depth).toBe(2);
-    expect(result.current.prefs.hardMode).toBeUndefined();
-    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toMatchObject({ depth: 2, hardMode: true });
-  });
-
   test('nothing stored stays nothing: a change adds no hardMode key', () => {
     const { result } = renderHook(() => useEvaluation());
     act(() => result.current.setPrefs({ ...result.current.prefs, depth: 2 }));
     expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).not.toHaveProperty('hardMode');
-  });
-
-  test('with the flag back on, the stored true is read again', () => {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ depth: 1, mode: 'matrix', hardMode: true }));
-    vi.stubEnv('VITE_FEATURE_OPPONENT_READS', '1');
-    expect(renderHook(() => useEvaluation()).result.current.prefs.hardMode).toBe(true);
   });
 });
 
@@ -162,6 +144,18 @@ describe('useEvaluation single position', () => {
     expect(result.current.status).toBe('done');
     expect(acquire).toHaveBeenCalledTimes(1);
     expect(script.calls).toHaveLength(1);
+  });
+
+  test('the replacement mark of a run lands with its tag and the next run without the mark clears it', async () => {
+    const { result } = renderHook(() => useEvaluation());
+    act(() => result.current.setPrefs(matrixPrefs));
+    act(() => result.current.evaluate({ cacheKey: null, tera: false, sleepClause: true, acquire: async () => position(1), tag: 'variation:2', replacement: true }));
+    expect(result.current.resultTag).toBe('variation:2');
+    expect(result.current.resultReplacement).toBe(true);
+    await waitFor(() => expect(result.current.status).toBe('done'));
+    expect(result.current.resultReplacement).toBe(true);
+    act(() => result.current.evaluate({ cacheKey: null, tera: false, sleepClause: true, acquire: async () => position(1), tag: 'variation:2' }));
+    expect(result.current.resultReplacement).toBe(false);
   });
 
   test('a single evaluation hands its played action to the search as keepPlayed', async () => {
@@ -302,6 +296,25 @@ describe('useEvaluation whole-game sweep', () => {
     expect(script.calls).toHaveLength(3);
   });
 
+  test('only a sweep over the whole game marks the graph as swept; a later one-turn analysis keeps the mark, a new game length drops it', async () => {
+    const { result } = renderHook(() => useEvaluation());
+    act(() => result.current.setPrefs(matrixPrefs));
+    const run = async (extra: object) => {
+      act(() => result.current.runGraphSweep({ ...sweepParams(turn => async () => position(turn - 1)), ...extra }));
+      await waitFor(() => expect(result.current.graph.running).toBe(true));
+      await waitFor(() => expect(result.current.graph.running).toBe(false), { timeout: 10_000 });
+    };
+    await run({ from: 2, to: 3 });
+    expect(result.current.graph.scores).toEqual([null, 0.1, 0.2]);
+    expect(result.current.graph.gameSwept).toBeFalsy();
+    await run({});
+    expect(result.current.graph.gameSwept).toBe(true);
+    await run({ from: 2, to: 3 });
+    expect(result.current.graph.gameSwept).toBe(true);
+    await run({ turns: 4, from: 3, to: 4 });
+    expect(result.current.graph.gameSwept).toBeFalsy();
+  });
+
   test('a singles sweep hands the played action to the search as keepPlayed; a turn without one passes nothing', async () => {
     const played = parsePlayedActions(['|move|p1a: Chomp|Earthquake|p2a: Rotom', '|turn|2'], logRules(''));
     const { result } = renderHook(() => useEvaluation());
@@ -314,6 +327,27 @@ describe('useEvaluation whole-game sweep', () => {
     const settingsOf = (score: number) => script.calls.find(call => scoreOf(call.serialized) === score)?.settings;
     expect(settingsOf(0)?.keepPlayed?.p1).toMatchObject({ kind: 'move' });
     expect(settingsOf(0.1)?.keepPlayed).toBeUndefined();
+  });
+
+  test.each([['singles', false], ['doubles', true]] as const)('%s: a deeper sweep names its three passes: the sketch of every turn, the key turns, the rest', async (_kind, doubles) => {
+    const seen: string[] = [];
+    const { result } = renderHook(() => {
+      const evaluation = useEvaluation();
+      const progress = evaluation.graph.progress;
+      const label = progress ? `${progress.task ?? 'turn'} ${progress.total}` : null;
+      if (label && seen[seen.length - 1] !== label) seen.push(label);
+      return evaluation;
+    });
+    script.evaluate = async serialized => {
+      await new Promise(resolve => setTimeout(resolve, 30));
+      return evalResult('singles', { score: scoreOf(serialized) });
+    };
+    act(() => result.current.setPrefs({ ...matrixPrefs, depth: 2 }));
+    const fainted = [0, 0, 3, 3, 3, 3];
+    act(() => result.current.runGraphSweep({ ...sweepParams(turn => async () => position(fainted[turn - 1])), turns: 6, doubles }));
+    await waitFor(() => expect(result.current.graph.running).toBe(true));
+    await waitFor(() => expect(result.current.graph.running).toBe(false), { timeout: 10_000 });
+    expect(seen).toEqual(['turn 6', 'key 2', 'rest 4']);
   });
 
   test('a sweep hands the rule set to every turn it searches', async () => {

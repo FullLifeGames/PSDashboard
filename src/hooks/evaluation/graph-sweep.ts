@@ -7,7 +7,7 @@ import { EvalWorkerClient, type AppEvalSettings } from '../../lib/eval/worker-cl
 import { evalStoreKey, loadStoredEval, loadStoredEvalsByPrefix, saveStoredEval } from '../../lib/eval-cache-store';
 import { resolveAutoLeadSettings, type TurnEvalSettings } from './prefs';
 import type { CachedEval } from './single-eval';
-import type { GraphSweepParams, SweepData, SweepEnv, SweepSettings } from './sweep-types';
+import type { GraphSweepParams, SweepData, SweepEnv, SweepProgress, SweepSettings } from './sweep-types';
 import { sweepTurns } from './sweep-core';
 import { evaluateReplacements } from './sweep-replacements';
 import { evaluateRolledCopy } from './sweep-rolled';
@@ -46,15 +46,16 @@ export interface EvalGraphState {
   replacements?: (ReplacementEvalData[] | null)[];
   /** p1-view score with the biggest roll's die turned over; null = no named roll or no copy, absent = no full sweep. */
   rollFlip?: RollFlip | null;
+  gameSwept?: boolean;
   /** Why the line is short, when it is: the single pass reached only part of the game (a diverging reconstruction). */
   notice: string | null;
   running: boolean;
-  progress: { done: number; total: number } | null;
+  progress: SweepProgress | null;
   /** Set when a single evaluation took over mid-sweep; the status names where it stopped. Absent or null = nothing. */
   stopped?: { done: number; total: number } | null;
 }
 
-export type GraphData = Pick<EvalGraphState, 'scores' | 'results' | 'settings' | 'faintedFractions' | 'played' | 'playedOutcome' | 'verified' | 'sensitivity' | 'evalErrors' | 'lead' | 'replacements' | 'rollFlip'>;
+export type GraphData = Pick<EvalGraphState, 'scores' | 'results' | 'settings' | 'faintedFractions' | 'played' | 'playedOutcome' | 'verified' | 'sensitivity' | 'evalErrors' | 'lead' | 'replacements' | 'rollFlip' | 'gameSwept'>;
 
 const emptyGraphState = (): EvalGraphState => ({
   scores: [], results: [], settings: [], faintedFractions: [], played: [], playedOutcome: [], verified: [], sensitivity: [], evalErrors: [], lead: null, replacements: [],
@@ -180,10 +181,10 @@ async function runSweep(env: SweepEnv, opts: {
   if (rangeTurns.length > 2 && !isFast) {
     if (!(await perfSpan('pass1-sketch', () => sweepTurns(env, rangeTurns, fastSettings, false)))) return;
     const keyTurns = selectKeyTurns(env.data.scores).filter(turn => turn >= from && turn <= to);
-    if (keyTurns.length > 0 && !(await perfSpan('pass2-key-turns', () => sweepTurns(env, keyTurns, fullSettings, true)))) return;
+    if (keyTurns.length > 0 && !(await perfSpan('pass2-key-turns', () => sweepTurns(env, keyTurns, fullSettings, true, 'key')))) return;
     const keySet = new Set(keyTurns);
     const rest = rangeTurns.filter(turn => !keySet.has(turn));
-    if (rest.length > 0 && !(await perfSpan('pass3-rest', () => sweepTurns(env, rest, fullSettings, true)))) return;
+    if (rest.length > 0 && !(await perfSpan('pass3-rest', () => sweepTurns(env, rest, fullSettings, true, 'rest')))) return;
   } else if (!(await perfSpan('single-pass', () => sweepTurns(env, rangeTurns, fullSettings, true)))) {
     return;
   }
@@ -217,7 +218,7 @@ export function useGraphState() {
     const trimmed = <D extends GraphData>(data: D): D => ({
       ...data, scores: kept(data.scores), results: kept(data.results), settings: kept(data.settings), faintedFractions: kept(data.faintedFractions),
       played: kept(data.played), playedOutcome: kept(data.playedOutcome), verified: kept(data.verified), sensitivity: kept(data.sensitivity),
-      evalErrors: kept(data.evalErrors), replacements: kept(data.replacements ?? []), rollFlip: null,
+      evalErrors: kept(data.evalErrors), replacements: kept(data.replacements ?? []), rollFlip: null, gameSwept: false,
     });
     if (graphDataRef.current) graphDataRef.current = trimmed(graphDataRef.current);
     setGraph(prev => (prev.running ? prev : trimmed(prev)));
@@ -244,12 +245,14 @@ export function useGraphSweepRunner(env: {
     const from = Math.max(1, params.from ?? 1);
     const to = Math.min(params.turns, params.to ?? params.turns);
     const data = buildSweepData(params, graphDataRef.current);
+    const previous = graphDataRef.current;
+    const gameSwept = (from === 1 && to === params.turns) || (previous?.gameSwept === true && previous.scores.length === params.turns);
     const snapshot = () => {
       const out = {
         scores: [...data.scores], results: [...data.results], settings: [...data.turnSettings],
         faintedFractions: [...data.faintedFractions], played: [...data.played],
         playedOutcome: [...data.playedOutcome], verified: [...data.verified], sensitivity: [...data.sensitivity],
-        evalErrors: [...data.evalErrors], lead: data.lead, replacements: [...data.replacements], rollFlip: data.rollFlip,
+        evalErrors: [...data.evalErrors], lead: data.lead, replacements: [...data.replacements], rollFlip: data.rollFlip, gameSwept,
         notice: data.notice,
       };
       graphDataRef.current = out;
@@ -258,7 +261,7 @@ export function useGraphSweepRunner(env: {
     const total = Math.max(0, to - from + 1);
     setGraph({ ...snapshot(), running: true, progress: { done: 0, total }, stopped: null });
     let lastPaintAt = 0;
-    const paint = (progress: { done: number; total: number } | null, force = false) => {
+    const paint = (progress: SweepProgress | null, force = false) => {
       if (runRef.current !== runId) return;
       const at = Date.now();
       if (!force && at - lastPaintAt < 200) return;

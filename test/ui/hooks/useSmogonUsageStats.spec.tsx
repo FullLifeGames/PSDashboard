@@ -23,6 +23,7 @@ function stubStats(files: Record<string, unknown>) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.doUnmock('../../../src/lib/smogon-stats');
 });
 
 // The fetcher caches per format for the life of the module, so every test reads a different format.
@@ -42,7 +43,7 @@ describe('useSmogonUsageStats', () => {
     const { result } = renderHook(() => useSmogonUsageStats('gen8ou'));
     expect(result.current).toMatchObject({ formatid: 'gen8ou', stats: null, loading: true, error: null });
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.loading).toBe(false), { timeout: 10_000 });
     expect(result.current.error).toBeNull();
     const stats = result.current.stats!;
     expect(stats.format).toBe('gen8ou');
@@ -83,6 +84,22 @@ describe('useSmogonUsageStats', () => {
     const { result } = renderHook(() => useSmogonUsageStats('gen6ou'));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.error).toBe('No Smogon usage stats found for this format');
+  });
+
+  test('an abort the hook did not ask for ends in a generic error, and loading stops', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new DOMException('The operation timed out.', 'AbortError'); }));
+    const { result } = renderHook(() => useSmogonUsageStats('gen4uu'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current).toMatchObject({ formatid: 'gen4uu', stats: null, error: 'Unable to load Smogon usage stats' });
+  });
+
+  test('a load that fails with an error of its own shows that message', async () => {
+    vi.doMock('../../../src/lib/smogon-stats', () => ({
+      fetchSmogonUsageStats: async () => { throw new Error('Failed to fetch dynamically imported module'); },
+    }));
+    const { result } = renderHook(() => useSmogonUsageStats('gen5ubers'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current).toMatchObject({ formatid: 'gen5ubers', stats: null, error: 'Failed to fetch dynamically imported module' });
   });
 
   test('a load cut short by a format change is not remembered: back on the format, the stats load', async () => {

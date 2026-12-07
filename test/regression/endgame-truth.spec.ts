@@ -167,14 +167,14 @@ describe('the endgame bench reads the rule set of each position', () => {
     expect(syntheticItems().every(item => item.ruleset === 'standard')).toBe(true);
   });
 
-  test('the solver and the estimators weigh a Champions position by the Champions table', { timeout: 120_000 }, async () => {
+  test('the solver and the static value weigh a Champions position by the Champions table, and a proven win reads 1 on both tables', { timeout: 120_000 }, async () => {
     const item = { ...syntheticItems().find(fixture => fixture.name === 'doubles-1v2-spread')!, ruleset: 'champions' as StaticRuleset };
     const skew = { matchup: 2000, bodies: 20 };
     // A turn cap of 0 makes the root itself the solver's stand-in leaf, the value its rule set weighs.
     const standard = { estimates: await estimate(item.serialized, 'standard'), solved: solveItem({ ...item, ruleset: 'standard' }, { turns: 0 }) };
     const champions = await withChampionsTables(skew, async () => ({ estimates: await estimate(item.serialized, 'champions'), solved: solveItem(item, { turns: 0 }) }));
     expect(champions.estimates.static).not.toBe(standard.estimates.static);
-    expect(champions.estimates.d1).not.toBe(standard.estimates.d1);
+    expect([standard.estimates.d1, champions.estimates.d1]).toEqual([1, 1]);
     expect(champions.solved.value).not.toBe(standard.solved.value);
   });
 });

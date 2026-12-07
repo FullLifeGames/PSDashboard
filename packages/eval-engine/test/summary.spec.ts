@@ -585,6 +585,14 @@ describe('the forced win names its unit', () => {
     expect(summary).not.toMatch(/wins in \d/);
   });
 
+  test.each([false, true])('the middle damage roll is named after the share, with the open event and alone (doubles %s)', doubles => {
+    const base = { side: 'p1' as const, turns: 2, caveat: 'middle-roll' as const, engineScore: 0.85, states: 6 };
+    expect(forcedSummary({ ...base, mass: 0.85 }, 0.85, doubles)).toContain('Alpha wins within 2 turns against every reply in 85% of the rolls, on the middle damage roll.');
+    expect(forcedSummary({ ...base, mass: 1 }, 1, doubles)).toContain('Alpha wins within 2 turns against every reply, on the middle damage roll.');
+    const open = { side: 'p1' as const, moveId: 'hydropump', label: 'Hydro Pump', odds: 0.8, kind: 'hit' as const };
+    expect(forcedSummary({ ...base, mass: 0.8, open }, 0.8, doubles)).toContain('against every reply if the 80% Hydro Pump lands, on the middle damage roll.');
+  });
+
   test('doubles (2630685175 t7): one turn reads "within 1 turn"', () => {
     const summary = forcedSummary({ side: 'p1', turns: 1, mass: 1, caveat: 'sampled-rolls', engineScore: 1, states: 6 }, 1, true);
     expect(summary).toContain('Alpha wins within 1 turn against every reply on the sampled rolls.');

@@ -1,11 +1,17 @@
 import { useId } from 'react';
 import type { EvalPreferences, SearchBudget } from '@fulllifegames/eval-engine';
+import { engineNote } from '../lib/engines/registry';
+import type { EngineChoice } from '../hooks/useEngineChoice';
 import { readSearchBudget, treeThresholdText } from '../lib/eval/search-budget-setting';
 
 export interface SearchSelectsProps {
   prefs: EvalPreferences;
   onPrefsChange: (prefs: EvalPreferences) => void;
   running: boolean;
+  external: boolean;
+  showTera: boolean;
+  teraPending?: boolean;
+  engines?: Pick<EngineChoice, 'engines' | 'selected' | 'select'>;
 }
 
 function autoLineText(split: SearchBudget['singles']): string {
@@ -20,12 +26,39 @@ function autoTitle(budget: SearchBudget): string {
     `The MCTS search runs ${budget.trees} trees of ${budget.iterations} iterations each.`;
 }
 
-export function SearchSelects({ prefs, onPrefsChange, running }: SearchSelectsProps) {
+const PENDING_TERA_TITLE = 'Locked until the format check answers whether this format allows Tera.';
+
+function TeraRow({ prefs, onPrefsChange, running, pending }: Pick<SearchSelectsProps, 'prefs' | 'onPrefsChange' | 'running'> & { pending: boolean }) {
+  const teraId = useId();
+  return (
+    <label
+      className="ps-setup-row"
+      htmlFor={teraId}
+      title={pending ? PENDING_TERA_TITLE : "Auto: in a new game on wherever the format allows Tera, in a replay off until someone terastallizes. Draft and custom formats keep the option only for the Pokémon that terastallized. Revealed: force that restriction for any format."}
+    >
+      Tera
+      <select
+        id={teraId}
+        className="ps-setup-row-select"
+        value={prefs.tera}
+        onChange={event => onPrefsChange({ ...prefs, tera: event.target.value as EvalPreferences['tera'] })}
+        disabled={running || pending}
+      >
+        <option value="auto">Auto</option>
+        <option value="on">On</option>
+        <option value="off">Off</option>
+        <option value="revealed">Revealed</option>
+      </select>
+    </label>
+  );
+}
+
+function DepthRows({ prefs, onPrefsChange, running }: Pick<SearchSelectsProps, 'prefs' | 'onPrefsChange' | 'running'>) {
   const depthId = useId();
   const samplesId = useId();
   return (
     <>
-      <label className="ps-setup-row" htmlFor={depthId}>
+      <label className="ps-setup-row" htmlFor={depthId} title={autoTitle(readSearchBudget())}>
         Depth
         <select
           id={depthId}
@@ -37,7 +70,6 @@ export function SearchSelects({ prefs, onPrefsChange, running }: SearchSelectsPr
             else onPrefsChange({ ...prefs, mode: 'matrix', depth: parseInt(value, 10) as EvalPreferences['depth'] });
           }}
           disabled={running}
-          title={autoTitle(readSearchBudget())}
         >
           <option value="1">1</option>
           <option value="2">2</option>
@@ -65,6 +97,39 @@ export function SearchSelects({ prefs, onPrefsChange, running }: SearchSelectsPr
           </select>
         </label>
       )}
+    </>
+  );
+}
+
+function EngineRow({ engines, running }: { engines: NonNullable<SearchSelectsProps['engines']>; running: boolean }) {
+  const engineId = useId();
+  return (
+    <label
+      className="ps-setup-row"
+      htmlFor={engineId}
+      title={`Which engine evaluates: the dashboard's own search or another one (ENGINES.md). ${engineNote(engines.selected)}`}
+    >
+      Engine
+      <select
+        id={engineId}
+        aria-label="Engine"
+        className="ps-setup-row-select"
+        value={engines.selected.id}
+        disabled={running}
+        onChange={event => engines.select(event.target.value)}
+      >
+        {engines.engines.map(engine => <option key={engine.id} value={engine.id}>{engine.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export function SearchSelects({ external, showTera, teraPending = false, engines, ...rows }: SearchSelectsProps) {
+  return (
+    <>
+      {engines && engines.engines.length > 1 && <EngineRow engines={engines} running={rows.running} />}
+      {!external && <DepthRows {...rows} />}
+      {(showTera || teraPending) && <TeraRow {...rows} pending={teraPending} />}
     </>
   );
 }

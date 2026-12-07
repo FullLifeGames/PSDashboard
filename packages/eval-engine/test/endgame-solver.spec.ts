@@ -74,22 +74,21 @@ describe('endgame children', () => {
     expect(children[0].weight).toBe(1);
     expect(unpriced).toBe(false);
   });
-  test('an accuracy roll on a kill splits into miss and hit-kill children with analytic weights', () => {
+  test('an accuracy roll on a kill splits into miss and hit-kill classes of 3/10 and 7/10, each class split again by the crit draw', () => {
     const battle = makeBattle(
       [makeSet('Jolt', 'Jolteon', ['Thunder'])],
       [makeSet('Champ', 'Machamp', ['Close Combat'])],
     );
     // Both at 1 HP: Thunder kills on a hit (70 %), Close Combat kills for
-    // sure after a miss, so the cell has exactly two classes.
+    // sure after a miss, so the cell has two classes, and a crit (1 in 24) splits each.
     for (const side of battle.sides) side.active[0]!.sethp(1);
     const { children, unpriced } = endgameChildren(createRootPosition(serialize(battle)), 'move thunder', 'move closecombat');
     expect(unpriced).toBe(false);
     const weights = children.map(child => child.weight).sort((a, b) => a - b);
-    expect(weights[0]).toBeCloseTo(0.3, 6);
-    expect(weights[1]).toBeCloseTo(0.7, 6);
+    expect(weights).toEqual([0.3 / 24, 0.7 / 24, (0.3 * 23) / 24, (0.7 * 23) / 24].map(weight => expect.closeTo(weight, 6)));
     expect(children.some(child => child.ended)).toBe(true);
   });
-  test('a singles speed tie splits the cell into two order classes of one half each', () => {
+  test('a singles speed tie splits the cell into two order classes of one half each, each split again by the crit draw', () => {
     const battle = makeBattle(
       [makeSet('A', 'Machamp', ['Close Combat'])],
       [makeSet('B', 'Machamp', ['Close Combat'])],
@@ -97,9 +96,9 @@ describe('endgame children', () => {
     for (const side of battle.sides) side.active[0]!.sethp(1);
     const { children, unpriced } = endgameChildren(createRootPosition(serialize(battle)), 'move closecombat', 'move closecombat');
     expect(unpriced).toBe(false);
-    expect(children.map(child => child.weight)).toEqual([0.5, 0.5]);
+    expect(children.map(child => child.weight)).toEqual([1 / 48, 23 / 48, 1 / 48, 23 / 48].map(weight => expect.closeTo(weight, 12)));
     const winners = children.map(child => positionBattle(child.position).winner);
-    expect(new Set(winners)).toEqual(new Set(['Alpha', 'Beta']));
+    expect(winners).toEqual(['Alpha', 'Alpha', 'Beta', 'Beta']);
   });
   test('doubles cells take the plain path and flag unpriced only when the draws disagree on a KO', () => {
     // A level above Blissey's, so no speed tie splits the cell (the tie has its own test below).
@@ -117,7 +116,7 @@ describe('endgame children', () => {
     expect(children).toHaveLength(1);
     expect(unpriced).toBe(false);
   });
-  test('class children carry their analytic share and key; the plain path says so', () => {
+  test('class children carry their analytic share and key, two to a class; the plain path says so', () => {
     const battle = makeBattle(
       [makeSet('Jolt', 'Jolteon', ['Thunder'])],
       [makeSet('Champ', 'Machamp', ['Close Combat'])],
@@ -125,7 +124,7 @@ describe('endgame children', () => {
     for (const side of battle.sides) side.active[0]!.sethp(1);
     const { children, plain } = endgameChildren(createRootPosition(serialize(battle)), 'move thunder', 'move closecombat');
     expect(plain).toBe(false);
-    expect(children.map(child => child.key).sort()).toEqual(['p1:hit-kill', 'p1:miss']);
+    expect(children.map(child => child.key).sort()).toEqual(['p1:hit-kill', 'p1:hit-kill', 'p1:miss', 'p1:miss']);
     expect(children.reduce((sum, child) => sum + child.share, 0)).toBeCloseTo(1, 6);
     for (const child of children) expect(child.share).toBeCloseTo(child.weight, 6);
   });

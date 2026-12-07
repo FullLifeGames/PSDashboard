@@ -1,6 +1,6 @@
 {
   "name": "@fulllifegames/eval-engine",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Position evaluation for Pokémon Showdown replays: reconstruction, search, per-turn analysis, and the game report.",
   "keywords": [
     "pokemon",
@@ -53,9 +53,9 @@
     "@fulllifegames/replay-core": "*"
   },
   "peerDependencies": {
-    "@pkmn/dex": "^0.10.15",
-    "@pkmn/mods": "0.10.15",
-    "@pkmn/sim": "0.10.15",
+    "@pkmn/dex": "^0.11.2",
+    "@pkmn/mods": "0.11.2",
+    "@pkmn/sim": "0.11.2",
     "@smogon/calc": "^0.12.0"
   }
 }

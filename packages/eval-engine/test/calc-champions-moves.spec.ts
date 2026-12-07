@@ -56,7 +56,9 @@ describe('every damaging move of the Champions mod reads the mod\'s data through
     }).map(move => move.name).sort();
     const folder = fileURLToPath(new URL('../../../docs/perf/probes/2026-10-12-r68/steps/', import.meta.url));
     if (existsSync(folder)) writeFileSync(`${folder}champions-override-moves.json`, JSON.stringify({ calcGenerationNum: gen.num, count: touched.length, moves: touched }, null, 1));
-    // With the calculator's own Champions generation the mod and the calculator agree on every move but Pound.
-    if ((gen.num as number) === 0) expect(touched).toEqual(['Pound']);
+    // The calculator's Champions list lacks Pound and the seven moves the mod re-allows in Reg M-D.
+    if ((gen.num as number) === 0) {
+      expect(touched).toEqual(['Crush Grip', 'Dragon Energy', 'Luster Purge', 'Magma Storm', 'Mist Ball', 'Order Up', 'Pound', 'Thunder Cage']);
+    }
   });
 });

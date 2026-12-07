@@ -1,3 +1,7 @@
+import type { Side } from '@pkmn/sim';
+
+export const WAITING_LABEL = '(waiting)';
+
 /** Every way to send distinct bench replacements into the forced slots; the sim wants a `pass` per unfillable slot. */
 export function switchAssignments(forcedCount: number, benchSlots: number[]): string[] {
   if (forcedCount <= 1) return benchSlots.map(slot => `switch ${slot}`);
@@ -12,4 +16,12 @@ export function switchAssignments(forcedCount: number, benchSlots: number[]): st
     }
   }
   return assignments;
+}
+
+export function assignmentLabel(sideState: Side, choice: string): string {
+  return choice.split(',').map(part => {
+    const tokens = part.trim().split(' ');
+    if (tokens[0] !== 'switch') return 'pass';
+    return `→ ${sideState.pokemon[parseInt(tokens[1], 10) - 1].species.name}`;
+  }).join(' + ');
 }

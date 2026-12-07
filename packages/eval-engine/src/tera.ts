@@ -2,8 +2,6 @@ import type { TeraAllowance } from './types.ts';
 import { toId } from '@fulllifegames/replay-core';
 import { normalizeLineEndings } from './line-endings.ts';
 
-// Draft leagues grant Terastallization to specific Pokémon: a global on/off would recommend illegal Teras.
-
 /** The panel's Tera setting. */
 export type TeraPreference = 'auto' | 'on' | 'off' | 'revealed';
 
@@ -48,15 +46,18 @@ export function parseRevealedTeraSpecies(rawLog: string): { p1: string[]; p2: st
   return revealed;
 }
 
-/** Resolves the panel setting; 'auto' limits draft and custom game formats to the revealed species. */
+/** Resolves the panel setting; Auto allows Tera in a new game only when the caller says its format offers it. */
 export function resolveTeraPreference(
   pref: TeraPreference,
   formatid: string,
   log: string,
+  options?: { newGameOffersTera?: boolean },
 ): TeraAllowance {
   if (pref === 'on') return true;
   if (pref === 'off') return false;
-  if (!log.includes('|-terastallize|')) return false;
+  if (!log.includes('|-terastallize|')) {
+    return pref === 'auto' && options?.newGameOffersTera === true && !PER_POKEMON_TERA_FORMATS.test(formatid);
+  }
   if (pref === 'revealed' || PER_POKEMON_TERA_FORMATS.test(formatid)) {
     return parseRevealedTeraSpecies(log);
   }

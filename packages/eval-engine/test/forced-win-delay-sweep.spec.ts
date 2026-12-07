@@ -2,10 +2,14 @@ import { describe, expect, test } from 'vitest';
 import { rollsStall } from '../src/dex-facts/protect';
 import { loadSimMods } from '../src/forward/sim-mods';
 import type { Battle } from '@pkmn/sim';
-import { mon, playClicks, seedOf, type Mode, type Rules } from './dice-fixtures';
-import { dexOfRules, SWEEP_CASES, sweepMoves } from './dice-sweep-support';
+import { mon, playClicks, seedOf, sweepSelection, type Mode, type Rules } from './dice-fixtures';
+import { endgameChildren } from '../src/endgame/children';
+import { delayFacts, heldStall } from '../src/endgame/delay-facts';
+import { readDelay } from '../src/endgame/delay-rule';
+import { positionBattle } from '../src/forward-model';
+import { dexOfRules, inGame, SWEEP_CASES, sweepMoves } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
-import { delayBoard, foeClick, ownClick, proofOf, strikeOf } from './forced-win-delay-support';
+import { chancesOf, delayBoard, foeClick, missOf, ownClick, PP_LISTS, proofOf, stalledCell, strikeOf, WELL_UNDER_100 } from './forced-win-delay-support';
 
 // `DICE_SWEEPS=full` plays every stalling move of a rule set; a plain run plays the sample of `sweepSelection`.
 await loadSimMods('gen9championsou');
@@ -14,7 +18,10 @@ const WITH_STALL = SWEEP_CASES.filter(({ rules }) => rules.generation >= 2);
 const SEEDS = 300;
 const TURNS = 12;
 
-const has = (rules: Rules, ids: string[]): boolean => ids.every(id => dexOfRules(rules).moves.get(id).exists || dexOfRules(rules).items.get(id).exists);
+const has = (rules: Rules, ids: string[]): boolean => {
+  const dex = dexOfRules(rules);
+  return ids.every(id => inGame(dex, dex.moves.get(id)) || inGame(dex, dex.items.get(id)));
+};
 
 function winRate(build: (seed: string) => Battle, own: string, foe: string): number {
   let wins = 0;
@@ -37,6 +44,7 @@ interface Kind {
   needs: string[];
   stall: string;
   attack: string;
+  delay?: string;
   build(rules: Rules, mode: Mode, seed: string): Battle;
 }
 
@@ -51,7 +59,7 @@ const KINDS: Kind[] = [
     },
   },
   {
-    name: 'a weather that ticks', needs: ['protect', 'tackle', 'raindance'], stall: 'protect', attack: 'tackle',
+    name: 'a weather that ticks', needs: ['protect', 'tackle', 'raindance'], stall: 'protect', attack: 'tackle', delay: 'protect',
     build: (rules, mode, seed) => {
       const battle = delayBoard(rules, mode, 'tackle', { stall: 'protect' }, seed);
       battle.field.setWeather('raindance', battle.sides[1].active[0]!);
@@ -68,6 +76,12 @@ const KINDS: Kind[] = [
     },
   },
 ];
+
+describe.each(WITH_STALL)('the sweep plays only what the game has, $name', ({ rules }) => {
+  test('Spiky Shield, a Gen 6 move, is in the game from Gen 6 on', () => {
+    expect(has(rules, ['spikyshield'])).toBe(rules.generation >= 6);
+  });
+});
 
 describe.each(WITH_STALL)('a repeated stall is a delay, $name', ({ rules, mode }) => {
   const dex = dexOfRules(rules);
@@ -92,14 +106,57 @@ describe.each(WITH_STALL)('a repeated stall is a delay, $name', ({ rules, mode }
   });
 
   describe.each(KINDS.filter(kind => has(rules, kind.needs)))('the stall that matters: $name', kind => {
-    test('no delay, and no mass above what the simulator plays out', () => {
+    test(`${kind.delay ? 'a Protect delay once the weather ends' : 'no delay'}, and no mass above what the simulator plays out`, () => {
       const proof = proofOf(kind.build(rules, mode, '1,2,3,4'), rules);
-      expect(proof.delay, 'the held turn changes the board').toBeUndefined();
+      expect(proof.delay, kind.delay ? 'the weather ends, the held turns repeat' : 'the held turn changes the board').toBe(kind.delay);
       if (proof.mass === 0) return;
       const own = ownClick(mode, true, 1);
       const rates = [1, 2].map(slot => winRate(seed => kind.build(rules, mode, seed), own, foeClick(slot)));
       expect(proof.mass, `the rollouts win ${rates.join(' and ')}`).toBeLessThanOrEqual(Math.min(...rates) + 0.1);
     });
+  });
+});
+
+describe.each(WITH_STALL.filter(({ rules }) => has(rules, ['protect'])))('a repeated Protect against a move that can miss, $name', ({ rules, mode }) => {
+  const miss = missOf(rules, mode, WELL_UNDER_100);
+
+  test('the rule set has a move under 100 % that knocks a 1 HP body out', () => {
+    expect(miss, 'a move that can miss').not.toBeNull();
+  });
+
+  test('the second Protect: every cell whose draws disagree is priced through its dice, and a hit is the failure times the recorded chance', () => {
+    for (const pp of sweepSelection(PP_LISTS, 'pool')) {
+      const cell = stalledCell(rules, mode, miss!, 'protect', pp);
+      const children = endgameChildren(cell.root, cell.own, cell.foe, undefined, { tree: false });
+      if (!children.unpriced) continue;
+      const read = children.delaySplit?.();
+      expect(read, `own PP ${pp.own}, foe PP ${pp.foe}: the recorded dice explain every draw`).toBeTruthy();
+      const { hold, hit } = chancesOf(cell);
+      expect(read!.reduce((total, child) => total + child.share, 0)).toBeLessThanOrEqual(1 + 1e-12);
+      expect(read!.filter(child => child.ended).reduce((total, child) => total + child.share, 0), `own PP ${pp.own}, foe PP ${pp.foe}`).toBeCloseTo((1 - hold) * hit, 12);
+    }
+  });
+
+  test('a miss after a failed hold is a new position, not a delay: the foe\'s stall counter is back at its start', () => {
+    const cell = stalledCell(rules, mode, miss!, 'protect', { own: 12, foe: 4 });
+    const root = positionBattle(cell.root);
+    const children = endgameChildren(cell.root, cell.own, cell.foe);
+    const failedHold = children.children.findIndex(child => !child.ended && !heldStall(root, positionBattle(child.position), 'p2') && delayFacts(positionBattle(child.position), 'p2') === delayFacts(root, 'p2'));
+    expect(failedHold, 'a child where the Protect failed and the move missed').toBeGreaterThanOrEqual(0);
+    const read = readDelay(root, 'p1', { ...children, p1Choice: cell.own, p2Choice: cell.foe });
+    expect(read, 'the held Protect is still a delay').not.toBeNull();
+    expect(read!.delays[failedHold]).toBe(false);
+  });
+
+  test('a foe at 1 HP whose Protect PP the attacker\'s PP passes: the proof claims no more than the rollouts win', () => {
+    const build = (seed: string): Battle => {
+      const battle = delayBoard(rules, mode, miss!.id, { stall: 'protect' }, seed);
+      battle.sides[1].active[0]!.moveSlots[0].pp = 4;
+      return battle;
+    };
+    const proof = proofOf(build('1,2,3,4'), rules);
+    const rates = [1, 2].map(slot => winRate(build, miss!.click, foeClick(slot)));
+    expect(proof.mass, `the rollouts win ${rates.join(' and ')}`).toBeLessThanOrEqual(Math.min(...rates) + 0.1);
   });
 });
 

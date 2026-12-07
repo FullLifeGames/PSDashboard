@@ -42,7 +42,7 @@ function makeBattle(p1Sets: PokemonSet[], p2Sets: PokemonSet[]): Battle {
 const serialize = (battle: Battle) => JSON.stringify(State.serializeBattle(battle));
 
 describe('fork counts on the standard path', () => {
-  test('roll grouping: quiet cells sample once, KO cells get the seed spread', () => {
+  test('roll grouping: quiet cells fork twice, KO cells get the seed spread', () => {
     const original = State.deserializeBattle;
     let forks = 0;
     State.deserializeBattle = ((serialized: Parameters<DeserializeFn>[0]) => {
@@ -58,7 +58,7 @@ describe('fork counts on the standard path', () => {
       ));
       forks = 0;
       searchPosition(quiet, { depth: 1, samples: 3, tera: false });
-      expect(forks).toBe(1 + 4); // root + 4 cells x 1 draw
+      expect(forks).toBe(1 + 8); // root + 4 cells x 2 forks
 
       const violent = createRootPosition(serialize(makeBattle(
         [makeSet('Machamp', 'Machamp', ['Seismic Toss', 'Protect'], 100)],

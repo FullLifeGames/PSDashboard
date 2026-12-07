@@ -19,11 +19,15 @@ export const SWEEP_CASES: { rules: Rules; mode: Mode; name: string }[] = RULES.f
 const FOE_REACHING = new Set(['normal', 'any', 'adjacentFoe', 'allAdjacentFoes', 'allAdjacent', 'randomNormal', 'scripted']);
 const NEEDS_AIM = new Set(['normal', 'any', 'adjacentFoe']);
 
+type Dex = ReturnType<typeof dexOfRules>;
+
+export const inGame = (dex: Dex, entry: { exists: boolean; gen: number; isNonstandard?: string | null }): boolean =>
+  entry.exists && entry.gen <= dex.gen && (entry.isNonstandard === null || entry.isNonstandard === undefined || entry.isNonstandard === 'Past');
+
 // A plain run plays a fixed sample of the moves (`sweepSelection`); `whole` or DICE_SWEEPS=full plays every one.
 export function sweepMoves(rules: Rules, keep: (move: DexMove) => boolean, foesOnly = true, whole = false): { moves: DexMove[]; skipped: number } {
   const dex = dexOfRules(rules);
-  const all = dex.moves.all().filter(move => move.exists && !move.isZ && !move.isMax && move.gen <= dex.gen
-    && (move.isNonstandard === null || move.isNonstandard === undefined || move.isNonstandard === 'Past') && keep(move));
+  const all = dex.moves.all().filter(move => inGame(dex, move) && !move.isZ && !move.isMax && keep(move));
   const reaching = foesOnly ? all.filter(move => FOE_REACHING.has(move.target)) : all;
   return { moves: whole ? reaching : sweepSelection(reaching, 'moves'), skipped: all.length - reaching.length };
 }

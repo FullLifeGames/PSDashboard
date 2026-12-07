@@ -56,7 +56,7 @@ test.describe.serial('production build', () => {
     await page.goto('/');
   });
 
-  test('the build ships Opponent reads my move and the Game review switched off', async ({ page }) => {
+  test('the build ships Opponent reads my move: Setup shows the box with the stored setting', async ({ page }) => {
     test.setTimeout(120_000);
     await page.evaluate(() => {
       localStorage.setItem('ps-replay-interceptor:eval-prefs',
@@ -67,10 +67,7 @@ test.describe.serial('production build', () => {
     await expect(page.getByText('TestPlayer1', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: /^Setup/ }).click();
     await expect(page.getByRole('checkbox', { name: 'Animate branch turns' })).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: 'Opponent reads my move' })).toHaveCount(0);
-    await expect(page.getByText('Opponent reads your move')).toHaveCount(0);
-    await expect(page.getByText(/Game review/)).toHaveCount(0);
-    await expect(page.locator('[data-review-mark]')).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: 'Opponent reads my move' })).toBeChecked();
     expect(JSON.parse(await page.evaluate(() => localStorage.getItem('ps-replay-interceptor:eval-prefs') ?? '{}')).hardMode).toBe(true);
   });
 

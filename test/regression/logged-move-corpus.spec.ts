@@ -6,6 +6,7 @@ import { parseReplayLogWithObservations, type ReplayData } from '@fulllifegames/
 import { bankTeamsFor } from './bank-build';
 import { FIXTURES } from './forced-reconstruction-support';
 import { checkBuiltSets, loggedBodies, ownerOf, type Gap } from './logged-moves';
+import { CORPUS_FULL } from './corpus-sample';
 import { diskCachedSmogonFetcher } from './smogon-fetch-cache';
 import games from './fixtures/logged-move-corpus-ids.json';
 
@@ -59,7 +60,7 @@ async function sweepGame(id: string, file: string, fetcher: typeof fetch) {
 const corpusFile = (id: string) => join('.fit-corpus', `${id}.json`);
 const hasCorpus = existsSync('.fit-corpus');
 const fixtureFile = (id: string) => join('test', 'e2e-feedback', 'fixtures', `${id}.json`);
-const corpusIds = [...games.core, ...(process.env.LOGGED_MOVE_SWEEP === 'full' ? games.full : [])];
+const corpusIds = [...games.core, ...(CORPUS_FULL ? games.full : [])];
 const byFamily = (ids: string[], file: (id: string) => string) => {
   const groups = new Map<string, string[]>();
   for (const id of ids) {

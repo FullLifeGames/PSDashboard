@@ -15,6 +15,7 @@
 | `calibration-jobs.mjs` | Job records and the merge check of a CI run (library) | `run-calibration.mjs` |
 | `calibration-lib.mjs` | Aggregation over calibration dumps (library) | `run-calibration.mjs`, `paired-calibration.mjs`, `subset-calibration.mjs`, `dossier-decided-losses.mjs` |
 | `capture-eval-store.mjs` | Captures the saved engine results the browser specs seed | `npm run capture:eval-store` |
+| `capture-showdown-client.mjs` | Records the scripts and styles of Showdown's replay client that the browser specs serve | `npm run capture:showdown-client` |
 | `comment-counts.mjs` | The comment ratchets of `comment-ratchet.json`; the shape check of workflows and stylesheets | `npm run lint` |
 | `comment-lib.mjs` | The one reader of comments (library) | `comment-counts.mjs`, `comment-only-diff.mjs`, `eslint.comments.mjs` |
 | `comment-only-diff.mjs` | Proves that an edit moved comments and whitespace only | a person |
@@ -298,6 +299,35 @@ node scripts/k-stamp.mjs [out-file]
 
 Prints the K table a capture runs under (the leaf's K per rule set and game type), or writes it to `out-file`. `EVAL_FIT_ROOT_K=<stamp file>` names the stamp that a capture with search ran under (`parseKTable` and `rootScaleReports` in `test/regression/fit-families.ts`), and the root-scale report stops when the stamp is not the current table. The stamp comes from `winprobK` in `packages/eval-engine/src/winprob.ts`, so make it at the capture's commit and never type it; `fit-families.spec.ts` holds the two together.
 
+### eval-fit.spec.ts (the fit levers)
+
+```sh
+EVAL_FIT=1 [EVAL_FIT_...=...] npx vitest run test/regression/eval-fit.spec.ts
+```
+
+The spec fits feature weights on the fit corpus (or on the dumps of a bank run) and writes reports. It never changes a weight: adopting one is a hand edit of the weight tables (`FEATURE_WEIGHTS` and its doubles, VGC and Champions twins) behind the calibration gate. Without `EVAL_FIT` it skips. Every other lever is an environment variable:
+
+| Lever | What it switches |
+| --- | --- |
+| `EVAL_FIT` | `1` runs the spec. |
+| `EVAL_FIT_SAMPLES` | A folder for the captured samples (`samples-<k>of<n>.json`) and the reports. Unset, the samples cache is `.fit-corpus/samples-cache.json` and the reports land in `.fit-corpus/`. A folder with every slice is read instead of captured again; missing or stale slices stop the run. Setting it also writes the refit report. |
+| `EVAL_FIT_SLICE` | `k/n`: with `EVAL_FIT_SAMPLES`, captures only the k-th of n slices of the corpus manifest, writes `samples-<k>of<n>.json` and stops. |
+| `EVAL_FIT_DUMP` | Comma list of bank dumps (rows that carry a feature vector) to fit from instead of capturing; a list with no such row stops the run. Skips the legacy reports. |
+| `EVAL_FIT_UNRATED` | `1` keeps the unrated ladder games of a dump; otherwise they leave the fit. |
+| `EVAL_FIT_FAMILIES` | Comma list of the families to fit (`standard-singles`, `standard-doubles`, `vgc-doubles`, `champions-singles`, `champions-doubles`); default all. |
+| `EVAL_FIT_DRAWS` | Bootstrap draws per report; default 200. |
+| `EVAL_FIT_OUT` | Path of the refit report; default `fit-report.json` in the samples folder. Setting it also writes the refit report. |
+| `EVAL_FIT_K_OUT` | Path of the phase-K or root-scale report; default `phase-k-report.json` or `root-scale-report.json` there. |
+| `EVAL_FIT_PHASE_K` | `1` writes the phase-K report (K as `k0 + k1 * fainted fraction` per family) in place of the refit. |
+| `EVAL_FIT_ROOT_SCALE` | `1` writes the root-scale report in place of the refit; it wins over `EVAL_FIT_PHASE_K`. |
+| `EVAL_FIT_ROOT_K` | The stamp file of the K table a capture with search ran under (`k-stamp.mjs`), for the root-scale report; default the current table. |
+| `EVAL_FIT_FORMS` | Comma list of `phase:<feature>` or `root:<feature>`: adds a column per entry to the refit (the feature times the fainted fraction, or its signed square root). |
+| `EVAL_FIT_LIFT` | Comma list of weights to take off the held lists (shared: `trickRoom`, `choiceMismatch`, `boosts`; doubles: `boosts`), so the refit may move them. |
+| `EVAL_FIT_ONLY` | Comma list of the only weights the refit frees (`*@phase` names every phase column); every other weight stays at its start value. |
+| `EVAL_FIT_SET` | `name=weight` list: start weights for the refit, in both tables. |
+| `EVAL_FIT_CAPTURED` | `name=weight` list: the weights a capture ran under where they differ from the current tables; only the identity check starts from them. |
+| `EVAL_FIT_LEGACY` | `0` skips the legacy logistic and bootstrap printouts (a dump skips them anyway). |
+
 ## Lint ratchets and counts
 
 `npm run lint` runs ESLint, then `twin-lists.mjs`, `spec-counts.mjs` and `comment-counts.mjs --shape`. Every ratchet only falls; `update-lint-ratchet.mjs` lowers the baselines after a cut.
@@ -426,7 +456,6 @@ npm run test:feedback -- [playwright arguments]
 Starts the Vite dev server on `127.0.0.1` with `--strictPort`, waits until the dependency pre-bundle is complete and stable (a cold cache would reload open pages and abort a running test's dynamic imports), runs `playwright test` with the remaining arguments and stops the server. It exits with Playwright's exit code.
 
 - The port is `--dev-port <n>` (or `--dev-port=<n>`), else `PS_DEV_PORT`, else 5174. The script passes it on as `PS_DEV_PORT`, so the Playwright config builds the same base URL. `test:feedback` uses 5176 and `capture-eval-store.mjs` 5177. A busy port stops the run with a message; find the owner, check its command line and stop it yourself.
-- The e2e server starts with `VITE_FEATURE_GAME_REVIEW=1` and `VITE_FEATURE_OPPONENT_READS=1` unless the environment sets them. A run with `playwright.feedback.config.ts` keeps the shipped build.
 
 ### capture-eval-store.mjs
 
@@ -434,7 +463,15 @@ Starts the Vite dev server on `127.0.0.1` with `--strictPort`, waits until the d
 npm run capture:eval-store -- [--dev-port <n>] [--only <replay id or file name>]
 ```
 
-Captures the saved engine results the browser specs seed (`test/e2e/eval-store.ts`, `test/e2e-capture/`). It runs `run-e2e.mjs` with `playwright.capture.config.ts` and one worker: the analysis of every capture runs once in the browser on a dev server with the feature flags on, and the IndexedDB records land in `test/e2e/fixtures/eval-store/`. Run it when a spec says "fixture stale", then commit the files. The port defaults to `PS_DEV_PORT`, else 5177; `--only` limits the run to one capture (it sets `EVAL_STORE_ONLY`). Exit 2 for an unknown argument.
+Captures the saved engine results the browser specs seed (`test/e2e/eval-store.ts`, `test/e2e-capture/`). It runs `run-e2e.mjs` with `playwright.capture.config.ts` and one worker: the analysis of every capture runs once in the browser on a dev server, and the IndexedDB records land in `test/e2e/fixtures/eval-store/`. Run it when a spec says "fixture stale", then commit the files. The port defaults to `PS_DEV_PORT`, else 5177; `--only` limits the run to one capture (it sets `EVAL_STORE_ONLY`). Exit 2 for an unknown argument.
+
+### capture-showdown-client.mjs
+
+```sh
+npm run capture:showdown-client [-- --check]
+```
+
+Records the files of Showdown's replay client under `test/e2e/fixtures/showdown-client/` (each file ends in `.fixture`, so lint and knip leave them alone): `replay-embed.js`, every script and style it names (read from its `linkStyle` and `requireScript` calls), and the teambuilder table cut to the generations up to 8 and the three mods, as the app's own worker cuts it (1.4 of 15.8 MB). The browser specs serve these files through `routeOfflineFixtures` (`test/e2e/helpers.ts`) and answer every image of the host with one transparent pixel, so a run needs no access to `play.pokemonshowdown.com`. The script deletes the folder before it writes, so a file the embed no longer loads leaves with the next capture; run it when `--check` reports that the copy differs from the live client (exit 1, the paths that differ; nothing is written), and commit the files. `test.yml` runs `--check` in the job "Live Showdown client, no required check", which blocks no pull request. The files are Showdown's public client files with their own headers: the client is AGPLv3, its battle engine MIT, `battle.css` GPLv2, Font Awesome OFL and MIT, jQuery MIT.
 
 ### merge-playwright-reports.mjs
 
@@ -459,7 +496,7 @@ node scripts/rows-collect.mjs <out.json> [--raw <vitest list --json output>] [vi
 node scripts/rows-compare.mjs <before.json> <after.json> [--map <table.json>] [--expect-lost <names.json>] [--expect-gained <names.json>]
 ```
 
-A fold or a split of spec files keeps every row. `rows-collect.mjs` runs `vitest list --json --staticParse=false` (the files run to collect, so helper-registered rows and `test.each` titles are filled in) and writes one entry per row (`name`, `file`, `projectName`); it prints the row count and the count per project. Collect both lists with the same `DICE_SWEEPS` value. Exit 1 when Vitest fails, 3 on a usage error.
+A fold or a split of spec files keeps every row. `rows-collect.mjs` runs `vitest list --json --staticParse=false` (the files run to collect, so helper-registered rows and `test.each` titles are filled in) and writes one entry per row (`name`, `file`, `projectName`); it prints the row count and the count per project. Collect both lists with the same `DICE_SWEEPS` and `CORPUS_SWEEP` values (`CORPUS_SWEEP=full` adds the corpus games of `logged-move-corpus-ids.json` that the plain list leaves out, where `.fit-corpus` exists). Exit 1 when Vitest fails, 3 on a usage error.
 
 `rows-compare.mjs` compares the two lists by project and full row name, ignoring the file, as multisets, and prints the rows lost and gained with the file each came from. It exits 1 when a row is lost or gained.
 

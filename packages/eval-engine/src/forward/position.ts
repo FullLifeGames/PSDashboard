@@ -3,7 +3,7 @@ import type { Battle, PRNGSeed } from '@pkmn/sim';
 import { deserializeFromParsed, parseSearchState, type ParsedSearchState } from './parsed-state.ts';
 import { restoreSideInvariants, serializeBattleStable } from './serialize.ts';
 import { adoptTemplate, copyBattle, prepareBattle, simFastOn } from './sim-fast/index.ts';
-import { repairFaintedActives } from './switches.ts';
+import { repairFaintedActives, type StaticPick } from './switches.ts';
 import { DiceSink, ScriptedPRNG, type RollScripts } from './scripted-prng.ts';
 import { battleRuleset, tagRuleset } from './ruleset.ts';
 import type { StaticRuleset } from '../score/weights.ts';
@@ -20,6 +20,7 @@ export interface SimPosition {
   readonly serialized: string;
   /** The rule set the position is searched under (a root takes its search's, children inherit). */
   readonly ruleset?: StaticRuleset;
+  readonly staticPicks?: readonly StaticPick[];
 }
 
 class Position implements SimPosition {
@@ -29,12 +30,14 @@ class Position implements SimPosition {
   private templateCache: Battle | null = null;
   private readonly live: boolean;
   readonly ruleset: StaticRuleset;
+  readonly staticPicks?: readonly StaticPick[];
 
-  constructor(serialized: string | null, battle: Battle | null, ruleset: StaticRuleset) {
+  constructor(serialized: string | null, battle: Battle | null, ruleset: StaticRuleset, staticPicks?: readonly StaticPick[]) {
     this.serializedCache = serialized;
     this.battleCache = battle;
     this.live = battle !== null;
     this.ruleset = ruleset;
+    if (staticPicks && staticPicks.length > 0) this.staticPicks = staticPicks;
   }
 
   get serialized(): string {
@@ -129,7 +132,7 @@ export function forkBattleWithPrng(position: SimPosition, prng: PRNG & { attach(
   return battle;
 }
 
-export function toPosition(battle: Battle): SimPosition {
+export function toPosition(battle: Battle, staticPicks?: readonly StaticPick[]): SimPosition {
   if (battle.prng instanceof ScriptedPRNG) battle.prng.release();
-  return new Position(null, battle, battleRuleset(battle));
+  return new Position(null, battle, battleRuleset(battle), staticPicks);
 }

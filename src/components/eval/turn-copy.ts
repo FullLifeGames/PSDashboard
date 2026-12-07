@@ -1,6 +1,6 @@
-import { regretText, TIER_THRESHOLDS, type EvalLine, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
-import { opponentReadsEnabled } from '../../lib/feature-flags';
+import { chanceGapText, REGRET_SPAN_MIN, regretText, TIER_THRESHOLDS, type EvalLine, type EvalResult, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
 import type { RowValues } from '../../lib/line-view';
+import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
 
 /** The floor appears only as a labeled risk clause, and only when the row gave up mistake-sized safety. */
 export const RISK_DISPLAY_GAP = TIER_THRESHOLDS.mistake;
@@ -26,28 +26,40 @@ function playedRawLabel(side: SideAnalysis): string | undefined {
     : side.playedRaw?.name;
 }
 
-function playedSlotsLabel(side: SideAnalysis): string | undefined {
+export function playedSlotsLabel(side: SideAnalysis): string | undefined {
   return side.playedSlots
     ?.filter((action): action is NonNullable<typeof action> => action !== null)
     .map(action => (action.kind === 'switch' ? `→ ${action.species ?? action.name}` : action.name))
     .join(' + ');
 }
 
-/** A deliberate copy of `NEVER_ACTED_WORDS` in `prose/phrases.ts`; `copies.spec.ts` compares the two. */
+/** Deliberate copies of `NEVER_ACTED_WORDS` and `GAME_ENDED_WORDS` (prose/phrases.ts); copies.spec.ts compares them. */
 export const NEVER_ACTED_WORDS = 'knocked out before it moved, so the log shows no choice';
+export const GAME_ENDED_WORDS = 'cut off by the end of the game, so the log shows no choice';
 
 export function neverActedText(side: { played: { ev: number } | null; faintedFraction?: number }): string {
   return `${NEVER_ACTED_WORDS}${side.played ? ` · staying in ${winPctText(side.played.ev, side.faintedFraction)}` : ''}`;
+}
+
+export function noChoiceText(slots: readonly NoChoiceSlot[], names?: readonly string[]): string {
+  return slots
+    .map(({ slot, reason }) => `${names?.[slot] || `Slot ${String.fromCharCode(65 + slot)}`} was ${reason === 'fell' ? NEVER_ACTED_WORDS : GAME_ENDED_WORDS}`)
+    .join(' · ');
 }
 
 export function neverActedOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined): { p1: boolean; p2: boolean } | undefined {
   return analysis ? { p1: analysis.p1.neverActed === true, p2: analysis.p2.neverActed === true } : undefined;
 }
 
-export function playedTextFor(side: SideAnalysis): { acted: boolean; playedText: string } {
+export function playedTextFor(side: SideAnalysis, names?: readonly string[]): { acted: boolean; playedText: string; noChoice?: string } {
   if (side.neverActed) return { acted: false, playedText: neverActedText(side) };
   const playedRawName = playedRawLabel(side);
   const slotText = playedSlotsLabel(side);
+  if (side.noChoiceSlots?.length) {
+    const noChoice = noChoiceText(side.noChoiceSlots, names);
+    if (!slotText) return { acted: false, playedText: noChoice };
+    return { acted: true, playedText: `${slotText}${side.played ? ` (${winPctText(side.played.ev, side.faintedFraction)})` : ''}`, noChoice };
+  }
   const acted = Boolean(side.played || slotText || side.playedRaw);
   const playedText = side.played
     ? `${side.played.label} (${winPctText(side.played.ev, side.faintedFraction)})`
@@ -90,6 +102,8 @@ export function cardLines(lines: readonly EvalLine[], analysis: Pick<TurnAnalysi
   });
 }
 
+export const usualLines = (result: Pick<EvalResult, 'lines'>, analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined): EvalLine[] => linesForMode(cardLines(result.lines ?? [], analysis), false);
+
 export function rowValueTexts(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined): { p1?: RowValues; p2?: RowValues } | undefined {
   if (!analysis) return undefined;
   const of = (side: SideAnalysis): RowValues => {
@@ -102,33 +116,66 @@ export function rowValueTexts(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null |
   return { p1: of(analysis.p1), p2: of(analysis.p2) };
 }
 
-/** Names the position of the run's tag (`main:10`, `variation:10`), never the pointer's; no tag: the screen's. */
+/** Names the run's position, never the pointer's; on an open replacement it names the turn the frame shows. */
 export function resultPositionLabel(
-  resultTag: string | null, screen: { viewTurn: number; viewingVariation: boolean },
+  resultTag: string | null, screen: { viewTurn: number; viewingVariation: boolean }, replacement = false,
 ): string {
   const match = resultTag === null ? null : /^(main|variation):(\d+)$/.exec(resultTag);
   const turn = match ? Number(match[2]) : screen.viewTurn;
   const variation = match ? match[1] === 'variation' : screen.viewingVariation;
-  return `Turn ${turn} · ${variation ? 'variation' : 'main line'}`;
+  const line = variation ? 'variation' : 'main line';
+  return match && replacement ? `Replacement after turn ${turn - 1} · ${line}` : `Turn ${turn} · ${line}`;
 }
 
-/** Over 1 the chip reads as the two win chances it spans; the title keeps the real number on the score scale. */
+/** The chip is the gap of the grade's own pair, in a read's frame too; over a regret of 1 it names both chances. */
 export function regretView(name: string, side: SideAnalysis, regret: number): { text: string; title: string } {
-  const from = side.bestNull?.alternative?.ev ?? side.best?.ev;
+  const from = side.best ? (side.bestNull?.alternative ?? side.best).ev : undefined;
   const to = side.played?.ev;
   if (from === undefined || to === undefined) {
     return { text: winDeltaText(-regret), title: `${name} gave up this much win probability vs the engine's best.` };
   }
   const text = regretText(regret, from, to, side.faintedFraction);
-  return text === winDeltaText(-regret)
-    ? { text, title: `${name} gave up this much win probability vs the engine's best.` }
-    : {
-      text,
-      title: `${name}'s win chance fell from ${winPctText(from, side.faintedFraction)} with the engine's line to ${winPctText(to, side.faintedFraction)} with the played choice ` +
-        `(regret ${regret.toFixed(2)} on the score scale from −1 to 1).`,
-    };
+  if (regret <= REGRET_SPAN_MIN) return { text, title: `${name} gave up this much win probability vs the engine's best.` };
+  return {
+    text,
+    title: `${name}'s win chance fell from ${winPctText(from, side.faintedFraction)} with the engine's line to ${winPctText(to, side.faintedFraction)} with the played choice ` +
+      `(regret ${regret.toFixed(2)} on the score scale from −1 to 1).`,
+  };
 }
 
-export const exploreTitle = (opponentReads = false): string => opponentReads && opponentReadsEnabled()
-  ? 'Play this turn in a variation; the opponent reads your move and plays the reply the search rates lowest for it.'
+export const exploreTitle = (opponentReads = false, reply?: string): string => opponentReads
+  ? `Play this turn in a variation; the opponent reads your move and ${reply ? `answers with ${reply}` : 'plays the reply the search rates lowest for it'}.`
   : 'Play this turn in a variation; the opponent plays its top choice.';
+
+type RowLines = { result: EvalResult | null | undefined; side: 'p1' | 'p2' };
+
+export function readsReply(opponentReads: boolean | undefined, rowLines: RowLines | undefined, row: RankedChoice): WorstReply | null {
+  return opponentReads && rowLines?.result ? worstReply(rowLines.result, rowLines.side, row) : null;
+}
+
+export function readsWorstLabel(reads: WorstReply | null, row: RankedChoice): { label: string; title?: string } | null {
+  if (!row.punishedBy) return null;
+  if (!reads || reads.reply.label === row.punishedBy) return { label: row.punishedBy };
+  const lead = 'The reply the opponent plays when it reads this move';
+  return {
+    label: reads.reply.label,
+    title: reads.basis === 'cell'
+      ? `${lead}. The lowest cell of the row, ${row.punishedBy}, rests on a thinly searched cell.`
+      : `${lead}: its best choice, because the row's lowest cell, ${row.punishedBy}, matches no ranked reply.`,
+  };
+}
+
+export function inaccuracyView(side: Pick<SideAnalysis, 'best' | 'played' | 'faintedFraction' | 'regret'>): { text: string; title: string } {
+  const regret = side.regret ?? 0;
+  const { best, played } = side;
+  const text = best && played ? chanceGapText(best.ev, played.ev, side.faintedFraction) : winDeltaText(-regret);
+  const lead = best ? `${best.label} was a touch better: a minor imprecision, not a mistake.` : 'A minor imprecision, not a mistake.';
+  return {
+    text,
+    title: `${lead} The size is the gap of the two win chances shown; the grade rests on a regret of ${regret.toFixed(2)} on the score scale (${TIER_THRESHOLDS.inaccuracy.toFixed(2)} or more).`,
+  };
+}
+
+export function leadGradeSize(side: Pick<LeadSideAnalysis, 'best' | 'played' | 'regret'>): string {
+  return side.best && side.played ? chanceGapText(side.best.ev, side.played.ev) : winDeltaText(-(side.regret ?? 0));
+}

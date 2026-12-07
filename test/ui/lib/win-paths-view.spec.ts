@@ -26,7 +26,7 @@ describe('the win-path words', () => {
 
   test('step 1 names the chance whatever the opponent answers, beside the played choice', () => {
     const [view] = winStepViews([step('stronger', 'found', { chance: 0.5175, played: 0, line: line() })], ctx({ playedLabel: 'Hydro Pump' }));
-    expect(view.headline).toBe('Hydro Pump wins within 3 turns in 52 % of the dice whatever Tzon plays. What Pepitopalotin played, Hydro Pump, wins in 0 % of the dice.');
+    expect(view.headline).toBe('Hydro Pump wins within 3 turns in 52 % of the dice whatever Tzon plays. The engine proves no win within 3 turns for what Pepitopalotin played, Hydro Pump.');
     expect(view.empty).toBeNull();
     expect(view.block?.line.label).toBe('Hydro Pump');
     expect(view.block?.tooltip).toContain('Play this line as a variation');
@@ -103,3 +103,79 @@ describe('the win-path words', () => {
     expect(view.headline).toContain('60 %');
   });
 });
+
+describe('the words of the winner\'s line', () => {
+  const proof = (extra: Partial<WinPathsViewContext> = {}): WinPathsViewContext => ctx({ question: 'proof', turns: 2, ...extra });
+
+  test('the step is the proof\'s line, and the sentence counts the proof\'s turns: one, then four', () => {
+    const [one] = winStepViews([step('stronger', 'found', { chance: 1, line: line() })], proof({ turns: 1 }));
+    expect(one.title).toBe('The proof\'s line');
+    expect(one.headline).toBe('Hydro Pump wins within 1 turn in 100 % of the dice whatever Tzon plays.');
+    const [four] = winStepViews([step('stronger', 'found', { chance: 0.667, line: line() })], proof({ turns: 4 }));
+    expect(four.headline).toBe('Hydro Pump wins within 4 turns in 67 % of the dice whatever Tzon plays.');
+  });
+
+  test('in doubles the sentence says the rolls were sampled', () => {
+    const [view] = winStepViews([step('stronger', 'found', { chance: 0.667, line: { ...doublesLine, for: [] } })], proof({ playerNames: DOUBLES_NAMES, doubles: true, side: 'p1', turns: 4 }));
+    expect(view.headline).toBe('Fake Out → Rillaboom + Spore → Zamazenta wins within 4 turns in 67 % of the dice whatever Mstr_Hawk plays (over sampled rolls).');
+  });
+
+  test.each([
+    { game: 'singles', extra: {}, own: 'Hydro Pump', rival: 'Tzon', turns: 3 },
+    { game: 'doubles', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, own: 'Fake Out → Rillaboom + Spore → Zamazenta', rival: 'Mstr_Hawk', turns: 2 },
+  ])('$game: a played choice with no proven win says the engine proves none, with the proof\'s turns, not 0 %', ({ extra, own, rival, turns }) => {
+    const base = { chance: 0.5, played: 0, caveat: 'none' as const, turns, line: own === 'Hydro Pump' ? line() : { ...doublesLine, for: [] } };
+    const [lost] = winStepViews([step('stronger', 'found', base)], ctx({ ...extra, playedLabel: 'Protect' }));
+    expect(lost.headline).toContain(`The engine proves no win within 3 turns for what ${extra.playerNames ? 'pixelfrost' : 'Pepitopalotin'} played, Protect.`);
+    const [won] = winStepViews([step('stronger', 'found', base)], ctx({ ...extra, question: 'proof', turns: 4, playedLabel: 'Protect' }));
+    expect(won.headline).toBe(`${own} wins within ${turns} turns in 50 % of the dice whatever ${rival} plays. The engine proves no win within ${turns} turns for what ${extra.playerNames ? 'pixelfrost' : 'Pepitopalotin'} played, Protect.`);
+    expect(`${lost.headline}${won.headline}`).not.toMatch(/\b0 % of the dice/);
+  });
+
+  test('a body knocked out before it moved, with no proven win for staying in, says the engine proves none', () => {
+    const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
+    const [view] = winStepViews([step('stronger', 'found', { chance: 0.106, played: 0, line: line() })], ctx({ host, playedLabel: 'stayed in (KO’d before acting)', playedNeverActed: true }));
+    expect(view.headline).toBe('Hydro Pump wins within 3 turns in 10.6 % of the dice whatever Tzon plays. Rotom-Wash was knocked out before it moved, so the log shows no choice; the engine proves no win within 3 turns for staying in.');
+  });
+
+  test.each([
+    { game: 'singles', extra: {}, own: 'Hydro Pump' },
+    { game: 'doubles', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, own: 'Fake Out → Rillaboom + Spore → Zamazenta' },
+  ])('$game: a proof over sampled rolls says so, in singles as in doubles', ({ extra, own }) => {
+    const [view] = winStepViews([step('stronger', 'found', { chance: 0.85, caveat: 'sampled-rolls', line: own === 'Hydro Pump' ? line() : { ...doublesLine, for: [] } })], ctx({ ...extra, question: 'proof', turns: 2 }));
+    expect(view.headline).toMatch(/ of the dice whatever \w+ plays \(over sampled rolls\)\.$/);
+  });
+
+  test.each([
+    { game: 'singles', extra: {}, own: 'Hydro Pump' },
+    { game: 'doubles', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, own: 'Fake Out → Rillaboom + Spore → Zamazenta' },
+  ])('$game: a proof that plays on after a hit says it used the middle damage roll; a proof without that caveat says nothing', ({ extra, own }) => {
+    const found = (caveat: WinStep['caveat']) => winStepViews([step('stronger', 'found', { chance: 0.85, caveat, line: { ...(own === 'Hydro Pump' ? line() : { ...doublesLine, for: [] }) } })], proof({ ...extra, turns: 2 }))[0].headline;
+    expect(found('middle-roll')).toMatch(/ of the dice whatever \w+ plays \(with the middle damage roll after a hit\)\.$/);
+    expect(found('none')).toMatch(/ of the dice whatever \w+ plays\.$/);
+  });
+
+  test('a line that opens with a faster win counts its own turns, in singles and doubles; the loser\'s step keeps its three', () => {
+    const [single] = winStepViews([step('stronger', 'found', { chance: 1, played: 1, turns: 1, line: line() })], proof({ turns: 4, playedLabel: 'Hydro Pump' }));
+    expect(single.headline).toBe('Hydro Pump wins within 1 turn in 100 % of the dice whatever Tzon plays. Pepitopalotin played this choice.');
+    const [pair] = winStepViews([step('stronger', 'found', { chance: 1, played: 1, turns: 2, line: { ...doublesLine, for: [] } })], proof({ playerNames: DOUBLES_NAMES, doubles: true, side: 'p1', turns: 4, playedLabel: 'Fake Out → Rillaboom + Spore → Zamazenta' }));
+    expect(pair.headline).toBe('Fake Out → Rillaboom + Spore → Zamazenta wins within 2 turns in 100 % of the dice whatever Mstr_Hawk plays (over sampled rolls). pixelfrost played this choice.');
+    const [lost] = winStepViews([step('stronger', 'found', { chance: 0.6, turns: 1, line: line() })], ctx());
+    expect(lost.headline).toContain('wins within 3 turns in 60 %');
+  });
+
+  test('a player who chose the line\'s first choice is told so; another choice keeps the sentence of the stronger play', () => {
+    const found = step('stronger', 'found', { chance: 1, played: 1, line: line() });
+    expect(winStepViews([found], proof({ playedLabel: 'Hydro Pump' }))[0].headline).toBe('Hydro Pump wins within 2 turns in 100 % of the dice whatever Tzon plays. Pepitopalotin played this choice.');
+    expect(winStepViews([found], proof({ playedLabel: 'Scald' }))[0].headline).toBe('Hydro Pump wins within 2 turns in 100 % of the dice whatever Tzon plays. What Pepitopalotin played, Scald, wins in 100 % of the dice.');
+    const never = winStepViews([found], proof({ playedLabel: 'stayed in (KO’d before acting)', playedNeverActed: true }))[0].headline;
+    expect(never).toContain('was knocked out before it moved');
+  });
+
+  test('a proof that did not replay, one that hit the limit and one that failed each have one sentence', () => {
+    const views = winStepViews([step('stronger', 'none'), step('stronger', 'stopped'), step('stronger', 'failed')], proof({ turns: 1 }));
+    expect(views.map(view => view.empty)).toEqual(['The proof did not replay within 1 turn.', 'Stopped at the search limit; nothing found so far.', 'This step could not run.']);
+    expect(winStepViews([step('stronger', 'none')], proof({ turns: 3 }))[0].empty).toBe('The proof did not replay within 3 turns.');
+  });
+});
+

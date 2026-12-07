@@ -53,8 +53,9 @@ export { buildTeamsFromReplay, solveReplaySpreads, extractTeamSheets } from './t
 export {
   manualField, manualEvs, manualMove, applyInferredSpreads, itemSetValue, enrichTeamInfo, enrichPokemonInfo,
   unknownEvs, EMPTY_EVS, INFERRED_SPREAD_DETAIL, INFERRED_ITEM_DETAIL, RULED_OUT_ITEM_DETAIL, NO_BOOST_ITEM_DETAIL, KNOCKOUT_BOOST_ITEM_DETAIL,
-  ORDER_SPREAD_DETAIL, MEASURED_HP_SPREAD_DETAIL,
+  isInferredItemDetail, isRuledOutItemDetail, ORDER_SPREAD_DETAIL, MEASURED_HP_SPREAD_DETAIL,
 } from './team-info.ts';
+export { firstAllowedAbility } from './team/dex-legal.ts';
 export { enrichTeamInfos } from './team/damage-ruleouts.ts';
 export type { ItemDamageJudge } from './team/damage-ruleouts.ts';
 export { judgeItemsByDamage } from './team/item-damage.ts';
@@ -64,6 +65,6 @@ export type { PastedSet } from './team-paste.ts';
 export { applyTeamSheetToInfo } from './team-sheets.ts';
 export type {
   ReplayData, PokemonSnapshot, SideSnapshot, FieldSnapshot, TurnSnapshot, DamageObservation,
-  HiddenPowerEvidence, SpeedOrderObservation, KnowledgeSource, StatId, PokemonEvs, PokemonMoveInfo,
+  HiddenPowerEvidence, SpeedOrderObservation, RaceSpeedEffects, KnowledgeSource, StatId, PokemonEvs, PokemonMoveInfo,
   PokemonFieldInfo, PokemonEvsInfo, RevealedPokemonInfo, OpponentTeamInfo, LoggedHit, HitParty,
 } from './types.ts';

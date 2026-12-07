@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { formatRead, summarizeTurn, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
 import { EvalLeadAnalysis, EvalTurnAnalysis } from '../../../src/components/EvalTurnAnalysis';
-import { leadAnalysis, misplayedSide, sideAnalysis, turnAnalysis } from '../fixtures/analysis';
+import { chanceGap, leadAnalysis, misplayedSide, sideAnalysis, turnAnalysis } from '../fixtures/analysis';
 import { evalResult, rankedChoice } from '../fixtures/eval-result';
 import { doublesLine, playedLine } from '../fixtures/lines';
 import type { WinPathsRun } from '../../../src/lib/win-paths-host';
@@ -19,7 +19,7 @@ describe('EvalTurnAnalysis', () => {
     expect(screen.getByText('Alice misplayed')).toBeInTheDocument();
     expect(screen.getByText(summarizeTurn(analysis, names))).toBeInTheDocument();
     expect(screen.getByText(/expected from the choices/)).toHaveTextContent(`${winDeltaText(-0.15)} expected from the choices · ${winDeltaText(-0.05)} from how it rolled`);
-    expect(screen.getByText(`mistake · ${winDeltaText(-0.25)}`)).toBeInTheDocument();
+    expect(screen.getByText(`mistake · ${chanceGap(0.35, 0.1)}`)).toBeInTheDocument();
   });
 
   test.each([['a tracked card', {}, false], ['an untracked card (doubles)', { playedTracking: false }, false], ['an open tip', {}, true]] as const)(
@@ -57,7 +57,7 @@ describe('EvalTurnAnalysis', () => {
     expect(summary).not.toBeVisible();
     expect(screen.getByText('Alice misplayed')).toBeVisible();
     expect(screen.getByText(/expected from the choices/)).toBeVisible();
-    expect(screen.getByText(`mistake · ${winDeltaText(-0.25)}`)).toBeVisible();
+    expect(screen.getByText(`mistake · ${chanceGap(0.35, 0.1)}`)).toBeVisible();
 
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -155,7 +155,15 @@ describe('EvalLeadAnalysis', () => {
     expect(screen.getByText('Team preview')).toBeInTheDocument();
     expect(screen.getByText(/^led Garchomp/)).toHaveTextContent(`led Garchomp (${winPctText(0.2)})`);
     expect(screen.getByText('✓ the engine\'s leads')).toBeInTheDocument();
-    expect(screen.getByText(/^mistake ·/)).toHaveTextContent(`mistake · ${winDeltaText(-0.3)} · better: Rotom-Wash (${winPctText(-0.1)})`);
+    expect(screen.getByText(/^mistake ·/)).toHaveTextContent(`mistake · ${chanceGap(-0.1, -0.4)} · better: Rotom-Wash (${winPctText(-0.1)})`);
+  });
+
+  test.each(['mistake', 'blunder'] as const)('a lead %s is the gap of the two chances on its card', tier => {
+    const played = rankedChoice('team 1', 'Lead Ferrothorn', tier === 'blunder' ? -0.6 : -0.35);
+    const best = rankedChoice('team 2', 'Lead Rotom-Wash', -0.1);
+    render(<EvalLeadAnalysis leads={leadAnalysis({ p2: { played, best, regret: best.ev - played.ev, tier } })} playerNames={names} />);
+    expect(screen.getByText(/^led Ferrothorn/)).toHaveTextContent(`led Ferrothorn (${winPctText(played.ev)})`);
+    expect(screen.getByText(new RegExp(`^${tier} ·`))).toHaveTextContent(`${tier} · ${chanceGap(best.ev, played.ev)} · better: Rotom-Wash (${winPctText(best.ev)})`);
   });
 
   test('doubles: a lead pair keeps the engine\'s pick as a neutral line, without a verdict', () => {
@@ -181,7 +189,7 @@ describe('EvalLeadAnalysis', () => {
     const leads = leadAnalysis({ p1: { played: null, best: rankedChoice('team 1', 'Lead Garchomp', 0.2), regret: null }, p2: { ...p2, tier: 'inaccuracy' } });
     const { rerender } = render(<EvalLeadAnalysis leads={leads} playerNames={names} />);
     expect(screen.getByText('led leads not matched')).toBeInTheDocument();
-    expect(screen.getByText(/inaccuracy/)).toHaveTextContent(`· inaccuracy (${winDeltaText(-0.05)}): Rotom-Wash was a touch better`);
+    expect(screen.getByText(/inaccuracy/)).toHaveTextContent(`· inaccuracy (${chanceGap(-0.1, -0.15)}): Rotom-Wash was a touch better`);
 
     rerender(<EvalLeadAnalysis leads={leadAnalysis({ p2 })} playerNames={names} />);
     expect(screen.getByText(/^engine:/)).toHaveTextContent(`engine: Rotom-Wash (${winPctText(-0.1)})`);
@@ -189,14 +197,27 @@ describe('EvalLeadAnalysis', () => {
   });
 });
 
+describe('EvalTurnAnalysis, a doubles slot with no logged action', () => {
+  test.each([['fell', 'Orthworm was knocked out before it moved, so the log shows no choice'], ['ended', 'Orthworm was cut off by the end of the game, so the log shows no choice']] as const)(
+    'the card names the body of the slot from the turn\'s snapshot (%s)', (reason, words) => {
+      const pair = rankedChoice('move 1, move 2', 'Iron Defense + Protect', 0.2);
+      const side = sideAnalysis({ playedRaw: null, playedSlots: [null, { kind: 'move', name: 'Protect' }], played: pair, best: pair, safe: pair, playedPartial: true, noChoiceSlots: [{ slot: 0, reason }] });
+      const snapshot = { p1: { pokemon: [{ name: 'Orthworm', isActive: true, slot: 0 }, { name: 'Dragonite', isActive: true, slot: 1 }] }, p2: { pokemon: [] } };
+      const host = { rules: { gen: 9, mod: undefined }, snapshot } as unknown as Parameters<typeof EvalTurnAnalysis>[0]['linesHost'];
+      render(<EvalTurnAnalysis analysis={turnAnalysis(7, { p1: side })} playerNames={names} linesHost={host} doubles />);
+      expect(screen.getByText(`· ${words}`)).toBeInTheDocument();
+      expect(screen.getAllByText(/^played /)[0]).toHaveTextContent(`played Protect (${winPctText(0.2)})`);
+    });
+});
+
 describe('EvalTurnAnalysis, the endgame entry', () => {
-  const winPaths = (turns: number[], run: WinPathsRun | null = null) => ({ endgame: { loser: 'p2' as const, turns }, run, unavailable: null, playedLabel: () => null, show: vi.fn(), hide: vi.fn() });
+  const winPaths = (turns: number[], run: WinPathsRun | null = null) => ({ endgame: { loser: 'p2' as const, turns }, offered: { loser: 'p2' as const, turns }, run, unavailable: null, playedLabel: () => null, proofAt: () => null, show: vi.fn(), hide: vi.fn() });
 
   test.each([false, true])('an endgame turn of the card (doubles %s) asks how the player who lost could have won from here', async doubles => {
     const host = { rules: { gen: 9, mod: undefined }, winPaths: winPaths([4, 5]) };
     render(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={host} doubles={doubles} />);
     await userEvent.click(screen.getByRole('button', { name: 'How could Bob have won from here?' }));
-    expect(host.winPaths.show).toHaveBeenCalledWith(4, 'card');
+    expect(host.winPaths.show).toHaveBeenCalledWith(4, 'card', 'lost');
   });
 
   test('a turn before the endgame has no such question', () => {
@@ -211,8 +232,8 @@ describe.each([
   ['doubles', true, { ...evalResult('doubles'), lines: [{ ...doublesLine, for: ['played' as const] }] }],
 ] as const)('EvalTurnAnalysis, closed sections, %s', (_kind, doubles, result) => {
   const rules = { gen: 9, mod: undefined };
-  const winRun = (turn: number, from: WinPathsRun['from']): WinPathsRun => ({ turn, side: 'p2', steps: [], status: 'done', from });
-  const winPaths = (run: WinPathsRun | null = null) => ({ endgame: { loser: 'p2' as const, turns: [4, 5] }, run, unavailable: null, playedLabel: () => null, show: vi.fn(), hide: vi.fn() });
+  const winRun = (turn: number, from: WinPathsRun['from']): WinPathsRun => ({ turn, side: 'p2', steps: [], status: 'done', from, question: 'lost' });
+  const winPaths = (run: WinPathsRun | null = null) => ({ endgame: { loser: 'p2' as const, turns: [4, 5] }, offered: { loser: 'p2' as const, turns: [4, 5] }, run, unavailable: null, playedLabel: () => null, proofAt: () => null, show: vi.fn(), hide: vi.fn() });
 
   test('the Lines section sits closed under a toggle: aria-controls its body, a click or the keyboard opens it, every turn starts closed', async () => {
     const host = { rules, onPlay: vi.fn() };
@@ -268,6 +289,49 @@ describe.each([
     expect(screen.queryByRole('button', { name: 'Lines' })).toBeNull();
   });
 
+  const READS = 'Lines if the opponent reads the move';
+
+  test('with the setting on and lines on the turn, a second fold follows Lines: closed at first, opening on a click, closed again on the next turn', async () => {
+    const host = { rules, onPlay: vi.fn(), hardMode: true };
+    const card = (turn: number) => <EvalTurnAnalysis analysis={turnAnalysis(turn)} playerNames={names} linesHost={host} result={result} doubles={doubles} />;
+    const { rerender } = render(card(4));
+    const reads = screen.getByRole('button', { name: READS });
+    expect(reads).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getAllByRole('button', { name: /^(Lines|Lines if the opponent reads the move)$/ }).map(button => button.textContent?.replace(/^[▸▾] /, ''))).toEqual(['Lines', READS]);
+    await userEvent.click(reads);
+    expect(reads).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Each line meets the reply that hurts its choice most, with each die at its likeliest result.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Lines' })).toHaveAttribute('aria-expanded', 'false');
+    rerender(card(5));
+    expect(screen.getByRole('button', { name: READS })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('the two folds keep their own state: Lines open does not open the reads fold, and its body shows no "How to read a line"', async () => {
+    const host = { rules, onPlay: vi.fn(), hardMode: true };
+    render(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={host} result={result} doubles={doubles} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Lines' }));
+    expect(screen.getByRole('button', { name: READS })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getAllByRole('button', { name: 'How to read a line' })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: READS }));
+    expect(screen.getAllByRole('button', { name: '▶ Play' })).toHaveLength(1);
+  });
+
+  test.each([['off', { rules, onPlay: vi.fn() }], ['unset', { rules, onPlay: vi.fn(), hardMode: false }]])('with the setting %s the card has no reads fold', (_name, host) => {
+    render(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={host} result={result} doubles={doubles} />);
+    expect(screen.getByRole('button', { name: 'Lines' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: READS })).toBeNull();
+  });
+
+  test('with the setting on and no line on the turn, there is no reads fold, and with no result no Lines either', () => {
+    const host = { rules, hardMode: true };
+    const { rerender } = render(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={host} result={{ ...result, lines: [] }} doubles={doubles} />);
+    expect(screen.getByRole('button', { name: 'Lines' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: READS })).toBeNull();
+    rerender(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={host} doubles={doubles} />);
+    expect(screen.queryByRole('button', { name: 'Lines' })).toBeNull();
+    expect(screen.queryByRole('button', { name: READS })).toBeNull();
+  });
+
   test('the win-path question is a closed toggle: a click asks the host for the card\'s run, and the panel shows for that run only', async () => {
     const closed = { rules, winPaths: winPaths() };
     const { rerender } = render(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={closed} doubles={doubles} />);
@@ -275,7 +339,7 @@ describe.each([
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('region')).toBeNull();
     await userEvent.click(toggle);
-    expect(closed.winPaths.show).toHaveBeenCalledWith(4, 'card');
+    expect(closed.winPaths.show).toHaveBeenCalledWith(4, 'card', 'lost');
 
     const opened = { rules, winPaths: winPaths(winRun(4, 'card')) };
     rerender(<EvalTurnAnalysis analysis={turnAnalysis(4)} playerNames={names} linesHost={opened} doubles={doubles} />);
@@ -309,12 +373,13 @@ describe.each([
   const best = rankedChoice(base.perSide.p1[0].choice, label, 0.35, { line: [{ p1: 'Stone Edge', p2: 'Protect' }] });
   const analysis = turnAnalysis(4, { playedTracking: tracked, p1: misplayedSide('mistake', { best, safe: best }) });
 
-  test('the row reads the result\'s line; Hard mode reads the worst line', () => {
+  test('the row reads the result\'s usual line, with the opponent-reads setting on too', () => {
     const { rerender } = render(<EvalTurnAnalysis analysis={analysis} playerNames={names} result={result} />);
     expect(screen.getByText('then Roost · Encore')).toBeInTheDocument();
     expect(screen.queryByText('then Stone Edge · Protect')).toBeNull();
     rerender(<EvalTurnAnalysis analysis={analysis} playerNames={names} result={result} opponentReads />);
-    expect(screen.getByText('then Rock Slide · Taunt')).toBeInTheDocument();
+    expect(screen.getByText('then Roost · Encore')).toBeInTheDocument();
+    expect(screen.queryByText('then Rock Slide · Taunt')).toBeNull();
     rerender(<EvalTurnAnalysis analysis={analysis} playerNames={names} result={null} />);
     expect(screen.getByText('then Stone Edge · Protect')).toBeInTheDocument();
   });

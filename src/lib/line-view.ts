@@ -1,7 +1,8 @@
-import { dieKey, dieLabel, winPctText, type DieKind, type DieWords, type EvalLine, type EvalResult, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
+import { dieKey, dieLabel, replacementWords, winPctText, type DieWords, type EvalLine, type EvalResult, type LineChoice, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
 import { wordsOf } from './branch-dice';
 import type { WinPathsHost } from './win-paths-host';
+import { unforcedNote, unforcedParts } from './line-draws';
 import { sameAnswer, type WorstLookup } from './worst-reply';
 
 
@@ -10,7 +11,7 @@ type Battle = Parameters<typeof wordsOf>[0];
 type Actives = { p1: string[]; p2: string[] };
 
 export interface LineSideView { side: Side; player: string; text: string; chips: string[] }
-export interface LineRowView { key: string; turn: string; sides: LineSideView[] }
+export interface LineRowView { key: string; turn: string; sides: LineSideView[]; first: boolean }
 export interface LineBlockView {
   key: string;
   line: EvalLine;
@@ -27,7 +28,18 @@ export interface LineBlockView {
   note: string | null;
   endNote: string | null;
   worstNote: string | null;
+  roleShort: string;
+  numbers: string;
+  numbersTitle: string;
+  tag: LineTag | null;
+  stop: string | null;
+  stopTitle: string;
+  seed: string | null;
+  readRow: string | null;
+  readTitle: string | null;
 }
+
+export interface LineTag { text: string; hurts: boolean; title?: string }
 
 export interface LineConfirm {
   anchor: string;
@@ -36,13 +48,15 @@ export interface LineConfirm {
   cancel: () => void;
 }
 
-export const lineAnchor = (line: EvalLine, turn: number): string => `${turn}|${line.side}|${line.label}|${line.for.join('+')}${line.versus ? `|${line.versus}` : ''}`;
+export type LinePlace = 'lines' | 'review';
+
+export const lineAnchor = (line: EvalLine, turn: number, place: LinePlace = 'lines'): string => `${place}|${turn}|${line.side}|${line.label}|${line.for.join('+')}${line.versus ? `|${line.versus}` : ''}`;
 
 export interface LinesHost {
   rules: GameRules;
   snapshot?: TurnSnapshot | null;
   snapshotAt?: (turn: number) => TurnSnapshot | null;
-  onPlay?: (line: EvalLine, turn: number) => void;
+  onPlay?: (line: EvalLine, turn: number, place?: LinePlace) => void;
   confirm?: LineConfirm | null;
   winPaths?: WinPathsHost;
   earlyLines?: { done: number; total: number; stop: () => void } | null;
@@ -71,6 +85,17 @@ export function differsSentences(blocks: readonly Pick<LineBlockView, 'differs' 
   const differing = blocks.filter(block => block.differs);
   if (differing.length === 0) return [];
   return differing.some(block => block.row === '100%' || block.row === '0%') ? [LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE] : [LINE_DIFFERS_SENTENCE];
+}
+
+export const STOP_HELP = 'A line that stops before a replacement ends on the board before the switch-in.';
+
+export const READS_FOLD_LABEL = 'Lines if the opponent reads the move';
+
+export const READS_FOLD_SENTENCE = 'Each line meets the reply that hurts its choice most, with each die at its likeliest result.';
+
+export function lineHelp(blocks: readonly Pick<LineBlockView, 'differs' | 'row' | 'stop' | 'note'>[]): string[] {
+  const notes = [...new Set(blocks.flatMap(block => (block.note ? [block.note] : [])))];
+  return [LINE_DIFFERS_SENTENCE, ...differsSentences(blocks).filter(sentence => sentence !== LINE_DIFFERS_SENTENCE), ...(blocks.some(block => block.stop) ? [STOP_HELP] : []), ...notes];
 }
 
 export interface LineViewContext {
@@ -154,46 +179,38 @@ function actAfter(actives: Actives, step: LineStep): Actives {
   return next;
 }
 
-const DRAW_WORDS: Record<DieKind | 'unnamed draw', { words: string; plural: boolean }> = {
-  'accuracy': { words: 'whether a move hits', plural: false },
-  'crit': { words: 'critical hits', plural: true },
-  'damage-roll': { words: 'the damage roll', plural: false },
-  'secondary': { words: 'secondary effects', plural: true },
-  'self-effect': { words: 'what a move does to its user', plural: false },
-  'hit-count': { words: 'the number of hits of a multi-hit move', plural: false },
-  'status-check': { words: 'whether a status stops a Pokémon from moving', plural: false },
-  'stalling': { words: 'whether a stalling move works again', plural: false },
-  'power': { words: 'a chance that changes a move\'s power', plural: false },
-  'speed-tie': { words: 'speed ties', plural: true },
-  'ability-proc': { words: 'abilities that trigger by chance', plural: true },
-  'item-proc': { words: 'items that trigger by chance', plural: true },
-  'move-first': { words: 'who moves first within a priority bracket', plural: false },
-  'end-of-turn': { words: 'chances at the end of the turn', plural: true },
-  'random-target': { words: 'random targets', plural: true },
-  'drag': { words: 'which Pokémon a move drags in', plural: false },
-  'unnamed draw': { words: 'sleep turns, random targets and similar draws', plural: true },
-};
-
-function unforcedNote(line: EvalLine): string | null {
-  if (!line.unforced || line.unforced.length === 0) return null;
-  const parts = line.unforced.map(kind => (DRAW_WORDS as Record<string, { words: string; plural: boolean }>)[kind] ?? { words: kind.replace(/-/g, ' '), plural: false });
-  const several = parts.length > 1 || parts[0].plural;
-  return `The click cannot force ${parts.map(part => part.words).join(', ')}. The seed decides ${several ? 'them' : 'it'}.`;
-}
-
 function endNote(line: EvalLine, playerNames: [string, string]): string | null {
   if (!line.awaits) return null;
-  const who = line.awaits === 'both' ? `${playerNames[0]} and ${playerNames[1]}` : playerNames[SIDE_INDEX[line.awaits]];
-  return `The line ends where ${who} must choose who to send in; the search made no choice there.`;
+  const who = line.awaits === 'both' ? `${playerNames[0]} and ${playerNames[1]} send in their replacements` : `${playerNames[SIDE_INDEX[line.awaits]]} sends in a replacement`;
+  return `The line stops before ${who}. Its end is the board before the switch-in.`;
 }
 
-export const replacementWords = (label: string): string => label.replace(/ \+ pass$/, '').replace(/^pass \+ /, '');
+export const STOP_TITLE = 'Its end is the board before the switch-in.';
+
+function stopRow(line: EvalLine, playerNames: [string, string]): string | null {
+  if (!line.awaits) return null;
+  return line.awaits === 'both' ? `stops before ${playerNames[0]}'s and ${playerNames[1]}'s replacements` : `stops before ${playerNames[SIDE_INDEX[line.awaits]]}'s replacement`;
+}
+
+const roleShortText = (line: EvalLine, neverActed = false): string => {
+  if (neverActed) return line.for.includes('engine') ? 'engine line' : 'staying in';
+  if (line.for.includes('engine') && line.for.includes('played')) return "played · engine's move";
+  return `${line.for.includes('engine') ? 'engine' : 'played'} line`;
+};
 
 const roleText = (line: EvalLine, neverActed = false): string => {
   if (neverActed) return line.for.includes('engine') ? `engine: ${line.label}` : `staying in: ${line.label}`;
   if (line.for.includes('engine') && line.for.includes('played')) return `played the engine's move: ${line.label}`;
   return `${line.for.includes('engine') ? 'engine' : 'played'}: ${line.label}`;
 };
+
+function onlyChoiceNote(choice: LineChoice): string {
+  const held = choice.onlyChoice ?? [];
+  const slots = choice.slots.flatMap((slot, index) => (slot ? [{ slot, held: held.includes(index) }] : []));
+  if (held.length === 0) return '';
+  if (slots.length < 2 || slots.every(entry => entry.held)) return ' (only choice)';
+  return ` (only choice: ${slots.filter(entry => entry.held).map(({ slot }) => (slot.kind === 'switch' ? `→ ${slot.pokemonName}` : slot.moveName)).join(' and ')})`;
+}
 
 function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[]; every: string[] } {
   const rows: LineRowView[] = [];
@@ -210,12 +227,12 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
         const entry = step.dice.find(candidate => dieKey(candidate.die.name) === dieKey(die.name));
         return entry?.shown ? [chipText(entry, wordsOfDie(entry, step, words))] : [];
       });
-      return { side, player: ctx.playerNames[SIDE_INDEX[side]], text: step.replacement ? `replaces: ${replacementWords(choice.label)}` : choice.label, chips };
+      return { side, player: ctx.playerNames[SIDE_INDEX[side]], text: `${step.replacement ? `replaces: ${replacementWords(choice.label)}` : choice.label}${onlyChoiceNote(choice)}`, chips };
     });
     // A replacement inside a turn plays on in the turn before it: its dice belong to that turn's number.
     for (const entry of step.dice) every.push(`${label || `T${turn - 1}`}: ${tooltipText(entry, wordsOfDie(entry, step, words))}`);
-    if (ctx.doubles) views.forEach((view, at) => rows.push({ key: `${index}-${view.side}`, turn: at === 0 ? label : '', sides: [view] }));
-    else rows.push({ key: String(index), turn: label, sides: views });
+    if (ctx.doubles) views.forEach((view, at) => rows.push({ key: `${index}-${view.side}`, turn: at === 0 ? label : '', sides: [view], first: index === 0 }));
+    else rows.push({ key: String(index), turn: label, sides: views, first: index === 0 });
     actives = actAfter(actives, step);
   });
   return { rows, every };
@@ -233,8 +250,9 @@ export function rankWords(rank: number): string {
 
 const RATES_LOWEST = 'the reply the search rates lowest for this choice';
 
-/** The other side's choice in the line's first step, by ranking place; a line opening with a replacement meets none. */
-export function replyOf(line: EvalLine, ctx: Pick<LineViewContext, 'ranks' | 'playerNames' | 'worst'>): LineReply | null {
+interface ReplyParts extends LineReply { short: string; hurts?: { cell: string | null; thin: boolean } }
+
+function replyParts(line: EvalLine, ctx: Pick<LineViewContext, 'ranks' | 'playerNames' | 'worst'>): ReplyParts | null {
   const first = line.steps[0];
   if (!ctx.ranks || !first || first.replacement) return null;
   const other: Side = line.side === 'p1' ? 'p2' : 'p1';
@@ -242,13 +260,38 @@ export function replyOf(line: EvalLine, ctx: Pick<LineViewContext, 'ranks' | 'pl
   const name = ctx.playerNames[SIDE_INDEX[other]];
   const hurt = ctx.worst?.(line.side, line);
   if (hurt && hurt.basis !== 'best' && sameAnswer(hurt.label, label)) {
-    const stands = hurt.basis === 'punisher' ? ', from a thinly searched cell' : hurt.cell === null ? '' : `, ${hurt.cell} in its cell`;
-    return { label, rank: `${RATES_LOWEST}${stands}`, off: false };
+    const thin = hurt.basis === 'punisher';
+    const stands = thin ? ', from a thinly searched cell' : hurt.cell === null ? '' : `, ${hurt.cell} in its cell`;
+    return { label, rank: `${RATES_LOWEST}${stands}`, off: false, short: 'hurts most', hurts: { cell: hurt.cell, thin } };
   }
   const at = ctx.ranks[other].findIndex(ranked => sameAnswer(ranked, label));
-  if (at < 0) return { label, rank: `not among ${name}'s ranked choices`, off: true };
-  if (at === 0) return { label, rank: `${name}'s ${rankWords(1)}`, off: false };
-  return { label, rank: `${name}'s ${rankWords(at + 1)} in this search`, off: true };
+  if (at < 0) return { label, rank: `not among ${name}'s ranked choices`, off: true, short: 'not ranked' };
+  if (at === 0) return { label, rank: `${name}'s ${rankWords(1)}`, off: false, short: rankWords(1) };
+  return { label, rank: `${name}'s ${rankWords(at + 1)} in this search`, off: true, short: rankWords(at + 1) };
+}
+
+const CELL_TAG_TITLE = 'The lowest win chance for this choice among the replies the search ranks and tried often enough.';
+
+const THIN_TAG_TITLE = "No reply of this choice was tried often enough; this is the row's lowest reply, from a thinly searched cell.";
+
+export const RANK_TITLE = "The order of the opponent's choices in this search, which can differ from the share the matrix shows; the card lists the top three.";
+
+const tagOf = (parts: ReplyParts | null): LineTag | null => {
+  if (!parts) return null;
+  const text = `(${parts.short})`;
+  if (parts.hurts) return { text, hurts: true, title: parts.hurts.thin ? THIN_TAG_TITLE : CELL_TAG_TITLE };
+  return { text, hurts: false, title: parts.off ? `${RANK_TITLE} ${REPLY_OFF_TOP_TITLE}` : RANK_TITLE };
+};
+
+const READ_NUMBERS_TITLE = 'At worst: the win chance against the reply that hurts this choice most, averaged over every die the search tried. Only replies the search ranks and tried often enough count. A line follows one answer with each die at its likeliest result.';
+
+function readRowOf(line: EvalLine, parts: ReplyParts | null, ctx: Pick<LineViewContext, 'worst'>): { text: string; title: string | null } | null {
+  if (!ctx.worst || line.versus === 'worst') return null;
+  const hurt = ctx.worst(line.side, line);
+  const title = hurt?.cell ? READ_NUMBERS_TITLE : null;
+  if (hurt && hurt.basis !== 'best' && parts?.hurts) return { text: `same line as above: its reply hurts most${hurt.cell === null ? '' : ` (at worst ${hurt.cell})`}`, title };
+  if (hurt && hurt.basis !== 'best' && parts) return { text: `no line against ${hurt.label}, the reply that hurts most${hurt.cell === null ? '' : ` (at worst ${hurt.cell})`}`, title };
+  return { text: 'same line as above: the search names no reply that hurts it more', title: null };
 }
 
 function worstNote(line: EvalLine, reply: LineReply | null, ctx: Pick<LineViewContext, 'worst'>): string | null {
@@ -262,6 +305,21 @@ function tooltipOf(every: string[]): string {
   return every.length === 0 ? `${head}: none to force.` : `${head}:\n${every.join('\n')}`;
 }
 
+type ShortHead = Pick<LineBlockView, 'roleShort' | 'numbers' | 'numbersTitle' | 'tag' | 'stop' | 'stopTitle' | 'seed' | 'readRow' | 'readTitle'>;
+
+function shortHead(line: EvalLine, parts: ReplyParts | null, row: string | null, ctx: LineViewContext): ShortHead {
+  const endPct = winPctText(line.end, line.endFainted);
+  const cell = parts?.hurts?.cell;
+  const draws = unforcedParts(line);
+  const read = readRowOf(line, parts, ctx);
+  return {
+    roleShort: roleShortText(line, ctx.neverActed?.[line.side]), tag: tagOf(parts), stop: stopRow(line, ctx.playerNames), stopTitle: STOP_TITLE,
+    seed: draws && `seed decides: ${draws.words}`, readRow: read?.text ?? null, readTitle: read?.title ?? null,
+    numbers: cell ? `at worst ${cell} · line ends ${endPct}` : row === null ? `line ends ${endPct}` : `row ${row} · line ends ${endPct}`,
+    numbersTitle: cell ? READ_NUMBERS_TITLE : LINE_DIFFERS_SENTENCE,
+  };
+}
+
 /** Player 1's lines first, each player's engine line before the played line; a played engine move has one line. */
 export function lineBlocks(lines: readonly EvalLine[], ctx: LineViewContext): LineBlockView[] {
   const order = (line: EvalLine) => (line.side === 'p1' ? 0 : 2) + (line.for.includes('engine') ? 0 : 1);
@@ -270,11 +328,13 @@ export function lineBlocks(lines: readonly EvalLine[], ctx: LineViewContext): Li
     const player = ctx.playerNames[SIDE_INDEX[line.side]];
     const endPct = winPctText(line.end, line.endFainted);
     const row = ctx.rowValues?.[line.side]?.[line.for.includes('engine') ? 'engine' : 'played'] ?? null;
-    const reply = replyOf(line, ctx);
+    const parts = replyParts(line, ctx);
+    const reply = parts && { label: parts.label, rank: parts.rank, off: parts.off };
     return {
       key: `${line.side}-${line.label}-${index}`, line, player, role: roleText(line, ctx.neverActed?.[line.side]),
       end: row === null ? `ends at ${endPct} for ${player}` : `row ${row}, this line ends at ${endPct}`, endPct, row, differs: row !== null && row !== endPct, reply,
       rows, tooltip: tooltipOf(every), note: unforcedNote(line), endNote: endNote(line, ctx.playerNames), worstNote: worstNote(line, reply, ctx),
+      ...shortHead(line, parts, row, ctx),
     };
   });
 }

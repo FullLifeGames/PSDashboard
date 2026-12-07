@@ -35,7 +35,7 @@ function choicesOf(board: Battle, clicks: Clicks): [string, string] {
 function cellOf(board: Battle, rules: Rules, clicks: Clicks) {
   const before = liveState(board);
   const [p1Choice, p2Choice] = choicesOf(board, clicks);
-  const cell = endgameChildren(positionOf(board, rules), p1Choice, p2Choice, 6);
+  const cell = endgameChildren(positionOf(board, rules), p1Choice, p2Choice, 6, { tree: false });
   expect(liveState(board), 'the live board').toBe(before);
   return { cell, shares: cell.children.map(child => child.share).sort((a, b) => a - b) };
 }

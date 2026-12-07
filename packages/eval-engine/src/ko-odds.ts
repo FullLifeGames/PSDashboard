@@ -61,8 +61,7 @@ function accuracyStageMultiplier(stages: number): number {
 }
 
 export function critRate(gen: number, critRatio: number): number | null {
-  // Stage 0 or 1 only (the move's own ratio); higher effective stages
-  // (Super Luck, Scope Lens, focus energy) fail closed at the call site.
+  // Stage 0 or 1 only; higher stages (Super Luck, Scope Lens, focus energy) fail closed at the call site.
   const stage = Math.max(0, Math.min(1, (critRatio || 1) - 1));
   if (stage === 1) return 1 / 8;
   return gen >= 7 ? 1 / 24 : 1 / 16;
@@ -180,6 +179,7 @@ export function boundaryEvent(
 ): BoundaryEvent | null {
   // `tera`: a body whose side clicks Tera this turn is read as the click makes it, before any move lands.
   const genNum = battle.gen;
+  // Gens 1 and 2 roll damage over 217 to 255 (mods gen1/gen2 `getDamage`), Gen 1 crits by Speed: no 16 rolls to count.
   if (genNum <= 2 || genNum > 9) return null;
   const move = battle.dex.moves.get(moveId);
   if (unpriceable(attacker, defender, move)) return null;

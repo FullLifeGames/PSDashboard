@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { endgameChildren } from '../src/endgame/children';
 import { ForcedWinProver, PROVER_BUDGET } from '../src/endgame/prover';
 import { createRootPosition, positionBattle } from '../src/forward-model';
-import { loadSimMods } from '../src/forward/sim-mods';
+import { loadSimMods, loadSimModsFor } from '../src/forward/sim-mods';
 import type { StaticRuleset } from '../src/eval-function';
 import { forcedWinFor } from '../src/search/forced-win';
 import type { ForcedWinInput, TeraAllowance } from '../src/types';
@@ -35,27 +35,54 @@ const rankedScene = (name: string) => JSON.parse(readFileSync(new URL(`./fixture
 
 const modOf = (ruleset: StaticRuleset | undefined) => (ruleset === 'champions' ? 'gen9championsdoublescustomgame' : 'gen9doublescustomgame');
 
+async function expectProof(name: string) {
+  const board = budgetScene(name);
+  await loadSimModsFor(board.serialized);
+  const root = createRootPosition(board.serialized, board.input.ruleset);
+  const outcome = forcedWinFor(root, board.input);
+  expect(outcome, `${name} proves`).not.toBeNull();
+  expect(outcome!.side).toBe(board.expected.side);
+  expect(outcome!.proof.mass).toBeCloseTo(board.expected.mass, 9);
+  expect(outcome!.proof.turns).toBe(board.expected.turns);
+  expect(outcome!.proof.cells).toBeLessThanOrEqual(PROVER_BUDGET.cells);
+}
+
 describe('the budget scenes: the third root candidate finds its cells again', () => {
   test.each([
     ['Doubles OU 2695084835 turn 8 (the trace scene)', 'gen9doublesou-2695084835-t8'],
-    ['VGC 2400507766 turn 7', 'gen9vgc2025regi-2400507766-t7'],
     ['VGC 2474083068 turn 10', 'gen9vgc2025regh-2474083068-t10'],
     ['VGC 2532857804 turn 7', 'gen9vgc2026regf-2532857804-t7'],
-  ])('%s', async (_title, name) => {
-    const board = budgetScene(name);
-    await loadSimMods('gen9doublescustomgame');
-    const root = createRootPosition(board.serialized, board.input.ruleset);
-    const outcome = forcedWinFor(root, board.input);
-    expect(outcome, `${name} proves`).not.toBeNull();
-    expect(outcome!.side).toBe(board.expected.side);
-    expect(outcome!.proof.mass).toBeCloseTo(board.expected.mass, 9);
-    expect(outcome!.proof.turns).toBe(board.expected.turns);
-    expect(outcome!.proof.cells).toBeLessThanOrEqual(PROVER_BUDGET.cells);
+  ])('%s', async (_title, name) => expectProof(name));
+});
+
+describe('a cell the cap of 48 plays prices on first-play estimates', () => {
+  test('VGC 2400507766 turn 7 finds no proof within the production budget', async () => {
+    const board = budgetScene('gen9vgc2025regi-2400507766-t7');
+    await loadSimModsFor(board.serialized);
+    expect(forcedWinFor(createRootPosition(board.serialized, board.input.ruleset), board.input)).toBeNull();
   });
 });
 
-describe('a die turned for the price marks its child (singles and doubles)', () => {
-  test('singles: a second Spiky Shield holds one time in three; the one child the recorded turn does not show is turned', async () => {
+describe('the heaviest children prove first, so a small branch cannot take the cells of the large ones', () => {
+  test.each([
+    ['singles 2658661545 turn 20 keeps its proof within 100 cells', 'gen9ou-2658661545-t20'],
+    ['Champions VGC 2688023429 turn 8 keeps its proof within 100 cells', 'gen9championsvgc2026regmbbo3-2688023429-t8'],
+  ])('%s', async (_title, name) => expectProof(name));
+});
+
+describe('the caveat of a proof that prices a capped cell on a first-play estimate', () => {
+  test.each([
+    ['Champions VGC 2688023429 turn 8 says sampled-rolls', 'gen9championsvgc2026regmbbo3-2688023429-t8', 'sampled-rolls'],
+    ['Doubles OU 2695084835 turn 8 is a one-turn proof that says sampled-rolls', 'gen9doublesou-2695084835-t8', 'sampled-rolls'],
+  ])('%s', async (_title, name, caveat) => {
+    const board = budgetScene(name);
+    await loadSimModsFor(board.serialized);
+    expect(forcedWinFor(createRootPosition(board.serialized, board.input.ruleset), board.input)!.proof.caveat).toBe(caveat);
+  });
+});
+
+describe('the children of a cell priced by its dice tree (singles and doubles)', () => {
+  test('singles: a second Spiky Shield holds one time in three; the tree prices three children and turns none', async () => {
     await loadSimMods('gen9championsou');
     const battle = battleOf('gen9customgame', [set('Chesnaught', ['spikyshield', 'woodhammer'], { level: 100 })], [set('Garchomp', ['dragonclaw'], { level: 100 })]);
     const chesnaught = battle.sides[0].active[0]!;
@@ -66,11 +93,11 @@ describe('a die turned for the price marks its child (singles and doubles)', () 
     const root = createRootPosition(JSON.stringify(State.serializeBattle(battle)), 'standard');
     const cell = endgameChildren(root, 'move spikyshield', 'move dragonclaw', 6);
     expect(positionBattle(root).gameType).toBe('singles');
-    expect(cell.children).toHaveLength(2);
-    expect(cell.children.filter(child => child.turned)).toHaveLength(1);
+    expect(cell.children).toHaveLength(3);
+    expect(cell.children.filter(child => child.turned)).toHaveLength(0);
   });
 
-  test('doubles, the tie path: each of the two orders keeps its recorded child and turns the confusion once', async () => {
+  test('doubles, the tie path: the tree prices ten children and turns none', async () => {
     await loadSimMods('gen9championsou');
     const slow = { evs: { hp: 252, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 } };
     const battle = battleOf(
@@ -79,8 +106,8 @@ describe('a die turned for the price marks its child (singles and doubles)', () 
     battle.sides[0].active[0]!.addVolatile('confusion');
     const root = createRootPosition(JSON.stringify(State.serializeBattle(battle)), 'standard');
     const cell = endgameChildren(root, 'move tackle 1, move splash', 'move tackle 1, move splash', 6);
-    expect(cell.children).toHaveLength(4);
-    expect(cell.children.filter(child => child.turned)).toHaveLength(2);
+    expect(cell.children).toHaveLength(10);
+    expect(cell.children.filter(child => child.turned)).toHaveLength(0);
   });
 
   test('a class cell has no turned child (the lazy pass leaves it alone)', async () => {
@@ -125,8 +152,8 @@ describe('the lazy pass is a lower bound of the full proof (candidate by candida
     }
   });
 
-  test('the rows compared candidates where both passes finished, and the pass left real mass aside in some', () => {
+  test('the rows compared candidates where both passes finished, and the pass left no mass aside on these scenes', () => {
     expect(compared).toBeGreaterThan(5);
-    expect(leftAside).toBeGreaterThan(0);
+    expect(leftAside).toBe(0);
   });
 });

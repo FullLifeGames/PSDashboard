@@ -3,7 +3,7 @@ import { Dex } from '@pkmn/sim';
 import * as championsMod from '@pkmn/mods/champions';
 import { createInferrerState } from '../src/inference/inferrer-state';
 import { readLine } from '../src/inference/log-line';
-import { contactLands } from '../src/inference/item-evidence';
+import { contactLands } from '../src/inference/contact-tell';
 import { dexOf, rulesDex, type RulesDex } from '../src/rules-dex';
 import { factsOf } from '../src/set-coherence';
 import { fillsOpenMove } from '../src/team/open-moves';
@@ -54,20 +54,20 @@ const items = changed('items', []);
 const conditions = changed('conditions', []);
 
 describe('the sweep sees what the mod changes', () => {
-  test('the changed entries are the ones the round-67 diff and the fact check counted', () => {
-    // By id, not by row: the mod's 16 typed Hidden Power rows share one id (the fact check counts rows).
+  test('the changed entries are the ones the mod data holds', () => {
+    // By id, not by row: the mod's 16 typed Hidden Power rows share one id.
     expect(moves.type?.map(row => row.id).sort()).toEqual(['growth', 'snaptrap']);
     expect(moves.basePower?.length).toBe(25);
-    expect(moves.accuracy?.length).toBe(5);
+    expect(moves.accuracy?.length).toBe(10);
     expect(moves.flags?.length).toBe(8);
     expect(moves.flags?.map(row => row.id)).toContain('doubleshock');
-    expect(moves.onDisableMove?.length).toBe(4);
-    expect(moves.secondaries?.length).toBe(4);
+    expect(moves.onDisableMove?.length).toBe(5);
+    expect(moves.secondaries?.length).toBe(5);
     expect(moves.pp?.length).toBe(105);
     expect(moves.onModifyMove?.map(row => row.id)).toEqual(['curse']);
     expect(Object.keys(moves).filter(field => ['category', 'priority'].includes(field))).toEqual([]);
     expect([...new Set(Object.values(abilities).flat().map(row => row.id))].sort())
-      .toEqual(['angershell', 'berserk', 'emergencyexit', 'healer', 'naturalcure', 'regenerator', 'runaway', 'unseenfist', 'wimpout']);
+      .toEqual(['angershell', 'berserk', 'emergencyexit', 'flashfire', 'healer', 'naturalcure', 'regenerator', 'runaway', 'stalwart', 'toxicboost', 'unseenfist', 'wimpout']);
     expect([...new Set(Object.values(items).flat().map(row => row.id))]).toEqual(['ejectbutton']);
     expect([...new Set(Object.values(conditions).flat().map(row => row.id))].sort()).toEqual(expect.arrayContaining(['frz', 'par', 'slp']));
   });

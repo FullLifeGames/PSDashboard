@@ -32,7 +32,6 @@ interface EvalPanelProps {
   /** Smogon usage/sets still loading: a sweep started now builds teams without the guessed fills. */
   smogonPending?: boolean;
   showAuto: boolean;
-  showTera: boolean;
   engines?: EngineChoice;
   graph: EvalGraphState;
   /** The gold curve's scores (`scores[turn − 1]`) and the fainted share of the variation's own board before each. */
@@ -60,6 +59,7 @@ interface EvalPanelProps {
   playOutProgress?: PlayOutProgress | null;
   graphMaxTurn?: number;
   analysisTurn?: number | null;
+  gameId?: string;
 }
 
 function useReportView(report: GameReport | null | undefined, analysisTurn: number | null | undefined) {
@@ -87,6 +87,12 @@ function useReportView(report: GameReport | null | undefined, analysisTurn: numb
   return { view, setView, startedFrom };
 }
 
+function useReviewFold(gameId: string | undefined) {
+  const [fold, setFold] = useState({ gameId, open: false });
+  if (fold.gameId !== gameId) setFold({ gameId, open: false });
+  return { reviewOpen: fold.gameId === gameId && fold.open, onReviewToggle: (open: boolean) => setFold({ gameId, open }) };
+}
+
 function EndedResultNotice({ winner, positionLabel }: { winner: string | null; positionLabel?: string | null }) {
   return (
     <div role="status" style={{ fontSize: 11, color: '#cde', marginTop: 4 }}>
@@ -104,7 +110,6 @@ function PanelHeader({ running, ...props }: EvalPanelProps & { running: boolean 
         onPrefsChange={props.onPrefsChange}
         running={running}
         showAuto={props.showAuto}
-        showTera={props.showTera}
         onEvaluate={props.ended ? undefined : props.onEvaluate}
         onCancel={props.onCancel}
         result={props.result}
@@ -163,6 +168,7 @@ export function EvalPanel(props: EvalPanelProps) {
   const hasGraph = graph.scores.some(score => score !== null);
 
   const { view, setView, startedFrom } = useReportView(report, analysisTurn);
+  const reviewFold = useReviewFold(props.gameId);
   const selectTurn = onSelectTurn
     ? (turn: number, line?: 'main' | 'variation') => {
       onSelectTurn(turn, line);
@@ -188,6 +194,7 @@ export function EvalPanel(props: EvalPanelProps) {
           running={running}
           hasGraph={hasGraph}
           selectTurn={selectTurn}
+          {...reviewFold}
           showReportView={showReportView}
           onBackToReport={() => setView('report')}
           onBackToMain={props.onBackToMain && (() => props.onBackToMain?.(startedFrom?.view === 'turn' ? startedFrom.turn : null))}
