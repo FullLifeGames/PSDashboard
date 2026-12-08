@@ -8577,7 +8577,7 @@ async function exportPosition(
 type WorldReadContext = {
   id: string; replay: { id: string; log: string; formatid?: string }; p1Team: Parameters<typeof buildChoiceLockContext>[1]['p1Team'];
   p2Team: Parameters<typeof buildChoiceLockContext>[1]['p2Team']; snapshots: ReturnType<typeof parseReplayLogWithObservations>['snapshots'];
-  instrument: ReturnType<typeof passInstrument>; legacy: boolean; replaySettings: ReturnType<typeof bankSettings>;
+  instrument: ReturnType<typeof passInstrument>; legacy: boolean; replaySettings: Awaited<ReturnType<typeof bankSettings>>;
   sampleCount: Parameters<typeof bankSearch>[0]['samples']; gameType: Sample['gameType'];
 };
 
@@ -8721,7 +8721,7 @@ describe.skipIf(!process.env.EVAL_CALIBRATION)('eval calibration against real re
       // Observations drive spread inference — same path the app takes.
       const parsed = parseReplayLogWithObservations(replay.log);
       const { snapshots, observations } = parsed;
-      const replaySettings = bankSettings(replay);
+      const replaySettings = await bankSettings(replay);
       // With the fills the build is the app's own chain (round 52): enriched
       // infos, the two-stage solve, the hidden-power evidence — the teams a
       // user sees, so the bank grades what the app ships. The switches:

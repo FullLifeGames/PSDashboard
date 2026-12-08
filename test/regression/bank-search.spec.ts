@@ -35,18 +35,30 @@ test('auto: at the threshold the bank runs the app tree search', { timeout: 600_
 
 const header = (format: string) => `|gametype|singles\n|gen|9\n|tier|[Gen 9] ${format}\n|player|p1|A|\n|player|p2|B|\n`;
 
-test('Tera like the app: no click -> none, ladder click -> everyone, draft click -> only the species that clicked', () => {
+test('Tera like the app: no click -> none, ladder click -> everyone, draft click -> only the species that clicked', async () => {
   const noClick = header('OU') + '|switch|p1a: Chomp|Garchomp, M|100/100\n';
   const click = noClick + '|-terastallize|p1a: Chomp|Fire\n';
-  expect(bankSettings({ id: 'gen9ou-1', formatid: 'gen9ou', log: noClick }).tera).toBe(false);
-  expect(bankSettings({ id: 'gen9ou-2', formatid: 'gen9ou', log: click }).tera).toBe(true);
-  expect(bankSettings({ id: 'gen9draft-3', formatid: 'gen9draft', log: click }).tera).toEqual({ p1: ['Garchomp'], p2: [] });
+  expect((await bankSettings({ id: 'gen9ou-1', formatid: 'gen9ou', log: noClick })).tera).toBe(false);
+  expect((await bankSettings({ id: 'gen9ou-2', formatid: 'gen9ou', log: click })).tera).toBe(true);
+  expect((await bankSettings({ id: 'gen9draft-3', formatid: 'gen9draft', log: click })).tera).toEqual({ p1: ['Garchomp'], p2: [] });
 });
 
-test('rule set like the app: Champions, VGC outside Champions, every other format standard', () => {
-  expect(bankSettings({ id: 'gen9championsvgc2026regmabo3-1', formatid: 'gen9championsvgc2026regmabo3', log: '|gametype|doubles\n|gen|9' }).ruleset).toBe('champions');
-  expect(bankSettings({ id: 'gen9vgc2026regi-2', formatid: 'gen9vgc2026regi', log: '|gametype|doubles\n|gen|9' }).ruleset).toBe('vgc');
-  expect(bankSettings({ id: 'gen9doublesou-3', formatid: 'gen9doublesou', log: '|gametype|doubles\n|gen|9' }).ruleset).toBe('standard');
+const doublesLog = '|gametype|doubles\n|gen|9';
+
+test('rule set like the app: Champions, VGC outside Champions, every other format standard', async () => {
+  const settings = (formatid: string, log = doublesLog) => bankSettings({ id: `${formatid}-1`, formatid, log });
+  expect((await settings('gen9championsvgc2026regmabo3')).ruleset).toBe('champions');
+  expect((await settings('gen9vgc2026regi')).ruleset).toBe('vgc');
+  expect((await settings('gen9doublesou')).ruleset).toBe('standard');
+});
+
+test.each([
+  ['Champions VGC Reg M-B', 'gen9championsvgc2026regmbbo3', doublesLog],
+  ['Champions OU', 'gen9championsou', '|gametype|singles\n|gen|9'],
+])('%s: the bank settings load the Champions mods before the resolver reads the format', async (_name, formatid, log) => {
+  const settings = await bankSettings({ id: `${formatid}-1`, formatid, log });
+  expect(settings.ruleset).toBe('champions');
+  expect(settings.sleepClause).toBeTypeOf('boolean');
 });
 
 test('played combo like the app sweep: the log of snapshot[turn], kept when a slot or a singles action was played', () => {

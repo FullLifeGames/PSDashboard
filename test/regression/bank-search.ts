@@ -3,6 +3,7 @@ import {
   searchPosition, searchTreesOrchestrated,
   type EvalResult, type EvalSettings, type StaticRuleset, type TeraAllowance,
 } from '@fulllifegames/eval-engine';
+import { loadReplayMods } from '../../src/lib/replay-mods';
 import { formatEnforcesSleepClause, getBranchSimulatorFormat, inferReplayFormatId, replayRuleset, type GameRules } from '@fulllifegames/replay-core';
 
 export interface BankSearchInput {
@@ -27,7 +28,8 @@ export function bankSearch(input: BankSearchInput): Promise<EvalResult> {
   return Promise.resolve(searchPosition(serialized, { ...settings, depth: resolved.depth, samples: resolved.samples }));
 }
 
-export function bankSettings(replay: { id?: string; formatid?: string; log: string }): { tera: TeraAllowance; sleepClause: boolean; ruleset: StaticRuleset } {
+export async function bankSettings(replay: { id?: string; formatid?: string; log: string }): Promise<{ tera: TeraAllowance; sleepClause: boolean; ruleset: StaticRuleset }> {
+  await loadReplayMods(replay);
   return {
     tera: resolveTeraPreference('auto', inferReplayFormatId(replay), replay.log),
     sleepClause: formatEnforcesSleepClause(getBranchSimulatorFormat(replay)),
