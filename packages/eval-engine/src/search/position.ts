@@ -3,8 +3,8 @@ import {
   advancePosition, createRootPosition, positionBattle, type ChoiceOption, type SimPosition,
 } from '../forward-model.ts';
 import {
-  applyTrendExtrapolation, applyTrendTiebreak, attachLines, cellKey, meanTrend, rankFromMatrix, selectExpansionCells,
-  selectTieProbeCells, toResult, TOP_EXPANSION, type PvStep, type Ranked,
+  applyTrendExtrapolation, applyTrendTiebreak, attachLines, cellKey, meanTrend, playedChoicesOf, rankFromMatrix,
+  selectExpansionCells, selectTieProbeCells, toResult, TOP_EXPANSION, type PvStep, type Ranked,
 } from '../rank.ts';
 import { koOddsForOptions } from '../cell-blend.ts';
 import { playedBoundsOf } from '../branch/action-bound.ts';
@@ -127,14 +127,15 @@ function applyTrendLayers(
   if (!(!stopped && !restrictCandidates && !isCombined(p1Options) && !isCombined(p2Options))) return;
   const settings: EvalSettings = { ...state.settings, depth: 1, samples: 1, keepPlayed: undefined };
   const search = (serialized: string) => subSearch(serialized, settings, state.matchupCache);
-  for (const [i, j] of selectTieProbeCells(state.matrix, result, state.trendMap)) {
+  const played = playedChoicesOf(result, state.settings.keepPlayed);
+  for (const [i, j] of selectTieProbeCells(state.matrix, result, state.trendMap, played)) {
     const draws = state.baseDraws.get(cellKey(i, j));
     const trend = draws
       ? meanTrend(draws.map(draw => probeDraw(state.root, p1Options[i].choice, p2Options[j].choice, draw, search, state.matchupCache).trend))
       : search(state.matrix.children[i][j].serialized).score - state.staticValues[i][j];
     state.trendMap.set(cellKey(i, j), trend);
   }
-  applyTrendExtrapolation(state.matrix, result, state.trendMap);
+  applyTrendExtrapolation(state.matrix, result, state.trendMap, undefined, played);
   applyTrendTiebreak(state.matrix, result, state.trendMap);
 }
 

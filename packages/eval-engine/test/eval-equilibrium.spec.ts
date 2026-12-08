@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { test, expect, describe } from 'vitest';
 import { Battle, State, Teams, toID } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
-import { searchOrchestrated } from '../src/orchestrator';
+import { searchOrchestrated, type SearchExecutor } from '../src/orchestrator';
 import { createLocalExecutor, searchPosition } from '../src/search';
 import type { EvalResult, EvalSettings } from '../src/types';
 import {
-  applyTrendExtrapolation, applyTrendTiebreak, cellKey, rankFromMatrix, selectTieProbeCells,
+  applyTrendExtrapolation, applyTrendTiebreak, cellKey, playedChoicesOf, rankFromMatrix, selectTieProbeCells,
   solveMatrixGame, toResult, TIE_EPSILON, TREND_MARGIN, type ValueMatrix,
 } from '../src/rank';
 
@@ -193,6 +193,19 @@ describe('horizon-trend tiebreak', () => {
     const clear = matrixOf([[0.3], [0.1]]);
     expect(selectTieProbeCells(clear, resultOf(clear), new Map())).toEqual([]);
   });
+
+  test('the played row outside the tie gets its decisive cells probed after the tied rows, once', () => {
+    const matrix = matrixOf([[0.1], [0.1], [-0.5]]);
+    const result = resultOf(matrix);
+    expect(selectTieProbeCells(matrix, result, new Map(), { p1: 'p1c2' })).toEqual([[0, 0], [1, 0], [2, 0]]);
+    expect(selectTieProbeCells(matrix, result, new Map(), { p1: 'p1c1' })).toEqual([[0, 0], [1, 0]]);
+    expect(selectTieProbeCells(matrix, result, new Map([[cellKey(2, 0), 0.1]]), { p1: 'p1c2' })).toEqual([[0, 0], [1, 0]]);
+  });
+
+  test('a lone top row has no tie, so the played row is not probed either', () => {
+    const matrix = matrixOf([[0.3], [0.1], [-0.5]]);
+    expect(selectTieProbeCells(matrix, resultOf(matrix), new Map(), { p1: 'p1c2' })).toEqual([]);
+  });
 });
 
 describe('horizon-trend extrapolation (2b)', () => {
@@ -298,6 +311,65 @@ describe('horizon-trend extrapolation (2b)', () => {
     expect(applyTrendExtrapolation(matrix, result, new Map([[cellKey(0, 0), -0.5]]), 0.5)).toBe(false);
     expect(matrix.values[0][0]).toBe(0.3);
   });
+
+  test('the played row outside the tie shifts by its own trend, so the regret keeps one yardstick', () => {
+    const matrix = matrixOf([[0.1], [0.1], [-0.5]]);
+    const result = resultOf(matrix);
+    const trends = new Map([[cellKey(0, 0), 0.1], [cellKey(1, 0), 0.1], [cellKey(2, 0), 0.3]]);
+    expect(applyTrendExtrapolation(matrix, result, trends, 0.5, { p1: 'p1c2' })).toBe(true);
+    const ev = (choice: string) => result.perSide.p1.find(row => row.choice === choice)!.ev;
+    expect(ev('p1c2')).toBeCloseTo(-0.35, 10);
+    expect(matrix.values[2][0]).toBeCloseTo(-0.35, 10);
+    expect(ev('p1c0') - ev('p1c2')).toBeCloseTo(0.5, 10);
+    expect(result.perSide.p1.map(row => row.choice)).toEqual(['p1c0', 'p1c1', 'p1c2']);
+  });
+
+  test('a p2 played row outside the tie shifts in p2 perspective', () => {
+    const matrix = matrixOf([[-0.1, -0.1, 0.5]]);
+    const result = resultOf(matrix);
+    const trends = new Map([[cellKey(0, 0), -0.06], [cellKey(0, 1), 0.06], [cellKey(0, 2), -0.2]]);
+    expect(applyTrendExtrapolation(matrix, result, trends, 0.5, { p2: 'p2c2' })).toBe(true);
+    expect(result.perSide.p2.find(row => row.choice === 'p2c2')!.ev).toBeCloseTo(-0.4, 10);
+  });
+
+  test('a played row inside the tie is shifted once, as a tied row', () => {
+    const matrix = matrixOf([[0.1], [0.1], [-0.5]]);
+    const result = resultOf(matrix);
+    const trends = new Map([[cellKey(0, 0), -0.05], [cellKey(1, 0), +0.05]]);
+    expect(applyTrendExtrapolation(matrix, result, trends, 0.5, { p1: 'p1c1' })).toBe(true);
+    expect(matrix.values[0][0]).toBeCloseTo(0.075, 10);
+    expect(matrix.values[1][0]).toBeCloseTo(0.125, 10);
+    expect(matrix.values[2][0]).toBe(-0.5);
+  });
+
+  test('an unpriced played row forfeits the group instead of comparing a shifted row with a bare one', () => {
+    const matrix = matrixOf([[0.1], [0.1], [-0.5]]);
+    const result = resultOf(matrix);
+    const trends = new Map([[cellKey(0, 0), -0.05], [cellKey(1, 0), +0.05]]);
+    expect(applyTrendExtrapolation(matrix, result, trends, 0.5, { p1: 'p1c2' })).toBe(false);
+    expect(matrix.values.map(row => row[0])).toEqual([0.1, 0.1, -0.5]);
+  });
+
+  test('a played row beside a lone top row has no group to join', () => {
+    const matrix = matrixOf([[0.3], [0.1]]);
+    const result = resultOf(matrix);
+    expect(applyTrendExtrapolation(matrix, result, new Map([[cellKey(0, 0), -0.5], [cellKey(1, 0), 0.4]]), 0.5, { p1: 'p1c1' })).toBe(false);
+    expect(matrix.values.map(row => row[0])).toEqual([0.3, 0.1]);
+  });
+
+  test('playedChoicesOf names the ranked row each side played, singles actions and switches alike', () => {
+    const matrix: ValueMatrix = {
+      p1Options: [{ choice: 'move tackle', label: 'Tackle' }, { choice: 'move growl', label: 'Growl' }],
+      p2Options: [{ choice: 'switch 2', label: '→ Eevee' }, { choice: 'move splash', label: 'Splash' }],
+      values: [[0, 0], [0, 0]],
+      ended: [[false, false], [false, false]],
+    };
+    const result = resultOf(matrix);
+    expect(playedChoicesOf(result, { p1: { kind: 'move', name: 'Tackle' }, p2: { kind: 'switch', name: 'Eevee', species: 'Eevee' } }))
+      .toEqual({ p1: 'move tackle', p2: 'switch 2' });
+    expect(playedChoicesOf(result, { p1: { kind: 'move', name: 'Surf' }, p2: null })).toEqual({});
+    expect(playedChoicesOf(result, undefined)).toEqual({});
+  });
 });
 
 describe('the floor of a trend-corrected row stays its lowest cell', () => {
@@ -378,4 +450,37 @@ describe('the floor of a trend-corrected row stays its lowest cell', () => {
     expect(result.perSide.p1[0].label).toMatch(/^Lead /);
     expect(expectFloorsInTable(result)).toBeGreaterThan(0);
   }, 120_000);
+});
+
+describe('the trend layer reads singles-shaped lists only', () => {
+  const orchestrate = async (p1: string[], p2: string[], keepPlayed: EvalSettings['keepPlayed']) => {
+    const probes: [number, number][] = [];
+    const executor: SearchExecutor = {
+      choices: async () => ({
+        p1: p1.map(choice => ({ choice, label: choice })), p2: p2.map(choice => ({ choice, label: choice })),
+        rootValue: 0, rootEnded: false,
+      }),
+      evalCells: async jobs => jobs.map(job => ({ i: job.i, j: job.j, value: job.i < 2 ? 0.1 : -0.5, ended: false })),
+      subSearch: async job => {
+        probes.push([job.i, job.j]);
+        return { score: 0.2, interval: 0, depthCompleted: 1, perSide: { p1: [], p2: [] } };
+      },
+      prove: async () => null,
+    };
+    const result = await searchOrchestrated(executor, { depth: 1, samples: 1, mode: 'matrix', tera: false, prove: false, keepPlayed });
+    return { probes, result };
+  };
+
+  test('singles lists probe the tied rows and the played row outside the tie', async () => {
+    const { probes } = await orchestrate(['move a', 'move b', 'move c'], ['move x'], { p1: { kind: 'move', name: 'C' } });
+    expect(probes).toEqual([[0, 0], [1, 0], [2, 0]]);
+  });
+
+  test('doubles lists carry combined choices and get no probe, played row or not', async () => {
+    const { probes, result } = await orchestrate(
+      ['move a 1, move b 2', 'move a 1, move c 2', 'move a 1, move d 2'], ['move x 1, move y 2'],
+      { p1Slots: [{ kind: 'move', name: 'A', targetLoc: 1 }, { kind: 'move', name: 'D', targetLoc: 2 }] });
+    expect(probes).toEqual([]);
+    expect(result.perSide.p1.map(row => row.ev)).toEqual([0.1, 0.1, -0.5]);
+  });
 });
