@@ -26,6 +26,7 @@ const DURATION_WORDS: Record<string, DrawWords> = {
   'slp turns': { words: 'sleep turns', plural: true },
   'confusion turns': { words: 'confusion turns', plural: true },
   'partiallytrapped turns': { words: 'trap turns', plural: true },
+  'partialtrappinglock turns': { words: 'trap turns', plural: true },
   'lockedmove turns': { words: 'lock turns', plural: true },
 };
 

@@ -219,7 +219,7 @@ describe('the note under a line names what the click cannot force', () => {
   });
 
   test.each([
-    ['partiallytrapped turns', 'trap turns'], ['slp turns', 'sleep turns'], ['confusion turns', 'confusion turns'], ['lockedmove turns', 'lock turns'],
+    ['partiallytrapped turns', 'trap turns'], ['partialtrappinglock turns', 'trap turns'], ['slp turns', 'sleep turns'], ['confusion turns', 'confusion turns'], ['lockedmove turns', 'lock turns'],
   ])('the duration word "%s" reads "%s" in the note and in the seed row, singles and doubles', (word, words) => {
     expect(noteOf(word)).toBe(`The click cannot force ${words}. The seed decides them.`);
     expect(lineBlocks([{ ...singlesLine, unforced: [word] }], singles)[0].seed).toBe(`seed decides: ${words}`);
