@@ -17,6 +17,9 @@ import { readFileSync } from 'node:fs';
 import { createRootPosition, legalChoices, positionBattle } from '../src/forward-model';
 import { makeNode } from '../src/search/mcts-node';
 import { searchOptions } from '../src/search/options';
+import { playedBoundsOf } from '../src/branch/action-bound';
+import { createLocalExecutor } from '../src/search/position';
+import { searchOrchestrated } from '../src/orchestrator';
 import { createMatchupCache } from '../src/eval-function';
 import { createLocalTreeExecutor, searchTreesOrchestrated } from '../src/tree-orchestrator';
 import type { StaticRuleset } from '../src/eval-function';
@@ -328,6 +331,68 @@ describe('moves onto the partner at the root', () => {
     const child = makeNode(createRootPosition(position.serialized, position.ruleset), position.tera ?? true, createMatchupCache(position.ruleset), undefined, position.sleepClause);
     expect(child.p2Options.some(option => / -[12]\b/.test(option.choice) && /pollenpuff|uturn/.test(option.choice))).toBe(false);
     expect(positionBattle(child.position).gameType).toBe('doubles');
+  });
+});
+
+describe('doubles: the root list of a slot that fell before it moved (Doubles OU 2663093831 turn 7, Orthworm)', () => {
+  const name = 'gen9doublesou-2663093831-t7-played';
+  const fellSlot = (position: Position) => slotsOf(position, 'p1').indexOf(null);
+  const allowedFill = (choice: string, bound: SlotBound, slot: number): boolean => {
+    const tokens = (choice.split(',')[slot] ?? '').trim().split(' ');
+    return tokens[0] === 'switch' ? !bound.switchOut : !bound.moves.includes(tokens[1] ?? '');
+  };
+  const boundOf = (position: Position, root: ReturnType<typeof createRootPosition>) => {
+    const bound = playedBoundsOf(positionBattle(root), position.keepPlayed.fell)?.p1?.[fellSlot(position)];
+    if (!bound) throw new Error('the board carries no order bound');
+    return bound;
+  };
+
+  test('the log rules out Protect and the switch before Orthworm, and the search is told so', () => {
+    const position = fixture(name);
+    const root = createRootPosition(position.serialized, position.ruleset);
+    expect(boundOf(position, root)).toEqual({ moves: ['protect'], switchOut: true });
+  });
+
+  test('the root list keeps a row of the played Protect whose fill the bound allows, with or without the fall mark', () => {
+    const position = fixture(name);
+    const root = createRootPosition(position.serialized, position.ruleset);
+    const bound = boundOf(position, root);
+    const keep = slotsOf(position, 'p1');
+    const listed = (fell?: PlayedTurn['fell']) => findConsistentOptions(
+      searchOptions(root, 'p1', { tera: position.tera, keep, sleepClause: position.sleepClause, fell }), keep);
+    expect(listed(position.keepPlayed.fell).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(true);
+    expect(listed(undefined).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(false);
+  });
+
+  test('the tree root lists the same allowed fill', () => {
+    const position = fixture(name);
+    const root = createRootPosition(position.serialized, position.ruleset);
+    const bound = boundOf(position, root);
+    const node = makeNode(root, position.tera ?? true, createMatchupCache(position.ruleset), position.keepPlayed, position.sleepClause);
+    expect(findConsistentOptions(node.p1Options, slotsOf(position, 'p1')).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(true);
+  });
+
+  test('a side without a fall mark lists the same rows with or without the bound', () => {
+    const position = fixture('gen9vgc2026regi-2630685175-t7-played');
+    const root = createRootPosition(position.serialized, position.ruleset);
+    const keep = slotsOf(position, 'p2');
+    const rows = (fell?: PlayedTurn['fell']) => searchOptions(root, 'p2', { tera: position.tera, keep, sleepClause: position.sleepClause, fell }).map(row => row.choice);
+    expect(rows(position.keepPlayed.fell)).toEqual(rows(undefined));
+  });
+
+  test('the depth-1 grade holds the fallen slot at a fill the log allows: regret 0, no tier', { timeout: 300_000 }, async () => {
+    const position = fixture(name);
+    const root = createRootPosition(position.serialized, position.ruleset);
+    const bound = boundOf(position, root);
+    const result = await searchOrchestrated(createLocalExecutor(position.serialized, position.ruleset), {
+      depth: 1, samples: 1, mode: 'matrix', tera: position.tera, sleepClause: position.sleepClause, ruleset: position.ruleset, keepPlayed: position.keepPlayed,
+    });
+    const { p1 } = analyzeTurn({
+      turn: 7, result, played: { p1: null, p2: null, ...position.keepPlayed }, playedOutcome: null, scoreBefore: result.score, scoreAfter: null, playedTracking: true,
+    });
+    expect(p1.noChoiceSlots).toEqual([{ slot: fellSlot(position), reason: 'fell' }]);
+    expect(allowedFill(p1.played?.choice ?? '', bound, fellSlot(position))).toBe(true);
+    expect([p1.regret, p1.tier]).toEqual([0, undefined]);
   });
 });
 

@@ -1,8 +1,10 @@
 import { legalChoices, positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
 import { coreOf, GIMMICK_TOKENS } from '../rank.ts';
 import { findConsistentOptions, findPlayedOption } from '../analysis.ts';
+import { withinBounds } from '../turn-analysis/played-match.ts';
+import { playedBoundsOf } from '../branch/action-bound.ts';
 import { isPivotMove } from '../pivot-moves.ts';
-import type { PlayedAction } from '../played.ts';
+import type { PlayedAction, PlayedTurn, SlotBound } from '../played.ts';
 import type { TeraAllowance } from '../types.ts';
 import { combinedOptionHints, isCombined, singlesOptionHints } from './hints.ts';
 import { sideIndex } from '@fulllifegames/replay-core';
@@ -20,6 +22,7 @@ function restrictCombined(
   side: 'p1' | 'p2',
   options: ChoiceOption[],
   keep?: (PlayedAction | null)[],
+  bounds?: (SlotBound | null)[],
 ): ChoiceOption[] {
   if (options.length <= RESTRICT_K_DOUBLES) return options;
   const hints = combinedOptionHints(position, side, options);
@@ -50,23 +53,24 @@ function restrictCombined(
     .sort((a, b) => a.index - b.index)
     .map(entry => entry.option);
 
-  keepPlayedCore(options, restricted, scored, keep);
+  keepPlayedCore(options, restricted, scored, keep, bounds);
   return restricted;
 }
 
-// The played combo stays rankable past the hints; a hidden slot (flinch) takes the best-hint consistent combo.
+// The played combo stays rankable past the hints; a hidden slot takes the best-hint combo its order bound allows.
 function keepPlayedCore(
   options: ChoiceOption[],
   restricted: ChoiceOption[],
   scored: { option: ChoiceOption; index: number; value: number }[],
   keep: (PlayedAction | null)[] | undefined,
+  bounds: (SlotBound | null)[] | undefined,
 ): void {
   if (!keep) return;
   const valueOf = new Map(scored.map(entry => [entry.option, entry.value]));
   const consistent = findConsistentOptions(options, keep);
   const played = findPlayedOption(options, keep) ??
     (consistent.length > 0
-      ? consistent.reduce((a, b) => ((valueOf.get(b) ?? 0) > (valueOf.get(a) ?? 0) ? b : a))
+      ? withinBounds(consistent, keep, bounds).reduce((a, b) => ((valueOf.get(b) ?? 0) > (valueOf.get(a) ?? 0) ? b : a))
       : null);
   if (played) {
     const playedCore = coreOf(played.choice);
@@ -148,10 +152,13 @@ function dropRefusedParts(battle: ReturnType<typeof positionBattle>, side: 'p1' 
 export function searchOptions(
   position: SimPosition,
   side: 'p1' | 'p2',
-  opts?: { tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean },
+  opts?: { tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean; fell?: PlayedTurn['fell'] },
 ): ChoiceOption[] {
   const options = legalChoices(position, side, { tera: opts?.tera, partner: opts?.keep });
-  if (isCombined(options)) return restrictCombined(position, side, dropRefusedParts(positionBattle(position), side, options), opts?.keep);
+  if (isCombined(options)) {
+    const bounds = opts?.keep?.some(action => action === null) ? playedBoundsOf(positionBattle(position), opts.fell)?.[side] : undefined;
+    return restrictCombined(position, side, dropRefusedParts(positionBattle(position), side, options), opts?.keep, bounds);
+  }
   return dropNoopMoves(positionBattle(position), side, options, opts?.sleepClause);
 }
 

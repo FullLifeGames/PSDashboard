@@ -58,6 +58,7 @@ function resolveStep(root: SimPosition, battle: Battle, index: number, wanted: T
   const position = index === 0 ? root : toPosition(copyOf(battle));
   const options = (side: 'p1' | 'p2') => searchOptions(position, side, {
     tera: input.tera ?? true, keep: index === 0 ? input.keepPlayed?.[side === 'p1' ? 'p1Slots' : 'p2Slots'] : undefined, sleepClause: input.sleepClause,
+    fell: index === 0 ? input.keepPlayed?.fell : undefined,
   }).find(option => option.label === labelOf(wanted, side));
   const o1 = options('p1');
   const o2 = options('p2');

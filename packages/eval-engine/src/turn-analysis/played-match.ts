@@ -82,8 +82,8 @@ function ruledOut(choicePart: string, bound: SlotBound): boolean {
   return tokens[0] === 'switch' ? bound.switchOut : tokens[0] === 'move' && bound.moves.includes(tokens[1] ?? '');
 }
 
-// A bound that leaves no option is no proof (the log and the queue disagree): the options stay.
-function withinBounds(options: RankedChoice[], slots: (PlayedAction | null)[], bounds: (SlotBound | null)[] | undefined): RankedChoice[] {
+/** The rows whose fill in each slot without an action the order bound allows; a bound that leaves none is no proof. */
+export function withinBounds<T extends { choice: string }>(options: T[], slots: (PlayedAction | null)[], bounds: (SlotBound | null)[] | undefined): T[] {
   if (!bounds) return options;
   const kept = options.filter(option => {
     const parts = option.choice.split(',').map(part => part.trim());

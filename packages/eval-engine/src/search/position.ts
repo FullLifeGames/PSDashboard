@@ -43,8 +43,8 @@ export function subSearchDepth1(
     return { score: leafValue(battle, matchupCache), interval: 0, depthCompleted: settings.depth, perSide: { p1: [], p2: [] } };
   }
   const tera = settings.tera ?? true;
-  const full1 = searchOptions(root, 'p1', { tera, keep: settings.keepPlayed?.p1Slots, sleepClause: settings.sleepClause });
-  const full2 = searchOptions(root, 'p2', { tera, keep: settings.keepPlayed?.p2Slots, sleepClause: settings.sleepClause });
+  const full1 = searchOptions(root, 'p1', { tera, keep: settings.keepPlayed?.p1Slots, sleepClause: settings.sleepClause, fell: settings.keepPlayed?.fell });
+  const full2 = searchOptions(root, 'p2', { tera, keep: settings.keepPlayed?.p2Slots, sleepClause: settings.sleepClause, fell: settings.keepPlayed?.fell });
   const p1Options = light ? lightOptions(root, 'p1', full1) : full1;
   const p2Options = light ? lightOptions(root, 'p2', full2) : full2;
   if (p1Options.length === 0 || p2Options.length === 0) {
@@ -276,8 +276,8 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
     async choices(tera, keepPlayed, sleepClause) {
       const battle = positionBattle(root);
       // Pivot pairs expand here as in searchPosition, or the worker-pool matrix shows a bare "U-turn" row.
-      const p1 = expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause }));
-      const p2 = expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause }));
+      const p1 = expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause, fell: keepPlayed?.fell }));
+      const p2 = expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause, fell: keepPlayed?.fell }));
       const playedBounds = playedBoundsOf(battle, keepPlayed?.fell);
       return {
         p1, p2,
