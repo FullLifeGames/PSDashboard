@@ -77,8 +77,8 @@ const SCENES: { game: Game; id: string; turn: number; file: URL; sides: SideExpe
 describe('the searched turn of a slot that showed no choice reads the log on the slot that moved', () => {
   test.each(SCENES)('$game, $id', async ({ turn, file, sides }) => {
     const replay = JSON.parse(readFileSync(file, 'utf-8')) as ReplayData;
+    await loadSimMods(inferReplayFormatId(replay));
     const format = getBranchSimulatorFormat(replay);
-    await loadSimMods(format);
     const parsed = parseReplayLogWithObservations(replay.log);
     const { snapshots, observations, speedOrders } = parsed;
     const { p1Team, p2Team } = buildTeamsFromReplay(replay.log, { observations, speedOrders });

@@ -83,8 +83,8 @@ describe('blendReadings', () => {
 describe('the bank\'s read of a short-side game', () => {
   test('Champions VGC 2625939941 turn 2: one score, the weighted blend of the three worlds', async () => {
     const replay = fixture(SHORT);
+    await loadSimMods(inferReplayFormatId(replay));
     const format = getBranchSimulatorFormat(replay);
-    await loadSimMods(format);
     const snapshots = parseReplayLog(replay.log);
     const teams = buildTeamsFromReplay(replay.log);
     const worlds = bankWorldsFor(replay, snapshots, stats);

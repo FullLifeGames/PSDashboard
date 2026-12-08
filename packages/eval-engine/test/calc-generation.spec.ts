@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { calcGenerationFor, calcModOf, simGenNum } from '@fulllifegames/replay-core';
+import { loadSimMods } from '../src/forward/sim-mods';
 
 // Champions is the calculator's generation 0 but plays Gen 9's rules: ask simGenNum for the simulator's generation.
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -41,10 +42,12 @@ describe('the calculator generation of a battle', () => {
     expect(calcGenerationFor(9).num).toBe(9);
   });
 
-  test('a format id names its mod: Champions formats of both game types, no other', () => {
-    for (const format of ['gen9championsou', 'gen9championsvgc2026regmbbo3', 'gen9championscustomgame', 'gen9championsdoublescustomgame']) {
+  test('a format id names its mod: Champions formats of both game types, no other', async () => {
+    await loadSimMods('gen9championsou');
+    for (const format of ['gen9championsou', 'gen9championsvgc2026regmcbo3', 'gen9championscustomgame', 'gen9championsdoublescustomgame']) {
       expect(calcModOf(format), format).toBe('champions');
     }
+    expect(calcModOf('gen9championsvgc2026regmbbo3')).toBe('championsregmb');
     for (const format of ['gen9ou', 'gen9doublesou', 'gen9vgc2026regi', 'gen3customgame', 'gen9draft']) expect(calcModOf(format), format).toBeUndefined();
   });
 

@@ -328,8 +328,8 @@ function mon(name: string, move: string): PokemonSet {
 }
 
 async function evaluateWorld(replay: ReplayData, world: BringWorld, teams: { p1Team: PokemonSet[]; p2Team: PokemonSet[] }, turn: number): Promise<EvalResult> {
+  await loadSimMods(inferReplayFormatId(replay));
   const format = getBranchSimulatorFormat(replay);
-  await loadSimMods(format);
   const snapshots = parseReplayLog(replay.log);
   const runtime = await reconstructBranchRuntime({
     format, ...teams, replayLog: replay.log, targetTurn: turn, snapshot: snapshots[Math.min(turn - 1, snapshots.length - 1)],

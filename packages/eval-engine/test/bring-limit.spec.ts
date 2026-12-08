@@ -299,8 +299,8 @@ const SCENES = [
 interface Boundaries { sizes: [number, number]; parties: Record<number, [string[], string[]]> }
 
 async function rebuildWorld(replay: ReplayData, world: BringWorld, teams: { p1Team: PokemonSet[]; p2Team: PokemonSet[] }): Promise<Boundaries> {
+  await loadSimMods(inferReplayFormatId(replay));
   const format = getBranchSimulatorFormat(replay);
-  await loadSimMods(format);
   const rules = replayRules(replay);
   const snapshots = parseReplayLog(replay.log);
   const parties: Boundaries['parties'] = {};
