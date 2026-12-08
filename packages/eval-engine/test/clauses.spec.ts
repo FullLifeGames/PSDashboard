@@ -156,6 +156,26 @@ describe('every clause on a partial side names the hidden slot', () => {
       expect(priced).not.toMatch(/Protect \+ Body|Protect and Body/);
     });
 
+    test('the better row, its odds, the conditional note and the loss seed name the slot that moved, not the stand-in', () => {
+      const koOdds = { accuracy: 1, killFraction: 0.5 };
+      const fields = { best: { ...better, koOdds }, conditional: { mixLabel: 'Tailwind + Protect', mixWeight: 0.5, bestWhen: null, mixWhen: null } };
+      const blunder = sideClause('Alpha', named({ tier: 'blunder', ...fields }), quiet)!;
+      expect(blunder).toContain('a blunder; clearly better was Astral Barrage (');
+      expect(blunder).toContain('(True odds: Astral Barrage kills ~50% of the time.)');
+      expect(blunder).not.toMatch(/better was Protect|Protect \+ Astral/);
+      const mistake = sideClause('Alpha', named({ tier: 'mistake' }), quiet)!;
+      expect(mistake).toContain('safer was Astral Barrage (');
+      expect(inaccuracyClause('Alpha', named({ tier: 'inaccuracy' }))).toContain('Astral Barrage was slightly better (');
+      const conditional = { mixLabel: 'Tailwind + Protect', mixWeight: 0.5, bestWhen: 'Fake Out→Incineroar', mixWhen: null };
+      expect(sideClause('Alpha', named({ tier: 'mistake', conditional }), quiet)).toContain(
+        "The engine's own equilibrium leans Tailwind + Protect (50%): Astral Barrage is the pick only if you expect Fake Out→Incineroar.");
+      const seed = seedPhrase({
+        turn: 7, scoreBefore: 0, scoreAfter: -0.3, swing: -0.3, playedOutcome: -0.2, decisionDelta: -0.2, chanceDelta: -0.1,
+        attribution: 'p1-decision', p1: named({ tier: 'mistake' }), p2: side({}),
+      }, 'p1');
+      expect(seed).toContain('safer was Astral Barrage)');
+    });
+
     test('the equilibrium clause and the report seed read the moved slot', () => {
       const mixed = named({ forcedMix: { label: 'Tailwind + Protect', weight: 0.9 } });
       expect(forcedClause('Beta', mixed)).toBe(
@@ -182,6 +202,7 @@ describe('every clause on a partial side names the hidden slot', () => {
       best: choice('move astralbarrage, move bodypress 1', 'Astral Barrage + Body Press→Calyrex-Ice', 0.25), regret: 0.15, tier: 'inaccuracy',
     }))!;
     expect(pair).toContain("Alpha's Protect + Body Press→Calyrex-Ice was an inaccuracy;");
+    expect(pair).toContain('Astral Barrage + Body Press→Calyrex-Ice was slightly better');
   });
 
   test('guard: the sack clause stays without the note (the hidden slot is the fed body itself)', () => {

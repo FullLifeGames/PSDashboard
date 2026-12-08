@@ -96,10 +96,10 @@ export const playedBest = (side: SideAnalysis) =>
   side.played !== null && side.best !== null && side.played.choice === side.best.choice;
 
 /** The true best, unless it is mechanically null and a co-optimal one exists; `swapped` says to drop the PV line. */
-export const displayBest = (side: SideAnalysis): { label: string; ev: number; swapped: boolean } =>
-  side.bestNull?.alternative
-    ? { ...side.bestNull.alternative, swapped: true }
-    : { label: side.best!.label, ev: side.best!.ev, swapped: false };
+export const displayBest = (side: SideAnalysis): { label: string; ev: number; swapped: boolean } => {
+  const shown = side.bestNull?.alternative ?? side.best!;
+  return { label: actedLabel(shown.label, side.noChoiceSlots), ev: shown.ev, swapped: !!side.bestNull?.alternative };
+};
 
 /** Regret is best minus played ev on the [−1, 1] score scale, so it reaches 2; above this the card shows chances. */
 export const REGRET_SPAN_MIN = 1;

@@ -123,6 +123,12 @@ export function noChoiceSlots(played: PlayedTurn | null | undefined, side: 'p1' 
   return named.slice(0, Math.max(0, missing)).sort((a, b) => a.slot - b.slot);
 }
 
+export function holdsStandIn(choice: string, standIn: string, noChoice: readonly Pick<NoChoiceSlot, 'slot'>[]): boolean {
+  const parts = choice.split(',').map(part => part.trim());
+  const held = standIn.split(',').map(part => part.trim());
+  return parts.length === held.length && noChoice.every(({ slot }) => parts[slot] === held[slot]);
+}
+
 /** The grading reference: the top row, or the best row that holds the stand-in's part in each slot without a choice. */
 export function referenceRow(
   options: RankedChoice[],
@@ -130,11 +136,7 @@ export function referenceRow(
   noChoice: Pick<NoChoiceSlot, 'slot'>[],
 ): RankedChoice | null {
   if (!played || noChoice.length === 0) return options[0] ?? null;
-  const held = played.choice.split(',').map(part => part.trim());
-  return options.find(option => {
-    const parts = option.choice.split(',').map(part => part.trim());
-    return parts.length === held.length && noChoice.every(({ slot }) => parts[slot] === held[slot]);
-  }) ?? options[0] ?? null;
+  return options.find(option => holdsStandIn(option.choice, played.choice, noChoice)) ?? options[0] ?? null;
 }
 
 /** The grading reference row of one side, read from the result and the played turn. */
