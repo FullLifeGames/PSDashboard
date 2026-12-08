@@ -98,6 +98,7 @@ export function lineHelp(blocks: readonly Pick<LineBlockView, 'differs' | 'row' 
   return [LINE_DIFFERS_SENTENCE, ...differsSentences(blocks).filter(sentence => sentence !== LINE_DIFFERS_SENTENCE), ...(blocks.some(block => block.stop) ? [STOP_HELP] : []), ...notes];
 }
 
+/** The slots of a side without a choice and the words that say why. */
 export interface LineNoChoice { slots: readonly NoChoiceSlot[]; words: string }
 
 export interface LineViewContext {
@@ -161,7 +162,6 @@ const tooltipText = (entry: LineDie, words: DieWords): string => {
   return outcome ? `${dieLabel(entry.die, words)} (${outcome.text} in ${outcome.rolls} of ${entry.ko!.of} rolls)` : dieText(entry, words);
 };
 
-// Dice of a spread-move step that differ only in target get the target in the move's name ("Rock Slide → Urshifu").
 function wordsOfDie(entry: LineDie, step: LineStep, words: DieWords): DieWords {
   const { name } = entry.die;
   if (!name.targetSlot || !name.moveId) return words;

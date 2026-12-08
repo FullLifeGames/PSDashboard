@@ -32,6 +32,7 @@ export interface AllyList {
   used: number;
 }
 
+/** The volatile `addVolatile` is adding, with the effect and event standing at its start. */
 export interface AddingVolatile {
   id: string;
   effect: unknown;

@@ -39,8 +39,6 @@ export function inDrawOrder(turn: PinnedTurn): LikeliestDie[] {
   return [...turn.dice].sort((a, b) => rank(a) - rank(b));
 }
 
-// The chance of one die: the share of its results that leave the same bodies standing as the result the path takes.
-// A damage roll counts its share of rolls in its group (`rollDecides`); a die with no other named result counts one.
 function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, count: (plays: number) => void): number {
   const entry = dice[at];
   const { kind } = entry.die.name;

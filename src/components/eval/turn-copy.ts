@@ -51,6 +51,7 @@ export function neverActedOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | 
   return analysis ? { p1: analysis.p1.neverActed === true, p2: analysis.p2.neverActed === true } : undefined;
 }
 
+/** The line note per side whose slot had no choice, null without an analysis. */
 export function noChoiceOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined, names?: { p1?: readonly string[]; p2?: readonly string[] }): { p1?: LineNoChoice; p2?: LineNoChoice } | undefined {
   if (!analysis) return undefined;
   const of = (key: 'p1' | 'p2'): { p1?: LineNoChoice; p2?: LineNoChoice } => {

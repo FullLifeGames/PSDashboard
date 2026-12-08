@@ -41,12 +41,10 @@ function slotMatches(choicePart: string, labelPart: string, action: PlayedAction
   }
   const tokens = choicePart.split(' ');
   if (tokens[0] !== 'move' || tokens[1] !== toId(action.name)) return false;
-  // Every gimmick marker must agree: a mega move matches the mega variant, never the base option.
   if (tokens.includes('terastallize') !== !!action.tera) return false;
   if (tokens.includes('mega') !== !!action.mega) return false;
   if (tokens.includes('ultra') !== !!action.ultra) return false;
   const locToken = tokens.find(token => /^-?\d+$/.test(token));
-  // A locless fragment (spread/self move) accepts any protocol target.
   if (locToken !== undefined && action.targetLoc != null && parseInt(locToken, 10) !== action.targetLoc) return false;
   return true;
 }
@@ -139,6 +137,7 @@ export function referenceRow(
   }) ?? options[0] ?? null;
 }
 
+/** The grading reference row of one side, read from the result and the played turn. */
 export function referenceForSide(
   result: EvalResult,
   side: 'p1' | 'p2',
@@ -156,6 +155,7 @@ export const hiddenSlots = (side: Pick<SideAnalysis, 'playedSlots' | 'noChoiceSl
 export const standsIn = (side: Pick<SideAnalysis, 'neverActed' | 'noChoiceSlots'>): boolean =>
   side.neverActed === true || (side.noChoiceSlots?.length ?? 0) > 0;
 
+/** The label of the slots that acted; the whole label when no slot or every slot lacks a choice. */
 export function actedLabel(label: string, noChoice: readonly Pick<NoChoiceSlot, 'slot'>[] | undefined): string {
   if (!noChoice?.length) return label;
   const parts = splitCombinedLabel(label).filter((_, slot) => !noChoice.some(entry => entry.slot === slot));

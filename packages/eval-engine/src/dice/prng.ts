@@ -216,7 +216,6 @@ export class ForcedDicePRNG extends WatchedPRNG {
 
   protected override decide(name: DieName, draw: Draw, natural: number): number {
     const key = dieKey(name);
-    // A later hit looks up its own die first, then the die that covers every hit.
     const forcedKey = name.hit && !this.forced.has(key) ? plainKey(name) : key;
     const forced = this.forced.get(forcedKey);
     if (forced) return this.force(forcedKey, forced, draw, natural);

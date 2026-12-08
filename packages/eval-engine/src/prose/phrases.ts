@@ -78,8 +78,10 @@ export const NEVER_ACTED_WORDS = 'knocked out before it moved, so the log shows 
 
 export const GAME_ENDED_WORDS = 'cut off by the end of the game, so the log shows no choice';
 
+/** The played label without the slots that had no choice. */
 export const playedLabel = (side: SideAnalysis): string => actedLabel(side.played!.label, side.noChoiceSlots);
 
+/** "<owner> partner was <reason>" for the slot without a choice. */
 export const partnerWas = (owner: string, side: SideAnalysis): string =>
   `${owner} partner was ${side.noChoiceSlots![0].reason === 'fell' ? NEVER_ACTED_WORDS : GAME_ENDED_WORDS}`;
 
@@ -106,6 +108,7 @@ export const REGRET_SPAN_MIN = 1;
 export const regretText = (regret: number, from: number, to: number, faintedFraction?: number | null): string =>
   regret > REGRET_SPAN_MIN ? `${winPctText(from, faintedFraction)} to ${winPctText(to, faintedFraction)}` : chanceGapText(from, to, faintedFraction);
 
+/** The grade fields a misplay row adds to its text. */
 export interface MisplayExtras {
   /** The body fell before it moved; `played` is the engine's stand-in label, so the display gives its chance. */
   neverActed?: { ev: number; faintedFraction?: number };

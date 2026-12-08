@@ -163,7 +163,6 @@ export interface SideGrading {
   sensitivity: SideAnalysis['sensitivity'];
 }
 
-// Both sides' matched played lines go to the one rule that builds `rolledFor` (luck.ts); only a side with a sack asks.
 function rolledForTurn(params: AnalyzeTurnParams, key: Side, played: RankedChoice | null): { p1: boolean; p2: boolean } | undefined {
   if (!params.sacks?.[key]) return undefined;
   const foe: Side = key === 'p1' ? 'p2' : 'p1';

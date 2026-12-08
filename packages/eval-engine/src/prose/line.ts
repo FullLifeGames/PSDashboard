@@ -4,6 +4,7 @@ type Step = { p1: string; p2: string; replacement?: 'p1' | 'p2' | 'both' };
 
 export const replacementWords = (label: string): string => label.replace(/ \+ pass$/, '').replace(/^pass \+ /, '');
 
+/** The "replaces: ..." text of a replacement step, one entry per label. */
 export const replacesText = (labels: readonly string[], separator = ' · '): string => `replaces: ${labels.map(replacementWords).join(separator)}`;
 
 const stepText = (step: Step): string => {

@@ -136,7 +136,6 @@ function resolutionTurns(known: TurnAnalysis[], boundary: number | null, winner:
     .map(analysis => analysis.turn));
 }
 
-// Selected per side: a global top list would let one player's numbers crowd the other's out.
 function misplaysFor(known: TurnAnalysis[], side: Side): GameMisplay[] {
   return known
     .filter(analysis => badTier(analysis[side]) &&

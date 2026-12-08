@@ -112,7 +112,6 @@ function heaviestCell(node: Node, min: number): { key: number; child: Node } | n
   return best && bestVisits >= min ? { key: bestKey, child: best } : null;
 }
 
-// Best mean (p1's view for both sides) among options with `min` visits and a quarter of the top one's; -1 when none.
 function bestOption(n: number[], w: number[], order: number[], maximize: boolean, min: number): number {
   const most = Math.max(0, ...n);
   let best = -1;
@@ -125,7 +124,6 @@ function bestOption(n: number[], w: number[], order: number[], maximize: boolean
   return best;
 }
 
-// The decoupled search spreads visits over near-equal options, so the most visited cell can be worse by its own mean.
 function valueCell(node: Node, min: number): { key: number; child: Node } | null {
   const i = bestOption(node.p1N, node.p1W, node.p1Order, true, min);
   const j = bestOption(node.p2N, node.p2W, node.p2Order, false, min);
@@ -251,7 +249,6 @@ function withFloorLines(root: Node, out: RowLines, cells: Record<Side, SideCells
   return kept ? { ...out, floor } : out;
 }
 
-// The mean of the leaves backed through the cell plus one static-prior visit, so one wild playout cannot own a cell.
 function treeCellValue(root: Node, i: number, j: number): number {
   const child = root.children.get(cellKey(i, j));
   if (!child) return root.value;

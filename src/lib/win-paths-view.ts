@@ -126,7 +126,6 @@ const TITLES: Record<WinStepKind, (opponent: string) => string> = {
   mistake: opponent => `3 · A mistake by ${opponent}`,
 };
 
-// Counts only the dice whose other result would change who faints; a chip may also show a die that changes nothing.
 export const SEQUENCE_NOTE = 'A sequence\'s chance multiplies the dice whose other result would change who faints; a die that changes nothing counts as certain, and other sequences that also win are not added.';
 export const sequenceNote = (views: readonly WinStepView[]): string | null =>
   views.some(view => view.kind !== 'stronger' && view.headline !== null) ? SEQUENCE_NOTE : null;
