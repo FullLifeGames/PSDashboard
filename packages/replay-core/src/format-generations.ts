@@ -1,5 +1,5 @@
 import { Generations } from '@pkmn/data';
-import { calcModOf } from './calc-gen.ts';
+import { isChampionsFormat } from './champions-format.ts';
 import { dataDex } from './rules-dex.ts';
 
 
@@ -26,7 +26,7 @@ const legalChampions = new WeakMap<object, Generations>();
 
 /** The Generations of `format` (a format id or tier name); 'legal' without `mod` reads as 'logged'. */
 export function generationsFor(format: string, scope: GenerationsScope = 'logged', mod?: LegalDex): Generations {
-  if (!calcModOf(format)) return standardGenerations;
+  if (!isChampionsFormat(format)) return standardGenerations;
   if (scope === 'legal' && mod) {
     let legal = legalChampions.get(mod);
     if (!legal) legalChampions.set(mod, legal = new Generations(pinnedTo(mod), legalRow));

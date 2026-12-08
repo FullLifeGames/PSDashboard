@@ -83,8 +83,8 @@ const sceneOf = (file: URL, turn: number) => {
 
 async function analysedScene(file: URL, turn: number) {
   const replay = JSON.parse(readFileSync(file, 'utf-8')) as ReplayData;
+  await loadSimMods(inferReplayFormatId(replay));
   const format = getBranchSimulatorFormat(replay);
-  await loadSimMods(format);
   const parsed = parseReplayLogWithObservations(replay.log);
   const { snapshots, observations, speedOrders } = parsed;
   const { p1Team, p2Team } = buildTeamsFromReplay(replay.log, { observations, speedOrders });

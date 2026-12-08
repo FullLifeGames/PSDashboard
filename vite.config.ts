@@ -50,7 +50,7 @@ export default defineConfig({
   },
   // Pre-bundled so a lazy import found mid-session does not make Vite reload the page and abort a running e2e test.
   optimizeDeps: {
-    include: ['@pkmn/client', '@pkmn/data', '@pkmn/dex', '@pkmn/mods/champions', '@pkmn/protocol', '@pkmn/sim', '@pkmn/smogon', '@smogon/calc'],
+    include: ['@pkmn/client', '@pkmn/data', '@pkmn/dex', '@pkmn/mods/champions', '@pkmn/mods/championsregmb', '@pkmn/protocol', '@pkmn/sim', '@pkmn/smogon', '@smogon/calc'],
   },
   // ES-module workers let the build code-split; as iife every dynamic import is inlined into the eval pool's script.
   worker: {

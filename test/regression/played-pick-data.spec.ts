@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { logRules, parseReplayLog } from '@fulllifegames/replay-core';
-import { parsePlayedActions, parsePlayedActionsDoubles } from '@fulllifegames/eval-engine';
+import { loadSimMods, parsePlayedActions, parsePlayedActionsDoubles } from '@fulllifegames/eval-engine';
 import { playedFromLines } from '../../src/hooks/usePositionPicker';
 import type { PlayedAtPosition, PlayedPick } from '../../src/lib/played-pick';
 
@@ -13,6 +13,8 @@ const FIXTURES = [
   'test/e2e/fixtures/dock-doublesou-2693620934.json',
   'test/e2e/fixtures/dock-championsvgc-2623421463.json',
 ];
+
+await loadSimMods('gen9championsou');
 
 type Replay = { id: string; log: string };
 

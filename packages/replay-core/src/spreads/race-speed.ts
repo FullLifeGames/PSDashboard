@@ -1,6 +1,5 @@
 import type { PokemonSet, Pokemon } from '@pkmn/sim';
-import { CHAMPIONS_MOD } from '../calc-gen.ts';
-import type { RulesDex } from '../rules-dex.ts';
+import { customGameOf, type RulesDex } from '../rules-dex.ts';
 import { TRICK_ROOM } from '../protocol/speed-effects.ts';
 import { twinBattle } from '../sim-ask/twin.ts';
 import type { RaceSpeedEffects } from '../types.ts';
@@ -17,7 +16,7 @@ function holderOf(dex: RulesDex, item: string, ability = dex.gen >= 3 ? 'Own Tem
     name: 'Smeargle', species: 'Smeargle', item: held, ability, moves: ['Splash'], nature: 'Hardy', gender: '',
     evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, level: 100,
   }];
-  const battle = twinBattle(`gen${dex.gen}${dex.currentMod === CHAMPIONS_MOD ? 'champions' : ''}customgame`, { p1: { name: 'A', team: team(item) }, p2: { name: 'B', team: team('') } });
+  const battle = twinBattle(customGameOf(dex), { p1: { name: 'A', team: team(item) }, p2: { name: 'B', team: team('') } });
   return battle.sides[0].active[0]!;
 }
 

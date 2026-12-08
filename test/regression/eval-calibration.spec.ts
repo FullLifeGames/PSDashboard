@@ -8577,7 +8577,7 @@ async function exportPosition(
 type WorldReadContext = {
   id: string; replay: { id: string; log: string; formatid?: string }; p1Team: Parameters<typeof buildChoiceLockContext>[1]['p1Team'];
   p2Team: Parameters<typeof buildChoiceLockContext>[1]['p2Team']; snapshots: ReturnType<typeof parseReplayLogWithObservations>['snapshots'];
-  instrument: ReturnType<typeof passInstrument>; legacy: boolean; replaySettings: ReturnType<typeof bankSettings>;
+  instrument: ReturnType<typeof passInstrument>; legacy: boolean; replaySettings: Awaited<ReturnType<typeof bankSettings>>;
   sampleCount: Parameters<typeof bankSearch>[0]['samples']; gameType: Sample['gameType'];
 };
 
@@ -8664,9 +8664,9 @@ async function readWorld(ctx: WorldReadContext, world: BankWorld, rawAt: Map<num
 
 describe.skipIf(!process.env.EVAL_CALIBRATION)('eval calibration against real replays', () => {
 
-  test('score sign tracks the actual winner', { timeout: 3600000 }, async () => {
-    // 60 min: a half-corpus mcts slice with per-result equilibrium solves
-    // crossed the old 40-min budget by minutes (2026-08-11).
+  test('score sign tracks the actual winner', { timeout: 7200000 }, async () => {
+    // 120 min: VGC2 holdout slices in 16 CI jobs of 4 ran 22 to 63 min (round 92); the old
+    // 60-min budget had replaced 40 min when a half-corpus mcts slice crossed it (2026-08-11).
     applyCalibrationLevers();
     const samples: Sample[] = [];
     const sampleCount = bankSampleCount(process.env.EVAL_CALIBRATION_SAMPLES);
@@ -8721,7 +8721,7 @@ describe.skipIf(!process.env.EVAL_CALIBRATION)('eval calibration against real re
       // Observations drive spread inference — same path the app takes.
       const parsed = parseReplayLogWithObservations(replay.log);
       const { snapshots, observations } = parsed;
-      const replaySettings = bankSettings(replay);
+      const replaySettings = await bankSettings(replay);
       // With the fills the build is the app's own chain (round 52): enriched
       // infos, the two-stage solve, the hidden-power evidence — the teams a
       // user sees, so the bank grades what the app ships. The switches:

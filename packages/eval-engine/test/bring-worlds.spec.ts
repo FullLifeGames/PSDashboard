@@ -7,7 +7,7 @@ import {
   type SmogonUsageStats,
   buildTeamsFromReplay,
   getBranchSimulatorFormat,
-  type ReplayData,
+  type ReplayData, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import { BRING_WORLD_CAP, bringWorlds, blendValues, blendWorlds, type BringWorld } from '../src/branch/bring-worlds';
 import type { EvalLine, EvalMatrix, EvalResult, ForcedWin, RankedChoice } from '../src/types';
@@ -328,8 +328,8 @@ function mon(name: string, move: string): PokemonSet {
 }
 
 async function evaluateWorld(replay: ReplayData, world: BringWorld, teams: { p1Team: PokemonSet[]; p2Team: PokemonSet[] }, turn: number): Promise<EvalResult> {
+  await loadSimMods(inferReplayFormatId(replay));
   const format = getBranchSimulatorFormat(replay);
-  await loadSimMods(format);
   const snapshots = parseReplayLog(replay.log);
   const runtime = await reconstructBranchRuntime({
     format, ...teams, replayLog: replay.log, targetTurn: turn, snapshot: snapshots[Math.min(turn - 1, snapshots.length - 1)],
@@ -386,7 +386,7 @@ describe('the blend of the worlds of a short-side game', () => {
   for (const scene of SCENES) {
     test(`${scene.label}: turns ${scene.turns.join(', ')} blend three worlds with one choice string for the unknown body`, async () => {
       const replay = fixture(scene.file);
-      await loadSimMods(getBranchSimulatorFormat(replay));
+      await loadSimMods(inferReplayFormatId(replay));
       const worlds = bringWorlds(replayBringList(replay, parseReplayLog(replay.log), scene.stats), BRING_WORLD_CAP)!;
       expect(worlds).toHaveLength(3);
       expect(worlds.map(world => world[scene.short][3].split('-')[0])).toEqual(scene.order.map(name => name.split('-')[0]));

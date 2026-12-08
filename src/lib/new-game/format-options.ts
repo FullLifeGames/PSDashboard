@@ -1,4 +1,4 @@
-import { CHAMPIONS_MOD, formatRules, simFormats } from '@fulllifegames/replay-core';
+import { formatRules, isChampionsMod, isDerivedCustomGame, simFormats } from '@fulllifegames/replay-core';
 
 // Every simulator format that takes a user's own team (singles or doubles, no generated team); no format named here.
 
@@ -25,14 +25,14 @@ function optionOf(format: ReturnType<ReturnType<typeof simFormats>['all']>[numbe
     generation: rules.gen,
     gameType: format.gameType === 'doubles' ? 'doubles' : 'singles',
     custom: !!format.debug,
-    champions: rules.mod === CHAMPIONS_MOD,
+    champions: isChampionsMod(rules.mod),
   };
 }
 
 /** The playable formats of the registry as it stands now (the Champions formats only once the mod is loaded). */
 export function playableFormats(): FormatOption[] {
   return simFormats().all()
-    .filter(format => format.effectType === 'Format' && !format.team && (format.gameType === 'singles' || format.gameType === 'doubles'))
+    .filter(format => format.effectType === 'Format' && !format.team && !isDerivedCustomGame(format.id) && (format.gameType === 'singles' || format.gameType === 'doubles'))
     .map(optionOf);
 }
 

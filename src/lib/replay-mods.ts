@@ -1,14 +1,13 @@
-import { getBranchSimulatorFormat, isChampionsFormat, logRules, replayRuleset } from '@fulllifegames/replay-core';
+import { inferReplayFormatId, isChampionsFormat } from '@fulllifegames/replay-core';
 
-type ReplaySource = Parameters<typeof replayRuleset>[0];
+type ReplaySource = Parameters<typeof inferReplayFormatId>[0];
 
-// For a log whose replay id and format do not name Champions: its tier line decides the inference's Dex.
+// One load registers every Champions mod, so any Champions format names it.
 const CHAMPIONS_LOAD_FORMAT = 'gen9championsou';
 
-/** Every host awaits this before it parses, infers or builds: a Champions game needs its mod loaded first. */
+/** Every host awaits this before it parses, infers or builds: a Champions game needs its mods loaded first. */
 export async function loadReplayMods(source: ReplaySource): Promise<void> {
-  if (replayRuleset(source) !== 'champions' && logRules(source.log ?? '').mod !== 'champions') return;
-  const format = getBranchSimulatorFormat(source);
+  if (!isChampionsFormat(inferReplayFormatId(source))) return;
   const { loadSimMods } = await import('./lazy/branch-engine');
-  await loadSimMods(isChampionsFormat(format) ? format : CHAMPIONS_LOAD_FORMAT);
+  await loadSimMods(CHAMPIONS_LOAD_FORMAT);
 }

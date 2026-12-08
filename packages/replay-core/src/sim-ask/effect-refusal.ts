@@ -1,9 +1,6 @@
 import type { ActiveMove, Battle, PokemonSet } from '@pkmn/sim';
-import { CHAMPIONS_MOD } from '../calc-gen.ts';
-import type { RulesDex } from '../rules-dex.ts';
+import { customGameOf, type RulesDex } from '../rules-dex.ts';
 import { twinBattle } from './twin.ts';
-
-// Design: EVALUATION.md "Rule-outs".
 
 /** One body of a scene: the species and the ability the twin gives it ('' leaves it inert). */
 export interface SceneBody { species: string; ability: string; item?: string; types?: string[]; volatiles?: string[] }
@@ -30,9 +27,6 @@ const body = (entry: SceneBody, moves: string[]): PokemonSet => ({
   evs: { hp: 4, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
 });
 
-const formatOf = (dex: RulesDex, doubles: boolean): string =>
-  `gen${dex.gen}${dex.currentMod === CHAMPIONS_MOD ? 'champions' : ''}${doubles ? 'doubles' : ''}customgame`;
-
 // eslint-disable-next-line names/no-new-dex-name -- the twin's warm-up move: any move that does nothing (blocked-effects-sweep.spec.ts plays the same scenes through whole battles)
 const NO_MOVE = 'splash';
 
@@ -43,7 +37,7 @@ function twinOf(dex: RulesDex, scene: EffectScene): Battle {
   const sourceMoves = hit ? [scene.move ?? NO_MOVE] : [NO_MOVE];
   const p1 = doubles ? [body(scene.source, sourceMoves), body(filler, [NO_MOVE])] : [body(scene.source, sourceMoves)];
   const p2 = doubles ? [body(scene.target, [NO_MOVE]), body(scene.partner!, [NO_MOVE])] : [body(scene.target, [NO_MOVE])];
-  const battle = twinBattle(formatOf(dex, doubles), { p1: { name: 'Source', team: p1 }, p2: { name: 'Target', team: p2 } });
+  const battle = twinBattle(customGameOf(dex, doubles), { p1: { name: 'Source', team: p1 }, p2: { name: 'Target', team: p2 } });
   // One turn of Splash gives the bodies a last move: Encore and Disable read it.
   if (!hit) {
     const choice = doubles ? 'move 1, move 1' : 'move 1';
@@ -87,7 +81,6 @@ function play(dex: RulesDex, scene: EffectScene): boolean {
   return battle.log.slice(mark).some(line => line.startsWith('|-unboost|p2a: ') && line.split('|')[3] === (stat ?? 'atk'));
 }
 
-// The simulator asks for a target only for moves that pick one (`targetTypeChoices`): no target-type list here.
 function aimOf(battle: Battle, move: string, doubles: boolean): string {
   const target = battle.dex.moves.get(move).target;
   return doubles && battle.actions.targetTypeChoices(target) && !target.startsWith('adjacentAlly') ? ' 1' : '';
@@ -114,7 +107,6 @@ function giveTargetState(battle: Battle, scene: EffectScene) {
   }
 }
 
-// Dice forced lucky, so a miss never reads as a refusal; the answer is the target's `|-damage|` line without `[from]`.
 // A transforming body (Imposter) plays another battle than the log shows: the scene answers null.
 function hitLands(dex: RulesDex, scene: EffectScene): boolean {
   const battle = twinOf(dex, scene);
@@ -167,7 +159,7 @@ function changesTheScene(dex: RulesDex, ability: string, reactsToField: boolean)
     const standard = dex.species.all().filter(entry => entry.exists && entry.gen <= dex.gen && !entry.battleOnly && !String(entry.isNonstandard ?? '').startsWith('Future'));
     const holders = standard.filter(entry => Object.values(entry.abilities).includes(ability));
     const species = (holders.find(entry => !entry.types.includes('Flying')) ?? holders[0] ?? standard.find(entry => !entry.types.includes('Flying'))!).name;
-    const battle = twinBattle(formatOf(dex, false), {
+    const battle = twinBattle(customGameOf(dex), {
       p1: { name: 'Plain', team: [body({ species, ability: '' }, [NO_MOVE])] }, p2: { name: 'Holder', team: [body({ species, ability }, [NO_MOVE])] },
     });
     const plain = battle.p1.active[0];

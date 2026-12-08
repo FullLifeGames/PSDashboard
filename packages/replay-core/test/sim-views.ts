@@ -1,11 +1,8 @@
 import { Battle, Dex, Teams, toID } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
-import * as champions from '@pkmn/mods/champions';
+import './champions-mod';
 
 /** Generations 1 to 9 as singles, the Champions mod, and the bank's two doubles rule sets (SV, Champions). */
-
-Dex.mod('champions', champions as unknown as NonNullable<Parameters<typeof Dex.mod>[1]>);
-Dex.formats.extend(champions.Formats);
 
 export interface SimView {
   name: string;

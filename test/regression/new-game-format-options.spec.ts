@@ -21,10 +21,12 @@ describe('the format list', () => {
     expect(groups[0].options.map(option => option.id)).toEqual(FEATURED);
     const ids = groups.flatMap(group => group.options.map(option => option.id));
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(181);
+    expect(ids).toHaveLength(184);
     expect(ids).not.toContain('gen9randombattle');
     expect(ids).not.toContain('gen6triplescustomgame');
     expect(ids).not.toContain('gen9championsrandombattle');
+    expect(ids).toEqual(expect.arrayContaining(['gen9championsvgc2026regmb', 'gen9championsvgc2026regmbbo3', 'gen9champions4v4doublesuu']));
+    expect(ids.filter(id => id.endsWith('customgame') && id.includes('champions'))).toEqual(['gen9championscustomgame', 'gen9championsdoublescustomgame']);
     expect(ids.filter(id => /random/.test(id))).toEqual([]);
   });
 

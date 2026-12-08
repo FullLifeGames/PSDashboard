@@ -1,8 +1,5 @@
-import { Battle, Dex, Teams, toID, type PokemonSet } from '@pkmn/sim';
-import * as championsMod from '@pkmn/mods/champions';
-import { registerChampionsDex } from '../src/rules-dex';
-
-if (!Dex.formats.get('gen9championscustomgame').exists) registerChampionsDex(championsMod as never, championsMod.Formats as never);
+import { Battle, Teams, toID, type PokemonSet } from '@pkmn/sim';
+import './champions-mod';
 
 export interface PlayBody { species: string; ability: string; moves?: string[]; level?: number; item?: string; name?: string }
 

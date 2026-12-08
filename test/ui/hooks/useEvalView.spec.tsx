@@ -1,7 +1,7 @@
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { logRules } from '@fulllifegames/replay-core';
-import { configureSearchBudget, parsePlayedActions, parseSearchBudget, replacementRounds, type EvalResult } from '@fulllifegames/eval-engine';
+import { configureSearchBudget, loadSimMods, parsePlayedActions, parseSearchBudget, replacementRounds, type EvalResult } from '@fulllifegames/eval-engine';
 import { useFormatOffersTera } from '../../../src/hooks/useFormatOffersTera';
 import { useEvalView, type EvalViewInputs } from '../../../src/hooks/useEvalView';
 import type { useEvaluation } from '../../../src/hooks/useEvaluation';
@@ -10,6 +10,8 @@ import { evalGraph, evalResult } from '../fixtures/eval-result';
 import { replayFixture } from '../fixtures/replay';
 
 type Evaluation = ReturnType<typeof useEvaluation>;
+
+await loadSimMods('gen9championsou');
 
 const { replayData, snapshots } = replayFixture('singles');
 

@@ -1,9 +1,6 @@
+import './champions-mod';
 import { Battle, Dex, Teams, toID, type PokemonSet } from '@pkmn/sim';
-import * as championsMod from '@pkmn/mods/champions';
 import type { PokemonEvs } from '../src/types';
-
-Dex.mod('champions', championsMod as unknown as NonNullable<Parameters<typeof Dex.mod>[1]>);
-Dex.formats.extend(championsMod.Formats);
 
 export type Kind = 'singles' | 'doubles' | 'champions singles' | 'champions doubles';
 export const KINDS: Kind[] = ['singles', 'doubles', 'champions singles', 'champions doubles'];

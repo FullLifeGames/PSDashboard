@@ -6,7 +6,7 @@ import { BRING_WORLD_CAP, bringWorlds, type BringWorld } from '../src/branch/bri
 import { loadSimMods } from '../src/forward/sim-mods';
 import {
   buildTeamsFromReplay, getBranchSimulatorFormat, getReplayBringCount, parseReplayLog, replayBringList, replayBringOnly, replayRules,
-  parseReplayLogWithObservations, speciesBaseId, type ReplayData, type SmogonUsageStats,
+  parseReplayLogWithObservations, speciesBaseId, type ReplayData, type SmogonUsageStats, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import type { PokemonSet } from '@pkmn/sim';
 
@@ -315,8 +315,8 @@ const SCENES = [
 interface Boundaries { sizes: [number, number]; parties: Record<number, [string[], string[]]> }
 
 async function rebuildWorld(replay: ReplayData, world: BringWorld, teams: { p1Team: PokemonSet[]; p2Team: PokemonSet[] }): Promise<Boundaries> {
+  await loadSimMods(inferReplayFormatId(replay));
   const format = getBranchSimulatorFormat(replay);
-  await loadSimMods(format);
   const rules = replayRules(replay);
   const snapshots = parseReplayLog(replay.log);
   const parties: Boundaries['parties'] = {};
@@ -343,7 +343,7 @@ describe('the worlds of a short side', () => {
   for (const scene of SCENES) {
     test(`${scene.label}: replayBringList names the fielded bodies and the candidates, and every world rebuilds the count against the count`, async () => {
       const replay = fixture(scene.file);
-      await loadSimMods(getBranchSimulatorFormat(replay));
+      await loadSimMods(inferReplayFormatId(replay));
       const rules = replayRules(replay);
       const list = replayBringList(replay, parseReplayLog(replay.log))!;
       expect(list).not.toBeNull();
