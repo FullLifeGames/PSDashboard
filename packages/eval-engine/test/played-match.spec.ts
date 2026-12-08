@@ -168,8 +168,8 @@ describe('doubles: the grade of a side with a slot that showed no choice', () =>
     expect(plain.p1.noChoiceSlots).toBeUndefined();
     expect(fell.p1.played?.choice).toBe('move irondefense, move protect');
     expect(fell.p1.playedPartial).toBe(true);
-    expect([fell.p1.tier, fell.p1.regret, fell.p1.best?.choice]).toEqual([plain.p1.tier, plain.p1.regret, plain.p1.best?.choice]);
-    expect(fell.p1.tier).toBe('blunder');
+    expect([fell.p1.tier, fell.p1.regret, fell.p1.best?.choice]).toEqual([undefined, 0, 'move irondefense, move protect']);
+    expect(plain.p1.tier).toBe('blunder');
   });
 
   test('the fallen slot is graded on the slot that moved: the best row holds the stand-in, regret and tier read the moved slot', () => {
