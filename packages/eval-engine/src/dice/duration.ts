@@ -1,0 +1,19 @@
+import type { BattleWatch } from './watch.ts';
+
+interface ConditionLike { id?: string; effectType?: string; durationCallback?: unknown }
+
+export function durationOf(watch: BattleWatch): string | null {
+  const { battle, adding } = watch;
+  const dex = battle.dex.conditions;
+  if (adding && battle.effect === adding.effect && battle.event === adding.event && (dex.get(adding.id) as ConditionLike).durationCallback) return adding.id;
+  const effect = battle.effect as ConditionLike | undefined;
+  if (battle.event?.id === 'Start' && effect?.id && (effect.effectType === 'Condition' || effect.effectType === 'Status')) return effect.id;
+  return null;
+}
+
+export const durationWord = (condition: string): string => `${condition} turns`;
+
+export function seedWords(turn: { unnamed: number; durations: readonly string[] }): string[] {
+  const words = [...new Set(turn.durations)].map(durationWord);
+  return turn.unnamed > turn.durations.length ? [...words, 'unnamed draw'] : words;
+}

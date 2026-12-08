@@ -2,6 +2,7 @@ import type { Battle } from '@pkmn/sim';
 import { evalChoiceToSlotChoices, requiredChoicesForActiveSlots, type BranchSlotChoice } from '../branch-choices.ts';
 import { createBranchStateFromBattle } from '../branch/state.ts';
 import type { SimBattle } from '../branch/types.ts';
+import { seedWords } from '../dice/duration.ts';
 import { chipShown, playLikeliestTurn, rollDecides } from '../dice/likeliest.ts';
 import type { LikeliestDie } from '../dice/likeliest.ts';
 import type { ForcedDie } from '../dice/types.ts';
@@ -102,7 +103,7 @@ function replayDonor(root: SimPosition, donor: readonly TreeLineStep[], input: L
       dice,
     });
     for (const kind of turn.unforced) out.unforced.add(kind);
-    if (turn.unnamed > 0) out.unforced.add('unnamed draw');
+    for (const word of seedWords(turn)) out.unforced.add(word);
     out.turns += 1;
     battle = turn.battle;
   }

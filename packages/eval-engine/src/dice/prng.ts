@@ -1,5 +1,6 @@
 import { PRNG, type PRNGSeed } from '@pkmn/sim';
 import { answerDie, type Answered } from './answer.ts';
+import { durationOf } from './duration.ts';
 import { recognize } from './recognize.ts';
 import { dieKey, plainKey, tieName, type Answer, type DieName, type DieResult, type Draw, type ForcedDie, type NaturalRecord } from './types.ts';
 import type { BattleWatch } from './watch.ts';
@@ -11,6 +12,7 @@ abstract class WatchedPRNG extends PRNG {
   private shape: Draw | null = null;
   /** Draws nothing names, outside a shuffle: a turn that has any still depends on the seed. */
   unnamed = 0;
+  readonly durations: string[] = [];
 
   constructor(inner: PRNG, watch: BattleWatch) {
     super(inner.getSeed(), inner.startingSeed);
@@ -42,7 +44,11 @@ abstract class WatchedPRNG extends PRNG {
     const name = recognize(draw, this.watch, this.watch.battle.gen);
     this.watch.settle();
     this.saw?.(name);
-    if (!name && this.shape?.call !== 'shuffle') this.unnamed++;
+    if (!name && this.shape?.call !== 'shuffle') {
+      this.unnamed++;
+      const condition = durationOf(this.watch);
+      if (condition) this.durations.push(condition);
+    }
     return name ? this.decide(name, draw, natural) : natural;
   }
 

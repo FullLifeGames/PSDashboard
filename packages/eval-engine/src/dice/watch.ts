@@ -32,8 +32,15 @@ export interface AllyList {
   used: number;
 }
 
+export interface AddingVolatile {
+  id: string;
+  effect: unknown;
+  event: unknown;
+}
+
 export interface BattleWatch {
   readonly battle: Battle;
+  adding: AddingVolatile | null;
   aim: { slot: string; moveId: string } | null;
   /** The target the last `getRandomTarget` call of each random-target die key read from its move, drawn or not. */
   readonly aimed: Map<string, string>;
@@ -103,6 +110,7 @@ export function watchBattle(battle: Battle): BattleWatch {
     moves: new Map<string, MoveSight>(),
     secondaries: null,
     allies: null,
+    adding: null,
     taken: new WeakSet<object>(),
     armed: null,
     scopes,
@@ -148,7 +156,7 @@ export function watchBattle(battle: Battle): BattleWatch {
   const actions = (battle as unknown as { actions: object }).actions;
   for (const name of ACTION_SCOPES) wrap(actions, name, scoped(name));
   watchPicks(watch, wrap, scoped, actions);
-  watchAllies(watch, wrap);
+  watchBodies(watch, wrap);
   return watch;
 }
 
@@ -180,12 +188,23 @@ function watchPicks(
   });
 }
 
-function watchAllies(watch: BattleWatch, wrap: (owner: object, name: string, make: (original: AnyFn) => AnyFn) => void): void {
+function watchBodies(watch: BattleWatch, wrap: (owner: object, name: string, make: (original: AnyFn) => AnyFn) => void): void {
   for (const body of watch.battle.sides.flatMap(side => side.pokemon)) {
     wrap(body, 'adjacentAllies', original => function (this: unknown, ...args: unknown[]) {
       const allies = original.apply(this, args) as AllyList['allies'];
       watch.allies = { holder: this, effectId: (watch.battle.effect as { id?: string } | undefined)?.id, allies, pending: null, used: 0 };
       return allies;
+    });
+    wrap(body, 'addVolatile', original => function (this: unknown, ...args: unknown[]) {
+      const before = watch.adding;
+      const status = args[0] as { id?: string } | string | undefined;
+      const id = typeof status === 'string' ? status : status?.id;
+      watch.adding = id ? { id: watch.battle.dex.conditions.get(id).id, effect: watch.battle.effect, event: watch.battle.event } : null;
+      try {
+        return original.apply(this, args);
+      } finally {
+        watch.adding = before;
+      }
     });
   }
 }

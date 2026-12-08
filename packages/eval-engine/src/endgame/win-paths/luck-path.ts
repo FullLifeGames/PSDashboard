@@ -1,5 +1,6 @@
 import type { Battle } from '@pkmn/sim';
 import { sideIndex } from '@fulllifegames/replay-core';
+import { seedWords } from '../../dice/duration.ts';
 import { fallen, otherResults, rollDecides, playTurnWith, type LikeliestDie } from '../../dice/likeliest.ts';
 import { createMatchupCache } from '../../eval-function.ts';
 import type { ChoiceOption } from '../../forward-model.ts';
@@ -88,7 +89,7 @@ export function lineOfPath(side: 'p1' | 'p2', path: readonly PathStep[], ruleset
     const replacement = awaitsReplacement(step.start) ? replacementSides(step.p1.choice, step.p2.choice) : undefined;
     steps.push({ p1: { choice: step.p1.choice, label: step.p1.label, slots: s1 }, p2: { choice: step.p2.choice, label: step.p2.label, slots: s2 }, ...(replacement ? { replacement } : {}), dice });
     for (const kind of step.turn.unforced) unforced.add(kind);
-    if (step.turn.unnamed > 0) unforced.add('unnamed draw');
+    for (const word of seedWords(step.turn)) unforced.add(word);
   }
   const first = steps[0];
   const own = side === 'p1' ? first.p1 : first.p2;
