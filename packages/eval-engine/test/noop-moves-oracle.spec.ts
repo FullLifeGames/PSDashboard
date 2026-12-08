@@ -1,9 +1,10 @@
-import { describe, expect, test } from 'vitest';
-import { State } from '@pkmn/sim';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { Battle as SimBattle, State, Teams } from '@pkmn/sim';
 import type { Battle } from '@pkmn/sim';
 import { findPlayedOption } from '../src/analysis';
 import { createRootPosition, type positionBattle } from '../src/forward-model';
 import { LAYER_CAPS, failsAgainstStanding, searchOptions } from '../src/search/options';
+import { FixedDice, refusedByBody, setAskCheck } from '../src/sim-ask';
 import { ALL_VIEWS, battleIn, mon, type SimView } from './sim-views';
 
 // Side.addSideCondition fails a standing condition without a restart handler (`onSideRestart`);
@@ -209,6 +210,107 @@ describe('the reported scenes', () => {
       const options = searchOptions(position, 'p1', { keep: view.doubles ? [played, null] : [played] });
       expect(findPlayedOption(options, view.doubles ? [played, null] : [played])).toBeNull();
       expect(listsMove(options, 'splash')).toBe(true);
+    });
+  });
+});
+
+interface SleepScene { body?: string; bodyAbility?: string; foe?: string; foeMoves?: string[]; clause?: boolean; own?: string }
+
+const hasSleepTalk = (view: SimView): boolean => isReal(view, 'sleeptalk');
+
+function sleepBoard(view: SimView, foeMove: string, scene: SleepScene = {}): Battle {
+  const { body = 'Blissey', bodyAbility = 'No Ability', foe = 'Jolteon', foeMoves = [foeMove], clause = false, own = 'sleeptalk' } = scene;
+  const mine = [mon(body, [own, FILLER], { ability: bodyAbility }), mon('Blissey', [FILLER])];
+  const theirs = [mon(foe, [...foeMoves, FILLER]), mon(foe, [FILLER])];
+  if (!clause) return battleIn(view, mine, theirs);
+  const battle = new SimBattle({
+    formatid: `${view.format}@@@Sleep Clause Mod`, seed: '1,2,3,4',
+    p1: { name: 'Alpha', team: Teams.pack(mine) }, p2: { name: 'Beta', team: Teams.pack(theirs) },
+  });
+  battle.choose('p1', 'team 12');
+  battle.choose('p2', 'team 12');
+  const bench = battle.sides[0].pokemon[1];
+  bench.status = 'slp' as typeof bench.status;
+  bench.statusState = { id: 'slp', target: bench, source: battle.sides[1].active[0], time: 3, startTime: 3 };
+  return battle;
+}
+
+function sleptBeforeActing(view: SimView, battle: Battle): boolean | null {
+  battle.prng = new FixedDice({ chance: true });
+  const mark = battle.log.length;
+  if (!battle.choose('p1', view.doubles ? 'move 1, move 1' : 'move 1')) return null;
+  const foeClicks = view.doubles ? ['move 1 1, move 1', 'move 1, move 1'] : ['move 1'];
+  if (!foeClicks.some(click => battle.choose('p2', click))) return null;
+  const turn = battle.log.slice(mark);
+  const asleep = turn.findIndex(line => /^\|-status\|p1a: [^|]*\|slp/.test(line));
+  const moved = turn.findIndex(line => line.startsWith('|move|p1a'));
+  return asleep >= 0 && (moved < 0 || asleep < moved);
+}
+
+const keptOnBoard = (battle: Battle, moveId: string): boolean =>
+  !refusedByBody(battle, battle.sides[0].active[0]!, battle.sides[1].active[0]!, moveId);
+
+const listedOn = (battle: Battle, moveId: string): boolean => listsMove(searchOptions(rootOf(battle), 'p1'), moveId);
+
+describe('a sleep-only move stays when a foe that moves first can put the body to sleep, singles and doubles', () => {
+  beforeAll(() => setAskCheck(true));
+  afterAll(() => setAskCheck(null));
+
+  describe.each(ALL_VIEWS.filter(hasSleepTalk))('$name', view => {
+    const real = (id: string) => isReal(view, id);
+
+    test('Sleep Talk stays against exactly the moves after which the simulator has the body asleep before it acts', () => {
+      const ids = [...new Set(view.dex.moves.all().filter(move => isReal(view, move.id) && move.id !== FILLER).map(move => move.id))].sort();
+      const slept: string[] = [];
+      const wrong: string[] = [];
+      for (const id of ids) {
+        const battle = sleepBoard(view, id);
+        const kept = keptOnBoard(battle, 'sleeptalk');
+        const truth = sleptBeforeActing(view, battle);
+        if (truth === null) continue;
+        if (truth) slept.push(id);
+        if (kept !== truth) wrong.push(`${id}: kept ${kept}, simulator ${truth}`);
+      }
+      expect(slept).toContain('spore');
+      expect(wrong).toEqual([]);
+    });
+
+    test.runIf(real('spore'))('a faster Spore keeps Sleep Talk and Snore, a slower one drops them', () => {
+      expect(listedOn(sleepBoard(view, 'spore'), 'sleeptalk')).toBe(true);
+      expect(listedOn(sleepBoard(view, 'spore', { own: 'snore' }), 'snore')).toBe(real('snore'));
+      expect(listedOn(sleepBoard(view, 'spore', { foe: 'Snorlax' }), 'sleeptalk')).toBe(false);
+    });
+
+    test.runIf(real('darkvoid') && view.dex.gen >= 4)('a faster Darkrai keeps Sleep Talk against Dark Void', () => {
+      expect(listedOn(sleepBoard(view, 'darkvoid', { foe: 'Darkrai' }), 'sleeptalk')).toBe(true);
+    });
+
+    test.runIf(real('spore') && view.dex.gen >= 3)('an Insomnia body is dropped', () => {
+      expect(listedOn(sleepBoard(view, 'spore', { bodyAbility: 'Insomnia' }), 'sleeptalk')).toBe(false);
+    });
+
+    test.runIf(real('spore') && view.dex.gen >= 6)('a Grass body is dropped against a powder move', () => {
+      expect(listedOn(sleepBoard(view, 'spore', { body: 'Venusaur' }), 'sleeptalk')).toBe(false);
+    });
+
+    test.runIf(real('spore') && real('electricterrain'))('Electric Terrain drops it for a grounded body', () => {
+      const battle = sleepBoard(view, 'spore');
+      battle.field.setTerrain('electricterrain', battle.sides[1].active[0]!);
+      expect(listedOn(battle, 'sleeptalk')).toBe(false);
+    });
+
+    test.runIf(real('yawn'))('Yawn puts the body to sleep a turn late and keeps nothing', () => {
+      expect(listedOn(sleepBoard(view, 'yawn'), 'sleeptalk')).toBe(false);
+    });
+
+    test.runIf(real('spore'))('Sleep Clause drops it when a body of the side already sleeps by the foe', () => {
+      expect(sleptBeforeActing(view, sleepBoard(view, 'spore', { clause: true }))).toBe(false);
+      expect(listedOn(sleepBoard(view, 'spore', { clause: true }), 'sleeptalk')).toBe(false);
+    });
+
+    test('Struggle is no move of any handler and stays', () => {
+      const battle = sleepBoard(view, 'spore');
+      expect(refusedByBody(battle, battle.sides[0].active[0]!, battle.sides[1].active[0]!, 'struggle')).toBe(false);
     });
   });
 });

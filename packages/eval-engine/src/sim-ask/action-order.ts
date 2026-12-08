@@ -55,7 +55,7 @@ function plainPriority(battle: Battle, moveId: string): number | null {
 
 const ANSWERS = [false, true] as const;
 
-const onCopy = (copy: Battle, live: Pokemon): Pokemon => copy.sides[live.side.n].pokemon[live.side.pokemon.indexOf(live)];
+export const onCopy = (copy: Battle, live: Pokemon): Pokemon => copy.sides[live.side.n].pokemon[live.side.pokemon.indexOf(live)];
 
 // The action the way `Battle.makeChoices` queues it.
 function moveAction(copy: Battle, ask: ActionAsk) {
