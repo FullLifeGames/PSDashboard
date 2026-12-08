@@ -24,6 +24,7 @@ export interface WinPathsViewContext {
   side: Side;
   question?: 'lost' | 'proof';
   turns?: number;
+  mass?: number;
   playedLabel: string | null;
   /** The loser was knocked out before it moved: `playedLabel` stands in for a choice the log does not show. */
   playedNeverActed?: boolean;
@@ -36,6 +37,8 @@ export function chanceText(chance: number): string {
   const percent = chance * 100;
   return `${percent < 20 ? (Math.round(percent * 10) / 10).toString() : Math.round(percent).toString()} %`;
 }
+
+export const proofShare = (mass: number): string => `${mass >= 1 ? 100 : Math.min(99, Math.round(mass * 100))} %`;
 
 const NONE = `None within ${TURNS} turns.`;
 const NONE_LUCK = `None within ${TURNS} turns at 1 in 1,000 or better.`;
@@ -121,7 +124,9 @@ const CAVEAT_SUFFIX: Partial<Record<ForcedWinCaveat, string>> = { 'middle-roll':
 function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string): string | null {
   const own = step.line?.label ?? 'This choice';
   const sampled = step.caveat === undefined ? (ctx.doubles ? CAVEAT_SUFFIX['sampled-rolls'] : '') : CAVEAT_SUFFIX[step.caveat] ?? '';
-  const wins = step.chance === undefined ? '' : `${own} wins within ${turnWords(stepTurns(step, ctx))} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
+  const reach = ctx.question === 'proof' && ctx.mass !== undefined;
+  const lead = reach ? `The engine proves the win in ${proofShare(ctx.mass!)} of the dice. ${own} is one way to reach it and wins` : `${own} wins`;
+  const wins = step.chance === undefined ? '' : `${lead} within ${turnWords(stepTurns(step, ctx))} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
   return [wins, playedSentence(step, ctx)].filter(Boolean).join(' ') || null;
 }
 

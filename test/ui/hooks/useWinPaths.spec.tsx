@@ -234,7 +234,7 @@ describe('useWinPaths, the winner\'s line', () => {
     const proved: EvalResult = { ...evalResult(kind as 'singles' | 'doubles'), perSide: { ...evalResult('singles').perSide, p1: own }, forcedWin: proofOf({ choice }) };
     const results = [null, null, proved, null];
     const { result: hook } = renderHook(() => useWinPaths(app({ results }), REPLAY('g30', 'BKC')));
-    expect(hook.current.proofAt(3)).toEqual({ side: 'p1', turns: 2 });
+    expect(hook.current.proofAt(3)).toEqual({ side: 'p1', turns: 2, mass: 0.8 });
     expect(hook.current.proofAt(2)).toBeNull();
     act(() => hook.current.show(3, 'card'));
     await flush();

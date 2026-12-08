@@ -22,7 +22,7 @@ export interface WinPathsHost {
   run: WinPathsRun | null;
   /** Why the search cannot start now (the sets are still loading); null when it can. */
   unavailable: string | null;
-  proofAt(turn: number): { side: WinPathsSide; turns: number } | null;
+  proofAt(turn: number): { side: WinPathsSide; turns: number; mass: number } | null;
   playedLabel(turn: number, side: WinPathsSide): string | null;
   /** The side was knocked out before it moved at a turn: its `playedLabel` is a stand-in, not a logged choice. */
   playedNeverActed?(turn: number, side: WinPathsSide): boolean;

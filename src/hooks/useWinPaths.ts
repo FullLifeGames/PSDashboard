@@ -88,7 +88,7 @@ export function useWinPaths(app: AppController, replayData: ReplayData): WinPath
 
   const proofAt = useCallback((turn: number) => {
     const forced = graph.results[turn - 1]?.forcedWin;
-    return forced ? { side: forced.side, turns: forced.turns } : null;
+    return forced ? { side: forced.side, turns: forced.turns, mass: forced.mass } : null;
   }, [graph.results]);
 
   const show = useCallback((turn: number, from: WinPathsFrom, question: WinPathsQuestion = 'lost') => {
