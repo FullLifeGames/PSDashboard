@@ -367,6 +367,9 @@ describe('layout-css', () => {
       expect(bar).toMatch(/flex-direction:\s*row/);
       expect(bar).toMatch(/flex-wrap:\s*wrap/);
       expect(rule(phone, '.ps-topbar-match')).toMatch(/flex:\s*1 0 100%/);
+      expect(rule(phone, '.ps-topbar-match')).toMatch(/flex-wrap:\s*wrap/);
+      expect(rule(phone, '.ps-topbar-match > .ps-format-tag')).toMatch(/flex:\s*0 1 auto/);
+      expect(rule(phone, '.ps-topbar-match > span')).toMatch(/max-width:\s*100%/);
       const actions = rule(phone, '.ps-topbar > .ps-topbar-actions');
       expect(actions).toMatch(/flex-wrap:\s*nowrap/);
       expect(actions).toMatch(/min-width:\s*0/);

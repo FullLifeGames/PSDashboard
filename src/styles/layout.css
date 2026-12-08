@@ -250,6 +250,13 @@
   }
   .ps-topbar-match {
     flex: 1 0 100%;
+    flex-wrap: wrap;
+  }
+  .ps-topbar-match > .ps-format-tag {
+    flex: 0 1 auto;
+  }
+  .ps-topbar-match > span {
+    max-width: 100%;
   }
   .ps-topbar > .ps-topbar-actions {
     /* Not a zero basis: the support links took their width first and the status ran over "Report issue". */
