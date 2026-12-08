@@ -1,4 +1,4 @@
-import { chanceGapText, REGRET_SPAN_MIN, regretText, TIER_THRESHOLDS, type EvalLine, type EvalResult, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
+import { actedLabel, chanceGapText, REGRET_SPAN_MIN, regretText, TIER_THRESHOLDS, type EvalLine, type EvalResult, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
 import type { LineNoChoice, RowValues } from '../../lib/line-view';
 import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
 
@@ -92,13 +92,15 @@ export function comparisonTarget(side: SideAnalysis, best: RankedChoice) {
   return { asSafe, target, swapped, value };
 }
 
-/** The one place that names a side's engine choice; the Game review takes only this choice's line. */
-export function engineChoice(side: SideAnalysis): { label: string; value: number; word: 'engine' | 'safe' } | null {
+/** A side's engine choice: `label` finds its line, `shown` is the text; the Game review takes only its line. */
+export function engineChoice(side: SideAnalysis): { label: string; shown: string; value: number; word: 'engine' | 'safe' } | null {
   const best = side.best;
   if (!best) return null;
-  if (side.tier !== 'mistake' && side.tier !== 'blunder') return { label: best.label, value: best.ev, word: 'engine' };
+  const named = (label: string, value: number, word: 'engine' | 'safe') =>
+    ({ label, shown: word === 'engine' ? actedLabel(label, side.noChoiceSlots) : label, value, word });
+  if (side.tier !== 'mistake' && side.tier !== 'blunder') return named(best.label, best.ev, 'engine');
   const { asSafe, target, swapped, value } = comparisonTarget(side, best);
-  return { label: swapped ? swapped.label : target.label, value, word: asSafe ? 'safe' : 'engine' };
+  return named(swapped ? swapped.label : target.label, value, asSafe ? 'safe' : 'engine');
 }
 
 /** A line is the engine's only when it is the line of the card's engine choice (a blend keeps the heaviest world). */

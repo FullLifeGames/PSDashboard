@@ -1,6 +1,6 @@
-import { lostGround, replacesText, winPctText, type EvalLine, type EvalResult, type RankedChoice, type SideAnalysis, type TurnAnalysis, type VerdictTier } from '@fulllifegames/eval-engine';
+import { actedLabel, lostGround, replacesText, winPctText, type EvalLine, type EvalResult, type RankedChoice, type SideAnalysis, type TurnAnalysis, type VerdictTier } from '@fulllifegames/eval-engine';
 import { linesForMode } from '../../lib/worst-reply';
-import { activeNamesAt, lineBlocks, ranksOf, type LineBlockView, type LineReply, type LinesHost } from '../../lib/line-view';
+import { activeNamesAt, lineBlocks, ranksOf, type LineBlockView, type LineNoChoice, type LineReply, type LinesHost } from '../../lib/line-view';
 import { cardLines, engineChoice, neverActedOf, neverActedText, inaccuracyView, noChoiceOf, noChoiceText, playedSlotsLabel, regretView, rowValueTexts } from './turn-copy';
 
 
@@ -65,16 +65,17 @@ export function reviewCountText(marks: number): string {
   return marks === 0 ? 'no graded turn' : `${marks} graded ${marks === 1 ? 'turn' : 'turns'}`;
 }
 
-function lineText(line: EvalLine, playerNames: [string, string], doubles: boolean, reply: LineReply | null): string {
+function lineText(line: EvalLine, playerNames: [string, string], doubles: boolean, reply: LineReply | null, noChoice?: LineNoChoice): string {
   const other: Side = line.side === 'p1' ? 'p2' : 'p1';
+  const own = (label: string, index: number): string => (index === 0 && noChoice && line.for.includes('played') ? actedLabel(label, noChoice.slots) : label);
   const ranked = (label: string, index: number): string => (index === 0 && reply ? `${label} (${reply.rank})` : label);
   return line.steps.map((step, index) => {
     if (step.replacement) {
       const replacing: Side[] = step.replacement === 'both' ? ['p1', 'p2'] : [step.replacement];
       return replacing.map(side => `${playerNames[SIDE_INDEX[side]]} ${replacesText([step[side].label])}`).join(' and ');
     }
-    if (doubles) return `${playerNames[SIDE_INDEX[line.side]]}: ${step[line.side].label}; ${playerNames[SIDE_INDEX[other]]}: ${ranked(step[other].label, index)}`;
-    return `${step[line.side].label} vs ${ranked(step[other].label, index)}`;
+    if (doubles) return `${playerNames[SIDE_INDEX[line.side]]}: ${own(step[line.side].label, index)}; ${playerNames[SIDE_INDEX[other]]}: ${ranked(step[other].label, index)}`;
+    return `${own(step[line.side].label, index)} vs ${ranked(step[other].label, index)}`;
   }).join(', then ');
 }
 
@@ -102,7 +103,7 @@ function rowLines(args: ReviewArgs, analysis: TurnAnalysis, side: Side): ReviewL
   };
   // `lineBlocks` puts the engine's line before the played line; a line that holds both roles reads as the engine's
   return lineBlocks(lines, ctx).map((block): ReviewLineView => ({
-    key: block.key, role: block.line.for.includes('engine') ? 'engine' : 'played', text: lineText(block.line, args.playerNames, args.doubles, block.reply), end: `ends at ${block.endPct}`, block,
+    key: block.key, role: block.line.for.includes('engine') ? 'engine' : 'played', text: lineText(block.line, args.playerNames, args.doubles, block.reply, ctx.noChoice?.[block.line.side]), end: `ends at ${block.endPct}`, block,
   }));
 }
 
@@ -125,7 +126,7 @@ function reviewRow(args: ReviewArgs, analysis: TurnAnalysis, side: Side, grade: 
     key: `${analysis.turn}-${side}`, turn: analysis.turn, side, grade,
     played: `${played.label} ${winPctText(played.ev, share)}`,
     playedText: playedLine(sideAnalysis, played, args, analysis, side),
-    engine: engine.word === 'safe' ? `${engine.label}, at worst ${winPctText(engine.value, share)}` : `${engine.label} ${winPctText(engine.value, share)}`,
+    engine: engine.word === 'safe' ? `${engine.shown}, at worst ${winPctText(engine.value, share)}` : `${engine.shown} ${winPctText(engine.value, share)}`,
     engineWord: engine.word,
     loss: loss.text,
     lossTitle: loss.title,

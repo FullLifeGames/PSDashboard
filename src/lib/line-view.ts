@@ -231,7 +231,9 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
         const entry = step.dice.find(candidate => dieKey(candidate.die.name) === dieKey(die.name));
         return entry?.shown ? [chipText(entry, wordsOfDie(entry, step, words))] : [];
       });
-      return { side, player: ctx.playerNames[SIDE_INDEX[side]], text: `${step.replacement ? replacesText([choice.label]) : choice.label}${onlyChoiceNote(choice)}`, chips };
+      const noChoice = index === 0 && side === line.side && line.for.includes('played') ? ctx.noChoice?.[side] : undefined;
+      const shown = noChoice ? actedLabel(choice.label, noChoice.slots) : choice.label;
+      return { side, player: ctx.playerNames[SIDE_INDEX[side]], text: `${step.replacement ? replacesText([choice.label]) : shown}${onlyChoiceNote(choice)}`, chips };
     });
     // A replacement inside a turn plays on in the turn before it: its dice belong to that turn's number.
     for (const entry of step.dice) every.push(`${label || `T${turn - 1}`}: ${tooltipText(entry, wordsOfDie(entry, step, words))}`);

@@ -136,7 +136,7 @@ describe('gameReview, singles', () => {
     expect(rows(slotted)[0].playedText).toBe(`played ${moved} ${winPctText(-0.24)} · ${words}`);
     expect(rows(host)[0].playedText).toBe(`played ${moved} ${winPctText(-0.24)} · ${words.replace(name, 'Slot A')}`);
     expect(rows(slotted)[0].playedText).not.toContain(filled);
-    expect(rows(slotted)[0].engine).toBe(`Fake Out → Rillaboom + Spore → Tornadus ${winPctText(0.1)}`);
+    expect(rows(slotted)[0].engine).toBe(`Spore → Tornadus ${winPctText(0.1)}`);
   });
 
   test('the played line of a doubles row with a slot that showed no choice reads the slot that moved in its role', () => {
@@ -150,6 +150,8 @@ describe('gameReview, singles', () => {
     const result: EvalResult = { ...evalResult('doubles'), lines: [{ ...doublesLine, label: 'Quiver Dance + Aqua Jet', for: ['played'] }] };
     const [row] = gameReview({ analyses: [turnAnalysis(1, { p1: side })], results: [result], playerNames: DOUBLES_NAMES, doubles: true, host: slotted })[0].rows;
     expect(row.lines[0].block.role).toBe('played: Aqua Jet · Volcarona was cut off by the end of the game, so the log shows no choice');
+    expect(row.lines[0].text).toContain('pixelfrost: Spore → Zamazenta; Mstr_Hawk: Sucker Punch → Terapagos + Protect');
+    expect(row.lines[0].text).not.toContain('Fake Out → Rillaboom + Spore');
   });
 
   test('the lines of the row: the engine\'s line and the played line, each with its own text and block', () => {
