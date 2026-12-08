@@ -176,6 +176,16 @@ describe('every clause on a partial side names the hidden slot', () => {
       expect(seed).toContain('safer was Astral Barrage)');
     });
 
+    test('a slot that carries its Pokémon names it in the equilibrium clause and in the graded note; without a name the partner stays', () => {
+      const slots = [{ slot: 0, reason, name: 'Orthworm' }];
+      const mixed = named({ forcedMix: { label: 'Tailwind + Protect', weight: 0.9 }, noChoiceSlots: slots });
+      expect(forcedClause('Beta', mixed)).toBe(
+        `The equilibrium all but commits Beta to Tailwind + Protect here (90%), but Body Press→Calyrex-Ice came instead (Orthworm was ${words}).`,
+      );
+      expect(sideClause('Alpha', named({ tier: 'mistake', noChoiceSlots: slots }), quiet)).toContain(`(Orthworm was ${words}; graded on the visible slot.)`);
+      expect(forcedClause('Beta', named({ forcedMix: { label: 'Tailwind + Protect', weight: 0.9 } }))).toContain("(Beta's partner was");
+    });
+
     test('the equilibrium clause and the report seed read the moved slot', () => {
       const mixed = named({ forcedMix: { label: 'Tailwind + Protect', weight: 0.9 } });
       expect(forcedClause('Beta', mixed)).toBe(

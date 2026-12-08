@@ -81,9 +81,12 @@ export const GAME_ENDED_WORDS = 'cut off by the end of the game, so the log show
 /** The played label without the slots that had no choice. */
 export const playedLabel = (side: SideAnalysis): string => actedLabel(side.played!.label, side.noChoiceSlots);
 
-/** "<owner> partner was <reason>" for the slot without a choice. */
-export const partnerWas = (owner: string, side: SideAnalysis): string =>
-  `${owner} partner was ${side.noChoiceSlots![0].reason === 'fell' ? NEVER_ACTED_WORDS : GAME_ENDED_WORDS}`;
+/** "<Pokémon> was <reason>" when the one slot without a choice has a name, else "<owner> partner was <reason>". */
+export const partnerWas = (owner: string, side: SideAnalysis): string => {
+  const [slot] = side.noChoiceSlots!;
+  const subject = side.noChoiceSlots!.length === 1 && slot.name ? slot.name : `${owner} partner`;
+  return `${subject} was ${slot.reason === 'fell' ? NEVER_ACTED_WORDS : GAME_ENDED_WORDS}`;
+};
 
 export const cameInstead = (name: string, side: SideAnalysis): string => {
   if (side.neverActed) return `${name} was ${NEVER_ACTED_WORDS}`;
