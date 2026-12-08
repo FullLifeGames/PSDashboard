@@ -23,7 +23,7 @@ const CLASSES: Record<string, { class: Class; reason: string }> = {
   slushrush: { class: 'first-drop', reason: 'weather doubles the first mover; the ability may be unrevealed' },
   surgesurfer: { class: 'first-drop', reason: 'terrain doubles the first mover; the ability may be unrevealed' },
   unburden: { class: 'first-drop', reason: 'a lost item doubles the first mover; the ability may be unrevealed' },
-  par: { class: 'second-drop', reason: 'paralysis slows the second mover below the order' },
+  par: { class: 'factor', reason: 'a status the client keeps, read as the twin\'s status' },
   ironball: { class: 'hidden', reason: 'the item may be unrevealed' },
   machobrace: { class: 'hidden', reason: 'the item may be unrevealed' },
   poweranklet: { class: 'hidden', reason: 'the item may be unrevealed' },
@@ -141,6 +141,20 @@ const FACTORS: Factor[] = [
       });
       const battle = battleIn(view, [own, ...(view.doubles ? [mon('Blissey', ['splash'])] : [])], [mon('Smeargle', [paradox.setter, 'splash']), ...(view.doubles ? [mon('Smeargle', ['splash'])] : [])]);
       play(battle, view, 'move splash', `move ${paradox.setter}`);
+      return battle;
+    },
+  })),
+  ...[
+    { title: 'paralysis', effects: { status: 'par' }, stage: 0 },
+    { title: 'a negative Speed stage', effects: { stage: -1 }, stage: -1 },
+    { title: 'paralysis and a stage of -2', effects: { stage: -2, status: 'par' }, stage: -2 },
+  ].map(lowered => ({
+    title: lowered.title, effects: lowered.effects as RaceSpeedEffects, handlers: lowered.effects.status ? ['par'] : [], applies: (dex: RulesDex) => dex.gen >= 2,
+    setup: (view: SimView, scarf: boolean) => {
+      const battle = battleIn(view, team(view, ['Smeargle', ['splash'], { item: scarf ? 'Choice Scarf' : '' }]), team(view, ['Smeargle', ['splash']]));
+      const holder = leadOf(battle);
+      if (lowered.effects.status) holder.setStatus(lowered.effects.status);
+      if (lowered.stage) holder.boosts.spe = lowered.stage;
       return battle;
     },
   })),

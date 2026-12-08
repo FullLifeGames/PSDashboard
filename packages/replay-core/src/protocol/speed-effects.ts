@@ -5,7 +5,7 @@ import { abilitySuppressed } from './hit-facts.ts';
 import { PARADOX_VOLATILES } from './paradox-reading.ts';
 import type { ParserState } from './parser-state.ts';
 
-/** One Pokémon's Speed at a point of the turn; `lowered` (paralysis, a negative stage) drops a race. */
+/** One Pokémon's Speed at a point of the turn; `lowered` is Generation 1's lowered mover, which drops a race. */
 export interface SpeedSeen {
   effects: RaceSpeedEffects;
   lowered: boolean;
@@ -23,12 +23,19 @@ export const roomStands = (state: ParserState): boolean => !!(state.battle.field
 
 export type SpeedPoint = Map<Pokemon, SpeedSeen>;
 
-// Gen 1 keeps Speed in `modifiedStats` with a history the log does not replay (gen1/scripts.js): it records no effect.
+const paralysed = (state: ParserState, mon: Pokemon): boolean => mon.status === 'par' && !quickFeetHolds(state, mon);
+
+/** Gen 1 keeps Speed in `modifiedStats` (gen1/scripts.js), records none: a raised first or lowered second drops. */
+export function gen1HidesOrder(state: ParserState, mon: Pokemon, role: 'first' | 'second'): boolean {
+  if (state.genNum !== 1) return false;
+  return role === 'first' ? (mon.boosts.spe ?? 0) > 0 : paralysed(state, mon) || (mon.boosts.spe ?? 0) < 0;
+}
+
 function effectsOf(state: ParserState, mon: Pokemon): RaceSpeedEffects {
   const effects: RaceSpeedEffects = {};
   if (state.genNum === 1) return effects;
   const stage = mon.boosts.spe ?? 0;
-  if (stage > 0) effects.stage = stage;
+  if (stage !== 0) effects.stage = stage;
   if (!abilitySuppressed(state, mon)) {
     const volatile = PARADOX_VOLATILES.find(id => (mon.volatiles[id] as { stat?: string } | undefined)?.stat === 'spe');
     if (volatile) effects.volatile = volatile;
@@ -38,6 +45,7 @@ function effectsOf(state: ParserState, mon: Pokemon): RaceSpeedEffects {
   if (sideConditions.length > 0) effects.sideConditions = sideConditions;
   if (!abilitySuppressed(state, mon) && state.slowStartCounting.has(mon)) effects.ability = SLOW_START;
   else if (mon.status && quickFeetHolds(state, mon)) Object.assign(effects, { ability: QUICK_FEET, status: mon.status });
+  if (paralysed(state, mon)) effects.status = mon.status;
   return effects;
 }
 
@@ -47,7 +55,7 @@ export function speedPointOf(state: ParserState): SpeedPoint {
     const effects = effectsOf(state, mon);
     return [mon, {
       effects,
-      lowered: (mon.status === 'par' && !quickFeetHolds(state, mon)) || (mon.boosts.spe ?? 0) < 0,
+      lowered: gen1HidesOrder(state, mon, 'second'),
       statused: !!mon.status,
       room: roomStands(state),
     }];
