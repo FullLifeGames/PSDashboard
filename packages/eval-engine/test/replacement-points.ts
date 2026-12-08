@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import {
-  buildTeamsFromReplay, getBranchSimulatorFormat, parseReplayLog, parseReplayLogWithObservations, replayBringOnly, type ReplayData,
+  buildTeamsFromReplay, getBranchSimulatorFormat, parseReplayLog, parseReplayLogWithObservations, replayBringOnly, type ReplayData, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import { reconstructBranchRuntime, type ReplacementPoint } from '../src/branch-engine';
 import { buildChoiceLockContext } from '../src/choice-lock';
@@ -15,7 +15,7 @@ export interface CapturedPoint { point: ReplacementPoint; serialized: string; se
 
 export async function reconstructWithPoints(fixture: string, options: { hook?: boolean; targetTurn?: number } = {}) {
   const replay = loadFixture(fixture);
-  await loadSimMods(getBranchSimulatorFormat(replay));
+  await loadSimMods(inferReplayFormatId(replay));
   const { snapshots, observations, speedOrders } = parseReplayLogWithObservations(replay.log);
   const { p1Team, p2Team } = buildTeamsFromReplay(replay.log, { observations, speedOrders });
   const snapshotAt = (turn: number) => snapshots[Math.min(turn - 1, snapshots.length - 1)] ?? null;

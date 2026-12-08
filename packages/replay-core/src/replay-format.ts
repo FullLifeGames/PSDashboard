@@ -1,12 +1,11 @@
 import { Battle } from '@pkmn/client';
 import { Protocol } from '@pkmn/protocol';
-import { isChampionsFormat } from './champions-format.ts';
-import { CHAMPIONS_MOD } from './calc-gen.ts';
+import { CHAMPIONS_MOD, isChampionsFormat } from './champions-format.ts';
 import { generationsFor } from './format-generations.ts';
 import type { ReplayData, TurnSnapshot } from './types.ts';
 import type { SmogonUsageStats } from './smogon/stats-types.ts';
 import { toId } from './ids.ts';
-import { dexOf, simFormats, type GameRules } from './rules-dex.ts';
+import { calcModOf, customGameOf, dexOf, simFormats, type GameRules } from './rules-dex.ts';
 import { normalizeLineEndings } from './line-endings.ts';
 
 type ReplayFormatSource = Partial<Pick<ReplayData, 'id' | 'format' | 'formatid' | 'log'>>;
@@ -155,7 +154,7 @@ export function getReplayGeneration(source: ReplayFormatSource): number {
 
 /** The generation and mod a replay plays by: the Dex of the game is `dexOf` of these. */
 export function replayRules(source: ReplayFormatSource): GameRules {
-  return { gen: getReplayGeneration(source), mod: replayRuleset(source) === 'champions' ? CHAMPIONS_MOD : undefined };
+  return { gen: getReplayGeneration(source), mod: calcModOf(inferReplayFormatId(source)) };
 }
 
 // Two non-Rest sleepers at once: a log the Sleep Clause cannot describe.
@@ -365,10 +364,9 @@ export function formatEnforcesSleepClause(format: string): boolean {
   return /@@@.*sleep ?clause/i.test(format) || ruleTableHas(format, 'sleepclausemod');
 }
 
-// Singles play the mod's OU, doubles its Doubles Custom Game (whole team; the reconstruction trims to the brought).
+// Singles play the base mod's OU, doubles the Doubles Custom Game of the game's mod (whole team, trimmed later).
 // The mod's stat formula reads Level Clause Mod, which OU's Adjust Level = 50 hides: a format with it plays as itself.
 const CHAMPIONS_SINGLES_FORMAT = 'gen9championsou';
-const CHAMPIONS_DOUBLES_FORMAT = 'gen9championsdoublescustomgame';
 
 /** The simulator format a replay's branch plays on; a custom game carries the Sleep and Terastal clauses as suffix. */
 export function getBranchSimulatorFormat(source: ReplayFormatSource): string {
@@ -378,7 +376,9 @@ export function getBranchSimulatorFormat(source: ReplayFormatSource): string {
   const doubles = gameType === 'doubles' || formatid.includes('doubles') || formatid.includes('vgc');
 
   if (replayRuleset(source) === 'champions') {
-    return ruleTableHas(formatid, 'levelclausemod') ? formatid : doubles ? CHAMPIONS_DOUBLES_FORMAT : CHAMPIONS_SINGLES_FORMAT;
+    if (ruleTableHas(formatid, 'levelclausemod')) return formatid;
+    const mod = calcModOf(formatid);
+    return mod === CHAMPIONS_MOD && !doubles ? CHAMPIONS_SINGLES_FORMAT : customGameOf(dexOf({ gen: Number(gen), mod }), doubles);
   }
   if (doubles) return `gen${gen}doublesou${joinRules(teraClause(source.log))}`;
 

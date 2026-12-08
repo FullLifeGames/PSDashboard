@@ -6,8 +6,8 @@ import { inferOpponentTeam } from '../src/opponent-inferrer';
 import { judgeItemsByDamage } from '../src/team/item-damage';
 import { guessedEvs, guessedField, revealedField, unknownField, enrichTeamInfo } from '../src/team-info';
 import type { LoggedHit, OpponentTeamInfo, PokemonEvs, RevealedPokemonInfo, DamageObservation } from '../src/types';
-import * as championsMod from '@pkmn/mods/champions';
-import { calcGenerationFor, calcModOf } from '../src/calc-gen';
+import { calcGenerationFor } from '../src/calc-gen';
+import { calcModOf } from '../src/rules-dex';
 import { buildSolveContext, observationError } from '../src/spreads/fit';
 import { enrichTeamInfos } from '../src/team/damage-ruleouts';
 import { buildTeamsFromReplay } from '../src/team-builder';
@@ -259,8 +259,6 @@ describe('the defender\'s unproven item and ability widen the hull', () => {
 });
 
 describe('item-damage-champions', () => {
-  Dex.formats.extend(championsMod.Formats);
-
   type Kind = 'singles' | 'doubles';
   const FORMAT: Record<Kind, string> = { singles: 'gen9championsou', doubles: 'gen9championsdoublescustomgame' };
   const sp = (spread: Partial<PokemonEvs>): PokemonEvs => ({ hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0, ...spread });

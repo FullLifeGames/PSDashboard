@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { Battle, Dex, TeamValidator, type PokemonSet } from '@pkmn/sim';
-import { formatRules, getBranchSimulatorFormat, logRules, replayRules } from '@fulllifegames/replay-core';
+import { customGameOf, dexOf, formatRules, getBranchSimulatorFormat, isDerivedCustomGame, logRules, replayRules } from '@fulllifegames/replay-core';
 import { loadSimMods } from '../src/forward/sim-mods';
 
 await loadSimMods('gen9championsou');
@@ -57,6 +57,17 @@ describe('a format reads the mod the library gives it, in every resolver', () =>
       expect(replayRules({ id: `${id}-2606286352` }).mod).toBe('champions');
     },
   );
+});
+
+describe('a regulation mod plays the Custom Games of its parent under its own mod', () => {
+  const regulationMods = championsMods.filter(mod => mod !== 'champions');
+
+  test.each(regulationMods.flatMap(mod => [false, true].map(doubles => [mod, doubles] as const)))('%s, doubles %s', (mod, doubles) => {
+    const own = Dex.formats.get(customGameOf(dexOf({ gen: 9, mod }), doubles));
+    const parent = Dex.formats.get(customGameOf(dexOf({ gen: 9, mod: 'champions' }), doubles));
+    expect([own.exists, own.mod, own.gameType, own.baseRuleset]).toEqual([true, mod, parent.gameType, parent.baseRuleset]);
+    expect([isDerivedCustomGame(own.id), isDerivedCustomGame(parent.id)]).toEqual([true, false]);
+  });
 });
 
 describe('a Champions battle of the regulation Reg M-B builds on its mod (the PP of its Dex)', () => {
@@ -150,13 +161,14 @@ describe('the battle of a replay reads the rules of its own regulation, entry by
   const futureOf = (kind: 'items' | 'moves' | 'species') => differing().find(entry => entry.kind === kind && entry.fields.includes('isNonstandard')
     && (modDex('championsregmb')[kind].get(entry.id) as unknown as { isNonstandard?: string }).isNonstandard === 'Future')?.id;
 
-  test.each(['items', 'moves', 'species'] as const)('a Future entry of kind %s in Reg M-B is refused there and allowed in Reg M-C', kind => {
+  test.each(['items', 'moves', 'species'] as const)('a Future entry of kind %s in Reg M-B does not exist in Reg M-B and does in Reg M-C', kind => {
     const id = futureOf(kind);
     expect(id).toBeDefined();
-    const set = (): PokemonSet => (kind === 'items' ? mon('Blissey', 'Natural Cure', ['splash'], id!) : kind === 'moves' ? mon('Blissey', 'Natural Cure', [id!]) : mon(id!, '', ['splash']));
-    const problems = (format: string) => new TeamValidator(format).validateSet(set(), {});
-    expect(problems('gen9championsvgc2026regmb')?.join(' ') ?? '').toMatch(/./);
-    expect(problems('gen9championsvgc2026regmc')).toBeNull();
+    const name = modDex('champions')[kind].get(id!).name;
+    const set = (): PokemonSet => (kind === 'items' ? mon('Garchomp', '', ['splash'], name) : kind === 'moves' ? mon('Garchomp', '', [name]) : mon(name, '', ['splash']));
+    const problems = (format: string) => (new TeamValidator(format).validateSet(set(), {}) ?? []).filter(problem => problem.includes(`${name} does not exist`));
+    expect(problems('gen9championsvgc2026regmb')).not.toEqual([]);
+    expect(problems('gen9championsvgc2026regmc')).toEqual([]);
   });
 });
 

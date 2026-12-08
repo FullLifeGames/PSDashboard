@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { Dex } from '@pkmn/sim';
 import * as championsMod from '@pkmn/mods/champions';
-import { calcModOf, CHAMPIONS_MOD } from '../src/calc-gen';
+import { calcModOf } from '../src/rules-dex';
 import { replayRuleset, inferReplayFormatId } from '../src/replay-format';
-import { isChampionsFormat } from '../src/champions-format';
+import { CHAMPIONS_MOD, isChampionsFormat } from '../src/champions-format';
 import { evBudget } from '../src/spreads/ev-budget';
 
 Dex.mod('champions', championsMod as unknown as NonNullable<Parameters<typeof Dex.mod>[1]>);

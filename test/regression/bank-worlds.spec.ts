@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  buildTeamsFromReplay, getBranchSimulatorFormat, parseReplayLog, replayBringOnly, type ReplayData, type SmogonUsageStats,
+  buildTeamsFromReplay, getBranchSimulatorFormat, parseReplayLog, replayBringOnly, type ReplayData, type SmogonUsageStats, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import { loadSimMods, reconstructBranchRuntime, serializeLiveBattle } from '@fulllifegames/eval-engine';
 import { bankSearch } from './bank-search';
@@ -45,7 +45,7 @@ describe('bankWorldsFor', () => {
 
   test('Champions VGC 2625939941 (P1 short): three worlds by usage weight, the heaviest first, each with its guess last', async () => {
     const replay = fixture(SHORT);
-    await loadSimMods(getBranchSimulatorFormat(replay));
+    await loadSimMods(inferReplayFormatId(replay));
     const worlds = bankWorldsFor(replay, parseReplayLog(replay.log), stats);
     expect(worlds).toHaveLength(3);
     expect(worlds.map(world => world.bringOnly!.p1[3])).toEqual(['Kingambit', 'Ninetales-Alola', 'Ceruledge']);

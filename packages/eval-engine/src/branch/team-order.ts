@@ -1,5 +1,5 @@
 import type { PokemonSet } from '@pkmn/sim';
-import { CHAMPIONS_MOD, logRules, speciesBaseId, toId, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
+import { isChampionsMod, logRules, speciesBaseId, toId, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
 import { restoreSideInvariants } from '../forward-model.ts';
 import { hpOfSighting } from './pokemon-info.ts';
 import { normalizeLineEndings } from '../line-endings.ts';
@@ -140,7 +140,7 @@ export function faintedSlots(blockLines: readonly string[], sideId: 'p1' | 'p2')
   return slots;
 }
 
-const rulesOf = (battle: SimBattle): GameRules => ({ gen: battle.gen, mod: battle.dex.currentMod === CHAMPIONS_MOD ? CHAMPIONS_MOD : undefined });
+const rulesOf = (battle: SimBattle): GameRules => ({ gen: battle.gen, mod: isChampionsMod(battle.dex.currentMod) ? battle.dex.currentMod : undefined });
 
 export const wasShownBody = (body: SimPokemon, shown: ReadonlySet<string>) => {
   const rules = rulesOf(body.battle);

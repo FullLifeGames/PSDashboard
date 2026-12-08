@@ -1,4 +1,5 @@
-import { calcGenerationFor, calcModOf, type CalcGeneration } from '../calc-gen.ts';
+import { calcGenerationFor, type CalcGeneration } from '../calc-gen.ts';
+import { calcModOf } from '../rules-dex.ts';
 import type { LoggedHit, RevealedPokemonInfo } from '../types.ts';
 import type { DefenderRole } from './damage-ruleouts.ts';
 import { natureOf } from '../spreads/ladder.ts';

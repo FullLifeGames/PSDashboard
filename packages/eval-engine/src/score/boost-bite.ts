@@ -1,5 +1,5 @@
 import type { Battle, BoostsTable, Pokemon, PokemonSet, Side } from '@pkmn/sim';
-import { isChampionsSimFormat } from '../forward/sim-mods.ts';
+import { customGameOf } from '@fulllifegames/replay-core';
 import { twinBattle } from '../sim-ask/index.ts';
 import { EVAL_WEIGHTS } from './weights.ts';
 import { livingMons, livingOf, usableSlots } from './threat.ts';
@@ -28,7 +28,7 @@ const body = (species: string, moves: string[]): PokemonSet => ({
 
 /** The twin battle's format: a singles custom game of the battle's generation, on the Champions mod where it runs. */
 export function removalFormat(battle: Battle): string {
-  return `gen${battle.gen}${isChampionsSimFormat(battle.format.id) ? 'champions' : ''}customgame`;
+  return customGameOf(battle.dex);
 }
 
 function playedRemoval(format: string, moveId: string, benched: boolean): boolean {

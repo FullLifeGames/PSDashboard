@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  getBranchSimulatorFormat, parseReplayLog, parseReplayLogWithObservations, replayBringOnly, type ReplayData,
+  getBranchSimulatorFormat, parseReplayLog, parseReplayLogWithObservations, replayBringOnly, type ReplayData, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import { buildChoiceLockContext, loadSimMods, reconstructBranchRuntime } from '@fulllifegames/eval-engine';
 import { bankTeamsFor } from './bank-build';
@@ -22,7 +22,7 @@ export function logBlock(log: string, turn: number): string[] {
 
 export async function rebuildThrough(id: string, through: number) {
   const replay = JSON.parse(readFileSync(CORPUS(id), 'utf-8')) as Fixture;
-  await loadSimMods(getBranchSimulatorFormat(replay));
+  await loadSimMods(inferReplayFormatId(replay));
   const parsed = parseReplayLogWithObservations(replay.log);
   const built = await bankTeamsFor({ log: replay.log, formatId: replay.formatid ?? id, parsed, fetcher: diskCachedSmogonFetcher() });
   if (!built.teams) throw new Error(`${id}: no teams (${built.reason})`);
