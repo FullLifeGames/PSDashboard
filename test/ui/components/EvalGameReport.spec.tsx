@@ -156,6 +156,22 @@ describe('EvalGameReport', () => {
     expect(within(chip(9)).getByText('chance swing (rolls, crits, reveals)')).toBeInTheDocument();
   });
 
+  test.each([
+    ['singles', 'Hyper Voice', 'Hyper Voice'],
+    ['doubles', 'Breaking Swipe + Make It Rain', 'Breaking Swipe + Make It Rain'],
+  ] as const)('%s: a turn that is a read and a key moment shows one chip, the key moment, with the read\'s move and its swing', (_scene, label, shown) => {
+    const read = { playedRaw: null, played: rankedChoice('move x', label, 0.3), best: null, safe: null, regret: 0, riskPaidOff: true };
+    const moment = turnAnalysis(2, { attribution: 'p1-read', p1: read, swing: 0.2, chanceDelta: 0.05 });
+    const reads = [{ turn: 2, side: 'p1' as const, played: label, payoff: 0.14 }, { turn: 4, side: 'p2' as const, played: 'Body Press', payoff: 0.1 }];
+    render(<EvalGameReport report={gameReport({ keyMoments: [moment], reads })} playerNames={names} />);
+    expect(screen.getAllByRole('button', { name: /^T2(?!\d)/ })).toHaveLength(1);
+    expect(within(chip(2)).getByText("Alice's read paid off")).toBeInTheDocument();
+    expect(within(chip(2)).getByText(shown)).toBeInTheDocument();
+    expect(within(chip(2)).getByText(winDeltaText(0.2))).toBeInTheDocument();
+    expect(within(chip(2)).queryByText(/^read paid off/)).toBeNull();
+    expect(within(chip(4)).getByText(`read paid off ${winDeltaText(0.1)}`)).toBeInTheDocument();
+  });
+
   test('a chance chip prints the chance part and the net, 573756 t73: +13% from the roll (net +5%)', () => {
     const rolled = turnAnalysis(73, { attribution: 'chance', swing: 0.103, chanceDelta: 0.269, rolledFor: { p1: true, p2: false } });
     const reread = turnAnalysis(74, { attribution: 'chance', swing: -0.2, chanceDelta: -0.35, rolledFor: { p1: false, p2: false } });

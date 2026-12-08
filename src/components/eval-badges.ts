@@ -30,6 +30,16 @@ function quietBadge(voice: ReturnType<typeof quietVoice>): Badge {
   }
 }
 
+/** The sides whose read the turn's badge praises, with the move each played. */
+export function readMovesShown(analysis: TurnAnalysis): { side: 'p1' | 'p2'; label: string }[] {
+  const shown = shownAttribution(analysis);
+  const sides: ('p1' | 'p2')[] = shown === 'both-read' ? ['p1', 'p2'] : shown === 'p1-read' ? ['p1'] : shown === 'p2-read' ? ['p2'] : [];
+  return sides.flatMap(side => {
+    const label = analysis[side].played?.label;
+    return label ? [{ side, label }] : [];
+  });
+}
+
 /** The attribution as shown, so a read whose side lost ground shows the turn's movement, never "read paid off". */
 export function attributionBadge(analysis: TurnAnalysis, playerNames: [string, string]): Badge {
   switch (shownAttribution(analysis)) {
@@ -49,7 +59,6 @@ export function attributionBadge(analysis: TurnAnalysis, playerNames: [string, s
         ? { text: 'advantage shifted', color: '#b6a46a' }
         : { text: 'advantage shifted (no blunder)', color: '#b6a46a' };
     case 'unclear': return { text: 'unclear (a choice never surfaced)', color: '#778' };
-    // "quiet turn" stands only where the card highlights nothing else.
     default: return quietBadge(quietVoice(analysis, playerNames));
   }
 }

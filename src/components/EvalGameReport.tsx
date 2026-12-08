@@ -2,7 +2,7 @@ import {
   chanceRolled, type GameReport, type LeadAnalysis, regretText, rollText, shownAttribution, type TurnAnalysis, winDeltaText,
 } from '@fulllifegames/eval-engine';
 import type { TurnEvalSettings } from '../hooks/useEvaluation';
-import { attributionBadge, leadTier } from './eval-badges';
+import { attributionBadge, leadTier, readMovesShown } from './eval-badges';
 import { leadGradeSize, neverActedText, noChoiceText } from './eval/turn-copy';
 import { sideIndex } from '@fulllifegames/replay-core';
 
@@ -136,10 +136,12 @@ function MisplayChips({ report, playerNames, onSelectTurn, settingsFor, slotName
 }
 
 function ReadChips({ report, playerNames, onSelectTurn, settingsFor }: EvalGameReportProps) {
-  if (report.reads.length === 0) return null;
+  const reads = report.reads.filter(read => !report.keyMoments.some(moment =>
+    moment.turn === read.turn && readMovesShown(moment).some(shown => shown.side === read.side)));
+  if (reads.length === 0) return null;
   return (
     <div className="ps-eval-report-moments">
-      {report.reads.map(read => (
+      {reads.map(read => (
         <button
           key={`${read.turn}-${read.side}`}
           type="button"
@@ -204,6 +206,7 @@ function KeyMomentChips({ report, playerNames, onSelectTurn, settingsFor }: Eval
             <span style={{ color: '#cde' }}>T{moment.turn}</span>
             <SettingsBadge turn={moment.turn} settingsFor={settingsFor} />
             <span style={{ color: badge.color }}>{badge.text}</span>
+            {readMovesShown(moment).map(shown => <span key={shown.side} style={{ color: '#aab' }}>{shown.label}</span>)}
             {moment.swing !== null && <span style={{ color: '#aab' }}>{momentDelta(moment, moment.swing)}</span>}
           </button>
         );
