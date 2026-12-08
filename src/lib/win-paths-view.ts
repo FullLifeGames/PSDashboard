@@ -1,4 +1,4 @@
-import type { ForcedWinCaveat, WinStep } from '@fulllifegames/eval-engine';
+import { actedLabel, type ForcedWinCaveat, type NoChoiceSlot, type WinStep } from '@fulllifegames/eval-engine';
 import { activeNamesAt, lineBlocks, rankWords, type LineBlockView, type LinesHost } from './line-view';
 
 type Side = 'p1' | 'p2';
@@ -27,6 +27,7 @@ export interface WinPathsViewContext {
   playedLabel: string | null;
   /** The loser was knocked out before it moved: `playedLabel` stands in for a choice the log does not show. */
   playedNeverActed?: boolean;
+  playedNoChoice?: readonly NoChoiceSlot[];
 }
 
 export { rankWords };
@@ -80,18 +81,30 @@ export function showdownWords(label: string): string {
 
 const stepTurns = (step: WinStep, ctx: WinPathsViewContext): number => (ctx.question === 'proof' ? step.turns : undefined) ?? ctx.turns ?? TURNS;
 
+const allSlotsFell = (ctx: WinPathsViewContext): boolean =>
+  !!ctx.playedNoChoice?.length && ctx.playedLabel !== null && actedLabel(ctx.playedLabel, ctx.playedNoChoice) === ctx.playedLabel;
+
+function fallenWords(ctx: WinPathsViewContext): string {
+  const names = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side];
+  const slots = ctx.playedNoChoice?.length ? ctx.playedNoChoice : undefined;
+  const fallen = (slots ? slots.map(entry => names?.[entry.slot]) : [names?.[0]]).filter(Boolean);
+  const body = fallen.length > 0 ? fallen.join(' and ') : slots ? 'Both Pokémon' : 'The Pokémon';
+  const plural = !!slots && slots.length > 1;
+  if (slots?.some(entry => entry.reason !== 'fell')) return `${body} ${plural ? 'have' : 'has'} no choice in the log`;
+  return plural ? `${body} were knocked out before they moved, so the log shows no choices` : `${body} was knocked out before it moved, so the log shows no choice`;
+}
+
 function neverActedSentence(step: WinStep, ctx: WinPathsViewContext, played: number): string {
-  const body = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side][0] || 'The Pokémon';
   const staying = played > 0 ? `staying in wins in ${chanceText(played)} of the dice` : `the engine proves no win within ${turnWords(stepTurns(step, ctx))} for staying in`;
-  return `${body} was knocked out before it moved, so the log shows no choice; ${staying}.`;
+  return `${fallenWords(ctx)}; ${staying}.`;
 }
 
 function playedSentence(step: WinStep, ctx: WinPathsViewContext): string {
   if (step.played === undefined) return '';
-  if (ctx.playedNeverActed) return neverActedSentence(step, ctx, step.played);
+  if (ctx.playedNeverActed || allSlotsFell(ctx)) return neverActedSentence(step, ctx, step.played);
   const player = ctx.playerNames[ctx.side === 'p1' ? 0 : 1];
   if (ctx.question === 'proof' && ctx.playedLabel !== null && ctx.playedLabel === step.line?.label) return `${player} played this choice.`;
-  const choice = ctx.playedLabel ? `, ${showdownWords(ctx.playedLabel)}` : '';
+  const choice = ctx.playedLabel ? `, ${showdownWords(actedLabel(ctx.playedLabel, ctx.playedNoChoice))}` : '';
   if (step.played === 0) return `The engine proves no win within ${turnWords(stepTurns(step, ctx))} for what ${player} played${choice}.`;
   return `What ${player} played${choice ? `${choice},` : ''} wins in ${chanceText(step.played)} of the dice.`;
 }

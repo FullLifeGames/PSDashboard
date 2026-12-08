@@ -121,6 +121,14 @@ describe('WinPathsPanel, doubles', () => {
     expect(within(first).getByText('Speed tie: p2a first (50%)')).toBeInTheDocument();
     expect(within(first).getByText('Behemoth Bash: KO (12 of 16 rolls)')).toBeInTheDocument();
   });
+
+  test('the sentence leaves out the fill of a slot that fell before it moved', () => {
+    const found = [step('stronger', 'found', { chance: 0.25, played: 0.38, line: line(doublesLine) })];
+    const winPaths = { playedLabel: () => 'Fake Out→Rillaboom + Protect', playedNoChoice: () => [{ slot: 1, reason: 'fell' as const }] };
+    render(<WinPathsPanel host={hostOf({ turn: 8, side: 'p1', steps: found, status: 'done', from: 'review', question: 'lost' }, winPaths)} playerNames={DOUBLES_NAMES} doubles />);
+    const sentence = screen.getByText(/What pixelfrost played, Fake Out on Rillaboom, wins in 38 % of the dice\./);
+    expect(sentence.textContent).not.toContain('Protect');
+  });
 });
 
 describe('WinPathsEntry (the turn card)', () => {
