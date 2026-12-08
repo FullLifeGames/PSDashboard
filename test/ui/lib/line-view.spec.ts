@@ -218,6 +218,18 @@ describe('the note under a line names what the click cannot force', () => {
     expect(note.slice('The click cannot force '.length), kind).not.toContain(':');
   });
 
+  test.each([
+    ['partiallytrapped turns', 'trap turns'], ['slp turns', 'sleep turns'], ['confusion turns', 'confusion turns'], ['lockedmove turns', 'lock turns'],
+  ])('the duration word "%s" reads "%s" in the note and in the seed row, singles and doubles', (word, words) => {
+    expect(noteOf(word)).toBe(`The click cannot force ${words}. The seed decides them.`);
+    expect(lineBlocks([{ ...singlesLine, unforced: [word] }], singles)[0].seed).toBe(`seed decides: ${words}`);
+    expect(lineBlocks([{ ...doublesLine, unforced: [word, 'unnamed draw'] }], doubles)[0].seed).toBe(`seed decides: ${words}, draws that no die names`);
+  });
+
+  test('a condition word the app has no sentence for reads through the fallback, never as the bare protocol word with a colon', () => {
+    expect(noteOf('encore turns')).toBe('The click cannot force encore turns. The seed decides it.');
+  });
+
   test('every kind reads differently from every other', () => {
     const notes = [...DIE_KINDS, 'unnamed draw'].map(kind => noteOf(kind));
     expect(new Set(notes).size).toBe(notes.length);
