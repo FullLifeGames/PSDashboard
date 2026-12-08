@@ -79,6 +79,8 @@ A sim-backed search plays every legal choice pair on forked battles and solves t
 
 Pivot moves (U-turn, Volt Switch, Flip Turn, Parting Shot, Baton Pass and the like) are move-plus-incoming pairs over the live bench, so the engine can say which Pokémon makes a pivot safe. Guaranteed-failing clicks are dropped from the candidates.
 
+A body with no usable move gets Struggle as its one move option, beside the switches it may make. The request lists Struggle itself when every move shows as disabled or out of PP, and an Imprison hidden from the request makes the search add it: the simulator turns any click into Struggle there, so the options never end empty or hold switches only.
+
 Tera enumeration is a setting, the `Tera` row of the Setup menu. Auto follows the format in a new game (Tera is offered wherever the simulator's rule table and the mod allow it; a Terastal Clause format, a generation before 9 and Champions stay off) and infers "banned" from a replay that never terastallized; in a draft or Custom Game, new or replayed, Auto and Revealed restrict Tera to the Pokémon that terastallized in the log, so a new draft game starts with none.
 
 Doubles search combined two-slot choices (per-slot targets, spread moves, one Tera, Mega Evolution or Ultra Burst per turn) over a candidate list cut down per side. Static threat hints rank the combos, distinct move cores fill the budget before gimmick variants, and the pair played in the real game always stays so its regret remains computable. A turn with a hidden slot action (a flinch, a fainted partner), the grade reads the visible slot alone, except a slot that fell before it acted, which it grades as the best row inside the order bound (see Stay-in).
