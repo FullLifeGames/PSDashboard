@@ -26,7 +26,7 @@ interface EvalShape {
 
 function evaluationOf(shape: EvalShape = {}) {
   const spies = { evaluate: vi.fn(), runGraphSweep: vi.fn(), markStale: vi.fn(), reset: vi.fn(), clearGraph: vi.fn(), dropGraphFrom: vi.fn(), setPrefs: vi.fn() };
-  const prefs = { depth: 1, samples: 1, mode: 'matrix', auto: false, autoAnalyze: false, tera: 'auto', ...shape.prefs } as Evaluation['prefs'];
+  const prefs = { depth: 1, samples: 1, mode: 'matrix', autoAnalyze: false, tera: 'auto', ...shape.prefs } as Evaluation['prefs'];
   const evaluation = {
     ...spies, prefs, status: shape.status ?? 'idle', result: shape.result ?? null, resultTag: shape.resultTag ?? null, stopped: shape.stopped ?? null,
     graph: shape.graph ?? evalGraph('singles', { scores: Array(10).fill(null), results: Array(10).fill(null), settings: Array(10).fill(null) }),
@@ -305,8 +305,8 @@ describe('useEvalView', () => {
     expect(counts().clear).toBe(before.clear + 2);
   });
 
-  test('auto keeps a stale live position fresh; always-on starts the sweep once per replay and set knowledge', () => {
-    const { evaluation, spies } = evaluationOf({ prefs: { auto: true } });
+  test('a stale live position in a variation evaluates by itself; always-on starts the sweep once per replay and set knowledge', () => {
+    const { evaluation, spies } = evaluationOf();
     renderHook(() => useEvalView(inputs(evaluation, { branching: true, liveEvalView: true, liveTip: true, liveEvalStatus: 'stale', evalViewKey: 'variation:3' })));
     expect(spies.evaluate).toHaveBeenCalledTimes(1);
 
@@ -322,7 +322,7 @@ describe('useEvalView', () => {
   });
 
   // The view does not read the game type here, so one row serves singles and doubles.
-  test.each([['Auto', { auto: true }], ['Always on', { autoAnalyze: true }]] as const)('%s leaves a position the user stopped alone, and takes the next one', (_name, prefs) => {
+  test.each([['A stale position', {}], ['Always on', { autoAnalyze: true }]] as const)('%s leaves a position the user stopped alone, and takes the next one', (_name, prefs) => {
     const live = { branching: true, liveEvalView: true, liveTip: true, liveEvalStatus: 'stale' as const, evalViewKey: 'variation:3' };
     const stopped = evaluationOf({ prefs, status: 'stale', result: evalResult(), resultTag: 'variation:3', stopped: { tag: 'variation:3' } });
     const { rerender } = renderHook((props: EvalViewInputs) => useEvalView(props), { initialProps: inputs(stopped.evaluation, live) });
@@ -364,8 +364,8 @@ describe('useEvalView', () => {
       await expect(recorded.acquire()).resolves.toBe('{"turn":3}');
     });
 
-    test('Auto re-evaluates a stale tip during a run, whatever the pointer shows', () => {
-      const { evaluation, spies } = evaluationOf({ prefs: { auto: true }, status: 'done', resultTag: 'variation:3' });
+    test('a stale tip re-evaluates during a run, whatever the pointer shows', () => {
+      const { evaluation, spies } = evaluationOf({ status: 'done', resultTag: 'variation:3' });
       const stale = { liveEvalStatus: 'done' as const, tipEvalStatus: 'stale' as const };
       renderHook(() => useEvalView(behind(evaluation, { ...stale, playOutActive: false })));
       expect(spies.evaluate).not.toHaveBeenCalled();

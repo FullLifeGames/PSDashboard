@@ -213,6 +213,11 @@ function useSweepRuns(inputs: EvalViewInputs, format: EvalFormat) {
   return { handleAnalyzeGame, analyzeTurnNow };
 }
 
+// The On load effect starts a live-tip position itself; both effects would send one search each.
+function onLoadCovers(inputs: EvalViewInputs, format: EvalFormat): boolean {
+  return inputs.evaluation.prefs.autoAnalyze && format.evalAvailable && inputs.liveTip && !inputs.branchPreparing && !inputs.playOutActive;
+}
+
 function useEvalHousekeeping(inputs: EvalViewInputs, format: EvalFormat, handleEvaluate: () => void) {
   const { evaluation, historyLength, editedP1Info, editedP2Info, replayData, branching, liveEvalView, liveEvalStatus, tip, tipEvalStatus, executing, branchPreparing, playOutActive } = inputs;
   const { markStale: markEvalStale, reset: resetEval, clearGraph, dropGraphFrom } = evaluation;
@@ -234,16 +239,17 @@ function useEvalHousekeeping(inputs: EvalViewInputs, format: EvalFormat, handleE
     if (before && gameId === before.id && isGameId(gameId) && snapshotCount > before.count) dropGraphFrom(before.count);
   }, [gameId, snapshotCount, dropGraphFrom]);
   // Live positions only: without the liveEvalView gate a main-line turn fired a stray single-turn reconstruction.
+  const coveredByOnLoad = onLoadCovers(inputs, format);
   useEffect(() => {
     // Not while the game sweep runs (a single evaluation would stop it).
     const atTip = playOutActive && tip !== null;
     const view = atTip || liveEvalView;
     const status = atTip ? tipEvalStatus : liveEvalStatus;
     const stoppedHere = evaluation.stopped?.tag === (atTip ? tip?.key : inputs.evalViewKey);
-    if (branching && evaluation.prefs.auto && view && status === 'stale' && !stoppedHere && !executing && !evaluation.graph.running) {
+    if (branching && view && status === 'stale' && !stoppedHere && !executing && !evaluation.graph.running && !coveredByOnLoad) {
       handleEvaluate();
     }
-  }, [branching, evaluation.prefs.auto, evaluation.stopped, inputs.evalViewKey, liveEvalView, liveEvalStatus, tipEvalStatus, playOutActive, tip, executing, evaluation.graph.running, handleEvaluate]);
+  }, [branching, coveredByOnLoad, evaluation.stopped, inputs.evalViewKey, liveEvalView, liveEvalStatus, tipEvalStatus, playOutActive, tip, executing, evaluation.graph.running, handleEvaluate]);
   useEffect(() => {
     if (!evaluation.prefs.autoAnalyze || !format.evalAvailable) return;
     if (!inputs.liveTip || executing || branchPreparing || playOutActive) return;

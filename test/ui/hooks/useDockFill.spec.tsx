@@ -14,7 +14,6 @@ interface Shape {
   result?: EvalResult | null;
   resultTag?: string | null;
   running?: boolean;
-  auto?: boolean;
   autoAnalyze?: boolean;
 }
 
@@ -22,7 +21,7 @@ function evaluationOf(shape: Shape = {}) {
   const setPrefs = vi.fn();
   const evaluation = {
     status: shape.status ?? 'idle', result: shape.result ?? null, resultTag: shape.resultTag ?? null, setPrefs,
-    prefs: { depth: 1, samples: 1, mode: 'matrix', auto: shape.auto ?? false, autoAnalyze: shape.autoAnalyze ?? false, tera: 'auto' },
+    prefs: { depth: 1, samples: 1, mode: 'matrix', autoAnalyze: shape.autoAnalyze ?? false, tera: 'auto' },
     graph: { running: shape.running ?? false },
   } as unknown as Evaluation;
   return { evaluation, setPrefs };
@@ -135,15 +134,15 @@ describe('useDockFill: when a run starts', () => {
     expect(handleEvaluate).toHaveBeenCalledTimes(2);
   });
 
-  test('with Auto on, the evaluation that follows an executed turn is the Auto effect run: the fill waits for its result', () => {
-    const { evaluation } = evaluationOf({ auto: true, status: 'done', resultTag: 'variation:2', result: evalResult('singles') });
+  test('the evaluation that follows an executed turn is the housekeeping run: the fill waits for its result', () => {
+    const { evaluation } = evaluationOf({ status: 'done', resultTag: 'variation:2', result: evalResult('singles') });
     const { wired, handleEvaluate, branch } = inputsOf('singles', { evaluation, liveEvalStatus: 'stale' });
     const { rerender } = renderHook((props: DockFillInputs) => useDockFill(props), { initialProps: wired });
     expect(handleEvaluate).not.toHaveBeenCalled();
-    rerender({ ...wired, evaluation: evaluationOf({ auto: true, status: 'searching', resultTag: 'variation:3' }).evaluation, liveEvalStatus: 'searching' });
+    rerender({ ...wired, evaluation: evaluationOf({ status: 'searching', resultTag: 'variation:3' }).evaluation, liveEvalStatus: 'searching' });
     expect(handleEvaluate).not.toHaveBeenCalled();
     const landed = evalResult('singles');
-    rerender({ ...wired, evaluation: evaluationOf({ auto: true, status: 'done', resultTag: 'variation:3', result: landed }).evaluation, liveEvalStatus: 'done' });
+    rerender({ ...wired, evaluation: evaluationOf({ status: 'done', resultTag: 'variation:3', result: landed }).evaluation, liveEvalStatus: 'done' });
     expect(branch.setChoice).toHaveBeenCalledWith('p1', expect.objectContaining({ moveId: 'earthquake' }), 0);
     expect(branch.setChoice).toHaveBeenCalledWith('p2', expect.objectContaining({ moveId: 'leechseed' }), 0);
   });

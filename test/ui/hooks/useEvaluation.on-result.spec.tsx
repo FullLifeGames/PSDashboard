@@ -30,7 +30,7 @@ const { useEvaluation } = await import('../../../src/hooks/useEvaluation');
 
 const position = JSON.stringify({ sides: [{ pokemon: [{ hp: 100, fainted: false }] }] });
 const acquire = async () => position;
-const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, auto: false, autoAnalyze: false, tera: 'auto' as const };
+const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, autoAnalyze: false, tera: 'auto' as const };
 
 beforeEach(() => {
   localStorage.clear();

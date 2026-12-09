@@ -27,11 +27,6 @@ export function nextPlayOutStep(result: EvalResult, battleEnded: boolean, execut
   return { kind: 'done', reason: 'no-choices' };
 }
 
-/** The preferences a run gives back (it switched Auto on, the user's setting returns); null when nothing changes. */
-export function prefsAfterRun<T extends { auto: boolean }>(prefs: T, run: { prevAuto: boolean }): T | null {
-  return run.prevAuto ? null : { ...prefs, auto: false };
-}
-
 export function playOutDoneText(reason: 'ended' | 'cap' | 'no-choices', executed: number): string {
   const turns = `${executed} turn${executed === 1 ? '' : 's'}`;
   if (reason === 'ended') return `Play-out finished: the battle ended after ${turns}.`;

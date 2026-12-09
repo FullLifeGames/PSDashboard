@@ -15,7 +15,7 @@ test.describe('PS Dashboard', () => {
     await page.evaluate(() => {
       localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
       localStorage.setItem('ps-replay-interceptor:perf', '1');
-      localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, auto: false, tera: 'auto' }));
+      localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, tera: 'auto' }));
     });
     await page.reload();
     await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
@@ -72,7 +72,7 @@ test.describe('PS Dashboard', () => {
     await page.evaluate(() => {
       localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
       localStorage.setItem('ps-replay-interceptor:eval-prefs',
-        JSON.stringify({ depth: 1, samples: 1, auto: false, tera: 'auto' }));
+        JSON.stringify({ depth: 1, samples: 1, tera: 'auto' }));
     });
     await page.reload();
     await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
@@ -95,7 +95,7 @@ test.describe('PS Dashboard', () => {
     await page.evaluate(() => {
       localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
       localStorage.setItem('ps-replay-interceptor:eval-prefs',
-        JSON.stringify({ depth: 2, samples: 1, auto: false, tera: 'auto' }));
+        JSON.stringify({ depth: 2, samples: 1, tera: 'auto' }));
     });
     await page.reload();
     await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
@@ -121,7 +121,7 @@ test.describe('PS Dashboard', () => {
     await page.evaluate(() => {
       localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
       localStorage.setItem('ps-replay-interceptor:eval-prefs',
-        JSON.stringify({ depth: 1, samples: 1, mode: 'mcts', auto: false, tera: 'auto' }));
+        JSON.stringify({ depth: 1, samples: 1, mode: 'mcts', tera: 'auto' }));
     });
     await page.reload();
     await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
@@ -144,7 +144,7 @@ test.describe('PS Dashboard', () => {
     await page.evaluate(() => {
       localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
       localStorage.setItem('ps-replay-interceptor:eval-prefs',
-        JSON.stringify({ depth: 2, samples: 3, mode: 'auto', auto: false, tera: 'auto' }));
+        JSON.stringify({ depth: 2, samples: 3, mode: 'auto', tera: 'auto' }));
     });
     await page.reload();
     await routeSmogon(page, emptySmogon);
@@ -190,7 +190,7 @@ test.describe('PS Dashboard', () => {
     await page.evaluate(() => {
       localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
       localStorage.setItem('ps-replay-interceptor:eval-prefs',
-        JSON.stringify({ depth: 2, samples: 1, mode: 'matrix', auto: false, tera: 'auto' }));
+        JSON.stringify({ depth: 2, samples: 1, mode: 'matrix', tera: 'auto' }));
     });
     await page.reload();
     await page.locator('input[type="text"]').fill('gen9vgc-test');
@@ -204,7 +204,7 @@ test.describe('PS Dashboard', () => {
     await page.evaluate(() => {
       localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
       localStorage.setItem('ps-replay-interceptor:eval-prefs',
-        JSON.stringify({ depth: 2, samples: 1, mode: 'matrix', auto: false, tera: 'auto' }));
+        JSON.stringify({ depth: 2, samples: 1, mode: 'matrix', tera: 'auto' }));
     });
     await page.reload();
     await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
@@ -222,7 +222,7 @@ test.describe('PS Dashboard', () => {
       await page.evaluate(() => {
         localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
         localStorage.setItem('ps-replay-interceptor:eval-prefs',
-          JSON.stringify({ depth: 1, samples: 1, mode: 'matrix', auto: false, tera: 'auto' }));
+          JSON.stringify({ depth: 1, samples: 1, mode: 'matrix', tera: 'auto' }));
       });
       await page.reload();
       if (replayId) await page.locator('input[type="text"]').fill(replayId);

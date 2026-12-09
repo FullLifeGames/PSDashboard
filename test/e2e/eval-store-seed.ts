@@ -89,7 +89,7 @@ export async function openReplayAnalysis(
   await page.goto('/');
   await page.evaluate(prefs => {
     localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
-    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ ...prefs, auto: false, tera: 'auto' }));
+    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ ...prefs, tera: 'auto' }));
   }, { depth: settings.depth, samples: settings.samples, mode: settings.mode, ...options.prefs });
   if (seeded) await seedEvalStore(page, options.seed!);
   await page.reload();

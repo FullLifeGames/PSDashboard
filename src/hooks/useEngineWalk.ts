@@ -91,7 +91,6 @@ function useChessWalk(args: EngineWalkInputs & WalkRefs & {
 
   /** `from`: the result of an engine-move click, read for Hard mode's worst reply; a matrix pair has none. */
   const handleExploreChoice = useCallback((side: 'p1' | 'p2', ranked: RankedChoice, named?: RankedChoice | null, from?: EvalResult | null) => {
-    if (!evaluation.prefs.auto) evaluation.setPrefs({ ...evaluation.prefs, auto: true });
     const reply = evaluation.prefs.hardMode && from ? worstReply(from, side, ranked)?.reply ?? named ?? null : named ?? null;
     if (liveTip && simState) {
       playOutEvalChoice(side, ranked, reply);

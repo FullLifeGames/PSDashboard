@@ -22,7 +22,7 @@ async function openPage(page: Page, replay: ReplayData): Promise<void> {
   await routeOfflineFixtures(page);
   await page.addInitScript(() => {
     localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
-    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, mode: 'matrix', auto: false, tera: 'auto' }));
+    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, mode: 'matrix', tera: 'auto' }));
   });
   await page.goto('/');
   await page.route('**/replay.pokemonshowdown.com/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(replay) }));

@@ -82,20 +82,13 @@ describe('useTimelineController', () => {
     expect(result.current.ctx.branchWindowOpenRef.current).toBe(false);
   }, 90_000);
 
-  test('discarding the variation during a play-out ends the run and restores the Auto setting', () => {
+  test('discarding the variation during a play-out ends the run and leaves the preferences alone', () => {
     const { result } = renderHook(() => useBoardHarness());
-    act(() => result.current.ctx.evaluation.setPrefs({ ...result.current.ctx.evaluation.prefs, auto: false }));
-    act(() => result.current.ctx.evaluation.setPrefs({ ...result.current.ctx.evaluation.prefs, auto: true }));
-    expect(result.current.ctx.evaluation.prefs.auto).toBe(true);
-    act(() => result.current.transients.setPlayOut({ active: true, executed: 0, turns: 2, startTurn: 3, prevAuto: false }));
+    const before = result.current.ctx.evaluation.prefs;
+    act(() => result.current.transients.setPlayOut({ active: true, executed: 0, turns: 2, startTurn: 3 }));
     act(() => result.current.board.discardVariation());
     expect(result.current.transients.playOut).toBeNull();
-    expect(result.current.ctx.evaluation.prefs.auto).toBe(false);
-
-    act(() => result.current.ctx.evaluation.setPrefs({ ...result.current.ctx.evaluation.prefs, auto: true }));
-    act(() => result.current.transients.setPlayOut({ active: true, executed: 0, turns: 0, startTurn: 3, prevAuto: true }));
-    act(() => result.current.board.discardVariation());
-    expect(result.current.ctx.evaluation.prefs.auto).toBe(true);
+    expect(result.current.ctx.evaluation.prefs).toEqual(before);
   });
 
   test('a stale evaluation result reads as stale until the pointer returns to its position', async () => {

@@ -65,8 +65,6 @@ export interface EvalPreferences {
    * Resolved before dispatch: EvalSettings and stored per-turn results only carry 'matrix' or 'mcts'.
    */
   mode: 'matrix' | 'mcts' | 'auto';
-  /** Re-run automatically after each executed branch turn. */
-  auto: boolean;
   /** Analyze game starts when a replay loads, and fresh variation positions evaluate without the Evaluate button. */
   autoAnalyze: boolean;
   /**

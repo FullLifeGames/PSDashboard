@@ -20,7 +20,7 @@ const { useEvalView } = await import('../../../src/hooks/useEvalView');
 const { useDockFill } = await import('../../../src/hooks/useDockFill');
 const { replayFixture } = await import('../fixtures/replay');
 
-const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, auto: false, autoAnalyze: false, tera: 'auto' as const };
+const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, autoAnalyze: false, tera: 'auto' as const };
 const position = JSON.stringify({ sides: [{ pokemon: [{ hp: 100, fainted: false }] }] });
 const sources = { teamText: '', effectiveP1Info: null, effectiveP2Info: null, usageStats: { stats: null }, setAssumptions: { assumptions: null }, hpEvidence: [], getInferredSpreads: async () => undefined } as never;
 const { replayData, snapshots } = replayFixture('singles');

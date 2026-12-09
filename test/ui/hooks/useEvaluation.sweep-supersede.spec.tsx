@@ -26,7 +26,7 @@ const { useEvaluation } = await import('../../../src/hooks/useEvaluation');
 const { useEvalView } = await import('../../../src/hooks/useEvalView');
 const { replayFixture } = await import('../fixtures/replay');
 
-const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, auto: false, autoAnalyze: false, tera: 'auto' as const };
+const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, autoAnalyze: false, tera: 'auto' as const };
 const position = JSON.stringify({ sides: [{ pokemon: [{ hp: 100, fainted: false }] }] });
 
 beforeEach(() => {
@@ -100,11 +100,11 @@ describe('the auto re-evaluation waits for a running sweep', () => {
     historyLength: 0, setVariationScores: vi.fn(),
   });
 
-  test('with Auto on and a stale live position, no evaluation starts while the sweep runs; it starts once the sweep ended', () => {
+  test('with a stale live position, no evaluation starts while the sweep runs; it starts once the sweep ended', () => {
     const evaluate = vi.fn();
     const base = {
       evaluate, runGraphSweep: vi.fn(), markStale: vi.fn(), reset: vi.fn(), clearGraph: vi.fn(), setPrefs: vi.fn(),
-      prefs: { ...matrixPrefs, auto: true }, status: 'stale', result: null, resultTag: null,
+      prefs: matrixPrefs, status: 'stale', result: null, resultTag: null,
     };
     const running = { ...base, graph: evalGraph('singles', { running: true, progress: { done: 0, total: 2 } }) } as unknown as ReturnType<typeof useEvaluation>;
     const { rerender } = renderHook((props: ReturnType<typeof useEvaluation>) => useEvalView(viewInputs(props) as never), { initialProps: running });

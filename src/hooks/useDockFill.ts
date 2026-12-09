@@ -256,10 +256,9 @@ function useFillApply(inputs: DockFillInputs, key: string, eligible: boolean, ma
 
 type Apply = ReturnType<typeof useFillApply>['apply'];
 
-function startedByHousekeeping(liveTip: boolean, prefs: Pick<Evaluation['prefs'], 'auto' | 'autoAnalyze'>, status: Evaluation['status']): boolean {
+function startedByHousekeeping(liveTip: boolean, prefs: Pick<Evaluation['prefs'], 'autoAnalyze'>, status: Evaluation['status']): boolean {
   if (!liveTip) return false;
-  if (prefs.auto && status === 'stale') return true;
-  return prefs.autoAnalyze && (status === 'idle' || status === 'stale');
+  return status === 'stale' || (prefs.autoAnalyze && status === 'idle');
 }
 
 function useFillTrigger(inputs: DockFillInputs, key: string, eligible: boolean, running: boolean, apply: Apply, settledRef: FillMarks['settledRef']) {
