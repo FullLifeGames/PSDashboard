@@ -511,6 +511,19 @@ describe('useDockFill: a forced replacement is filled like any slot', () => {
     expect(result.current.deferred.p1[0]).toEqual(expect.objectContaining(heatran));
   });
 
+  test.each([['singles'], ['doubles']] as const)('%s: an armed variation position behind the tip leaves its evaluation to the housekeeping, an armed replay turn starts its own', kind => {
+    for (const status of ['idle', 'stale'] as const) {
+      const variation = inputsOf(kind, { simState: simState(kind), liveTip: false, evalViewKey: 'variation:3', liveEvalStatus: status });
+      const behind = renderHook(() => useDockFill(variation.wired));
+      act(() => behind.result.current.arm());
+      expect(variation.handleEvaluate, `variation, ${status}`).not.toHaveBeenCalled();
+      const replay = inputsOf(kind, { simState: simState(kind), liveTip: false, evalViewKey: 'main:3', liveEvalStatus: status });
+      const turn = renderHook(() => useDockFill(replay.wired));
+      act(() => turn.result.current.arm());
+      expect(replay.handleEvaluate, `replay turn, ${status}`).toHaveBeenCalledTimes(1);
+    }
+  });
+
   test('no run at a replay turn\'s forced position, and none while the game analysis runs (the chips say it is busy)', () => {
     const replay = inputsOf('singles', { simState: stateOf('singles', 'p1'), liveTip: false });
     renderHook(() => useDockFill(replay.wired));

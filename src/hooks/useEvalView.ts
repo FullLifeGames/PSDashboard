@@ -220,6 +220,7 @@ function onLoadCovers(inputs: EvalViewInputs, format: EvalFormat): boolean {
 
 function useEvalHousekeeping(inputs: EvalViewInputs, format: EvalFormat, handleEvaluate: () => void) {
   const { evaluation, historyLength, editedP1Info, editedP2Info, replayData, branching, liveEvalView, liveEvalStatus, tip, tipEvalStatus, executing, branchPreparing, playOutActive } = inputs;
+  const behindTip = inputs.viewingVariation && !inputs.liveTip;
   const { markStale: markEvalStale, reset: resetEval, clearGraph, dropGraphFrom } = evaluation;
   useEffect(() => {
     markEvalStale();
@@ -246,10 +247,11 @@ function useEvalHousekeeping(inputs: EvalViewInputs, format: EvalFormat, handleE
     const view = atTip || liveEvalView;
     const status = atTip ? tipEvalStatus : liveEvalStatus;
     const stoppedHere = evaluation.stopped?.tag === (atTip ? tip?.key : inputs.evalViewKey);
-    if (branching && view && status === 'stale' && !stoppedHere && !executing && !evaluation.graph.running && !coveredByOnLoad) {
+    const unevaluated = status === 'idle' && behindTip && !branchPreparing && !playOutActive;
+    if (branching && view && (status === 'stale' || unevaluated) && !stoppedHere && !executing && !evaluation.graph.running && !coveredByOnLoad) {
       handleEvaluate();
     }
-  }, [branching, coveredByOnLoad, evaluation.stopped, inputs.evalViewKey, liveEvalView, liveEvalStatus, tipEvalStatus, playOutActive, tip, executing, evaluation.graph.running, handleEvaluate]);
+  }, [branching, behindTip, branchPreparing, coveredByOnLoad, evaluation.stopped, inputs.evalViewKey, liveEvalView, liveEvalStatus, tipEvalStatus, playOutActive, tip, executing, evaluation.graph.running, handleEvaluate]);
   useEffect(() => {
     if (!evaluation.prefs.autoAnalyze || !format.evalAvailable) return;
     if (!inputs.liveTip || executing || branchPreparing || playOutActive) return;

@@ -342,6 +342,34 @@ describe('useEvalView', () => {
       expect(stopped.spies.evaluate).toHaveBeenCalledTimes(1);
     });
 
+  describe.each(['singles', 'doubles'] as const)('a variation position, %s', kind => {
+    const fixture = replayFixture(kind);
+    const at = (evaluation: Evaluation, overrides: Partial<EvalViewInputs> = {}) => inputs(evaluation, {
+      replayData: fixture.replayData, snapshots: fixture.snapshots, replayGameType: kind, evalIsDoubles: kind === 'doubles',
+      viewTurn: 3, viewLine: 'variation', viewingVariation: true, liveEvalView: true, evalViewKey: 'variation:3',
+      serializedAtView: '{"turn":3}', branching: true, tip: { key: 'variation:5', turn: 5, variation: true }, ...overrides,
+    });
+
+    test('an unevaluated position behind the tip evaluates by itself, whichever way the pointer got there', () => {
+      const { evaluation, spies } = evaluationOf({ status: 'idle' });
+      renderHook(() => useEvalView(at(evaluation)));
+      expect(spies.evaluate).toHaveBeenCalledTimes(1);
+      expect(spies.evaluate).toHaveBeenLastCalledWith(expect.objectContaining({ tag: 'variation:3' }));
+    });
+
+    test('a position the user stopped, one that waits for the branch or a run, and the main line start nothing at idle', () => {
+      const stopped = evaluationOf({ status: 'idle', stopped: { tag: 'variation:3', empty: true } });
+      renderHook(() => useEvalView(at(stopped.evaluation)));
+      const waiting = evaluationOf({ status: 'idle' });
+      renderHook(() => useEvalView(at(waiting.evaluation, { branchPreparing: true })));
+      renderHook(() => useEvalView(at(waiting.evaluation, { playOutActive: true, tip: null })));
+      renderHook(() => useEvalView(at(waiting.evaluation, { executing: true })));
+      renderHook(() => useEvalView(inputs(waiting.evaluation)));
+      expect(stopped.spies.evaluate).not.toHaveBeenCalled();
+      expect(waiting.spies.evaluate).not.toHaveBeenCalled();
+    });
+  });
+
   describe.each(['singles', 'doubles'] as const)('a run with the pointer behind the tip, %s', kind => {
     const fixture = replayFixture(kind);
     const behind = (evaluation: Evaluation, overrides: Partial<EvalViewInputs> = {}) => inputs(evaluation, {
