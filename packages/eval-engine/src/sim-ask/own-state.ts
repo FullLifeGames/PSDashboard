@@ -1,6 +1,6 @@
 import type { Battle, Pokemon } from '@pkmn/sim';
 import { onCopy, queuePlace } from './action-order.ts';
-import { copyOf, FixedDice } from './copy.ts';
+import { copyOf, FixedDice, playOnCopy } from './copy.ts';
 import { guarded } from './guard.ts';
 import { callHandler } from './handler.ts';
 import { bodyInView, isolated } from './isolated.ts';
@@ -90,4 +90,48 @@ export function refusedByBody(battle: Battle, source: Pokemon, target: Pokemon, 
     return answer.ok && (answer.value === false || answer.value === null);
   });
   return refused && !(sleepUsable && sleepsBeforeActing(battle, source, moveId, sleepClause));
+}
+
+function triedAfterFoe(battle: Battle, user: Pokemon, foe: Pokemon, moveId: string, reply: string): boolean {
+  return playOnCopy(battle, new FixedDice({ chance: true }), copy => {
+    const [body, target] = [onCopy(copy, user), onCopy(copy, foe)];
+    // The user's own action still waits behind the foe's, which Protect's Try event reads.
+    copy.queue = { willAct: () => true, willMove: () => null } as never;
+    try {
+      copy.actions.useMove(reply, target, { target: body });
+    } catch {
+      return true;
+    }
+    body.activeMoveActions += 1;
+    const move = copy.dex.getActiveMove(moveId);
+    const answer: unknown = copy.singleEvent('Try', move, null, body, target, move);
+    return answer !== false && answer !== null;
+  });
+}
+
+function triedBeforeFoe(battle: Battle, user: Pokemon, foe: Pokemon, moveId: string, reply: string, handler: TryHandler): boolean {
+  const view = isolated(battle);
+  const refused = guarded(battle, [], () => {
+    const [body, target] = [bodyInView(view, user), bodyInView(view, foe)];
+    body.activeMoveActions += 1;
+    const pending = { choice: 'move', move: battle.dex.getActiveMove(reply), pokemon: target };
+    view.queue = { willAct: () => true, willMove: () => pending } as never;
+    const answer = callHandler(handler, view, [body, target, battle.dex.getActiveMove(moveId)]);
+    return answer.ok && (answer.value === false || answer.value === null);
+  });
+  return !refused;
+}
+
+function passesTry(battle: Battle, user: Pokemon, foe: Pokemon, moveId: string, reply: string): boolean {
+  const handler = (battle.dex.moves.get(moveId) as { onTry?: unknown }).onTry;
+  if (typeof handler !== 'function') return true;
+  return movesFirst(battle, foe, reply, user, moveId)
+    ? triedAfterFoe(battle, user, foe, moveId, reply)
+    : triedBeforeFoe(battle, user, foe, moveId, reply, handler as TryHandler);
+}
+
+/** Whether no priority move of the user passes its Try event against every reply, and one passes against some. */
+export function waitsOnFoeChoice(battle: Battle, user: Pokemon, foe: Pokemon, moveIds: readonly string[], replies: readonly string[]): boolean {
+  const passing = moveIds.map(id => replies.filter(reply => passesTry(battle, user, foe, id, reply)).length);
+  return passing.every(count => count < replies.length) && passing.some(count => count > 0);
 }

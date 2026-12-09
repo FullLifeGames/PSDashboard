@@ -144,3 +144,46 @@ describe('last-pair race static', () => {
     expect(lastPairRace(battle, createMatchupCache())).toBeNull();
   });
 });
+
+describe('last-pair race on equal clocks with a priority move that waits on the foe', () => {
+  const hit = (battle: Battle) => { for (const side of battle.sides) side.active[0]!.hp = 1; };
+  const scene = (slowMoves: string[], fastMoves: string[], format = 'gen9customgame') => {
+    const doubles = format.includes('doubles');
+    const filler = (name: string) => makeSet(name, 'Pikachu', ['Tackle'], 5);
+    const battle = makeBattle(
+      [makeSet('Slow', 'Kingambit', slowMoves), ...(doubles ? [filler('Chu')] : [])],
+      [makeSet('Fast', 'Delphox', fastMoves), ...(doubles ? [filler('Pika')] : [])],
+      format,
+    );
+    if (doubles) {
+      for (const side of battle.sides) side.active[1]!.faint();
+      battle.resolveFaints();
+    }
+    hit(battle);
+    return battle;
+  };
+
+  describe.each(['gen9customgame', 'gen9doublescustomgame'])('%s', format => {
+    test('a Sucker Punch that fails against the foe\'s Protect reads an even guess, not the first move', () => {
+      const battle = scene(['Sucker Punch', 'Kowtow Cleave'], ['Heat Wave', 'Protect', 'Nasty Plot'], format);
+      expect(lastPairRace(battle, createMatchupCache())).toEqual({ winner: 0, margin: 0, guess: true });
+      expect(leafValue(battle, createMatchupCache())).toBe(0);
+    });
+
+    test('a Sucker Punch against attacks only keeps the first move', () => {
+      const battle = scene(['Sucker Punch', 'Kowtow Cleave'], ['Heat Wave', 'Psychic'], format);
+      expect(lastPairRace(battle, createMatchupCache())).toEqual({ winner: 0, margin: 0 });
+      expect(leafValue(battle, createMatchupCache())).toBeCloseTo(LAST_PAIR_BASE, 10);
+    });
+
+    test('a priority move that never waits keeps the first move against any reply', () => {
+      const battle = scene(['Extreme Speed', 'Kowtow Cleave'], ['Heat Wave', 'Protect', 'Nasty Plot'], format);
+      expect(lastPairRace(battle, createMatchupCache())).toEqual({ winner: 0, margin: 0 });
+      expect(leafValue(battle, createMatchupCache())).toBeCloseTo(LAST_PAIR_BASE, 10);
+    });
+  });
+
+  test('a guess race has no winner to price: lastPairValue reads 0', () => {
+    expect(lastPairValue({ winner: 1, margin: 0, guess: true })).toBe(0);
+  });
+});
