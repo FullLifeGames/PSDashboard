@@ -10,7 +10,7 @@ import { boostBiteValue, removalFormat, stageValue } from './boost-bite.ts';
 import { stageStands } from './switch-out.ts';
 import { residualReader } from './residuals.ts';
 import { hitReader } from './contact.ts';
-import { statusRight } from './status-factor.ts';
+import { statusApplied, statusRight } from './status-factor.ts';
 import { choiceItems, standingScreens } from '@fulllifegames/replay-core';
 
 const NO_PAIR = { focus: 0, redirect: 0 };
@@ -32,8 +32,8 @@ function averageSpeed(side: Side, battle: Battle): number {
 
 // A stranded body keeps only its damped alive share and leaves hazardCost: the entry that finishes it is charged here.
 function bodyShare(pokemon: Pokemon, stranded: ReadonlySet<Pokemon>): number {
-  return (bodyFraction(pokemon, stranded) *
-    (EVAL_WEIGHTS.status[pokemon.status] ?? 1)) * itemMultiplier(pokemon);
+  const applied = EVAL_WEIGHTS.status[pokemon.status];
+  return (bodyFraction(pokemon, stranded) * (applied === undefined ? 1 : statusApplied(pokemon, applied))) * itemMultiplier(pokemon);
 }
 
 function bodyFraction(pokemon: Pokemon, stranded: ReadonlySet<Pokemon>): number {
@@ -45,8 +45,9 @@ function bodyFraction(pokemon: Pokemon, stranded: ReadonlySet<Pokemon>): number 
 }
 
 function statusFixOf(pokemon: Pokemon, stranded: ReadonlySet<Pokemon>, twin: string): number {
-  const applied = EVAL_WEIGHTS.status[pokemon.status];
-  if (applied === undefined) return 0;
+  const weight = EVAL_WEIGHTS.status[pokemon.status];
+  if (weight === undefined) return 0;
+  const applied = statusApplied(pokemon, weight);
   const right = statusRight(twin, pokemon.ability, pokemon.status, applied);
   return right === applied ? 0 : (right - applied) * bodyFraction(pokemon, stranded) * itemMultiplier(pokemon);
 }
