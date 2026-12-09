@@ -116,12 +116,12 @@ function dropNoopMoves(
     const moveId = option.choice.split(' ')[1];
     if (foeSleeps && battle.dex.moves.get(moveId).status === 'slp') return false;
     const body = own.active[0];
-    return !failsAgainstStanding(battle.dex, moveId, own, foe) && !(body && foeBody && refusedByBody(battle, body, foeBody, moveId));
+    return !failsAgainstStanding(battle.dex, moveId, own, foe) && !(body && foeBody && refusedByBody(battle, body, foeBody, moveId, sleepClause === true));
   });
   return filtered.length > 0 ? filtered : options;
 }
 
-function dropRefusedParts(battle: ReturnType<typeof positionBattle>, side: 'p1' | 'p2', options: ChoiceOption[]): ChoiceOption[] {
+function dropRefusedParts(battle: ReturnType<typeof positionBattle>, side: 'p1' | 'p2', options: ChoiceOption[], sleepClause?: boolean): ChoiceOption[] {
   const own = battle.sides[sideIndex(side)];
   const foeBody = battle.sides[side === 'p1' ? 1 : 0].active.find(body => body && !body.fainted);
   if (!foeBody) return options;
@@ -133,7 +133,7 @@ function dropRefusedParts(battle: ReturnType<typeof positionBattle>, side: 'p1' 
     if (answer === undefined) {
       const body = own.active[slot];
       const [verb, moveId] = part.split(' ');
-      refused.set(key, answer = verb === 'move' && !!body && !body.fainted && refusedByBody(battle, body, foeBody, moveId));
+      refused.set(key, answer = verb === 'move' && !!body && !body.fainted && refusedByBody(battle, body, foeBody, moveId, sleepClause === true));
     }
     return answer;
   };
@@ -151,7 +151,7 @@ export function searchOptions(
   opts?: { tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean },
 ): ChoiceOption[] {
   const options = legalChoices(position, side, { tera: opts?.tera, partner: opts?.keep });
-  if (isCombined(options)) return restrictCombined(position, side, dropRefusedParts(positionBattle(position), side, options), opts?.keep);
+  if (isCombined(options)) return restrictCombined(position, side, dropRefusedParts(positionBattle(position), side, options, opts?.sleepClause), opts?.keep);
   return dropNoopMoves(positionBattle(position), side, options, opts?.sleepClause);
 }
 

@@ -52,8 +52,13 @@ function movesFirst(battle: Battle, foe: Pokemon, foeMove: string, body: Pokemon
   });
 }
 
-function sleepsAfterMove(battle: Battle, foe: Pokemon, foeMove: string, body: Pokemon): boolean {
+function withSleepClause(copy: Battle): void {
+  if (!copy.field.pseudoWeather.sleepclausemod) copy.field.addPseudoWeather('sleepclausemod');
+}
+
+function sleepsAfterMove(battle: Battle, foe: Pokemon, foeMove: string, body: Pokemon, sleepClause: boolean): boolean {
   const copy = copyOf(battle);
+  if (sleepClause) withSleepClause(copy);
   copy.prng = new FixedDice({ chance: true });
   const [user, target] = [onCopy(copy, foe), onCopy(copy, body)];
   try {
@@ -64,15 +69,15 @@ function sleepsAfterMove(battle: Battle, foe: Pokemon, foeMove: string, body: Po
   return target.status === 'slp';
 }
 
-function sleepsBeforeActing(battle: Battle, body: Pokemon, moveId: string): boolean {
+function sleepsBeforeActing(battle: Battle, body: Pokemon, moveId: string, sleepClause: boolean): boolean {
   return guarded(battle, [], () =>
     body.foes().some(foe => foe.moveSlots.some(slot =>
       !slot.disabled && slot.pp > 0 && putsToSleep(battle.dex, slot.id) && movesFirst(battle, foe, slot.id, body, moveId) &&
-      sleepsAfterMove(battle, foe, slot.id, body))));
+      sleepsAfterMove(battle, foe, slot.id, body, sleepClause))));
 }
 
 /** Whether the move's own Try handler refuses `source` now; an awake body keeps a sleep move a faster foe can earn. */
-export function refusedByBody(battle: Battle, source: Pokemon, target: Pokemon, moveId: string): boolean {
+export function refusedByBody(battle: Battle, source: Pokemon, target: Pokemon, moveId: string, sleepClause = false): boolean {
   const { handler, sleepUsable } = bodyTry(battle.dex, moveId);
   if (!handler) return false;
   const view = isolated(battle);
@@ -84,5 +89,5 @@ export function refusedByBody(battle: Battle, source: Pokemon, target: Pokemon, 
     const answer = callHandler(handler, view, [body, bodyInView(view, target), battle.dex.getActiveMove(moveId)]);
     return answer.ok && (answer.value === false || answer.value === null);
   });
-  return refused && !(sleepUsable && sleepsBeforeActing(battle, source, moveId));
+  return refused && !(sleepUsable && sleepsBeforeActing(battle, source, moveId, sleepClause));
 }

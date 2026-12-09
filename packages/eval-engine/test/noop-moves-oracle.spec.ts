@@ -214,7 +214,7 @@ describe('the reported scenes', () => {
   });
 });
 
-interface SleepScene { body?: string; bodyAbility?: string; foe?: string; foeMoves?: string[]; clause?: boolean; own?: string }
+interface SleepScene { body?: string; bodyAbility?: string; foe?: string; foeMoves?: string[]; clause?: boolean | 'setting'; own?: string }
 
 const hasSleepTalk = (view: SimView): boolean => isReal(view, 'sleeptalk');
 
@@ -223,12 +223,14 @@ function sleepBoard(view: SimView, foeMove: string, scene: SleepScene = {}): Bat
   const mine = [mon(body, [own, FILLER], { ability: bodyAbility }), mon('Blissey', [FILLER])];
   const theirs = [mon(foe, [...foeMoves, FILLER]), mon(foe, [FILLER])];
   if (!clause) return battleIn(view, mine, theirs);
-  const battle = new SimBattle({
+  const battle = clause === 'setting' ? battleIn(view, mine, theirs) : new SimBattle({
     formatid: `${view.format}@@@Sleep Clause Mod`, seed: '1,2,3,4',
     p1: { name: 'Alpha', team: Teams.pack(mine) }, p2: { name: 'Beta', team: Teams.pack(theirs) },
   });
-  battle.choose('p1', 'team 12');
-  battle.choose('p2', 'team 12');
+  if (clause === true) {
+    battle.choose('p1', 'team 12');
+    battle.choose('p2', 'team 12');
+  }
   const bench = battle.sides[0].pokemon[1];
   bench.status = 'slp' as typeof bench.status;
   bench.statusState = { id: 'slp', target: bench, source: battle.sides[1].active[0], time: 3, startTime: 3 };
@@ -250,7 +252,8 @@ function sleptBeforeActing(view: SimView, battle: Battle): boolean | null {
 const keptOnBoard = (battle: Battle, moveId: string): boolean =>
   !refusedByBody(battle, battle.sides[0].active[0]!, battle.sides[1].active[0]!, moveId);
 
-const listedOn = (battle: Battle, moveId: string): boolean => listsMove(searchOptions(rootOf(battle), 'p1'), moveId);
+const listedOn = (battle: Battle, moveId: string, sleepClause?: boolean): boolean =>
+  listsMove(searchOptions(rootOf(battle), 'p1', { sleepClause }), moveId);
 
 describe('a sleep-only move stays when a foe that moves first can put the body to sleep, singles and doubles', () => {
   beforeAll(() => setAskCheck(true));
@@ -306,6 +309,13 @@ describe('a sleep-only move stays when a foe that moves first can put the body t
     test.runIf(real('spore'))('Sleep Clause drops it when a body of the side already sleeps by the foe', () => {
       expect(sleptBeforeActing(view, sleepBoard(view, 'spore', { clause: true }))).toBe(false);
       expect(listedOn(sleepBoard(view, 'spore', { clause: true }), 'sleeptalk')).toBe(false);
+    });
+
+    test.runIf(real('spore'))('a clause the settings carry drops it where the reconstruction lost the rule', () => {
+      expect(sleptBeforeActing(view, sleepBoard(view, 'spore', { clause: 'setting' }))).toBe(true);
+      expect(listedOn(sleepBoard(view, 'spore', { clause: 'setting' }), 'sleeptalk')).toBe(true);
+      expect(listedOn(sleepBoard(view, 'spore', { clause: 'setting' }), 'sleeptalk', true)).toBe(false);
+      expect(listedOn(sleepBoard(view, 'spore'), 'sleeptalk', true)).toBe(true);
     });
 
     test('Struggle is no move of any handler and stays', () => {
