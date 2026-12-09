@@ -126,8 +126,9 @@ function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: str
   const own = step.line?.label ?? 'This choice';
   const sampled = step.caveat === undefined ? (ctx.doubles ? CAVEAT_SUFFIX['sampled-rolls'] : '') : CAVEAT_SUFFIX[step.caveat] ?? '';
   const turns = turnWords(stepTurns(step, ctx));
+  const reach = lineNoteOf(step, ctx) === null ? `; the line below wins within ${turns}` : '';
   const wins = ctx.question === 'proof' && ctx.mass !== undefined
-    ? `The engine proved the win in ${proofShare(ctx.mass)} of the dice whatever ${opponent} plays${sampled}. ${own} is one way to reach it; the line below wins within ${turns}.`
+    ? `The engine proved the win in ${proofShare(ctx.mass)} of the dice whatever ${opponent} plays${sampled}. ${own} is one way to reach it${reach}.`
     : step.chance === undefined ? '' : `${own} wins within ${turns} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
   return [wins, playedSentence(step, ctx)].filter(Boolean).join(' ') || null;
 }

@@ -334,7 +334,7 @@ describe('the winner\'s line on the turn card', () => {
     const host = hostOf({ turn: 13, side: 'p1', steps, status: 'done', from: 'card', question: 'proof' }, { endgame: null, offered: null, playedLabel: () => null, proofAt: () => ({ side: 'p1', turns: 4, mass: 0.667 }) });
     render(<WinPathsEntry turn={13} host={host} playerNames={DOUBLES_NAMES} doubles />);
     const panel = screen.getByRole('region', { name: 'How does pixelfrost win?' });
-    expect(within(panel).getByText(/^The engine proved the win in 67 % of the dice whatever Mstr_Hawk plays \(over sampled rolls\)\. .+ is one way to reach it; the line below wins within 4 turns\.$/)).toBeInTheDocument();
+    expect(within(panel).getByText(/^The engine proved the win in 67 % of the dice whatever Mstr_Hawk plays \(over sampled rolls\)\. .+ is one way to reach it\.$/)).toBeInTheDocument();
     const block = document.querySelector('[data-step="stronger"]') as HTMLElement;
     expect(within(block).getAllByText('pixelfrost', { selector: '.side' }).length).toBeGreaterThanOrEqual(2);
     expect(within(block).getAllByText('Mstr_Hawk', { selector: '.side' }).length).toBeGreaterThanOrEqual(2);
@@ -342,13 +342,17 @@ describe('the winner\'s line on the turn card', () => {
   });
 
   test.each([
-    { game: 'singles', base: singlesLine, names: SINGLES_NAMES, side: 'p2' as const, doubles: false, taken: 1, span: 2 },
-    { game: 'doubles', base: doublesLine, names: DOUBLES_NAMES, side: 'p1' as const, doubles: true, taken: 2, span: 4 },
-  ])('$game: a proof line that wins in fewer turns than the proof spans says it is the likeliest way', ({ base, names, side, doubles, taken, span }) => {
+    { game: 'singles', base: singlesLine, names: SINGLES_NAMES, side: 'p2' as const, doubles: false, taken: 1, span: 2, loser: 'Tzon', sampled: '' },
+    { game: 'Doubles OU', base: doublesLine, names: DOUBLES_NAMES, side: 'p1' as const, doubles: true, taken: 2, span: 4, loser: 'Mstr_Hawk', sampled: ' (over sampled rolls)' },
+    { game: 'VGC', base: doublesLine, names: DOUBLES_NAMES, side: 'p1' as const, doubles: true, taken: 1, span: 2, loser: 'Mstr_Hawk', sampled: ' (over sampled rolls)' },
+  ])('$game: a proof line that wins in fewer turns than the proof spans says it is the likeliest way, and the headline gives no turn count of its own', ({ base, names, side, doubles, taken, span, loser, sampled }) => {
     const steps = [step('stronger', 'found', { chance: 0.8185, turns: span, line: { ...line(base), steps: base.steps.slice(0, taken === 1 ? 1 : 3) } })];
     const host = hostOf({ turn: 10, side, steps, status: 'done', from: 'card', question: 'proof' }, { endgame: null, offered: null, playedLabel: () => null, proofAt: () => ({ side, turns: span, mass: 0.8185 }) });
     render(<WinPathsEntry turn={10} host={host} playerNames={names} doubles={doubles} />);
     const block = document.querySelector('[data-step="stronger"]') as HTMLElement;
     expect(within(block).getByText(`This line is the likeliest way to win and takes ${taken} turn${taken === 1 ? '' : 's'}; other winning dice take up to ${span}.`)).toBeInTheDocument();
+    const headline = block.querySelector('.ps-winpaths-headline') as HTMLElement;
+    expect(headline.textContent).toMatch(new RegExp(`^The engine proved the win in 82 % of the dice whatever ${loser} plays${sampled.replace(/[()]/g, '\\$&')}\\. .+ is one way to reach it\\.$`));
+    expect(headline.textContent).not.toContain('turn');
   });
 });
