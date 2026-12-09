@@ -146,13 +146,16 @@ const NAMES: Record<WinStepKind, (opponent: string) => string> = {
   mistake: opponent => `A mistake by ${opponent}`,
 };
 const NUMBERS: Record<WinStepKind, number> = { stronger: 1, luck: 2, mistake: 3 };
+const STEP_ORDER: readonly WinStepKind[] = ['stronger', 'luck', 'mistake'];
 
 export const STEP_COUNT = 3;
 export const stepName = (kind: WinStepKind, opponent: string): string => NAMES[kind](opponent);
 
-export function searchShare(run: Pick<WinPathsRun, 'steps' | 'meter' | 'question'>): number {
-  const own = run.meter?.percent ?? 0;
-  return Math.min(99, Math.floor(run.question === 'proof' ? own : (100 * Math.min(run.steps.length, STEP_COUNT) + own) / STEP_COUNT));
+export const stepAt = (index: number): WinStepKind => STEP_ORDER[Math.min(index, STEP_COUNT - 1)];
+
+export function searchShare(run: Pick<WinPathsRun, 'steps' | 'question'>, percent: number): number {
+  const count = run.question === 'proof' ? 1 : STEP_COUNT;
+  return Math.min(99, Math.floor((100 * Math.min(run.steps.length, count) + percent) / count));
 }
 
 export const SEQUENCE_NOTE = 'A sequence\'s chance multiplies the dice whose other result would change who faints; a die that changes nothing counts as certain, and other sequences that also win are not added.';

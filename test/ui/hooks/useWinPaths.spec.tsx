@@ -137,14 +137,17 @@ describe('useWinPaths', () => {
     });
     expect(hook.current.playedLabel(3, 'p2')).toBe('High Jump Kick');
     expect(hook.current.playedNeverActed?.(3, 'p2')).toBe(false);
-    expect(hook.current.run?.meter, 'no reading before the worker sends one').toBeUndefined();
+    expect(hook.current.run?.running, 'no reading before the worker sends one').toBeUndefined();
+    expect(hook.current.reading?.get()).toBe(0);
     act(() => calls[0].onMeter({ step: 'stronger', percent: 40 }));
-    expect(hook.current.run?.meter).toEqual({ step: 'stronger', percent: 40 });
+    expect(hook.current.run?.running).toBe('stronger');
+    expect(hook.current.reading?.get()).toBe(40);
     act(() => calls[0].onStep(step('stronger')));
     expect(hook.current.run?.steps.map(item => item.kind)).toEqual(['stronger']);
-    expect(hook.current.run?.meter, 'a step that ends takes its reading with it').toBeUndefined();
+    expect(hook.current.run?.running, 'a step that ends takes its reading with it').toBeUndefined();
+    expect(hook.current.reading?.get()).toBe(0);
     act(() => calls[0].onMeter({ step: 'luck', percent: 0 }));
-    expect(hook.current.run?.meter).toEqual({ step: 'luck', percent: 0 });
+    expect(hook.current.run?.running).toBe('luck');
     act(() => calls[0].onStep(step('luck', 'none')));
     act(() => calls[0].onStep(step('mistake')));
     expect(hook.current.run?.steps.map(item => item.kind)).toEqual(['stronger', 'luck', 'mistake']);
@@ -152,8 +155,26 @@ describe('useWinPaths', () => {
     act(() => calls[0].onMeter({ step: 'mistake', percent: 99 }));
     await act(async () => { calls[0].finish({ side: 'p2', turn: 3, steps: [] }); });
     expect(hook.current.run?.status).toBe('done');
-    expect(hook.current.run?.meter, 'done leaves no reading').toBeUndefined();
+    expect(hook.current.run?.running, 'done leaves no reading').toBeUndefined();
     expect(calls[0].signal.aborted).toBe(false);
+  });
+
+  test('a reading inside a step renders no hook consumer again; only the step changing does', async () => {
+    let renders = 0;
+    const { result: hook } = renderHook(() => { renders += 1; return useWinPaths(app(), REPLAY('g4', 'BKC')); });
+    act(() => hook.current.show(3, 'review'));
+    await flush();
+    act(() => calls[0].onMeter({ step: 'stronger', percent: 0 }));
+    const heard: number[] = [];
+    const stop = hook.current.reading!.subscribe(() => heard.push(hook.current.reading!.get()));
+    const before = renders;
+    for (let percent = 1; percent <= 40; percent++) act(() => calls[0].onMeter({ step: 'stronger', percent }));
+    expect(renders, 'forty readings of one step').toBe(before);
+    expect(heard).toHaveLength(40);
+    expect(heard.at(-1)).toBe(40);
+    act(() => calls[0].onMeter({ step: 'luck', percent: 0 }));
+    expect(renders, 'a new step is one render').toBe(before + 1);
+    stop();
   });
 
   test('closing the panel stops the worker, and a late step of that search is dropped', async () => {
@@ -191,7 +212,8 @@ describe('useWinPaths', () => {
     act(() => calls[0].onMeter({ step: 'luck', percent: 60 }));
     act(() => calls[1].onStep(step('luck', 'none')));
     expect(hook.current.run).toMatchObject({ turn: 4, steps: [{ kind: 'luck' }] });
-    expect(hook.current.run?.meter, 'the first search\'s reading is not the second one\'s').toBeUndefined();
+    expect(hook.current.run?.running, 'the first search\'s reading is not the second one\'s').toBeUndefined();
+    expect(hook.current.reading?.get()).toBe(0);
   });
 
   test('a job that breaks reads failed', async () => {
@@ -201,7 +223,7 @@ describe('useWinPaths', () => {
     act(() => calls[0].onMeter({ step: 'stronger', percent: 20 }));
     await act(async () => { calls[0].fail(new Error('the worker broke')); });
     expect(hook.current.run?.status).toBe('failed');
-    expect(hook.current.run?.meter, 'a failed search leaves no reading').toBeUndefined();
+    expect(hook.current.run?.running, 'a failed search leaves no reading').toBeUndefined();
   });
 
   test('a position that cannot be rebuilt reads failed and starts no worker', async () => {

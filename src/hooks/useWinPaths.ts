@@ -7,7 +7,7 @@ import { endgameTurns, loserOf, offeredTurns } from '../lib/endgame-scope';
 import { winPathsRequest } from '../lib/win-paths-request';
 import { loadStoredWinPaths, saveStoredWinPaths, winPathsStoreKey } from '../lib/eval-cache-store';
 import { turnCacheKey } from './useEvalView';
-import type { WinPathsFrom, WinPathsHost, WinPathsQuestion, WinPathsRun, WinPathsSide } from '../lib/win-paths-host';
+import type { WinPathsFrom, WinPathsHost, WinPathsQuestion, WinPathsReading, WinPathsRun, WinPathsSide } from '../lib/win-paths-host';
 
 interface Held { replayId: string; call: number; run: WinPathsRun }
 
@@ -24,20 +24,37 @@ function useTurnScope(app: AppController, replayData: ReplayData): Pick<WinPaths
   }, [loser, snapshots, analyzableTurns, results]);
 }
 
+interface Reading extends WinPathsReading { set(percent: number): void }
+
+function createReading(): Reading {
+  let value = 0;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    set: next => {
+      if (next === value) return;
+      value = next;
+      listeners.forEach(listener => listener());
+    },
+  };
+}
+
 interface Answering {
+  reading: Reading;
   controller: AbortController;
   update(change: (run: WinPathsRun) => WinPathsRun): void;
   client(): EvalWorkerClient;
   position(onProgress: () => void): Promise<string>;
 }
 
-function withoutMeter(run: WinPathsRun): WinPathsRun {
+function withoutRunning(run: WinPathsRun): WinPathsRun {
   const rest = { ...run };
-  delete rest.meter;
+  delete rest.running;
   return rest;
 }
 
-async function answer(key: string, request: WinPathsRequest, ruleset: StaticRuleset, { controller, update, client, position }: Answering): Promise<void> {
+async function answer(key: string, request: WinPathsRequest, ruleset: StaticRuleset, { reading, controller, update, client, position }: Answering): Promise<void> {
   try {
     const kept = await loadStoredWinPaths(key);
     if (controller.signal.aborted) return;
@@ -48,15 +65,25 @@ async function answer(key: string, request: WinPathsRequest, ruleset: StaticRule
     const serialized = await position(() => {});
     if (controller.signal.aborted) return;
     update(run => ({ ...run, status: 'searching' }));
+    let shown: WinPathsRun['running'];
     const paths = await client().winPaths(serialized, request, ruleset, {
       signal: controller.signal,
-      onStep: step => update(run => ({ ...withoutMeter(run), steps: [...run.steps, step] })),
-      onMeter: meter => update(run => ({ ...run, meter })),
+      onStep: step => {
+        if (!controller.signal.aborted) reading.set(0);
+        shown = undefined;
+        update(run => ({ ...withoutRunning(run), steps: [...run.steps, step] }));
+      },
+      onMeter: meter => {
+        if (!controller.signal.aborted) reading.set(meter.percent);
+        if (shown === meter.step) return;
+        shown = meter.step;
+        update(run => ({ ...run, running: meter.step }));
+      },
     });
-    update(run => ({ ...withoutMeter(run), status: 'done' }));
+    update(run => ({ ...withoutRunning(run), status: 'done' }));
     void saveStoredWinPaths({ key, kind: 'winPaths', paths, savedAt: Date.now() });
   } catch {
-    if (!controller.signal.aborted) update(run => ({ ...withoutMeter(run), status: 'failed' }));
+    if (!controller.signal.aborted) update(run => ({ ...withoutRunning(run), status: 'failed' }));
   }
 }
 
@@ -75,6 +102,7 @@ export function useWinPaths(app: AppController, replayData: ReplayData): WinPath
   const abortRef = useRef<AbortController | null>(null);
   const calls = useRef(0);
   const [held, setHeld] = useState<Held | null>(null);
+  const [reading] = useState(createReading);
   const replayId = replayData.id;
 
   useEffect(() => () => {
@@ -105,19 +133,24 @@ export function useWinPaths(app: AppController, replayData: ReplayData): WinPath
     const controller = new AbortController();
     abortRef.current = controller;
     const call = ++calls.current;
-    const update = (change: (run: WinPathsRun) => WinPathsRun) => setHeld(current => (current && current.call === call ? { ...current, run: change(current.run) } : current));
+    reading.set(0);
+    const update = (change: (run: WinPathsRun) => WinPathsRun) => setHeld(current => {
+      if (!current || current.call !== call) return current;
+      const next = change(current.run);
+      return next === current.run ? current : { ...current, run: next };
+    });
     setHeld({ replayId, call, run: { turn, side, steps: [], status: 'positioning', from, question } });
     const request = winPathsRequest({
       side, turn, result: graph.results[turn - 1], analysis: analyses?.[turn - 1],
       tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, proof: question === 'proof',
     });
     const key = winPathsStoreKey(turnCacheKey(replayId, turn, snapshots.length, setsFingerprint), effectiveRuleset, request);
-    void answer(key, request, effectiveRuleset, { controller, update, client: () => (clientRef.current ??= new EvalWorkerClient()), position: makeReplayAcquire(turn) });
-  }, [offered, proofAt, replayId, snapshots.length, setsFingerprint, graph.results, analyses, effectiveTera, effectiveSleepClause, effectiveRuleset, makeReplayAcquire]);
+    void answer(key, request, effectiveRuleset, { reading, controller, update, client: () => (clientRef.current ??= new EvalWorkerClient()), position: makeReplayAcquire(turn) });
+  }, [reading, offered, proofAt, replayId, snapshots.length, setsFingerprint, graph.results, analyses, effectiveTera, effectiveSleepClause, effectiveRuleset, makeReplayAcquire]);
 
   const playedLabel = useCallback((turn: number, side: WinPathsSide) => analyses?.[turn - 1]?.[side].played?.label ?? null, [analyses]);
   const playedNeverActed = useCallback((turn: number, side: WinPathsSide) => analyses?.[turn - 1]?.[side].neverActed === true, [analyses]);
   const playedNoChoice = useCallback((turn: number, side: WinPathsSide) => analyses?.[turn - 1]?.[side].noChoiceSlots ?? [], [analyses]);
   const run = held && held.replayId === replayId ? held.run : null;
-  return useMemo(() => ({ endgame, offered, run, unavailable, proofAt, playedLabel, playedNeverActed, playedNoChoice, show, hide }), [endgame, offered, run, unavailable, proofAt, playedLabel, playedNeverActed, playedNoChoice, show, hide]);
+  return useMemo(() => ({ endgame, offered, run, reading, unavailable, proofAt, playedLabel, playedNeverActed, playedNoChoice, show, hide }), [endgame, offered, run, reading, unavailable, proofAt, playedLabel, playedNeverActed, playedNoChoice, show, hide]);
 }
