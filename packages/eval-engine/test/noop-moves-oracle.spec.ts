@@ -5,6 +5,7 @@ import { findPlayedOption } from '../src/analysis';
 import { createRootPosition, type positionBattle } from '../src/forward-model';
 import { LAYER_CAPS, failsAgainstStanding, searchOptions } from '../src/search/options';
 import { FixedDice, refusedByBody, setAskCheck } from '../src/sim-ask';
+import { sweepSelection } from './dice-fixtures';
 import { ALL_VIEWS, battleIn, mon, type SimView } from './sim-views';
 
 // Side.addSideCondition fails a standing condition without a restart handler (`onSideRestart`);
@@ -263,7 +264,8 @@ describe('a sleep-only move stays when a foe that moves first can put the body t
     const real = (id: string) => isReal(view, id);
 
     test('Sleep Talk stays against exactly the moves after which the simulator has the body asleep before it acts', () => {
-      const ids = [...new Set(view.dex.moves.all().filter(move => isReal(view, move.id) && move.id !== FILLER).map(move => move.id))].sort();
+      const every = [...new Set(view.dex.moves.all().filter(move => isReal(view, move.id) && move.id !== FILLER).map(move => move.id))].sort();
+      const ids = [...new Set([...sweepSelection(every, 'moves'), ...(real('spore') ? ['spore'] : [])])].sort();
       const slept: string[] = [];
       const wrong: string[] = [];
       for (const id of ids) {
