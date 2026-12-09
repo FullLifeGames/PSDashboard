@@ -65,6 +65,8 @@ export interface EvalPreferences {
    * Resolved before dispatch: EvalSettings and stored per-turn results only carry 'matrix' or 'mcts'.
    */
   mode: 'matrix' | 'mcts' | 'auto';
+  /** Ignored: the Follow switch is gone; the field leaves in 1.3.0. */
+  auto?: boolean;
   /** Analyze game starts when a replay loads, and fresh variation positions evaluate without the Evaluate button. */
   autoAnalyze: boolean;
   /**
