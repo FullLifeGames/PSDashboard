@@ -282,6 +282,31 @@ const DOUBLES: Board = {
 };
 const DOUBLES_ORDER = ['move splash, move splash', 'move earthquake, move splash'];
 
+
+type Seen = { reading: true; step: WinStep['kind']; percent: number } | { reading: false; step: WinStep['kind'] };
+
+function withReadings(serialized: string, request: ReturnType<typeof REQUEST>) {
+  const seen: Seen[] = [];
+  const result = winPaths(serialized, request, step => seen.push({ reading: false, step: step.kind }), WIN_STEPS, meter => seen.push({ reading: true, ...meter }));
+  return { seen, result };
+}
+
+function expectOrderedReadings(seen: Seen[], kinds: WinStep['kind'][]) {
+  const steps = seen.filter(entry => !entry.reading).map(entry => entry.step);
+  expect(steps).toEqual(kinds);
+  let from = 0;
+  for (const kind of kinds) {
+    const end = seen.findIndex((entry, index) => index >= from && !entry.reading);
+    const percents = seen.slice(from, end).map(entry => (entry.reading ? entry.percent : NaN));
+    expect(seen.slice(from, end).every(entry => entry.reading && entry.step === kind), `${kind}: every reading before its step names it`).toBe(true);
+    expect(percents[0], `${kind}: the first reading names the step at 0`).toBe(0);
+    for (let index = 1; index < percents.length; index++) expect(percents[index], `${kind}: the readings rise`).toBeGreaterThan(percents[index - 1]);
+    expect(Math.max(...percents), `${kind}: below 100`).toBeLessThanOrEqual(99);
+    from = end + 1;
+  }
+  return seen.filter(entry => entry.reading) as Extract<Seen, { reading: true }>[];
+}
+
 describe('the win-paths job', () => {
   test('the steps come in their ruled order, each reported when it is done', async () => {
     const { serialized } = await serializedBoard(COIN);
@@ -309,6 +334,24 @@ describe('the win-paths job', () => {
     const third = winPaths(serialized, REQUEST('p1')).steps[2];
     expect(third).toMatchObject({ kind: 'mistake', status: 'none' });
     expect(third.line).toBeUndefined();
+  }, 240_000);
+
+  test('a step reads its work against its limit: 0 at its start, rising, below 100, all before its result, the result unchanged', async () => {
+    const { serialized } = await serializedBoard(COIN);
+    const request = REQUEST('p1', { rootOrder: ['move highjumpkick'] });
+    const { seen, result } = withReadings(serialized, request);
+    expectOrderedReadings(seen, ['stronger', 'luck', 'mistake']);
+    expect(result).toEqual(winPaths(serialized, request));
+  }, 240_000);
+
+  test('a step that stops at its small limit reads 90 or more and never 100', async () => {
+    const { serialized } = await serializedBoard(COIN);
+    const request = REQUEST('p1', { rootOrder: ['move highjumpkick'], budget: { cells: 20, turns: 2 } });
+    const { seen, result } = withReadings(serialized, request);
+    const readings = expectOrderedReadings(seen, ['stronger', 'luck', 'mistake']);
+    const stopped = result.steps.filter(step => step.status === 'stopped').map(step => step.kind);
+    expect(stopped.length, 'a limit this small stops a step').toBeGreaterThan(0);
+    for (const kind of stopped) expect(Math.max(...readings.filter(entry => entry.step === kind).map(entry => entry.percent))).toBeGreaterThanOrEqual(90);
   }, 240_000);
 
   test('proof mode runs the stronger step alone and streams that one step', async () => {
@@ -348,6 +391,15 @@ describe('the win-paths job', () => {
 });
 
 describe('the win-paths job, doubles', () => {
+  test('the same readings: 0 first, rising, below 100, at least one inside a step', async () => {
+    const { serialized } = await serializedBoard(DOUBLES);
+    const request = REQUEST('p1', { rootOrder: DOUBLES_ORDER, played: DOUBLES_ORDER[0] });
+    const { seen, result } = withReadings(serialized, request);
+    const readings = expectOrderedReadings(seen, ['stronger', 'luck', 'mistake']);
+    expect(readings.some(entry => entry.percent > 0), 'a step moves the bar before it ends').toBe(true);
+    expect(result).toEqual(winPaths(serialized, request));
+  }, 240_000);
+
   test('the same order and the same lines: the stronger step finds nothing above the played pair, luck reports its own meter', async () => {
     const { serialized } = await serializedBoard(DOUBLES);
     const seen: string[] = [];

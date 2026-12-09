@@ -94,6 +94,7 @@ type NewGameBody
 type NewGameStart
 type NoChoiceSlot
 type OnRequestJob
+type OnRequestMeter
 type OnRequestResult
 type OnRequestStep
 type OrchestratorCallbacks
@@ -156,6 +157,7 @@ type WinBudget
 type WinConversion
 type WinPath
 type WinPaths
+type WinPathsMeter
 type WinPathsRequest
 type WinStep
 type WorstAnswer

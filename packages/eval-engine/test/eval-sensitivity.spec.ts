@@ -14,9 +14,9 @@ function makeSet(name: string, species: string, moves: string[], item = ''): Pok
   };
 }
 
-function makeBattle(p1Sets: PokemonSet[], p2Sets: PokemonSet[]): Battle {
+function makeBattle(p1Sets: PokemonSet[], p2Sets: PokemonSet[], formatid = 'gen9customgame'): Battle {
   const battle = new Battle({
-    formatid: toID('gen9customgame'),
+    formatid: toID(formatid),
     seed: '1,2,3,4',
     p1: { name: 'Alpha', team: Teams.pack(p1Sets) },
     p2: { name: 'Beta', team: Teams.pack(p2Sets) },
@@ -66,5 +66,46 @@ describe('sensitivity probe plumbing', () => {
       { species: 'Clefable', item: 'Sticky Barb' },
     ]);
     expect(selectProbeCombos(serialized, 'p2', [], ['Magma Storm'])).toEqual([]);
+  });
+
+  describe('a doubles label joins its two slots', () => {
+    const doublesPosition = () => serialize(makeBattle(
+      [makeSet('A', 'Garchomp', ['Earthquake']), makeSet('B', 'Gholdengo', ['Make It Rain'])],
+      [
+        makeSet('Tran', 'Heatran', ['Magma Storm'], 'choicespecs'), makeSet('Clef', 'Clefable', ['Moonblast'], 'leftovers'),
+        makeSet('Bliss', 'Blissey', ['Soft-Boiled'], 'leftovers'), makeSet('Ferro', 'Ferrothorn', ['Power Whip'], 'leftovers'),
+      ],
+      'gen9doublescustomgame',
+    ));
+    const bench = [{ species: 'Blissey', items: ['Sticky Barb', 'Air Balloon'] }];
+
+    test.each(['→ Blissey + Protect', 'Protect + → Blissey', 'Earthquake + → Blissey'])(
+      'the bench switch-in of "%s" is probed', label => {
+        expect(selectProbeCombos(doublesPosition(), 'p2', bench, [label])).toEqual([
+          { species: 'Blissey', item: 'Sticky Barb' },
+          { species: 'Blissey', item: 'Air Balloon' },
+        ]);
+      });
+
+    test('a pass beside the switch and a label that brings nobody in leave the bench out', () => {
+      expect(selectProbeCombos(doublesPosition(), 'p2', bench, ['→ Blissey + pass'])).toHaveLength(2);
+      expect(selectProbeCombos(doublesPosition(), 'p2', bench, ['Protect + Protect'])).toEqual([]);
+    });
+
+    test('with both active bodies targeted too, the switch-in a label names comes first under the cap', () => {
+      const targets = [
+        { species: 'Heatran', items: ['Leftovers'] },
+        { species: 'Clefable', items: ['Sticky Barb'] },
+        { species: 'Blissey', items: ['Air Balloon'] },
+      ];
+      expect(selectProbeCombos(doublesPosition(), 'p2', targets, ['Protect + → Blissey'])).toEqual([
+        { species: 'Blissey', item: 'Air Balloon' },
+        { species: 'Heatran', item: 'Leftovers' },
+      ]);
+      expect(selectProbeCombos(doublesPosition(), 'p2', targets, ['Protect + Protect'])).toEqual([
+        { species: 'Heatran', item: 'Leftovers' },
+        { species: 'Clefable', item: 'Sticky Barb' },
+      ]);
+    });
   });
 });

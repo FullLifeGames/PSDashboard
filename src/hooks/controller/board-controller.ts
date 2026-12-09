@@ -7,7 +7,6 @@ import { useBranchRefresh } from '../useBranchRefresh';
 import { useRestoreVariation } from '../useRestoreVariation';
 import type { ReplayContext } from './replay-context';
 import type { Transients } from './transients';
-import { prefsAfterRun } from '../../lib/play-out';
 
 function useDeviationLayer(ctx: ReplayContext, transients: Transients, timeline: Timeline) {
   const { replayData, snapshots, observations } = ctx.replay;
@@ -59,7 +58,7 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
   const { replayData, snapshots } = ctx.replay;
   const { branching, variationStartTurn, history, stopBranch } = ctx.branch;
   const { evaluation, branchWindowOpenRef } = ctx;
-  const { interruptPlayOut, clearDraftChoices, setPendingConfirm, playOut, setPlayOut, setPlayOutNotice, setDraftChoices } = transients;
+  const { interruptPlayOut, clearDraftChoices, setPendingConfirm, setPlayOut, setPlayOutNotice, setDraftChoices } = transients;
 
   const timeline = useTimeline({
     replayId: replayData?.id, snapshots, branching, variationStartTurn, history,
@@ -88,15 +87,13 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
     stopBranch();
     setBranchDivergence(null);
     setPendingConfirm(null);
-    const restored = playOut ? prefsAfterRun(evaluation.prefs, playOut) : null;
-    if (restored) evaluation.setPrefs(restored);
     setPlayOut(null);
     setPlayOutNotice(null);
     setDraftChoices({ p1: [], p2: [] });
     setVariationScores([]);
     setViewLine('main');
     setViewTurn(current => Math.min(current, maxTurn));
-  }, [stopBranch, maxTurn, setViewTurn, setViewLine, setVariationScores, setBranchDivergence, evaluation, playOut,
+  }, [stopBranch, maxTurn, setViewTurn, setViewLine, setVariationScores, setBranchDivergence,
     branchWindowOpenRef, setPendingConfirm, setPlayOut, setPlayOutNotice, setDraftChoices]);
 
   const { takeLanding } = ctx.newGame;

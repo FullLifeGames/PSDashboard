@@ -31,7 +31,6 @@ interface EvalPanelProps {
   analyzeTarget?: TurnEvalSettings | { mode: 'auto' } | null;
   /** Smogon usage/sets still loading: a sweep started now builds teams without the guessed fills. */
   smogonPending?: boolean;
-  showAuto: boolean;
   engines?: EngineChoice;
   graph: EvalGraphState;
   /** The gold curve's scores (`scores[turn − 1]`) and the fainted share of the variation's own board before each. */
@@ -109,7 +108,6 @@ function PanelHeader({ running, ...props }: EvalPanelProps & { running: boolean 
         prefs={props.prefs}
         onPrefsChange={props.onPrefsChange}
         running={running}
-        showAuto={props.showAuto}
         onEvaluate={props.ended ? undefined : props.onEvaluate}
         onCancel={props.onCancel}
         result={props.result}

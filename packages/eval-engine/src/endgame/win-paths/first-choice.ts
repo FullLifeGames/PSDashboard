@@ -33,8 +33,7 @@ export class FirstChoice {
   at(position: SimPosition): FirstChoices | null {
     const key = positionKey(position);
     if (this.memo.has(key)) return this.memo.get(key) ?? null;
-    const matrix = oneTurnMatrix(position, this.options);
-    this.meter.cells += matrix?.cells ?? 0;
+    const matrix = oneTurnMatrix(position, this.options, () => { this.meter.cells += 1; });
     let result: FirstChoices | null = null;
     if (matrix) {
       const own = matrix.p1.map((option, row) => ({ option, value: matrix.p2Mix.reduce((sum, weight, col) => sum + weight * matrix.values[row][col], 0) })).sort(byValue);

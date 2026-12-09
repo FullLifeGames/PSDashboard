@@ -8,7 +8,7 @@ test.beforeAll(installReplayEmbedCache);
 test.beforeEach(async ({ page }) => {
   await lightEngine(page);
   await page.addInitScript(() => {
-    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, mode: 'auto', auto: false, tera: 'auto' }));
+    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, mode: 'auto', tera: 'auto' }));
   });
   await routeOfflineFixtures(page);
 });
@@ -92,7 +92,7 @@ test('at 390 px the header may wrap, and every control stays inside the panel', 
 test.describe('with a stored matrix depth', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 2, samples: 3, mode: 'matrix', auto: false, tera: 'auto' }));
+      localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 2, samples: 3, mode: 'matrix', tera: 'auto' }));
     });
   });
 
@@ -132,7 +132,7 @@ test.describe('with a stored matrix depth', () => {
   });
 
   for (const width of [1280, 390]) {
-    test(`inside a variation at ${width} px the header shows "Follow" and the button beside the rest${width === 1280 ? '; one row, or the wrap is measured' : ''}`, async ({ page }) => {
+    test(`inside a variation at ${width} px the header shows "On load" and the button beside the rest, and no "Follow" box${width === 1280 ? '; one row, or the wrap is measured' : ''}`, async ({ page }) => {
       test.setTimeout(180_000);
       await page.setViewportSize({ width, height: width === 1280 ? 800 : 844 });
       await page.goto('/');
@@ -141,7 +141,8 @@ test.describe('with a stored matrix depth', () => {
       await dockTray(page).locator('.ps-movebtn:enabled').first().click();
       await page.locator('.ps-execute-btn').click();
       await expect(page.locator('.ps-panel', { hasText: 'Variation moves' })).toContainText('Turn 5', { timeout: 90_000 });
-      await page.getByRole('checkbox', { name: 'Follow', exact: true }).waitFor({ timeout: 30_000 });
+      await page.getByRole('checkbox', { name: 'On load' }).waitFor({ timeout: 30_000 });
+      await expect(page.getByRole('checkbox', { name: 'Follow' })).toHaveCount(0);
       const { boxes, panel } = await headerBoxes(page);
       console.log(`VARIATION ${width} ${JSON.stringify(boxes.map(box => [box.text, Math.round(box.left), Math.round(box.right), Math.round(box.top)]))} panel right ${panel.right}`);
       if (SHOTS) await page.locator('.ps-eval-panel').screenshot({ path: `${SHOTS}/eval-header-${width}-variation-panel.png` });

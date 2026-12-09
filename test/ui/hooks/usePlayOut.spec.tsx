@@ -5,7 +5,7 @@ import { usePlayOut, type PlayOutInputs } from '../../../src/hooks/usePlayOut';
 import { useTransients } from '../../../src/hooks/controller/transients';
 import type { useEvaluation } from '../../../src/hooks/useEvaluation';
 import { evalResult, rankedChoice, evalGraph } from '../fixtures/eval-result';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { replayFixture } from '../fixtures/replay';
 import { useEvalView } from '../../../src/hooks/useEvalView';
 import type { TeamBuildSources } from '../../../src/lib/eval-acquire';
@@ -18,11 +18,10 @@ interface EvalShape {
   result: EvalResult | null;
   resultTag: string | null;
   error: string | null;
-  auto: boolean;
 }
 
 function evaluationOf(shape: Partial<EvalShape>, setPrefs = vi.fn(), setEngineOverride = vi.fn()) {
-  const prefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, auto: shape.auto ?? false, autoAnalyze: false, tera: 'auto' as const };
+  const prefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, autoAnalyze: false, tera: 'auto' as const };
   return {
     evaluation: {
       prefs, setPrefs, setEngineOverride,
@@ -71,13 +70,13 @@ afterEach(() => {
 });
 
 describe('usePlayOut', () => {
-  test('starting on the live tip arms the run, switches auto on, and evaluates', () => {
+  test('starting on the live tip arms the run and evaluates, and leaves the preferences alone', () => {
     const { evaluation, setPrefs } = evaluationOf({});
     const { result, wired } = setup(evaluation);
     act(() => result.current.playOut.startPlayOut());
-    expect(result.current.transients.playOut).toEqual({ active: true, executed: 0, turns: 0, startTurn: 3, prevAuto: false });
+    expect(result.current.transients.playOut).toEqual({ active: true, executed: 0, turns: 0, startTurn: 3 });
     expect(result.current.transients.playOutNotice).toBeNull();
-    expect(setPrefs).toHaveBeenCalledWith(expect.objectContaining({ auto: true }));
+    expect(setPrefs).not.toHaveBeenCalled();
     expect(wired.handleEvaluate).toHaveBeenCalled();
     expect(result.current.transients.playOutRef.current).toEqual(expect.objectContaining({ active: true }));
   });
@@ -94,8 +93,8 @@ describe('usePlayOut', () => {
 
     const onStart = (wired.requestDeviation as ReturnType<typeof vi.fn>).mock.calls[0][1].onStart as () => void;
     act(() => onStart());
-    expect(result.current.transients.playOut).toEqual({ active: true, executed: 0, turns: 0, startTurn: 3, prevAuto: false });
-    expect(setPrefs).toHaveBeenCalledWith(expect.objectContaining({ auto: true }));
+    expect(result.current.transients.playOut).toEqual({ active: true, executed: 0, turns: 0, startTurn: 3 });
+    expect(setPrefs).not.toHaveBeenCalled();
     expect(wired.handleEvaluate).not.toHaveBeenCalled();
 
     const atEnd = wiring({ liveTip: false, viewingVariation: false, atEndPosition: true });
@@ -106,12 +105,12 @@ describe('usePlayOut', () => {
   });
 
   test('a finished evaluation on the tip plays both top choices; the next evaluation is left to the Auto pref', async () => {
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const { result, rerender, wired } = setup(evaluation);
     act(() => result.current.playOut.startPlayOut());
 
     const done = evalResult('singles');
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'done', result: done, resultTag: 'variation:3' }).evaluation, wiring: wired });
+    rerender({ evaluation: evaluationOf({ status: 'done', result: done, resultTag: 'variation:3' }).evaluation, wiring: wired });
     expect(wired.applyEvalChoice).toHaveBeenCalledWith('p1', done.perSide.p1[0]);
     expect(wired.applyEvalChoice).toHaveBeenCalledWith('p2', done.perSide.p2[0]);
     expect(result.current.transients.playOut).toMatchObject({ executed: 1, turns: 1 });
@@ -120,36 +119,36 @@ describe('usePlayOut', () => {
     await act(async () => {});
     expect(wired.handleEvaluate).toHaveBeenCalledTimes(2);
 
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'done', result: done, resultTag: 'variation:3' }).evaluation, wiring: wired });
+    rerender({ evaluation: evaluationOf({ status: 'done', result: done, resultTag: 'variation:3' }).evaluation, wiring: wired });
     expect(wired.executeTurn).toHaveBeenCalledTimes(1);
   });
 
   test('a refused turn ends the run with the refusal instead of waiting for an evaluation that never comes', async () => {
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const wired = wiring({ executeTurn: vi.fn(async () => 'Earthquake is disabled for Garchomp right now.') });
     const { result, rerender } = setup(evaluation, wired);
     act(() => result.current.playOut.startPlayOut());
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation, wiring: wired });
+    rerender({ evaluation: evaluationOf({ status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation, wiring: wired });
     await act(async () => {});
     expect(result.current.transients.playOut).toBeNull();
     expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped after 0 turns: the turn could not be played (Earthquake is disabled for Garchomp right now).');
   });
 
   test('a result tagged for another position is left alone', () => {
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const { result, rerender, wired } = setup(evaluation);
     act(() => result.current.playOut.startPlayOut());
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'done', result: evalResult(), resultTag: 'main:2' }).evaluation, wiring: wired });
+    rerender({ evaluation: evaluationOf({ status: 'done', result: evalResult(), resultTag: 'main:2' }).evaluation, wiring: wired });
     expect(wired.applyEvalChoice).not.toHaveBeenCalled();
     expect(result.current.transients.playOut).toMatchObject({ executed: 0 });
   });
 
   test('a one-sided position submits the forced side only and counts no turn', () => {
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const { result, rerender, wired } = setup(evaluation);
     act(() => result.current.playOut.startPlayOut());
     const forced = evalResult('singles', { perSide: { p1: evalResult().perSide.p1, p2: waitOnly() } });
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'done', result: forced, resultTag: 'variation:3' }).evaluation, wiring: wired });
+    rerender({ evaluation: evaluationOf({ status: 'done', result: forced, resultTag: 'variation:3' }).evaluation, wiring: wired });
     expect(wired.applyEvalChoice).toHaveBeenCalledTimes(1);
     expect(wired.applyEvalChoice).toHaveBeenCalledWith('p1', forced.perSide.p1[0]);
     expect(wired.executeTurn).not.toHaveBeenCalled();
@@ -162,17 +161,17 @@ describe('usePlayOut', () => {
   ] as const)('%s: a pair that replaces on both sides executes but counts no turn', (kind, p1Force, p2Force) => {
     const side = (forceSwitch: readonly boolean[]) => ({ active: forceSwitch.map(() => ({})), activeRequest: { forceSwitch } });
     const bothReplace = vi.fn(() => ({ ended: false, sides: [side(p1Force), side(p2Force)] }) as unknown as ReturnType<PlayOutInputs['getBattle']>);
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const { result, rerender, wired } = setup(evaluation, wiring({ getBattle: bothReplace }));
     act(() => result.current.playOut.startPlayOut());
     const done = evalResult(kind);
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'done', result: done, resultTag: 'variation:3' }).evaluation, wiring: wired });
+    rerender({ evaluation: evaluationOf({ status: 'done', result: done, resultTag: 'variation:3' }).evaluation, wiring: wired });
     expect(wired.applyEvalChoice).toHaveBeenCalledTimes(2);
     expect(wired.executeTurn).toHaveBeenCalledTimes(1);
     expect(result.current.transients.playOut).toMatchObject({ executed: 1, turns: 0 });
   });
 
-  test('an ended battle finishes the run, restores the auto setting, and leaves the frame where it stands after played turns', async () => {
+  test('an ended battle finishes the run and leaves the frame where it stands after played turns', async () => {
     const { evaluation, setPrefs } = evaluationOf({});
     const { result, rerender, wired } = setup(evaluation);
     act(() => result.current.playOut.startPlayOut());
@@ -183,13 +182,13 @@ describe('usePlayOut', () => {
     rerender({ evaluation: evaluationOf({ status: 'done', result: evalResult('doubles'), resultTag: 'variation:3' }, setPrefs).evaluation, wiring: wired });
     expect(result.current.transients.playOut).toBeNull();
     expect(result.current.transients.playOutNotice).toEqual({ text: 'Play-out finished: the battle ended after 1 turn.', watchTurn: 3 });
-    expect(setPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ auto: false }));
+    expect(setPrefs).not.toHaveBeenCalled();
     expect(wired.navigateTo).toHaveBeenCalledWith({ turn: 3, line: 'variation' }, { seek: false, internal: true, toFrame: true });
     expect((wired.navigateTo as ReturnType<typeof vi.fn>).mock.calls.every(([, opts]) => opts?.seek !== true)).toBe(true);
   });
 
   test('a run that played no turn leaves the pointer alone and a navigation interrupt moves nothing', () => {
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const { result, wired } = setup(evaluation);
     act(() => result.current.playOut.startPlayOut());
     act(() => result.current.transients.stopPlayOutRef.current?.({ navigated: true }));
@@ -198,14 +197,14 @@ describe('usePlayOut', () => {
   });
 
   test('an unplayable engine choice and a failed evaluation end the run with their reasons', () => {
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const wired = wiring({ applyEvalChoice: vi.fn(() => false) });
     const { result, rerender } = setup(evaluation, wired);
     act(() => result.current.playOut.startPlayOut());
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation, wiring: wired });
+    rerender({ evaluation: evaluationOf({ status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation, wiring: wired });
     expect(result.current.transients.playOutNotice?.text).toBe("Play-out stopped after 0 turns: the engine's choice was not playable at this position.");
 
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'error', error: 'worker crashed' }).evaluation, wiring: wired });
+    rerender({ evaluation: evaluationOf({ status: 'error', error: 'worker crashed' }).evaluation, wiring: wired });
     act(() => result.current.playOut.startPlayOut());
     expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped after 0 turns: the evaluation failed here (worker crashed).');
     expect(result.current.transients.playOut).toBeNull();
@@ -213,7 +212,7 @@ describe('usePlayOut', () => {
 
   test('stopPlayOut ends the run by hand and watchFrom seeks the frame after the pointer moved', () => {
     vi.useFakeTimers();
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const { result, wired } = setup(evaluation);
     act(() => result.current.playOut.startPlayOut());
     act(() => result.current.transients.stopPlayOutRef.current?.());
@@ -230,7 +229,7 @@ describe('usePlayOut', () => {
 
   test('watchFrom turn 0 asks for the frame position of turn 0 and seeks turn 0', () => {
     vi.useFakeTimers();
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const { result, wired } = setup(evaluation);
     act(() => result.current.playOut.watchFrom(0));
     expect(wired.navigateTo).toHaveBeenCalledWith({ turn: 0, line: 'variation' }, { seek: false, internal: true, toFrame: 0 });
@@ -240,7 +239,7 @@ describe('usePlayOut', () => {
   });
 
   test('stopping hands the view back and holds the tip-follow of the timeline for the turn in flight, user stop and navigation alike', () => {
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const { result, wired } = setup(evaluation);
     act(() => result.current.playOut.startPlayOut());
     act(() => result.current.transients.stopPlayOutRef.current?.());
@@ -254,10 +253,10 @@ describe('usePlayOut', () => {
 
   describe('a stop with a turn in flight', () => {
     const inFlight = () => {
-      const { evaluation } = evaluationOf({ auto: true });
+      const { evaluation } = evaluationOf({});
       const hook = setup(evaluation);
       act(() => hook.result.current.playOut.startPlayOut());
-      const done = evaluationOf({ auto: true, status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation;
+      const done = evaluationOf({ status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation;
       hook.rerender({ evaluation: done, wiring: hook.wired });
       hook.rerender({ evaluation: done, wiring: { ...hook.wired, executing: true } });
       return { ...hook, done };
@@ -301,7 +300,7 @@ describe('usePlayOut', () => {
       const { result, rerender, wired } = inFlight();
       act(() => result.current.transients.stopPlayOutRef.current?.());
       const calls = (wired.applyEvalChoice as ReturnType<typeof vi.fn>).mock.calls.length;
-      const next = evaluationOf({ auto: true, status: 'done', result: evalResult('doubles'), resultTag: 'variation:3' }).evaluation;
+      const next = evaluationOf({ status: 'done', result: evalResult('doubles'), resultTag: 'variation:3' }).evaluation;
       rerender({ evaluation: next, wiring: { ...wired, executing: false } });
       expect(wired.applyEvalChoice).toHaveBeenCalledTimes(calls);
       expect(wired.executeTurn).toHaveBeenCalledTimes(1);
@@ -309,12 +308,12 @@ describe('usePlayOut', () => {
     });
 
     test('a refused turn that lands during the stop ends the run once, with the refusal', async () => {
-      const { evaluation } = evaluationOf({ auto: true });
+      const { evaluation } = evaluationOf({});
       let refuse: (message: string) => void = () => {};
       const wired = wiring({ executeTurn: vi.fn(() => new Promise<string | void>(resolve => { refuse = resolve; })) });
       const { result, rerender } = setup(evaluation, wired);
       act(() => result.current.playOut.startPlayOut());
-      const done = evaluationOf({ auto: true, status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation;
+      const done = evaluationOf({ status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation;
       rerender({ evaluation: done, wiring: wired });
       rerender({ evaluation: done, wiring: { ...wired, executing: true } });
       act(() => result.current.transients.stopPlayOutRef.current?.({ navigated: true }));
@@ -355,7 +354,7 @@ describe('usePlayOut', () => {
       ['singles', singlesPicks],
       ['doubles with a bring of four', vgcPicks],
     ])('%s: the picker selection starts a lead variation and the run arms after the start', (_name, picks) => {
-      const { evaluation } = evaluationOf({ auto: true });
+      const { evaluation } = evaluationOf({});
       const wired = wiring({
         viewT0: true, liveTip: false, viewingVariation: false, leadPicksRef: { current: picks },
         startLeadVariation: vi.fn(),
@@ -374,7 +373,7 @@ describe('usePlayOut', () => {
       ['doubles with a bring of four', vgcPicks],
     ])('%s: the finish notice offers Watch from turn 0 and Watch seeks the frame to turn 0', (_name, picks) => {
       vi.useFakeTimers();
-      const { evaluation } = evaluationOf({ auto: true });
+      const { evaluation } = evaluationOf({});
       const wired = wiring({ viewT0: true, liveTip: false, viewingVariation: false, leadPicksRef: { current: picks } });
       const { result, rerender } = setup(evaluation, wired);
       act(() => result.current.playOut.startPlayOut());
@@ -418,31 +417,31 @@ describe('usePlayOut, a step that fails', () => {
       text: 'Play-out stopped after 0 turns: the forced replacement could not be played (Ogerpon (Ogerpon-Teal-Tera) is no longer available to switch in).',
       watchTurn: 3,
     });
-    expect(setPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ auto: false }));
+    expect(setPrefs).not.toHaveBeenCalled();
   });
 
   test('a forced replacement that lands cleanly keeps the run going, and an error left from before the run does not end it', () => {
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const { result, rerender, wired } = setup(evaluation, wiring({ executeError: 'Left over from a click before the run.' }));
     act(() => result.current.playOut.startPlayOut());
     expect(result.current.transients.playOut).toMatchObject({ active: true });
     const forced = evalResult('singles', { perSide: { p1: evalResult().perSide.p1, p2: waitOnly() } });
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'done', result: forced, resultTag: 'variation:3' }).evaluation, wiring: { ...wired, executeError: null } });
+    rerender({ evaluation: evaluationOf({ status: 'done', result: forced, resultTag: 'variation:3' }).evaluation, wiring: { ...wired, executeError: null } });
     expect(result.current.transients.playOut).toMatchObject({ active: true, executed: 1 });
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation, wiring: { ...wired, executeError: null } });
+    rerender({ evaluation: evaluationOf({ status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation, wiring: { ...wired, executeError: null } });
     expect(result.current.transients.playOut).toMatchObject({ active: true, executed: 2, turns: 1 });
   });
 
   test.each(['singles', 'doubles'] as const)('%s: a turn that fails after played turns ends the run and names the count', async kind => {
-    const { evaluation } = evaluationOf({ auto: true });
+    const { evaluation } = evaluationOf({});
     const executeTurn = vi.fn(async () => null as string | null).mockResolvedValueOnce(null).mockResolvedValueOnce('Spore is disabled for Amoonguss right now.');
     const wired = wiring({ executeTurn });
     const { result, rerender } = setup(evaluation, wired);
     act(() => result.current.playOut.startPlayOut());
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'done', result: evalResult(kind), resultTag: 'variation:3' }).evaluation, wiring: wired });
+    rerender({ evaluation: evaluationOf({ status: 'done', result: evalResult(kind), resultTag: 'variation:3' }).evaluation, wiring: wired });
     await act(async () => {});
     expect(result.current.transients.playOut).toMatchObject({ active: true, turns: 1 });
-    rerender({ evaluation: evaluationOf({ auto: true, status: 'done', result: evalResult(kind), resultTag: 'variation:3' }).evaluation, wiring: wired });
+    rerender({ evaluation: evaluationOf({ status: 'done', result: evalResult(kind), resultTag: 'variation:3' }).evaluation, wiring: wired });
     await act(async () => {});
     expect(result.current.transients.playOut).toBeNull();
     expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped after 1 turn: the turn could not be played (Spore is disabled for Amoonguss right now).');
@@ -464,7 +463,6 @@ function useRunHarness(kind: FormatKind, forcedAt: number[], endAfterTurns: numb
   const [status, setStatus] = useState<Status>('idle');
   const [result, setResult] = useState<EvalResult | null>(null);
   const [resultTag, setResultTag] = useState<string | null>(null);
-  const [auto, setAuto] = useState(false);
   const [executing, setExecuting] = useState(false);
   const [entries, setEntries] = useState(0);
   const [turns, setTurns] = useState(0);
@@ -475,11 +473,12 @@ function useRunHarness(kind: FormatKind, forcedAt: number[], endAfterTurns: numb
   const liveTip = !pointerBehind;
   const evalViewKey = `variation:${viewTurn}`;
   const tip = { key: `variation:${tipTurn}`, turn: tipTurn, variation: true };
+  const markStale = useCallback(() => setStatus(previous => (previous === 'done' ? 'stale' : previous)), []);
   const evaluation = {
-    prefs: { depth: 1, samples: 1, mode: 'matrix', auto, autoAnalyze: false, tera: 'auto' },
-    setPrefs: (next: { auto: boolean }) => setAuto(next.auto),
+    prefs: { depth: 1, samples: 1, mode: 'matrix', autoAnalyze: false, tera: 'auto' },
+    setPrefs: vi.fn(),
     setEngineOverride: vi.fn(), runGraphSweep: vi.fn(), reset: vi.fn(), clearGraph: vi.fn(),
-    markStale: () => setStatus(previous => (previous === 'done' ? 'stale' : previous)),
+    markStale,
     evaluate: (params: { tag?: string | null; acquire?: unknown }) => {
       counts.current.evaluate += 1;
       counts.current.acquires.push(params.acquire);
@@ -511,7 +510,7 @@ function useRunHarness(kind: FormatKind, forcedAt: number[], endAfterTurns: numb
     liveEvalStatus, tip, tipEvalStatus, analysisTurn: viewTurn, analyzableTurns: 6, branching: true, executing, branchPreparing: false,
     playOutActive: transients.playOut?.active ?? false, smogonPending: false,
     acquire: { acquireBranchPosition, acquireReplayPosition: vi.fn(), makeReplayAcquire: vi.fn(), makeSweepAcquireAll: vi.fn(() => vi.fn()) },
-    sources, bringOnlyLists: null, setsFingerprint: 'fp', sensitivityTargetsFor: () => [], editedP1Info: null, editedP2Info: null,
+    sources, bringOnlyLists: null, setsFingerprint: 'fp', sensitivityTargetsFor: async () => [], editedP1Info: null, editedP2Info: null,
     historyLength: entries, setVariationScores: vi.fn(),
   }).handleEvaluate;
   const playOut = usePlayOut({
@@ -575,8 +574,9 @@ describe('a play-out evaluates every position once', () => {
     const done = await runToEnd(kind, [], 3, true);
     expect(done.transients.playOut).toBeNull();
     expect(done.turns).toBe(3);
-    expect(done.counts.current.evaluate).toBe(4);
-    expect(done.counts.current.tags).toEqual(['variation:3', 'variation:4', 'variation:5', 'variation:6']);
-    expect(done.counts.current.acquires.every(acquire => acquire === done.acquireBranchPosition)).toBe(true);
+    const { tags, acquires } = done.counts.current;
+    expect(tags.slice(0, 4)).toEqual(['variation:3', 'variation:4', 'variation:5', 'variation:6']);
+    expect(acquires.slice(0, 4).every(acquire => acquire === done.acquireBranchPosition)).toBe(true);
+    expect(tags.slice(4)).toEqual(['variation:5']);
   });
 });

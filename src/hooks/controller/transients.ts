@@ -7,7 +7,6 @@ export interface PlayOutState {
   executed: number;
   turns: number;
   startTurn: number;
-  prevAuto: boolean;
   stopping?: { text: string; navigated: boolean } | null;
 }
 

@@ -86,7 +86,7 @@ scope.onmessage = async (event: MessageEvent<EvalWorkerRequest | ReplayJobReques
       const lines = await executorFor(message.serializedBattle, message.ruleset).lines!(message.input);
       settle({ type: 'linesResult', id: message.id, lines });
     } else if (message.type === 'job') {
-      const result = runOnRequestJob(message.serializedBattle, requireRuleset(message.ruleset), message.job, step => post({ type: 'jobStep', id: message.id, step }));
+      const result = runOnRequestJob(message.serializedBattle, requireRuleset(message.ruleset), message.job, step => post({ type: 'jobStep', id: message.id, step }), meter => post({ type: 'jobMeter', id: message.id, meter }));
       settle({ type: 'jobResult', id: message.id, result });
     }
   } catch (error) {

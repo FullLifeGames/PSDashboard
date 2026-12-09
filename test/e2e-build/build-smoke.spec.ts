@@ -60,7 +60,7 @@ test.describe.serial('production build', () => {
     test.setTimeout(120_000);
     await page.evaluate(() => {
       localStorage.setItem('ps-replay-interceptor:eval-prefs',
-        JSON.stringify({ depth: 1, samples: 1, mode: 'matrix', auto: false, tera: 'auto', hardMode: true }));
+        JSON.stringify({ depth: 1, samples: 1, mode: 'matrix', tera: 'auto', hardMode: true }));
     });
     await page.reload();
     await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
@@ -79,7 +79,7 @@ test.describe.serial('production build', () => {
       await page.evaluate(value => {
         localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
         localStorage.setItem('ps-replay-interceptor:eval-prefs',
-          JSON.stringify({ depth: 1, samples: 1, mode: 'matrix', auto: false, tera: 'auto' }));
+          JSON.stringify({ depth: 1, samples: 1, mode: 'matrix', tera: 'auto' }));
         localStorage.setItem('ps-replay-interceptor:sim-fast', value);
         localStorage.setItem('ps-replay-interceptor:perf', '1');
       }, simFast);

@@ -1,10 +1,11 @@
-import type { EvalWorkerRequest, EvalWorkerResponse, StaticRuleset, WinPaths, WinPathsRequest, WinStep } from '@fulllifegames/eval-engine';
+import type { EvalWorkerRequest, EvalWorkerResponse, StaticRuleset, WinPaths, WinPathsMeter, WinPathsRequest, WinStep } from '@fulllifegames/eval-engine';
 import { searchBudgetStamp } from './search-budget-setting';
 import { simFastLevers } from './sim-fast-setting';
 import { spawnWorker, type WorkerHandle } from './worker-handle';
 
 export interface WinPathsHandlers {
   onStep?(step: WinStep): void;
+  onMeter?(meter: WinPathsMeter): void;
   signal?: AbortSignal;
 }
 
@@ -19,7 +20,7 @@ export class OnRequestJobs {
 
   /** Steps arrive through `onStep`; the promise settles with the whole answer or rejects with "cancelled". */
   async winPaths(serializedBattle: string, request: WinPathsRequest, ruleset: StaticRuleset, handlers: WinPathsHandlers = {}): Promise<WinPaths> {
-    const { onStep, signal } = handlers;
+    const { onStep, onMeter, signal } = handlers;
     if (signal?.aborted) throw new Error('cancelled');
     const key = JSON.stringify([ruleset, serializedBattle, request]);
     const kept = this.memo.get(key);
@@ -32,7 +33,10 @@ export class OnRequestJobs {
     const paths = await this.run<WinPaths>(
       { type: 'job', serializedBattle, job: { kind: 'winPaths', request }, ruleset },
       response => (response.type === 'jobResult' ? response.result.paths : null),
-      response => { if (response.type === 'jobStep') onStep?.(response.step.step); },
+      response => {
+        if (response.type === 'jobStep') onStep?.(response.step.step);
+        else if (response.type === 'jobMeter') onMeter?.(response.meter.meter);
+      },
       signal,
     );
     this.memo.set(key, paths);

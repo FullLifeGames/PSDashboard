@@ -48,3 +48,5 @@ export interface WinStep {
 
 /** The steps of the win-path job for one side at one turn. */
 export interface WinPaths { side: 'p1' | 'p2'; turn: number; steps: WinStep[] }
+
+export interface WinPathsMeter { step: WinStep['kind']; percent: number }

@@ -1,4 +1,5 @@
 import { actedLabel, type ForcedWinCaveat, type NoChoiceSlot, type WinStep } from '@fulllifegames/eval-engine';
+import type { WinPathsRun } from './win-paths-host';
 import { activeNamesAt, lineBlocks, rankWords, type LineBlockView, type LinesHost } from './line-view';
 
 type Side = 'p1' | 'p2';
@@ -24,6 +25,7 @@ export interface WinPathsViewContext {
   side: Side;
   question?: 'lost' | 'proof';
   turns?: number;
+  mass?: number;
   playedLabel: string | null;
   /** The loser was knocked out before it moved: `playedLabel` stands in for a choice the log does not show. */
   playedNeverActed?: boolean;
@@ -36,6 +38,8 @@ export function chanceText(chance: number): string {
   const percent = chance * 100;
   return `${percent < 20 ? (Math.round(percent * 10) / 10).toString() : Math.round(percent).toString()} %`;
 }
+
+export const proofShare = (mass: number): string => `${mass >= 1 ? 100 : Math.min(99, Math.round(mass * 100))} %`;
 
 const NONE = `None within ${TURNS} turns.`;
 const NONE_LUCK = `None within ${TURNS} turns at 1 in 1,000 or better.`;
@@ -121,7 +125,11 @@ const CAVEAT_SUFFIX: Partial<Record<ForcedWinCaveat, string>> = { 'middle-roll':
 function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string): string | null {
   const own = step.line?.label ?? 'This choice';
   const sampled = step.caveat === undefined ? (ctx.doubles ? CAVEAT_SUFFIX['sampled-rolls'] : '') : CAVEAT_SUFFIX[step.caveat] ?? '';
-  const wins = step.chance === undefined ? '' : `${own} wins within ${turnWords(stepTurns(step, ctx))} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
+  const turns = turnWords(stepTurns(step, ctx));
+  const reach = lineNoteOf(step, ctx) === null ? `; the line below wins within ${turns}` : '';
+  const wins = ctx.question === 'proof' && ctx.mass !== undefined
+    ? `The engine proved the win in ${proofShare(ctx.mass)} of the dice whatever ${opponent} plays${sampled}. ${own} is one way to reach it${reach}.`
+    : step.chance === undefined ? '' : `${own} wins within ${turns} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
   return [wins, playedSentence(step, ctx)].filter(Boolean).join(' ') || null;
 }
 
@@ -133,11 +141,23 @@ function headlineOf(step: WinStep, ctx: WinPathsViewContext): string | null {
 }
 
 const PROOF_TITLE = 'The proof\'s line';
-const TITLES: Record<WinStepKind, (opponent: string) => string> = {
-  stronger: () => '1 · A stronger play',
-  luck: () => '2 · Luck',
-  mistake: opponent => `3 · A mistake by ${opponent}`,
+const NAMES: Record<WinStepKind, (opponent: string) => string> = {
+  stronger: () => 'A stronger play',
+  luck: () => 'Luck',
+  mistake: opponent => `A mistake by ${opponent}`,
 };
+const NUMBERS: Record<WinStepKind, number> = { stronger: 1, luck: 2, mistake: 3 };
+const STEP_ORDER: readonly WinStepKind[] = ['stronger', 'luck', 'mistake'];
+
+export const STEP_COUNT = 3;
+export const stepName = (kind: WinStepKind, opponent: string): string => NAMES[kind](opponent);
+
+export const stepAt = (index: number): WinStepKind => STEP_ORDER[Math.min(index, STEP_COUNT - 1)];
+
+export function searchShare(run: Pick<WinPathsRun, 'steps' | 'question'>, percent: number): number {
+  const count = run.question === 'proof' ? 1 : STEP_COUNT;
+  return Math.min(99, Math.floor((100 * Math.min(run.steps.length, count) + percent) / count));
+}
 
 export const SEQUENCE_NOTE = 'A sequence\'s chance multiplies the dice whose other result would change who faints; a die that changes nothing counts as certain, and other sequences that also win are not added.';
 export const sequenceNote = (views: readonly WinStepView[]): string | null =>
@@ -149,6 +169,6 @@ export function winStepViews(steps: readonly WinStep[], ctx: WinPathsViewContext
     const [block] = step.status === 'found' && step.line
       ? lineBlocks([step.line], { turn: ctx.turn, playerNames: ctx.playerNames, doubles: ctx.doubles, rules: ctx.host.rules, actives: activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot) })
       : [];
-    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : TITLES[step.kind](opponent), headline: headlineOf(step, ctx), lineNote: lineNoteOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
+    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : `${NUMBERS[step.kind]} · ${stepName(step.kind, opponent)}`, headline: headlineOf(step, ctx), lineNote: lineNoteOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
   });
 }

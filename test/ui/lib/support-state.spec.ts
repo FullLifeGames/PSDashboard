@@ -36,7 +36,7 @@ function inputs(overrides: Partial<SupportStateInputs> = {}): SupportStateInputs
     view: { turn: 28, line: 'variation', t0: false, viewingVariation: false, liveTip: false },
     choices: { draft: { p1: [{ kind: 'move', moveId: 'bravebird', moveName: 'Brave Bird' }], p2: [] }, live: { p1: [], p2: [] } },
     messages: { executeError: 'PBA S 2 3 & 5 (Kyurem) no longer knows Brave Bird.', branchDivergence: null },
-    engine: { prefs: { depth: 1, samples: 1, mode: 'auto', auto: false, autoAnalyze: false } as never, fastPlayOut: false, animateBranchTurns: true, playOutActive: false },
+    engine: { prefs: { depth: 1, samples: 1, mode: 'auto', autoAnalyze: false } as never, fastPlayOut: false, animateBranchTurns: true, playOutActive: false },
     ...overrides,
   };
 }
@@ -191,7 +191,7 @@ describe('support-state-dice', () => {
     view: { turn: 13, line: 'variation', t0: false, viewingVariation: true, liveTip: false },
     choices: { draft: { p1: [{ kind: 'move', moveId: 'crunch', moveName: 'Crunch', dice: [die] }], p2: [] }, live: { p1: [], p2: [] } },
     messages: {},
-    engine: { prefs: { depth: 1, samples: 1, mode: 'auto', auto: false, autoAnalyze: false } as never, fastPlayOut: false, animateBranchTurns: true, playOutActive: false },
+    engine: { prefs: { depth: 1, samples: 1, mode: 'auto', autoAnalyze: false } as never, fastPlayOut: false, animateBranchTurns: true, playOutActive: false },
   });
 
   describe('the support state with forced dice', () => {

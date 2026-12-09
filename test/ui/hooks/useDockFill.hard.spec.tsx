@@ -9,7 +9,7 @@ import { simState, type FormatKind } from '../fixtures/sim-state';
 function evaluationWith(hardMode: boolean | undefined) {
   return {
     status: 'idle', result: null, resultTag: null, setPrefs: vi.fn(),
-    prefs: { depth: 1, samples: 1, mode: 'matrix', auto: false, autoAnalyze: false, tera: 'auto', ...(hardMode === undefined ? {} : { hardMode }) },
+    prefs: { depth: 1, samples: 1, mode: 'matrix', autoAnalyze: false, tera: 'auto', ...(hardMode === undefined ? {} : { hardMode }) },
     graph: { running: false },
   } as unknown as Evaluation;
 }
@@ -359,7 +359,7 @@ const KEY = 'main:3';
 function evaluationOf(shape: { status?: Evaluation['status']; running?: boolean; tag?: string | null; result?: EvalResult | null } = {}) {
   return {
     status: shape.status ?? 'idle', result: shape.result ?? null, resultTag: shape.tag ?? null, setPrefs: vi.fn(),
-    prefs: { depth: 1, samples: 1, mode: 'matrix', auto: false, autoAnalyze: false, tera: 'auto' },
+    prefs: { depth: 1, samples: 1, mode: 'matrix', autoAnalyze: false, tera: 'auto' },
     graph: { running: shape.running ?? false },
   } as unknown as Evaluation;
 }

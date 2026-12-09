@@ -71,7 +71,7 @@ function TopBarBranchStatus({
       {showBranch && !branchPreparing && (
         <>
           <span style={{ fontSize: 11, fontWeight: 'bold', color: '#8cf', whiteSpace: 'nowrap' }}>
-            Variation tip: Turn {simState?.turnNumber ?? '…'}
+            Variation tip: Turn {simState ? simState.turnNumber + (simState.p1ForceSwitch || simState.p2ForceSwitch ? 1 : 0) : '…'}
           </span>
           {branchDivergence && (
             <span className="ps-topbar-divergence" title={branchDivergence}>
