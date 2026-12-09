@@ -15,6 +15,9 @@ import type { ReplayData } from '@fulllifegames/replay-core';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { serializeLiveBattle } from '../src/serialize';
 import { reconstruct } from './arrival-turn';
+import { playTurnWith } from '../src/dice/likeliest';
+import { playOf } from '../src/endgame/win-paths/luck-path';
+import type { Battle } from '@pkmn/sim';
 
 const COIN: Board = {
   format: 'gen9customgame',
@@ -183,6 +186,60 @@ describe('the luck step, doubles (2 v 2 bodies: the engine fixture builder canno
     expect(step.chance).toBeCloseTo(1 / 24, 12);
     expect(new Set(diceOf(step.line!).map(entry => dieKey(entry.die.name))).size).toBe(diceOf(step.line!).length);
     for (const seed of ['1,2,3,4', '905,17,333,4096']) expect(won(await playLine(board, step.line!, seed), 'p1')).toBe(true);
+  }, 120_000);
+});
+
+describe('the luck step prices a die that decides a later turn', () => {
+  const hpForOneCrit = async (board: Board, choices: [string, string], later: string, target: { side: 0 | 1; index: number; slot: string }): Promise<number> => {
+    const { runtime } = await serializedBoard(board);
+    const live = runtime.battleStream.battle!;
+    const hit = (from: Battle, step: number, crit: boolean, second = false) => {
+      const play = playOf({ choice: choices[0], label: 'x' }, { choice: second ? later : choices[1], label: 'y' });
+      const forced = playTurnWith(from, play, []).dice.filter(entry => entry.die.name.targetSlot === target.slot).flatMap(entry => {
+        if (entry.die.name.kind === 'damage-roll') return [{ die: { name: entry.die.name, result: { step } } }];
+        return entry.die.name.kind === 'crit' ? [{ die: { name: entry.die.name, result: { happens: crit } } }] : [];
+      });
+      const turn = playTurnWith(from, play, forced);
+      return { battle: turn.battle, damage: from.sides[target.side].pokemon[target.index].hp - turn.battle.sides[target.side].pokemon[target.index].hp };
+    };
+    const plainHigh = hit(live, 15, false);
+    const hp = plainHigh.damage + hit(plainHigh.battle, 15, false, true).damage + 1;
+    const critLow = hit(live, 0, true).damage + hit(hit(live, 0, false).battle, 0, false, true).damage;
+    expect(hp).toBeLessThanOrEqual(critLow);
+    expect(hp).toBeLessThanOrEqual(live.sides[target.side].pokemon[target.index].maxhp);
+    return hp;
+  };
+
+  const crit = (step: { line?: EvalLine }) => named(step.line!, 'crit').filter(entry => 'happens' in entry.die.result && entry.die.result.happens);
+
+  test('singles: a crit that knocks nobody out but that the second turn needs is priced at its 1 in 24, not at 1', async () => {
+    const board: Board = { format: 'gen9customgame', p1: [mon('Snorlax', ['Tackle'])], p2: [mon('Slowpoke', ['Splash'])] };
+    const hp = await hpForOneCrit(board, ['move 1', 'move 1'], 'move 1', { side: 1, index: 0, slot: 'p2a' });
+    const sized: Board = { ...board, prepare: battle => { battle.sides[1].pokemon[0].hp = hp; } };
+    const { serialized } = await serializedBoard(sized);
+    const step = luckPath(serialized, REQUEST('p1', { turns: 2 }));
+    expect(step.status).toBe('found');
+    expect(crit(step)).toHaveLength(1);
+    expect(step.chance).toBeCloseTo(1 / 24, 12);
+    for (const seed of ['1,2,3,4', '905,17,333,4096']) expect(won(await playLine(sized, step.line!, seed), 'p1')).toBe(true);
+  }, 120_000);
+
+  test('doubles: the same crit on the second foe, while the first foe falls to its burn', async () => {
+    const board: Board = {
+      format: 'gen9doublescustomgame',
+      p1: [mon('Snorlax', ['Earthquake']), mon('Pidgeot', ['Splash'])],
+      p2: [mon('Swellow', ['Splash']), mon('Slowpoke', ['Splash'])],
+      prepare: battle => { battle.sides[1].pokemon[0].hp = 1; battle.sides[1].pokemon[0].setStatus('brn'); },
+    };
+    const hp = await hpForOneCrit(board, ['move 1, move 1', 'move 1, move 1'], 'move 1', { side: 1, index: 1, slot: 'p2b' });
+    const sized: Board = { ...board, prepare: battle => { board.prepare!(battle); battle.sides[1].pokemon[1].hp = hp; } };
+    const { serialized } = await serializedBoard(sized);
+    const step = luckPath(serialized, REQUEST('p1', { turns: 2 }));
+    expect(step.status).toBe('found');
+    expect(crit(step)).toHaveLength(1);
+    expect(crit(step)[0].die.name.targetSlot).toBe('p2b');
+    expect(step.chance).toBeCloseTo(1 / 24, 12);
+    for (const seed of ['1,2,3,4', '905,17,333,4096']) expect(won(await playLine(sized, step.line!, seed), 'p1')).toBe(true);
   }, 120_000);
 });
 

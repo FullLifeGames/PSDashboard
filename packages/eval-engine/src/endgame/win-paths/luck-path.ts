@@ -12,6 +12,11 @@ import type { StaticRuleset } from '../../score/weights.ts';
 import type { EvalLine, LineStep } from '../../types.ts';
 import type { PinnedTurn } from '../../dice/likeliest.ts';
 import { dieKey } from '../../dice/types.ts';
+import { endgameKey } from '../key.ts';
+
+const requestStates = (battle: Battle): string => battle.sides.slice(0, 2).map(side => side.requestState).join('/');
+
+const afterKey = (battle: Battle, last: boolean): string => (last ? fallen(battle) : `${fallen(battle)}|${requestStates(battle)}|${endgameKey(battle)}`);
 
 /** A step of a luck path: a turn or a replacement with both sides' choices and the turn played with its dice. */
 export interface PathStep {
@@ -39,7 +44,7 @@ export function inDrawOrder(turn: PinnedTurn): LikeliestDie[] {
   return [...turn.dice].sort((a, b) => rank(a) - rank(b));
 }
 
-function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, count: (plays: number) => void): number {
+function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, count: (plays: number) => void, last: boolean): number {
   const entry = dice[at];
   const { kind } = entry.die.name;
   const play = playOf(step.p1, step.p2);
@@ -50,12 +55,12 @@ function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, 
   }
   const alternatives = otherResults(entry, step.turn.draws.get(dieKey(entry.die.name)));
   if (alternatives.length === 0) return entry.chance ?? 1;
-  const taken = fallen(step.turn.battle);
+  const taken = afterKey(step.turn.battle, last);
   let share = entry.chance ?? 0.5;
   for (const alternative of alternatives) {
     count(1);
     const trial = playTurnWith(step.start, playOf(step.p1, step.p2), dice.map((item, index) => (index === at ? alternative : item)));
-    if (fallen(trial.battle) === taken) share += alternative.chance ?? 0;
+    if (afterKey(trial.battle, last) === taken) share += alternative.chance ?? 0;
   }
   return Math.min(1, share);
 }
@@ -63,10 +68,10 @@ function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, 
 /** The exact chance of a path; `count` is told the turns played to read the rolls and ties. */
 export function exactChance(path: readonly PathStep[], count: (plays: number) => void): number {
   let chance = 1;
-  for (const step of path) {
+  path.forEach((step, index) => {
     const dice = turnDice(step);
-    for (let at = 0; at < dice.length; at++) chance *= chanceOfDie(step, dice, at, count);
-  }
+    for (let at = 0; at < dice.length; at++) chance *= chanceOfDie(step, dice, at, count, index === path.length - 1);
+  });
   return chance;
 }
 
