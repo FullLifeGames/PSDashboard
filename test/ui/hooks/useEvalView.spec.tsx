@@ -430,7 +430,7 @@ describe.each(['singles', 'doubles'] as const)('a variation position, %s', kind 
     expect(keyOf().cacheKey).not.toBe(first.cacheKey);
   });
 
-  test('the live tip remembers its result too, except while the sim waits for a replacement', () => {
+  test('the live tip remembers its result too, also while the sim waits for a replacement, and keeps the replacement mark', () => {
     const { evaluation, spies } = evaluationOf();
     const tip = (overrides: Partial<EvalViewInputs> = {}) => at(evaluation, { liveTip: true, tip: { key: 'variation:3', turn: 3, variation: true }, ...overrides });
     const { result, rerender } = renderHook((props: EvalViewInputs) => useEvalView(props), { initialProps: tip() });
@@ -438,7 +438,7 @@ describe.each(['singles', 'doubles'] as const)('a variation position, %s', kind 
     expect(spies.evaluate.mock.calls.at(-1)![0]).toMatchObject({ transient: true, cacheKey: expect.stringContaining('{"turn":3}') });
     rerender(tip({ replacementPending: true }));
     act(() => result.current.handleEvaluate());
-    expect(spies.evaluate.mock.calls.at(-1)![0]).toMatchObject({ cacheKey: null });
+    expect(spies.evaluate.mock.calls.at(-1)![0]).toMatchObject({ transient: true, cacheKey: expect.stringContaining('{"turn":3}'), replacement: true });
   });
 });
 

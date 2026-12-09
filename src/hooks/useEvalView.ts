@@ -111,7 +111,7 @@ function useEvaluateAction(inputs: EvalViewInputs, format: EvalFormat) {
   const handleEvaluate = useCallback((options?: EvaluateOptions) => {
     if (!replayData) return;
     const onResult = typeof options?.onResult === 'function' ? options.onResult : undefined;
-    const remembered = !runAtTip && !(liveTip && replacementPending) && serializedAtView ? { cacheKey: variationCacheKey(serializedAtView, setsFingerprint), transient: true as const } : { cacheKey: null };
+    const remembered = !runAtTip && serializedAtView ? { cacheKey: variationCacheKey(serializedAtView, setsFingerprint), transient: true as const } : { cacheKey: null };
     if (liveTip || runAtTip) {
       evaluation.evaluate({ ...remembered, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: acquire.acquireBranchPosition, tag: runAtTip?.key ?? evalViewKey, replacement: replacementPending, onResult });
     } else if (viewingVariation && serializedAtView) {
