@@ -156,6 +156,12 @@ describe('AppTopBar', () => {
     expect(screen.queryByText(/Variation tip/)).toBeNull();
   });
 
+  test.each(['singles', 'doubles'] as const)('%s: a tip that waits for a replacement reads the turn the timeline shows for it, one past the turn the simulator still plays', kind => {
+    const forced = kind === 'doubles' ? { p1ForceSwitch: true, p1ForceSwitches: [true, true] } : { p2ForceSwitch: true };
+    render(<AppTopBar {...props({ showBranch: true, simState: simState(kind, { turnNumber: 7, ...forced }) })} />);
+    expect(screen.getByText('Variation tip: Turn 8')).toBeInTheDocument();
+  });
+
   test('a live branch shows its tip turn and the divergence notice; the animate toggle sits in the Setup menu', async () => {
     const wired = props({ showBranch: true, simState: simState('singles', { turnNumber: 7, ended: true, winner: 'Alice' }), branchDivergence: 'The simulated replay diverged' });
     render(<AppTopBar {...wired} />);
