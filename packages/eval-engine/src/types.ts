@@ -1,7 +1,7 @@
 import type { BranchSlotChoice } from './branch-choices.ts';
 import type { EvalCellJob, EvalCellValue, EvalChoiceOption, EvalChoicesInfo, EvalSubSearchJob } from './executor-types.ts';
 import type { ForcedDie } from './dice/types.ts';
-import type { OnRequestJob, OnRequestResult, OnRequestStep } from './on-request.ts';
+import type { OnRequestJob, OnRequestMeter, OnRequestResult, OnRequestStep } from './on-request.ts';
 import type { PlayedAction, PlayedBounds, PlayedTurn } from './played.ts';
 import type { SimFastLever, SimFastReport } from './forward/sim-fast/state.ts';
 import type { SearchBudget } from './search/budget.ts';
@@ -456,6 +456,7 @@ export type EvalWorkerResponse = (
   | { type: 'proveResult'; id: number; outcome: ForcedWinOutcome | null }
   | { type: 'linesResult'; id: number; lines: EvalLine[] }
   | { type: 'jobStep'; id: number; step: OnRequestStep }
+  | { type: 'jobMeter'; id: number; meter: OnRequestMeter }
   | { type: 'jobResult'; id: number; result: OnRequestResult }
   | { type: 'error'; id: number; message: string }
 ) & { simFast?: SimFastReport };

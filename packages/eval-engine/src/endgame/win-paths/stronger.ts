@@ -9,6 +9,8 @@ import { greedyReplacements } from './replacement.ts';
 import type { ForcedWinCaveat } from '../../types.ts';
 import type { WinPathsRequest, WinStep } from './types.ts';
 
+export const WITNESS_SHARE = 0.25;
+
 // Each own choice is proved in ranking order, the best mass is the chance; the line is a witness, re-proved if missed.
 
 const optionsOf = (request: WinPathsRequest) => ({ tera: request.tera, sleepClause: request.sleepClause, ruleset: request.ruleset });
@@ -82,13 +84,16 @@ export function strongerStep(serialized: string, request: WinPathsRequest, meter
   const root = createRootPosition(serialized, request.ruleset);
   const done = (step: Omit<WinStep, 'kind' | 'spent'>): WinStep => ({ kind: 'stronger', ...step, spent: meter.spent });
   if (positionBattle(root).ended) return done({ status: 'none' });
-  const prover = new ForcedWinProver(side, optionsOf(request), { states: meter.cap.cells, cells: meter.cap.cells, depth: turns }, { states: 0, cells: 0 }, { floor: 0, plan: true });
+  const prover = new ForcedWinProver(side, optionsOf(request), { states: meter.cap.cells, cells: meter.cap.cells, depth: turns }, { states: 0, cells: 0 }, { floor: 0, plan: true, onWork: share => meter.raise((1 - WITNESS_SHARE) * share) });
   const provers = new Map<number, ForcedWinProver>([[turns, prover]]);
   const { best, played } = proveCandidates(root, prover, request);
-  meter.cells = prover.cells;
   const beside = played === undefined ? {} : { played };
-  if (!best || (!request.proof && best.mass <= (played ?? 0))) return done({ status: prover.capped ? 'stopped' : 'none', ...(best ? { chance: best.mass } : {}), ...beside });
-  const lineMeter = new WinMeter(request.budget);
+  if (!best || (!request.proof && best.mass <= (played ?? 0))) {
+    meter.cells = prover.cells;
+    return done({ status: prover.capped ? 'stopped' : 'none', ...(best ? { chance: best.mass } : {}), ...beside });
+  }
+  const proofShare = meter.share;
+  const lineMeter = new WinMeter(request.budget, share => meter.raise(proofShare + (1 - proofShare) * share));
   const witness = luckUnder(serialized, { ...request, floor: 0 }, lineMeter, planChooser(side, request, best.plan, meter, provers, turns));
   meter.cells = [...provers.values()].reduce((sum, item) => sum + item.cells, 0) + lineMeter.cells;
   meter.turns += lineMeter.turns;
