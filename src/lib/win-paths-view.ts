@@ -125,9 +125,10 @@ const CAVEAT_SUFFIX: Partial<Record<ForcedWinCaveat, string>> = { 'middle-roll':
 function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string): string | null {
   const own = step.line?.label ?? 'This choice';
   const sampled = step.caveat === undefined ? (ctx.doubles ? CAVEAT_SUFFIX['sampled-rolls'] : '') : CAVEAT_SUFFIX[step.caveat] ?? '';
-  const reach = ctx.question === 'proof' && ctx.mass !== undefined;
-  const lead = reach ? `The engine proves the win in ${proofShare(ctx.mass!)} of the dice. ${own} is one way to reach it and wins` : `${own} wins`;
-  const wins = step.chance === undefined ? '' : `${lead} within ${turnWords(stepTurns(step, ctx))} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
+  const turns = turnWords(stepTurns(step, ctx));
+  const wins = ctx.question === 'proof' && ctx.mass !== undefined
+    ? `The engine proved the win in ${proofShare(ctx.mass)} of the dice whatever ${opponent} plays${sampled}. ${own} is one way to reach it; the line below wins within ${turns}.`
+    : step.chance === undefined ? '' : `${own} wins within ${turns} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
   return [wins, playedSentence(step, ctx)].filter(Boolean).join(' ') || null;
 }
 
