@@ -288,7 +288,7 @@ function useFillTrigger(inputs: DockFillInputs, key: string, eligible: boolean, 
     attemptRef.current = key;
     current.foreign = false;
     handleEvaluate({ onResult: result => apply(key, result) });
-  }, [key, eligible, attempted, running, evaluation.status, evaluation.stopped, evaluation.result, evaluation.prefs, liveEvalStatus, liveTip, handleEvaluate, apply, settledRef, updateBase, stoppedAt]);
+  }, [key, eligible, attempted, running, evaluation.status, evaluation.stopped, evaluation.result, evaluation.prefs, liveEvalStatus, liveTip, evalViewKey, handleEvaluate, apply, settledRef, updateBase, stoppedAt]);
 }
 
 function landedView(landed: Settled | null, liveTip: boolean): Pick<DockFillView, 'engine' | 'choices' | 'deferred'> {

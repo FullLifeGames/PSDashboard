@@ -221,9 +221,21 @@ function onLoadCovers(inputs: EvalViewInputs, format: EvalFormat): boolean {
   return inputs.evaluation.prefs.autoAnalyze && format.evalAvailable && inputs.liveTip && !inputs.branchPreparing && !inputs.playOutActive;
 }
 
+const isUnevaluated = (inputs: EvalViewInputs): boolean =>
+  inputs.liveEvalStatus === 'idle' && inputs.viewingVariation && !inputs.liveTip && !inputs.branchPreparing && !inputs.playOutActive;
+
+function housekeepingWants(inputs: EvalViewInputs, coveredByOnLoad: boolean): { wanted: boolean; positionKey: string | undefined } {
+  const { evaluation, tip } = inputs;
+  // Not while the game sweep runs (a single evaluation would stop it).
+  const atTip = inputs.playOutActive && tip !== null;
+  const positionKey = atTip ? tip?.key : inputs.evalViewKey;
+  const asks = atTip ? inputs.tipEvalStatus === 'stale' : inputs.liveEvalStatus === 'stale' || isUnevaluated(inputs);
+  const blocked = inputs.executing || evaluation.graph.running || coveredByOnLoad || evaluation.stopped?.tag === positionKey;
+  return { wanted: inputs.branching && (atTip || inputs.liveEvalView) && asks && !blocked, positionKey };
+}
+
 function useEvalHousekeeping(inputs: EvalViewInputs, format: EvalFormat, handleEvaluate: () => void) {
-  const { evaluation, historyLength, editedP1Info, editedP2Info, replayData, branching, liveEvalView, liveEvalStatus, tip, tipEvalStatus, executing, branchPreparing, playOutActive } = inputs;
-  const behindTip = inputs.viewingVariation && !inputs.liveTip;
+  const { evaluation, historyLength, editedP1Info, editedP2Info, replayData, branching, liveEvalStatus, executing, branchPreparing, playOutActive } = inputs;
   const { markStale: markEvalStale, reset: resetEval, clearGraph, dropGraphFrom } = evaluation;
   useEffect(() => {
     markEvalStale();
@@ -244,17 +256,10 @@ function useEvalHousekeeping(inputs: EvalViewInputs, format: EvalFormat, handleE
   }, [gameId, snapshotCount, dropGraphFrom]);
   // Live positions only: without the liveEvalView gate a main-line turn fired a stray single-turn reconstruction.
   const coveredByOnLoad = onLoadCovers(inputs, format);
+  const { wanted, positionKey } = housekeepingWants(inputs, coveredByOnLoad);
   useEffect(() => {
-    // Not while the game sweep runs (a single evaluation would stop it).
-    const atTip = playOutActive && tip !== null;
-    const view = atTip || liveEvalView;
-    const status = atTip ? tipEvalStatus : liveEvalStatus;
-    const stoppedHere = evaluation.stopped?.tag === (atTip ? tip?.key : inputs.evalViewKey);
-    const unevaluated = status === 'idle' && behindTip && !branchPreparing && !playOutActive;
-    if (branching && view && (status === 'stale' || unevaluated) && !stoppedHere && !executing && !evaluation.graph.running && !coveredByOnLoad) {
-      handleEvaluate();
-    }
-  }, [branching, behindTip, branchPreparing, coveredByOnLoad, evaluation.stopped, inputs.evalViewKey, liveEvalView, liveEvalStatus, tipEvalStatus, playOutActive, tip, executing, evaluation.graph.running, handleEvaluate]);
+    if (wanted) handleEvaluate();
+  }, [wanted, positionKey, handleEvaluate]);
   useEffect(() => {
     if (!evaluation.prefs.autoAnalyze || !format.evalAvailable) return;
     if (!inputs.liveTip || executing || branchPreparing || playOutActive) return;

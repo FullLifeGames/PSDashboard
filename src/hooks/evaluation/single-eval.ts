@@ -22,7 +22,6 @@ export interface EvaluateParams {
   /** Identity of the position, exposed as resultTag: a run finishing after navigation must not show as the new's. */
   tag?: string;
   replacement?: boolean;
-  /** The result stays in memory: no stored copy is read or written. */
   transient?: boolean;
   /** The actions played on this replay turn, as the sweep passes them; absent for live and variation positions. */
   keepPlayed?: EvalSettings['keepPlayed'];
