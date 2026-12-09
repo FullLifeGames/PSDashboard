@@ -16,7 +16,9 @@ import { endgameKey } from '../key.ts';
 
 const requestStates = (battle: Battle): string => battle.sides.slice(0, 2).map(side => side.requestState).join('/');
 
-const afterKey = (battle: Battle, last: boolean): string => (last ? fallen(battle) : `${fallen(battle)}|${requestStates(battle)}|${endgameKey(battle)}`);
+const withoutHitData = (key: string): string => JSON.stringify(JSON.parse(key), (name, value: unknown) => (name === 'moveHitData' ? undefined : value));
+
+const afterKey = (battle: Battle, last: boolean): string => (last ? fallen(battle) : `${fallen(battle)}|${requestStates(battle)}|${withoutHitData(endgameKey(battle))}`);
 
 /** A step of a luck path: a turn or a replacement with both sides' choices and the turn played with its dice. */
 export interface PathStep {

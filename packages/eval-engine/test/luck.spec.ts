@@ -241,6 +241,37 @@ describe('the luck step prices a die that decides a later turn', () => {
     expect(step.chance).toBeCloseTo(1 / 24, 12);
     for (const seed of ['1,2,3,4', '905,17,333,4096']) expect(won(await playLine(sized, step.line!, seed), 'p1')).toBe(true);
   }, 120_000);
+
+  test('singles: a crit on a foe that falls either way does not cost the path anything', async () => {
+    const board: Board = {
+      format: 'gen9customgame',
+      p1: [mon('Snorlax', ['Tackle'])],
+      p2: [mon('Slowpoke', ['Splash']), mon('Slowpoke', ['Splash'])],
+      prepare: battle => { battle.sides[1].pokemon[0].hp = 1; battle.sides[1].pokemon[1].hp = 1; },
+    };
+    const { serialized } = await serializedBoard(board);
+    const step = luckPath(serialized, REQUEST('p1', { turns: 2 }));
+    expect(step.status).toBe('found');
+    expect(step.line!.steps.length).toBeGreaterThan(2);
+    expect(step.chance).toBeCloseTo(1, 12);
+    for (const seed of ['1,2,3,4', '905,17,333,4096']) expect(won(await playLine(board, step.line!, seed), 'p1')).toBe(true);
+  }, 120_000);
+
+  test('doubles: a crit on a first foe that falls either way does not cost the path anything', async () => {
+    const board: Board = {
+      format: 'gen9doublescustomgame',
+      p1: [mon('Snorlax', ['Earthquake']), mon('Pidgeot', ['Splash'])],
+      p2: [mon('Pikachu', ['Splash']), mon('Slowpoke', ['Splash'])],
+      prepare: battle => { battle.sides[1].pokemon[0].hp = 1; },
+    };
+    const hp = await hpForOneCrit(board, ['move 1, move 1', 'move 1, move 1'], 'move 1', { side: 1, index: 1, slot: 'p2b' });
+    const sized: Board = { ...board, prepare: battle => { board.prepare!(battle); battle.sides[1].pokemon[1].hp = hp; } };
+    const { serialized } = await serializedBoard(sized);
+    const step = luckPath(serialized, REQUEST('p1', { turns: 2 }));
+    expect(step.status).toBe('found');
+    expect(step.chance).toBeCloseTo(1 / 24, 12);
+    for (const seed of ['1,2,3,4', '905,17,333,4096']) expect(won(await playLine(sized, step.line!, seed), 'p1')).toBe(true);
+  }, 120_000);
 });
 
 const DOUBLES: Board = {
