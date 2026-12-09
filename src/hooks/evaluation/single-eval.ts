@@ -22,6 +22,8 @@ export interface EvaluateParams {
   /** Identity of the position, exposed as resultTag: a run finishing after navigation must not show as the new's. */
   tag?: string;
   replacement?: boolean;
+  /** The result stays in memory: no stored copy is read or written. */
+  transient?: boolean;
   /** The actions played on this replay turn, as the sweep passes them; absent for live and variation positions. */
   keepPlayed?: EvalSettings['keepPlayed'];
   /** Called once where the result lands; never for a partial, superseded, cancelled or failed run. */
@@ -83,7 +85,7 @@ async function resolveEngineAndStored(
   } else {
     resolved = { depth, samples, mode };
   }
-  if (params.cacheKey) {
+  if (params.cacheKey && !params.transient) {
     const stored = await loadStoredEval(evalStoreKey(params.cacheKey, resolved.depth, resolved.samples, resolved.mode, params.tera));
     if (io.runRef.current !== runId) return 'aborted';
     if (stored) {
@@ -142,10 +144,12 @@ async function searchAndInstall(
   io.setProgress(null);
   if (params.cacheKey) {
     io.cacheRef.current.set(params.cacheKey, { result: final, depth: resolved.depth, samples: resolved.samples, mode: resolved.mode, tera: params.tera });
-    void saveStoredEval({
-      key: evalStoreKey(params.cacheKey, resolved.depth, resolved.samples, resolved.mode, params.tera),
-      result: final, depth: resolved.depth, samples: resolved.samples, mode: resolved.mode, tera: params.tera, savedAt: Date.now(),
-    });
+    if (!params.transient) {
+      void saveStoredEval({
+        key: evalStoreKey(params.cacheKey, resolved.depth, resolved.samples, resolved.mode, params.tera),
+        result: final, depth: resolved.depth, samples: resolved.samples, mode: resolved.mode, tera: params.tera, savedAt: Date.now(),
+      });
+    }
   }
   deliverResult(params, final);
 }

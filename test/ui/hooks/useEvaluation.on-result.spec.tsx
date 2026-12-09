@@ -68,6 +68,33 @@ describe('EvaluateParams.onResult', () => {
     expect(fromMemory).toHaveBeenCalledWith(stored);
   });
 
+  test('a transient key keeps its result in memory only: a second evaluation of the position starts no search and touches no store', async () => {
+    const store = await import('../../../src/lib/eval-cache-store');
+    vi.mocked(store.loadStoredEval).mockClear();
+    vi.mocked(store.saveStoredEval).mockClear();
+    script.stored = { result: evalResult('singles', { score: 0.9 }) };
+    const searched = evalResult('singles', { score: 0.25 });
+    const run = vi.fn(async () => searched);
+    script.evaluate = run;
+    const { result } = renderHook(() => useEvaluation());
+    act(() => result.current.setPrefs(matrixPrefs));
+    const at = (turn: number, key: string) => result.current.evaluate({ cacheKey: key, transient: true, tera: false, ruleset: 'standard', acquire, tag: `variation:${turn}` });
+    act(() => at(3, 'variation:a'));
+    await waitFor(() => expect(result.current.status).toBe('done'));
+    expect(result.current.result).toBe(searched);
+    act(() => at(4, 'variation:b'));
+    await waitFor(() => expect(result.current.resultTag).toBe('variation:4'));
+    await waitFor(() => expect(result.current.status).toBe('done'));
+    expect(run).toHaveBeenCalledTimes(2);
+    act(() => at(3, 'variation:a'));
+    expect(result.current.status).toBe('done');
+    expect(result.current.resultTag).toBe('variation:3');
+    expect(result.current.result).toBe(searched);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(store.loadStoredEval).not.toHaveBeenCalled();
+    expect(store.saveStoredEval).not.toHaveBeenCalled();
+  });
+
   test('a superseded run and a failed run call nothing', async () => {
     let release: (value: EvalResult) => void = () => {};
     script.evaluate = () => new Promise<EvalResult>(resolve => { release = resolve; });

@@ -98,6 +98,8 @@ const gameTipTag = (id: string, turn: number, snapshotCount: number): string => 
 export const turnCacheKey = (replayId: string, turn: number, snapshotCount: number, setsFingerprint: string): string =>
   `${replayId}:${turn}${gameTipTag(replayId, turn, snapshotCount)}:${setsFingerprint}${engineCacheTag()}`;
 
+export const variationCacheKey = (serialized: string, setsFingerprint: string): string => `variation:${setsFingerprint}${engineCacheTag()}:${serialized}`;
+
 export type EvaluateOptions = Pick<EvaluateParams, 'onResult'>;
 
 function useEvaluateAction(inputs: EvalViewInputs, format: EvalFormat) {
@@ -109,11 +111,12 @@ function useEvaluateAction(inputs: EvalViewInputs, format: EvalFormat) {
   const handleEvaluate = useCallback((options?: EvaluateOptions) => {
     if (!replayData) return;
     const onResult = typeof options?.onResult === 'function' ? options.onResult : undefined;
+    const remembered = !runAtTip && !(liveTip && replacementPending) && serializedAtView ? { cacheKey: variationCacheKey(serializedAtView, setsFingerprint), transient: true as const } : { cacheKey: null };
     if (liveTip || runAtTip) {
-      evaluation.evaluate({ cacheKey: null, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: acquire.acquireBranchPosition, tag: runAtTip?.key ?? evalViewKey, replacement: replacementPending, onResult });
+      evaluation.evaluate({ ...remembered, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: acquire.acquireBranchPosition, tag: runAtTip?.key ?? evalViewKey, replacement: replacementPending, onResult });
     } else if (viewingVariation && serializedAtView) {
       const stored = serializedAtView;
-      evaluation.evaluate({ cacheKey: null, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: async () => stored, tag: evalViewKey, onResult });
+      evaluation.evaluate({ ...remembered, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: async () => stored, tag: evalViewKey, onResult });
     } else {
       evaluation.evaluate({
         cacheKey: `${replayData.id}:${viewTurn}${gameTipTag(replayData.id, viewTurn, snapshots.length)}:${setsFingerprint}${engineCacheTag()}`,

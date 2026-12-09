@@ -134,7 +134,8 @@ describe('useEvalView', () => {
     rerender(inputs(evaluation, { viewingVariation: true, liveEvalView: true, serializedAtView: '{"turn":3}', evalViewKey: 'variation:3' }));
     act(() => result.current.handleEvaluate());
     const recorded = spies.evaluate.mock.calls.at(-1)![0] as { cacheKey: string | null; acquire: () => Promise<string> };
-    expect(recorded.cacheKey).toBeNull();
+    expect(recorded.cacheKey).toContain('{"turn":3}');
+    expect(recorded).toMatchObject({ transient: true });
     await expect(recorded.acquire()).resolves.toBe('{"turn":3}');
 
     const main = inputs(evaluation);
@@ -367,6 +368,36 @@ describe('useEvalView', () => {
       renderHook(() => useEvalView(inputs(waiting.evaluation)));
       expect(stopped.spies.evaluate).not.toHaveBeenCalled();
       expect(waiting.spies.evaluate).not.toHaveBeenCalled();
+    });
+
+    test('a position keeps its result in memory under its own serialized state: the same position asks for the same key, a replayed variation for another', () => {
+      const { evaluation, spies } = evaluationOf();
+      const { result, rerender } = renderHook((props: EvalViewInputs) => useEvalView(props), { initialProps: at(evaluation) });
+      const keyOf = () => (spies.evaluate.mock.calls.at(-1)![0] as { cacheKey: string; transient?: boolean });
+      act(() => result.current.handleEvaluate());
+      const first = keyOf();
+      expect(first.transient).toBe(true);
+      expect(first.cacheKey).toContain('{"turn":3}');
+      rerender(at(evaluation, { viewTurn: 4, evalViewKey: 'variation:4', serializedAtView: '{"turn":4}' }));
+      act(() => result.current.handleEvaluate());
+      expect(keyOf().cacheKey).not.toBe(first.cacheKey);
+      rerender(at(evaluation));
+      act(() => result.current.handleEvaluate());
+      expect(keyOf().cacheKey).toBe(first.cacheKey);
+      rerender(at(evaluation, { serializedAtView: '{"turn":3,"other":true}' }));
+      act(() => result.current.handleEvaluate());
+      expect(keyOf().cacheKey).not.toBe(first.cacheKey);
+    });
+
+    test('the live tip remembers its result too, except while the sim waits for a replacement', () => {
+      const { evaluation, spies } = evaluationOf();
+      const tip = (overrides: Partial<EvalViewInputs> = {}) => at(evaluation, { liveTip: true, tip: { key: 'variation:3', turn: 3, variation: true }, ...overrides });
+      const { result, rerender } = renderHook((props: EvalViewInputs) => useEvalView(props), { initialProps: tip() });
+      act(() => result.current.handleEvaluate());
+      expect(spies.evaluate.mock.calls.at(-1)![0]).toMatchObject({ transient: true, cacheKey: expect.stringContaining('{"turn":3}') });
+      rerender(tip({ replacementPending: true }));
+      act(() => result.current.handleEvaluate());
+      expect(spies.evaluate.mock.calls.at(-1)![0]).toMatchObject({ cacheKey: null });
     });
   });
 
