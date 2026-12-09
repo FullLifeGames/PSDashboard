@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import type { EvalLine, EvalResult, TurnAnalysis } from '@fulllifegames/eval-engine';
 import { CardToggle } from './CardToggle';
 import { LineConfirm } from './LineConfirm';
-import { cardLines, neverActedOf, rowValueTexts } from './turn-copy';
+import { cardLines, neverActedOf, noChoiceOf, rowValueTexts } from './turn-copy';
 import { linesForMode, worstLookup } from '../../lib/worst-reply';
 import { activeNamesAt, lineAnchor, lineBlocks, lineHelp, ranksOf, READS_FOLD_SENTENCE, type LineBlockView, type LineTag, type LinesHost, type LineSideView } from '../../lib/line-view';
 
@@ -118,7 +118,8 @@ export function LinesSection({ turn, result, playerNames, doubles, host, analysi
     );
   }
   const worst = read ? { worst: worstLookup(result, { p1: analysis?.p1.faintedFraction, p2: analysis?.p2.faintedFraction }) } : {};
-  const blocks = lineBlocks(lines, { turn, playerNames, doubles, rules: host.rules, actives: activeNamesAt(host.snapshot), rowValues: rowValueTexts(analysis), neverActed: neverActedOf(analysis), ranks: ranksOf(result), ...worst });
+  const actives = activeNamesAt(host.snapshot);
+  const blocks = lineBlocks(lines, { turn, playerNames, doubles, rules: host.rules, actives, rowValues: rowValueTexts(analysis), neverActed: neverActedOf(analysis), noChoice: noChoiceOf(analysis, actives), ranks: ranksOf(result), ...worst });
   return (
     <div className="ps-eval-lines-body">
       {read && <span className="ps-eval-line" style={{ marginTop: 0 }}>{READS_FOLD_SENTENCE}</span>}

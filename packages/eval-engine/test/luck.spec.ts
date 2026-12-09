@@ -135,6 +135,23 @@ describe('the luck step, a speed tie', () => {
   }, 60_000);
 });
 
+describe('the luck step names the duration draws its path leaves to the seed', () => {
+  const TRAP: Board = {
+    format: 'gen6customgame',
+    p1: [mon('Heatran', ['Magma Storm'])],
+    p2: [mon('Snorlax', ['Splash'])],
+    prepare: battle => { battle.sides[1].pokemon[0].hp = 170; },
+  };
+
+  test('a win through a partial trap reads "partiallytrapped turns" on the step\'s line, not an unnamed draw', async () => {
+    const { serialized } = await serializedBoard(TRAP);
+    const step = luckPath(serialized, REQUEST('p1', { turns: 4 }));
+    expect(step.status).toBe('found');
+    expect(step.line!.steps.length).toBeGreaterThan(1);
+    expect(step.line!.unforced).toEqual(['partiallytrapped turns']);
+  }, 120_000);
+});
+
 describe('the luck step, doubles (2 v 2 bodies: the engine fixture builder cannot start a doubles game with one body)', () => {
   const DOUBLES: Board = {
     format: 'gen9doublescustomgame',

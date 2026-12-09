@@ -2,8 +2,8 @@ import {
   chanceRolled, type GameReport, type LeadAnalysis, regretText, rollText, shownAttribution, type TurnAnalysis, winDeltaText,
 } from '@fulllifegames/eval-engine';
 import type { TurnEvalSettings } from '../hooks/useEvaluation';
-import { attributionBadge, leadTier } from './eval-badges';
-import { leadGradeSize, neverActedText } from './eval/turn-copy';
+import { attributionBadge, leadTier, readMovesShown } from './eval-badges';
+import { leadGradeSize, neverActedText, noChoiceText } from './eval/turn-copy';
 import { sideIndex } from '@fulllifegames/replay-core';
 
 interface EvalGameReportProps {
@@ -13,6 +13,7 @@ interface EvalGameReportProps {
   /** Turn-0 verdicts; a doubles lead carries no mistake tier (`leadTier`). */
   leads?: LeadAnalysis | null;
   settingsFor?: (turn: number) => TurnEvalSettings | null;
+  slotNamesAt?: (turn: number, side: 'p1' | 'p2') => readonly string[] | undefined;
 }
 
 type SettingsFor = EvalGameReportProps['settingsFor'];
@@ -77,8 +78,8 @@ function LeadChips({ leads, playerNames, onSelectTurn }: { leads: LeadAnalysis; 
   );
 }
 
-function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor }: {
-  misplay: GameReport['misplays'][number]; playerNames: [string, string]; onSelectTurn: SelectTurn; settingsFor: SettingsFor;
+function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor, slotNames }: {
+  misplay: GameReport['misplays'][number]; playerNames: [string, string]; onSelectTurn: SelectTurn; settingsFor: SettingsFor; slotNames: readonly string[] | undefined;
 }) {
   const tone = misplay.sacrifice ? '#9aa5b1'
     : misplay.riskUnpunished ? '#b6a46a'
@@ -98,7 +99,7 @@ function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor }: {
       <SettingsBadge turn={misplay.turn} settingsFor={settingsFor} />
       <span style={{ color: tone }}>{playerNames[sideIndex(misplay.side)]}</span>
       <span style={{ color: '#aab' }}>
-        {misplay.neverActed ? neverActedText({ played: { ev: misplay.neverActed.ev }, faintedFraction: misplay.neverActed.faintedFraction }) : misplay.played}
+        {misplay.neverActed ? neverActedText({ played: { ev: misplay.neverActed.ev }, faintedFraction: misplay.neverActed.faintedFraction }) : misplay.noChoice ? `${misplay.played} · ${noChoiceText(misplay.noChoice, slotNames)}` : misplay.played}
       </span>
       {misplay.sacrifice
         ? <span style={{ color: tone }}>sack</span>
@@ -116,12 +117,12 @@ function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor }: {
   );
 }
 
-function MisplayChips({ report, playerNames, onSelectTurn, settingsFor }: EvalGameReportProps) {
+function MisplayChips({ report, playerNames, onSelectTurn, settingsFor, slotNamesAt }: EvalGameReportProps) {
   if (report.misplays.length === 0) return null;
   return (
     <div className="ps-eval-report-moments">
       {report.misplays.map(misplay => (
-        <MisplayChip key={`${misplay.turn}-${misplay.side}`} misplay={misplay} playerNames={playerNames} onSelectTurn={onSelectTurn} settingsFor={settingsFor} />
+        <MisplayChip key={`${misplay.turn}-${misplay.side}`} misplay={misplay} playerNames={playerNames} onSelectTurn={onSelectTurn} settingsFor={settingsFor} slotNames={slotNamesAt?.(misplay.turn, misplay.side)} />
       ))}
       {report.tracked && (['p1', 'p2'] as const)
         .filter(side => !report.misplays.some(misplay => misplay.side === side))
@@ -135,10 +136,12 @@ function MisplayChips({ report, playerNames, onSelectTurn, settingsFor }: EvalGa
 }
 
 function ReadChips({ report, playerNames, onSelectTurn, settingsFor }: EvalGameReportProps) {
-  if (report.reads.length === 0) return null;
+  const reads = report.reads.filter(read => !report.keyMoments.some(moment =>
+    moment.turn === read.turn && readMovesShown(moment).some(shown => shown.side === read.side)));
+  if (reads.length === 0) return null;
   return (
     <div className="ps-eval-report-moments">
-      {report.reads.map(read => (
+      {reads.map(read => (
         <button
           key={`${read.turn}-${read.side}`}
           type="button"
@@ -203,6 +206,7 @@ function KeyMomentChips({ report, playerNames, onSelectTurn, settingsFor }: Eval
             <span style={{ color: '#cde' }}>T{moment.turn}</span>
             <SettingsBadge turn={moment.turn} settingsFor={settingsFor} />
             <span style={{ color: badge.color }}>{badge.text}</span>
+            {readMovesShown(moment).map(shown => <span key={shown.side} style={{ color: '#aab' }}>{shown.label}</span>)}
             {moment.swing !== null && <span style={{ color: '#aab' }}>{momentDelta(moment, moment.swing)}</span>}
           </button>
         );

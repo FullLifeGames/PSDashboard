@@ -7,12 +7,14 @@ export const QUIET_TURN_BEST = "A quiet turn: both sides played the engine's pre
 export const NEITHER_MISTAKE = 'Neither side made a mistake.';
 export const BOTH_BEST = "Both sides played the engine's preferred line.";
 
-// A body knocked out before it moved played nothing: "both sides played" would credit it with a move.
+// A body knocked out before it moved, or a slot without a choice, played no whole row: it gets no "played the line".
+const playedWhole = (side: TurnAnalysis['p1']): boolean => side.neverActed !== true && !side.noChoiceSlots?.length;
+
 function onlyMoverBest(analysis: TurnAnalysis, playerNames: [string, string]): string | null {
   const sides = [['p1', playerNames[0]], ['p2', playerNames[1]]] as const;
-  const idle = sides.filter(([key]) => analysis[key].neverActed === true);
+  const idle = sides.filter(([key]) => !playedWhole(analysis[key]));
   if (idle.length !== 1) return null;
-  const mover = sides.find(([key]) => analysis[key].neverActed !== true)!;
+  const mover = sides.find(([key]) => playedWhole(analysis[key]))!;
   return playedBest(analysis[mover[0]]) ? mover[1] : null;
 }
 
@@ -35,7 +37,7 @@ export function quietVoiceOf(analysis: TurnAnalysis, othersSpeak: boolean, judge
 
 export function quietSentence(analysis: TurnAnalysis, voice: QuietVoice, playerNames: [string, string]): string | null {
   const mover = onlyMoverBest(analysis, playerNames);
-  const both = playedBest(analysis.p1) && playedBest(analysis.p2) && !analysis.p1.neverActed && !analysis.p2.neverActed;
+  const both = playedBest(analysis.p1) && playedBest(analysis.p2) && playedWhole(analysis.p1) && playedWhole(analysis.p2);
   if (voice === 'alone') return both ? QUIET_TURN_BEST : mover ? `A quiet turn: ${mover} played the engine's preferred line.` : QUIET_TURN;
   if (voice === 'no-mistake') return both ? BOTH_BEST : mover ? `${mover} played the engine's preferred line.` : NEITHER_MISTAKE;
   return null;

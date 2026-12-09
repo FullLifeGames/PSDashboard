@@ -28,6 +28,7 @@ function StepView({ view, turn, host, clicked, onClick }: { view: WinStepView; t
         )}
       </div>
       {view.headline && <span className="ps-eval-line ps-winpaths-headline">{view.headline}</span>}
+      {view.lineNote && <span className="ps-eval-line ps-winpaths-line-note">{view.lineNote}</span>}
       {view.empty && <span className="ps-eval-line ps-winpaths-empty">{view.empty}</span>}
       {block && confirm && clicked && confirm.anchor === lineAnchor(block.line, turn) && <LineConfirm confirm={confirm} />}
       {block && <LineRows block={block} />}
@@ -66,6 +67,7 @@ function viewsOf(run: WinPathsRun, question: WinPathsQuestion, winPaths: WinPath
   return winStepViews(run.steps, {
     ...props, turn, side, question, turns: question === 'proof' ? winPaths.proofAt(turn)?.turns : undefined,
     playedLabel: winPaths.playedLabel(turn, side), playedNeverActed: winPaths.playedNeverActed?.(turn, side),
+    playedNoChoice: winPaths.playedNoChoice?.(turn, side),
   });
 }
 

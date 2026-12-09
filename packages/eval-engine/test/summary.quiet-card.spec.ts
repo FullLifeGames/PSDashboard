@@ -484,6 +484,32 @@ describe('never-acted-prose', () => {
   });
 });
 
+describe('a doubles slot without a choice (2663093831 t7 shape)', () => {
+  const WORDS = 'knocked out before it moved, so the log shows no choice';
+  const scene = () => {
+    const { analysis, names } = buildScene(GAMES[1][1], { reader: 'p1', kind: 'inaccuracy', playedCell: 0.325, safeCell: 0.454, lostGround: 0.1 });
+    const onBest = (side: TurnAnalysis['p1']): TurnAnalysis['p1'] => ({ ...side, hindsightRead: undefined, played: side.best, tier: undefined, regret: 0 });
+    const p1: TurnAnalysis['p1'] = {
+      ...onBest(analysis.p1), noChoiceSlots: [{ slot: 1, reason: 'fell' }], forcedMix: { label: 'Tailwind + Protect', weight: 0.97 },
+    };
+    return { analysis: { ...analysis, p1, p2: onBest(analysis.p2) } as TurnAnalysis, names };
+  };
+
+  test('the side with the slot gets no "played the engine\'s preferred line"; the side that moved keeps it', () => {
+    const { analysis, names } = scene();
+    const text = summarizeTurn(analysis, names);
+    expect(text).not.toContain('Both sides played');
+    expect(text).not.toContain(`${names[0]} played the engine`);
+    expect(text).toContain(`${names[1]} played the engine's preferred line.`);
+  });
+
+  test('the fallen Pokémon is named when the caller knows it, and a nameless slot keeps "partner"', () => {
+    const { analysis, names } = scene();
+    expect(summarizeTurn(analysis, names, { p1: ['Dragonite', 'Orthworm'] })).toContain(`came instead (Orthworm was ${WORDS}).`);
+    expect(summarizeTurn(analysis, names)).toContain(`came instead (${names[0]}'s partner was ${WORDS}).`);
+  });
+});
+
 describe('report-prose-rolls', () => {
   const choice = (choiceStr: string, label: string, ev: number): RankedChoice =>
     ({ choice: choiceStr, label, worstCase: ev, expected: ev, ev, punishedBy: 'Reply' });

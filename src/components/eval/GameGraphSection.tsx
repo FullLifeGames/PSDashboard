@@ -11,7 +11,7 @@ import { EvalGraph } from '../EvalGraph';
 import { REVIEW_COLORS } from '../../lib/eval-graph-view';
 import { EvalLeadAnalysis, EvalTurnAnalysis } from '../EvalTurnAnalysis';
 import { EvalReplacementAnalysis } from './EvalReplacementAnalysis';
-import type { LinesHost } from '../../lib/line-view';
+import { activeNamesAt, type LinesHost } from '../../lib/line-view';
 import type { VariationSeries } from '../../lib/eval-graph-view';
 
 type SelectTurn = ((turn: number, line?: 'main' | 'variation') => void) | undefined;
@@ -266,6 +266,7 @@ function ReportOverview({ report, wantedRef, ...props }: GameGraphSectionProps &
         onSelectTurn={selectAndReveal}
         leads={reportLeads}
         settingsFor={turn => (turn >= 1 ? graph.settings[turn - 1] ?? null : null)}
+        slotNamesAt={(turn, side) => activeNamesAt(linesHost?.snapshotAt?.(turn) ?? linesHost?.snapshot)?.[side]}
       />
       {reviewAnalyses && linesHost && (
         <GameReviewPanel

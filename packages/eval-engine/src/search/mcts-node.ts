@@ -1,5 +1,6 @@
 import type { MatchupCache } from '../eval-function.ts';
 import { positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
+import { replacementSides } from '../forward/assignments.ts';
 import { cellKey } from '../rank.ts';
 import type { EvalSettings, MctsTreeStats, RowLines, TeraAllowance, TreeLineStep } from '../types.ts';
 import { leafValue } from './leaf.ts';
@@ -55,8 +56,8 @@ export function makeNode(
 ): Node {
   const battle = positionBattle(position);
   const ended = battle.ended;
-  const p1Options = ended ? [] : searchOptions(position, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause });
-  const p2Options = ended ? [] : searchOptions(position, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause });
+  const p1Options = ended ? [] : searchOptions(position, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause, fell: keepPlayed?.fell });
+  const p2Options = ended ? [] : searchOptions(position, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause, fell: keepPlayed?.fell });
   return {
     kind: 'decision',
     position,
@@ -111,7 +112,6 @@ function heaviestCell(node: Node, min: number): { key: number; child: Node } | n
   return best && bestVisits >= min ? { key: bestKey, child: best } : null;
 }
 
-// Best mean (p1's view for both sides) among options with `min` visits and a quarter of the top one's; -1 when none.
 function bestOption(n: number[], w: number[], order: number[], maximize: boolean, min: number): number {
   const most = Math.max(0, ...n);
   let best = -1;
@@ -124,7 +124,6 @@ function bestOption(n: number[], w: number[], order: number[], maximize: boolean
   return best;
 }
 
-// The decoupled search spreads visits over near-equal options, so the most visited cell can be worse by its own mean.
 function valueCell(node: Node, min: number): { key: number; child: Node } | null {
   const i = bestOption(node.p1N, node.p1W, node.p1Order, true, min);
   const j = bestOption(node.p2N, node.p2W, node.p2Order, false, min);
@@ -141,7 +140,11 @@ const stepAt = (node: Node, key: number, child: Node): TreeLineStep => ({
 
 /** The line the tree holds from one cell of `root`: each node's top-visited cell with `min` visits, to PV_MAX_STEPS. */
 export function lineFrom(root: Node, first?: number, min: number = PV_MIN_VISITS, byValue = false): TreeLineStep[] {
-  const steps: TreeLineStep[] = [];
+  return walkFrom(root, first, min, byValue).map(({ step }) => step);
+}
+
+function walkFrom(root: Node, first: number | undefined, min: number, byValue: boolean): { step: TreeLineStep; at: Node; key: number }[] {
+  const steps: { step: TreeLineStep; at: Node; key: number }[] = [];
   let current: Node = root;
   let pick: { key: number; child: Node } | null = null;
   if (first !== undefined) {
@@ -153,15 +156,18 @@ export function lineFrom(root: Node, first?: number, min: number = PV_MIN_VISITS
     if (!hasChoices(current)) break;
     pick ??= byValue ? valueCell(current, min) : heaviestCell(current, min);
     if (!pick) break;
-    steps.push(stepAt(current, pick.key, pick.child));
+    steps.push({ step: stepAt(current, pick.key, pick.child), at: current, key: pick.key });
     current = pick.child;
     pick = null;
   }
   return steps;
 }
 
-export function principalVariation(node: Node): { p1: string; p2: string }[] {
-  return lineFrom(node).map(({ p1, p2 }) => ({ p1, p2 }));
+export function principalVariation(node: Node): { p1: string; p2: string; replacement?: 'p1' | 'p2' | 'both' }[] {
+  return walkFrom(node, undefined, PV_MIN_VISITS, false).map(({ step: { p1, p2 }, at, key }) => {
+    const replacement = at.boundary ? undefined : replacementSides(at.p1Options[Math.floor(key / 10_000)].choice, at.p2Options[key % 10_000].choice);
+    return { p1, p2, ...(replacement ? { replacement } : {}) };
+  });
 }
 
 const LINE_ANSWERS = 3;
@@ -243,7 +249,6 @@ function withFloorLines(root: Node, out: RowLines, cells: Record<Side, SideCells
   return kept ? { ...out, floor } : out;
 }
 
-// The mean of the leaves backed through the cell plus one static-prior visit, so one wild playout cannot own a cell.
 function treeCellValue(root: Node, i: number, j: number): number {
   const child = root.children.get(cellKey(i, j));
   if (!child) return root.value;

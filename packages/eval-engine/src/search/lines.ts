@@ -2,6 +2,7 @@ import type { Battle } from '@pkmn/sim';
 import { evalChoiceToSlotChoices, requiredChoicesForActiveSlots, type BranchSlotChoice } from '../branch-choices.ts';
 import { createBranchStateFromBattle } from '../branch/state.ts';
 import type { SimBattle } from '../branch/types.ts';
+import { seedWords } from '../dice/duration.ts';
 import { chipShown, playLikeliestTurn, rollDecides } from '../dice/likeliest.ts';
 import type { LikeliestDie } from '../dice/likeliest.ts';
 import type { ForcedDie } from '../dice/types.ts';
@@ -9,6 +10,7 @@ import { createMatchupCache, type MatchupCache } from '../eval-function.ts';
 import { createRootPosition, positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
 import { forkBattle, toPosition } from '../forward/position.ts';
 import { slotChoiceCounts } from '../forward/choice-counts.ts';
+import { replacementSides } from '../forward/assignments.ts';
 import { applyChoice } from '../forward/switches.ts';
 import { perfCount } from '../perf-trace.ts';
 import { copyOf } from '../sim-ask/copy.ts';
@@ -56,6 +58,7 @@ function resolveStep(root: SimPosition, battle: Battle, index: number, wanted: T
   const position = index === 0 ? root : toPosition(copyOf(battle));
   const options = (side: 'p1' | 'p2') => searchOptions(position, side, {
     tera: input.tera ?? true, keep: index === 0 ? input.keepPlayed?.[side === 'p1' ? 'p1Slots' : 'p2Slots'] : undefined, sleepClause: input.sleepClause,
+    fell: index === 0 ? input.keepPlayed?.fell : undefined,
   }).find(option => option.label === labelOf(wanted, side));
   const o1 = options('p1');
   const o2 = options('p2');
@@ -77,7 +80,7 @@ function replayDonor(root: SimPosition, donor: readonly TreeLineStep[], input: L
       break;
     }
     const { o1, o2, s1, s2, only } = resolved;
-    const replacement = battle.requestState === 'switch' ? (o1.choice === 'wait' ? 'p2' : o2.choice === 'wait' ? 'p1' : 'both') : undefined;
+    const replacement = battle.requestState === 'switch' ? replacementSides(o1.choice, o2.choice) : undefined;
     const play = (b: Battle): void => {
       perfCount('lines-sim-turns');
       applyChoice(b, 'p1', o1.choice);
@@ -101,7 +104,7 @@ function replayDonor(root: SimPosition, donor: readonly TreeLineStep[], input: L
       dice,
     });
     for (const kind of turn.unforced) out.unforced.add(kind);
-    if (turn.unnamed > 0) out.unforced.add('unnamed draw');
+    for (const word of seedWords(turn)) out.unforced.add(word);
     out.turns += 1;
     battle = turn.battle;
   }

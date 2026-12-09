@@ -1,4 +1,4 @@
-import { dieKey, dieLabel, replacementWords, winPctText, type DieWords, type EvalLine, type EvalResult, type LineChoice, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
+import { actedLabel, dieKey, dieLabel, replacesText, winPctText, type DieWords, type EvalLine, type EvalResult, type LineChoice, type LineDie, type LineStep, type NoChoiceSlot } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
 import { wordsOf } from './branch-dice';
 import type { WinPathsHost } from './win-paths-host';
@@ -98,11 +98,15 @@ export function lineHelp(blocks: readonly Pick<LineBlockView, 'differs' | 'row' 
   return [LINE_DIFFERS_SENTENCE, ...differsSentences(blocks).filter(sentence => sentence !== LINE_DIFFERS_SENTENCE), ...(blocks.some(block => block.stop) ? [STOP_HELP] : []), ...notes];
 }
 
+/** The slots of a side without a choice and the words that say why. */
+export interface LineNoChoice { slots: readonly NoChoiceSlot[]; words: string }
+
 export interface LineViewContext {
   turn: number;
   rowValues?: { p1?: RowValues; p2?: RowValues };
   /** Sides whose body was knocked out before it moved (`neverActedOf`): their played line is a stand-in. */
   neverActed?: { p1?: boolean; p2?: boolean };
+  noChoice?: { p1?: LineNoChoice; p2?: LineNoChoice };
   ranks?: { p1: readonly string[]; p2: readonly string[] };
   playerNames: [string, string];
   doubles: boolean;
@@ -158,7 +162,6 @@ const tooltipText = (entry: LineDie, words: DieWords): string => {
   return outcome ? `${dieLabel(entry.die, words)} (${outcome.text} in ${outcome.rolls} of ${entry.ko!.of} rolls)` : dieText(entry, words);
 };
 
-// Dice of a spread-move step that differ only in target get the target in the move's name ("Rock Slide → Urshifu").
 function wordsOfDie(entry: LineDie, step: LineStep, words: DieWords): DieWords {
   const { name } = entry.die;
   if (!name.targetSlot || !name.moveId) return words;
@@ -198,10 +201,11 @@ const roleShortText = (line: EvalLine, neverActed = false): string => {
   return `${line.for.includes('engine') ? 'engine' : 'played'} line`;
 };
 
-const roleText = (line: EvalLine, neverActed = false): string => {
+const roleText = (line: EvalLine, neverActed = false, noChoice?: LineNoChoice): string => {
   if (neverActed) return line.for.includes('engine') ? `engine: ${line.label}` : `staying in: ${line.label}`;
-  if (line.for.includes('engine') && line.for.includes('played')) return `played the engine's move: ${line.label}`;
-  return `${line.for.includes('engine') ? 'engine' : 'played'}: ${line.label}`;
+  const label = noChoice && line.for.includes('played') ? `${actedLabel(line.label, noChoice.slots)} · ${noChoice.words}` : line.label;
+  if (line.for.includes('engine') && line.for.includes('played')) return `played the engine's move: ${label}`;
+  return `${line.for.includes('engine') ? 'engine' : 'played'}: ${label}`;
 };
 
 function onlyChoiceNote(choice: LineChoice): string {
@@ -227,7 +231,9 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
         const entry = step.dice.find(candidate => dieKey(candidate.die.name) === dieKey(die.name));
         return entry?.shown ? [chipText(entry, wordsOfDie(entry, step, words))] : [];
       });
-      return { side, player: ctx.playerNames[SIDE_INDEX[side]], text: `${step.replacement ? `replaces: ${replacementWords(choice.label)}` : choice.label}${onlyChoiceNote(choice)}`, chips };
+      const noChoice = index === 0 && side === line.side && line.for.includes('played') ? ctx.noChoice?.[side] : undefined;
+      const shown = noChoice ? actedLabel(choice.label, noChoice.slots) : choice.label;
+      return { side, player: ctx.playerNames[SIDE_INDEX[side]], text: `${step.replacement ? replacesText([choice.label]) : shown}${onlyChoiceNote(choice)}`, chips };
     });
     // A replacement inside a turn plays on in the turn before it: its dice belong to that turn's number.
     for (const entry of step.dice) every.push(`${label || `T${turn - 1}`}: ${tooltipText(entry, wordsOfDie(entry, step, words))}`);
@@ -331,7 +337,7 @@ export function lineBlocks(lines: readonly EvalLine[], ctx: LineViewContext): Li
     const parts = replyParts(line, ctx);
     const reply = parts && { label: parts.label, rank: parts.rank, off: parts.off };
     return {
-      key: `${line.side}-${line.label}-${index}`, line, player, role: roleText(line, ctx.neverActed?.[line.side]),
+      key: `${line.side}-${line.label}-${index}`, line, player, role: roleText(line, ctx.neverActed?.[line.side], ctx.noChoice?.[line.side]),
       end: row === null ? `ends at ${endPct} for ${player}` : `row ${row}, this line ends at ${endPct}`, endPct, row, differs: row !== null && row !== endPct, reply,
       rows, tooltip: tooltipOf(every), note: unforcedNote(line), endNote: endNote(line, ctx.playerNames), worstNote: worstNote(line, reply, ctx),
       ...shortHead(line, parts, row, ctx),

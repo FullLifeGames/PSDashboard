@@ -121,6 +121,14 @@ describe('WinPathsPanel, doubles', () => {
     expect(within(first).getByText('Speed tie: p2a first (50%)')).toBeInTheDocument();
     expect(within(first).getByText('Behemoth Bash: KO (12 of 16 rolls)')).toBeInTheDocument();
   });
+
+  test('the sentence leaves out the fill of a slot that fell before it moved', () => {
+    const found = [step('stronger', 'found', { chance: 0.25, played: 0.38, line: line(doublesLine) })];
+    const winPaths = { playedLabel: () => 'Fake Out→Rillaboom + Protect', playedNoChoice: () => [{ slot: 1, reason: 'fell' as const }] };
+    render(<WinPathsPanel host={hostOf({ turn: 8, side: 'p1', steps: found, status: 'done', from: 'review', question: 'lost' }, winPaths)} playerNames={DOUBLES_NAMES} doubles />);
+    const sentence = screen.getByText(/What pixelfrost played, Fake Out on Rillaboom, wins in 38 % of the dice\./);
+    expect(sentence.textContent).not.toContain('Protect');
+  });
 });
 
 describe('WinPathsEntry (the turn card)', () => {
@@ -232,5 +240,16 @@ describe('the winner\'s line on the turn card', () => {
     expect(within(block).getAllByText('pixelfrost', { selector: '.side' }).length).toBeGreaterThanOrEqual(2);
     expect(within(block).getAllByText('Mstr_Hawk', { selector: '.side' }).length).toBeGreaterThanOrEqual(2);
     expect(within(block).getByText('Behemoth Bash: KO (12 of 16 rolls)')).toBeInTheDocument();
+  });
+
+  test.each([
+    { game: 'singles', base: singlesLine, names: SINGLES_NAMES, side: 'p2' as const, doubles: false, taken: 1, span: 2 },
+    { game: 'doubles', base: doublesLine, names: DOUBLES_NAMES, side: 'p1' as const, doubles: true, taken: 2, span: 4 },
+  ])('$game: a proof line that wins in fewer turns than the proof spans says it is the likeliest way', ({ base, names, side, doubles, taken, span }) => {
+    const steps = [step('stronger', 'found', { chance: 0.8185, turns: span, line: { ...line(base), steps: base.steps.slice(0, taken === 1 ? 1 : 3) } })];
+    const host = hostOf({ turn: 10, side, steps, status: 'done', from: 'card', question: 'proof' }, { endgame: null, offered: null, playedLabel: () => null, proofAt: () => ({ side, turns: span }) });
+    render(<WinPathsEntry turn={10} host={host} playerNames={names} doubles={doubles} />);
+    const block = document.querySelector('[data-step="stronger"]') as HTMLElement;
+    expect(within(block).getByText(`This line is the likeliest way to win and takes ${taken} turn${taken === 1 ? '' : 's'}; other winning dice take up to ${span}.`)).toBeInTheDocument();
   });
 });

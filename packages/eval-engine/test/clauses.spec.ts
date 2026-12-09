@@ -112,6 +112,109 @@ describe('every clause on a partial side names the hidden slot', () => {
     expect(sideClause('Alpha', { ...named, noChoiceSlots: undefined }, quiet)).toContain("Partner's action hidden");
   });
 
+  describe.each([
+    ['fell', 'knocked out before it moved, so the log shows no choice'],
+    ['ended', 'cut off by the end of the game, so the log shows no choice'],
+  ] as const)('a doubles slot with no logged action (%s): the sentences name the slot that moved, not the stand-in', (reason, words) => {
+    const standIn = choice('move protect, move bodypress 1', 'Protect + Body Press→Calyrex-Ice', 0.1, -0.2);
+    const better = choice('move protect, move astralbarrage', 'Protect + Astral Barrage', 0.3, 0.1);
+    const named = (fields: Partial<SideAnalysis>) => side({
+      played: standIn, best: better, safe: better, regret: 0.2, playedPartial: true,
+      playedSlots: [null, { kind: 'move', name: 'Body Press' }], noChoiceSlots: [{ slot: 0, reason }], ...fields,
+    });
+    const note = `(Its partner was ${words}; graded on the visible slot.)`;
+
+    test('the verdict, the inaccuracy and the credit read the moved slot and keep the reason', () => {
+      const mistake = sideClause('Alpha', named({ tier: 'mistake' }), quiet)!;
+      expect(mistake).toContain('Alpha played Body Press→Calyrex-Ice (');
+      expect(mistake).toContain(note);
+      expect(mistake).not.toMatch(/played Protect|Protect and/);
+      const blunder = sideClause('Alpha', named({ tier: 'blunder' }), quiet)!;
+      expect(blunder).toContain('Alpha played Body Press→Calyrex-Ice (');
+      expect(blunder).toContain(note);
+      const slight = inaccuracyClause('Alpha', named({ tier: 'inaccuracy' }))!;
+      expect(slight).toContain("Alpha's Body Press→Calyrex-Ice was an inaccuracy;");
+      expect(slight).not.toContain('Protect + Body Press');
+      const credit = readCreditClause('Alpha', named({ readCredit: { payoff: 0.35 }, regret: 0.05 }), null)!;
+      expect(credit).toContain('Alpha played Body Press→Calyrex-Ice, a read the engine gave no weight');
+      expect(credit).toContain(note.replace('graded', 'credited'));
+      expect(credit).not.toContain('played Protect');
+    });
+
+    test('the read and the held risk read the moved slot, and the foe that stands in names its slot too', () => {
+      const read = sideClause('Alpha', named({ riskPaidOff: true, riskPayoff: 0.2, tier: 'mistake' }), quiet)!;
+      expect(read).toContain('Alpha played Body Press→Calyrex-Ice: a read that paid off');
+      expect(read).not.toContain('played Protect');
+      const unpunished = sideClause('Alpha', named({ tier: 'mistake', riskUnpunished: true, safe: choice('move protect, move protect', 'Protect + Protect', 0.1, 0.1) }), quiet)!;
+      expect(unpunished).toContain('Alpha played Body Press→Calyrex-Ice as a read');
+      expect(unpunished).not.toContain('played Protect');
+      const foe = named({});
+      const priced = sideClause('Alpha', side({
+        ...named({}), riskPaidOff: true, riskPayoff: 0.2, played: { ...standIn, punishedBy: 'Fake Out→Incineroar' },
+      }), foe, true, 'Beta')!;
+      expect(priced).toContain(`Fake Out→Incineroar; Body Press→Calyrex-Ice came instead (Beta's partner was ${words}).`);
+      expect(priced).not.toMatch(/Protect \+ Body|Protect and Body/);
+    });
+
+    test('the better row, its odds, the conditional note and the loss seed name the slot that moved, not the stand-in', () => {
+      const koOdds = { accuracy: 1, killFraction: 0.5 };
+      const fields = { best: { ...better, koOdds }, conditional: { mixLabel: 'Tailwind + Protect', mixWeight: 0.5, bestWhen: null, mixWhen: null } };
+      const blunder = sideClause('Alpha', named({ tier: 'blunder', ...fields }), quiet)!;
+      expect(blunder).toContain('a blunder; clearly better was Astral Barrage (');
+      expect(blunder).toContain('(True odds: Astral Barrage kills ~50% of the time.)');
+      expect(blunder).not.toMatch(/better was Protect|Protect \+ Astral/);
+      const mistake = sideClause('Alpha', named({ tier: 'mistake' }), quiet)!;
+      expect(mistake).toContain('safer was Astral Barrage (');
+      expect(inaccuracyClause('Alpha', named({ tier: 'inaccuracy' }))).toContain('Astral Barrage was slightly better (');
+      const conditional = { mixLabel: 'Tailwind + Protect', mixWeight: 0.5, bestWhen: 'Fake Out→Incineroar', mixWhen: null };
+      expect(sideClause('Alpha', named({ tier: 'mistake', conditional }), quiet)).toContain(
+        "The engine's own equilibrium leans Tailwind + Protect (50%): Astral Barrage is the pick only if you expect Fake Out→Incineroar.");
+      const seed = seedPhrase({
+        turn: 7, scoreBefore: 0, scoreAfter: -0.3, swing: -0.3, playedOutcome: -0.2, decisionDelta: -0.2, chanceDelta: -0.1,
+        attribution: 'p1-decision', p1: named({ tier: 'mistake' }), p2: side({}),
+      }, 'p1');
+      expect(seed).toContain('safer was Astral Barrage)');
+    });
+
+    test('a slot that carries its Pokémon names it in the equilibrium clause and in the graded note; without a name the partner stays', () => {
+      const slots = [{ slot: 0, reason, name: 'Orthworm' }];
+      const mixed = named({ forcedMix: { label: 'Tailwind + Protect', weight: 0.9 }, noChoiceSlots: slots });
+      expect(forcedClause('Beta', mixed)).toBe(
+        `The equilibrium all but commits Beta to Tailwind + Protect here (90%), but Body Press→Calyrex-Ice came instead (Orthworm was ${words}).`,
+      );
+      expect(sideClause('Alpha', named({ tier: 'mistake', noChoiceSlots: slots }), quiet)).toContain(`(Orthworm was ${words}; graded on the visible slot.)`);
+      expect(forcedClause('Beta', named({ forcedMix: { label: 'Tailwind + Protect', weight: 0.9 } }))).toContain("(Beta's partner was");
+    });
+
+    test('the equilibrium clause and the report seed read the moved slot', () => {
+      const mixed = named({ forcedMix: { label: 'Tailwind + Protect', weight: 0.9 } });
+      expect(forcedClause('Beta', mixed)).toBe(
+        `The equilibrium all but commits Beta to Tailwind + Protect here (90%), but Body Press→Calyrex-Ice came instead (Beta's partner was ${words}).`,
+      );
+      const seed = seedPhrase({
+        turn: 7, scoreBefore: 0, scoreAfter: -0.3, swing: -0.3, playedOutcome: -0.2, decisionDelta: -0.2, chanceDelta: -0.1,
+        attribution: 'p1-decision', p1: named({ tier: 'mistake' }), p2: side({}),
+      }, 'p1');
+      expect(seed).toContain(`turn 7 (Body Press→Calyrex-Ice; its partner was ${words}, `);
+      expect(seed).not.toContain('Protect and');
+    });
+  });
+
+  test('singles: a body that fell before it moved keeps its words, and a plain doubles pair keeps its label', () => {
+    const idle = side({ played: choice('move toxic', 'stayed in (KO’d before acting)', -0.8), neverActed: true });
+    const read = sideClause('Alpha', side({
+      played: { ...choice('move surf', 'Surf', 0.2), punishedBy: 'Earthquake' }, best: choice('move surf', 'Surf', 0.2),
+      safe: choice('move protect', 'Protect', 0.1), riskPaidOff: true, riskPayoff: 0.2,
+    }), idle, true, 'Beta')!;
+    expect(read).toContain('The floor priced in Earthquake; Beta was knocked out before it moved, so the log shows no choice');
+    const pair = inaccuracyClause('Alpha', side({
+      played: choice('move protect, move bodypress 1', 'Protect + Body Press→Calyrex-Ice', 0.1),
+      best: choice('move astralbarrage, move bodypress 1', 'Astral Barrage + Body Press→Calyrex-Ice', 0.25), regret: 0.15, tier: 'inaccuracy',
+    }))!;
+    expect(pair).toContain("Alpha's Protect + Body Press→Calyrex-Ice was an inaccuracy;");
+    expect(pair).toContain('Astral Barrage + Body Press→Calyrex-Ice was slightly better');
+  });
+
   test('guard: the sack clause stays without the note (the hidden slot is the fed body itself)', () => {
     const sack = sackClause('Alpha', side({ playedPartial: true, sacrifice: { name: 'TeraTurtle', hpFraction: 0.5, stayed: true, verified: true } }));
     expect(sack).not.toContain('hidden');

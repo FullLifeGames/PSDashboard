@@ -1,4 +1,4 @@
-import type { ForcedWinCaveat, WinStep } from '@fulllifegames/eval-engine';
+import { actedLabel, type ForcedWinCaveat, type NoChoiceSlot, type WinStep } from '@fulllifegames/eval-engine';
 import { activeNamesAt, lineBlocks, rankWords, type LineBlockView, type LinesHost } from './line-view';
 
 type Side = 'p1' | 'p2';
@@ -11,6 +11,7 @@ export interface WinStepView {
   kind: WinStepKind;
   title: string;
   headline: string | null;
+  lineNote: string | null;
   empty: string | null;
   block: LineBlockView | null;
 }
@@ -26,6 +27,7 @@ export interface WinPathsViewContext {
   playedLabel: string | null;
   /** The loser was knocked out before it moved: `playedLabel` stands in for a choice the log does not show. */
   playedNeverActed?: boolean;
+  playedNoChoice?: readonly NoChoiceSlot[];
 }
 
 export { rankWords };
@@ -79,20 +81,39 @@ export function showdownWords(label: string): string {
 
 const stepTurns = (step: WinStep, ctx: WinPathsViewContext): number => (ctx.question === 'proof' ? step.turns : undefined) ?? ctx.turns ?? TURNS;
 
+const allSlotsFell = (ctx: WinPathsViewContext): boolean =>
+  !!ctx.playedNoChoice?.length && ctx.playedLabel !== null && actedLabel(ctx.playedLabel, ctx.playedNoChoice) === ctx.playedLabel;
+
+function fallenWords(ctx: WinPathsViewContext): string {
+  const names = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side];
+  const slots = ctx.playedNoChoice?.length ? ctx.playedNoChoice : undefined;
+  const fallen = (slots ? slots.map(entry => names?.[entry.slot]) : [names?.[0]]).filter(Boolean);
+  const body = fallen.length > 0 ? fallen.join(' and ') : slots ? 'Both Pokémon' : 'The Pokémon';
+  const plural = !!slots && slots.length > 1;
+  if (slots?.some(entry => entry.reason !== 'fell')) return `${body} ${plural ? 'have' : 'has'} no choice in the log`;
+  return plural ? `${body} were knocked out before they moved, so the log shows no choices` : `${body} was knocked out before it moved, so the log shows no choice`;
+}
+
 function neverActedSentence(step: WinStep, ctx: WinPathsViewContext, played: number): string {
-  const body = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side][0] || 'The Pokémon';
   const staying = played > 0 ? `staying in wins in ${chanceText(played)} of the dice` : `the engine proves no win within ${turnWords(stepTurns(step, ctx))} for staying in`;
-  return `${body} was knocked out before it moved, so the log shows no choice; ${staying}.`;
+  return `${fallenWords(ctx)}; ${staying}.`;
 }
 
 function playedSentence(step: WinStep, ctx: WinPathsViewContext): string {
   if (step.played === undefined) return '';
-  if (ctx.playedNeverActed) return neverActedSentence(step, ctx, step.played);
+  if (ctx.playedNeverActed || allSlotsFell(ctx)) return neverActedSentence(step, ctx, step.played);
   const player = ctx.playerNames[ctx.side === 'p1' ? 0 : 1];
   if (ctx.question === 'proof' && ctx.playedLabel !== null && ctx.playedLabel === step.line?.label) return `${player} played this choice.`;
-  const choice = ctx.playedLabel ? `, ${showdownWords(ctx.playedLabel)}` : '';
+  const choice = ctx.playedLabel ? `, ${showdownWords(actedLabel(ctx.playedLabel, ctx.playedNoChoice))}` : '';
   if (step.played === 0) return `The engine proves no win within ${turnWords(stepTurns(step, ctx))} for what ${player} played${choice}.`;
   return `What ${player} played${choice ? `${choice},` : ''} wins in ${chanceText(step.played)} of the dice.`;
+}
+
+function lineNoteOf(step: WinStep, ctx: WinPathsViewContext): string | null {
+  if (step.kind !== 'stronger' || !step.line) return null;
+  const taken = step.line.steps.filter(entry => !entry.replacement).length;
+  const span = stepTurns(step, ctx);
+  return taken < span ? `This line is the likeliest way to win and takes ${turnWords(taken)}; other winning dice take up to ${span}.` : null;
 }
 
 const CAVEAT_SUFFIX: Partial<Record<ForcedWinCaveat, string>> = { 'middle-roll': ' (with the middle damage roll after a hit)', 'sampled-rolls': ' (over sampled rolls)' };
@@ -118,7 +139,6 @@ const TITLES: Record<WinStepKind, (opponent: string) => string> = {
   mistake: opponent => `3 · A mistake by ${opponent}`,
 };
 
-// Counts only the dice whose other result would change who faints; a chip may also show a die that changes nothing.
 export const SEQUENCE_NOTE = 'A sequence\'s chance multiplies the dice whose other result would change who faints; a die that changes nothing counts as certain, and other sequences that also win are not added.';
 export const sequenceNote = (views: readonly WinStepView[]): string | null =>
   views.some(view => view.kind !== 'stronger' && view.headline !== null) ? SEQUENCE_NOTE : null;
@@ -129,6 +149,6 @@ export function winStepViews(steps: readonly WinStep[], ctx: WinPathsViewContext
     const [block] = step.status === 'found' && step.line
       ? lineBlocks([step.line], { turn: ctx.turn, playerNames: ctx.playerNames, doubles: ctx.doubles, rules: ctx.host.rules, actives: activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot) })
       : [];
-    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : TITLES[step.kind](opponent), headline: headlineOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
+    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : TITLES[step.kind](opponent), headline: headlineOf(step, ctx), lineNote: lineNoteOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
   });
 }

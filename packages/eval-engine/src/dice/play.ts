@@ -150,5 +150,6 @@ export function playForcedTurn({ live, forced, play, observe, onDraw, aimed }: F
     })),
     naturalEndSeed: natural.endSeed,
     ...(prng.unnamed > 0 ? { unnamed: prng.unnamed } : {}),
+    ...(prng.durations.length > 0 ? { durations: prng.durations } : {}),
   };
 }

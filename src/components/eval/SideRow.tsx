@@ -64,7 +64,7 @@ function EngineCell({ name, side, regretful, onExplore, opponentReads, rowLines 
   if (!side.played || standsIn(side)) {
     return (
       <span style={{ color: '#778' }} title={evTitle(name)}>
-        engine: <ExplorableLabel label={engine.label} color="#778" onClick={explore} opponentReads={opponentReads} reply={reply} />
+        engine: <ExplorableLabel label={engine.shown} color="#778" onClick={explore} opponentReads={opponentReads} reply={reply} />
         {' '}({winPctText(engine.value, side.faintedFraction)})
       </span>
     );
@@ -75,7 +75,7 @@ function EngineCell({ name, side, regretful, onExplore, opponentReads, rowLines 
   }
   return (
     <span style={{ color: '#778' }} title={evTitle(name)}>
-      engine: <ExplorableLabel label={engine.label} color="#778" onClick={explore} opponentReads={opponentReads} reply={reply} />
+      engine: <ExplorableLabel label={engine.shown} color="#778" onClick={explore} opponentReads={opponentReads} reply={reply} />
       {' '}({winPctText(engine.value, side.faintedFraction)})
       {best.ev - side.played.ev < ENGINE_EQUIVALENT_EPSILON && (
         <span title="The win-probability gap is inside noise: the engine considers both picks equally good."> · equivalent</span>

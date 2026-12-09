@@ -15,6 +15,7 @@ import type { NamedJudgement } from './prose/ride-along.ts';
 export { formatRead } from './prose/phrases.ts';
 
 type PlayerNames = [string, string];
+type SlotNames = { p1?: readonly string[]; p2?: readonly string[] };
 type Decided = { key: 'p1' | 'p2'; species: string; announce: boolean } | null;
 
 function decidedSide(analysis: TurnAnalysis): Decided {
@@ -197,11 +198,24 @@ export function quietVoice(analysis: TurnAnalysis, playerNames: PlayerNames): Qu
   return quietVoiceOf(analysis, othersSpeak || walkedSentence(analysis, playerNames) !== null, judged);
 }
 
-/** The turn's card text: the estimate line, then decided, attribution, and ride-along sentences. */
+function withSlotNames(analysis: TurnAnalysis, slotNames: SlotNames | undefined): TurnAnalysis {
+  if (!slotNames) return analysis;
+  const named = (side: SideAnalysis, names: readonly string[] | undefined): SideAnalysis => (names && side.noChoiceSlots
+    ? { ...side, noChoiceSlots: side.noChoiceSlots.map(entry => (names[entry.slot] ? { ...entry, name: names[entry.slot] } : entry)) }
+    : side);
+  return { ...analysis, p1: named(analysis.p1, slotNames.p1), p2: named(analysis.p2, slotNames.p2) };
+}
+
+/** The turn's card text; `slotNames` (per side and slot) names the Pokémon of a slot without a choice. */
 export function summarizeTurn(
   analysis: TurnAnalysis,
   playerNames: [string, string],
+  slotNames?: SlotNames,
 ): string {
+  return summarizeNamed(withSlotNames(analysis, slotNames), playerNames);
+}
+
+function summarizeNamed(analysis: TurnAnalysis, playerNames: PlayerNames): string {
   const decided = decidedSide(analysis);
   const { beside, rideAlong, judged, standing, othersSpeak } = cardSpeakers(analysis, playerNames, decided);
   const sentences: string[] = [estimateSentence(analysis, playerNames), ...beside];

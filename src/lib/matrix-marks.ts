@@ -29,16 +29,28 @@ function worstCell(result: EvalResult, matrix: EvalMatrix, side: 'p1' | 'p2', pl
   return side === 'p1' ? [own, reply] : [reply, own];
 }
 
-/** The marks of one turn; no played choice when `playedTracking` is false or a side's played line is a stand-in. */
+type Side = 'p1' | 'p2';
+
+function playedMark(analysis: TurnAnalysis, side: Side): RankedChoice | null {
+  const own = analysis[side];
+  if (analysis.playedTracking === false) return null;
+  if (own.noChoiceSlots?.length) return own.played ? own.best : null;
+  return standsIn(own) ? null : own.played;
+}
+
+const engineMark = (result: EvalResult, analysis: TurnAnalysis, side: Side): RankedChoice | null | undefined =>
+  standsIn(analysis[side]) ? result.perSide[side][0] : analysis[side].best;
+
+/** The marks of one turn; a side with a slot without a choice outlines its reference row, its list head is `engine`. */
 export function matrixMarks(result: EvalResult, matrix: EvalMatrix, analysis: TurnAnalysis): MatrixMarks {
   const tracked = analysis.playedTracking !== false;
   const p1Played = tracked && !standsIn(analysis.p1) ? analysis.p1.played : null;
   const p2Played = tracked && !standsIn(analysis.p2) ? analysis.p2.played : null;
   return {
-    playedRow: indexOnAxis(matrix.p1Choices, matrix.p1Labels, p1Played),
-    playedColumn: indexOnAxis(matrix.p2Choices, matrix.p2Labels, p2Played),
-    bestRow: indexOnAxis(matrix.p1Choices, matrix.p1Labels, analysis.p1.best),
-    bestColumn: indexOnAxis(matrix.p2Choices, matrix.p2Labels, analysis.p2.best),
+    playedRow: indexOnAxis(matrix.p1Choices, matrix.p1Labels, playedMark(analysis, 'p1')),
+    playedColumn: indexOnAxis(matrix.p2Choices, matrix.p2Labels, playedMark(analysis, 'p2')),
+    bestRow: indexOnAxis(matrix.p1Choices, matrix.p1Labels, engineMark(result, analysis, 'p1')),
+    bestColumn: indexOnAxis(matrix.p2Choices, matrix.p2Labels, engineMark(result, analysis, 'p2')),
     worstP1: worstCell(result, matrix, 'p1', p1Played),
     worstP2: worstCell(result, matrix, 'p2', p2Played),
   };

@@ -1,8 +1,10 @@
 import type { Battle } from '@pkmn/sim';
 import { sideIndex } from '@fulllifegames/replay-core';
+import { seedWords } from '../../dice/duration.ts';
 import { fallen, otherResults, rollDecides, playTurnWith, type LikeliestDie } from '../../dice/likeliest.ts';
 import { createMatchupCache } from '../../eval-function.ts';
 import type { ChoiceOption } from '../../forward-model.ts';
+import { replacementSides } from '../../forward/assignments.ts';
 import { applyChoice } from '../../forward/switches.ts';
 import { battleFaintedFraction, leafValue } from '../../search/leaf.ts';
 import { lineDie, slotChoicesOf, withDice } from '../../search/lines.ts';
@@ -37,8 +39,6 @@ export function inDrawOrder(turn: PinnedTurn): LikeliestDie[] {
   return [...turn.dice].sort((a, b) => rank(a) - rank(b));
 }
 
-// The chance of one die: the share of its results that leave the same bodies standing as the result the path takes.
-// A damage roll counts its share of rolls in its group (`rollDecides`); a die with no other named result counts one.
 function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, count: (plays: number) => void): number {
   const entry = dice[at];
   const { kind } = entry.die.name;
@@ -84,10 +84,10 @@ export function lineOfPath(side: 'p1' | 'p2', path: readonly PathStep[], ruleset
     const forced = kept.map(entry => entry.die);
     const dice = kept.map((entry, at) => lineDie(step.start, play, forced, entry, at));
     withDice(s1, s2, forced);
-    const replacement = awaitsReplacement(step.start) ? (step.p1.choice === 'wait' ? 'p2' : step.p2.choice === 'wait' ? 'p1' : 'both') : undefined;
+    const replacement = awaitsReplacement(step.start) ? replacementSides(step.p1.choice, step.p2.choice) : undefined;
     steps.push({ p1: { choice: step.p1.choice, label: step.p1.label, slots: s1 }, p2: { choice: step.p2.choice, label: step.p2.label, slots: s2 }, ...(replacement ? { replacement } : {}), dice });
     for (const kind of step.turn.unforced) unforced.add(kind);
-    if (step.turn.unnamed > 0) unforced.add('unnamed draw');
+    for (const word of seedWords(step.turn)) unforced.add(word);
   }
   const first = steps[0];
   const own = side === 'p1' ? first.p1 : first.p2;

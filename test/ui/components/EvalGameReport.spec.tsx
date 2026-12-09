@@ -36,6 +36,29 @@ describe('EvalGameReport', () => {
     expect(within(chip(6)).getByText('Stone Edge')).toBeInTheDocument();
   });
 
+  test.each([
+    ['fell', 'Slot A was knocked out before it moved, so the log shows no choice'],
+    ['ended', 'Slot A was cut off by the end of the game, so the log shows no choice'],
+  ] as const)('a doubles misplay with a slot that showed no choice (%s) prints the move that was played and the reason in the card\'s words', (reason, words) => {
+    const report = gameReport({
+      misplays: [{ turn: 9, side: 'p1', regret: 0.3, played: 'High Horsepower', better: 'Protect + Tera Starstorm', tier: 'mistake', noChoice: [{ slot: 0, reason }] }],
+    });
+    render(<EvalGameReport report={report} playerNames={names} />);
+    expect(within(chip(9)).getByText(`High Horsepower · ${words}`)).toBeInTheDocument();
+  });
+
+  test.each([
+    ['p1', 'fell', 0, 'Orthworm was knocked out before it moved, so the log shows no choice'],
+    ['p2', 'ended', 1, 'Zamazenta was cut off by the end of the game, so the log shows no choice'],
+  ] as const)('a misplay chip names the Pokémon of the slot that showed no choice (%s, %s)', (side, reason, slot, words) => {
+    const report = gameReport({
+      misplays: [{ turn: 9, side, regret: 0.3, played: 'High Horsepower', better: 'Protect + Tera Starstorm', tier: 'mistake', noChoice: [{ slot, reason }] }],
+    });
+    const namesAt = (turn: number, key: 'p1' | 'p2') => (turn === 9 ? { p1: ['Orthworm', 'Hatterene'], p2: ['Calyrex-Ice', 'Zamazenta'] }[key] : undefined);
+    render(<EvalGameReport report={report} playerNames={names} slotNamesAt={namesAt} />);
+    expect(within(chip(9)).getByText(`High Horsepower · ${words}`)).toBeInTheDocument();
+  });
+
   test('misplay, read, denied-end, and key-moment chips jump to their turn and carry the settings badge', async () => {
     const onSelectTurn = vi.fn();
     const report = gameReport({
@@ -131,6 +154,22 @@ describe('EvalGameReport', () => {
     render(<EvalGameReport report={gameReport({ keyMoments: [moment] })} playerNames={names} />);
     expect(within(chip(9)).queryByText("Alice's read paid off")).toBeNull();
     expect(within(chip(9)).getByText('chance swing (rolls, crits, reveals)')).toBeInTheDocument();
+  });
+
+  test.each([
+    ['singles', 'Hyper Voice', 'Hyper Voice'],
+    ['doubles', 'Breaking Swipe + Make It Rain', 'Breaking Swipe + Make It Rain'],
+  ] as const)('%s: a turn that is a read and a key moment shows one chip, the key moment, with the read\'s move and its swing', (_scene, label, shown) => {
+    const read = { playedRaw: null, played: rankedChoice('move x', label, 0.3), best: null, safe: null, regret: 0, riskPaidOff: true };
+    const moment = turnAnalysis(2, { attribution: 'p1-read', p1: read, swing: 0.2, chanceDelta: 0.05 });
+    const reads = [{ turn: 2, side: 'p1' as const, played: label, payoff: 0.14 }, { turn: 4, side: 'p2' as const, played: 'Body Press', payoff: 0.1 }];
+    render(<EvalGameReport report={gameReport({ keyMoments: [moment], reads })} playerNames={names} />);
+    expect(screen.getAllByRole('button', { name: /^T2(?!\d)/ })).toHaveLength(1);
+    expect(within(chip(2)).getByText("Alice's read paid off")).toBeInTheDocument();
+    expect(within(chip(2)).getByText(shown)).toBeInTheDocument();
+    expect(within(chip(2)).getByText(winDeltaText(0.2))).toBeInTheDocument();
+    expect(within(chip(2)).queryByText(/^read paid off/)).toBeNull();
+    expect(within(chip(4)).getByText(`read paid off ${winDeltaText(0.1)}`)).toBeInTheDocument();
   });
 
   test('a chance chip prints the chance part and the net, 573756 t73: +13% from the roll (net +5%)', () => {

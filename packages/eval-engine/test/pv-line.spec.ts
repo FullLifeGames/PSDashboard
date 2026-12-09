@@ -4,7 +4,7 @@ import type { PokemonSet } from '@pkmn/sim';
 import { createRootPosition, legalChoices } from '../src/forward-model';
 import { analyzeTurn } from '../src/analysis';
 import { summarizeTurn } from '../src/summary';
-import { formatLine, replacementWords } from '../src/prose/line';
+import { formatLine, replacementWords, replacesText } from '../src/prose/line';
 import type { EvalResult, RankedChoice } from '../src/types';
 
 describe('main lines without the waiting placeholder', () => {
@@ -95,5 +95,11 @@ describe('a replacement step', () => {
   test('both orders of a passing slot, and a label with no pass is unchanged', () => {
     expect(replacementWords('pass + → Zamazenta-Crowned')).toBe('→ Zamazenta-Crowned');
     expect(replacementWords('→ A + → B')).toBe('→ A + → B');
+  });
+
+  test('one wording: the text of a replacement is "replaces: " and the labels without their pass, joined as asked', () => {
+    expect(replacesText(['pass + → Zamazenta-Crowned'])).toBe('replaces: → Zamazenta-Crowned');
+    expect(replacesText(['→ Rillaboom + pass', '→ Amoonguss + → Incineroar'])).toBe('replaces: → Rillaboom · → Amoonguss + → Incineroar');
+    expect(replacesText(['→ Rillaboom + pass', '→ Amoonguss + → Incineroar'], ' and ')).toBe('replaces: → Rillaboom and → Amoonguss + → Incineroar');
   });
 });
