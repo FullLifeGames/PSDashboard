@@ -1,4 +1,5 @@
 import { actedLabel, type ForcedWinCaveat, type NoChoiceSlot, type WinStep } from '@fulllifegames/eval-engine';
+import type { WinPathsRun } from './win-paths-host';
 import { activeNamesAt, lineBlocks, rankWords, type LineBlockView, type LinesHost } from './line-view';
 
 type Side = 'p1' | 'p2';
@@ -138,11 +139,20 @@ function headlineOf(step: WinStep, ctx: WinPathsViewContext): string | null {
 }
 
 const PROOF_TITLE = 'The proof\'s line';
-const TITLES: Record<WinStepKind, (opponent: string) => string> = {
-  stronger: () => '1 · A stronger play',
-  luck: () => '2 · Luck',
-  mistake: opponent => `3 · A mistake by ${opponent}`,
+const NAMES: Record<WinStepKind, (opponent: string) => string> = {
+  stronger: () => 'A stronger play',
+  luck: () => 'Luck',
+  mistake: opponent => `A mistake by ${opponent}`,
 };
+const NUMBERS: Record<WinStepKind, number> = { stronger: 1, luck: 2, mistake: 3 };
+
+export const STEP_COUNT = 3;
+export const stepName = (kind: WinStepKind, opponent: string): string => NAMES[kind](opponent);
+
+export function searchShare(run: Pick<WinPathsRun, 'steps' | 'meter' | 'question'>): number {
+  const own = run.meter?.percent ?? 0;
+  return Math.min(99, Math.floor(run.question === 'proof' ? own : (100 * Math.min(run.steps.length, STEP_COUNT) + own) / STEP_COUNT));
+}
 
 export const SEQUENCE_NOTE = 'A sequence\'s chance multiplies the dice whose other result would change who faints; a die that changes nothing counts as certain, and other sequences that also win are not added.';
 export const sequenceNote = (views: readonly WinStepView[]): string | null =>
@@ -154,6 +164,6 @@ export function winStepViews(steps: readonly WinStep[], ctx: WinPathsViewContext
     const [block] = step.status === 'found' && step.line
       ? lineBlocks([step.line], { turn: ctx.turn, playerNames: ctx.playerNames, doubles: ctx.doubles, rules: ctx.host.rules, actives: activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot) })
       : [];
-    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : TITLES[step.kind](opponent), headline: headlineOf(step, ctx), lineNote: lineNoteOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
+    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : `${NUMBERS[step.kind]} · ${stepName(step.kind, opponent)}`, headline: headlineOf(step, ctx), lineNote: lineNoteOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
   });
 }

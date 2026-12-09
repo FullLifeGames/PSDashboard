@@ -1,4 +1,4 @@
-import type { NoChoiceSlot, WinStep } from '@fulllifegames/eval-engine';
+import type { NoChoiceSlot, WinPathsMeter, WinStep } from '@fulllifegames/eval-engine';
 
 export type WinPathsSide = 'p1' | 'p2';
 
@@ -10,6 +10,7 @@ export interface WinPathsRun {
   turn: number;
   side: WinPathsSide;
   steps: WinStep[];
+  meter?: WinPathsMeter;
   status: 'positioning' | 'searching' | 'done' | 'failed';
   from: WinPathsFrom;
   question: WinPathsQuestion;

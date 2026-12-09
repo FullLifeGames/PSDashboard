@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { EvalLine, WinStep } from '@fulllifegames/eval-engine';
+import type { EvalLine, WinPathsMeter, WinStep } from '@fulllifegames/eval-engine';
 import { WinPathsPanel } from '../../../src/components/eval/WinPathsPanel';
 import { WinPathsEntry } from '../../../src/components/eval/WinPathsEntry';
 import type { LinesHost } from '../../../src/lib/line-view';
@@ -69,13 +69,65 @@ describe('WinPathsPanel, singles', () => {
   test('the steps appear as they arrive and the panel says which one it is searching', () => {
     const { rerender } = render(<WinPathsPanel host={hostOf(run([], 'positioning'))} playerNames={SINGLES_NAMES} doubles={false} />);
     expect(screen.getByRole('status')).toHaveTextContent('Rebuilding turn 23…');
+    expect(screen.queryByRole('progressbar')).toBeNull();
     rerender(<WinPathsPanel host={hostOf(run([ALL[0]], 'searching'))} playerNames={SINGLES_NAMES} doubles={false} />);
     expect(screen.getByRole('status')).toHaveTextContent('Searching step 2 of 3…');
+    expect(screen.getByRole('progressbar', { name: 'Search progress' })).toHaveAttribute('aria-valuenow', '33');
     expect(screen.getAllByText(/^[123] · /)).toHaveLength(1);
     rerender(<WinPathsPanel host={hostOf(run(ALL, 'done'))} playerNames={SINGLES_NAMES} doubles={false} />);
     expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
     rerender(<WinPathsPanel host={hostOf(run([], 'failed'))} playerNames={SINGLES_NAMES} doubles={false} />);
     expect(screen.getByRole('status')).toHaveTextContent('The search could not run.');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  const searching = (steps: WinStep[], meter?: WinPathsMeter) => ({ ...run(steps, 'searching'), ...(meter ? { meter } : {}) });
+  const bar = () => Number(screen.getByRole('progressbar', { name: 'Search progress' }).getAttribute('aria-valuenow'));
+
+  test('the status line names the step it searches and the bar fills a third per step', () => {
+    const names = SINGLES_NAMES;
+    const { rerender } = render(<WinPathsPanel host={hostOf(searching([], { step: 'stronger', percent: 0 }))} playerNames={names} doubles={false} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching step 1 of 3: A stronger play…');
+    expect(bar()).toBe(0);
+    rerender(<WinPathsPanel host={hostOf(searching([ALL[0]], { step: 'luck', percent: 8 }))} playerNames={names} doubles={false} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching step 2 of 3: Luck…');
+    expect(bar()).toBe(36);
+    rerender(<WinPathsPanel host={hostOf(searching([ALL[0]], { step: 'luck', percent: 92 }))} playerNames={names} doubles={false} />);
+    expect(bar()).toBe(64);
+    rerender(<WinPathsPanel host={hostOf(searching([ALL[0], ALL[1]], { step: 'mistake', percent: 99 }))} playerNames={names} doubles={false} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching step 3 of 3: A mistake by Tzon…');
+    expect(bar()).toBe(99);
+    const meter = screen.getByRole('progressbar');
+    expect(meter).toHaveAttribute('aria-valuemin', '0');
+    expect(meter).toHaveAttribute('aria-valuemax', '100');
+    expect(meter).not.toHaveAttribute('aria-live');
+  });
+
+  test('the bar never falls over a run fed step by step and never reads 100 while it searches', () => {
+    const feed: [WinStep[], WinPathsMeter | undefined][] = [
+      [[], { step: 'stronger', percent: 0 }], [[], { step: 'stronger', percent: 40 }], [[], { step: 'stronger', percent: 99 }],
+      [[ALL[0]], undefined], [[ALL[0]], { step: 'luck', percent: 0 }], [[ALL[0]], { step: 'luck', percent: 10 }],
+      [[ALL[0], ALL[1]], undefined], [[ALL[0], ALL[1]], { step: 'mistake', percent: 99 }],
+    ];
+    const { rerender } = render(<WinPathsPanel host={hostOf(searching(...feed[0]))} playerNames={SINGLES_NAMES} doubles={false} />);
+    const seen: number[] = [bar()];
+    for (const item of feed.slice(1)) {
+      rerender(<WinPathsPanel host={hostOf(searching(...item))} playerNames={SINGLES_NAMES} doubles={false} />);
+      seen.push(bar());
+    }
+    seen.forEach((value, index) => {
+      expect(value).toBeLessThan(100);
+      if (index > 0) expect(value, `reading ${index}`).toBeGreaterThanOrEqual(seen[index - 1]);
+    });
+    expect(seen).toEqual([0, 13, 33, 33, 33, 36, 66, 99]);
+  });
+
+  test('doubles: step 3 names the opponent and the bar reads the same thirds', () => {
+    const doubles = { ...run([ALL[0], ALL[1]], 'searching'), side: 'p1' as const, meter: { step: 'mistake' as const, percent: 30 } };
+    render(<WinPathsPanel host={hostOf(doubles, { endgame: { loser: 'p1', turns: [23] } })} playerNames={DOUBLES_NAMES} doubles />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching step 3 of 3: A mistake by Mstr_Hawk…');
+    expect(bar()).toBe(76);
   });
 
   test('the picker names every turn of the endgame and searches the one picked; Close stops the search', async () => {
@@ -225,7 +277,10 @@ describe('the winner\'s line on the turn card', () => {
     const { rerender } = render(<WinPathsEntry turn={24} host={hostOf(proofRun([], 24, 'positioning'), { proofAt: PROOF })} playerNames={SINGLES_NAMES} doubles={false} />);
     expect(screen.getByRole('status')).toHaveTextContent('Rebuilding turn 24…');
     rerender(<WinPathsEntry turn={24} host={hostOf(proofRun([], 24, 'searching'), { proofAt: PROOF })} playerNames={SINGLES_NAMES} doubles={false} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Searching for the proof\'s line…');
+    expect(screen.getByRole('status')).toHaveTextContent('Searching for one way to the proven win…');
+    expect(screen.getByRole('progressbar', { name: 'Search progress' })).toHaveAttribute('aria-valuenow', '0');
+    rerender(<WinPathsEntry turn={24} host={hostOf({ ...proofRun([], 24, 'searching'), meter: { step: 'stronger', percent: 47 } }, { proofAt: PROOF })} playerNames={SINGLES_NAMES} doubles={false} />);
+    expect(screen.getByRole('progressbar', { name: 'Search progress' })).toHaveAttribute('aria-valuenow', '47');
     rerender(<WinPathsEntry turn={24} host={hostOf(proofRun([], 24, 'failed'), { proofAt: PROOF })} playerNames={SINGLES_NAMES} doubles={false} />);
     expect(screen.getByRole('status')).toHaveTextContent('The search could not run.');
   });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { lineAnchor, type LinesHost } from '../../lib/line-view';
 import type { WinPathsFrom, WinPathsHost, WinPathsQuestion, WinPathsRun } from '../../lib/win-paths-host';
-import { sequenceNote, winStepViews, type WinStepView } from '../../lib/win-paths-view';
+import { searchShare, sequenceNote, STEP_COUNT, stepName, winStepViews, type WinStepView } from '../../lib/win-paths-view';
 import { LineConfirm } from './LineConfirm';
 import { LineRows } from './LinesSection';
 
@@ -37,14 +37,29 @@ function StepView({ view, turn, host, clicked, onClick }: { view: WinStepView; t
   );
 }
 
-const STEP_COUNT = 3;
-
-function statusLine(run: WinPathsRun): string | null {
-  const { status, turn, steps } = run;
+function statusLine(run: WinPathsRun, playerNames: [string, string]): string | null {
+  const { status, turn, steps, meter } = run;
+  const opponent = playerNames[run.side === 'p1' ? 1 : 0];
   if (status === 'positioning') return `Rebuilding turn ${turn}…`;
-  if (status === 'searching') return run.question === 'proof' ? 'Searching for the proof\'s line…' : `Searching step ${Math.min(steps.length + 1, STEP_COUNT)} of ${STEP_COUNT}…`;
+  if (status === 'searching') {
+    if (run.question === 'proof') return 'Searching for one way to the proven win…';
+    const step = `Searching step ${Math.min(steps.length + 1, STEP_COUNT)} of ${STEP_COUNT}`;
+    return meter ? `${step}: ${stepName(meter.step, opponent)}…` : `${step}…`;
+  }
   if (status === 'failed') return 'The search could not run.';
   return null;
+}
+
+const BAR_TITLE = 'The bar fills with the work the search counts against its limit. A step that finds its answer stops early, and the bar jumps ahead.';
+
+function SearchBar({ run }: { run: WinPathsRun }) {
+  if (run.status !== 'searching') return null;
+  const value = searchShare(run);
+  return (
+    <div className="ps-eval-progress ps-winpaths-meter" role="progressbar" aria-label="Search progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} title={BAR_TITLE}>
+      <div style={{ width: `${value}%` }} />
+    </div>
+  );
 }
 
 function PanelTurns({ turns, run, winPaths }: { turns: number[]; run: WinPathsRun; winPaths: WinPathsHost }) {
@@ -80,7 +95,7 @@ export function WinPathsPanel({ host, playerNames, doubles, picker = true, from 
   const player = playerNames[side === 'p1' ? 0 : 1];
   const views = viewsOf(run, question, winPaths, { host, playerNames, doubles });
   const note = sequenceNote(views);
-  const status = statusLine(run);
+  const status = statusLine(run, playerNames);
   const title = titleOf(question, player);
   return (
     <div className="ps-winpaths" role="region" aria-label={title}>
@@ -90,6 +105,7 @@ export function WinPathsPanel({ host, playerNames, doubles, picker = true, from 
       </div>
       {picker && <PanelTurns turns={winPaths.endgame?.turns ?? []} run={run} winPaths={winPaths} />}
       {status && <span className="ps-eval-line ps-winpaths-status" role="status">{status}</span>}
+      <SearchBar run={run} />
       {views.map(view => <StepView key={view.kind} view={view} turn={turn} host={host} clicked={clicked === view.kind} onClick={() => setClicked(view.kind)} />)}
       {note && <span className="ps-eval-line">{note}</span>}
     </div>

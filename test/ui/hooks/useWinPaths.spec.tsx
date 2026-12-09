@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import type { EvalResult, WinPaths, WinPathsRequest, WinStep } from '@fulllifegames/eval-engine';
+import type { EvalResult, WinPaths, WinPathsMeter, WinPathsRequest, WinStep } from '@fulllifegames/eval-engine';
 import type { PokemonSnapshot, ReplayData, TurnSnapshot } from '@fulllifegames/replay-core';
 import type { AppController } from '../../../src/hooks/useAppController';
 import { useWinPaths } from '../../../src/hooks/useWinPaths';
@@ -9,15 +9,15 @@ import { winPathsStoreKey, type StoredWinPaths } from '../../../src/lib/eval-cac
 import { evalResult, rankedChoice } from '../fixtures/eval-result';
 import { misplayedSide, turnAnalysis } from '../fixtures/analysis';
 
-interface Call { position: string; request: WinPathsRequest; ruleset: string; signal: AbortSignal; onStep: (step: WinStep) => void; finish: (paths: WinPaths) => void; fail: (error: Error) => void }
+interface Call { position: string; request: WinPathsRequest; ruleset: string; signal: AbortSignal; onStep: (step: WinStep) => void; onMeter: (meter: WinPathsMeter) => void; finish: (paths: WinPaths) => void; fail: (error: Error) => void }
 const calls: Call[] = [];
 const disposed = vi.fn();
 
 vi.mock('../../../src/lib/eval/worker-client', () => ({
   EvalWorkerClient: class {
-    winPaths(position: string, request: WinPathsRequest, ruleset: string, handlers: { signal: AbortSignal; onStep: (step: WinStep) => void }) {
+    winPaths(position: string, request: WinPathsRequest, ruleset: string, handlers: { signal: AbortSignal; onStep: (step: WinStep) => void; onMeter: (meter: WinPathsMeter) => void }) {
       return new Promise<WinPaths>((resolve, reject) => {
-        calls.push({ position, request, ruleset, signal: handlers.signal, onStep: handlers.onStep, finish: resolve, fail: reject });
+        calls.push({ position, request, ruleset, signal: handlers.signal, onStep: handlers.onStep, onMeter: handlers.onMeter, finish: resolve, fail: reject });
       });
     }
     dispose() { disposed(); }
@@ -137,14 +137,22 @@ describe('useWinPaths', () => {
     });
     expect(hook.current.playedLabel(3, 'p2')).toBe('High Jump Kick');
     expect(hook.current.playedNeverActed?.(3, 'p2')).toBe(false);
+    expect(hook.current.run?.meter, 'no reading before the worker sends one').toBeUndefined();
+    act(() => calls[0].onMeter({ step: 'stronger', percent: 40 }));
+    expect(hook.current.run?.meter).toEqual({ step: 'stronger', percent: 40 });
     act(() => calls[0].onStep(step('stronger')));
     expect(hook.current.run?.steps.map(item => item.kind)).toEqual(['stronger']);
+    expect(hook.current.run?.meter, 'a step that ends takes its reading with it').toBeUndefined();
+    act(() => calls[0].onMeter({ step: 'luck', percent: 0 }));
+    expect(hook.current.run?.meter).toEqual({ step: 'luck', percent: 0 });
     act(() => calls[0].onStep(step('luck', 'none')));
     act(() => calls[0].onStep(step('mistake')));
     expect(hook.current.run?.steps.map(item => item.kind)).toEqual(['stronger', 'luck', 'mistake']);
     expect(hook.current.run?.status).toBe('searching');
+    act(() => calls[0].onMeter({ step: 'mistake', percent: 99 }));
     await act(async () => { calls[0].finish({ side: 'p2', turn: 3, steps: [] }); });
     expect(hook.current.run?.status).toBe('done');
+    expect(hook.current.run?.meter, 'done leaves no reading').toBeUndefined();
     expect(calls[0].signal.aborted).toBe(false);
   });
 
@@ -157,6 +165,7 @@ describe('useWinPaths', () => {
     expect(call.signal.aborted).toBe(true);
     expect(hook.current.run).toBeNull();
     act(() => call.onStep(step('stronger')));
+    act(() => call.onMeter({ step: 'luck', percent: 17 }));
     await act(async () => { call.fail(new Error('cancelled')); });
     expect(hook.current.run).toBeNull();
   });
@@ -179,16 +188,20 @@ describe('useWinPaths', () => {
     expect(calls[0].signal.aborted).toBe(true);
     expect(calls[1].signal.aborted).toBe(false);
     act(() => calls[0].onStep(step('stronger')));
+    act(() => calls[0].onMeter({ step: 'luck', percent: 60 }));
     act(() => calls[1].onStep(step('luck', 'none')));
     expect(hook.current.run).toMatchObject({ turn: 4, steps: [{ kind: 'luck' }] });
+    expect(hook.current.run?.meter, 'the first search\'s reading is not the second one\'s').toBeUndefined();
   });
 
   test('a job that breaks reads failed', async () => {
     const { result: hook } = renderHook(() => useWinPaths(app(), REPLAY('g7')));
     act(() => hook.current.show(3, 'review'));
     await flush();
+    act(() => calls[0].onMeter({ step: 'stronger', percent: 20 }));
     await act(async () => { calls[0].fail(new Error('the worker broke')); });
     expect(hook.current.run?.status).toBe('failed');
+    expect(hook.current.run?.meter, 'a failed search leaves no reading').toBeUndefined();
   });
 
   test('a position that cannot be rebuilt reads failed and starts no worker', async () => {

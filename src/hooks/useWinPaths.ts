@@ -31,6 +31,12 @@ interface Answering {
   position(onProgress: () => void): Promise<string>;
 }
 
+function withoutMeter(run: WinPathsRun): WinPathsRun {
+  const rest = { ...run };
+  delete rest.meter;
+  return rest;
+}
+
 async function answer(key: string, request: WinPathsRequest, ruleset: StaticRuleset, { controller, update, client, position }: Answering): Promise<void> {
   try {
     const kept = await loadStoredWinPaths(key);
@@ -44,12 +50,13 @@ async function answer(key: string, request: WinPathsRequest, ruleset: StaticRule
     update(run => ({ ...run, status: 'searching' }));
     const paths = await client().winPaths(serialized, request, ruleset, {
       signal: controller.signal,
-      onStep: step => update(run => ({ ...run, steps: [...run.steps, step] })),
+      onStep: step => update(run => ({ ...withoutMeter(run), steps: [...run.steps, step] })),
+      onMeter: meter => update(run => ({ ...run, meter })),
     });
-    update(run => ({ ...run, status: 'done' }));
+    update(run => ({ ...withoutMeter(run), status: 'done' }));
     void saveStoredWinPaths({ key, kind: 'winPaths', paths, savedAt: Date.now() });
   } catch {
-    if (!controller.signal.aborted) update(run => ({ ...run, status: 'failed' }));
+    if (!controller.signal.aborted) update(run => ({ ...withoutMeter(run), status: 'failed' }));
   }
 }
 
