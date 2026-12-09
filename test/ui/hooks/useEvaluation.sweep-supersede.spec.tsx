@@ -96,7 +96,7 @@ describe('the auto re-evaluation waits for a running sweep', () => {
     liveEvalStatus: 'stale' as const, tip: { key: 'variation:3', turn: 3, variation: true }, tipEvalStatus: 'stale' as const, analysisTurn: 3, analyzableTurns: 6, branching: true, executing: false, branchPreparing: false,
     playOutActive: false, smogonPending: false,
     acquire: { acquireBranchPosition: vi.fn(), acquireReplayPosition: vi.fn(), makeReplayAcquire: vi.fn(), makeSweepAcquireAll: vi.fn(() => vi.fn()) },
-    sources, bringOnlyLists: null, setsFingerprint: 'fp1', sensitivityTargetsFor: vi.fn(() => []), editedP1Info: null, editedP2Info: null,
+    sources, bringOnlyLists: null, setsFingerprint: 'fp1', sensitivityTargetsFor: vi.fn(async () => []), editedP1Info: null, editedP2Info: null,
     historyLength: 0, setVariationScores: vi.fn(),
   });
 

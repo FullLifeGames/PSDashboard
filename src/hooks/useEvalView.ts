@@ -57,7 +57,7 @@ export interface EvalViewInputs {
   bringOnlyLists: { p1: string[]; p2: string[] } | null;
   bringWorlds?: BringWorld[] | null;
   setsFingerprint: string;
-  sensitivityTargetsFor: (side: 'p1' | 'p2') => SensitivityTarget[];
+  sensitivityTargetsFor: (side: 'p1' | 'p2') => Promise<SensitivityTarget[]>;
   editedP1Info: OpponentTeamInfo | null;
   editedP2Info: OpponentTeamInfo | null;
   historyLength: number;

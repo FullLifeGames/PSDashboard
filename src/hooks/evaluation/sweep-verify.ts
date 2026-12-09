@@ -100,7 +100,7 @@ async function probeSide(env: SweepEnv, args: {
   const deepSide = turnVerified?.[side];
   if (deepSide && Math.max(0, sign * (deepSide.bestDeep - deepSide.playedDeep)) < REGRET_THRESHOLD) return null;
   const opposing = side === 'p1' ? 'p2' : 'p1';
-  const targets = env.params.sensitivityTargetsFor!(opposing);
+  const targets = await env.params.sensitivityTargetsFor!(opposing);
   if (targets.length === 0) return null;
   const serialized = await getSerialized();
   const opposingPlayed = side === 'p1' ? p2Choice : p1Choice;

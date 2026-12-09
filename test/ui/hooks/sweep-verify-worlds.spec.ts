@@ -24,7 +24,7 @@ const result: EvalResult = {
 const asked: string[] = [];
 const pairs: [string, string, string][] = [];
 const env = () => ({
-  params: { rules: { gen: 9 }, sensitivityTargetsFor: () => [{ species: 'Heatran', items: ['Air Balloon'] }] },
+  params: { rules: { gen: 9 }, sensitivityTargetsFor: async () => [{ species: 'Heatran', items: ['Air Balloon'] }] },
   clientRef: {
     current: {
       evalPair: vi.fn(async (serialized: string, p1: string, p2: string) => { asked.push(serialized); pairs.push([serialized, p1, p2]); return 0.2; }),

@@ -510,7 +510,7 @@ function useRunHarness(kind: FormatKind, forcedAt: number[], endAfterTurns: numb
     liveEvalStatus, tip, tipEvalStatus, analysisTurn: viewTurn, analyzableTurns: 6, branching: true, executing, branchPreparing: false,
     playOutActive: transients.playOut?.active ?? false, smogonPending: false,
     acquire: { acquireBranchPosition, acquireReplayPosition: vi.fn(), makeReplayAcquire: vi.fn(), makeSweepAcquireAll: vi.fn(() => vi.fn()) },
-    sources, bringOnlyLists: null, setsFingerprint: 'fp', sensitivityTargetsFor: () => [], editedP1Info: null, editedP2Info: null,
+    sources, bringOnlyLists: null, setsFingerprint: 'fp', sensitivityTargetsFor: async () => [], editedP1Info: null, editedP2Info: null,
     historyLength: entries, setVariationScores: vi.fn(),
   }).handleEvaluate;
   const playOut = usePlayOut({
