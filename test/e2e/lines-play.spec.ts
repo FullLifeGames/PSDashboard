@@ -1,11 +1,11 @@
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import { evalStoreFileName } from './eval-store';
 import { openReplayAnalysis } from './eval-store-seed';
-import { installReplayEmbedCache } from './helpers';
+import { installReplayEmbedCache, settleOnTurn } from './helpers';
 import { openVariationHistory, variationPanel } from './dock-helpers';
 
 // Reads the saved result of the turn (scripts/capture-eval-store.mjs; EVAL_STORE=live runs it live).
@@ -33,19 +33,6 @@ async function readBlock(block: Locator) {
   })));
   const title = (await block.getByRole('button', { name: '▶ Play' }).getAttribute('title')) ?? '';
   return { rows, dice: title.split('\n').slice(1).filter(line => /^(T\d+|Replacement): /.test(line)).map(line => line.replace(/^(T\d+|Replacement): /, '')) };
-}
-
-// The panel lands on the game report right after a search and closes the turn's view; a graph click reopens it.
-async function settleOnTurn(page: Page, panel: Locator, turn: number) {
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    await panel.locator(`svg rect[data-turn="${turn}"]`).first().click({ force: true });
-    await expect(panel.locator('.ps-eval-analysis')).toContainText(`Turn ${turn}`, { timeout: 60_000 });
-    if (await panel.locator('.ps-eval-lines').first().isVisible()) {
-      await page.waitForTimeout(1500);
-      if (await panel.locator('.ps-eval-lines').first().isVisible()) return;
-    }
-  }
-  await expect(panel.locator('.ps-eval-lines').first()).toBeVisible();
 }
 
 async function openLines(panel: Locator) {
@@ -78,7 +65,7 @@ for (const game of GAMES) {
       await analyze.click();
       const produced = panel.locator('svg title').filter({ hasText: new RegExp(`\\(what turn ${candidate} produced\\)`) });
       await guard.race(expect(produced.or(panel.locator('.ps-eval-analysis').filter({ hasText: `Turn ${candidate}` })).first()).toBeAttached({ timeout: 400_000 }));
-      await settleOnTurn(page, panel, candidate);
+      await settleOnTurn(page, panel, candidate, [panel.locator('.ps-eval-analysis').filter({ hasText: `Turn ${candidate}` }), panel.locator('.ps-eval-lines').first()]);
       await openLines(panel);
       turn = candidate;
       const blocks = panel.locator('.ps-eval-line-block');
