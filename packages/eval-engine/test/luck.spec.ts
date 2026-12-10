@@ -469,12 +469,12 @@ describe('the luck step on the corpus', () => {
     expect(won((await playLineOn((await rebuild()).runtime, line)), 'p2')).toBe(true);
   }, 300_000);
 
-  test('Champions VGC 2695803506 t10: both sides on their first choice leave juacox300 a Kowtow Cleave miss of 10 % within three turns, inside the budget', async () => {
+  test('Champions VGC 2695803506 t10: both sides on their first choice leave juacox300 a second Protect that holds 1 time in 3, then Sucker Punch before Heat Wave, inside the budget', async () => {
     const { step } = await run(SCENES[1]);
     expect(step.status).toBe('found');
-    expect(step.chance).toBeCloseTo(0.1, 9);
-    expect(step.line!.steps.at(-1)!.p2.label).toBe('Kowtow Cleave');
-    expect(shownDice(step.line!)).toEqual(['accuracy does not happen (10 %)']);
+    expect(step.chance).toBeCloseTo(1 / 3, 9);
+    expect(step.line!.steps.at(-1)!.p2.label).toBe('Sucker Punch');
+    expect(shownDice(step.line!)).toEqual(['stalling happens (33.3 %)']);
     expect(step.spent.cells).toBeLessThan(600);
     expect(step.spent.turns).toBeLessThan(400);
   }, 300_000);
