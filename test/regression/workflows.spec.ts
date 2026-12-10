@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { FEEDBACK_CENSUS_REPLAYS, FEEDBACK_REPLAYS } from '../e2e-feedback/corpus';
 import {
@@ -10,6 +11,7 @@ import {
   LOG_FILE,
   compareRuns,
   normalizeDrift,
+  readRunFolders,
   validateRunConfig,
 } from '../../scripts/feedback-run-config.mjs';
 import { dirname, join, resolve, relative } from 'node:path';
@@ -223,6 +225,22 @@ describe('feedback-workflow', () => {
     test('a first run without dumps fails; an empty set fails', () => {
       expect(compareRuns(new Map([[1, new Map([[DRIFT_JSON, '{}']])]])).problems).toEqual(['run 1 holds no dump']);
       expect(compareRuns(new Map()).problems).toEqual(['no run folders']);
+    });
+
+    test('one run unpacks without its run folder, and the same layout still reads as no run folder for three runs', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'feedback-runs-'));
+      try {
+        writeFileSync(join(dir, 'feedback-full-a-1.json'), 'x');
+        writeFileSync(join(dir, DRIFT_JSON), '{}');
+        expect([...readRunFolders(dir, 1).keys()]).toEqual([1]);
+        expect([...readRunFolders(dir, 1).get(1)!.keys()].sort()).toEqual(['feedback-full-a-1.json', DRIFT_JSON].sort());
+        expect(readRunFolders(dir, 3).size).toBe(0);
+        mkdirSync(join(dir, `${ARTIFACT_PREFIX}1`));
+        writeFileSync(join(dir, `${ARTIFACT_PREFIX}1`, 'feedback-full-b-2.json'), 'y');
+        expect([...readRunFolders(dir, 1).get(1)!.keys()]).toEqual(['feedback-full-b-2.json']);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
 
     test('normalizeDrift drops the date and wall times of the JSON and the two lines of the Markdown', () => {

@@ -197,7 +197,7 @@ node scripts/feedback-run-config.mjs compare <dir>   # compare the artifacts <di
 
 `feedback.yml` treats `.feedback-run.json` (`{ "name": "fbci-try", "runs": 3 }`) as untrusted input, as `bank.yml` does with `.bank-run.json`: the script validates it against an allowlist (`name` as in `bank-run-config.mjs`, `runs` from 1 to 5), and the workflow passes only the run index to the shell. A run started by hand has no file and gets three runs under the name `dispatch`. `check` appends `runs` (a JSON list of run indices) and `name` to `$GITHUB_OUTPUT` when the variable is set.
 
-`compare` asks whether every run wrote the same bytes: every `feedback-full-*.json` of the first run must exist in the others with the same content, and the drift reports (`feedback-drift.json`, `feedback-drift.md`) must match beyond their date and wall times. Exit 1 when they differ or when the folder count differs from `runs`; exit 2 for a wrong file or command.
+`compare` asks whether every run wrote the same bytes: every `feedback-full-*.json` of the first run must exist in the others with the same content, and the drift reports (`feedback-drift.json`, `feedback-drift.md`) must match beyond their date and wall times. With `runs: 1` the job downloads a lone artifact, which Actions unpacks into `<dir>` without a `feedback-run-1` folder, so `compare` then reads the files of `<dir>` as run 1 and checks that the run holds dumps. Exit 1 when they differ or when the folder count differs from `runs`; exit 2 for a wrong file or command.
 
 ### tier-census.mjs
 
