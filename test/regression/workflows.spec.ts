@@ -73,6 +73,15 @@ describe('the bank workflow', () => {
     expect(pages).toMatch(/ {2}build:\n(?: {4}.*\n)*? {4}if: \$\{\{ \(github\.event_name != 'release' \|\| !startsWith\(github\.event\.release\.tag_name, 'bank-data-'\)\) && .* \}\}\n/);
   });
 
+  test('the calibration test of a slice ends inside the minutes its job may run', () => {
+    const spec = readFileSync(fileURLToPath(new URL('./eval-calibration.spec.ts', import.meta.url)), 'utf8');
+    const testMs = Number(/test\('score sign tracks the actual winner', \{ timeout: (\d+) \}/.exec(spec)?.[1]);
+    const jobMinutes = Number(/\n {2}slice:\n(?: {4}.*\n)*? {4}timeout-minutes: (\d+)\n/.exec(`\n${body}\n`)?.[1]);
+    expect(testMs / 60_000).toBeGreaterThan(0);
+    expect(jobMinutes).toBeGreaterThan(0);
+    expect(testMs / 60_000).toBeLessThan(jobMinutes);
+  });
+
   test('the data is checked before it is unpacked, and the run commit comes from the pushed branch only', () => {
     expect(body).toContain('run: node scripts/bank-data-pack.mjs --fetch --file .bank-data/bank-data.tar.gz');
     expect(body).toContain("key: bank-data-${{ hashFiles('test/regression/fixtures/bank-data.json') }}");
