@@ -10,6 +10,8 @@ export function isPairLead(side: LeadSideAnalysis): boolean {
   return label.includes(' + ');
 }
 
+type Side = 'p1' | 'p2';
+
 interface Badge {
   text: string;
   color: string;
@@ -30,13 +32,19 @@ function quietBadge(voice: ReturnType<typeof quietVoice>): Badge {
   }
 }
 
-/** The sides whose read the turn's badge praises, with the move each played. */
-export function readMovesShown(analysis: TurnAnalysis): { side: 'p1' | 'p2'; label: string }[] {
+/** The sides whose read or unpunished risk the turn's badge names, with the move each played. */
+export function momentMovesShown(analysis: TurnAnalysis): { side: Side; label: string; kind: 'read' | 'risk' }[] {
   const shown = shownAttribution(analysis);
-  const sides: ('p1' | 'p2')[] = shown === 'both-read' ? ['p1', 'p2'] : shown === 'p1-read' ? ['p1'] : shown === 'p2-read' ? ['p2'] : [];
-  return sides.flatMap(side => {
+  const reads: Side[] = shown === 'both-read' ? ['p1', 'p2'] : shown === 'p1-read' ? ['p1'] : shown === 'p2-read' ? ['p2'] : [];
+  const risky = (side: Side) => analysis[side].riskUnpunished === true;
+  const risks: Side[] = shown === 'p1-decision' ? ['p1'] : shown === 'p2-decision' ? ['p2']
+    : shown === 'both-decision' && risky('p1') && risky('p2') ? ['p1', 'p2'] : [];
+  return [
+    ...reads.map(side => ({ side, kind: 'read' as const })),
+    ...risks.filter(risky).map(side => ({ side, kind: 'risk' as const })),
+  ].flatMap(({ side, kind }) => {
     const label = analysis[side].played?.label;
-    return label ? [{ side, label }] : [];
+    return label ? [{ side, label, kind }] : [];
   });
 }
 
