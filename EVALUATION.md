@@ -190,7 +190,7 @@ A boundedly rational opponent model (softmax over the opponent's payoffs, anchor
 
 Once a sweep covers enough of the game, the report tells the story:
 
-- who won and where the game tipped for good, naming the mechanism only when the report can vouch for it (a paid-off read, or a roll the protocol shows),
+- who won and where the game tipped for good, naming the mechanism only when the report can vouch for it (a paid-off read, or a roll the protocol shows); the summary names a read by its move and turn, and the chip of that turn carries the number,
 - a chess-style accuracy score per player, volatility-weighted, shown once enough decided turns exist,
 - "the seeds of the loss": the loser's costliest choices before the tipping point (unpunished risks never count),
 - the lead matchup as turn-0 chips, each side's biggest misplays and paid-off reads as clickable chips, and summed regret per player,
