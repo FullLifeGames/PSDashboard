@@ -1,5 +1,6 @@
 import { test, expect, describe } from 'vitest';
 import { fetchSmogonSetAssumptions } from '../../src/lib/smogon-sets';
+import { collectGarbage } from './collect-garbage';
 import { enrichPokemonInfo, unknownEvs, type RevealedPokemonInfo } from '@fulllifegames/replay-core';
 
 const sampleInfo: RevealedPokemonInfo = {
@@ -79,6 +80,27 @@ describe('Smogon set assumptions', () => {
       ability: { value: 'Clear Body' },
       item: { value: 'Choice Band' },
     });
+  });
+
+  test('a dropped fetcher frees the sets it fetched, the same fetcher asks once', async () => {
+    let asks = 0;
+    const sets = async () => {
+      const fetcher = (async () => {
+        asks++;
+        return { json: async () => ({ Toxapex: { Wall: { nature: 'Calm', evs: { hp: 248 }, moves: ['Recover'] } } }) };
+      }) as never;
+      const params = { formatId: 'gen8ou', species: ['Toxapex'], fetcher };
+      const first = await fetchSmogonSetAssumptions(params);
+      const asksAfterFirst = asks;
+      expect(await fetchSmogonSetAssumptions(params)).toBe(first);
+      expect(asks).toBe(asksAfterFirst);
+      return new WeakRef(first!);
+    };
+    const ref = await sets();
+    await Promise.resolve();
+
+    await collectGarbage();
+    expect(ref.deref()).toBeUndefined();
   });
 
   test('calls fetch as a free function (window.fetch throws on a foreign this)', async () => {
