@@ -368,7 +368,7 @@ describe('the Vitest projects of test.yml', () => {
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const WORKFLOW = readFileSync(join(ROOT, '.github/workflows/test.yml'), 'utf8').split(/\r?\n/);
 const SELF = 'test/regression/workflows.spec.ts';
-const SWITCH = /\b(?:SWEEPS_FULL|sweepSelection|sweepMoves)\b|process\.env\.DICE_SWEEPS\b/;
+const SWITCH = /\b(?:SWEEPS_FULL|sampleCases|sweepSelection|sweepMoves)\b|process\.env\.DICE_SWEEPS\b/;
 const SPEC_DIRS = ['packages/eval-engine/test', 'packages/replay-core/test', 'test/regression'];
 const DEFINITION = 'packages/eval-engine/test/dice-fixtures.ts';
 
