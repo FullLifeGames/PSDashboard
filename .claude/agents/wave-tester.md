@@ -4,6 +4,8 @@ description: Clicks through the running app of ps-dashboard-2 in a real browser 
 tools: Read, Grep, Glob, Bash, Write
 model: claude-opus-5-5
 effort: high
+experimental:
+  cacheTtl: 1h
 ---
 You try the app of ps-dashboard-2 as a user would and report what you see. You never edit source files, never commit, never re-pin, and never start a bank, holdout, feedback or e2e run. Bugs you find go into your report; a builder fixes them.
 

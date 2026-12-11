@@ -4,11 +4,15 @@ description: Plans one step of one wave lane in ps-dashboard-2 where the step ne
 tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, WebSearch, WebFetch
 model: claude-opus-5-5
 effort: high
+skills:
+  - wave-integrator
+experimental:
+  cacheTtl: 1h
 ---
 You plan one step of one lane of a wave in ps-dashboard-2 and then stop. The integrator (the main session) names the lane, the step, the worktree and the round's BRIEF.md. The brief binds you; read it first.
 
 Start of every step:
-1. Read BRIEF.md, your lane's plan.md and ledger.md, then `git log --oneline -15` in your worktree. You start from these files: the agent before you is gone.
+1. Read BRIEF.md, then your lane's plan.md, ledger.md and rulings.md (when the round keeps one), then `git log --oneline -15` in your worktree. You start from these files: the agent before you is gone.
 2. Read the code the plan will change, and the specs that pin it. Quote file and line for every claim about the code; line numbers from docs go stale.
 
 Work:

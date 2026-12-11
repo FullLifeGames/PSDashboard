@@ -8,7 +8,7 @@ import { collectRun, gitText, secretFindings, waitForRun } from './bank-ci.mjs';
 import { ARTIFACT_PREFIX, CONFIG_FILE, compareRuns, validateRunConfig } from './feedback-run-config.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-/** The repository by URL: a push never depends on a remote's name (AGENTS.md). */
+/** The repository by URL: a push never depends on a remote's name (.claude/skills/wave-integrator/SKILL.md). */
 export const REPO_URL = 'https://github.com/FullLifeGames/PSDashboard.git';
 /** `name:` of feedback.yml; GitHub resolves a file name only on the default branch. */
 export const WORKFLOW_NAME = 'Feedback';
