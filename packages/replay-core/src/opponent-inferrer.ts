@@ -32,6 +32,7 @@ interface SheetPokemon {
   teraType: string;
   level: number;
   gender: string;
+  nature: string;
 }
 
 // Tera type, level and gender default as the sheet leaves them out; a species in the name field reads the Dex's name.
@@ -47,6 +48,7 @@ function sheetEntry(dex: RulesDex, set: PokemonSet): SheetPokemon | null {
     teraType: set.teraType ?? '',
     level: set.level ?? 100,
     gender: set.gender === 'M' || set.gender === 'F' ? set.gender : '',
+    nature: set.nature,
   };
 }
 
