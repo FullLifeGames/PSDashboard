@@ -6,6 +6,7 @@ import { setStaticForm } from '../src/score/phase-form';
 import { statusByChance, statusRight } from '../src/score/status-factor';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { set } from './move-oracle';
+import { SWEEPS_FULL } from './dice-fixtures';
 import { battleOf } from './power-oracle';
 
 await loadSimMods('gen9championscustomgame');
@@ -110,9 +111,8 @@ function playedRight(format: string, ability: string, status: string, applied: n
 
 const appliedOf = (status: string) => EVAL_WEIGHTS.status[status] ?? 1;
 
-// EVAL_CHECK_FULL=1 plays every Gen 9 ability under four statuses on four formats; the default plays a selection:
+// DICE_SWEEPS=full plays every Gen 9 ability under four statuses on four formats; the default plays a selection:
 // status-changing abilities, dice abilities, every Champions change, every 16th of the rest.
-const FULL = !!process.env.EVAL_CHECK_FULL;
 const NAMED = [
   'poisonheal', 'guts', 'quickfeet', 'marvelscale', 'magicguard', 'toxicboost', 'flareboost', 'comatose', 'purifyingsalt',
   'limber', 'waterveil', 'waterbubble', 'immunity', 'pastelveil', 'magmaarmor', 'leafguard', 'heatproof', 'thickfat',
@@ -126,7 +126,7 @@ type AbilityDex = { abilities: { get(id: string): object } };
 type AbilityEntry = { id: string };
 
 function sweptAbilities(all: AbilityEntry[], dex: AbilityDex, baseDex: AbilityDex): AbilityEntry[] {
-  if (FULL) return all;
+  if (SWEEPS_FULL) return all;
   const ids = new Set(all.map(ability => ability.id));
   expect(NAMED.filter(id => !ids.has(id))).toEqual([]);
   const changedByMod = (id: string) => serialised(dex.abilities.get(id)) !== serialised(baseDex.abilities.get(id));
@@ -148,7 +148,7 @@ describe('the status checker: every ability under every status, whole turns of t
     const every = dex.abilities.all().filter(ability => ability.exists && ability.gen <= 9 && ability.id !== 'noability' && !ability.isNonstandard);
     expect(every.length).toBeGreaterThan(250);
     const abilities = sweptAbilities(every, dex, dexOf(SINGLES));
-    if (!FULL) expect(abilities.length).toBeLessThan(100);
+    if (!SWEEPS_FULL) expect(abilities.length).toBeLessThan(100);
     const twin = removalFormat(battleOf(format, [set('Pikachu', ['splash']), set('Pikachu', ['splash'])], [set('Pikachu', ['splash']), set('Pikachu', ['splash'])]));
     const wrong: string[] = [];
     const chance: string[] = [];

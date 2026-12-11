@@ -146,6 +146,7 @@ jobs:
               packages/eval-engine/test/cell-tree-sweep.spec.ts
               packages/eval-engine/test/noop-moves-oracle.spec.ts
               packages/eval-engine/test/protector-memo.spec.ts
+              packages/eval-engine/test/status-fix.spec.ts
               packages/eval-engine/test/switch-out-sweep.spec.ts
               test/regression/generated-games.spec.ts
     steps:
