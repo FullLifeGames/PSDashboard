@@ -26,7 +26,8 @@ export function slotChoiceCounts(position: SimPosition, side: 'p1' | 'p2'): numb
   slots.forEach((slot, part) => {
     const parts = new Set(options.map(option => option.choice.split(',')[part]?.trim()));
     const count = parts.size === 1 && parts.has('pass') ? 0 : Math.min(parts.size, 2);
-    const hasUnlistedGimmick = !!entries[slot]?.canDynamax || !!entries[slot]?.canZMove;
+    const onlyStruggle = parts.size === 1 && parts.has('move struggle');
+    const hasUnlistedGimmick = !onlyStruggle && (!!entries[slot]?.canDynamax || !!entries[slot]?.canZMove);
     counts[slot] = count === 1 && (hasUnlistedGimmick || aimsAtAlly(sideState, entries[slot], slot, [...parts][0])) ? 2 : count;
   });
   if (!battle.ended) {

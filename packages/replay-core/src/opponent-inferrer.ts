@@ -32,6 +32,7 @@ interface SheetPokemon {
   teraType: string;
   level: number;
   gender: string;
+  nature: string;
 }
 
 // Tera type, level and gender default as the sheet leaves them out; a species in the name field reads the Dex's name.
@@ -47,6 +48,7 @@ function sheetEntry(dex: RulesDex, set: PokemonSet): SheetPokemon | null {
     teraType: set.teraType ?? '',
     level: set.level ?? 100,
     gender: set.gender === 'M' || set.gender === 'F' ? set.gender : '',
+    nature: set.nature,
   };
 }
 
@@ -102,7 +104,7 @@ export function parseShowteamSheet(log: string, side: 'p1' | 'p2'): SheetPokemon
   return pokemon.length > 0 ? pokemon : null;
 }
 
-// A sheet is public: its moves, items and abilities count as revealed, not as Smogon guesses.
+// A sheet is public: its moves, items, abilities and natures count as revealed, not as Smogon guesses.
 function applyTeamSheet(pokemonMap: Map<string, RevealedPokemonInfo>, sheet: SheetPokemon[]) {
   const infoFor = sheetMatcher(pokemonMap);
 
@@ -115,6 +117,7 @@ function applyTeamSheet(pokemonMap: Map<string, RevealedPokemonInfo>, sheet: She
         ability: sheetMon.ability ? revealedField(sheetMon.ability) : unknownField(),
         item: sheetMon.item ? revealedField(sheetMon.item) : unknownField(),
         teraType: sheetMon.teraType ? revealedField(sheetMon.teraType) : unknownField(),
+        ...(sheetMon.nature ? { nature: revealedField(sheetMon.nature) } : {}),
         evs: unknownEvs(),
         level: sheetMon.level,
         gender: sheetMon.gender,
@@ -132,6 +135,7 @@ function applyTeamSheet(pokemonMap: Map<string, RevealedPokemonInfo>, sheet: She
     if (sheetMon.ability) info.ability = revealedField(sheetMon.ability);
     if (sheetMon.item) info.item = revealedField(sheetMon.item);
     if (sheetMon.teraType && !info.teraType.value) info.teraType = revealedField(sheetMon.teraType);
+    if (sheetMon.nature) info.nature = revealedField(sheetMon.nature);
   }
 }
 

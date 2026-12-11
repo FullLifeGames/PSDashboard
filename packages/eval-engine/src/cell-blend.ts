@@ -2,8 +2,9 @@ import type { Battle, Pokemon } from '@pkmn/sim';
 import { boundaryEvent, randomCallMoves, type BoundaryEvent } from './ko-odds.ts';
 import { pairKoOdds } from './pair/odds.ts';
 import { accuracyRollReached } from './search/event-reach.ts';
-import { eventDefender, moveIdOf } from './cell-defender.ts';
+import { eventDefender, moveIdOf, type EventDefender } from './cell-defender.ts';
 import { stopsHits } from './dex-facts/protect.ts';
+import { hitStaysOnVolatile } from './sim-ask/index.ts';
 import { dieTokens, eventSecondaries, hitClasses, hitKey, type EventSecondary, type SecondaryDie } from './search/secondary-classes.ts';
 import type { KoOddsInfo } from './types.ts';
 import { sideIndex, type RulesDex } from '@fulllifegames/replay-core';
@@ -54,8 +55,8 @@ function unpricedMovePlan(dex: RulesDex, move: DexMove): SideEventPlan {
   return { kind: 'skip' };
 }
 
-function pricedEvent(battle: Battle, side: 'p1' | 'p2', moveId: string, defender: Pokemon, event: BoundaryEvent): SideEventPlan {
-  const secondary = eventSecondaries(battle, `${side}a`, moveId, defender);
+function pricedEvent(battle: Battle, side: 'p1' | 'p2', moveId: string, defender: Pokemon, event: BoundaryEvent, behindSubstitute: boolean): SideEventPlan {
+  const secondary = behindSubstitute ? [] : eventSecondaries(battle, `${side}a`, moveId, defender);
   if (secondary === null) return { kind: 'fail' };
   const priced = !!secondary?.length && event.killFraction < 1;
   if (event.accuracy < 1 || (event.killFraction > 0 && event.killFraction < 1) || priced) {
@@ -67,6 +68,17 @@ function pricedEvent(battle: Battle, side: 'p1' | 'p2', moveId: string, defender
   return { kind: 'skip' };
 }
 
+interface Hit { board: Battle; hitter: Pokemon; behindSubstitute: boolean }
+
+function hitFor(battle: Battle, own: number, attacker: Pokemon, moveId: string, found: EventDefender): Hit | null {
+  const board = found.board ?? battle;
+  const hitter = found.board ? found.board.sides[own].active[0] : attacker;
+  if (!hitter || hitter.fainted) return null;
+  const behindSubstitute = found.board !== undefined && !!found.body.volatiles['substitute'];
+  const shielded = behindSubstitute ? !hitStaysOnVolatile(board, hitter, found.body, moveId, 'substitute') : defenderShielded(found.body);
+  return shielded ? null : { board, hitter, behindSubstitute };
+}
+
 function planSideEvent(battle: Battle, side: 'p1' | 'p2', choice: string, oppChoice: string): SideEventPlan {
   const moveId = moveIdOf(choice)!;
   const own = sideIndex(side);
@@ -76,16 +88,19 @@ function planSideEvent(battle: Battle, side: 'p1' | 'p2', choice: string, oppCho
   if (attackerPrevented(attacker)) return { kind: 'fail' };
 
   const found = eventDefender(battle, oppIndex, oppChoice, [attacker, moveId]);
-  if (!found || defenderShielded(found.body)) return { kind: 'fail' };
+  const hit = found && hitFor(battle, own, attacker, moveId, found);
+  if (!found || !hit) return { kind: 'fail' };
+  const { board, hitter, behindSubstitute } = hit;
 
-  const event = boundaryEvent(battle, attacker, found.body, moveId, { attacker: clicksTera(choice), defender: !found.incoming && clicksTera(oppChoice) });
+  const raw = boundaryEvent(board, hitter, found.body, moveId, { attacker: clicksTera(choice), defender: !found.incoming && clicksTera(oppChoice) });
+  const event = raw && behindSubstitute ? { ...raw, killFraction: 0, pKill: 0, normalKillRolls: 0, critKillRolls: 0 } : raw;
   const move = battle.dex.moves.get(moveId);
   if (event === null) return unpricedMovePlan(battle.dex, move);
   if (move.category === 'Status') {
     const [p1Choice, p2Choice] = side === 'p1' ? [choice, oppChoice] : [oppChoice, choice];
     if (!accuracyRollReached(battle, side, move.id, p1Choice, p2Choice)) return { kind: 'skip' };
   }
-  return pricedEvent(battle, side, move.id, found.body, event);
+  return pricedEvent(board, side, move.id, found.body, event, behindSubstitute);
 }
 
 export function planCellEvents(battle: Battle, p1Choice: string, p2Choice: string): CellEventPlan {
