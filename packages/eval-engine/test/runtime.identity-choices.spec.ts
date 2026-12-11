@@ -311,7 +311,7 @@ async function boundary<T>(turn: number, read: (battle: Battle) => T): Promise<T
 }
 
 describe('the sheet\'s Mawile (doubles, Champions VGC)', () => {
-  test('turn 11: about 151 HP, and 15 of the 16 Flare Blitz rolls leave it alive', { timeout: 240000 }, async () => {
+  test('turn 11: about 157 HP, and 10 of the 16 Flare Blitz rolls leave it alive', { timeout: 240000 }, async () => {
     const seen = await boundary(11, battle => {
       const copy = cloneBattle(battle) as Battle;
       const [attacker, defender] = [copy.sides[1].active[0], copy.sides[0].active[0]];
@@ -326,7 +326,7 @@ describe('the sheet\'s Mawile (doubles, Champions VGC)', () => {
     expect(seen).not.toBeNull();
     expect(seen!.name).toBe('Mawile-Mega');
     expect(seen!.hp).toBeGreaterThanOrEqual(145);
-    expect(seen!.alive).toBe(15);
+    expect(seen!.alive).toBe(10);
   });
 
   test('the rebuilt game reaches turn 12 (the bank row returns)', { timeout: 240000 }, async () => {

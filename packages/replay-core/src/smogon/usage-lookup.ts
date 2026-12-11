@@ -1,4 +1,5 @@
-import type { PokemonFieldInfo, PokemonMoveInfo } from '../types.ts';
+import type { PokemonSet } from '@pkmn/sim';
+import type { PokemonFieldInfo, PokemonMoveInfo, RevealedPokemonInfo } from '../types.ts';
 import type { PokemonUsageStats, SmogonUsageStats, SpeciesUsageSet, UsageProbability } from './stats-types.ts';
 import { dexOf, formatRules, type RulesDex } from '../rules-dex.ts';
 import { toId } from '../ids.ts';
@@ -34,6 +35,20 @@ export function getSpeciesUsageStats(
   return base ? ownUsageStats(base, usageStats) : undefined;
 }
 
+export function editedNatureOf(info: RevealedPokemonInfo): PokemonSet['nature'] | null {
+  return (info.nature?.source === 'manual' || info.nature?.source === 'revealed') && info.nature.value
+    ? (info.nature.value as PokemonSet['nature'])
+    : null;
+}
+
+export function spreadOfNature<T extends { nature: string }>(spread: T | undefined, nature: string | null | undefined): T | undefined {
+  return !nature || !spread || toId(spread.nature) === toId(nature) ? spread : undefined;
+}
+
+export function usageSpreadOfNature(usageSet: SpeciesUsageSet | null | undefined, nature: string | null | undefined) {
+  return !nature ? usageSet?.spread : usageSet?.spreads.find(spread => spreadOfNature(spread, nature));
+}
+
 /** The top usage pick per slot for a species, skipping what protocol evidence ruled out; null without a usage entry. */
 export function getSpeciesUsageSet(
   usageStats: SmogonUsageStats | null | undefined,
@@ -53,6 +68,7 @@ export function getSpeciesUsageSet(
     item: firstAllowed(stats.items, ruledOut?.items),
     moves: stats.moves.slice(0, moveCount),
     spread: stats.spreads[0],
+    spreads: stats.spreads,
     sourceDetail: sourceDetail(usageStats.format, usageStats.month),
   };
 }

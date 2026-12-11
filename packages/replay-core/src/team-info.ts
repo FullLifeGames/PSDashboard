@@ -1,4 +1,6 @@
-import { getSpeciesUsageSet, getSpeciesUsageStats } from './smogon/usage-lookup.ts';
+import {
+  editedNatureOf, getSpeciesUsageSet, getSpeciesUsageStats, spreadOfNature, usageSpreadOfNature,
+} from './smogon/usage-lookup.ts';
 import type { SmogonUsageStats, UsageProbability, UsageSpread } from './smogon/stats-types.ts';
 import { getSpeciesSetAssumption, type SetAssumption, type SetSpreadAssumption, type SmogonSetAssumptions } from './smogon/sets-lookup.ts';
 import { applyCoherenceVetoes, itemFromChosenSet, publishedIvs, selectCuratedSet, type MoveCandidate } from './set-coherence.ts';
@@ -323,6 +325,7 @@ export function enrichPokemonInfo(
   const smogonSet = getSpeciesSetAssumption(setAssumptions, pokemon.species);
   const curated = curatedSetFor(dex, pokemon, usageSet, smogonSet);
   const fallback = setFallbacks(curated, smogonSet);
+  const pinned = editedNatureOf(pokemon);
 
   // The item resolves BEFORE the moves: the Choice/AV veto rows read it.
   const item = normalizeItemField(pokemon.item, usageSet?.item, fallback.item, pokemon.ruledOut?.items, !!curated);
@@ -336,7 +339,7 @@ export function enrichPokemonInfo(
     ...(ivs ? { ivs } : {}),
     ability: normalizeAbilityField(pokemon.ability, usageSet?.ability, fallback.ability, pokemon.ruledOut?.abilities, !!curated),
     item,
-    evs: normalizeEvsField(pokemon.evs, usageSet?.spread, fallback.spread, !!curated),
+    evs: normalizeEvsField(pokemon.evs, usageSpreadOfNature(usageSet, pinned), spreadOfNature(fallback.spread, pinned), !!curated),
     nature: normalizeNatureField(pokemon.nature, usageSet?.spread, fallback.spread, !!curated),
     moves: withTypedHiddenPower(moves, pokemon.species, hpTypeResolver),
   };

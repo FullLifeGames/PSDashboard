@@ -216,8 +216,7 @@ const grindSentence = (grind: Grind, winnerName: string): string => {
   const parts: string[] = [];
   if (grind.narrow > 0) parts.push(`${grind.narrow} turn${grind.narrow === 1 ? '' : 's'} where only one line held`);
   if (grind.read) {
-    parts.push(`a read that paid off on turn ${grind.read.turn} ` +
-      `(${phrase(grind.read.label)}, ${winDeltaText(grind.read.payoff)})`);
+    parts.push(`a read that paid off on turn ${grind.read.turn} (${phrase(grind.read.label)})`);
   }
   const rider = parts.length > 0
     ? ` ${winnerName} kept finding the right play where it was hard to spot: ${parts.join(', and ')}.`
@@ -292,7 +291,7 @@ export function winPathFor(args: WinPathArgs): WinPathResult | null {
   }
   if (top.factor === 'reads') {
     const examples = reads.slice(0, 2).sort((a, b) => a.turn - b.turn)
-      .map(read => `${phrase(read.label)} on turn ${read.turn} (${winDeltaText(read.payoff)})`);
+      .map(read => `${phrase(read.label)} on turn ${read.turn}`);
     return { winPath: { factor: 'reads', size: top.size }, sentence: `${winnerName} won it on reads: ${examples.join(' and ')}.`, foldLuck: false };
   }
   const sentence = args.chanceSplit

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { winDeltaText } from '@fulllifegames/eval-engine';
 import { EvalGameReport } from '../../../src/components/EvalGameReport';
@@ -170,6 +170,40 @@ describe('EvalGameReport', () => {
     expect(within(chip(2)).getByText(winDeltaText(0.2))).toBeInTheDocument();
     expect(within(chip(2)).queryByText(/^read paid off/)).toBeNull();
     expect(within(chip(4)).getByText(`read paid off ${winDeltaText(0.1)}`)).toBeInTheDocument();
+  });
+
+  test.each([
+    ['singles', 'Wood Hammer', 'Wood Hammer'],
+    ['doubles', 'Wood Hammer + Protect', 'Wood Hammer + Protect'],
+  ] as const)('%s: a turn that is an unpunished risk and a key moment shows one chip, the key moment, with the risk\'s move and its swing', (_scene, label, shown) => {
+    const risk = { playedRaw: null, played: rankedChoice('move x', label, 0.3), best: null, safe: null, regret: 0.12, riskUnpunished: true };
+    const moment = turnAnalysis(6, { attribution: 'p1-decision', p1: risk, swing: -0.16, decisionDelta: -0.16 });
+    const misplays = [
+      { turn: 6, side: 'p1' as const, regret: 0.12, played: label, better: 'Protect', tier: 'mistake' as const, riskUnpunished: true },
+      { turn: 9, side: 'p2' as const, regret: 0.1, played: 'Body Press', better: 'Protect', tier: 'mistake' as const, riskUnpunished: true },
+    ];
+    render(<EvalGameReport report={gameReport({ keyMoments: [moment], misplays })} playerNames={names} />);
+    expect(screen.getAllByRole('button', { name: /^T6(?!\d)/ })).toHaveLength(1);
+    expect(within(chip(6)).getByText('Alice took a risk (unpunished)')).toBeInTheDocument();
+    expect(within(chip(6)).getByText(shown)).toBeInTheDocument();
+    expect(within(chip(6)).getByText(winDeltaText(-0.16))).toBeInTheDocument();
+    expect(within(chip(6)).queryByText('risk (unpunished)')).toBeNull();
+    expect(within(chip(9)).getByText('risk (unpunished)')).toBeInTheDocument();
+  });
+
+  test('a key moment that names no risk of the side keeps the side\'s risk chip, and a side whose only risk chip went is not called clean', () => {
+    const risk = { playedRaw: null, played: rankedChoice('move x', 'Wood Hammer', 0.3), best: null, safe: null, regret: 0.12, riskUnpunished: true };
+    const moment = turnAnalysis(6, { attribution: 'p2-decision', p1: risk, swing: -0.16 });
+    const misplays = [{ turn: 6, side: 'p1' as const, regret: 0.12, played: 'Wood Hammer', better: 'Protect', tier: 'mistake' as const, riskUnpunished: true }];
+    render(<EvalGameReport report={gameReport({ keyMoments: [moment], misplays })} playerNames={names} />);
+    expect(screen.getAllByRole('button', { name: /^T6(?!\d)/ })).toHaveLength(2);
+    expect(screen.getByText('risk (unpunished)')).toBeInTheDocument();
+    cleanup();
+    const same = turnAnalysis(6, { attribution: 'p1-decision', p1: risk, swing: -0.16 });
+    render(<EvalGameReport report={gameReport({ keyMoments: [same], misplays })} playerNames={names} />);
+    expect(screen.queryByText('risk (unpunished)')).toBeNull();
+    expect(screen.queryByText('Alice: no clear misplays')).toBeNull();
+    expect(screen.getByText('Bob: no clear misplays')).toBeInTheDocument();
   });
 
   test('a chance chip prints the chance part and the net, 573756 t73: +13% from the roll (net +5%)', () => {

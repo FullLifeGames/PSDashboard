@@ -56,6 +56,12 @@ function guessedBoostItem(ctx: SolveContext, key: string): string | undefined {
   return isBoostItem(dex, set.item) && !requiresItem(dex, set.species, set.item) ? set.item : undefined;
 }
 
+function revealedNatureOf(ctx: SolveContext, key: string): string | undefined {
+  const [side, species] = key.split(':') as ['p1' | 'p2', string];
+  const set = setOf(ctx, side, species);
+  return (ctx.knowledge.get(key) ?? (set && ctx.knowledge.get(keyOf(side, set.species))))?.nature;
+}
+
 function bestRung(
   ctx: SolveContext, key: string, ladder: CandidateRung[], monObservations: DamageObservation[], withoutItem = false,
 ): CandidateRung | null {
@@ -191,7 +197,10 @@ function offenseRefuted(ctx: SolveContext, key: string, prior: SpreadCandidate, 
   const refuted = lethal.reduce((sum, obs) => sum + observationError(ctx, obs, key, prior), 0);
   if (!(refuted > 0)) return false;
   const fixed: Partial<PokemonEvs> = evidence.fixedHp === undefined ? {} : { hp: evidence.fixedHp };
-  const rungs = candidateLadder(dexOfCalc(ctx.gen), prior, physicalAttackerFor(ctx, key), true, evidence.hasDefenderObs, false, ctx.budget, new Set(), fixed);
+  const rungs = candidateLadder(
+    dexOfCalc(ctx.gen), prior, physicalAttackerFor(ctx, key), true, evidence.hasDefenderObs, false, ctx.budget, new Set(), fixed,
+    revealedNatureOf(ctx, key),
+  );
   return rungs.some(rung => lethal.reduce((sum, obs) => sum + observationError(ctx, obs, key, rung), 0) < refuted);
 }
 
@@ -221,7 +230,10 @@ function ladderFor(
 ): CandidateRung[] {
   const fixed: Partial<PokemonEvs> = evidence.fixedHp === undefined ? {} : { hp: evidence.fixedHp };
   const build = (hasSpeedObs: boolean) =>
-    candidateLadder(dexOfCalc(ctx.gen), prior, physicalAttacker, evidence.offenseOpen, evidence.hasDefenderObs, hasSpeedObs, ctx.budget, keep, fixed);
+    candidateLadder(
+      dexOfCalc(ctx.gen), prior, physicalAttacker, evidence.offenseOpen, evidence.hasDefenderObs, hasSpeedObs, ctx.budget, keep, fixed,
+      revealedNatureOf(ctx, key),
+    );
   if (!evidence.hasSpeedObs && !evidence.paradoxBound) return build(false);
   const ladder = build(true);
   if (speedMeasured(ctx, key, ladder, prior)) return ladder;
