@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { rollsStall } from '../src/dex-facts/protect';
 import { loadSimMods } from '../src/forward/sim-mods';
 import type { Battle } from '@pkmn/sim';
-import { mon, playClicks, seedOf, sweepSelection, type Mode, type Rules } from './dice-fixtures';
+import { mon, playClicks, sampleCases, seedOf, sweepSelection, type Mode, type Rules } from './dice-fixtures';
 import { endgameChildren } from '../src/endgame/children';
 import { delayFacts, heldStall } from '../src/endgame/delay-facts';
 import { readDelay } from '../src/endgame/delay-rule';
@@ -11,10 +11,10 @@ import { dexOfRules, inGame, SWEEP_CASES, sweepMoves } from './dice-sweep-suppor
 import { battleOf } from './power-oracle';
 import { chancesOf, delayBoard, foeClick, missOf, ownClick, PP_LISTS, proofOf, stalledCell, strikeOf, WELL_UNDER_100 } from './forced-win-delay-support';
 
-// `DICE_SWEEPS=full` plays every stalling move of a rule set; a plain run plays the sample of `sweepSelection`.
+// `DICE_SWEEPS=full` plays every stalling move of every rule set; a plain run samples the rule sets and the PP lists.
 await loadSimMods('gen9championsou');
 
-const WITH_STALL = SWEEP_CASES.filter(({ rules }) => rules.generation >= 2);
+const WITH_STALL = sampleCases(SWEEP_CASES.filter(({ rules }) => rules.generation >= 2));
 const SEEDS = 300;
 const TURNS = 12;
 
