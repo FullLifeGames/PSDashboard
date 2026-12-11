@@ -29,6 +29,7 @@ site
 
 /.claude/*
 !/.claude/agents/
+!/.claude/skills/
 Gen9Draft-*
 test-results
 .playwright-mcp

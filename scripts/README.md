@@ -54,7 +54,7 @@ A section without an Exit line describes a script that exits 0 on success and 1 
 
 ## Bank and calibration
 
-The bank runs through CI (`bank-ci.mjs`) or locally (`run-calibration.mjs`). AGENTS.md ("Tools and pitfalls") holds the rules of the runs: one heavy run at a time, `bank-ci.mjs` does not start while a local heavy run is going, and a bank run needs the user's standing okay for its branch.
+The bank runs through CI (`bank-ci.mjs`) or locally (`run-calibration.mjs`). The skill `wave-integrator` (`.claude/skills/wave-integrator/SKILL.md`, "Bank and feedback tooling") holds the rules of the runs: one heavy run at a time, `bank-ci.mjs` does not start while a local heavy run is going, and a bank run needs the user's standing okay for its branch.
 
 ### bank-ci.mjs
 
@@ -172,7 +172,7 @@ Libraries without a command line. `calibration-fingerprint.mjs` computes the fin
 
 ## Feedback
 
-AGENTS.md ("Tools and pitfalls") holds the rules of a feedback run: `feedback-ci.mjs` does not start while a local heavy run is going, and a local run takes the machine alone.
+The skill `wave-integrator` (`.claude/skills/wave-integrator/SKILL.md`, "Bank and feedback tooling") holds the rules of a feedback run: `feedback-ci.mjs` does not start while a local heavy run is going, and a local run takes the machine alone.
 
 ### feedback-ci.mjs
 

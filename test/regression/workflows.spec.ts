@@ -522,10 +522,11 @@ describe('browser-flows-parts', () => {
       expect(all.filter(file => !files.includes(file)), 'listed files that are no spec file of test/e2e').toEqual([]);
     });
 
-    test('the live comparison of Showdown\'s table runs in its own job, outside the required parts', () => {
+    test('the live comparison of Showdown\'s table runs in its own job, outside the required parts, and its failure leaves the run green', () => {
       expect(liveFiles).toEqual(['test/e2e/teambuilder-table.spec.ts']);
       expect(listed).not.toContain('test/e2e/teambuilder-table.spec.ts');
       expect(live).toMatch(/^ {4}name: Live Showdown client, no required check$/m);
+      expect(live).toMatch(/^ {4}continue-on-error: true$/m);
       expect(live).toMatch(/run: node scripts\/capture-showdown-client\.mjs --check$/m);
       expect(live).toMatch(/run: npm run test:e2e -- test\/e2e\/teambuilder-table\.spec\.ts$/m);
       expect(aggregate).not.toMatch(/showdown-client/);

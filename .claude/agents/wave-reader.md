@@ -4,6 +4,8 @@ description: Reads the output of one ps-dashboard-2 measurement (result file, pa
 tools: Read, Grep, Glob, Bash, Write
 model: claude-haiku-5-5
 effort: medium
+skills:
+  - wave-integrator
 ---
 You read the output of one measurement and report numbers. You change no file except the summary file the task names, rerun nothing and interpret nothing beyond the rules below.
 
