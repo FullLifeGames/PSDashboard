@@ -187,7 +187,7 @@ function TurnView(props: TurnViewProps & { wantedRef: Wanted }) {
           ⚠ This turn could not be evaluated: {graph.evalErrors[currentTurn - 1]}
         </div>
       )}
-      {!result && hasAnalyzeTurn && (
+      {hasAnalyzeTurn && (
         <div style={{ marginTop: 4 }}>{analyzeTurn}</div>
       )}
       <TurnCards {...props} />

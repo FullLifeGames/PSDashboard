@@ -296,20 +296,38 @@ function useAnalyzedTurn(inputs: EvalViewInputs, analyzeTurnNow: (turn: number) 
   return { analyzedResult, analyzedSettings, analyzeTarget, handleAnalyzeTurn };
 }
 
+/** What the turn card's analyze button runs: Setup's engine; `again` marks a turn that holds another engine's result. */
+export type AnalyzeTarget = (TurnEvalSettings | { mode: 'auto' }) & { again?: true };
+
+function setupSettings(
+  analysisTurn: number,
+  graph: Evaluation['graph'],
+  prefs: Evaluation['prefs'],
+  doubles: boolean,
+): TurnEvalSettings | { mode: 'auto' } {
+  if (prefs.mode === 'auto') {
+    const fraction = graph.faintedFractions[analysisTurn - 1] ?? null;
+    return fraction !== null ? resolveAutoTurnSettings(fraction, doubles) : { mode: 'auto' };
+  }
+  return { depth: prefs.depth, samples: prefs.samples, mode: prefs.mode };
+}
+
+const sameEngine = (held: TurnEvalSettings, wanted: TurnEvalSettings) =>
+  held.mode === wanted.mode && (wanted.mode === 'mcts' || (held.depth === wanted.depth && held.samples === wanted.samples));
+
 function resolveAnalyzeTarget(
   liveEvalView: boolean,
   analysisTurn: number | null,
   graph: Evaluation['graph'],
   prefs: Evaluation['prefs'],
   doubles: boolean,
-): TurnEvalSettings | { mode: 'auto' } | null {
+): AnalyzeTarget | null {
   if (liveEvalView || analysisTurn === null || analysisTurn < 1) return null;
-  if (graph.settings[analysisTurn - 1]) return null;
-  if (prefs.mode === 'auto') {
-    const fraction = graph.faintedFractions[analysisTurn - 1] ?? null;
-    return fraction !== null ? resolveAutoTurnSettings(fraction, doubles) : { mode: 'auto' };
-  }
-  return { depth: prefs.depth, samples: prefs.samples, mode: prefs.mode };
+  const wanted = setupSettings(analysisTurn, graph, prefs, doubles);
+  const held = graph.settings[analysisTurn - 1];
+  if (!held) return wanted;
+  if (!('depth' in wanted) || sameEngine(held, wanted)) return null;
+  return { ...wanted, again: true };
 }
 
 export function useEvalView(inputs: EvalViewInputs) {

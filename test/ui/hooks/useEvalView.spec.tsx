@@ -213,7 +213,7 @@ describe('useEvalView', () => {
     expect(spies.runGraphSweep.mock.calls[2][0]).toMatchObject({ from: 6, to: 6 });
   });
 
-  test('a gap turn offers its analysis at the current settings, an analyzed turn offers nothing', () => {
+  test('a gap turn offers its analysis at the current settings, a turn analyzed at them offers nothing', () => {
     const graph = evalGraph('singles', {
       settings: [
         { depth: 1, samples: 1, mode: 'matrix' }, { depth: 2, samples: 3, mode: 'matrix' }, { depth: 3, samples: 1, mode: 'matrix' },
@@ -224,10 +224,10 @@ describe('useEvalView', () => {
     const { evaluation } = evaluationOf({ graph, prefs: { depth: 2, samples: 3, mode: 'matrix' } });
     const targetAt = (analysisTurn: number | null, extra: Partial<EvalViewInputs> = {}) =>
       renderHook(() => useEvalView(inputs(evaluation, { analysisTurn, ...extra }))).result.current.analyzeTarget;
-    expect(targetAt(1)).toBeNull();
+    expect(targetAt(1)).toEqual({ depth: 2, samples: 3, mode: 'matrix', again: true });
     expect(targetAt(2)).toBeNull();
-    expect(targetAt(3)).toBeNull();
-    expect(targetAt(4)).toBeNull();
+    expect(targetAt(3)).toEqual({ depth: 2, samples: 3, mode: 'matrix', again: true });
+    expect(targetAt(4)).toEqual({ depth: 2, samples: 3, mode: 'matrix', again: true });
     expect(targetAt(5)).toEqual({ depth: 2, samples: 3, mode: 'matrix' });
     expect(targetAt(null)).toBeNull();
     expect(targetAt(5, { liveEvalView: true })).toBeNull();
@@ -239,6 +239,24 @@ describe('useEvalView', () => {
     expect(autoAt(5, { replayGameType: 'doubles', evalIsDoubles: true })).toEqual({ depth: 1, samples: 1, mode: 'mcts' });
     expect(autoAt(6)).toEqual({ depth: 1, samples: 1, mode: 'mcts' });
     expect(autoAt(7)).toEqual({ mode: 'auto' });
+    expect(autoAt(4)).toBeNull();
+    expect(autoAt(1)).toEqual({ depth: 1, samples: 3, mode: 'matrix', again: true });
+  });
+
+  test.each([
+    ['singles', false, 'singles' as const],
+    ['doubles', true, 'doubles' as const],
+  ])('%s: a turn that holds another engine\'s result offers its analysis again at Setup\'s engine, and the click redoes that turn only', (_kind, doubles, replayGameType) => {
+    const matrix = { depth: 1, samples: 1, mode: 'matrix' } as const;
+    const tree = { depth: 1, samples: 1, mode: 'mcts' } as const;
+    const graph = evalGraph('singles', { settings: [matrix, tree, null, null, null, null, null, null, null, null] });
+    const { evaluation, spies } = evaluationOf({ graph, prefs: tree });
+    const at = (analysisTurn: number) => renderHook(() => useEvalView(inputs(evaluation, { analysisTurn, replayGameType, evalIsDoubles: doubles })));
+    expect(at(1).result.current.analyzeTarget).toEqual({ ...tree, again: true });
+    expect(at(2).result.current.analyzeTarget).toBeNull();
+    const first = at(1);
+    act(() => first.result.current.handleAnalyzeTurn());
+    expect(spies.runGraphSweep.mock.calls[0][0]).toMatchObject({ from: 1, to: 2, doubles });
   });
 
   test('the analyze click sweeps the gap turn and its follow-up at the current settings', () => {
@@ -269,7 +287,7 @@ describe('useEvalView', () => {
     expect(spies.runGraphSweep.mock.calls.map(call => (call[0] as { doubles: boolean }).doubles)).toEqual([false, false, true, true]);
     expect(singles.result.current.analyzeTarget).toEqual({ depth: 1, samples: 1, mode: 'matrix' });
     expect(doubles.result.current.analyzeTarget).toEqual(tree);
-    expect(renderHook(() => useEvalView(inputs(evaluation, { analysisTurn: 1 }))).result.current.analyzeTarget).toBeNull();
+    expect(renderHook(() => useEvalView(inputs(evaluation, { analysisTurn: 1 }))).result.current.analyzeTarget).toEqual({ depth: 1, samples: 1, mode: 'matrix', again: true });
   });
 
   test('the analyzed result follows the selected turn in replay view and the live result on the sim', () => {

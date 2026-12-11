@@ -98,6 +98,11 @@ describe('GameGraphSection', () => {
     expect(screen.getByRole('button', { name: 'Re-analyze' })).toBeEnabled();
   });
 
+  test('the turn view shows the analyze button beside a turn that already holds a result', () => {
+    render(<GameGraphSection {...props({ currentTurn: 3, result: evalResult(), hasAnalyzeTurn: true, analyzeTurn: <button type="button">analyze</button> })} />);
+    expect(screen.getByRole('button', { name: 'analyze' })).toBeInTheDocument();
+  });
+
   test('no stopped note while nothing was stopped or the sweep runs again', () => {
     const { rerender } = render(<GameGraphSection {...props({ graph: evalGraph('singles', { stopped: null }) })} />);
     expect(screen.queryByText(/Analysis stopped/)).toBeNull();
