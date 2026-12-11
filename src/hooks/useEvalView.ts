@@ -296,7 +296,6 @@ function useAnalyzedTurn(inputs: EvalViewInputs, analyzeTurnNow: (turn: number) 
   return { analyzedResult, analyzedSettings, analyzeTarget, handleAnalyzeTurn };
 }
 
-/** What the turn card's analyze button runs: Setup's engine; `again` marks a turn that holds another engine's result. */
 export type AnalyzeTarget = (TurnEvalSettings | { mode: 'auto' }) & { again?: true };
 
 function setupSettings(
