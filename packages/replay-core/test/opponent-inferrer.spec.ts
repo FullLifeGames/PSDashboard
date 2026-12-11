@@ -549,4 +549,18 @@ describe('the nature the simulator writes on an open team sheet', () => {
     const staraptor = parseShowteamSheet(log, 'p1')?.find(entry => entry.species === 'Staraptor');
     expect(staraptor?.nature).toBe('Adamant');
   });
+
+  describe('the inferred opponent info books a sheet nature as revealed', () => {
+    const { log } = JSON.parse(readFileSync(new URL('./fixtures/gen9championsvgc2026regmbbo3-2634204248.json', import.meta.url), 'utf-8')) as { log: string };
+    const natureOf = (side: 'p1' | 'p2') => inferOpponentTeam(log, side).pokemon.find(entry => entry.species === 'Staraptor')?.nature;
+
+    test.each([['p1', 'Adamant'], ['p2', 'Jolly']] as const)('Champions VGC, side %s', (side, expected) => {
+      expect(natureOf(side)).toMatchObject({ value: expected, source: 'revealed' });
+    });
+
+    test('Scarlet/Violet VGC: an empty sheet nature books none', () => {
+      const info = inferOpponentTeam(sheetLog('gen9vgc2025regi', 3), 'p2');
+      expect(info.pokemon.map(entry => entry.nature)).toEqual([undefined, undefined]);
+    });
+  });
 });
