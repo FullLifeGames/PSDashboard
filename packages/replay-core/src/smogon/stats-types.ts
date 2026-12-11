@@ -37,6 +37,7 @@ export interface SpeciesUsageSet {
   item?: UsageProbability;
   moves: UsageProbability[];
   spread?: UsageSpread;
+  spreads: UsageSpread[];
   sourceDetail: string;
 }
 

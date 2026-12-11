@@ -512,7 +512,6 @@ describe('unknown-forme marker from team preview', () => {
 describe('the nature the simulator writes on an open team sheet', () => {
   const NATURES = Dex.natures.all().map(nature => nature.name);
   const nature = (index: number) => NATURES[index % NATURES.length];
-  // Reg M-A has no simulator format: the corpus plays it under the `champions` mod, which the Reg M-C rows read.
   const FAMILIES = [
     { name: 'Champions VGC Reg M-B', formatid: 'gen9championsvgc2026regmb', writesNature: true },
     { name: 'Champions VGC Reg M-B Bo3', formatid: 'gen9championsvgc2026regmbbo3', writesNature: true },
