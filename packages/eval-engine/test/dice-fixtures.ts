@@ -96,7 +96,7 @@ export function sweepSelection<T>(items: readonly T[], sweep?: string): T[] {
   return Array.from({ length: size }, (_, index) => items[Math.floor(((index + 0.5) * items.length) / size)]);
 }
 
-/** Every case under DICE_SWEEPS=full; else Generation 9 and Champions in every mode, and the oldest rules of each other mode. */
+/** Every case under DICE_SWEEPS=full; else Generation 9, Champions and the oldest rules of each mode. */
 export function sampleCases<T extends { rules: Rules; mode: Mode; vgc?: boolean }>(cases: readonly T[]): T[] {
   if (SWEEPS_FULL) return [...cases];
   const key = (each: T) => `${each.mode}${each.vgc ? ' vgc' : ''}`;

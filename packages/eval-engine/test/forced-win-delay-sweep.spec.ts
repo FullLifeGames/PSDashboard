@@ -11,7 +11,6 @@ import { dexOfRules, inGame, SWEEP_CASES, sweepMoves } from './dice-sweep-suppor
 import { battleOf } from './power-oracle';
 import { chancesOf, delayBoard, foeClick, missOf, ownClick, PP_LISTS, proofOf, stalledCell, strikeOf, WELL_UNDER_100 } from './forced-win-delay-support';
 
-// `DICE_SWEEPS=full` plays every stalling move of every rule set; a plain run samples the rule sets and the PP lists.
 await loadSimMods('gen9championsou');
 
 const WITH_STALL = sampleCases(SWEEP_CASES.filter(({ rules }) => rules.generation >= 2));
