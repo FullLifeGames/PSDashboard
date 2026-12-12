@@ -239,26 +239,6 @@ describe('useEvalView', () => {
     ]);
   });
 
-  test('a held result offers analyze again only where the click can replace it', () => {
-    const graph = evalGraph('singles', {
-      settings: [
-        { depth: 2, samples: 3, mode: 'matrix' }, { depth: 1, samples: 1, mode: 'matrix' }, { depth: 1, samples: 1, mode: 'mcts' },
-        { depth: 3, samples: 3, mode: 'matrix' }, null, null, null, null, null, null,
-      ],
-      faintedFractions: Array(10).fill(0.1),
-    });
-    const targetAt = (prefs: object, analysisTurn: number, extra: Partial<EvalViewInputs> = {}) =>
-      renderHook(() => useEvalView(inputs(evaluationOf({ graph, prefs }).evaluation, { analysisTurn, ...extra }))).result.current.analyzeTarget;
-    const asDoubles = { replayGameType: 'doubles', evalIsDoubles: true } as const;
-    for (const extra of [{}, asDoubles]) {
-      expect(targetAt({ depth: 1, samples: 3, mode: 'matrix' }, 1, extra)).toBeNull();
-      expect(targetAt({ depth: 1, samples: 1, mode: 'matrix' }, 4, extra)).toBeNull();
-      expect(targetAt({ depth: 2, samples: 3, mode: 'matrix' }, 2, extra)).toMatchObject({ depth: 2, again: true });
-      expect(targetAt({ depth: 2, samples: 3, mode: 'mcts' }, 1, extra)).toMatchObject({ mode: 'mcts', again: true });
-      expect(targetAt({ depth: 2, samples: 3, mode: 'matrix' }, 3, extra)).toMatchObject({ mode: 'matrix', again: true });
-    }
-  });
-
   test('the analyze click sweeps the gap turn and its follow-up at the current settings', () => {
     const graph = evalGraph('singles', { settings: Array(10).fill(null), faintedFractions: Array(10).fill(null) });
     const { evaluation, spies } = evaluationOf({ graph, prefs: { depth: 2, samples: 3, mode: 'matrix' } });
@@ -510,5 +490,19 @@ describe('useFormatOffersTera', () => {
   test('a switch that is off never asks and is never pending', () => {
     const { result } = renderHook(() => useFormatOffersTera('gen9ou', false));
     expect(result.current).toEqual({ offers: false, pending: false });
+  });
+});
+
+describe('useEvalView analyze again', () => {
+  test('a held result offers analyze again only where the click can replace it', () => {
+    const held = [{ depth: 2, samples: 3, mode: 'matrix' }, { depth: 1, samples: 1, mode: 'matrix' }, { depth: 1, samples: 1, mode: 'mcts' }, { depth: 3, samples: 3, mode: 'matrix' }];
+    const graph = evalGraph('singles', { settings: [...held, ...Array(6).fill(null)], faintedFractions: Array(10).fill(0.1) });
+    const at = (prefs: object, turn: number, extra: object) =>
+      renderHook(() => useEvalView(inputs(evaluationOf({ graph, prefs }).evaluation, { analysisTurn: turn, ...extra }))).result.current.analyzeTarget;
+    for (const extra of [{}, { replayGameType: 'doubles', evalIsDoubles: true }]) {
+      const m = (depth: number, mode = 'matrix') => ({ depth, samples: 3, mode });
+      expect([at(m(1), 1, extra), at(m(1), 4, extra), at(m(2), 2, extra), at(m(2, 'mcts'), 1, extra), at(m(2), 3, extra)])
+        .toEqual([null, null, { ...m(2), again: true }, { ...m(2, 'mcts'), again: true }, { ...m(2), again: true }]);
+    }
   });
 });
