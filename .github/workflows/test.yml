@@ -361,6 +361,7 @@ jobs:
     name: Live Showdown client, no required check
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    continue-on-error: true
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
