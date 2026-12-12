@@ -79,7 +79,7 @@ function decisionSentences(analysis: TurnAnalysis, playerNames: PlayerNames): st
   if (p2Clause) sentences.push(p2Clause);
   if (analysis.chanceDelta !== null && Math.abs(analysis.chanceDelta) >= CHANCE_THRESHOLD) {
     sentences.push(chanceRolled(analysis) === false
-      ? `On top of that, the estimate moved ${winDeltaText(analysis.chanceDelta)} with no roll behind it.`
+      ? `On top of that, the part no roll explains is ${winDeltaText(analysis.chanceDelta)}.`
       : `On top of that, luck contributed ${winDeltaText(analysis.chanceDelta)}.`);
   }
   return sentences;
@@ -95,7 +95,7 @@ function chanceSentences(analysis: TurnAnalysis, playerNames: PlayerNames, decid
       `toward ${decided.key === 'p1' ? playerNames[0] : playerNames[1]} (${winDeltaText(delta)}).`];
   }
   const sentence = chanceRolled(analysis) === false
-    ? `Both sides picked reasonable options; the estimate moved ${winDeltaText(delta)} with no roll behind it.`
+    ? `Both sides picked reasonable options; the part no roll explains is ${winDeltaText(delta)}.`
     : 'Both sides picked reasonable options; the swing came from how the turn rolled ' +
       `(${winDeltaText(delta)}).`;
   const walked = walkedSentence(analysis, playerNames);

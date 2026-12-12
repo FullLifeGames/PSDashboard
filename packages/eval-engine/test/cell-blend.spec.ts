@@ -411,7 +411,7 @@ describe('the report reads the played cell when the turn has no protocol', () =>
     expect(rolledCard.rolledFor).toEqual({ p1: true, p2: true });
     expect(reReadCard.rolledFor).toEqual({ p1: false, p2: false });
     expect(summarizeTurn(rolledCard, names)).toContain('how the turn rolled');
-    expect(summarizeTurn(reReadCard, names)).toContain('with no roll behind it');
+    expect(summarizeTurn(reReadCard, names)).toContain('the part no roll explains is');
     expect(summarizeTurn(reReadCard, names)).not.toContain('how the turn rolled');
   });
 

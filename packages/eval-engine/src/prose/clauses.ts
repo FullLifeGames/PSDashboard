@@ -116,7 +116,7 @@ export function readCreditClause(name: string, side: SideAnalysis, ownLuck: numb
   const luck = ownLuck !== null && Math.abs(ownLuck) >= TIER_THRESHOLDS.inaccuracy
     ? rolled
       ? ` On top of that, luck contributed ${winDeltaText(ownLuck)} for ${name}.`
-      : ` On top of that, the estimate moved ${winDeltaText(ownLuck)} for ${name} with no roll behind it.`
+      : ` On top of that, the part no roll explains is ${winDeltaText(ownLuck)} for ${name}.`
     : '';
   return `${name} ${playedVerb(playedLabel(side))}, a read the engine gave no weight: ${when} it stood ` +
     `${winDeltaText(credit.payoff)} over the safe ${choiceNoun(side.safe.label)} (${winPctText(side.safe.worstCase, side.faintedFraction)} guaranteed).` +
