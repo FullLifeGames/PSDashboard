@@ -13,6 +13,7 @@ import { makePreviewAcquire, type TeamBuildSources } from '../lib/eval-acquire';
 import { evalStorePrefix } from '../lib/eval-cache-store';
 import { rolledCopyParams } from '../lib/rolled-copy-stage';
 import { engineCacheTag } from '../lib/eval/engine-setting';
+import { supersedesStored } from './evaluation/prefs';
 import { keptPlayed } from './evaluation/sweep-core';
 import {
   resolveTeraPreference, parseLeadSpecies, parsePlayedActions, parsePlayedActionsDoubles, replacementRounds,
@@ -326,6 +327,7 @@ function resolveAnalyzeTarget(
   const held = graph.settings[analysisTurn - 1];
   if (!held) return wanted;
   if (!('depth' in wanted) || sameEngine(held, wanted)) return null;
+  if (!supersedesStored(held, wanted, prefs.mode, graph.faintedFractions[analysisTurn - 1], doubles)) return null;
   return { ...wanted, again: true };
 }
 

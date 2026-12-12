@@ -227,7 +227,7 @@ describe('useEvalView', () => {
     const again = { depth: 2, samples: 3, mode: 'matrix', again: true };
     const asDoubles = { replayGameType: 'doubles', evalIsDoubles: true } as const;
     expect([1, 2, 3, 4, 5, null].map(turn => targetAt(turn)).concat(targetAt(5, { liveEvalView: true }), targetAt(1, asDoubles), targetAt(2, asDoubles)))
-      .toEqual([again, null, again, again, { depth: 2, samples: 3, mode: 'matrix' }, null, null, again, null]);
+      .toEqual([again, null, null, again, { depth: 2, samples: 3, mode: 'matrix' }, null, null, again, null]);
 
     const auto = evaluationOf({ graph, prefs: { mode: 'auto' } }).evaluation;
     const autoAt = (analysisTurn: number, extra: Partial<EvalViewInputs> = {}) =>
@@ -237,6 +237,26 @@ describe('useEvalView', () => {
       { depth: 1, samples: 3, mode: 'matrix' }, { depth: 1, samples: 1, mode: 'mcts' }, { depth: 1, samples: 1, mode: 'mcts' }, null,
       { depth: 1, samples: 3, mode: 'matrix', again: true }, { mode: 'auto' },
     ]);
+  });
+
+  test('a held result offers analyze again only where the click can replace it', () => {
+    const graph = evalGraph('singles', {
+      settings: [
+        { depth: 2, samples: 3, mode: 'matrix' }, { depth: 1, samples: 1, mode: 'matrix' }, { depth: 1, samples: 1, mode: 'mcts' },
+        { depth: 3, samples: 3, mode: 'matrix' }, null, null, null, null, null, null,
+      ],
+      faintedFractions: Array(10).fill(0.1),
+    });
+    const targetAt = (prefs: object, analysisTurn: number, extra: Partial<EvalViewInputs> = {}) =>
+      renderHook(() => useEvalView(inputs(evaluationOf({ graph, prefs }).evaluation, { analysisTurn, ...extra }))).result.current.analyzeTarget;
+    const asDoubles = { replayGameType: 'doubles', evalIsDoubles: true } as const;
+    for (const extra of [{}, asDoubles]) {
+      expect(targetAt({ depth: 1, samples: 3, mode: 'matrix' }, 1, extra)).toBeNull();
+      expect(targetAt({ depth: 1, samples: 1, mode: 'matrix' }, 4, extra)).toBeNull();
+      expect(targetAt({ depth: 2, samples: 3, mode: 'matrix' }, 2, extra)).toMatchObject({ depth: 2, again: true });
+      expect(targetAt({ depth: 2, samples: 3, mode: 'mcts' }, 1, extra)).toMatchObject({ mode: 'mcts', again: true });
+      expect(targetAt({ depth: 2, samples: 3, mode: 'matrix' }, 3, extra)).toMatchObject({ mode: 'matrix', again: true });
+    }
   });
 
   test('the analyze click sweeps the gap turn and its follow-up at the current settings', () => {
