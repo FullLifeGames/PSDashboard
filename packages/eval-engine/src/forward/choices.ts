@@ -42,6 +42,9 @@ function isBarred(move: RequestMove, liveDisabled: ReadonlySet<string>): boolean
   return !isLockedEntry(move) && liveDisabled.has(requestMoveKey(move));
 }
 
+// eslint-disable-next-line names/no-new-dex-name -- a fully barred slot becomes Struggle in the sim (side.js chooseMove)
+const STRUGGLE: ChoiceOption = { choice: 'move struggle', label: 'Struggle' };
+
 function slotGimmicks(entry: ActiveRequestSlot, allowTera: boolean): { canTera: boolean; canMega: boolean; canUltra: boolean } {
   return {
     canTera: allowTera && !!entry.canTerastallize,
@@ -141,6 +144,7 @@ function slotChoicesFor(
     }
   }
 
+  if (choices.length === 0 && entry.moves.length > 0) choices.push({ ...STRUGGLE, once: false, bench: null });
   if (!trapped) choices.push(...benchSwitches(sideState));
   return choices;
 }
@@ -264,6 +268,7 @@ function singlesMoveChoices(
     options.push({ choice: `move ${key}`, label: move.move });
     pushSinglesGimmicks(options, key, move, active, activeTera);
   }
+  if (options.length === 0 && active.moves.length > 0) options.push(STRUGGLE);
 }
 
 function singlesChoices(

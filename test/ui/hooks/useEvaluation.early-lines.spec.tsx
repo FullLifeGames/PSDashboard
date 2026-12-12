@@ -32,7 +32,7 @@ vi.mock('../../../src/lib/eval-cache-store', async importOriginal => {
 const { useEvaluation } = await import('../../../src/hooks/useEvaluation');
 
 const position = () => JSON.stringify({ sides: [{ pokemon: [{ hp: 100, fainted: false }] }] });
-const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, auto: false, autoAnalyze: false, tera: 'auto' as const };
+const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, autoAnalyze: false, tera: 'auto' as const };
 const LINES = [singlesLine as EvalLine];
 const settings = { depth: 1 as const, samples: 1 as const, mode: 'mcts' as const, tera: false as const, ruleset: 'standard' as const };
 

@@ -1,5 +1,5 @@
 import type { Battle, BoostsTable, Pokemon, PokemonSet, Side } from '@pkmn/sim';
-import { isChampionsSimFormat } from '../forward/sim-mods.ts';
+import { customGameOf } from '@fulllifegames/replay-core';
 import { twinBattle } from '../sim-ask/index.ts';
 import { EVAL_WEIGHTS } from './weights.ts';
 import { livingMons, livingOf, usableSlots } from './threat.ts';
@@ -9,12 +9,14 @@ import {
 import { residualReader, type Residuals } from './residuals.ts';
 import { hitReader, type HitReader } from './contact.ts';
 import { stageStands } from './switch-out.ts';
+import { statusApplied } from './status-factor.ts';
 
 // A stage bites a foe when the foe leaves it alone and it moves the 1v1 race within BITE_TURNS (score/boost-race.ts).
 // Not a foe that plays Unaware (ModifyBoost) or can take the stages away. A drop counts while its holder can't leave.
 
 export function stageValue(active: Pokemon, stat: string, stage: number): number {
-  const statusDiscount = EVAL_WEIGHTS.boostStatusDiscount[active.status] ?? 1;
+  const discount = EVAL_WEIGHTS.boostStatusDiscount[active.status];
+  const statusDiscount = discount === undefined ? 1 : statusApplied(active, discount);
   const statWeight = stat === 'atk' || stat === 'spa' || stat === 'spe' ? 1 : 0.5;
   const magnitude = EVAL_WEIGHTS.boostSchedule[Math.min(Math.abs(stage), 6)];
   return Math.sign(stage) * statWeight * magnitude * statusDiscount;
@@ -28,7 +30,7 @@ const body = (species: string, moves: string[]): PokemonSet => ({
 
 /** The twin battle's format: a singles custom game of the battle's generation, on the Champions mod where it runs. */
 export function removalFormat(battle: Battle): string {
-  return `gen${battle.gen}${isChampionsSimFormat(battle.format.id) ? 'champions' : ''}customgame`;
+  return customGameOf(battle.dex);
 }
 
 function playedRemoval(format: string, moveId: string, benched: boolean): boolean {

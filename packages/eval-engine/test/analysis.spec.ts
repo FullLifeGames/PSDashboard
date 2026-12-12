@@ -209,3 +209,39 @@ test("the null guard reads the defender's Tera type from the other side", () => 
   expect(analysis.p2.bestNull?.reason).toBe('Gholdengo (Tera Flying) is immune to Ground-type moves');
   expect(analysis.p1.bestNull?.reason).toBe('Snorlax is immune to Ghost-type moves');
 });
+
+describe('doubles: the hindsight read of a side with a slot that fell before it moved', () => {
+  const p1Choices = ['move icywind, move protect', 'move tackle 1, move protect', 'move icywind, move tackle 1'];
+  const p1Labels = ['Icy Wind + Protect', 'Tackle→Incineroar + Protect', 'Icy Wind + Tackle→Incineroar'];
+  const values = [[-0.30, 0.20], [0.40, 0.10], [0.00, 0.10]];
+  const mark = { before: [], speedMoved: false, activations: [] };
+  const readFor = (rows: number[], fell: boolean) => {
+    const shape = doublesShape();
+    const result: EvalResult = {
+      score: 0.05, interval: 0.02, depthCompleted: 1,
+      perSide: {
+        p1: rows.map(i => rowOf(p1Choices[i], p1Labels[i], 0.10 - 0.05 * i)),
+        p2: shape.p2Choices.map((choiceId, j) => rowOf(choiceId, shape.p2Labels[j], -0.05 - j * 0.01)),
+      },
+      matrix: {
+        p1Labels: rows.map(i => p1Labels[i]), p2Labels: shape.p2Labels, p1Choices: rows.map(i => p1Choices[i]), p2Choices: shape.p2Choices,
+        values: rows.map(i => values[i]),
+        mixes: { p1: rows.map(() => 0.5), p2: shape.p2Choices.map(() => 0.5) },
+      },
+    };
+    const played: PlayedTurn = { ...shape.played, p1Slots: [null, { kind: 'move', name: 'Protect', targetLoc: null }], ...(fell ? { fell: { p1: [mark, null] } } : {}) };
+    return analyzeTurn({ turn: 6, result, played, playedOutcome: 0, scoreBefore: 0.05, scoreAfter: 0.0 }).p1.hindsightRead;
+  };
+
+  test('only rows that hold the stand-in at the fallen slot answer the click, and the response names the slot that moved', () => {
+    expect(readFor([0, 1, 2], false)).toMatchObject({ response: 'Tackle→Incineroar + Protect', gain: 0.7 });
+    const read = readFor([0, 1, 2], true);
+    expect(read).toMatchObject({ response: 'Tackle→Incineroar', playedValue: -0.3 });
+    expect(read?.gain).toBeCloseTo(0.3, 10);
+  });
+
+  test('a better row that differs only in the fallen slot is no read', () => {
+    expect(readFor([0, 1], false)?.gain).toBeCloseTo(0.7, 10);
+    expect(readFor([0, 1], true)).toBeUndefined();
+  });
+});

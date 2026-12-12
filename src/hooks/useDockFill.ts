@@ -256,10 +256,10 @@ function useFillApply(inputs: DockFillInputs, key: string, eligible: boolean, ma
 
 type Apply = ReturnType<typeof useFillApply>['apply'];
 
-function startedByHousekeeping(liveTip: boolean, prefs: Pick<Evaluation['prefs'], 'auto' | 'autoAnalyze'>, status: Evaluation['status']): boolean {
-  if (!liveTip) return false;
-  if (prefs.auto && status === 'stale') return true;
-  return prefs.autoAnalyze && (status === 'idle' || status === 'stale');
+function startedByHousekeeping(position: { liveTip: boolean; behindTip: boolean }, prefs: Pick<Evaluation['prefs'], 'autoAnalyze'>, status: Evaluation['status']): boolean {
+  if (position.behindTip) return status === 'stale' || status === 'idle';
+  if (!position.liveTip) return false;
+  return status === 'stale' || (prefs.autoAnalyze && status === 'idle');
 }
 
 function useFillTrigger(inputs: DockFillInputs, key: string, eligible: boolean, running: boolean, apply: Apply, settledRef: FillMarks['settledRef']) {
@@ -284,11 +284,11 @@ function useFillTrigger(inputs: DockFillInputs, key: string, eligible: boolean, 
     // A position the user stopped stays stopped, also after a game analysis took the run and gave it back.
     if (stoppedHere) return;
     if (attemptRef.current === key || (running && !current.foreign)) return;
-    if (!current.foreign && startedByHousekeeping(liveTip, evaluation.prefs, liveEvalStatus)) return;
+    if (!current.foreign && startedByHousekeeping({ liveTip, behindTip: !liveTip && evalViewKey.startsWith('variation:') }, evaluation.prefs, liveEvalStatus)) return;
     attemptRef.current = key;
     current.foreign = false;
     handleEvaluate({ onResult: result => apply(key, result) });
-  }, [key, eligible, attempted, running, evaluation.status, evaluation.stopped, evaluation.result, evaluation.prefs, liveEvalStatus, liveTip, handleEvaluate, apply, settledRef, updateBase, stoppedAt]);
+  }, [key, eligible, attempted, running, evaluation.status, evaluation.stopped, evaluation.result, evaluation.prefs, liveEvalStatus, liveTip, evalViewKey, handleEvaluate, apply, settledRef, updateBase, stoppedAt]);
 }
 
 function landedView(landed: Settled | null, liveTip: boolean): Pick<DockFillView, 'engine' | 'choices' | 'deferred'> {

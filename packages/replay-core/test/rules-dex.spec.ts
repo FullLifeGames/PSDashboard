@@ -4,7 +4,7 @@ import { createInferrerState } from '../src/inference/inferrer-state';
 import { readLine } from '../src/inference/log-line';
 import { dexOf, dexOfCalc, dexOfSources, formatRules, logRules, rulesDex, simFormats, statIds } from '../src/rules-dex';
 import { calcGenerationFor } from '../src/calc-gen';
-import { replayRules } from '../src/replay-format';
+import { getBranchSimulatorFormat, replayRules } from '../src/replay-format';
 import { applyCoherenceVetoes, type MoveCandidate } from '../src/set-coherence';
 import { inferOpponentTeam } from '../src/opponent-inferrer';
 import { enrichTeamInfo } from '../src/team-info';
@@ -19,6 +19,13 @@ describe('rulesDex', () => {
     expect(() => rulesDex(0)).toThrow(/Champions mod is not registered/);
     expect(() => dexOfCalc(calcGenerationFor(9, 'champions'))).toThrow(/Champions mod is not registered/);
     expect(() => dexOfSources('gen9championsou')).toThrow(/Champions mod is not registered/);
+  });
+
+  test('a format, a log or a replay of a Champions regulation throws before the mod is registered, never reads the base mod', () => {
+    expect(() => formatRules('gen9championsvgc2026regmb')).toThrow(/Champions mod is not registered/);
+    expect(() => logRules('|gen|9\n|tier|[Gen 9 Champions] VGC 2026 Reg M-B\n')).toThrow(/Champions mod is not registered/);
+    expect(() => replayRules({ formatid: 'gen9championsvgc2026regmb' })).toThrow(/Champions mod is not registered/);
+    expect(() => getBranchSimulatorFormat({ formatid: 'gen9championsvgc2026regmb' })).toThrow(/Champions mod is not registered/);
   });
 
   test('every other game reads the Dex of its generation, clamped to the generations the simulator knows', () => {

@@ -96,6 +96,15 @@ export function sweepSelection<T>(items: readonly T[], sweep?: string): T[] {
   return Array.from({ length: size }, (_, index) => items[Math.floor(((index + 0.5) * items.length) / size)]);
 }
 
+/** Every case under DICE_SWEEPS=full; else Generation 9, Champions and the oldest rules of each mode. */
+export function sampleCases<T extends { rules: Rules; mode: Mode; vgc?: boolean }>(cases: readonly T[]): T[] {
+  if (SWEEPS_FULL) return [...cases];
+  const key = (each: T) => `${each.mode}${each.vgc ? ' vgc' : ''}`;
+  const oldest = new Map<string, T>();
+  for (const each of cases) if (!oldest.has(key(each))) oldest.set(key(each), each);
+  return cases.filter(each => each.rules.generation === 9 || oldest.get(key(each)) === each);
+}
+
 export function standing(battle: Battle): string {
   const state = battle as unknown as { turn: number; quickClawRoll?: boolean; queue: { list: unknown[] }; activeMove: { id: string } | null };
   return `${fingerprint(battle, battle.sides.flatMap(side => side.pokemon), 'tackle')}|${state.turn}|${state.quickClawRoll}|${state.queue.list.length}|${state.activeMove?.id ?? ''}`;

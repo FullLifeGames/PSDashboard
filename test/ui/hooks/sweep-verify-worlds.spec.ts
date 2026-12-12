@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { EvalResult } from '@fulllifegames/eval-engine';
+import type { EvalResult, PlayedTurn } from '@fulllifegames/eval-engine';
 import { clearWorldPositions, registerWorldPositions, worldPositionsOf } from '../../../src/lib/eval/world-positions';
 
 // The position strings are real serialized shapes: `patchSerializedItem` reads them.
+const played = vi.hoisted(() => ({ index: 1 }));
 vi.mock('../../../src/hooks/evaluation/sweep-types', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../src/hooks/evaluation/sweep-types')>()),
-  matchOrPhantom: (result: EvalResult, side: 'p1' | 'p2') => result.perSide[side][1],
+  matchOrPhantom: (result: EvalResult, side: 'p1' | 'p2') => result.perSide[side][played.index],
 }));
-const { probeSensitivity } = await import('../../../src/hooks/evaluation/sweep-verify');
+const { probeSensitivity, verifyFlagged } = await import('../../../src/hooks/evaluation/sweep-verify');
 
 const mon = (species: string, item: string) => ({ set: { species, item }, item: item.toLowerCase(), isActive: true });
 const position = (...species: string[]) => JSON.stringify({ formatid: 'gen9customgame', sides: [{ pokemon: [] }, { pokemon: species.map(name => mon(name, 'Leftovers')) }] });
@@ -21,12 +22,17 @@ const result: EvalResult = {
 };
 
 const asked: string[] = [];
+const pairs: [string, string, string][] = [];
 const env = () => ({
-  params: { rules: { gen: 9 }, sensitivityTargetsFor: () => [{ species: 'Heatran', items: ['Air Balloon'] }] },
-  clientRef: { current: { evalPair: vi.fn(async (serialized: string) => { asked.push(serialized); return 0.2; }) } },
+  params: { rules: { gen: 9 }, sensitivityTargetsFor: async () => [{ species: 'Heatran', items: ['Air Balloon'] }] },
+  clientRef: {
+    current: {
+      evalPair: vi.fn(async (serialized: string, p1: string, p2: string) => { asked.push(serialized); pairs.push([serialized, p1, p2]); return 0.2; }),
+    },
+  },
 }) as never;
 
-beforeEach(() => { asked.length = 0; clearWorldPositions(); });
+beforeEach(() => { asked.length = 0; pairs.length = 0; played.index = 1; clearWorldPositions(); });
 afterEach(() => clearWorldPositions());
 
 describe('the item-sensitivity probe over the worlds', () => {
@@ -50,5 +56,71 @@ describe('the item-sensitivity probe over the worlds', () => {
     await probeSensitivity(env(), async () => alone, result, null, { depth: 1, samples: 1, tera: false, ruleset: 'vgc' }, null);
     expect(asked.length).toBeGreaterThan(0);
     expect(worldPositionsOf(asked[0])).toBeNull();
+  });
+});
+
+describe('the deep pass and the probes price the grading reference', () => {
+  const settings = { depth: 1, samples: 1, tera: false, ruleset: 'vgc' } as const;
+  const act = { kind: 'move', name: 'Protect', tera: false, targetLoc: null } as const;
+  const fellMark = { before: [], speedMoved: false, activations: [] };
+  const doublesTurn = { p1: null, p2: null, p1Slots: [null, act], p2Slots: [act, act], fell: { p1: [fellMark, null] } } as unknown as PlayedTurn;
+  const doubles = (referenceEv: number): EvalResult => ({
+    score: 0, interval: 0, depthCompleted: 1,
+    perSide: {
+      p1: [row('switch 3, move 1', 0.6), row('move 2, move 3', referenceEv), row('move 2, move 1', 0.1)],
+      p2: [row('move 1, move 2', 0.1), row('move 1, move 3', 0.05), row('move 1, move 1', 0)],
+    },
+  });
+  const singles: EvalResult = {
+    score: 0, interval: 0, depthCompleted: 1,
+    perSide: { p1: [row('move 1', 0.6), row('move 2', 0.1)], p2: [row('move 1', 0), row('move 2', -0.1)] },
+  };
+
+  test('doubles: a slot without a choice is verified against the reference row, not the top row', async () => {
+    played.index = 2;
+    const verification = await verifyFlagged(env(), async () => 'serialized', doubles(0.5), doublesTurn, settings);
+    expect(verification?.p1).toBeDefined();
+    expect(verification?.p2).toBeUndefined();
+    expect(pairs.map(([, p1, p2]) => `${p1} | ${p2}`)).toEqual(['move 2, move 1 | move 1, move 1', 'move 2, move 3 | move 1, move 1']);
+  });
+
+  test('doubles: a top row that outscores the played row does not flag a side whose reference stands within the threshold', async () => {
+    played.index = 2;
+    expect(await verifyFlagged(env(), async () => 'serialized', doubles(0.2), doublesTurn, settings)).toBeNull();
+    expect(pairs).toEqual([]);
+  });
+
+  test('singles: the top row is still the one verified', async () => {
+    const verification = await verifyFlagged(env(), async () => 'serialized', singles, null, settings);
+    expect(verification?.p1).toBeDefined();
+    expect(pairs.map(([, p1, p2]) => `${p1} | ${p2}`)).toEqual(['move 2 | move 2', 'move 1 | move 2']);
+  });
+
+  test('doubles: the probe prices the reference row of the flagged side', async () => {
+    played.index = 2;
+    const position1 = position('Heatran');
+    const out = await probeSensitivity(env(), async () => position1, doubles(0.5), doublesTurn, settings, null);
+    expect(out?.p1?.length).toBe(1);
+    expect(pairs.map(([, p1]) => p1)).toEqual(['move 2, move 1', 'move 2, move 3']);
+  });
+
+  test('doubles: the probe reads the opposing side\'s own reference row for the bench body it may switch in', async () => {
+    played.index = 2;
+    const result = doubles(0.5);
+    result.perSide.p2 = [
+      { ...row('move 1, move 2', 0.1), label: 'Surf + Earth Power' },
+      { ...row('switch 3, move 3', 0.05), label: '→ Heatran' },
+      { ...row('move 1, move 3', 0), label: 'Surf + Protect' },
+    ];
+    const bench = JSON.stringify({ formatid: 'gen9customgame', sides: [{ pokemon: [] }, { pokemon: [{ set: { species: 'Heatran', item: 'Leftovers' }, item: 'leftovers', isActive: false }] }] });
+    const turn = { ...doublesTurn, p2Slots: [act, null], fell: { p1: [fellMark, null], p2: [null, fellMark] } } as unknown as PlayedTurn;
+    const out = await probeSensitivity(env(), async () => bench, result, turn, settings, null);
+    expect(out?.p1?.[0].species).toBe('Heatran');
+  });
+
+  test('singles: the probe prices the top row', async () => {
+    const out = await probeSensitivity(env(), async () => position('Heatran'), singles, null, settings, null);
+    expect(out?.p1?.length).toBe(1);
+    expect(pairs.map(([, p1]) => p1)).toEqual(['move 2', 'move 1']);
   });
 });

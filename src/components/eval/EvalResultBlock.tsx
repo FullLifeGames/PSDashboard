@@ -23,7 +23,7 @@ function ChoiceDetail({ choice, index, best, faintedFraction, tail }: {
     <>
       <span className="ps-eval-choice-main">
         <span style={{ color: '#778' }}>{index + 1}.</span>
-        <span style={{ color: '#cde', flex: '1 1 auto', minWidth: 0 }}>{choice.label}</span>
+        <span style={{ color: '#cde', flex: '1 1 8em', minWidth: 0 }}>{choice.label}</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', color: '#aab' }}>
           <MiniBar value={choice.ev} />
           {evPct}%

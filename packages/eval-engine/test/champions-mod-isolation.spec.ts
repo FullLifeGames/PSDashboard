@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { Battle, type PokemonSet } from '@pkmn/sim';
+import { Battle, Dex, type PokemonSet } from '@pkmn/sim';
 import { deserializeBattleExact, serializeBattleStable } from '../src/forward/serialize';
-import { loadSimMods } from '../src/forward/sim-mods';
+import { loadSimMods, simModsReady } from '../src/forward/sim-mods';
 
 // Own module graph (vitest isolates files): before the Champions mod loads, a Champions position must fail loudly,
 const set = (species: string, moves: string[]): PokemonSet => ({
@@ -20,6 +20,14 @@ describe('the Champions mod is loaded before a Champions battle', () => {
   test('a Champions position without the mod fails loudly', () => {
     expect(() => deserializeBattleExact(JSON.stringify({ formatid: 'gen9championsou' }))).toThrow(/needs the Champions mod/);
     expect(() => deserializeBattleExact(JSON.stringify({ formatid: 'gen9championsdoublescustomgame' }))).toThrow(/needs the Champions mod/);
+  });
+
+  test('a Reg M-B position needs the mod too, and loading it registers every Champions regulation at once', async () => {
+    expect(simModsReady('gen9championsvgc2026regmb')).toBe(false);
+    expect(() => deserializeBattleExact(JSON.stringify({ formatid: 'gen9championsvgc2026regmb' }))).toThrow(/needs the Champions mod/);
+    await loadSimMods('gen9championsvgc2026regmb');
+    expect(simModsReady('gen9championsvgc2026regmb')).toBe(true);
+    expect([Dex.dexes.champions?.currentMod, Dex.dexes.championsregmb?.currentMod]).toEqual(['champions', 'championsregmb']);
   });
 
   test('registering the Champions mod leaves a gen9ou battle as it was', async () => {

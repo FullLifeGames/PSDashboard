@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { FEEDBACK_CENSUS_REPLAYS, FEEDBACK_REPLAYS } from '../e2e-feedback/corpus';
 import {
@@ -10,6 +11,7 @@ import {
   LOG_FILE,
   compareRuns,
   normalizeDrift,
+  readRunFolders,
   validateRunConfig,
 } from '../../scripts/feedback-run-config.mjs';
 import { dirname, join, resolve, relative } from 'node:path';
@@ -69,6 +71,15 @@ describe('the bank workflow', () => {
   test('the site build skips a data release of the bank, whose tag may not deploy to github-pages', () => {
     const pages = readFileSync(fileURLToPath(new URL('../../.github/workflows/pages.yml', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
     expect(pages).toMatch(/ {2}build:\n(?: {4}.*\n)*? {4}if: \$\{\{ \(github\.event_name != 'release' \|\| !startsWith\(github\.event\.release\.tag_name, 'bank-data-'\)\) && .* \}\}\n/);
+  });
+
+  test('the calibration test of a slice ends inside the minutes its job may run', () => {
+    const spec = readFileSync(fileURLToPath(new URL('./eval-calibration.spec.ts', import.meta.url)), 'utf8');
+    const testMs = Number(/test\('score sign tracks the actual winner', \{ timeout: (\d+) \}/.exec(spec)?.[1]);
+    const jobMinutes = Number(/\n {2}slice:\n(?: {4}.*\n)*? {4}timeout-minutes: (\d+)\n/.exec(`\n${body}\n`)?.[1]);
+    expect(testMs / 60_000).toBeGreaterThan(0);
+    expect(jobMinutes).toBeGreaterThan(0);
+    expect(testMs / 60_000).toBeLessThan(jobMinutes);
   });
 
   test('the data is checked before it is unpacked, and the run commit comes from the pushed branch only', () => {
@@ -225,6 +236,22 @@ describe('feedback-workflow', () => {
       expect(compareRuns(new Map()).problems).toEqual(['no run folders']);
     });
 
+    test('one run unpacks without its run folder, and the same layout still reads as no run folder for three runs', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'feedback-runs-'));
+      try {
+        writeFileSync(join(dir, 'feedback-full-a-1.json'), 'x');
+        writeFileSync(join(dir, DRIFT_JSON), '{}');
+        expect([...readRunFolders(dir, 1).keys()]).toEqual([1]);
+        expect([...readRunFolders(dir, 1).get(1)!.keys()].sort()).toEqual(['feedback-full-a-1.json', DRIFT_JSON].sort());
+        expect(readRunFolders(dir, 3).size).toBe(0);
+        mkdirSync(join(dir, `${ARTIFACT_PREFIX}1`));
+        writeFileSync(join(dir, `${ARTIFACT_PREFIX}1`, 'feedback-full-b-2.json'), 'y');
+        expect([...readRunFolders(dir, 1).get(1)!.keys()]).toEqual(['feedback-full-b-2.json']);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     test('normalizeDrift drops the date and wall times of the JSON and the two lines of the Markdown', () => {
       expect(normalizeDrift(DRIFT_JSON, drift('d1', 1))).toBe(normalizeDrift(DRIFT_JSON, drift('d2', 2)));
       expect(normalizeDrift(DRIFT_MARKDOWN, markdown('d1', 1))).toBe('# Report\n- Settings: s\nrow\n');
@@ -341,7 +368,7 @@ describe('the Vitest projects of test.yml', () => {
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const WORKFLOW = readFileSync(join(ROOT, '.github/workflows/test.yml'), 'utf8').split(/\r?\n/);
 const SELF = 'test/regression/workflows.spec.ts';
-const SWITCH = /\b(?:SWEEPS_FULL|sweepSelection|sweepMoves)\b|process\.env\.DICE_SWEEPS\b/;
+const SWITCH = /\b(?:SWEEPS_FULL|sampleCases|sweepSelection|sweepMoves)\b|process\.env\.DICE_SWEEPS\b/;
 const SPEC_DIRS = ['packages/eval-engine/test', 'packages/replay-core/test', 'test/regression'];
 const DEFINITION = 'packages/eval-engine/test/dice-fixtures.ts';
 

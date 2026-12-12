@@ -2,7 +2,7 @@ import type { SideAnalysis, TurnAnalysis, VerdictTier } from './analysis.ts';
 import { type BiggestRoll, biggestRollFor, biggestRollSentence, type RollFlip } from './biggest-roll.ts';
 import { type DeniedEnd, deniedEndFor, deniedEndSentence } from './denied-end.ts';
 import { KEY_MOMENT_SWING, keyMomentsFor } from './key-moments.ts';
-import { misplayExtrasFor } from './prose/phrases.ts';
+import { misplayExtrasFor, playedLabel, type MisplayExtras } from './prose/phrases.ts';
 import { inStandoff, type Standoff, standoffSentence, standoffsOf } from './standoff.ts';
 import { diceAnchorFor, luckSplit, type LuckSplit } from './turn-analysis/luck.ts';
 import { lostGround } from './turn-analysis/risk.ts';
@@ -12,7 +12,6 @@ import {
 } from './win-reason.ts';
 import { winPercent } from './winprob.ts';
 import { sideIndex } from '@fulllifegames/replay-core';
-
 export { KEY_MOMENT_SWING };
 const REPORT_MISPLAYS_PER_SIDE = 2;
 const REPORT_READS_PER_SIDE = 2;
@@ -26,7 +25,7 @@ interface GameRead {
 }
 const CLEAN_PLAY_TOTAL = 0.2;
 
-interface GameMisplay {
+interface GameMisplay extends MisplayExtras {
   turn: number;
   side: 'p1' | 'p2';
   regret: number;
@@ -36,10 +35,6 @@ interface GameMisplay {
   tier?: VerdictTier;
   riskUnpunished?: boolean;
   sacrifice?: boolean;
-  /** The body fell before it moved; `played` is the engine's stand-in label, so the display gives its chance. */
-  neverActed?: { ev: number; faintedFraction?: number };
-  /** The two values the grade reads (shown best, played) and the share they print at. */
-  span?: { from: number; to: number; faintedFraction?: number };
 }
 
 /** The game report: turning point, key moments, misplays, reads, totals and the summary text. */
@@ -141,7 +136,6 @@ function resolutionTurns(known: TurnAnalysis[], boundary: number | null, winner:
     .map(analysis => analysis.turn));
 }
 
-// Selected per side: a global top list would let one player's numbers crowd the other's out.
 function misplaysFor(known: TurnAnalysis[], side: Side): GameMisplay[] {
   return known
     .filter(analysis => badTier(analysis[side]) &&
@@ -150,7 +144,7 @@ function misplaysFor(known: TurnAnalysis[], side: Side): GameMisplay[] {
       turn: analysis.turn,
       side,
       regret: analysis[side].regret ?? 0,
-      played: analysis[side].played!.label,
+      played: playedLabel(analysis[side]),
       // A mechanically null best displays as its co-optimal alternative, as in the turn summary.
       better: analysis[side].bestNull?.alternative?.label ?? analysis[side].best!.label,
       ...(analysis[side].tier ? { tier: analysis[side].tier } : {}),

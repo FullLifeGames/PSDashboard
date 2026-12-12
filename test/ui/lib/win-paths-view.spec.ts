@@ -41,10 +41,48 @@ describe('the win-path words', () => {
   });
 
   test('step 1 on a body that was knocked out before it moved says so instead of naming a choice', () => {
-    const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
+    const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', speciesForme: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', speciesForme: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
     const [view] = winStepViews([step('stronger', 'found', { chance: 0.106, played: 0.04, line: line() })], ctx({ host, playedLabel: 'stayed in (KO’d before acting)', playedNeverActed: true }));
     expect(view.headline).toBe('Hydro Pump wins within 3 turns in 10.6 % of the dice whatever Tzon plays. Rotom-Wash was knocked out before it moved, so the log shows no choice; staying in wins in 4 % of the dice.');
     expect(view.headline).not.toContain('Played');
+  });
+
+  describe('a doubles side with a slot that fell before it moved', () => {
+    const snapshot = { p1: { pokemon: [{ name: 'Rillaboom', speciesForme: 'Rillaboom', isActive: true, slot: 0 }, { name: 'Zamazenta', speciesForme: 'Zamazenta', isActive: true, slot: 1 }] }, p2: { pokemon: [] } };
+    const host = { rules: { gen: 9, mod: undefined }, snapshot } as unknown as WinPathsViewContext['host'];
+    const doubles = (extra: Partial<WinPathsViewContext>) => ctx({ host, playerNames: DOUBLES_NAMES, doubles: true, side: 'p1', ...extra });
+    const found = (played: number) => step('stronger', 'found', { chance: 0.25, played, line: { ...doublesLine, for: [] } });
+    const fell = (slot: number) => ({ slot, reason: 'fell' as const });
+
+    test.each([
+      ['wins', 0.38, 'What pixelfrost played, Fake Out on Rillaboom, wins in 38 % of the dice.'],
+      ['proves none', 0, 'The engine proves no win within 3 turns for what pixelfrost played, Fake Out on Rillaboom.'],
+    ])('the sentence prints the slot that moved and leaves the stand-in out: %s', (_name, played, sentence) => {
+      const [view] = winStepViews([found(played)], doubles({ playedLabel: 'Fake Out→Rillaboom + Protect', playedNoChoice: [fell(1)] }));
+      expect(view.headline).toContain(sentence);
+      expect(view.headline).not.toContain('Protect');
+    });
+
+    test('the played-this-choice sentence still compares the raw label', () => {
+      const [view] = winStepViews([found(1)], doubles({ question: 'proof', turns: 2, playedLabel: doublesLine.label, playedNoChoice: [fell(1)] }));
+      expect(view.headline).toContain('pixelfrost played this choice.');
+    });
+
+    test('both slots fell: the sentence names both Pokémon instead of a choice', () => {
+      const [view] = winStepViews([found(0.04)], doubles({ playedLabel: 'Protect + Protect', playedNoChoice: [fell(0), fell(1)] }));
+      expect(view.headline).toContain('Rillaboom and Zamazenta were knocked out before they moved, so the log shows no choices; staying in wins in 4 % of the dice.');
+      expect(view.headline).not.toContain('Protect');
+      const [none] = winStepViews([found(0)], doubles({ playedLabel: 'Protect + Protect', playedNoChoice: [fell(0), fell(1)] }));
+      expect(none.headline).toContain('Rillaboom and Zamazenta were knocked out before they moved, so the log shows no choices; the engine proves no win within 3 turns for staying in.');
+    });
+
+    test('singles keeps its own sentence when the side has no slots without a choice', () => {
+      const single = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', speciesForme: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', speciesForme: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
+      const [view] = winStepViews([step('stronger', 'found', { chance: 0.106, played: 0.04, line: line() })], ctx({ host: single, playedLabel: 'stayed in (KO’d before acting)', playedNeverActed: true, playedNoChoice: [] }));
+      expect(view.headline).toContain('Rotom-Wash was knocked out before it moved, so the log shows no choice; staying in wins in 4 % of the dice.');
+      const [played] = winStepViews([step('stronger', 'found', { chance: 0.5, played: 0.25, line: line() })], ctx({ playedLabel: 'Hydro Pump', playedNoChoice: [] }));
+      expect(played.headline).toContain('What Pepitopalotin played, Hydro Pump, wins in 25 % of the dice.');
+    });
   });
 
   test.each([
@@ -133,7 +171,7 @@ describe('the words of the winner\'s line', () => {
   });
 
   test('a body knocked out before it moved, with no proven win for staying in, says the engine proves none', () => {
-    const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
+    const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', speciesForme: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', speciesForme: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
     const [view] = winStepViews([step('stronger', 'found', { chance: 0.106, played: 0, line: line() })], ctx({ host, playedLabel: 'stayed in (KO’d before acting)', playedNeverActed: true }));
     expect(view.headline).toBe('Hydro Pump wins within 3 turns in 10.6 % of the dice whatever Tzon plays. Rotom-Wash was knocked out before it moved, so the log shows no choice; the engine proves no win within 3 turns for staying in.');
   });
@@ -162,6 +200,23 @@ describe('the words of the winner\'s line', () => {
     expect(pair.headline).toBe('Fake Out → Rillaboom + Spore → Zamazenta wins within 2 turns in 100 % of the dice whatever Mstr_Hawk plays (over sampled rolls). pixelfrost played this choice.');
     const [lost] = winStepViews([step('stronger', 'found', { chance: 0.6, turns: 1, line: line() })], ctx());
     expect(lost.headline).toContain('wins within 3 turns in 60 %');
+  });
+
+  test.each([
+    { game: 'singles', extra: {}, base: singlesLine, steps: 1, turns: 2, note: 'This line is the likeliest way to win and takes 1 turn; other winning dice take up to 2.' },
+    { game: 'singles', extra: {}, base: singlesLine, steps: 2, turns: 2, note: null },
+    { game: 'doubles', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, base: doublesLine, steps: 1, turns: 3, note: 'This line is the likeliest way to win and takes 1 turn; other winning dice take up to 3.' },
+    { game: 'doubles', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, base: doublesLine, steps: 3, turns: 2, note: null },
+  ])('$game: a line of $steps step(s) under a proof of $turns turns: the likeliest way is told apart from the proof\'s span (a replacement is no turn)', ({ extra, base, steps, turns, note }) => {
+    const [view] = winStepViews([step('stronger', 'found', { chance: 0.8185, turns, line: { ...base, for: [], steps: base.steps.slice(0, steps) } })], proof({ ...extra, turns }));
+    expect(view.lineNote).toBe(note);
+  });
+
+  test('only a stronger step carries the note, and a step without a line has none', () => {
+    const [none] = winStepViews([step('stronger', 'found', { chance: 0.5 })], proof({ turns: 3 }));
+    expect(none.lineNote).toBeNull();
+    const [luck] = winStepViews([step('luck', 'found', { chance: 0.5, line: line({ steps: singlesLine.steps.slice(0, 1) }) })], proof({ turns: 3 }));
+    expect(luck.lineNote).toBeNull();
   });
 
   test('a player who chose the line\'s first choice is told so; another choice keeps the sentence of the stronger play', () => {

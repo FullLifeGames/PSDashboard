@@ -1,8 +1,10 @@
 import type { Battle } from '@pkmn/sim';
 import { sideIndex } from '@fulllifegames/replay-core';
+import { seedWords } from '../../dice/duration.ts';
 import { fallen, otherResults, rollDecides, playTurnWith, type LikeliestDie } from '../../dice/likeliest.ts';
 import { createMatchupCache } from '../../eval-function.ts';
 import type { ChoiceOption } from '../../forward-model.ts';
+import { replacementSides } from '../../forward/assignments.ts';
 import { applyChoice } from '../../forward/switches.ts';
 import { battleFaintedFraction, leafValue } from '../../search/leaf.ts';
 import { lineDie, slotChoicesOf, withDice } from '../../search/lines.ts';
@@ -10,6 +12,13 @@ import type { StaticRuleset } from '../../score/weights.ts';
 import type { EvalLine, LineStep } from '../../types.ts';
 import type { PinnedTurn } from '../../dice/likeliest.ts';
 import { dieKey } from '../../dice/types.ts';
+import { endgameKey } from '../key.ts';
+
+const requestStates = (battle: Battle): string => battle.sides.slice(0, 2).map(side => side.requestState).join('/');
+
+const withoutHitData = (key: string): string => JSON.stringify(JSON.parse(key), (name, value: unknown) => (name === 'moveHitData' ? undefined : value));
+
+const afterKey = (battle: Battle, last: boolean): string => (last ? fallen(battle) : `${fallen(battle)}|${requestStates(battle)}|${withoutHitData(endgameKey(battle))}`);
 
 /** A step of a luck path: a turn or a replacement with both sides' choices and the turn played with its dice. */
 export interface PathStep {
@@ -37,9 +46,7 @@ export function inDrawOrder(turn: PinnedTurn): LikeliestDie[] {
   return [...turn.dice].sort((a, b) => rank(a) - rank(b));
 }
 
-// The chance of one die: the share of its results that leave the same bodies standing as the result the path takes.
-// A damage roll counts its share of rolls in its group (`rollDecides`); a die with no other named result counts one.
-function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, count: (plays: number) => void): number {
+function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, count: (plays: number) => void, last: boolean): number {
   const entry = dice[at];
   const { kind } = entry.die.name;
   const play = playOf(step.p1, step.p2);
@@ -50,12 +57,12 @@ function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, 
   }
   const alternatives = otherResults(entry, step.turn.draws.get(dieKey(entry.die.name)));
   if (alternatives.length === 0) return entry.chance ?? 1;
-  const taken = fallen(step.turn.battle);
+  const taken = afterKey(step.turn.battle, last);
   let share = entry.chance ?? 0.5;
   for (const alternative of alternatives) {
     count(1);
     const trial = playTurnWith(step.start, playOf(step.p1, step.p2), dice.map((item, index) => (index === at ? alternative : item)));
-    if (fallen(trial.battle) === taken) share += alternative.chance ?? 0;
+    if (afterKey(trial.battle, last) === taken) share += alternative.chance ?? 0;
   }
   return Math.min(1, share);
 }
@@ -63,10 +70,10 @@ function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, 
 /** The exact chance of a path; `count` is told the turns played to read the rolls and ties. */
 export function exactChance(path: readonly PathStep[], count: (plays: number) => void): number {
   let chance = 1;
-  for (const step of path) {
+  path.forEach((step, index) => {
     const dice = turnDice(step);
-    for (let at = 0; at < dice.length; at++) chance *= chanceOfDie(step, dice, at, count);
-  }
+    for (let at = 0; at < dice.length; at++) chance *= chanceOfDie(step, dice, at, count, index === path.length - 1);
+  });
   return chance;
 }
 
@@ -84,10 +91,10 @@ export function lineOfPath(side: 'p1' | 'p2', path: readonly PathStep[], ruleset
     const forced = kept.map(entry => entry.die);
     const dice = kept.map((entry, at) => lineDie(step.start, play, forced, entry, at));
     withDice(s1, s2, forced);
-    const replacement = awaitsReplacement(step.start) ? (step.p1.choice === 'wait' ? 'p2' : step.p2.choice === 'wait' ? 'p1' : 'both') : undefined;
+    const replacement = awaitsReplacement(step.start) ? replacementSides(step.p1.choice, step.p2.choice) : undefined;
     steps.push({ p1: { choice: step.p1.choice, label: step.p1.label, slots: s1 }, p2: { choice: step.p2.choice, label: step.p2.label, slots: s2 }, ...(replacement ? { replacement } : {}), dice });
     for (const kind of step.turn.unforced) unforced.add(kind);
-    if (step.turn.unnamed > 0) unforced.add('unnamed draw');
+    for (const word of seedWords(step.turn)) unforced.add(word);
   }
   const first = steps[0];
   const own = side === 'p1' ? first.p1 : first.p2;

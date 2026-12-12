@@ -3,8 +3,8 @@ import {
   advancePosition, createRootPosition, positionBattle, type ChoiceOption, type SimPosition,
 } from '../forward-model.ts';
 import {
-  applyTrendExtrapolation, applyTrendTiebreak, attachLines, cellKey, meanTrend, rankFromMatrix, selectExpansionCells,
-  selectTieProbeCells, toResult, TOP_EXPANSION, type PvStep, type Ranked,
+  applyTrendExtrapolation, applyTrendTiebreak, attachLines, cellKey, meanTrend, playedChoicesOf, rankFromMatrix,
+  selectExpansionCells, selectTieProbeCells, toResult, TOP_EXPANSION, type PvStep, type Ranked,
 } from '../rank.ts';
 import { koOddsForOptions } from '../cell-blend.ts';
 import { playedBoundsOf } from '../branch/action-bound.ts';
@@ -43,8 +43,8 @@ export function subSearchDepth1(
     return { score: leafValue(battle, matchupCache), interval: 0, depthCompleted: settings.depth, perSide: { p1: [], p2: [] } };
   }
   const tera = settings.tera ?? true;
-  const full1 = searchOptions(root, 'p1', { tera, keep: settings.keepPlayed?.p1Slots, sleepClause: settings.sleepClause });
-  const full2 = searchOptions(root, 'p2', { tera, keep: settings.keepPlayed?.p2Slots, sleepClause: settings.sleepClause });
+  const full1 = searchOptions(root, 'p1', { tera, keep: settings.keepPlayed?.p1Slots, sleepClause: settings.sleepClause, fell: settings.keepPlayed?.fell });
+  const full2 = searchOptions(root, 'p2', { tera, keep: settings.keepPlayed?.p2Slots, sleepClause: settings.sleepClause, fell: settings.keepPlayed?.fell });
   const p1Options = light ? lightOptions(root, 'p1', full1) : full1;
   const p2Options = light ? lightOptions(root, 'p2', full2) : full2;
   if (p1Options.length === 0 || p2Options.length === 0) {
@@ -127,14 +127,15 @@ function applyTrendLayers(
   if (!(!stopped && !restrictCandidates && !isCombined(p1Options) && !isCombined(p2Options))) return;
   const settings: EvalSettings = { ...state.settings, depth: 1, samples: 1, keepPlayed: undefined };
   const search = (serialized: string) => subSearch(serialized, settings, state.matchupCache);
-  for (const [i, j] of selectTieProbeCells(state.matrix, result, state.trendMap)) {
+  const played = playedChoicesOf(result, state.settings.keepPlayed);
+  for (const [i, j] of selectTieProbeCells(state.matrix, result, state.trendMap, played)) {
     const draws = state.baseDraws.get(cellKey(i, j));
     const trend = draws
       ? meanTrend(draws.map(draw => probeDraw(state.root, p1Options[i].choice, p2Options[j].choice, draw, search, state.matchupCache).trend))
       : search(state.matrix.children[i][j].serialized).score - state.staticValues[i][j];
     state.trendMap.set(cellKey(i, j), trend);
   }
-  applyTrendExtrapolation(state.matrix, result, state.trendMap);
+  applyTrendExtrapolation(state.matrix, result, state.trendMap, undefined, played);
   applyTrendTiebreak(state.matrix, result, state.trendMap);
 }
 
@@ -275,8 +276,8 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
     async choices(tera, keepPlayed, sleepClause) {
       const battle = positionBattle(root);
       // Pivot pairs expand here as in searchPosition, or the worker-pool matrix shows a bare "U-turn" row.
-      const p1 = expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause }));
-      const p2 = expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause }));
+      const p1 = expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause, fell: keepPlayed?.fell }));
+      const p2 = expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause, fell: keepPlayed?.fell }));
       const playedBounds = playedBoundsOf(battle, keepPlayed?.fell);
       return {
         p1, p2,

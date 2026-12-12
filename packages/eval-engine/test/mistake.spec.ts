@@ -147,7 +147,7 @@ const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../../test
 
 const SCENES = [
   { id: '649664 t23, devin (singles)', name: 'smogtours-gen6ou-649664', turn: 23, side: 'p2', ruleset: 'standard', deviation: { turn: 24, label: 'Scald', rank: 2 } },
-  { id: 'Champions VGC 2695803506 t10, juacox300 (doubles 1 v 1)', name: 'gen9championsvgc2026regmc-2695803506', turn: 10, side: 'p2', ruleset: 'champions', champions: true, deviation: { turn: 10, label: 'Nasty Plot', rank: 2 } },
+  { id: 'Champions VGC 2695803506 t10, juacox300 (doubles 1 v 1)', name: 'gen9championsvgc2026regmc-2695803506', turn: 10, side: 'p2', ruleset: 'champions', champions: true, deviation: { turn: 11, label: 'Heat Wave', rank: 2 } },
 ] as const;
 
 async function run(scene: typeof SCENES[number]) {

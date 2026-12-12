@@ -48,7 +48,7 @@ interface Memo extends Proven { remaining: number }
 export interface ProofPlan { own: ChoiceOption; reply: ChoiceOption }
 interface ReplyProof { proven: Proven; cells: CellProof[]; plan?: ProofPlan; choice?: string }
 /** The defaults are the production path. */
-export interface ProverExtras { floor?: number; plan?: boolean }
+export interface ProverExtras { floor?: number; plan?: boolean; onWork?: (share: number) => void }
 interface ProverOptions { tera?: TeraAllowance; sleepClause?: boolean; ruleset?: StaticRuleset }
 
 const CAVEAT_RANK: Record<ForcedWinCaveat, number> = { none: 0, 'barring-crit': 1, 'middle-roll': 2, 'sampled-rolls': 3 };
@@ -69,6 +69,7 @@ export class ForcedWinProver {
   private budget: ProverBudget;
   private readonly floor: number;
   private readonly planned: boolean;
+  private readonly onWork: ((share: number) => void) | undefined;
   readonly plans = new Map<string, ProofPlan>();
   /** A states or cells cap cut a branch; a depth cut is the turns asked and does not count. */
   capped = false;
@@ -84,7 +85,10 @@ export class ForcedWinProver {
     this.cells = spent.cells;
     this.floor = extras.floor ?? MIN_FORCED_MASS;
     this.planned = extras.plan ?? false;
+    this.onWork = extras.onWork;
   }
+
+  private work(): void { this.onWork?.(Math.max(this.states / this.budget.states, this.cells / this.budget.cells)); }
 
   prove(position: SimPosition, ply: number): Proven {
     const battle = positionBattle(position);
@@ -98,6 +102,7 @@ export class ForcedWinProver {
       return NONE;
     }
     this.states += 1;
+    this.work();
     this.inProgress.add(key);
     const { proven, plan } = this.expand(position, ply, null);
     this.inProgress.delete(key);
@@ -112,6 +117,7 @@ export class ForcedWinProver {
     const hit = this.cellCache.get(key);
     if (hit) return hit;
     this.cells += 1;
+    this.work();
     const drawn = endgameChildren(position, p1Choice, p2Choice, drawBudget);
     this.cellCache.set(key, drawn);
     return drawn;

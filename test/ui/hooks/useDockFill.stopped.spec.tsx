@@ -31,7 +31,7 @@ const { useEvaluation: useRealEvaluation } = await import('../../../src/hooks/us
 const { useDockFill } = await import('../../../src/hooks/useDockFill');
 
 const position = JSON.stringify({ sides: [{ pokemon: [{ hp: 100, fainted: false }] }] });
-const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, auto: false, autoAnalyze: false, tera: 'auto' as const };
+const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, autoAnalyze: false, tera: 'auto' as const };
 const KEY = 'variation:2';
 
 function useFilled(kind: FormatKind, setChoice: (side: 'p1' | 'p2', choice: BranchSlotChoice, slot?: number) => void, onKey: string = KEY) {

@@ -1,6 +1,6 @@
 import {
   REGRET_THRESHOLD, type SensitivityProbe, type TurnSensitivity, type TurnVerification, patchSerializedItem,
-  selectProbeCombos, type PlayedTurn, type EvalResult, type RankedChoice,
+  selectProbeCombos, referenceForSide, type PlayedTurn, type EvalResult, type RankedChoice,
 } from '@fulllifegames/eval-engine';
 import { EvalWorkerClient, type AppEvalSettings } from '../../lib/eval/worker-client';
 import { registerPatchedWorlds } from '../../lib/eval/world-positions';
@@ -29,7 +29,7 @@ export async function verifyFlagged(
   const p2Choice = matchOrPhantom(result, 'p2', turnPlayed, env.params.rules);
   if (!p1Choice || !p2Choice) return null;
   const flaggedBest = (side: 'p1' | 'p2', chosen: RankedChoice): RankedChoice | null => {
-    const best = result.perSide[side][0];
+    const best = referenceForSide(result, side, turnPlayed, chosen);
     return best && best.ev - chosen.ev >= REGRET_THRESHOLD ? best : null;
   };
   const p1Best = flaggedBest('p1', p1Choice);
@@ -86,24 +86,26 @@ async function probeSide(env: SweepEnv, args: {
   side: 'p1' | 'p2';
   getSerialized: () => Promise<string>;
   result: EvalResult;
+  turnPlayed: PlayedTurn | null;
   p1Choice: RankedChoice;
   p2Choice: RankedChoice;
   probeSettings: AppEvalSettings;
   turnVerified: TurnVerification | null;
 }): Promise<SensitivityProbe[] | null> {
-  const { side, getSerialized, result, p1Choice, p2Choice, probeSettings, turnVerified } = args;
+  const { side, getSerialized, result, turnPlayed, p1Choice, p2Choice, probeSettings, turnVerified } = args;
   const chosen = side === 'p1' ? p1Choice : p2Choice;
-  const best = result.perSide[side][0];
+  const best = referenceForSide(result, side, turnPlayed, chosen);
   if (!best || best.ev - chosen.ev < REGRET_THRESHOLD) return null;
   const sign = side === 'p1' ? 1 : -1;
   const deepSide = turnVerified?.[side];
   if (deepSide && Math.max(0, sign * (deepSide.bestDeep - deepSide.playedDeep)) < REGRET_THRESHOLD) return null;
   const opposing = side === 'p1' ? 'p2' : 'p1';
-  const targets = env.params.sensitivityTargetsFor!(opposing);
+  const targets = await env.params.sensitivityTargetsFor!(opposing);
   if (targets.length === 0) return null;
   const serialized = await getSerialized();
   const opposingPlayed = side === 'p1' ? p2Choice : p1Choice;
-  const opposingLabels = [opposingPlayed.label, ...(result.perSide[opposing][0] ? [result.perSide[opposing][0].label] : [])];
+  const opposingBest = referenceForSide(result, opposing, turnPlayed, opposingPlayed);
+  const opposingLabels = [opposingPlayed.label, ...(opposingBest ? [opposingBest.label] : [])];
   const combos = selectProbeCombos(serialized, opposing, targets, opposingLabels);
   const probes = await runProbeCombos(env, { combos, serialized, side, sign, p1Choice, p2Choice, best, probeSettings });
   return probes.length > 0 ? probes : null;
@@ -125,7 +127,7 @@ export async function probeSensitivity(
   const probeSettings: AppEvalSettings = { ...settings, keepPlayed: undefined };
   const out: TurnSensitivity = {};
   for (const side of ['p1', 'p2'] as const) {
-    const probes = await probeSide(env, { side, getSerialized, result, p1Choice, p2Choice, probeSettings, turnVerified });
+    const probes = await probeSide(env, { side, getSerialized, result, turnPlayed, p1Choice, p2Choice, probeSettings, turnVerified });
     if (probes) out[side] = probes;
   }
   return out.p1 || out.p2 ? out : null;

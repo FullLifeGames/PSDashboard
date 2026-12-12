@@ -1,7 +1,7 @@
 import type { PokemonSet } from '@pkmn/sim';
 import type { SmogonUsageStats } from '../smogon/stats-types.ts';
 import type { SmogonSetAssumptions } from '../smogon/sets-lookup.ts';
-import { getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
+import { editedNatureOf, getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
 import type { SpeedKnowledgeMap } from '../spreads/scarf.ts';
 import type { SpreadCandidate } from '../spreads/ladder.ts';
 import { simFormats, type RulesDex } from '../rules-dex.ts';
@@ -40,12 +40,15 @@ export function speedKnowledgeFor(
   for (const side of ['p1', 'p2'] as const) {
     for (const mon of infos[side].pokemon) {
       const sheet = findUserMatch(knownTeams[side], mon.species);
+      const nature = editedNatureOf(mon) || undefined;
       knowledge.set(`${side}:${toId(mon.species)}`, {
         itemKnown: !!sheet || KNOWN_SOURCES.has(mon.item.source),
         scarfRuledOut: (mon.ruledOut?.items ?? []).includes('choicescarf'),
         spreadKnown: (!!sheet && hasEvs(sheet)) || KNOWN_SOURCES.has(mon.evs.source),
         spreads: (getSpeciesUsageStats(mon.species, usageStats)?.spreads ?? [])
+          .filter(spread => !nature || toId(spread.nature) === toId(nature))
           .map(spread => ({ nature: spread.nature, evs: spread.evs, probability: spread.probability })),
+        ...(nature ? { nature } : {}),
         itemOffers: (getSpeciesUsageStats(mon.species, usageStats)?.items ?? []).map(entry => entry.value)
           .filter(name => !!name && !(mon.ruledOut?.items ?? []).includes(toId(name))),
         ...(itemLimit === undefined ? {} : { itemLimit }),

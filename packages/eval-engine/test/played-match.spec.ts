@@ -5,6 +5,7 @@ import {
   matchPlayedSlots,
   noChoiceSlots,
   phantomStayIn,
+  referenceRow,
   standsIn,
   findConsistentOptions,
   findPlayedOption,
@@ -16,6 +17,9 @@ import { readFileSync } from 'node:fs';
 import { createRootPosition, legalChoices, positionBattle } from '../src/forward-model';
 import { makeNode } from '../src/search/mcts-node';
 import { searchOptions } from '../src/search/options';
+import { playedBoundsOf } from '../src/branch/action-bound';
+import { createLocalExecutor } from '../src/search/position';
+import { searchOrchestrated } from '../src/orchestrator';
 import { createMatchupCache } from '../src/eval-function';
 import { createLocalTreeExecutor, searchTreesOrchestrated } from '../src/tree-orchestrator';
 import type { StaticRuleset } from '../src/eval-function';
@@ -104,6 +108,44 @@ describe('doubles: the slots that show no choice in the log', () => {
   });
 });
 
+describe('doubles: the reference row of a side with a slot that showed no choice', () => {
+  const rows = [
+    option('switch 3, move protect', '→ Sinistcha + Protect', 0.9),
+    option('move scaleshot 1, move protect', 'Scale Shot→Foe + Protect', 0.7),
+    option('move shedtail, move icebeam 1', 'Shed Tail + Ice Beam→Foe', 0.6),
+    option('move shedtail, move surf', 'Shed Tail + Surf', 0.5),
+    option('move shedtail, move protect', 'Shed Tail + Protect', 0.4),
+  ];
+  const stood = rows[4];
+  const fell = [{ slot: 0, reason: 'fell' as const }];
+
+  test('the slot without a choice holds the stand-in part and the moved slot stays free', () => {
+    expect(referenceRow(rows, stood, fell)?.choice).toBe('move shedtail, move icebeam 1');
+    expect(referenceRow(rows, rows[2], fell)?.choice).toBe('move shedtail, move icebeam 1');
+  });
+
+  test('a slot the game ended before it moved is held like a fallen one', () => {
+    const second = [option('switch 3, move surf', '→ Mon + Surf', 0.95), option('move protect, move surf', 'Protect + Surf', 0.8), option('move protect, move earthpower 1', 'Protect + Earth Power→Foe', 0.3)];
+    expect(referenceRow(second, second[2], [{ slot: 0, reason: 'ended' }])?.choice).toBe('move protect, move surf');
+  });
+
+  test('either slot can be the one without a choice', () => {
+    const held = [{ slot: 1, reason: 'fell' as const }];
+    expect(referenceRow(rows, rows[0], held)?.choice).toBe('switch 3, move protect');
+    expect(referenceRow(rows, rows[2], held)?.choice).toBe('move shedtail, move icebeam 1');
+  });
+
+  test('a side with no slot without a choice, or with no played row, keeps the top row', () => {
+    expect(referenceRow(rows, stood, [])).toBe(rows[0]);
+    expect(referenceRow(rows, null, fell)).toBe(rows[0]);
+    expect(referenceRow([], null, fell)).toBeNull();
+  });
+
+  test('a played row that no listed row can hold falls back to the top row', () => {
+    expect(referenceRow(rows, option('move absent, move protect', 'Absent + Protect', 0), fell)).toBe(rows[0]);
+  });
+});
+
 describe('doubles: the grade of a side with a slot that showed no choice', () => {
   const mark = { before: [{ slot: 'p2a', move: 'Flare Blitz' }], speedMoved: false, activations: [] };
   const rows = (punisher: string): EvalResult => ({
@@ -126,8 +168,48 @@ describe('doubles: the grade of a side with a slot that showed no choice', () =>
     expect(plain.p1.noChoiceSlots).toBeUndefined();
     expect(fell.p1.played?.choice).toBe('move irondefense, move protect');
     expect(fell.p1.playedPartial).toBe(true);
-    expect([fell.p1.tier, fell.p1.regret, fell.p1.best?.choice]).toEqual([plain.p1.tier, plain.p1.regret, plain.p1.best?.choice]);
-    expect(fell.p1.tier).toBe('blunder');
+    expect([fell.p1.tier, fell.p1.regret, fell.p1.best?.choice]).toEqual([undefined, 0, 'move irondefense, move protect']);
+    expect(plain.p1.tier).toBe('blunder');
+  });
+
+  test('the fallen slot is graded on the slot that moved: the best row holds the stand-in, regret and tier read the moved slot', () => {
+    const result = rows('Flare Blitz→Foe + Stealth Rock');
+    result.perSide.p1.splice(1, 0,
+      option('switch 3, move protect', '→ Sinistcha + Protect', 0.1),
+      option('move irondefense, move surf 1', 'Iron Defense + Surf→Foe', 0.05));
+    result.playedBounds = { p1: [{ moves: [], switchOut: true }, null] };
+    const graded = (extra: Partial<PlayedTurn>) => analyzeTurn({
+      turn: 7, result, played: log(extra), playedOutcome: null, scoreBefore: 0, scoreAfter: 0, playedTracking: true,
+    }).p1;
+    const fell = graded({ fell: { p1: [mark, null] } });
+    expect(fell.best?.choice).toBe('move irondefense, move surf 1');
+    expect(fell.regret).toBeCloseTo(0.25, 6);
+    expect(fell.tier).toBe('mistake');
+    expect(graded({}).best?.choice).toBe('move surf 1, move earthpower 1');
+    expect(graded({}).regret).toBeCloseTo(0.7, 6);
+  });
+
+  test('a held reference is acquitted when the deep pair prices it, and kept when the deep pair still reads the regret', () => {
+    const result = rows('Flare Blitz→Foe + Stealth Rock');
+    result.perSide.p1.splice(1, 0, option('move irondefense, move surf 1', 'Iron Defense + Surf→Foe', 0.05));
+    const graded = (verified: { playedDeep: number; bestDeep: number }) => analyzeTurn({
+      turn: 7, result, played: log({ fell: { p1: [mark, null] } }), playedOutcome: null, scoreBefore: 0, scoreAfter: 0,
+      playedTracking: true, verified: { p1: verified },
+    }).p1;
+    const cleared = graded({ playedDeep: -0.1, bestDeep: 0.05 });
+    expect([cleared.best?.choice, cleared.verifiedAtDepth, cleared.tier]).toEqual(['move irondefense, move surf 1', true, 'inaccuracy']);
+    expect(cleared.regret).toBeCloseTo(0.15, 6);
+    const kept = graded({ playedDeep: -0.3, bestDeep: 0.05 });
+    expect([kept.verifiedAtDepth, kept.tier]).toEqual([undefined, 'mistake']);
+    expect(kept.regret).toBeCloseTo(0.25, 6);
+  });
+
+  test('a slot cut off by the end of the game is held at the stand-in: the played row is its own reference', () => {
+    const ended = turnOf(log({ ended: { p1: [true, false] } }));
+    expect(ended.p1.noChoiceSlots).toEqual([{ slot: 0, reason: 'ended' }]);
+    expect(ended.p1.best?.choice).toBe('move irondefense, move protect');
+    expect(ended.p1.regret).toBe(0);
+    expect(ended.p1.tier).toBeUndefined();
   });
 
   test('a stand-in earns no risk framing: the unpunished risk of the plain turn is gone', () => {
@@ -249,6 +331,68 @@ describe('moves onto the partner at the root', () => {
     const child = makeNode(createRootPosition(position.serialized, position.ruleset), position.tera ?? true, createMatchupCache(position.ruleset), undefined, position.sleepClause);
     expect(child.p2Options.some(option => / -[12]\b/.test(option.choice) && /pollenpuff|uturn/.test(option.choice))).toBe(false);
     expect(positionBattle(child.position).gameType).toBe('doubles');
+  });
+});
+
+describe('doubles: the root list of a slot that fell before it moved (Doubles OU 2663093831 turn 7, Orthworm)', () => {
+  const name = 'gen9doublesou-2663093831-t7-played';
+  const fellSlot = (position: Position) => slotsOf(position, 'p1').indexOf(null);
+  const allowedFill = (choice: string, bound: SlotBound, slot: number): boolean => {
+    const tokens = (choice.split(',')[slot] ?? '').trim().split(' ');
+    return tokens[0] === 'switch' ? !bound.switchOut : !bound.moves.includes(tokens[1] ?? '');
+  };
+  const boundOf = (position: Position, root: ReturnType<typeof createRootPosition>) => {
+    const bound = playedBoundsOf(positionBattle(root), position.keepPlayed.fell)?.p1?.[fellSlot(position)];
+    if (!bound) throw new Error('the board carries no order bound');
+    return bound;
+  };
+
+  test('the log rules out Protect and the switch before Orthworm, and the search is told so', () => {
+    const position = fixture(name);
+    const root = createRootPosition(position.serialized, position.ruleset);
+    expect(boundOf(position, root)).toEqual({ moves: ['protect'], switchOut: true });
+  });
+
+  test('the root list keeps a row of the played Protect whose fill the bound allows, with or without the fall mark', () => {
+    const position = fixture(name);
+    const root = createRootPosition(position.serialized, position.ruleset);
+    const bound = boundOf(position, root);
+    const keep = slotsOf(position, 'p1');
+    const listed = (fell?: PlayedTurn['fell']) => findConsistentOptions(
+      searchOptions(root, 'p1', { tera: position.tera, keep, sleepClause: position.sleepClause, fell }), keep);
+    expect(listed(position.keepPlayed.fell).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(true);
+    expect(listed(undefined).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(false);
+  });
+
+  test('the tree root lists the same allowed fill', () => {
+    const position = fixture(name);
+    const root = createRootPosition(position.serialized, position.ruleset);
+    const bound = boundOf(position, root);
+    const node = makeNode(root, position.tera ?? true, createMatchupCache(position.ruleset), position.keepPlayed, position.sleepClause);
+    expect(findConsistentOptions(node.p1Options, slotsOf(position, 'p1')).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(true);
+  });
+
+  test('a side without a fall mark lists the same rows with or without the bound', () => {
+    const position = fixture('gen9vgc2026regi-2630685175-t7-played');
+    const root = createRootPosition(position.serialized, position.ruleset);
+    const keep = slotsOf(position, 'p2');
+    const rows = (fell?: PlayedTurn['fell']) => searchOptions(root, 'p2', { tera: position.tera, keep, sleepClause: position.sleepClause, fell }).map(row => row.choice);
+    expect(rows(position.keepPlayed.fell)).toEqual(rows(undefined));
+  });
+
+  test('the depth-1 grade holds the fallen slot at a fill the log allows: regret 0, no tier', { timeout: 300_000 }, async () => {
+    const position = fixture(name);
+    const root = createRootPosition(position.serialized, position.ruleset);
+    const bound = boundOf(position, root);
+    const result = await searchOrchestrated(createLocalExecutor(position.serialized, position.ruleset), {
+      depth: 1, samples: 1, mode: 'matrix', tera: position.tera, sleepClause: position.sleepClause, ruleset: position.ruleset, keepPlayed: position.keepPlayed,
+    });
+    const { p1 } = analyzeTurn({
+      turn: 7, result, played: { p1: null, p2: null, ...position.keepPlayed }, playedOutcome: null, scoreBefore: result.score, scoreAfter: null, playedTracking: true,
+    });
+    expect(p1.noChoiceSlots).toEqual([{ slot: fellSlot(position), reason: 'fell' }]);
+    expect(allowedFill(p1.played?.choice ?? '', bound, fellSlot(position))).toBe(true);
+    expect([p1.regret, p1.tier]).toEqual([0, undefined]);
   });
 });
 

@@ -1,6 +1,7 @@
 /** Item-sensitivity probes as pure JSON surgery on serialized positions: no battle is built on the main thread. */
 
 import { choiceItems, dexOf, formatRules, sideIndex, toId } from '@fulllifegames/replay-core';
+import { replacementSpeciesOf } from './replacements.ts';
 
 /** A guessed-item mon and the usage-plausible items to probe it with. */
 export interface SensitivityTarget {
@@ -41,13 +42,17 @@ export function selectProbeCombos(
     return [];
   }
   const pokemon = parsed.sides?.[sideIndex(opposing)]?.pokemon ?? [];
+  const broughtIn = opposingLabels.flatMap(replacementSpeciesOf).map(toId);
   const involved = (species: string): boolean => {
     const mon = pokemon.find(entry => toId(monSpecies(entry)) === toId(species));
     if (!mon) return false;
-    if (mon.isActive) return true;
-    return opposingLabels.some(label => label.startsWith('→ ') && toId(label.slice(2)) === toId(species));
+    return mon.isActive === true || broughtIn.includes(toId(species));
   };
-  const candidates = targets.filter(target => target.items.length > 0 && involved(target.species)).slice(0, 2);
+  const involvedTargets = targets.filter(target => target.items.length > 0 && involved(target.species));
+  const named = (target: SensitivityTarget): boolean => broughtIn.includes(toId(target.species));
+  const candidates = (involvedTargets.length > 2
+    ? [...involvedTargets.filter(named), ...involvedTargets.filter(target => !named(target))]
+    : involvedTargets).slice(0, 2);
   const combos: { species: string; item: string }[] = [];
   for (let round = 0; combos.length < cap; round++) {
     const before = combos.length;

@@ -20,7 +20,7 @@ For each position the dashboard sends one `POST` with a JSON body:
 | --- | --- |
 | `protocol` | `"ps-dashboard-engine/1"` |
 | `format` | the game's format as Showdown names it: `gen9ou`, `gen9vgc2026regi`, `gen9championsvgc2026regmb` |
-| `simFormat` | the format the simulator state runs on: the dashboard rebuilds VGC and Doubles OU games as `genNdoublesou`, Champions games on the Champions formats, and an unknown singles format as a custom game |
+| `simFormat` | the format the simulator state runs on: the dashboard rebuilds VGC and Doubles OU games as `genNdoublesou`, Champions games on `gen9championsou` (singles of the base mod), the singles Custom Game of a regulation mod (`gen9championsregmbcustomgame` for Reg M-B) or the Doubles Custom Game of their Champions mod (`gen9championsdoublescustomgame`, `gen9championsregmbdoublescustomgame` for Reg M-B), and an unknown singles format as a custom game |
 | `gen`, `gameType` | the generation, and `singles` or `doubles` |
 | `turn` | the turn about to be played |
 | `log` | the battle log up to this position as a spectator sees it: protocol lines without hidden information |
@@ -28,6 +28,8 @@ For each position the dashboard sends one `POST` with a JSON body:
 | `options` | the legal options the dashboard ranks, under `p1` and `p2` |
 | `state` | the whole battle as `@pkmn/sim` serializes it (`State.serialize`): both teams as the dashboard built them, the field, the PRNG |
 | `budgetMs` | how long the engine may think, in milliseconds (5000 in the app) |
+
+An engine that restores `state` registers the Champions mods before it does: `@pkmn/mods/champions`, then `@pkmn/mods/championsregmb`, whose `Formats` list carries no Custom Game. The dashboard registers the Custom Game of each regulation mod from the base mod's entries, the same rules under the regulation's mod and the name `[Gen 9 championsregmb] Doubles Custom Game`, so a Reg M-B `state` names `gen9championsregmbdoublescustomgame` (the protocol stays `ps-dashboard-engine/1`: the value joins `simFormat`, no field changes). An engine that restores a Reg M-B position on `gen9championsdoublescustomgame` plays the Reg M-D rules instead: Rock Slide at 95 % with a 20 % flinch, Stalwart through a Substitute, other PP values.
 
 Each option has an `id`, a `label` for the screen and a `command`, the choice as a Showdown client sends it. Three options from three games:
 

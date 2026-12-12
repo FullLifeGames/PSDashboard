@@ -1,5 +1,5 @@
 import type { PokemonSet } from '@pkmn/sim';
-import { CHAMPIONS_MOD, type GameRules, type RulesDex, buildCalcPokemon, dexOf, calcGenerationFor, evBudget, speciesBaseId, toId, type PokemonSnapshot, type TurnSnapshot } from '@fulllifegames/replay-core';
+import { type GameRules, type RulesDex, type RulesMod, buildCalcPokemon, calcModOf, dexOf, calcGenerationFor, speciesBaseId, toId, type PokemonSnapshot, type TurnSnapshot } from '@fulllifegames/replay-core';
 import {
   moveAtUse, sightedHpAt, snapshotMoveTypes, snapshotSimFacts, speciesAfterTeraClick, teraBanned,
   type BranchMoveOption, type BranchSimState, type BranchSlotModifiers, type BranchSwitchOption, type MoveUser, type SimPokemonInfo,
@@ -9,20 +9,20 @@ import { fieldRow } from './field-row';
 /** 'stored' is exact (incl. PP and disables); 'snapshot' is approximated from the replay snapshot and guessed teams. */
 export type PickerSource = 'live' | 'stored' | 'snapshot';
 
-const gameRules = (gen: number, champions: boolean): GameRules => ({ gen: Math.round(gen), mod: champions ? CHAMPIONS_MOD : undefined });
-const dexFor = (gen: number, champions: boolean): RulesDex => dexOf(gameRules(gen, champions));
+const gameRules = (gen: number, mod: RulesMod): GameRules => ({ gen: Math.round(gen), mod });
+const dexFor = (gen: number, mod: RulesMod): RulesDex => dexOf(gameRules(gen, mod));
 
-function moveTypeFor(name: string, gen: number, champions: boolean): string {
+function moveTypeFor(name: string, gen: number, mod: RulesMod): string {
   try {
-    return dexFor(gen, champions).moves.get(name)?.type || '';
+    return dexFor(gen, mod).moves.get(name)?.type || '';
   } catch {
     return '';
   }
 }
 
-function speciesTypesFor(species: string, gen: number, champions: boolean): string[] {
+function speciesTypesFor(species: string, gen: number, mod: RulesMod): string[] {
   try {
-    return [...(dexFor(gen, champions).species.get(species)?.types ?? [])];
+    return [...(dexFor(gen, mod).species.get(species)?.types ?? [])];
   } catch {
     return [];
   }
@@ -35,12 +35,12 @@ function moveNamesFor(mon: PokemonSnapshot, set: PokemonSet | undefined): string
 }
 
 // A Champions game's evs hold Stat Points, which the calc's Champions generation (0) reads as they are.
-const championsMark = (champions: boolean): { mod?: string } => (champions ? { mod: CHAMPIONS_MOD } : {});
+const championsMark = (mod: RulesMod): { mod?: string } => (mod ? { mod } : {});
 
-function guessedAttacks(mon: PokemonSnapshot, set: PokemonSet | undefined, gen: number, champions = false): { atk?: number; spa?: number } {
+function guessedAttacks(mon: PokemonSnapshot, set: PokemonSet | undefined, gen: number, mod?: RulesMod): { atk?: number; spa?: number } {
   if (!set) return {};
   try {
-    const calcGen = calcGenerationFor(gen, champions ? CHAMPIONS_MOD : undefined);
+    const calcGen = calcGenerationFor(gen, mod);
     const poke = buildCalcPokemon(calcGen, mon.speciesForme, { level: mon.level || set.level || 100, nature: set.nature || undefined, evs: set.evs, ivs: set.ivs });
     return { atk: poke.rawStats.atk, spa: poke.rawStats.spa };
   } catch {
@@ -48,8 +48,8 @@ function guessedAttacks(mon: PokemonSnapshot, set: PokemonSet | undefined, gen: 
   }
 }
 
-function snapshotMoveUser(mon: PokemonSnapshot, set: PokemonSet | undefined, gen: number, champions = false): MoveUser {
-  const dex = dexFor(gen, champions);
+function snapshotMoveUser(mon: PokemonSnapshot, set: PokemonSet | undefined, gen: number, mod?: RulesMod): MoveUser {
+  const dex = dexFor(gen, mod);
   const species = dex.species.get(mon.speciesForme);
   const known = species.exists ? species : null;
   const item = mon.item ? dex.items.get(mon.item) : null;
@@ -60,21 +60,21 @@ function snapshotMoveUser(mon: PokemonSnapshot, set: PokemonSet | undefined, gen
     item: item?.exists ? { id: item.id, onPlate: item.onPlate, onMemory: item.onMemory, onDrive: item.onDrive, naturalGift: item.naturalGift } : undefined,
     terastallized: mon.terastallized || null,
     types: known?.types,
-    ...guessedAttacks(mon, set, gen, champions),
+    ...guessedAttacks(mon, set, gen, mod),
   };
 }
 
 // No simulator twin: no weather or terrain, so Weather Ball, Terrain Pulse and Hidden Power keep the catalog type.
-function snapshotTypeAtUse(name: string, user: MoveUser, gen: number, champions: boolean): string {
-  const move = dexFor(gen, champions).moves.get(name);
+function snapshotTypeAtUse(name: string, user: MoveUser, gen: number, mod: RulesMod): string {
+  const move = dexFor(gen, mod).moves.get(name);
   if (!move.exists) return '';
   return moveAtUse(move, user)?.type ?? move.type;
 }
 
-function typesUnderTera(info: SimPokemonInfo, user: MoveUser, teraType: string | null, gen: number, champions: boolean): (name: string) => string | undefined {
+function typesUnderTera(info: SimPokemonInfo, user: MoveUser, teraType: string | null, gen: number, mod: RulesMod): (name: string) => string | undefined {
   if (!teraType) return () => undefined;
   const clicked: MoveUser = { ...user, terastallized: teraType, species: speciesAfterTeraClick(gen, info, teraType) };
-  return name => snapshotTypeAtUse(name, clicked, gen, champions);
+  return name => snapshotTypeAtUse(name, clicked, gen, mod);
 }
 
 function moveOptionsFor(
@@ -82,18 +82,18 @@ function moveOptionsFor(
   set: PokemonSet | undefined,
   activeSlot: number,
   gen: number,
-  champions: boolean,
+  mod: RulesMod,
   tera: { info: SimPokemonInfo; type: string | null },
   field: { weather: string; terrain: string },
 ): BranchMoveOption[] {
-  const user = snapshotMoveUser(mon, set, gen, champions);
+  const user = snapshotMoveUser(mon, set, gen, mod);
   const names = moveNamesFor(mon, set);
-  const read = snapshotMoveTypes({ gen, champions, body: tera.info, abilities: user.abilities, field, clickTera: tera.type, moves: names });
+  const read = snapshotMoveTypes({ gen, champions: !!mod, body: tera.info, abilities: user.abilities, field, clickTera: tera.type, moves: names });
   let tableLabels: ReturnType<typeof typesUnderTera> | null = null;
-  const underTera = (name: string) => (tableLabels ??= typesUnderTera(tera.info, user, tera.type, gen, champions))(name);
+  const underTera = (name: string) => (tableLabels ??= typesUnderTera(tera.info, user, tera.type, gen, mod))(name);
   return names.map((name, slot): BranchMoveOption => {
     const simulated = read?.get(name);
-    const type = simulated?.type ?? snapshotTypeAtUse(name, user, gen, champions);
+    const type = simulated?.type ?? snapshotTypeAtUse(name, user, gen, mod);
     const clicked = simulated ? simulated.typeUnderTera : underTera(name);
     return {
       name,
@@ -112,10 +112,10 @@ function moveOptionsFor(
   });
 }
 
-function sightedAbsoluteHp(mon: PokemonSnapshot, gen: number, champions: boolean, maxhp: number): number | null {
+function sightedAbsoluteHp(mon: PokemonSnapshot, gen: number, mod: RulesMod, maxhp: number): number | null {
   const unseen = mon.maxhp === 0;
   const scale = unseen ? 100 : mon.maxhp;
-  return scale === 100 || scale === 48 ? sightedHpAt(gen, champions, { hp: unseen ? 100 : mon.hp, maxhp: scale }, maxhp) : null;
+  return scale === 100 || scale === 48 ? sightedHpAt(gen, !!mod, { hp: unseen ? 100 : mon.hp, maxhp: scale }, maxhp) : null;
 }
 
 // Protocol snapshots carry HP in percent (maxhp 100, 0 if never revealed); the real max HP comes from the guessed set.
@@ -123,11 +123,11 @@ function absoluteHp(
   mon: PokemonSnapshot,
   set: PokemonSet | undefined,
   gen: number,
-  champions = false,
+  mod?: RulesMod,
 ): { hp: number; maxhp: number; hpPercent: number } {
   const hpPercent = mon.maxhp === 0 && !mon.fainted ? 100 : mon.hpPercent;
   try {
-    const calcGen = calcGenerationFor(gen, champions ? CHAMPIONS_MOD : undefined);
+    const calcGen = calcGenerationFor(gen, mod);
     const poke = buildCalcPokemon(calcGen, mon.speciesForme, {
       level: mon.level || set?.level || 100,
       nature: set?.nature || undefined,
@@ -135,7 +135,7 @@ function absoluteHp(
       ivs: set?.ivs,
     });
     const maxhp = poke.maxHP();
-    const hp = mon.fainted ? 0 : Math.max(1, sightedAbsoluteHp(mon, gen, champions, maxhp) ?? Math.round(maxhp * hpPercent / 100));
+    const hp = mon.fainted ? 0 : Math.max(1, sightedAbsoluteHp(mon, gen, mod, maxhp) ?? Math.round(maxhp * hpPercent / 100));
     return { hp, maxhp, hpPercent };
   } catch {
     return { hp: mon.hp, maxhp: mon.maxhp, hpPercent };
@@ -147,10 +147,10 @@ function pokemonInfoFromSnapshot(
   set: PokemonSet | undefined,
   activeSlot: number | null,
   gen: number,
-  champions: boolean,
+  mod: RulesMod,
   sideFainted: number,
 ): SimPokemonInfo {
-  const { hp, maxhp, hpPercent } = absoluteHp(mon, set, gen, champions);
+  const { hp, maxhp, hpPercent } = absoluteHp(mon, set, gen, mod);
   return {
     name: mon.name,
     species: mon.speciesForme,
@@ -161,7 +161,7 @@ function pokemonInfoFromSnapshot(
     fainted: mon.fainted,
     isActive: mon.isActive,
     activeSlot,
-    moves: moveNamesFor(mon, set).map(name => ({ name, type: moveTypeFor(name, gen, champions) })),
+    moves: moveNamesFor(mon, set).map(name => ({ name, type: moveTypeFor(name, gen, mod) })),
     ability: mon.ability || set?.ability || '',
     item: mon.item || set?.item || '',
     stats: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
@@ -170,10 +170,10 @@ function pokemonInfoFromSnapshot(
     ivs: set?.ivs,
     boosts: { ...mon.boosts },
     level: mon.level || set?.level || 100,
-    types: speciesTypesFor(mon.speciesForme, gen, champions),
+    types: speciesTypesFor(mon.speciesForme, gen, mod),
     teraType: mon.terastallized || '',
-    ...snapshotSimFacts(mon, set, gameRules(gen, champions), sideFainted),
-    ...championsMark(champions),
+    ...snapshotSimFacts(mon, set, gameRules(gen, mod), sideFainted),
+    ...championsMark(mod),
   };
 }
 
@@ -195,9 +195,9 @@ const NO_TERA_TRANSFORMED_INTO: ReadonlySet<string> = new Set(['Ogerpon', 'Terap
 
 // The simulator's canTerastallize (pokemon.js) on the snapshot's facts: none outside gen 9, after a teammate's Tera,
 // under Terastal Clause, with a Z crystal or Mega Stone, or after a transformation into Ogerpon or Terapagos.
-function snapshotTeraType(mon: PokemonSnapshot, set: PokemonSet | undefined, gen: number, sideMayTera: boolean, champions: boolean): string | null {
+function snapshotTeraType(mon: PokemonSnapshot, set: PokemonSet | undefined, gen: number, sideMayTera: boolean, mod: RulesMod): string | null {
   if (!sideMayTera || gen !== 9) return null;
-  const dex = dexFor(gen, champions);
+  const dex = dexFor(gen, mod);
   const species = dex.species.get(set?.species || mon.speciesForme);
   if (transformedWithoutTera(dex, mon, species) || holdsOtherGimmick(dex, set?.item || mon.item, species)) return null;
   return set?.teraType || species.types[0] || null;
@@ -228,9 +228,9 @@ interface SnapshotSideOptions {
 
 function snapshotSideOptions(
   snapshot: TurnSnapshot, side: 'p1' | 'p2', team: PokemonSet[], gen: number,
-  bringOnly: { p1: string[]; p2: string[] } | null | undefined, teraAllowed: boolean, champions = false,
+  bringOnly: { p1: string[]; p2: string[] } | null | undefined, teraAllowed: boolean, mod?: RulesMod,
 ): SnapshotSideOptions {
-  const rules: GameRules = { gen, mod: champions ? CHAMPIONS_MOD : undefined };
+  const rules: GameRules = { gen, mod };
   const pokemon = snapshot[side].pokemon;
   const actives = fieldRow(pokemon);
   const setFor = (mon: PokemonSnapshot) =>
@@ -242,10 +242,10 @@ function snapshotSideOptions(
     broughtBases.length === 0 || broughtBases.includes(speciesBaseId(mon.speciesForme, rules));
   const fainted = pokemon.filter(mon => mon.fainted).length;
   const sideMayTera = teraAllowed && !pokemon.some(mon => mon.terastallized);
-  const activeSlots = actives.map((mon, index) => (mon ? pokemonInfoFromSnapshot(mon, setFor(mon), index, gen, champions, fainted) : null));
+  const activeSlots = actives.map((mon, index) => (mon ? pokemonInfoFromSnapshot(mon, setFor(mon), index, gen, mod, fainted) : null));
   const field = { weather: snapshot.field.weather || '', terrain: snapshot.field.terrain || '' };
   const movesBySlot = actives.map((mon, index) => (mon ? moveOptionsFor(
-    mon, setFor(mon), index, gen, champions, { info: activeSlots[index]!, type: snapshotTeraType(mon, setFor(mon), gen, sideMayTera, champions) }, field,
+    mon, setFor(mon), index, gen, mod, { info: activeSlots[index]!, type: snapshotTeraType(mon, setFor(mon), gen, sideMayTera, mod) }, field,
   ) : []));
   const switchesBySlot = actives.map((mon, activeSlot): BranchSwitchOption[] => !mon ? [] :
     pokemon
@@ -260,9 +260,9 @@ function snapshotSideOptions(
         fainted: false,
       })));
   const infos = pokemon.map(mon =>
-    pokemonInfoFromSnapshot(mon, setFor(mon), mon.isActive ? actives.indexOf(mon) : null, gen, champions, fainted));
+    pokemonInfoFromSnapshot(mon, setFor(mon), mon.isActive ? actives.indexOf(mon) : null, gen, mod, fainted));
   const modifiersBySlot = actives.map((mon, index) => ({
-    teraType: mon ? snapshotTeraType(mon, setFor(mon), gen, sideMayTera, champions) : null,
+    teraType: mon ? snapshotTeraType(mon, setFor(mon), gen, sideMayTera, mod) : null,
     canMegaEvo: false,
     canUltraBurst: false,
     zMoves: (movesBySlot[index] ?? []).map(() => null),
@@ -320,8 +320,8 @@ export function pickerStateFromSnapshot(
   rules: { format?: string; teraUsed?: { p1: boolean; p2: boolean } } = {},
 ): BranchSimState {
   const teraAllowed = !teraBanned(rules.format);
-  const champions = evBudget(rules.format ?? '').statPoints;
-  const p1 = snapshotSideOptions(snapshot, 'p1', p1Team, gen, bringOnly, teraAllowed && !rules.teraUsed?.p1, champions);
-  const p2 = snapshotSideOptions(snapshot, 'p2', p2Team, gen, bringOnly, teraAllowed && !rules.teraUsed?.p2, champions);
+  const mod = calcModOf(rules.format ?? '');
+  const p1 = snapshotSideOptions(snapshot, 'p1', p1Team, gen, bringOnly, teraAllowed && !rules.teraUsed?.p1, mod);
+  const p2 = snapshotSideOptions(snapshot, 'p2', p2Team, gen, bringOnly, teraAllowed && !rules.teraUsed?.p2, mod);
   return snapshotPickerState(snapshot, p1, p2);
 }

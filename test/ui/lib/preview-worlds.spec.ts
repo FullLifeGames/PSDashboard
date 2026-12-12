@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { BRING_WORLD_CAP, bringWorlds, deserializeBattleExact, loadSimMods } from '@fulllifegames/eval-engine';
-import { getBranchSimulatorFormat, parseReplayLog, replayBringList, speciesBaseId, replayRules, type ReplayData } from '@fulllifegames/replay-core';
+import { inferReplayFormatId, parseReplayLog, replayBringList, speciesBaseId, replayRules, type ReplayData } from '@fulllifegames/replay-core';
 import { makePreviewAcquire, type TeamBuildSources } from '../../../src/lib/eval-acquire';
 import { clearWorldPositions, worldPositionsOf } from '../../../src/lib/eval/world-positions';
 
@@ -35,7 +35,7 @@ describe('the preview position of a short-side game', () => {
     ['Battle Stadium Singles (singles)', bssShort, 3],
   ])('%s: every world is previewed with its guess last and registered under the heaviest world', async (_, make, count) => {
     const replay = make();
-    await loadSimMods(getBranchSimulatorFormat(replay));
+    await loadSimMods(inferReplayFormatId(replay));
     const rules = replayRules(replay);
     const worlds = bringWorlds(replayBringList(replay, parseReplayLog(replay.log)), BRING_WORLD_CAP)!;
     expect(worlds.length).toBeGreaterThan(1);

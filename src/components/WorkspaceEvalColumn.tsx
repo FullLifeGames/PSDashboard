@@ -98,7 +98,6 @@ function EvalSection({ app, replayData }: WorkspaceColumnProps) {
       stoppedAt={stoppedDepth(evaluation.stopped, { live: liveEvalView, status: liveEvalStatus, matches: evalResultMatchesView }, analyzedResult)}
       onPickChoice={clickable ? handleExploreChoice : undefined}
       onPickPair={clickable ? handlePickPair : undefined}
-      showAuto={liveEvalView}
       graph={evaluation.graph}
       onAnalyzeGame={handleAnalyzeGame}
       ended={endedFor(atVariationEnd, app.ctx.branch.simState)}

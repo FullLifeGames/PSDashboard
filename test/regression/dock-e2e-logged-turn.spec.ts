@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { logRules, parseReplayLog } from '@fulllifegames/replay-core';
-import { parsePlayedActions, parsePlayedActionsDoubles } from '@fulllifegames/eval-engine';
+import { loadSimMods, parsePlayedActions, parsePlayedActionsDoubles } from '@fulllifegames/eval-engine';
 import { playedFromLines } from '../../src/hooks/usePositionPicker';
 import { dockReplays, fixtureReplay } from '../e2e/helpers';
 import { loggedTurn } from '../e2e/dock-helpers';
 
 const replays = [fixtureReplay, ...dockReplays];
+
+await loadSimMods('gen9championsou');
 
 describe.each(replays.map(replay => [replay.id, replay] as const))('%s', (_id, replay) => {
   const snapshots = parseReplayLog(replay.log);

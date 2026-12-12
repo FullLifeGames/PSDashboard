@@ -70,7 +70,7 @@ describe('a search for a position the user left', () => {
       await waitFor(() => expect(app().ctx.branch.history).toHaveLength(played), { timeout: 60_000 });
     }
     await waitFor(() => expect(app().board.timeline.liveTip).toBe(true));
-    act(() => app().ctx.evaluation.setPrefs({ ...app().ctx.evaluation.prefs, auto: false, autoAnalyze: false }));
+    act(() => app().ctx.evaluation.setPrefs({ ...app().ctx.evaluation.prefs, autoAnalyze: false }));
 
     act(() => app().engine.evalView.handleEvaluate());
     await waitFor(() => expect(app().ctx.evaluation.status).toBe('searching'));

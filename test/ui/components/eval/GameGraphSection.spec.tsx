@@ -13,7 +13,7 @@ import type { EvalLine, TurnAnalysis } from '@fulllifegames/eval-engine';
 const names: [string, string] = ['Alice', 'Bob'];
 const hintTitle = (mode: string) => `Analyze game makes a quick depth-1 pass over every turn, then re-evaluates each turn with ${mode}, starting with the swings worth reporting. Tera applies to every turn.`;
 const headingTitle = () => screen.getByText('Game graph').getAttribute('title');
-const prefs: EvalPreferences = { depth: 2, samples: 1, mode: 'matrix', auto: false, autoAnalyze: false, tera: 'auto' };
+const prefs: EvalPreferences = { depth: 2, samples: 1, mode: 'matrix', autoAnalyze: false, tera: 'auto' };
 const emptyGraph = () => evalGraph('singles', {
   scores: [], results: [], settings: [], faintedFractions: [], played: [], playedOutcome: [], verified: [], sensitivity: [], evalErrors: [], gameSwept: false,
 });
@@ -96,6 +96,11 @@ describe('GameGraphSection', () => {
     expect(screen.getByText('Analysis stopped at turn 1 of 2.')).toHaveTextContent('Analysis stopped at turn 1 of 2.');
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Re-analyze' })).toBeEnabled();
+  });
+
+  test('the turn view shows the analyze button beside a turn that already holds a result', () => {
+    render(<GameGraphSection {...props({ currentTurn: 3, result: evalResult(), hasAnalyzeTurn: true, analyzeTurn: <button type="button">analyze</button> })} />);
+    expect(screen.getByRole('button', { name: 'analyze' })).toBeInTheDocument();
   });
 
   test('no stopped note while nothing was stopped or the sweep runs again', () => {
@@ -184,7 +189,7 @@ describe('GameGraphSection', () => {
 
 describe('GameGraphSection.review', () => {
   const names: [string, string] = ['Alice', 'Bob'];
-  const prefs: EvalPreferences = { depth: 2, samples: 1, mode: 'matrix', auto: false, autoAnalyze: false, tera: 'auto' };
+  const prefs: EvalPreferences = { depth: 2, samples: 1, mode: 'matrix', autoAnalyze: false, tera: 'auto' };
   const analyses: (TurnAnalysis | null)[] = Array.from({ length: 10 }, (_, index) => turnAnalysis(index + 1));
   analyses[3] = turnAnalysis(4, { p1: misplayedSide('mistake') });
   analyses[6] = turnAnalysis(7, { p2: { ...misplayedSide('blunder'), playedRaw: { kind: 'move', name: 'Stone Edge' } } });
@@ -383,7 +388,7 @@ describe('GameGraphSection.review', () => {
 
 describe('graph-marks-legend', () => {
   const names: [string, string] = ['Alice', 'Bob'];
-  const prefs: EvalPreferences = { depth: 1, samples: 1, mode: 'matrix', auto: false, autoAnalyze: false, tera: 'auto' };
+  const prefs: EvalPreferences = { depth: 1, samples: 1, mode: 'matrix', autoAnalyze: false, tera: 'auto' };
 
   describe.each(['singles', 'doubles'] as const)('%s: the legend of the graph marks', kind => {
     const graph = evalGraph(kind);

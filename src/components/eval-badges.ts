@@ -10,6 +10,8 @@ export function isPairLead(side: LeadSideAnalysis): boolean {
   return label.includes(' + ');
 }
 
+type Side = 'p1' | 'p2';
+
 interface Badge {
   text: string;
   color: string;
@@ -28,6 +30,22 @@ function quietBadge(voice: ReturnType<typeof quietVoice>): Badge {
     case 'inaccuracy': return { text: 'small inaccuracy', color: '#b6a46a' };
     default: return { text: 'quiet turn', color: '#778' };
   }
+}
+
+/** The sides whose read or unpunished risk the turn's badge names, with the move each played. */
+export function momentMovesShown(analysis: TurnAnalysis): { side: Side; label: string; kind: 'read' | 'risk' }[] {
+  const shown = shownAttribution(analysis);
+  const reads: Side[] = shown === 'both-read' ? ['p1', 'p2'] : shown === 'p1-read' ? ['p1'] : shown === 'p2-read' ? ['p2'] : [];
+  const risky = (side: Side) => analysis[side].riskUnpunished === true;
+  const risks: Side[] = shown === 'p1-decision' ? ['p1'] : shown === 'p2-decision' ? ['p2']
+    : shown === 'both-decision' && risky('p1') && risky('p2') ? ['p1', 'p2'] : [];
+  return [
+    ...reads.map(side => ({ side, kind: 'read' as const })),
+    ...risks.filter(risky).map(side => ({ side, kind: 'risk' as const })),
+  ].flatMap(({ side, kind }) => {
+    const label = analysis[side].played?.label;
+    return label ? [{ side, label, kind }] : [];
+  });
 }
 
 /** The attribution as shown, so a read whose side lost ground shows the turn's movement, never "read paid off". */
@@ -49,7 +67,6 @@ export function attributionBadge(analysis: TurnAnalysis, playerNames: [string, s
         ? { text: 'advantage shifted', color: '#b6a46a' }
         : { text: 'advantage shifted (no blunder)', color: '#b6a46a' };
     case 'unclear': return { text: 'unclear (a choice never surfaced)', color: '#778' };
-    // "quiet turn" stands only where the card highlights nothing else.
     default: return quietBadge(quietVoice(analysis, playerNames));
   }
 }

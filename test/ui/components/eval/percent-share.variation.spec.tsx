@@ -22,7 +22,7 @@ const BOARD_SHARE = 0.5;
 const TURN = 7;
 const MODES = ['auto', 'matrix', 'mcts'] as const;
 
-const prefsFor = (mode: EvalPreferences['mode']): EvalPreferences => ({ depth: 1, samples: 1, mode, auto: false, autoAnalyze: false, tera: 'auto' });
+const prefsFor = (mode: EvalPreferences['mode']): EvalPreferences => ({ depth: 1, samples: 1, mode, autoAnalyze: false, tera: 'auto' });
 
 const mainShares = () => Array.from({ length: 10 }, (_, i) => (i === TURN - 1 ? MAIN_SHARE : i / 40));
 
@@ -46,7 +46,7 @@ const mainTooltip = () => document.querySelector(`rect[data-turn="${TURN}"]:not(
 describe('a variation point and the panel print one number', () => {
   const panelProps = (kind: FormatKind, mode: EvalPreferences['mode'], overrides: Partial<Parameters<typeof EvalPanel>[0]> = {}): Parameters<typeof EvalPanel>[0] => ({
     playerNames: names, status: 'done', progress: null, reconstructProgress: null, error: null, prefs: prefsFor(mode),
-    onPrefsChange: vi.fn(), onCancel: vi.fn(), showAuto: true, report: null,
+    onPrefsChange: vi.fn(), onCancel: vi.fn(), report: null,
     graph: lateGraph(kind, mode), faintedShares: mainShares(), result: evalResult(kind, { score: SCORE }),
     positionLabel: `Turn ${TURN} · variation`, currentTurn: TURN, currentLine: 'variation', analysisTurn: TURN - 1, analysis: null, graphMaxTurn: 10,
     variation: { startTurn: TURN - 1, scores: variationScores(), shares: variationShares() },

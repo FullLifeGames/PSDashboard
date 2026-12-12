@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import type { EvalResult, WinPaths, WinPathsRequest, WinStep } from '@fulllifegames/eval-engine';
+import type { EvalResult, WinPaths, WinPathsMeter, WinPathsRequest, WinStep } from '@fulllifegames/eval-engine';
 import type { PokemonSnapshot, ReplayData, TurnSnapshot } from '@fulllifegames/replay-core';
 import type { AppController } from '../../../src/hooks/useAppController';
 import { useWinPaths } from '../../../src/hooks/useWinPaths';
@@ -9,15 +9,15 @@ import { winPathsStoreKey, type StoredWinPaths } from '../../../src/lib/eval-cac
 import { evalResult, rankedChoice } from '../fixtures/eval-result';
 import { misplayedSide, turnAnalysis } from '../fixtures/analysis';
 
-interface Call { position: string; request: WinPathsRequest; ruleset: string; signal: AbortSignal; onStep: (step: WinStep) => void; finish: (paths: WinPaths) => void; fail: (error: Error) => void }
+interface Call { position: string; request: WinPathsRequest; ruleset: string; signal: AbortSignal; onStep: (step: WinStep) => void; onMeter: (meter: WinPathsMeter) => void; finish: (paths: WinPaths) => void; fail: (error: Error) => void }
 const calls: Call[] = [];
 const disposed = vi.fn();
 
 vi.mock('../../../src/lib/eval/worker-client', () => ({
   EvalWorkerClient: class {
-    winPaths(position: string, request: WinPathsRequest, ruleset: string, handlers: { signal: AbortSignal; onStep: (step: WinStep) => void }) {
+    winPaths(position: string, request: WinPathsRequest, ruleset: string, handlers: { signal: AbortSignal; onStep: (step: WinStep) => void; onMeter: (meter: WinPathsMeter) => void }) {
       return new Promise<WinPaths>((resolve, reject) => {
-        calls.push({ position, request, ruleset, signal: handlers.signal, onStep: handlers.onStep, finish: resolve, fail: reject });
+        calls.push({ position, request, ruleset, signal: handlers.signal, onStep: handlers.onStep, onMeter: handlers.onMeter, finish: resolve, fail: reject });
       });
     }
     dispose() { disposed(); }
@@ -45,8 +45,8 @@ const result: EvalResult = { ...evalResult('singles'), perSide: {
   p2: [rankedChoice('move bulletpunch', 'Bullet Punch', -0.2), rankedChoice('move highjumpkick', 'High Jump Kick', -0.4)],
 } };
 
-function app(extra: { neverActed?: boolean; smogonPending?: boolean; snapshots?: TurnSnapshot[]; acquire?: () => Promise<string>; ranking?: EvalResult; results?: (EvalResult | null)[]; fingerprint?: string } = {}): AppController {
-  const analyses = [null, null, turnAnalysis(3, { p2: { ...misplayedSide('mistake'), played: rankedChoice('move highjumpkick', 'High Jump Kick', -0.4), ...(extra.neverActed ? { neverActed: true } : {}) } }), null];
+function app(extra: { neverActed?: boolean; noChoiceSlots?: { slot: number; reason: 'fell' | 'ended' }[]; smogonPending?: boolean; snapshots?: TurnSnapshot[]; acquire?: () => Promise<string>; ranking?: EvalResult; results?: (EvalResult | null)[]; fingerprint?: string } = {}): AppController {
+  const analyses = [null, null, turnAnalysis(3, { p2: { ...misplayedSide('mistake'), played: rankedChoice('move highjumpkick', 'High Jump Kick', -0.4), ...(extra.neverActed ? { neverActed: true } : {}), ...(extra.noChoiceSlots ? { noChoiceSlots: extra.noChoiceSlots } : {}) } }), null];
   return {
     ctx: { replay: { snapshots: extra.snapshots ?? SNAPSHOTS }, knowledge: { setsFingerprint: extra.fingerprint ?? 'fp' }, evaluation: { graph: { results: extra.results ?? [null, null, extra.ranking ?? result, null] } } },
     board: { timeline: { analyzableTurns: 4 } },
@@ -104,6 +104,12 @@ describe('useWinPaths', () => {
     expect(hook.current.playedNeverActed?.(3, 'p2')).toBe(true);
   });
 
+  test('a doubles slot with no logged action is named by turn and side, and a side without one has none', () => {
+    const { result: hook } = renderHook(() => useWinPaths(app({ noChoiceSlots: [{ slot: 1, reason: 'fell' }] }), REPLAY('g5b', 'BKC')));
+    expect(hook.current.playedNoChoice?.(3, 'p2')).toEqual([{ slot: 1, reason: 'fell' }]);
+    expect(hook.current.playedNoChoice?.(3, 'p1')).toEqual([]);
+  });
+
   test('a game with no winner, or one that never reached its endgame, has no endgame and show starts nothing', async () => {
     const tie = renderHook(() => useWinPaths(app(), { ...REPLAY('g2'), log: '|turn|4\n|tie' }));
     expect(tie.result.current.endgame).toBeNull();
@@ -131,15 +137,44 @@ describe('useWinPaths', () => {
     });
     expect(hook.current.playedLabel(3, 'p2')).toBe('High Jump Kick');
     expect(hook.current.playedNeverActed?.(3, 'p2')).toBe(false);
+    expect(hook.current.run?.running, 'no reading before the worker sends one').toBeUndefined();
+    expect(hook.current.reading?.get()).toBe(0);
+    act(() => calls[0].onMeter({ step: 'stronger', percent: 40 }));
+    expect(hook.current.run?.running).toBe('stronger');
+    expect(hook.current.reading?.get()).toBe(40);
     act(() => calls[0].onStep(step('stronger')));
     expect(hook.current.run?.steps.map(item => item.kind)).toEqual(['stronger']);
+    expect(hook.current.run?.running, 'a step that ends takes its reading with it').toBeUndefined();
+    expect(hook.current.reading?.get()).toBe(0);
+    act(() => calls[0].onMeter({ step: 'luck', percent: 0 }));
+    expect(hook.current.run?.running).toBe('luck');
     act(() => calls[0].onStep(step('luck', 'none')));
     act(() => calls[0].onStep(step('mistake')));
     expect(hook.current.run?.steps.map(item => item.kind)).toEqual(['stronger', 'luck', 'mistake']);
     expect(hook.current.run?.status).toBe('searching');
+    act(() => calls[0].onMeter({ step: 'mistake', percent: 99 }));
     await act(async () => { calls[0].finish({ side: 'p2', turn: 3, steps: [] }); });
     expect(hook.current.run?.status).toBe('done');
+    expect(hook.current.run?.running, 'done leaves no reading').toBeUndefined();
     expect(calls[0].signal.aborted).toBe(false);
+  });
+
+  test('a reading inside a step renders no hook consumer again; only the step changing does', async () => {
+    let renders = 0;
+    const { result: hook } = renderHook(() => { renders += 1; return useWinPaths(app(), REPLAY('g4', 'BKC')); });
+    act(() => hook.current.show(3, 'review'));
+    await flush();
+    act(() => calls[0].onMeter({ step: 'stronger', percent: 0 }));
+    const heard: number[] = [];
+    const stop = hook.current.reading!.subscribe(() => heard.push(hook.current.reading!.get()));
+    const before = renders;
+    for (let percent = 1; percent <= 40; percent++) act(() => calls[0].onMeter({ step: 'stronger', percent }));
+    expect(renders, 'forty readings of one step').toBe(before);
+    expect(heard).toHaveLength(40);
+    expect(heard.at(-1)).toBe(40);
+    act(() => calls[0].onMeter({ step: 'luck', percent: 0 }));
+    expect(renders, 'a new step is one render').toBe(before + 1);
+    stop();
   });
 
   test('closing the panel stops the worker, and a late step of that search is dropped', async () => {
@@ -151,6 +186,7 @@ describe('useWinPaths', () => {
     expect(call.signal.aborted).toBe(true);
     expect(hook.current.run).toBeNull();
     act(() => call.onStep(step('stronger')));
+    act(() => call.onMeter({ step: 'luck', percent: 17 }));
     await act(async () => { call.fail(new Error('cancelled')); });
     expect(hook.current.run).toBeNull();
   });
@@ -173,16 +209,21 @@ describe('useWinPaths', () => {
     expect(calls[0].signal.aborted).toBe(true);
     expect(calls[1].signal.aborted).toBe(false);
     act(() => calls[0].onStep(step('stronger')));
+    act(() => calls[0].onMeter({ step: 'luck', percent: 60 }));
     act(() => calls[1].onStep(step('luck', 'none')));
     expect(hook.current.run).toMatchObject({ turn: 4, steps: [{ kind: 'luck' }] });
+    expect(hook.current.run?.running, 'the first search\'s reading is not the second one\'s').toBeUndefined();
+    expect(hook.current.reading?.get()).toBe(0);
   });
 
   test('a job that breaks reads failed', async () => {
     const { result: hook } = renderHook(() => useWinPaths(app(), REPLAY('g7')));
     act(() => hook.current.show(3, 'review'));
     await flush();
+    act(() => calls[0].onMeter({ step: 'stronger', percent: 20 }));
     await act(async () => { calls[0].fail(new Error('the worker broke')); });
     expect(hook.current.run?.status).toBe('failed');
+    expect(hook.current.run?.running, 'a failed search leaves no reading').toBeUndefined();
   });
 
   test('a position that cannot be rebuilt reads failed and starts no worker', async () => {
@@ -228,7 +269,7 @@ describe('useWinPaths, the winner\'s line', () => {
     const proved: EvalResult = { ...evalResult(kind as 'singles' | 'doubles'), perSide: { ...evalResult('singles').perSide, p1: own }, forcedWin: proofOf({ choice }) };
     const results = [null, null, proved, null];
     const { result: hook } = renderHook(() => useWinPaths(app({ results }), REPLAY('g30', 'BKC')));
-    expect(hook.current.proofAt(3)).toEqual({ side: 'p1', turns: 2 });
+    expect(hook.current.proofAt(3)).toEqual({ side: 'p1', turns: 2, mass: 0.8 });
     expect(hook.current.proofAt(2)).toBeNull();
     act(() => hook.current.show(3, 'card'));
     await flush();

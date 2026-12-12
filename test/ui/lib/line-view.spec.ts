@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { DIE_KINDS, winPctText, type EvalLine, type ForcedDie, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
-import { LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, RANK_TITLE, REPLY_OFF_TOP_TITLE, STOP_HELP, differsSentences, lineBlocks, lineHelp, type LineViewContext } from '../../../src/lib/line-view';
+import type { TurnSnapshot } from '@fulllifegames/replay-core';
+import { activeNamesAt, LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, RANK_TITLE, REPLY_OFF_TOP_TITLE, STOP_HELP, differsSentences, lineBlocks, lineHelp, type LineViewContext } from '../../../src/lib/line-view';
 import { bothRolesLine, doublesLine, DOUBLES_NAMES, playedLine, singlesLine, SINGLES_NAMES } from '../fixtures/lines';
 
 const singles: LineViewContext = { turn: 20, playerNames: SINGLES_NAMES, doubles: false, rules: { gen: 9, mod: undefined } };
@@ -27,6 +28,34 @@ describe('lineBlocks', () => {
     expect(lineBlocks([{ ...playedLine, for: ['engine', 'played'] }], asNever)[0].role).toBe('engine: Hyper Voice');
     expect(lineBlocks([singlesLine], asNever)[0].role).toBe('engine: Hydro Pump');
     expect(lineBlocks([bothRolesLine], asNever)[0].role).toBe('played the engine\'s move: Draining Kiss');
+  });
+
+  test.each([
+    ['fell', 'Incineroar was knocked out before it moved, so the log shows no choice'],
+    ['ended', 'Incineroar was cut off by the end of the game, so the log shows no choice'],
+  ] as const)('the role of a doubles line with a slot that showed no choice (%s) names the slot that moved and why, never the stand-in', (reason, words) => {
+    const standIn = { ...doublesLine, label: 'Fake Out → Rillaboom + Spore → Zamazenta', for: ['played'] } as EvalLine;
+    const ctx = { ...doubles, noChoice: { p1: { slots: [{ slot: 0, reason }], words } } } as LineViewContext;
+    expect(lineBlocks([standIn], ctx)[0].role).toBe(`played: Spore → Zamazenta · ${words}`);
+    expect(lineBlocks([{ ...standIn, for: ['engine', 'played'] }], ctx)[0].role).toBe(`played the engine's move: Spore → Zamazenta · ${words}`);
+    expect(lineBlocks([{ ...standIn, for: ['engine'] }], ctx)[0].role).toBe('engine: Fake Out → Rillaboom + Spore → Zamazenta');
+    expect(lineBlocks([{ ...standIn, side: 'p2' }], ctx)[0].role).toBe('played: Fake Out → Rillaboom + Spore → Zamazenta');
+    expect(lineBlocks([standIn], doubles)[0].role).toBe('played: Fake Out → Rillaboom + Spore → Zamazenta');
+  });
+
+  test.each([
+    ['fell', 'Incineroar was knocked out before it moved, so the log shows no choice'],
+    ['ended', 'Incineroar was cut off by the end of the game, so the log shows no choice'],
+  ] as const)('the first step of a doubles played line with a slot that showed no choice (%s) names the slot that moved only', (reason, words) => {
+    const standIn = { ...doublesLine, label: 'Fake Out → Rillaboom + Spore → Zamazenta', for: ['played'] } as EvalLine;
+    const ctx = { ...doubles, noChoice: { p1: { slots: [{ slot: 0, reason }], words } } } as LineViewContext;
+    const first = (line: EvalLine, at: LineViewContext) => lineBlocks([line], at)[0].rows[0].sides.map(side => side.text);
+    expect(first(standIn, ctx)).toEqual(['Spore → Zamazenta']);
+    expect(first({ ...standIn, for: ['engine', 'played'] }, ctx)).toEqual(['Spore → Zamazenta']);
+    expect(first({ ...standIn, for: ['engine'] }, ctx)).toEqual(['Fake Out → Rillaboom + Spore → Zamazenta']);
+    expect(lineBlocks([standIn], ctx)[0].rows[1].sides[0].text).toBe('Sucker Punch → Terapagos + Protect');
+    expect(first(standIn, doubles)).toEqual(['Fake Out → Rillaboom + Spore → Zamazenta']);
+    expect(first({ ...standIn, side: 'p2' }, ctx)).toEqual(['Fake Out → Rillaboom + Spore → Zamazenta']);
   });
 
   test('chips name the dice that could have gone the other way and nothing quiet (3a)', () => {
@@ -203,6 +232,18 @@ describe('the note under a line names what the click cannot force', () => {
     expect(note).toMatch(/^The click cannot force .+\. The seed decides (it|them)\.$/);
     expect(note, kind).not.toBe(slug);
     expect(note.slice('The click cannot force '.length), kind).not.toContain(':');
+  });
+
+  test.each([
+    ['partiallytrapped turns', 'trap turns'], ['partialtrappinglock turns', 'trap turns'], ['slp turns', 'sleep turns'], ['confusion turns', 'confusion turns'], ['lockedmove turns', 'lock turns'],
+  ])('the duration word "%s" reads "%s" in the note and in the seed row, singles and doubles', (word, words) => {
+    expect(noteOf(word)).toBe(`The click cannot force ${words}. The seed decides them.`);
+    expect(lineBlocks([{ ...singlesLine, unforced: [word] }], singles)[0].seed).toBe(`seed decides: ${words}`);
+    expect(lineBlocks([{ ...doublesLine, unforced: [word, 'unnamed draw'] }], doubles)[0].seed).toBe(`seed decides: ${words}, draws that no die names`);
+  });
+
+  test('a condition word the app has no sentence for reads through the fallback, never as the bare protocol word with a colon', () => {
+    expect(noteOf('encore turns')).toBe('The click cannot force encore turns. The seed decides it.');
   });
 
   test('every kind reads differently from every other', () => {
@@ -493,5 +534,16 @@ describe('the sentences of "How to read a line"', () => {
   test('every row of a step carries whether it belongs to the first step, one row per side in doubles', () => {
     expect(lineBlocks([singlesLine], singles)[0].rows.map(row => row.first)).toEqual([true, false, false]);
     expect(lineBlocks([doublesLine], doubles)[0].rows.map(row => row.first)).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe('the names of the active slots', () => {
+  test('a nicknamed body is named by its species, the name the rest of the card uses, in singles and doubles', () => {
+    const mon = (name: string, speciesForme: string, slot: number) => ({ name, speciesForme, isActive: true, slot });
+    const snapshot = {
+      p1: { pokemon: [mon('TeraTurtle', 'Terapagos-Stellar', 0), mon('Amoonguss', 'Amoonguss', 1), { name: 'Bench', speciesForme: 'Pikachu', isActive: false }] },
+      p2: { pokemon: [mon('Rilla', 'Rillaboom', 0)] },
+    } as unknown as TurnSnapshot;
+    expect(activeNamesAt(snapshot)).toEqual({ p1: ['Terapagos-Stellar', 'Amoonguss'], p2: ['Rillaboom'] });
   });
 });

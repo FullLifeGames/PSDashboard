@@ -41,12 +41,10 @@ function slotMatches(choicePart: string, labelPart: string, action: PlayedAction
   }
   const tokens = choicePart.split(' ');
   if (tokens[0] !== 'move' || tokens[1] !== toId(action.name)) return false;
-  // Every gimmick marker must agree: a mega move matches the mega variant, never the base option.
   if (tokens.includes('terastallize') !== !!action.tera) return false;
   if (tokens.includes('mega') !== !!action.mega) return false;
   if (tokens.includes('ultra') !== !!action.ultra) return false;
   const locToken = tokens.find(token => /^-?\d+$/.test(token));
-  // A locless fragment (spread/self move) accepts any protocol target.
   if (locToken !== undefined && action.targetLoc != null && parseInt(locToken, 10) !== action.targetLoc) return false;
   return true;
 }
@@ -84,8 +82,8 @@ function ruledOut(choicePart: string, bound: SlotBound): boolean {
   return tokens[0] === 'switch' ? bound.switchOut : tokens[0] === 'move' && bound.moves.includes(tokens[1] ?? '');
 }
 
-// A bound that leaves no option is no proof (the log and the queue disagree): the options stay.
-function withinBounds(options: RankedChoice[], slots: (PlayedAction | null)[], bounds: (SlotBound | null)[] | undefined): RankedChoice[] {
+/** The rows whose fill in each slot without an action the order bound allows; a bound that leaves none is no proof. */
+export function withinBounds<T extends { choice: string }>(options: T[], slots: (PlayedAction | null)[], bounds: (SlotBound | null)[] | undefined): T[] {
   if (!bounds) return options;
   const kept = options.filter(option => {
     const parts = option.choice.split(',').map(part => part.trim());
@@ -125,12 +123,46 @@ export function noChoiceSlots(played: PlayedTurn | null | undefined, side: 'p1' 
   return named.slice(0, Math.max(0, missing)).sort((a, b) => a.slot - b.slot);
 }
 
+export function holdsStandIn(choice: string, standIn: string, noChoice: readonly Pick<NoChoiceSlot, 'slot'>[]): boolean {
+  const parts = choice.split(',').map(part => part.trim());
+  const held = standIn.split(',').map(part => part.trim());
+  return parts.length === held.length && noChoice.every(({ slot }) => parts[slot] === held[slot]);
+}
+
+/** The grading reference: the top row, or the best row that holds the stand-in's part in each slot without a choice. */
+export function referenceRow(
+  options: RankedChoice[],
+  played: RankedChoice | null,
+  noChoice: Pick<NoChoiceSlot, 'slot'>[],
+): RankedChoice | null {
+  if (!played || noChoice.length === 0) return options[0] ?? null;
+  return options.find(option => holdsStandIn(option.choice, played.choice, noChoice)) ?? options[0] ?? null;
+}
+
+/** The grading reference row of one side, read from the result and the played turn. */
+export function referenceForSide(
+  result: EvalResult,
+  side: 'p1' | 'p2',
+  played: PlayedTurn | null,
+  playedChoice: RankedChoice | null,
+): RankedChoice | null {
+  const options = result.perSide[side];
+  return referenceRow(options, playedChoice, noChoiceSlots(played, side, options[0]?.choice.split(',').length ?? 0));
+}
+
 export const hiddenSlots = (side: Pick<SideAnalysis, 'playedSlots' | 'noChoiceSlots'>): number =>
   Math.max(0, (side.playedSlots?.filter(action => action === null).length ?? 1) - (side.noChoiceSlots?.length ?? 0));
 
 /** The played line rests on a stand-in: a singles body KO'd before it acted, or a doubles slot with no action. */
 export const standsIn = (side: Pick<SideAnalysis, 'neverActed' | 'noChoiceSlots'>): boolean =>
   side.neverActed === true || (side.noChoiceSlots?.length ?? 0) > 0;
+
+/** The label of the slots that acted; the whole label when no slot or every slot lacks a choice. */
+export function actedLabel(label: string, noChoice: readonly Pick<NoChoiceSlot, 'slot'>[] | undefined): string {
+  if (!noChoice?.length) return label;
+  const parts = splitCombinedLabel(label).filter((_, slot) => !noChoice.some(entry => entry.slot === slot));
+  return parts.length > 0 ? parts.join(' + ') : label;
+}
 
 const GIMMICK_NAMES: Record<string, string> = {
   mega: 'Mega Evolution',

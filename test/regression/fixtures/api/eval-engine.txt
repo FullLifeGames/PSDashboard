@@ -94,6 +94,7 @@ type NewGameBody
 type NewGameStart
 type NoChoiceSlot
 type OnRequestJob
+type OnRequestMeter
 type OnRequestResult
 type OnRequestStep
 type OrchestratorCallbacks
@@ -156,6 +157,7 @@ type WinBudget
 type WinConversion
 type WinPath
 type WinPaths
+type WinPathsMeter
 type WinPathsRequest
 type WinStep
 type WorstAnswer
@@ -181,6 +183,7 @@ value SIM_FAST_LEVERS
 value SPOKEN_MASS
 value TIER_THRESHOLDS
 value WIN_BUDGET
+value actedLabel
 value adoptSerializedRuntime
 value allTurnEvents
 value analyzeLeads
@@ -281,11 +284,13 @@ value quietVoice
 value readGameSeed
 value reconstructBranchRuntime
 value reconstructionReached
+value referenceForSide
 value regretText
 value releaseBrokenClaims
 value replacementRounds
 value replacementSpeciesOf
 value replacementWords
+value replacesText
 value requiredChoicesForActiveSlots
 value resolveSideChoices
 value resolveTeraPreference

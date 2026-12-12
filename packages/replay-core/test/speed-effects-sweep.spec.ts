@@ -23,7 +23,7 @@ const CLASSES: Record<string, { class: Class; reason: string }> = {
   slushrush: { class: 'first-drop', reason: 'weather doubles the first mover; the ability may be unrevealed' },
   surgesurfer: { class: 'first-drop', reason: 'terrain doubles the first mover; the ability may be unrevealed' },
   unburden: { class: 'first-drop', reason: 'a lost item doubles the first mover; the ability may be unrevealed' },
-  par: { class: 'second-drop', reason: 'paralysis slows the second mover below the order' },
+  par: { class: 'factor', reason: 'a status the client keeps, read as the twin\'s status' },
   ironball: { class: 'hidden', reason: 'the item may be unrevealed' },
   machobrace: { class: 'hidden', reason: 'the item may be unrevealed' },
   poweranklet: { class: 'hidden', reason: 'the item may be unrevealed' },
@@ -141,6 +141,20 @@ const FACTORS: Factor[] = [
       });
       const battle = battleIn(view, [own, ...(view.doubles ? [mon('Blissey', ['splash'])] : [])], [mon('Smeargle', [paradox.setter, 'splash']), ...(view.doubles ? [mon('Smeargle', ['splash'])] : [])]);
       play(battle, view, 'move splash', `move ${paradox.setter}`);
+      return battle;
+    },
+  })),
+  ...[
+    { title: 'paralysis', effects: { status: 'par' }, stage: 0 },
+    { title: 'a negative Speed stage', effects: { stage: -1 }, stage: -1 },
+    { title: 'paralysis and a stage of -2', effects: { stage: -2, status: 'par' }, stage: -2 },
+  ].map(lowered => ({
+    title: lowered.title, effects: lowered.effects as RaceSpeedEffects, handlers: lowered.effects.status ? ['par'] : [], applies: (dex: RulesDex) => dex.gen >= 2,
+    setup: (view: SimView, scarf: boolean) => {
+      const battle = battleIn(view, team(view, ['Smeargle', ['splash'], { item: scarf ? 'Choice Scarf' : '' }]), team(view, ['Smeargle', ['splash']]));
+      const holder = leadOf(battle);
+      if (lowered.effects.status) holder.setStatus(lowered.effects.status);
+      if (lowered.stage) holder.boosts.spe = lowered.stage;
       return battle;
     },
   })),
@@ -383,7 +397,7 @@ describe('the parser records the Speed effects the loser stood under', () => {
     expect(racesOf(log).map(race => race.secondSpeed)).toEqual([[{ stage: 1 }]]);
   });
 
-  test.each(KINDS)('a loser slowed by a stage or paralysis drops the race: %s', kind => {
+  test.each(KINDS)('a loser slowed by a stage or paralysis keeps its knock-out race with the effect recorded: %s', kind => {
     const slowed = (line: string) => {
       const lead = kind === 'singles'
         ? ['|switch|p1a: Zam|Zamazenta|100/100', '|switch|p2a: King|Kingambit, M|100/100', line.replace('X', 'p2a: King')]
@@ -392,28 +406,29 @@ describe('the parser records the Speed effects the loser stood under', () => {
       return racesOf(sceneLog(kind, kind === 'singles' ? '[Gen 9] OU' : '[Gen 9] Doubles OU', 9, lead,
         ['|move|p1a: Zam|Close Combat|' + victim, `|-damage|${victim}|0 fnt`, `|faint|${victim}`]));
     };
-    expect(slowed('|-status|X|par')).toEqual([]);
-    expect(slowed('|-unboost|X|spe|1')).toEqual([]);
+    const lost = (secondSpeed: object[]) => [{ firstSide: 'p1', firstSpecies: 'Zamazenta', secondSide: 'p2', secondSpecies: 'Kingambit', turn: 1, knockOut: true, secondSpeed }];
+    expect(slowed('|-status|X|par')).toEqual(lost([{ status: 'par' }]));
+    expect(slowed('|-unboost|X|spe|1')).toEqual(lost([{ stage: -1 }]));
   });
 
-  test('a loser paralysed at the first mover\'s action and cured before its own drops the race', () => {
+  test('a loser paralysed at the first mover\'s action and cured before its own keeps the race with the paralysis', () => {
     const log = sceneLog('singles', '[Gen 9] OU', 9, [
       '|switch|p1a: Zam|Zamazenta|100/100', '|switch|p2a: King|Kingambit, M|100/100', '|-status|p2a: King|par',
     ], [
       '|move|p1a: Zam|Close Combat|p2a: King', '|-damage|p2a: King|50/100', '|-curestatus|p2a: King|par',
       '|move|p2a: King|Iron Head|p1a: Zam', '|-damage|p1a: Zam|60/100',
     ]);
-    expect(racesOf(log)).toEqual([]);
+    expect(racesOf(log).map(race => race.secondSpeed)).toEqual([[{ status: 'par' }]]);
   });
 
-  test('Gen 1 records no Speed effect and Gen 2 a stage; a paralysed loser drops the race in both', () => {
+  test('Gen 1 records no Speed effect and Gen 2 a stage; a paralysed loser drops the race in Gen 1 only', () => {
     const gen = (n: number, setup: string[]) => racesOf(sceneLog('singles', `[Gen ${n}] OU`, n, [
       '|switch|p1a: Zap|Zapdos|100/100', '|switch|p2a: Snor|Snorlax, M|100/100', ...setup,
     ], ['|move|p1a: Zap|Thunderbolt|p2a: Snor', '|-damage|p2a: Snor|50/100', '|move|p2a: Snor|Body Slam|p1a: Zap', '|-damage|p1a: Zap|60/100']));
     expect(gen(1, ['|-boost|p2a: Snor|spe|1']).map(race => race.secondSpeed)).toEqual([undefined]);
     expect(gen(2, ['|-boost|p2a: Snor|spe|1']).map(race => race.secondSpeed)).toEqual([[{ stage: 1 }]]);
     expect(gen(1, ['|-status|p2a: Snor|par'])).toEqual([]);
-    expect(gen(2, ['|-status|p2a: Snor|par'])).toEqual([]);
+    expect(gen(2, ['|-status|p2a: Snor|par']).map(race => race.secondSpeed)).toEqual([[{ status: 'par' }]]);
   });
 });
 
@@ -433,10 +448,11 @@ describe('the parser records the Speed effects the winner stood under', () => {
       .toEqual([race({ firstSpeed: [{ stage: 2 }], secondSpeed: [{ stage: 1 }] })]);
   });
 
-  test.each(KINDS)('a winner that is paralysed or at a negative stage keeps its race with no effect: %s', kind => {
-    expect(duel(kind, ['|-status|p1a: Zam|par'], zamFirst)).toEqual([race()]);
-    expect(duel(kind, ['|-unboost|p1a: Zam|spe|1'], zamFirst)).toEqual([race()]);
-    expect(duel(kind, ['|-status|p1a: Zam|par', '|-boost|p1a: Zam|spe|1'], zamFirst)).toEqual([race({ firstSpeed: [{ stage: 1 }] })]);
+  test.each(KINDS)('a winner that is paralysed or at a negative stage keeps its race with the effect recorded: %s', kind => {
+    expect(duel(kind, ['|-status|p1a: Zam|par'], zamFirst)).toEqual([race({ firstSpeed: [{ status: 'par' }] })]);
+    expect(duel(kind, ['|-unboost|p1a: Zam|spe|1'], zamFirst)).toEqual([race({ firstSpeed: [{ stage: -1 }] })]);
+    expect(duel(kind, ['|-status|p1a: Zam|par', '|-boost|p1a: Zam|spe|1'], zamFirst))
+      .toEqual([race({ firstSpeed: [{ stage: 1, status: 'par' }] })]);
   });
 
   test('a winner under its side\'s Tailwind keeps its race with the effect recorded (VGC)', () => {
@@ -520,9 +536,10 @@ describe('the parser reads Quick Feet, Slow Start and the Grass Pledge swamp', (
     expect(scene(kind, quick, jolteonFell)).toEqual([jolteonLost({ secondSpeed: [{ ability: 'quickfeet', status: 'par' }] })]);
   });
 
-  test.each(KINDS)('a revealed Quick Feet without a status records nothing, and Neutralizing Gas leaves paralysis a lowerer: %s', kind => {
+  test.each(KINDS)('a revealed Quick Feet without a status records nothing, and Neutralizing Gas leaves paralysis recorded: %s', kind => {
     expect(scene(kind, ['|-ability|p1a: Jol|Quick Feet'], jolteonFirst)).toEqual([jolteonWon()]);
-    expect(scene(kind, ['|-status|p1a: Jol|par', '|-ability|p1a: Jol|Quick Feet', '|-ability|p2a: King|Neutralizing Gas'], jolteonFell)).toEqual([]);
+    expect(scene(kind, ['|-status|p1a: Jol|par', '|-ability|p1a: Jol|Quick Feet', '|-ability|p2a: King|Neutralizing Gas'], jolteonFell))
+      .toEqual([jolteonLost({ secondSpeed: [{ status: 'par' }] })]);
   });
 
   const regigigas = (kind: Kind, gen: number, setup: string[], turn: string[]) => {
@@ -602,13 +619,14 @@ describe('the parser reads a race under Trick Room on the room\'s action Speed',
       .toEqual([pair({ trickRoom: true, firstSpeed: [{ sideConditions: ['tailwind'] }] })]);
   });
 
-  test.each(CASES)('paralysis or a negative stage drops the race on the winner and leaves it on the loser: Gen %i %s', (gen, kind) => {
-    expect(scene(kind, gen, [ROOM, '|-status|p1a: Own|par'], ownFirst)).toEqual([]);
-    expect(scene(kind, gen, [ROOM, '|-unboost|p1a: Own|spe|1'], ownFirst)).toEqual([]);
-    expect(scene(kind, gen, [ROOM, '|-status|p2a: Foe|par'], ownFirst)).toEqual([pair({ trickRoom: true })]);
-    expect(scene(kind, gen, [ROOM, '|-unboost|p2a: Foe|spe|1'], ownFirst)).toEqual([pair({ trickRoom: true })]);
-    expect(scene(kind, gen, ['|-status|p1a: Own|par'], ownFirst)).toEqual([pair()]);
-    expect(scene(kind, gen, ['|-status|p2a: Foe|par'], ownFirst)).toEqual([]);
+  test.each(CASES)('paralysis or a negative stage on either mover keeps the race with the effect recorded: Gen %i %s', (gen, kind) => {
+    const par = [{ status: 'par' }];
+    expect(scene(kind, gen, [ROOM, '|-status|p1a: Own|par'], ownFirst)).toEqual([pair({ trickRoom: true, firstSpeed: par })]);
+    expect(scene(kind, gen, [ROOM, '|-unboost|p1a: Own|spe|1'], ownFirst)).toEqual([pair({ trickRoom: true, firstSpeed: [{ stage: -1 }] })]);
+    expect(scene(kind, gen, [ROOM, '|-status|p2a: Foe|par'], ownFirst)).toEqual([pair({ trickRoom: true, secondSpeed: par })]);
+    expect(scene(kind, gen, [ROOM, '|-unboost|p2a: Foe|spe|1'], ownFirst)).toEqual([pair({ trickRoom: true, secondSpeed: [{ stage: -1 }] })]);
+    expect(scene(kind, gen, ['|-status|p1a: Own|par'], ownFirst)).toEqual([pair({ firstSpeed: par })]);
+    expect(scene(kind, gen, ['|-status|p2a: Foe|par'], ownFirst)).toEqual([pair({ secondSpeed: par })]);
   });
 
   test.each(CASES)('a possible Swift Swim drops the loser under the room and the winner out of it: Gen %i %s', (gen, kind) => {

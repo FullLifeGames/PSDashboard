@@ -1,11 +1,11 @@
 import { describe, expect, test, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { EvalLine, WinStep } from '@fulllifegames/eval-engine';
+import type { EvalLine, WinPathsMeter, WinStep } from '@fulllifegames/eval-engine';
 import { WinPathsPanel } from '../../../src/components/eval/WinPathsPanel';
 import { WinPathsEntry } from '../../../src/components/eval/WinPathsEntry';
 import type { LinesHost } from '../../../src/lib/line-view';
-import type { WinPathsHost, WinPathsRun } from '../../../src/lib/win-paths-host';
+import type { WinPathsHost, WinPathsReading, WinPathsRun } from '../../../src/lib/win-paths-host';
 import { doublesLine, DOUBLES_NAMES, singlesLine, SINGLES_NAMES } from '../fixtures/lines';
 
 const spent = { cells: 3, turns: 5 };
@@ -19,6 +19,7 @@ function hostOf(run: WinPathsRun | null, extra: Partial<WinPathsHost> = {}, base
   return { rules: { gen: 9, mod: undefined }, onPlay: vi.fn(), winPaths, ...base };
 }
 
+const fixed = (percent: number): WinPathsReading => ({ subscribe: () => () => undefined, get: () => percent });
 const run = (steps: WinStep[], status: WinPathsRun['status'] = 'done', turn = 23, from: WinPathsRun['from'] = 'review', question: WinPathsRun['question'] = 'lost'): WinPathsRun => ({ turn, side: 'p2', steps, status, from, question });
 const ALL = [
   step('stronger', 'found', { chance: 0.5175, played: 0, line: line() }),
@@ -69,13 +70,73 @@ describe('WinPathsPanel, singles', () => {
   test('the steps appear as they arrive and the panel says which one it is searching', () => {
     const { rerender } = render(<WinPathsPanel host={hostOf(run([], 'positioning'))} playerNames={SINGLES_NAMES} doubles={false} />);
     expect(screen.getByRole('status')).toHaveTextContent('Rebuilding turn 23…');
+    expect(screen.queryByRole('progressbar')).toBeNull();
     rerender(<WinPathsPanel host={hostOf(run([ALL[0]], 'searching'))} playerNames={SINGLES_NAMES} doubles={false} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Searching step 2 of 3…');
+    expect(screen.getByRole('status')).toHaveTextContent('Searching step 2 of 3: Luck…');
+    expect(screen.getByRole('progressbar', { name: 'Search progress' })).toHaveAttribute('aria-valuenow', '33');
     expect(screen.getAllByText(/^[123] · /)).toHaveLength(1);
     rerender(<WinPathsPanel host={hostOf(run(ALL, 'done'))} playerNames={SINGLES_NAMES} doubles={false} />);
     expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
     rerender(<WinPathsPanel host={hostOf(run([], 'failed'))} playerNames={SINGLES_NAMES} doubles={false} />);
     expect(screen.getByRole('status')).toHaveTextContent('The search could not run.');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  const searching = (steps: WinStep[], meter?: WinPathsMeter) => hostOf({ ...run(steps, 'searching'), ...(meter ? { running: meter.step } : {}) }, { reading: fixed(meter?.percent ?? 0) });
+  const bar = () => Number(screen.getByRole('progressbar', { name: 'Search progress' }).getAttribute('aria-valuenow'));
+
+  test('the status line names the step it searches and the bar fills a third per step', () => {
+    const names = SINGLES_NAMES;
+    const { rerender } = render(<WinPathsPanel host={searching([], { step: 'stronger', percent: 0 })} playerNames={names} doubles={false} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching step 1 of 3: A stronger play…');
+    expect(bar()).toBe(0);
+    rerender(<WinPathsPanel host={searching([ALL[0]], { step: 'luck', percent: 8 })} playerNames={names} doubles={false} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching step 2 of 3: Luck…');
+    expect(bar()).toBe(36);
+    rerender(<WinPathsPanel host={searching([ALL[0]], { step: 'luck', percent: 92 })} playerNames={names} doubles={false} />);
+    expect(bar()).toBe(64);
+    rerender(<WinPathsPanel host={searching([ALL[0], ALL[1]], { step: 'mistake', percent: 99 })} playerNames={names} doubles={false} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching step 3 of 3: A mistake by Tzon…');
+    expect(bar()).toBe(99);
+    const meter = screen.getByRole('progressbar');
+    expect(meter).toHaveAttribute('aria-valuemin', '0');
+    expect(meter).toHaveAttribute('aria-valuemax', '100');
+    expect(meter).not.toHaveAttribute('aria-live');
+  });
+
+  test('the bar never falls over a run fed step by step and never reads 100 while it searches', () => {
+    const feed: [WinStep[], WinPathsMeter | undefined][] = [
+      [[], { step: 'stronger', percent: 0 }], [[], { step: 'stronger', percent: 40 }], [[], { step: 'stronger', percent: 99 }],
+      [[ALL[0]], undefined], [[ALL[0]], { step: 'luck', percent: 0 }], [[ALL[0]], { step: 'luck', percent: 10 }],
+      [[ALL[0], ALL[1]], undefined], [[ALL[0], ALL[1]], { step: 'mistake', percent: 99 }],
+    ];
+    const { rerender } = render(<WinPathsPanel host={searching(...feed[0])} playerNames={SINGLES_NAMES} doubles={false} />);
+    const seen: number[] = [bar()];
+    for (const item of feed.slice(1)) {
+      rerender(<WinPathsPanel host={searching(...item)} playerNames={SINGLES_NAMES} doubles={false} />);
+      seen.push(bar());
+    }
+    seen.forEach((value, index) => {
+      expect(value).toBeLessThan(100);
+      if (index > 0) expect(value, `reading ${index}`).toBeGreaterThanOrEqual(seen[index - 1]);
+    });
+    expect(seen).toEqual([0, 13, 33, 33, 33, 36, 66, 99]);
+  });
+
+  test('doubles: step 3 names the opponent and the bar reads the same thirds', () => {
+    const doubles = { ...run([ALL[0], ALL[1]], 'searching'), side: 'p1' as const, running: 'mistake' as const };
+    render(<WinPathsPanel host={hostOf(doubles, { endgame: { loser: 'p1', turns: [23] }, reading: fixed(30) })} playerNames={DOUBLES_NAMES} doubles />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching step 3 of 3: A mistake by Mstr_Hawk…');
+    expect(bar()).toBe(76);
+  });
+
+  test('a step that ended leaves the bar where its third ends, and the next step is named before its first reading', () => {
+    const { rerender } = render(<WinPathsPanel host={hostOf({ ...run([ALL[0]], 'searching') }, { reading: fixed(0) })} playerNames={SINGLES_NAMES} doubles={false} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching step 2 of 3: Luck…');
+    expect(bar()).toBe(33);
+    rerender(<WinPathsPanel host={hostOf(run([], 'searching'), { reading: fixed(0) })} playerNames={SINGLES_NAMES} doubles={false} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Searching step 1 of 3: A stronger play…');
   });
 
   test('the picker names every turn of the endgame and searches the one picked; Close stops the search', async () => {
@@ -120,6 +181,14 @@ describe('WinPathsPanel, doubles', () => {
     expect(within(first).getAllByText('Mstr_Hawk', { selector: '.side' }).length).toBeGreaterThanOrEqual(2);
     expect(within(first).getByText('Speed tie: p2a first (50%)')).toBeInTheDocument();
     expect(within(first).getByText('Behemoth Bash: KO (12 of 16 rolls)')).toBeInTheDocument();
+  });
+
+  test('the sentence leaves out the fill of a slot that fell before it moved', () => {
+    const found = [step('stronger', 'found', { chance: 0.25, played: 0.38, line: line(doublesLine) })];
+    const winPaths = { playedLabel: () => 'Fake Out→Rillaboom + Protect', playedNoChoice: () => [{ slot: 1, reason: 'fell' as const }] };
+    render(<WinPathsPanel host={hostOf({ turn: 8, side: 'p1', steps: found, status: 'done', from: 'review', question: 'lost' }, winPaths)} playerNames={DOUBLES_NAMES} doubles />);
+    const sentence = screen.getByText(/What pixelfrost played, Fake Out on Rillaboom, wins in 38 % of the dice\./);
+    expect(sentence.textContent).not.toContain('Protect');
   });
 });
 
@@ -174,7 +243,7 @@ describe('WinPathsEntry (the turn card)', () => {
 });
 
 describe('the winner\'s line on the turn card', () => {
-  const PROOF = (turn: number) => (turn === 24 || turn === 23 ? { side: 'p2' as const, turns: 1 } : null);
+  const PROOF = (turn: number) => (turn === 24 || turn === 23 ? { side: 'p2' as const, turns: 1, mass: 1 } : null);
   const proofRun = (steps: WinStep[], turn = 24, status: WinPathsRun['status'] = 'done') => run(steps, status, turn, 'card', 'proof');
   const FOUND = [step('stronger', 'found', { chance: 1, played: 1, line: line() })];
 
@@ -183,12 +252,12 @@ describe('the winner\'s line on the turn card', () => {
     const { container, rerender } = render(<WinPathsEntry turn={24} host={host} playerNames={SINGLES_NAMES} doubles={false} />);
     await userEvent.click(screen.getByRole('button', { name: 'How does Pepitopalotin win from here?' }));
     expect(host.winPaths.show).toHaveBeenCalledWith(24, 'card', 'proof');
-    expect(screen.getByRole('button', { name: 'How does Pepitopalotin win from here?' })).toHaveAttribute('title', 'Show the line of the forced win the engine proved from this position');
+    expect(screen.getByRole('button', { name: 'How does Pepitopalotin win from here?' })).toHaveAttribute('title', 'The engine proved a win in 100 % of the dice from this position; show one line that reaches it');
     rerender(<WinPathsEntry turn={24} host={hostOf(proofRun(FOUND), { endgame: null, offered: null, proofAt: PROOF })} playerNames={SINGLES_NAMES} doubles={false} />);
     const panel = screen.getByRole('region', { name: 'How does Pepitopalotin win?' });
     expect(within(panel).getByText('The proof\'s line')).toBeInTheDocument();
     expect(panel.querySelectorAll('[data-step]')).toHaveLength(1);
-    expect(within(panel).getByText('Hydro Pump wins within 1 turn in 100 % of the dice whatever Tzon plays. Pepitopalotin played this choice.')).toBeInTheDocument();
+    expect(within(panel).getByText('The engine proved the win in 100 % of the dice whatever Tzon plays. Hydro Pump is one way to reach it; the line below wins within 1 turn. Pepitopalotin played this choice.')).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: '▶ Play' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Endgame turn' })).toBeNull();
     expect(screen.queryByText(/^A sequence/)).toBeNull();
@@ -217,20 +286,73 @@ describe('the winner\'s line on the turn card', () => {
     const { rerender } = render(<WinPathsEntry turn={24} host={hostOf(proofRun([], 24, 'positioning'), { proofAt: PROOF })} playerNames={SINGLES_NAMES} doubles={false} />);
     expect(screen.getByRole('status')).toHaveTextContent('Rebuilding turn 24…');
     rerender(<WinPathsEntry turn={24} host={hostOf(proofRun([], 24, 'searching'), { proofAt: PROOF })} playerNames={SINGLES_NAMES} doubles={false} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Searching for the proof\'s line…');
+    expect(screen.getByRole('status')).toHaveTextContent('Searching for one way to the proven win…');
+    expect(screen.getByRole('progressbar', { name: 'Search progress' })).toHaveAttribute('aria-valuenow', '0');
+    rerender(<WinPathsEntry turn={24} host={hostOf({ ...proofRun([], 24, 'searching'), running: 'stronger' }, { proofAt: PROOF, reading: fixed(47) })} playerNames={SINGLES_NAMES} doubles={false} />);
+    expect(screen.getByRole('progressbar', { name: 'Search progress' })).toHaveAttribute('aria-valuenow', '47');
     rerender(<WinPathsEntry turn={24} host={hostOf(proofRun([], 24, 'failed'), { proofAt: PROOF })} playerNames={SINGLES_NAMES} doubles={false} />);
     expect(screen.getByRole('status')).toHaveTextContent('The search could not run.');
   });
 
+  test('the proof bar keeps its top while the step has ended and the search has not yet turned done', () => {
+    const at = (steps: WinStep[], percent: number) => hostOf(proofRun(steps, 24, 'searching'), { proofAt: PROOF, reading: fixed(percent) });
+    const { rerender } = render(<WinPathsEntry turn={24} host={at([], 13)} playerNames={SINGLES_NAMES} doubles={false} />);
+    const value = () => Number(screen.getByRole('progressbar', { name: 'Search progress' }).getAttribute('aria-valuenow'));
+    expect(value()).toBe(13);
+    rerender(<WinPathsEntry turn={24} host={at(FOUND, 0)} playerNames={SINGLES_NAMES} doubles={false} />);
+    expect(value()).toBe(99);
+  });
+
+  test.each([
+    { game: 'singles', names: SINGLES_NAMES, doubles: false, side: 'p2' as const, winner: 'Pepitopalotin', loser: 'Tzon', sampled: '' },
+    { game: 'doubles', names: DOUBLES_NAMES, doubles: true, side: 'p1' as const, winner: 'pixelfrost', loser: 'Mstr_Hawk', sampled: ' (over sampled rolls)' },
+  ])('$game: a proof of 59 % whose replayed line wins on 4.2 % of the dice names the proof\'s chance in the toggle\'s title and calls the line one way to reach it', ({ names, doubles, side, winner, loser, sampled }) => {
+    const proofAt = () => ({ side, turns: 1, mass: 0.594 });
+    const steps = [step('stronger', 'found', { chance: 0.042, line: line(doubles ? doublesLine : singlesLine) })];
+    const idle = hostOf(null, { endgame: null, offered: null, proofAt });
+    const { rerender } = render(<WinPathsEntry turn={10} host={idle} playerNames={names} doubles={doubles} />);
+    expect(screen.getByRole('button', { name: `How does ${winner} win from here?` })).toHaveAttribute('title', 'The engine proved a win in 59 % of the dice from this position; show one line that reaches it');
+    const open = hostOf({ turn: 10, side, steps, status: 'done', from: 'card', question: 'proof' }, { endgame: null, offered: null, playedLabel: () => null, proofAt });
+    rerender(<WinPathsEntry turn={10} host={open} playerNames={names} doubles={doubles} />);
+    const panel = screen.getByRole('region', { name: `How does ${winner} win?` });
+    const headline = panel.querySelector('.ps-winpaths-headline') as HTMLElement;
+    expect(headline.textContent).toMatch(new RegExp(`^The engine proved the win in 59 % of the dice whatever ${loser} plays${sampled.replace(/[()]/g, '\\$&')}\\. .+ is one way to reach it; the line below wins within 1 turn\\.`));
+    expect(headline.textContent).not.toContain('4.2');
+    expect(headline.textContent?.match(/%/g)).toHaveLength(1);
+  });
+
+  test('a proof at 99.6 % reads 99 % in the title, as the card does, and a proof of 1 reads 100 %', () => {
+    const at = (mass: number) => hostOf(null, { endgame: null, offered: null, proofAt: () => ({ side: 'p2' as const, turns: 1, mass }) });
+    const { rerender } = render(<WinPathsEntry turn={10} host={at(0.996)} playerNames={SINGLES_NAMES} doubles={false} />);
+    expect(screen.getByRole('button', { name: 'How does Pepitopalotin win from here?' })).toHaveAttribute('title', expect.stringContaining('a win in 99 % of the dice'));
+    rerender(<WinPathsEntry turn={10} host={at(1)} playerNames={SINGLES_NAMES} doubles={false} />);
+    expect(screen.getByRole('button', { name: 'How does Pepitopalotin win from here?' })).toHaveAttribute('title', expect.stringContaining('a win in 100 % of the dice'));
+  });
+
   test('doubles: a proof line reads one row per player and step, and the sentence says the rolls were sampled', () => {
     const steps = [step('stronger', 'found', { chance: 0.667, line: line(doublesLine) })];
-    const host = hostOf({ turn: 13, side: 'p1', steps, status: 'done', from: 'card', question: 'proof' }, { endgame: null, offered: null, playedLabel: () => null, proofAt: () => ({ side: 'p1', turns: 4 }) });
+    const host = hostOf({ turn: 13, side: 'p1', steps, status: 'done', from: 'card', question: 'proof' }, { endgame: null, offered: null, playedLabel: () => null, proofAt: () => ({ side: 'p1', turns: 4, mass: 0.667 }) });
     render(<WinPathsEntry turn={13} host={host} playerNames={DOUBLES_NAMES} doubles />);
     const panel = screen.getByRole('region', { name: 'How does pixelfrost win?' });
-    expect(within(panel).getByText(/wins within 4 turns in 67 % of the dice whatever Mstr_Hawk plays \(over sampled rolls\)\.$/)).toBeInTheDocument();
+    expect(within(panel).getByText(/^The engine proved the win in 67 % of the dice whatever Mstr_Hawk plays \(over sampled rolls\)\. .+ is one way to reach it\.$/)).toBeInTheDocument();
     const block = document.querySelector('[data-step="stronger"]') as HTMLElement;
     expect(within(block).getAllByText('pixelfrost', { selector: '.side' }).length).toBeGreaterThanOrEqual(2);
     expect(within(block).getAllByText('Mstr_Hawk', { selector: '.side' }).length).toBeGreaterThanOrEqual(2);
     expect(within(block).getByText('Behemoth Bash: KO (12 of 16 rolls)')).toBeInTheDocument();
+  });
+
+  test.each([
+    { game: 'singles', base: singlesLine, names: SINGLES_NAMES, side: 'p2' as const, doubles: false, taken: 1, span: 2, loser: 'Tzon', sampled: '' },
+    { game: 'Doubles OU', base: doublesLine, names: DOUBLES_NAMES, side: 'p1' as const, doubles: true, taken: 2, span: 4, loser: 'Mstr_Hawk', sampled: ' (over sampled rolls)' },
+    { game: 'VGC', base: doublesLine, names: DOUBLES_NAMES, side: 'p1' as const, doubles: true, taken: 1, span: 2, loser: 'Mstr_Hawk', sampled: ' (over sampled rolls)' },
+  ])('$game: a proof line that wins in fewer turns than the proof spans says it is the likeliest way, and the headline gives no turn count of its own', ({ base, names, side, doubles, taken, span, loser, sampled }) => {
+    const steps = [step('stronger', 'found', { chance: 0.8185, turns: span, line: { ...line(base), steps: base.steps.slice(0, taken === 1 ? 1 : 3) } })];
+    const host = hostOf({ turn: 10, side, steps, status: 'done', from: 'card', question: 'proof' }, { endgame: null, offered: null, playedLabel: () => null, proofAt: () => ({ side, turns: span, mass: 0.8185 }) });
+    render(<WinPathsEntry turn={10} host={host} playerNames={names} doubles={doubles} />);
+    const block = document.querySelector('[data-step="stronger"]') as HTMLElement;
+    expect(within(block).getByText(`This line is the likeliest way to win and takes ${taken} turn${taken === 1 ? '' : 's'}; other winning dice take up to ${span}.`)).toBeInTheDocument();
+    const headline = block.querySelector('.ps-winpaths-headline') as HTMLElement;
+    expect(headline.textContent).toMatch(new RegExp(`^The engine proved the win in 82 % of the dice whatever ${loser} plays${sampled.replace(/[()]/g, '\\$&')}\\. .+ is one way to reach it\\.$`));
+    expect(headline.textContent).not.toContain('turn');
   });
 });

@@ -71,16 +71,22 @@ export function compareRuns(folders) {
   return { dumps: dumpNames.length, problems };
 }
 
-export function readRunFolders(dir) {
+function readFiles(dir) {
+  const files = new Map();
+  for (const file of readdirSync(dir, { withFileTypes: true })) {
+    if (file.isFile()) files.set(file.name, readFileSync(join(dir, file.name), 'utf8'));
+  }
+  return files;
+}
+
+export function readRunFolders(dir, runs) {
   const folders = new Map();
   if (!existsSync(dir)) return folders;
   for (const entry of readdirSync(dir)) {
     const match = new RegExp(`^${ARTIFACT_PREFIX}(\\d+)$`).exec(entry);
-    if (!match) continue;
-    const files = new Map();
-    for (const file of readdirSync(join(dir, entry))) files.set(file, readFileSync(join(dir, entry, file), 'utf8'));
-    folders.set(Number(match[1]), files);
+    if (match) folders.set(Number(match[1]), readFiles(join(dir, entry)));
   }
+  if (folders.size === 0 && runs === 1) folders.set(1, readFiles(dir));
   return folders;
 }
 
@@ -109,7 +115,7 @@ function main(argv) {
   }
   if (command === 'compare') {
     const config = readConfig();
-    const folders = readRunFolders(operand ?? '');
+    const folders = readRunFolders(operand ?? '', config.runs);
     const result = compareRuns(folders);
     if (folders.size !== config.runs) result.problems.unshift(`expected ${config.runs} run folder(s), found ${folders.size}`);
     if (result.problems.length > 0) {

@@ -2,7 +2,9 @@ import type { PokemonSet } from '@pkmn/sim';
 import type { RulesDex } from '../rules-dex.ts';
 import type { SmogonUsageStats, SpeciesUsageSet, UsageProbability } from '../smogon/stats-types.ts';
 import { getSpeciesSetAssumption, type SmogonSetAssumptions } from '../smogon/sets-lookup.ts';
-import { getSpeciesUsageSet, getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
+import {
+  editedNatureOf, getSpeciesUsageSet, getSpeciesUsageStats, spreadOfNature, usageSpreadOfNature,
+} from '../smogon/usage-lookup.ts';
 import { applyCoherenceVetoes, itemFromChosenSet, publishedIvs, selectCuratedSet, type MoveCandidate } from '../set-coherence.ts';
 import { itemSetValue } from '../team-info.ts';
 import type { SpreadCandidate } from '../spread-inference.ts';
@@ -46,9 +48,7 @@ export function editedFields(info: RevealedPokemonInfo): EditedFields {
   const editedEvs = info.evs?.source === 'manual' || info.evs?.source === 'revealed'
     ? sanitizeEvs(info.evs.value)
     : null;
-  const editedNature = (info.nature?.source === 'manual' || info.nature?.source === 'revealed') && info.nature.value
-    ? (info.nature.value as PokemonSet['nature'])
-    : null;
+  const editedNature = editedNatureOf(info);
   const editedIvs = info.ivs?.source === 'manual' || info.ivs?.source === 'revealed'
     ? info.ivs.value
     : null;
@@ -77,16 +77,16 @@ function allowed(value: string | undefined, ruledOut?: string[]): string {
 
 type FallbackSpread = { nature: string; evs: PokemonSet['evs'] } | null;
 
-function fallbackSpreadFor(usageSet: SpeciesUsageSet | null, smogonSet: SmogonSet): FallbackSpread {
-  return usageSet?.spread || smogonSet?.spread || null;
+function fallbackSpreadFor(usageSet: SpeciesUsageSet | null, smogonSet: SmogonSet, nature?: string): FallbackSpread {
+  return usageSpreadOfNature(usageSet, nature) || spreadOfNature(smogonSet?.spread, nature) || null;
 }
 
 // A sheet that shows no EVs leaves them unknown, not zero: a solved spread comes before the usage fallback;
 // the sheet's nature and IVs stay.
 function sheetSpread(
-  userMatch: PokemonSet, edited: EditedFields, fallbackSpread: FallbackSpread, inferred?: SpreadCandidate,
+  userMatch: PokemonSet, edited: EditedFields, fallbackSpread: FallbackSpread, pinnedNature: string, inferred?: SpreadCandidate,
 ): { nature: PokemonSet['nature']; evs: PokemonSet['evs']; ivs: PokemonSet['ivs'] } {
-  const solvedEvs = inferred && inferred.origin !== 'prior' ? inferred.evs : undefined;
+  const solvedEvs = inferred && inferred.origin !== 'prior' && spreadOfNature(inferred, pinnedNature) ? inferred.evs : undefined;
   const matchEvs = hasNonZeroEvs(userMatch.evs) ? userMatch.evs : solvedEvs || fallbackSpread?.evs || userMatch.evs;
   return {
     nature: (edited.editedNature || userMatch.nature || fallbackSpread?.nature || 'Hardy') as PokemonSet['nature'],
@@ -109,7 +109,8 @@ export function buildSheetSet(
   const moves = hasManualMoves
     ? mergeMoveLists(userMatch.moves, infoMoveNames)
     : mergeMoveLists(infoMoveNames, userMatch.moves);
-  const spread = sheetSpread(userMatch, edited, fallbackSpreadFor(usageSet, smogonSet), inferred);
+  const pinned = edited.editedNature || userMatch.nature;
+  const spread = sheetSpread(userMatch, edited, fallbackSpreadFor(usageSet, smogonSet, pinned), pinned, inferred);
   return {
     ...userMatch,
     moves: moves.length > 0 ? moves : userMatch.moves,
@@ -221,8 +222,9 @@ function spreadEvs(
   dex: RulesDex, species: string, edited: EditedFields, inferred: SpreadCandidate | undefined, curated: CuratedSet | null,
   spread: UsageSpreadLike, setSpread: UsageSpreadLike, revealedMoves: string[], budget: EvBudget,
 ): PokemonSet['evs'] {
-  return edited.editedEvs || inferred?.evs || curated?.spread?.evs || spread?.evs || setSpread?.evs ||
-    defaultEvsFor(dex, species, revealedMoves, budget);
+  const pinned = edited.editedNature;
+  return edited.editedEvs || spreadOfNature(inferred, pinned)?.evs || spreadOfNature(curated?.spread, pinned)?.evs ||
+    spread?.evs || spreadOfNature(setSpread, pinned)?.evs || defaultEvsFor(dex, species, revealedMoves, budget);
 }
 
 // Per stat: edited IVs win whole, then an IV the speed solver decided, then the chosen Smogon set's, then 31.
@@ -239,7 +241,7 @@ export function resolveSpread(
   dex: RulesDex, species: string, edited: EditedFields, inferred: SolvedSpread | undefined, curated: CuratedSet | null,
   usageSet: SpeciesUsageSet | null, smogonSet: SmogonSet, revealedMoves: string[] = [], budget: EvBudget = evBudget(''),
 ): { nature: PokemonSet['nature']; evs: PokemonSet['evs']; ivs: PokemonSet['ivs'] } {
-  const spread = usageSet?.spread;
+  const spread = usageSpreadOfNature(usageSet, edited.editedNature);
   const setSpread = smogonSet?.spread;
   return {
     nature: spreadNature(edited, inferred, curated, spread, setSpread),

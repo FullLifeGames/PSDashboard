@@ -1,6 +1,6 @@
 import { Move as CalcMove } from '@smogon/calc';
 import { toID } from '@pkmn/sim';
-import { CHAMPIONS_MOD, dexOfCalc, historyPower, simGenNum, type CalcGeneration } from '@fulllifegames/replay-core';
+import { dexOfCalc, historyPower, isChampionsMod, rulesDex, simGenNum, type CalcGeneration } from '@fulllifegames/replay-core';
 import type { CalcBody } from './body.ts';
 
 export { protectBlocks } from './protect.ts';
@@ -30,7 +30,7 @@ function typelessOverride(gen: CalcGen, name: string): { type: never } | null {
 
 // The caller's overrides win; the calc reads priority only as "greater than zero", so a negative one stays out.
 function modOverrides(gen: CalcGen, name: string, attacker: CalcBody, calc: CalcMove): CalcMoveOptions['overrides'] | null {
-  const move = attacker.mod === CHAMPIONS_MOD ? dexOfCalc(gen).moves.get(name) : undefined;
+  const move = isChampionsMod(attacker.mod) ? rulesDex(simGenNum(gen), attacker.mod).moves.get(name) : undefined;
   if (!move?.exists) return null;
   if (!gen.moves.get(toID(move.name) as never)) {
     return { basePower: move.basePower, type: move.type as never, category: move.category, flags: { ...move.flags } as never, target: move.target as never };

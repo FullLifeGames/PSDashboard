@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { EvalResult, RankedChoice } from '@fulllifegames/eval-engine';
-import { FAST_PLAY_OUT_SETTINGS, nextPlayOutStep, playOutDoneText, prefsAfterRun } from '../lib/play-out';
+import { FAST_PLAY_OUT_SETTINGS, nextPlayOutStep, playOutDoneText } from '../lib/play-out';
 import type { useBranch } from './useBranch';
 import { forceSwitches } from './branch/shared';
 import type { useEvaluation } from './useEvaluation';
@@ -14,7 +14,6 @@ interface PlayOutState {
   executed: number;
   turns: number;
   startTurn: number;
-  prevAuto: boolean;
   stopping?: { text: string; navigated: boolean } | null;
 }
 
@@ -56,8 +55,6 @@ export interface PlayOutInputs {
 function usePlayOutFinish(args: PlayOutInputs) {
   const { evaluation, setPlayOut, setPlayOutNotice, playOutRef, navigateTo, setNavSeek, tipTurn, playOut, holdTipFollow, executing } = args;
   const finishPlayOut = useCallback((current: PlayOutState, text: string, opts?: { navigated?: boolean }) => {
-    const restored = prefsAfterRun(evaluation.prefs, current);
-    if (restored) evaluation.setPrefs(restored);
     evaluation.setEngineOverride(null);
     playOutRef.current = null;
     holdTipFollow();
@@ -109,12 +106,10 @@ function useStartPlayOut(args: PlayOutInputs) {
   return useCallback(() => {
     const pinEngine = () => evaluation.setEngineOverride(fastPlayOut ? FAST_PLAY_OUT_SETTINGS : null);
     const armRun = (startTurn: number) => {
-      const prevAuto = evaluation.prefs.auto;
-      if (!prevAuto) evaluation.setPrefs({ ...evaluation.prefs, auto: true });
       pinEngine();
       playOutProcessedRef.current = null;
       setPlayOutNotice(null);
-      setPlayOut({ active: true, executed: 0, turns: 0, startTurn, prevAuto });
+      setPlayOut({ active: true, executed: 0, turns: 0, startTurn });
     };
     // Turn 0 includes the lead decision: branching at the shared turn-1 prefix gave a variation without its turn 0.
     if (viewT0) {
@@ -164,11 +159,10 @@ function usePlayOutLoop(args: PlayOutInputs, finishPlayOut: ReturnType<typeof us
   useEffect(() => {
     const runTip = runTipOf(tip, liveTip || reachedTipRef.current);
     if (!playOut?.active || playOut.stopping || !runTip || executing || branchPreparing) return;
-    // Auto evaluates a stale position; asking here too would send two evaluations per position.
-    const autoCovers = tipEvalStatus === 'stale' && evaluation.prefs.auto;
-    if ((tipEvalStatus !== 'idle' && tipEvalStatus !== 'stale') || autoCovers) return;
+    // The housekeeping effect evaluates a stale position; asking here too would send two evaluations per position.
+    if (tipEvalStatus !== 'idle') return;
     handleEvaluate();
-  }, [playOut?.active, playOut?.stopping, tip, liveTip, executing, branchPreparing, tipEvalStatus, evaluation.prefs.auto, handleEvaluate]);
+  }, [playOut?.active, playOut?.stopping, tip, liveTip, executing, branchPreparing, tipEvalStatus, handleEvaluate]);
 
   useEffect(() => {
     const runTip = runTipOf(tip, liveTip || reachedTipRef.current);

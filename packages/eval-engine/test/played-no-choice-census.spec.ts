@@ -9,7 +9,7 @@ import { reconstructBranchRuntime } from '../src/branch-engine';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { serializeLiveBattle } from '../src/serialize';
 import { searchPosition } from '../src/search';
-import { analyzeTurn } from '../src/analysis';
+import { actedLabel, analyzeTurn } from '../src/analysis';
 import { allTurnEvents, parsePlayedActionsDoubles, turnEvents } from '../src/played';
 import { resolveTeraPreference } from '../src/tera';
 
@@ -74,30 +74,41 @@ const SCENES: { game: Game; id: string; turn: number; file: URL; sides: SideExpe
   },
 ];
 
+const analysed = new Map<string, ReturnType<typeof analysedScene>>();
+const sceneOf = (file: URL, turn: number) => {
+  const key = `${file.href}:${turn}`;
+  if (!analysed.has(key)) analysed.set(key, analysedScene(file, turn));
+  return analysed.get(key)!;
+};
+
+async function analysedScene(file: URL, turn: number) {
+  const replay = JSON.parse(readFileSync(file, 'utf-8')) as ReplayData;
+  await loadSimMods(inferReplayFormatId(replay));
+  const format = getBranchSimulatorFormat(replay);
+  const parsed = parseReplayLogWithObservations(replay.log);
+  const { snapshots, observations, speedOrders } = parsed;
+  const { p1Team, p2Team } = buildTeamsFromReplay(replay.log, { observations, speedOrders });
+  const runtime = await reconstructBranchRuntime({
+    format, p1Team, p2Team, replayLog: replay.log, targetTurn: turn, snapshot: snapshots[turn - 1] ?? null,
+    playerNames: [replay.players[0], replay.players[1]],
+    choiceLocks: buildChoiceLockContext(replay.log, { p1Team, p2Team }, observations),
+    bringOnly: replayBringOnly(replay, parseReplayLog(replay.log)) ?? undefined,
+    deadlineMs: 120_000,
+  });
+  const played = parsePlayedActionsDoubles(turnEvents(replay.log, turn));
+  const result = searchPosition(serializeLiveBattle(runtime.battleStream.battle!), {
+    depth: 1, samples: 1, tera: resolveTeraPreference('auto', inferReplayFormatId(replay), replay.log),
+    sleepClause: formatEnforcesSleepClause(format), keepPlayed: played, ruleset: replayRuleset(replay),
+  });
+  return analyzeTurn({
+    turn, result, played, playedOutcome: null, scoreBefore: result.score, scoreAfter: null, playedTracking: true,
+    actives: { p1: null, p2: null, gen: 9 },
+  });
+}
+
 describe('the searched turn of a slot that showed no choice reads the log on the slot that moved', () => {
   test.each(SCENES)('$game, $id', async ({ turn, file, sides }) => {
-    const replay = JSON.parse(readFileSync(file, 'utf-8')) as ReplayData;
-    const format = getBranchSimulatorFormat(replay);
-    await loadSimMods(format);
-    const parsed = parseReplayLogWithObservations(replay.log);
-    const { snapshots, observations, speedOrders } = parsed;
-    const { p1Team, p2Team } = buildTeamsFromReplay(replay.log, { observations, speedOrders });
-    const runtime = await reconstructBranchRuntime({
-      format, p1Team, p2Team, replayLog: replay.log, targetTurn: turn, snapshot: snapshots[turn - 1] ?? null,
-      playerNames: [replay.players[0], replay.players[1]],
-      choiceLocks: buildChoiceLockContext(replay.log, { p1Team, p2Team }, observations),
-      bringOnly: replayBringOnly(replay, parseReplayLog(replay.log)) ?? undefined,
-      deadlineMs: 120_000,
-    });
-    const played = parsePlayedActionsDoubles(turnEvents(replay.log, turn));
-    const result = searchPosition(serializeLiveBattle(runtime.battleStream.battle!), {
-      depth: 1, samples: 1, tera: resolveTeraPreference('auto', inferReplayFormatId(replay), replay.log),
-      sleepClause: formatEnforcesSleepClause(format), keepPlayed: played, ruleset: replayRuleset(replay),
-    });
-    const analysis = analyzeTurn({
-      turn, result, played, playedOutcome: null, scoreBefore: result.score, scoreAfter: null, playedTracking: true,
-      actives: { p1: null, p2: null, gen: 9 },
-    });
+    const analysis = await sceneOf(file, turn);
 
     for (const { side, named, mover } of sides) {
       const record = analysis[side];
@@ -110,5 +121,37 @@ describe('the searched turn of a slot that showed no choice reads the log on the
       const moved = record.playedSlots![mover]!;
       expect(record.played?.choice.split(',')[mover].trim().split(' ')[1]).toBe(toId(moved.name));
     }
+  }, 300_000);
+});
+
+// Depth 1 on the replay's own board; the numbers are the grade under the rule, the reference row held at the stand-in.
+const GRADES: { game: Game; id: string; scene: number; side: 'p1' | 'p2'; held: number; best: string; regret: number; tier?: string }[] = [
+  { game: 'Doubles OU', id: '2663093831 t7 p1: Orthworm fell', scene: 0, side: 'p1', held: 0, best: 'Shed Tail + Protect', regret: 0 },
+  { game: 'VGC', id: '2630685175 t9 p1: a body fell', scene: 1, side: 'p1', held: 1, best: 'High Horsepower + Tera Starstorm', regret: 0 },
+  { game: 'Champions VGC', id: '2682637901 t6 p1: the game ended before Volcarona moved', scene: 2, side: 'p1', held: 0, best: 'Quiver Dance + Aqua Jet', regret: 0 },
+];
+
+describe('the grade of a slot that showed no choice reads the slot that moved', () => {
+  test.each(GRADES)('$game, $id', async ({ scene, side, held, best, regret, tier }) => {
+    const { turn, file } = SCENES[scene];
+    const record = (await sceneOf(file, turn))[side];
+    const parts = (choice: string | undefined) => choice?.split(',').map(part => part.trim());
+    expect(parts(record.best?.choice)?.[held]).toBe(parts(record.played?.choice)?.[held]);
+    expect(record.best?.label).toBe(best);
+    expect(record.regret).toBeCloseTo(regret, 3);
+    expect(record.tier).toBe(tier);
+    expect(record.regret).toBeCloseTo(Math.max(0, record.best!.ev - record.played!.ev), 9);
+  }, 300_000);
+});
+
+describe('the played label of a slot that showed no choice leaves out the stand-in', () => {
+  test.each(GRADES)('$game, $id', async ({ scene, side, held }) => {
+    const { turn, file } = SCENES[scene];
+    const record = (await sceneOf(file, turn))[side];
+    const parts = record.played!.label.split(' + ');
+    const acted = actedLabel(record.played!.label, record.noChoiceSlots);
+    expect(parts).toHaveLength(2);
+    expect(acted).toBe(parts[1 - held]);
+    expect(acted).toContain(record.playedSlots![1 - held]!.name);
   }, 300_000);
 });

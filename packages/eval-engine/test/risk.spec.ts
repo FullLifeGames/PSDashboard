@@ -209,8 +209,7 @@ describe.each(GAMES)('%s: the card of a turn the chance part carried', (_name, m
     const { analysis, names } = turnOf(make, { scores: CHANCE });
     expect(analysis.attribution).toBe('chance');
     const text = summarizeTurn(analysis, names);
-    expect(text).toContain('Both sides picked reasonable options; the estimate moved');
-    expect(text).toContain('with no roll behind it');
+    expect(text).toContain('Both sides picked reasonable options; the part no roll explains is');
     expect(text).toContain(`${READ} ${names[0]}: against`);
     expect(text.indexOf(READ)).toBeGreaterThan(text.indexOf('Both sides picked reasonable options'));
   });

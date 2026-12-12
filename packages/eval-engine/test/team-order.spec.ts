@@ -7,7 +7,7 @@ import {
   parseReplayLogWithObservations,
   replayBringOnly,
   type ReplayData,
-  type TurnSnapshot,
+  type TurnSnapshot, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import { buildChoiceLockContext } from '../src/choice-lock';
 import { reconstructBranchRuntime } from '../src/branch-engine';
@@ -29,7 +29,7 @@ interface Rebuilt { positions: Map<number, SimBattle>; snapshots: TurnSnapshot[]
 
 async function rebuild(name: string, through: number, bringLimited = true): Promise<Rebuilt> {
   const replay = replayOf(name);
-  await loadSimMods(getBranchSimulatorFormat(replay));
+  await loadSimMods(inferReplayFormatId(replay));
   const { snapshots, observations, speedOrders } = parseReplayLogWithObservations(replay.log);
   const { p1Team, p2Team } = buildTeamsFromReplay(replay.log, { observations, speedOrders });
   const snapshotFor = (turn: number) => snapshots[Math.min(turn - 1, snapshots.length - 1)] ?? null;
