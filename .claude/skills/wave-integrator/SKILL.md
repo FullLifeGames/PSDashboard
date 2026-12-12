@@ -1,15 +1,24 @@
 ---
 name: wave-integrator
-description: Rules of ps-dashboard-2 for user gates and measurements. Load before writing a gate or its review page, before planning, starting or reading a bank, holdout or feedback run, and before judging a score-touching or lossless change.
+description: Rules of ps-dashboard-2 for user gates, releases and measurements. Load before writing a gate or its review page, before asking for the okay to merge a release, before planning, starting or reading a bank, holdout or feedback run, and before judging a score-touching or lossless change.
 ---
 
-# Gates and measurements in ps-dashboard-2
+# Gates, releases and measurements in ps-dashboard-2
 
-AGENTS.md holds the rules for the code and the tests; this skill holds the rules that the integrator, the planners and the readers need for gates and measurements.
+AGENTS.md holds the rules for the code and the tests; this skill holds the rules that the integrator, the planners and the readers need for gates, releases and measurements.
 
 ## Review pages
 
 - Gate questions reach the user as a review page (user 13.11.2026): a private Artifact that holds only the questions still open, one card per question (the scene, the options, the recommendation marked, a note field, the screenshots and mocks the question rests on). The page stores each answer (`db` capability, one document per question under `answers/<id>` with `choice`, `note`, `at`) and shows the answer line with a copy button as a fallback. Every version of the page ends with one free-text field below the last question (user 20.11.2026), stored as `answers/_free` with `note` and `at`, for feedback that fits no question. The integrator reads it with the answers and treats each point as a report: a small fix with a known cause gets built, and the rest returns as a question with a recommendation. The chat carries the link and one line on what is open. After the user says the page is filled, read the answers from its store, record them as a ruling in the round's brief, and publish the next version with the questions that remain.
+
+## Release gate
+
+The user tries a release before okaying its merge (user 12.12.2026). The gate starts when the release pull request is open, its required checks are green and no gate question is open.
+
+1. **Test copy.** Build the pull request's head for production (a heavy check) and copy `dist/` out of the worktree, so a later build leaves the copy alone. Serve it in tmux with `npx vite preview --outDir <copy> --host <Tailscale address> --port <free port> --strictPort`. Done when the page answers, the port listens on the Tailscale address alone and the bundle carries the head's short commit.
+2. **Scenes.** Pick the changes a user notices first, with at least one scene each from singles, doubles and VGC. Walk every scene in the test copy against the live Showdown server: open its link, click what the page will ask for and compare the screen with the claim. A saved replay proves nothing here: in 1.2.2 a turn link with a bare replay number passed its tests on a fixture, and Showdown answered 404 for that number. A claim that fails is corrected in the pull request's body, stands under "Known limits" on the page and reaches the user in the chat.
+3. **Release page.** Publish a private Artifact titled "PS Dashboard <version>", written from the pull request's body: the link to the test copy with its commit; the scenes, each with a button to its turn and the lines "Do", "See" and "In <last version>"; every issue of the milestone by area, in plain sentences with its number; the known limits with their issues; what the merge does. Done when every issue of the milestone stands on the page. The model is the local folder `docs/perf/probes/2026-12-07-r92/wave/final/release-preview/` (`capture.cjs` walks the scenes, `page.cjs` writes the page).
+4. **Okay.** Give the user both links and ask for the okay that names the version. What the user finds while testing is a report, handled like a point in the review page's free text. A new commit on the pull request repeats step 1, walks the scenes it touches again and updates the commit on the page before the okay counts. Stop the test copy when the user is done with it.
 
 ## Measuring and judging
 
