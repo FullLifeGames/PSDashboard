@@ -20,7 +20,7 @@ For each position the dashboard sends one `POST` with a JSON body:
 | --- | --- |
 | `protocol` | `"ps-dashboard-engine/1"` |
 | `format` | the game's format as Showdown names it: `gen9ou`, `gen9vgc2026regi`, `gen9championsvgc2026regmb` |
-| `simFormat` | the format the simulator state runs on: the dashboard rebuilds VGC and Doubles OU games as `genNdoublesou`, Champions games on `gen9championsou` (singles) or the Doubles Custom Game of their Champions mod (`gen9championsdoublescustomgame`, `gen9championsregmbdoublescustomgame` for Reg M-B), and an unknown singles format as a custom game |
+| `simFormat` | the format the simulator state runs on: the dashboard rebuilds VGC and Doubles OU games as `genNdoublesou`, Champions games on `gen9championsou` (singles of the base mod), the singles Custom Game of a regulation mod (`gen9championsregmbcustomgame` for Reg M-B) or the Doubles Custom Game of their Champions mod (`gen9championsdoublescustomgame`, `gen9championsregmbdoublescustomgame` for Reg M-B), and an unknown singles format as a custom game |
 | `gen`, `gameType` | the generation, and `singles` or `doubles` |
 | `turn` | the turn about to be played |
 | `log` | the battle log up to this position as a spectator sees it: protocol lines without hidden information |

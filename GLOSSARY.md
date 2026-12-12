@@ -128,6 +128,10 @@ A line that starts with the choice the player made. A player who played the engi
 **Graded turn**:
 A turn on which a side's card prints an inaccuracy, a mistake or a blunder. A side without a played row or an engine row has no grade, and a mistake or blunder that the card replaces by a sacrifice or a read that paid off is not graded. An inaccuracy with a read that paid off is graded only when the side lost ground on the turn. A turn without a tracked played choice is skipped for both sides. The Game review lists graded turns, the graph marks them, and the early lines stage searches them. A grade's size reads as the difference of the played chance and the engine's best line's chance; beside a read the safe row shows its floor as "at worst".
 
+**Reference row**:
+The row a turn's grade is measured against: the engine's top row, or, when a slot of the played turn has no logged choice, the best row that keeps the played stand-in's part in that slot. EVALUATION.md uses it for the loss, the verdict tier and the doubles slot grading.
+_Avoid_: best row (when a slot without a choice moves the reference)
+
 **Game review**:
 The fold under the game report and under each turn's card, closed at first and kept open or closed while the game stays loaded, that lists, per player, the graded turns (inaccuracy, mistake or blunder) with the played value, the engine's value, the loss, and the engine line and the played line with a ▶ Play button each. The graph marks the same turns, a circle for player 1 and a square for player 2, with a line under the graph that names each shape. The row of the shown turn is marked, and a click on a row's turn shows that turn's card above the review. A game that reached its endgame adds an Endgame row for the player who lost.
 
