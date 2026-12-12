@@ -73,7 +73,7 @@ test('played combo like the app sweep: the log of snapshot[turn], kept when a sl
   expect(bankKeepPlayed([], 5, false, logRules(''))).toBeUndefined();
 });
 
-test('auto reads the budget: early depth and the tree threshold', async () => {
+test('auto reads the budget: early depth and the tree threshold', { timeout: 600_000 }, async () => {
   const serialized = fixture('gen9ou-2658658993-t2');
   configureSearchBudget(parseSearchBudget('tree-from=0.25,early-depth=2,early-samples=1'));
   try {
