@@ -206,5 +206,5 @@ export function unansweredClause(side: SideAnalysis): string | null {
       `${side.unanswered.heldBy} holds it, and from the bench the opponent can only sacrifice into it.`;
   }
   return `${side.unanswered.species} has no live answer on the other side, so any turn that ` +
-    'brings it in cleanly turns profit, and the opponent can only sacrifice into it.';
+    'brings it in cleanly turns a profit, and the opponent can only sacrifice into it.';
 }
