@@ -131,7 +131,7 @@ describe('gameReview, singles', () => {
       playedRaw: null, playedSlots: [null, { kind: 'move', name: moved }], played: pair, best, safe: best, regret: 0.34, tier: 'mistake',
       playedPartial: true, noChoiceSlots: [{ slot: 0, reason }],
     };
-    const slotted = { rules: host.rules, snapshot: { p1: { pokemon: [{ name, isActive: true, slot: 0 }, { name: 'Partner', isActive: true, slot: 1 }] }, p2: { pokemon: [] } } } as unknown as LinesHost;
+    const slotted = { rules: host.rules, snapshot: { p1: { pokemon: [{ name: 'Nick', speciesForme: name, isActive: true, slot: 0 }, { name: 'Pal', speciesForme: 'Partner', isActive: true, slot: 1 }] }, p2: { pokemon: [] } } } as unknown as LinesHost;
     const rows = (target: LinesHost) => gameReview({ analyses: [turnAnalysis(7, { p1: side })], results: [null], playerNames: DOUBLES_NAMES, doubles: true, host: target })[0].rows;
     expect(rows(slotted)[0].playedText).toBe(`played ${moved} ${winPctText(-0.24)} · ${words}`);
     expect(rows(host)[0].playedText).toBe(`played ${moved} ${winPctText(-0.24)} · ${words.replace(name, 'Slot A')}`);
@@ -146,7 +146,7 @@ describe('gameReview, singles', () => {
       playedRaw: null, playedSlots: [null, { kind: 'move', name: 'Aqua Jet' }], played: filled, best, safe: best, regret: 0.34, tier: 'mistake',
       playedPartial: true, noChoiceSlots: [{ slot: 0, reason: 'ended' }],
     };
-    const slotted = { rules: host.rules, snapshot: { p1: { pokemon: [{ name: 'Volcarona', isActive: true, slot: 0 }, { name: 'Partner', isActive: true, slot: 1 }] }, p2: { pokemon: [] } } } as unknown as LinesHost;
+    const slotted = { rules: host.rules, snapshot: { p1: { pokemon: [{ name: 'Volc', speciesForme: 'Volcarona', isActive: true, slot: 0 }, { name: 'Pal', speciesForme: 'Partner', isActive: true, slot: 1 }] }, p2: { pokemon: [] } } } as unknown as LinesHost;
     const result: EvalResult = { ...evalResult('doubles'), lines: [{ ...doublesLine, label: 'Quiver Dance + Aqua Jet', for: ['played'] }] };
     const [row] = gameReview({ analyses: [turnAnalysis(1, { p1: side })], results: [result], playerNames: DOUBLES_NAMES, doubles: true, host: slotted })[0].rows;
     expect(row.lines[0].block.role).toBe('played: Aqua Jet · Volcarona was cut off by the end of the game, so the log shows no choice');

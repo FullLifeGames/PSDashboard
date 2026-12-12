@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { DIE_KINDS, winPctText, type EvalLine, type ForcedDie, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
-import { LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, RANK_TITLE, REPLY_OFF_TOP_TITLE, STOP_HELP, differsSentences, lineBlocks, lineHelp, type LineViewContext } from '../../../src/lib/line-view';
+import type { TurnSnapshot } from '@fulllifegames/replay-core';
+import { activeNamesAt, LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, RANK_TITLE, REPLY_OFF_TOP_TITLE, STOP_HELP, differsSentences, lineBlocks, lineHelp, type LineViewContext } from '../../../src/lib/line-view';
 import { bothRolesLine, doublesLine, DOUBLES_NAMES, playedLine, singlesLine, SINGLES_NAMES } from '../fixtures/lines';
 
 const singles: LineViewContext = { turn: 20, playerNames: SINGLES_NAMES, doubles: false, rules: { gen: 9, mod: undefined } };
@@ -533,5 +534,16 @@ describe('the sentences of "How to read a line"', () => {
   test('every row of a step carries whether it belongs to the first step, one row per side in doubles', () => {
     expect(lineBlocks([singlesLine], singles)[0].rows.map(row => row.first)).toEqual([true, false, false]);
     expect(lineBlocks([doublesLine], doubles)[0].rows.map(row => row.first)).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe('the names of the active slots', () => {
+  test('a nicknamed body is named by its species, the name the rest of the card uses, in singles and doubles', () => {
+    const mon = (name: string, speciesForme: string, slot: number) => ({ name, speciesForme, isActive: true, slot });
+    const snapshot = {
+      p1: { pokemon: [mon('TeraTurtle', 'Terapagos-Stellar', 0), mon('Amoonguss', 'Amoonguss', 1), { name: 'Bench', speciesForme: 'Pikachu', isActive: false }] },
+      p2: { pokemon: [mon('Rilla', 'Rillaboom', 0)] },
+    } as unknown as TurnSnapshot;
+    expect(activeNamesAt(snapshot)).toEqual({ p1: ['Terapagos-Stellar', 'Amoonguss'], p2: ['Rillaboom'] });
   });
 });

@@ -41,14 +41,14 @@ describe('the win-path words', () => {
   });
 
   test('step 1 on a body that was knocked out before it moved says so instead of naming a choice', () => {
-    const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
+    const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', speciesForme: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', speciesForme: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
     const [view] = winStepViews([step('stronger', 'found', { chance: 0.106, played: 0.04, line: line() })], ctx({ host, playedLabel: 'stayed in (KO’d before acting)', playedNeverActed: true }));
     expect(view.headline).toBe('Hydro Pump wins within 3 turns in 10.6 % of the dice whatever Tzon plays. Rotom-Wash was knocked out before it moved, so the log shows no choice; staying in wins in 4 % of the dice.');
     expect(view.headline).not.toContain('Played');
   });
 
   describe('a doubles side with a slot that fell before it moved', () => {
-    const snapshot = { p1: { pokemon: [{ name: 'Rillaboom', isActive: true, slot: 0 }, { name: 'Zamazenta', isActive: true, slot: 1 }] }, p2: { pokemon: [] } };
+    const snapshot = { p1: { pokemon: [{ name: 'Rillaboom', speciesForme: 'Rillaboom', isActive: true, slot: 0 }, { name: 'Zamazenta', speciesForme: 'Zamazenta', isActive: true, slot: 1 }] }, p2: { pokemon: [] } };
     const host = { rules: { gen: 9, mod: undefined }, snapshot } as unknown as WinPathsViewContext['host'];
     const doubles = (extra: Partial<WinPathsViewContext>) => ctx({ host, playerNames: DOUBLES_NAMES, doubles: true, side: 'p1', ...extra });
     const found = (played: number) => step('stronger', 'found', { chance: 0.25, played, line: { ...doublesLine, for: [] } });
@@ -77,7 +77,7 @@ describe('the win-path words', () => {
     });
 
     test('singles keeps its own sentence when the side has no slots without a choice', () => {
-      const single = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
+      const single = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', speciesForme: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', speciesForme: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
       const [view] = winStepViews([step('stronger', 'found', { chance: 0.106, played: 0.04, line: line() })], ctx({ host: single, playedLabel: 'stayed in (KO’d before acting)', playedNeverActed: true, playedNoChoice: [] }));
       expect(view.headline).toContain('Rotom-Wash was knocked out before it moved, so the log shows no choice; staying in wins in 4 % of the dice.');
       const [played] = winStepViews([step('stronger', 'found', { chance: 0.5, played: 0.25, line: line() })], ctx({ playedLabel: 'Hydro Pump', playedNoChoice: [] }));
@@ -171,7 +171,7 @@ describe('the words of the winner\'s line', () => {
   });
 
   test('a body knocked out before it moved, with no proven win for staying in, says the engine proves none', () => {
-    const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
+    const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', speciesForme: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', speciesForme: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
     const [view] = winStepViews([step('stronger', 'found', { chance: 0.106, played: 0, line: line() })], ctx({ host, playedLabel: 'stayed in (KO’d before acting)', playedNeverActed: true }));
     expect(view.headline).toBe('Hydro Pump wins within 3 turns in 10.6 % of the dice whatever Tzon plays. Rotom-Wash was knocked out before it moved, so the log shows no choice; the engine proves no win within 3 turns for staying in.');
   });

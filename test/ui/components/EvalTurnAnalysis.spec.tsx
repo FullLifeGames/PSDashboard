@@ -202,7 +202,7 @@ describe('EvalTurnAnalysis, a doubles slot with no logged action', () => {
     'the card names the body of the slot from the turn\'s snapshot (%s)', (reason, words) => {
       const pair = rankedChoice('move 1, move 2', 'Iron Defense + Protect', 0.2);
       const side = sideAnalysis({ playedRaw: null, playedSlots: [null, { kind: 'move', name: 'Protect' }], played: pair, best: pair, safe: pair, playedPartial: true, noChoiceSlots: [{ slot: 0, reason }] });
-      const snapshot = { p1: { pokemon: [{ name: 'Orthworm', isActive: true, slot: 0 }, { name: 'Dragonite', isActive: true, slot: 1 }] }, p2: { pokemon: [] } };
+      const snapshot = { p1: { pokemon: [{ name: 'Nick', speciesForme: 'Orthworm', isActive: true, slot: 0 }, { name: 'Drag', speciesForme: 'Dragonite', isActive: true, slot: 1 }] }, p2: { pokemon: [] } };
       const host = { rules: { gen: 9, mod: undefined }, snapshot } as unknown as Parameters<typeof EvalTurnAnalysis>[0]['linesHost'];
       render(<EvalTurnAnalysis analysis={turnAnalysis(7, { p1: side })} playerNames={names} linesHost={host} doubles />);
       expect(screen.getByText(`· ${words}`)).toBeInTheDocument();
