@@ -334,6 +334,7 @@ describe('sim-fast-fork', () => {
       : searchPosition(position.serialized, { depth: 1, samples: 1, tera: false, mode: 'matrix' }));
     const jobs: [string, 'mcts' | 'matrix'][] = [
       ['smogtours-gen9ou-749828#23', 'mcts'], ['gen9vgc2026regi-2629760324#6', 'mcts'], ['smogtours-gen9ou-749351#10', 'matrix'],
+      ['gen9vgc2026regi-2629760324#6', 'matrix'],
     ];
 
     for (const levers of SEARCH_LEVERS) {
