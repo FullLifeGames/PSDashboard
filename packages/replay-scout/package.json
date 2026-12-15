@@ -1,6 +1,6 @@
 {
   "name": "@fulllifegames/replay-scout",
-  "version": "1.2.0",
+  "version": "1.2.2",
   "description": "Pokémon Showdown replay scouting without the simulator: both teams of a game, what each Pokémon showed, and how the game went.",
   "keywords": [
     "pokemon",

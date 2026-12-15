@@ -410,7 +410,7 @@ node scripts/publish-packages.mjs                     # publish the selected pac
 Publishes `@fulllifegames/replay-core`, `@fulllifegames/eval-engine` and `@fulllifegames/replay-scout`, in that order, as part of the release flow. Run it from the repository root. `release.yml` runs the last form, in CI through npm trusted publishing (the workflow holds the OIDC permission); locally the publish needs `npm login`.
 
 - One global version: every package manifest carries the version of the root `package.json` (`test/regression/package-api.spec.ts`), and the script writes it again while it runs.
-- Changed-only selection: a package is selected when its files changed since the previous release tag (the newest `v*` tag below the current version), when no earlier tag exists, or when the registry has no version of it yet. The release bump moves every manifest, so a release selects every package. `--all` selects both.
+- Changed-only selection: a package is selected when its files changed since the previous release tag (the newest `v*` tag below the current version), when no earlier tag exists, or when the registry has no version of it yet. The release bump moves every manifest, so a release selects every package. `--all` selects every package.
 - The workspace reference `*` on the sibling package becomes a caret range on the version being published, or on the latest published version when the sibling is skipped this round.
 - Without `--all` the script reads `git ls-remote --tags origin` and stops when origin has release tags below the current version that the local tags lack: run `git fetch --tags` first. Otherwise the plan would compare against an older release and publish a package that did not move.
 - The script deletes and rebuilds each package's `dist/` with `tsc -b`, and it restores the manifests afterwards, whatever happens in between.
@@ -432,7 +432,7 @@ Installs the packed workspace packages into a throwaway Node project and runs th
 npm run upgrade:pkmn -- [version] [--dry-run]
 ```
 
-Moves the `@pkmn` release train to one version in the three manifests (the root and both packages). `@pkmn/sim` and `@pkmn/mods` stay pinned to the exact version, because the speed layer copies the classes of one simulator version and checks no hash in the browser; `@pkmn/dex` and `@pkmn/data` take `^version`. Without a version the registry's latest `@pkmn/sim` is taken; a version must read `x.y.z`.
+Moves the `@pkmn` release train to one version in the three manifests that name it (the root, replay-core and eval-engine; replay-scout has no `@pkmn` dependency). `@pkmn/sim` and `@pkmn/mods` stay pinned to the exact version, because the speed layer copies the classes of one simulator version and checks no hash in the browser; `@pkmn/dex` and `@pkmn/data` take `^version`. Without a version the registry's latest `@pkmn/sim` is taken; a version must read `x.y.z`.
 
 The script prints the changes per manifest, rewrites the manifests that change, runs `npm install` and prints the checks a simulator change needs before it ships. `--dry-run` prints the plan per manifest and changes nothing.
 
