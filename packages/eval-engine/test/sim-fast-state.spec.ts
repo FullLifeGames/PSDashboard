@@ -23,6 +23,20 @@ import { searchPosition } from '../src/search';
 import { loadPositions, ownKeyLists, SEEDS, stableLog, withSimFast, type FixturePosition } from './sim-fast-helpers';
 import { loadSimMods } from '../src/forward/sim-mods';
 
+function deepFreeze(value: unknown, shared: ReadonlySet<object>, seen: Set<object>): void {
+  if (typeof value !== 'object' || value === null || seen.has(value)) return;
+  seen.add(value);
+  const proto = Object.getPrototypeOf(value) as object | null;
+  const activeMove = Object.hasOwn(value, 'hit') && (Object.hasOwn(value, 'id') || Object.hasOwn(value, 'move'));
+  if (proto !== null && shared.has(proto) && !activeMove) return;
+  for (const [key, child] of Object.entries(value)) {
+    // Every standard deserialization normalizes the set objects in place (pokemon.mjs:94-150).
+    if (key === 'set' || key === 'team') continue;
+    deepFreeze(child, shared, seen);
+  }
+  Object.freeze(value);
+}
+
 describe('sim-fast-fork', () => {
   const positions = loadPositions();
   const byId = (id: string) => positions.find(position => position.id === id)!;
@@ -268,6 +282,19 @@ describe('sim-fast-fork', () => {
       }
     });
 
+    test('a position builds its template once and every later fork copies it (singles and doubles)', () => {
+      for (const id of ['smogtours-gen9ou-749828#23', 'gen9vgc2026regi-2629760324#6']) {
+        let templates = 0;
+        const clones = withSimFast(['clone'], () => {
+          setTemplateHook(() => { templates++; });
+          const root = createRootPosition(byId(id).serialized);
+          for (const seed of [...SEEDS, ...SEEDS]) forkBattle(root, seed);
+          return takeSimFastReport().counters.clones;
+        });
+        expect([templates, clones], id).toEqual([1, 4]);
+      }
+    });
+
     test('after a fallback the next fork is today\'s fork', () => {
       const position = positions[0];
       const today = withSimFast([], () => serializeBattleStable(forkBattle(createRootPosition(position.serialized), SEEDS[0])));
@@ -298,20 +325,6 @@ describe('sim-fast-fork', () => {
       expect(() => adoptTemplate(foreign())).toThrow(/sim-fast fallback: no constructor/);
     });
   });
-
-  function deepFreeze(value: unknown, shared: ReadonlySet<object>, seen: Set<object>): void {
-    if (typeof value !== 'object' || value === null || seen.has(value)) return;
-    seen.add(value);
-    const proto = Object.getPrototypeOf(value) as object | null;
-    const activeMove = Object.hasOwn(value, 'hit') && (Object.hasOwn(value, 'id') || Object.hasOwn(value, 'move'));
-    if (proto !== null && shared.has(proto) && !activeMove) return;
-    for (const [key, child] of Object.entries(value)) {
-      // Every standard deserialization normalizes the set objects in place (pokemon.mjs:94-150).
-      if (key === 'set' || key === 'team') continue;
-      deepFreeze(child, shared, seen);
-    }
-    Object.freeze(value);
-  }
 
   const SEARCH_LEVERS: readonly (readonly SimFastLever[])[] = [['clone'], ['clone', 'dispatch']];
 
