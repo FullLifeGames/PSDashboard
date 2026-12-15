@@ -557,6 +557,7 @@ describe('sim-fast-state', () => {
 
     test('under Node without the variable the default holds and nothing is forced', () => {
       withEnvironment(undefined, () => {
+        expect(SIM_FAST_DEFAULT).toEqual(['rules', 'clone', 'dispatch']);
         expect(simFastStatus()).toBe(SIM_FAST_DEFAULT.length > 0 ? 'active' : 'off');
         expect(() => breakSimFast('fallback', 'probe')).not.toThrow();
         expect(simFastStatus()).toBe('fallback');
