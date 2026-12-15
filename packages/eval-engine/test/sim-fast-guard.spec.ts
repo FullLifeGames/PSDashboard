@@ -27,11 +27,14 @@ afterEach(() => {
   resetSimFastForTests();
 });
 
-const protosOf = (sim: typeof esm) => ({
-  battle: sim.Battle.prototype, pokemon: sim.Pokemon.prototype, side: sim.Side.prototype,
-  field: Object.getPrototypeOf(new sim.Battle({ formatid: sim.toID('gen9customgame') }).field) as object,
-  formats: Object.getPrototypeOf(sim.Dex.formats) as object,
-});
+const protosOf = (sim: typeof esm) => {
+  const probe = new sim.Battle({ formatid: sim.toID('gen9customgame') });
+  return {
+    battle: sim.Battle.prototype, pokemon: sim.Pokemon.prototype, side: sim.Side.prototype, field: Object.getPrototypeOf(probe.field) as object,
+    queue: Object.getPrototypeOf(probe.queue) as object, actions: Object.getPrototypeOf(probe.actions) as object,
+    state: Object.getPrototypeOf(sim.State) as object, formats: Object.getPrototypeOf(sim.Dex.formats) as object,
+  };
+};
 
 const TEAM = esm.Teams.pack([
   { name: 'A', species: 'Pikachu', item: '', ability: 'Static', moves: ['thunderbolt'], nature: 'Hardy', evs: {}, ivs: {}, level: 50, gender: '' },
@@ -273,7 +276,8 @@ describe('the rebuilt closures', () => {
 describe('the hash gate', () => {
   const HASHED_BY_LEVER: Record<SimFastLever, readonly string[]> = {
     rules: ['DexFormats.getRuleTable'],
-    clone: [],
+    clone: ['Battle.constructor', 'Side.constructor', 'Pokemon.constructor', 'Field.constructor', 'BattleQueue.constructor',
+      'BattleActions.constructor', 'State.constructor'],
     dispatch: ['Battle.runEvent', 'Battle.findEventHandlers', 'Battle.findPokemonEventHandlers', 'Battle.findSideEventHandlers',
       'Battle.findFieldEventHandlers', 'Battle.findBattleEventHandlers', 'Battle.getCallback', 'Battle.modify',
       'Pokemon.getStatus', 'Pokemon.getAbility', 'Pokemon.getItem', 'Field.getWeather', 'Field.getTerrain',
