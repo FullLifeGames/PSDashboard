@@ -86,7 +86,7 @@ test.describe.serial('production build', () => {
       await page.reload();
 
       await page.addInitScript(() => {
-        type WorkerReports = { statuses: string[]; clones: number; dispatchAnswered: number; kinds: string[] };
+        type WorkerReports = { statuses: string[]; clones: number; dispatchAnswered: number; kinds: string[]; answers: [number, string, boolean][] };
         const store = window as unknown as { __workerErrors: string[]; __simFastByWorker: WorkerReports[] };
         store.__workerErrors = [];
         store.__simFastByWorker = [];
@@ -94,11 +94,12 @@ test.describe.serial('production build', () => {
         class Traced extends Original {
           constructor(url: string | URL, options?: WorkerOptions) {
             super(url, options);
-            const mine: WorkerReports = { statuses: [], clones: 0, dispatchAnswered: 0, kinds: [] };
+            const mine: WorkerReports = { statuses: [], clones: 0, dispatchAnswered: 0, kinds: [], answers: [] };
             store.__simFastByWorker.push(mine);
             this.addEventListener('message', (event: MessageEvent) => {
               if (event.data?.type === 'error') store.__workerErrors.push(String(event.data.message));
               const report = event.data?.simFast;
+              if (typeof event.data?.id === 'number') mine.answers.push([event.data.id, String(event.data.type), report !== undefined]);
               if (report) {
                 mine.statuses.push(report.status);
                 mine.clones += report.counters.clones;
@@ -125,10 +126,15 @@ test.describe.serial('production build', () => {
       const counters = await page.evaluate(() =>
         (window as unknown as { __EVAL_PERF__?: { counters: Record<string, number> } }).__EVAL_PERF__?.counters ?? {});
       const workers = await page.evaluate(() => (window as unknown as {
-        __simFastByWorker: { statuses: string[]; clones: number; dispatchAnswered: number; kinds: string[] }[];
+        __simFastByWorker: { statuses: string[]; clones: number; dispatchAnswered: number; kinds: string[]; answers: [number, string, boolean][] }[];
       }).__simFastByWorker);
       const cellWorkers = workers.filter(worker => worker.kinds.includes('cellsResult'));
       expect(cellWorkers.length).toBeGreaterThan(0);
+      const STREAMED = ['progress', 'partial', 'jobStep', 'jobMeter', 'replayProgress', 'replayPosition'];
+      for (const worker of workers) {
+        if (worker.answers.length > 0) expect(worker.statuses.length).toBeGreaterThan(0);
+        for (const [id, type, reported] of worker.answers) expect(reported, `${type} ${id}`).toBe(!STREAMED.includes(type));
+      }
       if (simFast === '1') {
         for (const name of ['simFast:status:active', 'simFast:ruleTables', 'simFast:clones', 'simFast:dispatchAnswered']) {
           expect(counters[name] ?? 0, name).toBeGreaterThan(0);
