@@ -1,8 +1,10 @@
 /** Public surface: a new export needs a refreshed test/regression/fixtures/api/replay-core.txt. */
 export { WEATHER_BY_ID, TERRAIN_BY_ID } from './calc-field.ts';
-export { calcGenerationFor, calcModOf, simGenNum, CHAMPIONS_MOD } from './calc-gen.ts';
-export { isChampionsFormat } from './champions-format.ts';
-export { rulesDex, dexOf, dexOfCalc, dexOfFormat, formatRules, logRules, simFormats, registerChampionsDex } from './rules-dex.ts';
+export { calcGenerationFor, simGenNum } from './calc-gen.ts';
+export { isChampionsFormat, CHAMPIONS_MOD } from './champions-format.ts';
+export {
+  rulesDex, dexOf, dexOfCalc, dexOfFormat, formatRules, logRules, simFormats, registerChampionsDex, calcModOf, isChampionsMod, customGameOf, isDerivedCustomGame,
+} from './rules-dex.ts';
 export type { GameRules, RulesDex, RulesMod, RulesModData, RulesModFormats } from './rules-dex.ts';
 export { generationsFor } from './format-generations.ts';
 export type { GenerationsScope, LegalDex } from './format-generations.ts';

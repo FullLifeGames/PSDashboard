@@ -250,7 +250,14 @@ test.describe('PS Dashboard', () => {
       await expect(history).toContainText('Turn 0', { timeout: 60_000 });
       await expect(history).toContainText('lead');
 
-      await expect(page.getByText(/Play-out (finished|stopped)/)).toBeVisible({ timeout: 120_000 });
+      await expect.poll(async () => {
+        const body = await page.textContent('body');
+        return /Engine is playing both sides from turn 0\. ([3-9]|[1-9]\d) turns played/.test(body ?? '') ||
+          /Play-out finished/.test(body ?? '');
+      }, { timeout: 120_000 }).toBe(true);
+      const stop = page.locator('.ps-btn', { hasText: 'Stop' });
+      if (await stop.isVisible()) await stop.click();
+      await expect(page.getByText(/Play-out (finished|stopped)/)).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole('button', { name: /Watch from turn 0/ })).toBeVisible();
       await expect(page.locator('.ps-line-chip button.on-vari')).toBeVisible();
     });

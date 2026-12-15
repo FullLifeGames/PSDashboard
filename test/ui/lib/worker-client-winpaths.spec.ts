@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { Battle, Teams } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
 import {
-  serializeLiveBattle, type EvalWorkerRequest, type EvalWorkerResponse, type WinPaths, type WinPathsRequest, type WinStep,
+  serializeLiveBattle, type EvalWorkerRequest, type EvalWorkerResponse, type WinPaths, type WinPathsMeter, type WinPathsRequest, type WinStep,
 } from '@fulllifegames/eval-engine';
 import { EvalWorkerClient } from '../../../src/lib/eval/worker-client';
 
@@ -23,6 +23,7 @@ const jobWorkers = () => workers.filter(worker => worker.posted.some(request => 
 const poolWorkers = () => workers.filter(worker => !worker.posted.some(request => request.type === 'job'));
 
 const step = (kind: WinStep['kind'], status: WinStep['status'] = 'found'): WinStep => ({ kind, status, spent: { cells: 3, turns: 5 } });
+const reading = (kind: WinStep['kind'], percent: number): { kind: 'winPaths'; meter: WinPathsMeter } => ({ kind: 'winPaths', meter: { step: kind, percent } });
 const paths = (steps: WinStep[]): WinPaths => ({ side: 'p2', turn: 23, steps });
 const REQUEST: WinPathsRequest = { side: 'p2', turn: 23, first: { p1: 'move scald' }, played: 'move highjumpkick', tera: true };
 
@@ -48,6 +49,41 @@ describe('the win-paths job in the client', () => {
     const all = paths([step('stronger'), step('luck', 'none'), step('mistake', 'none')]);
     worker.say({ type: 'jobResult', id, result: { kind: 'winPaths', paths: all } });
     await expect(run).resolves.toEqual(all);
+    client.dispose();
+  });
+
+  test('readings of the running step reach onMeter in order and settle nothing; the result still closes the job', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    const client = new EvalWorkerClient();
+    const readings: WinPathsMeter[] = [];
+    const run = client.winPaths('{"position":1}', REQUEST, 'standard', { onMeter: item => readings.push(item) });
+    const worker = jobWorkers()[0];
+    const id = worker.posted[0].id;
+    worker.say({ type: 'jobMeter', id, meter: reading('stronger', 0) });
+    worker.say({ type: 'jobMeter', id, meter: reading('stronger', 41) });
+    worker.say({ type: 'jobStep', id, step: { kind: 'winPaths', step: step('stronger') } });
+    worker.say({ type: 'jobMeter', id, meter: reading('luck', 0) });
+    expect(readings).toEqual([{ step: 'stronger', percent: 0 }, { step: 'stronger', percent: 41 }, { step: 'luck', percent: 0 }]);
+    expect(worker.terminated, 'a reading does not end the job').toBe(false);
+    const all = paths([step('stronger'), step('luck', 'none'), step('mistake', 'none')]);
+    worker.say({ type: 'jobResult', id, result: { kind: 'winPaths', paths: all } });
+    await expect(run).resolves.toEqual(all);
+    client.dispose();
+  });
+
+  test('a reading that comes after a cancel is dropped', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    const client = new EvalWorkerClient();
+    const readings: WinPathsMeter[] = [];
+    const controller = new AbortController();
+    const run = client.winPaths('{"position":1}', REQUEST, 'standard', { onMeter: item => readings.push(item), signal: controller.signal });
+    const failed = expect(run).rejects.toThrow('cancelled');
+    const job = jobWorkers()[0];
+    job.say({ type: 'jobMeter', id: job.posted[0].id, meter: reading('stronger', 12) });
+    controller.abort();
+    await failed;
+    job.say({ type: 'jobMeter', id: job.posted[0].id, meter: reading('stronger', 30) });
+    expect(readings).toEqual([{ step: 'stronger', percent: 12 }]);
     client.dispose();
   });
 
@@ -140,8 +176,10 @@ describe('the win-paths job in the client', () => {
     job.say({ type: 'jobResult', id: job.posted[0].id, result: { kind: 'winPaths', paths: all } });
     await run;
     const seen: WinStep[] = [];
-    await expect(client.winPaths('{"position":1}', { ...REQUEST }, 'standard', { onStep: item => seen.push(item) })).resolves.toEqual(all);
+    const readings: WinPathsMeter[] = [];
+    await expect(client.winPaths('{"position":1}', { ...REQUEST }, 'standard', { onStep: item => seen.push(item), onMeter: item => readings.push(item) })).resolves.toEqual(all);
     expect(seen).toEqual(all.steps);
+    expect(readings, 'a kept answer replays its steps and sends no reading').toEqual([]);
     expect(jobWorkers()).toHaveLength(1);
     client.winPaths('{"position":2}', REQUEST, 'standard').catch(() => undefined);
     client.winPaths('{"position":1}', REQUEST, 'vgc').catch(() => undefined);
@@ -220,13 +258,26 @@ describe('the win-paths job through the worker module', () => {
     vi.stubGlobal('Worker', RealWorker);
     const client = new EvalWorkerClient();
     const seen: string[] = [];
+    const readings: WinPathsMeter[] = [];
     try {
-      const result = await client.winPaths(serialized, { side: 'p1', budget: { cells: 40, turns: 60 } }, 'standard', { onStep: item => seen.push(`${item.kind} ${item.status}`) });
+      const result = await client.winPaths(serialized, { side: 'p1', budget: { cells: 40, turns: 60 } }, 'standard', { onStep: item => seen.push(`${item.kind} ${item.status}`), onMeter: item => readings.push(item) });
       expect(result.steps.map(item => item.kind)).toEqual(['stronger', 'luck', 'mistake']);
       expect(result.steps[2]).toMatchObject({ kind: 'mistake' });
       expect(['found', 'none', 'stopped']).toContain(result.steps[2].status);
       expect(seen).toHaveLength(3);
-      expect(answered.map(message => message.type)).toEqual(['jobStep', 'jobStep', 'jobStep', 'jobResult']);
+      expect(answered.map(message => message.type).filter(type => type !== 'jobMeter')).toEqual(['jobStep', 'jobStep', 'jobStep', 'jobResult']);
+      const order = answered.filter(message => message.type === 'jobMeter' || message.type === 'jobStep');
+      const kinds = ['stronger', 'luck', 'mistake'];
+      let at = 0;
+      for (const kind of kinds) {
+        const end = order.findIndex((message, index) => index >= at && message.type === 'jobStep');
+        const own = order.slice(at, end);
+        expect(own.length, `${kind}: readings come before the step`).toBeGreaterThan(0);
+        expect(own.every(message => message.type === 'jobMeter' && message.meter.meter.step === kind)).toBe(true);
+        expect(own[0].type === 'jobMeter' && own[0].meter.meter.percent, `${kind}: the first reading is 0`).toBe(0);
+        at = end + 1;
+      }
+      expect(readings.length).toBe(answered.filter(message => message.type === 'jobMeter').length);
     } finally {
       client.dispose();
     }

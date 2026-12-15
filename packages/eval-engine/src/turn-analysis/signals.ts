@@ -12,6 +12,7 @@ import { opponentColumn, ownCell } from './clicked-cell.ts';
 import { hindsightLine } from '../prose/phrases.ts';
 import { cellSolid } from './cell-solid.ts';
 import type { SideGrading } from './grading.ts';
+import { actedLabel, holdsStandIn } from './played-match.ts';
 
 // Narrative signals fail closed and never touch the grading.
 
@@ -63,7 +64,6 @@ function splitReplies(
   return { bestWhen, mixWhen };
 }
 
-// The equilibrium leans a different choice than the argmax-EV pick: it renders conditionally. Tiered turns only.
 function conditionalFor(
   tier: VerdictTier | undefined,
   view: MatrixView,
@@ -104,10 +104,12 @@ function bestRowAgainst(
   matrix: EvalMatrix,
   rows: number,
   column: number,
+  eligible: (row: number) => boolean = () => true,
 ): { bestRow: number; bestValue: number } {
   let bestRow = -1;
   let bestValue = -Infinity;
   for (let i = 0; i < rows; i++) {
+    if (!eligible(i)) continue;
     const value = view.ownValue(matrix, i, column);
     if (value > bestValue) { bestValue = value; bestRow = i; }
   }
@@ -127,17 +129,19 @@ function hindsightReadFor(
   view: MatrixView,
   played: RankedChoice | null,
   regret: number | null,
+  noChoice: SideGrading['noChoice'],
 ): SideAnalysis['hindsightRead'] {
   const { matrix, sideChoices, sideLabels } = view;
   if (!(matrix && sideChoices && sideLabels && played)) return undefined;
   const { column, oppPlayed } = opponentColumn(params, key, matrix);
   const row = sideChoices.indexOf(played.choice);
   if (!(column >= 0 && row >= 0)) return undefined;
-  const { bestRow, bestValue } = bestRowAgainst(view, matrix, sideChoices.length, column);
+  const { bestRow, bestValue } = bestRowAgainst(view, matrix, sideChoices.length, column,
+    index => holdsStandIn(sideChoices[index], played.choice, noChoice));
   const playedValue = view.ownValue(matrix, row, column);
   const gain = bestValue - playedValue;
   if (bestRow >= 0 && bestRow !== row && gain >= TIER_THRESHOLDS.mistake) {
-    const read = { response: sideLabels[bestRow], against: oppPlayed!.label, gain, playedValue };
+    const read = { response: actedLabel(sideLabels[bestRow], noChoice), against: oppPlayed!.label, gain, playedValue };
     // The cells of the best row and of the played row against the click (cells[p1 row][p2 column]).
     const cellAt = (own: number) => matrix.cells?.[key === 'p1' ? own : column]?.[key === 'p1' ? column : own];
     return { ...read, ...likeliestClick(params, key, matrix, column), ...hindsightShown(read, [cellAt(bestRow), cellAt(row)], regret) };
@@ -266,7 +270,7 @@ export function signalSide(params: AnalyzeTurnParams, key: Side, g: SideGrading)
   const view = matrixView(params, key);
   const conditional = conditionalFor(g.tier, view, g.best);
   const forcedMix = forcedMixFor(view, g.options);
-  const hindsightRead = hindsightReadFor(params, key, view, g.played, g.regret);
+  const hindsightRead = hindsightReadFor(params, key, view, g.played, g.regret, g.noChoice);
   const unanswered = unansweredFor(params, key, g.played, g.best);
   const { decided, nearDecided, forcedWin } = decidedSignals(params, key);
   const bestNull = bestNullFor(params, key, g.best, g.options);

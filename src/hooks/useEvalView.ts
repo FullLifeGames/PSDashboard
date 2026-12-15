@@ -13,6 +13,7 @@ import { makePreviewAcquire, type TeamBuildSources } from '../lib/eval-acquire';
 import { evalStorePrefix } from '../lib/eval-cache-store';
 import { rolledCopyParams } from '../lib/rolled-copy-stage';
 import { engineCacheTag } from '../lib/eval/engine-setting';
+import { supersedesStored } from './evaluation/prefs';
 import { keptPlayed } from './evaluation/sweep-core';
 import {
   resolveTeraPreference, parseLeadSpecies, parsePlayedActions, parsePlayedActionsDoubles, replacementRounds,
@@ -57,7 +58,7 @@ export interface EvalViewInputs {
   bringOnlyLists: { p1: string[]; p2: string[] } | null;
   bringWorlds?: BringWorld[] | null;
   setsFingerprint: string;
-  sensitivityTargetsFor: (side: 'p1' | 'p2') => SensitivityTarget[];
+  sensitivityTargetsFor: (side: 'p1' | 'p2') => Promise<SensitivityTarget[]>;
   editedP1Info: OpponentTeamInfo | null;
   editedP2Info: OpponentTeamInfo | null;
   historyLength: number;
@@ -98,6 +99,8 @@ const gameTipTag = (id: string, turn: number, snapshotCount: number): string => 
 export const turnCacheKey = (replayId: string, turn: number, snapshotCount: number, setsFingerprint: string): string =>
   `${replayId}:${turn}${gameTipTag(replayId, turn, snapshotCount)}:${setsFingerprint}${engineCacheTag()}`;
 
+export const variationCacheKey = (serialized: string, setsFingerprint: string): string => `variation:${setsFingerprint}${engineCacheTag()}:${serialized}`;
+
 export type EvaluateOptions = Pick<EvaluateParams, 'onResult'>;
 
 function useEvaluateAction(inputs: EvalViewInputs, format: EvalFormat) {
@@ -109,11 +112,12 @@ function useEvaluateAction(inputs: EvalViewInputs, format: EvalFormat) {
   const handleEvaluate = useCallback((options?: EvaluateOptions) => {
     if (!replayData) return;
     const onResult = typeof options?.onResult === 'function' ? options.onResult : undefined;
+    const remembered = !runAtTip && serializedAtView ? { cacheKey: variationCacheKey(serializedAtView, setsFingerprint), transient: true as const } : { cacheKey: null };
     if (liveTip || runAtTip) {
-      evaluation.evaluate({ cacheKey: null, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: acquire.acquireBranchPosition, tag: runAtTip?.key ?? evalViewKey, replacement: replacementPending, onResult });
+      evaluation.evaluate({ ...remembered, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: acquire.acquireBranchPosition, tag: runAtTip?.key ?? evalViewKey, replacement: replacementPending, onResult });
     } else if (viewingVariation && serializedAtView) {
       const stored = serializedAtView;
-      evaluation.evaluate({ cacheKey: null, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: async () => stored, tag: evalViewKey, onResult });
+      evaluation.evaluate({ ...remembered, tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, acquire: async () => stored, tag: evalViewKey, onResult });
     } else {
       evaluation.evaluate({
         cacheKey: `${replayData.id}:${viewTurn}${gameTipTag(replayData.id, viewTurn, snapshots.length)}:${setsFingerprint}${engineCacheTag()}`,
@@ -213,8 +217,26 @@ function useSweepRuns(inputs: EvalViewInputs, format: EvalFormat) {
   return { handleAnalyzeGame, analyzeTurnNow };
 }
 
+// The On load effect starts a live-tip position itself; both effects would send one search each.
+function onLoadCovers(inputs: EvalViewInputs, format: EvalFormat): boolean {
+  return inputs.evaluation.prefs.autoAnalyze && format.evalAvailable && inputs.liveTip && !inputs.branchPreparing && !inputs.playOutActive;
+}
+
+const isUnevaluated = (inputs: EvalViewInputs): boolean =>
+  inputs.liveEvalStatus === 'idle' && inputs.viewingVariation && !inputs.liveTip && !inputs.branchPreparing && !inputs.playOutActive;
+
+function housekeepingWants(inputs: EvalViewInputs, coveredByOnLoad: boolean): { wanted: boolean; positionKey: string | undefined } {
+  const { evaluation, tip } = inputs;
+  // Not while the game sweep runs (a single evaluation would stop it).
+  const atTip = inputs.playOutActive && tip !== null;
+  const positionKey = atTip ? tip?.key : inputs.evalViewKey;
+  const asks = atTip ? inputs.tipEvalStatus === 'stale' : inputs.liveEvalStatus === 'stale' || isUnevaluated(inputs);
+  const blocked = inputs.executing || evaluation.graph.running || coveredByOnLoad || evaluation.stopped?.tag === positionKey;
+  return { wanted: inputs.branching && (atTip || inputs.liveEvalView) && asks && !blocked, positionKey };
+}
+
 function useEvalHousekeeping(inputs: EvalViewInputs, format: EvalFormat, handleEvaluate: () => void) {
-  const { evaluation, historyLength, editedP1Info, editedP2Info, replayData, branching, liveEvalView, liveEvalStatus, tip, tipEvalStatus, executing, branchPreparing, playOutActive } = inputs;
+  const { evaluation, historyLength, editedP1Info, editedP2Info, replayData, branching, liveEvalStatus, executing, branchPreparing, playOutActive } = inputs;
   const { markStale: markEvalStale, reset: resetEval, clearGraph, dropGraphFrom } = evaluation;
   useEffect(() => {
     markEvalStale();
@@ -234,16 +256,11 @@ function useEvalHousekeeping(inputs: EvalViewInputs, format: EvalFormat, handleE
     if (before && gameId === before.id && isGameId(gameId) && snapshotCount > before.count) dropGraphFrom(before.count);
   }, [gameId, snapshotCount, dropGraphFrom]);
   // Live positions only: without the liveEvalView gate a main-line turn fired a stray single-turn reconstruction.
+  const coveredByOnLoad = onLoadCovers(inputs, format);
+  const { wanted, positionKey } = housekeepingWants(inputs, coveredByOnLoad);
   useEffect(() => {
-    // Not while the game sweep runs (a single evaluation would stop it).
-    const atTip = playOutActive && tip !== null;
-    const view = atTip || liveEvalView;
-    const status = atTip ? tipEvalStatus : liveEvalStatus;
-    const stoppedHere = evaluation.stopped?.tag === (atTip ? tip?.key : inputs.evalViewKey);
-    if (branching && evaluation.prefs.auto && view && status === 'stale' && !stoppedHere && !executing && !evaluation.graph.running) {
-      handleEvaluate();
-    }
-  }, [branching, evaluation.prefs.auto, evaluation.stopped, inputs.evalViewKey, liveEvalView, liveEvalStatus, tipEvalStatus, playOutActive, tip, executing, evaluation.graph.running, handleEvaluate]);
+    if (wanted) handleEvaluate();
+  }, [wanted, positionKey, handleEvaluate]);
   useEffect(() => {
     if (!evaluation.prefs.autoAnalyze || !format.evalAvailable) return;
     if (!inputs.liveTip || executing || branchPreparing || playOutActive) return;
@@ -280,20 +297,38 @@ function useAnalyzedTurn(inputs: EvalViewInputs, analyzeTurnNow: (turn: number) 
   return { analyzedResult, analyzedSettings, analyzeTarget, handleAnalyzeTurn };
 }
 
+export type AnalyzeTarget = (TurnEvalSettings | { mode: 'auto' }) & { again?: true };
+
+function setupSettings(
+  analysisTurn: number,
+  graph: Evaluation['graph'],
+  prefs: Evaluation['prefs'],
+  doubles: boolean,
+): TurnEvalSettings | { mode: 'auto' } {
+  if (prefs.mode === 'auto') {
+    const fraction = graph.faintedFractions[analysisTurn - 1] ?? null;
+    return fraction !== null ? resolveAutoTurnSettings(fraction, doubles) : { mode: 'auto' };
+  }
+  return { depth: prefs.depth, samples: prefs.samples, mode: prefs.mode };
+}
+
+const sameEngine = (held: TurnEvalSettings, wanted: TurnEvalSettings) =>
+  held.mode === wanted.mode && (wanted.mode === 'mcts' || (held.depth === wanted.depth && held.samples === wanted.samples));
+
 function resolveAnalyzeTarget(
   liveEvalView: boolean,
   analysisTurn: number | null,
   graph: Evaluation['graph'],
   prefs: Evaluation['prefs'],
   doubles: boolean,
-): TurnEvalSettings | { mode: 'auto' } | null {
+): AnalyzeTarget | null {
   if (liveEvalView || analysisTurn === null || analysisTurn < 1) return null;
-  if (graph.settings[analysisTurn - 1]) return null;
-  if (prefs.mode === 'auto') {
-    const fraction = graph.faintedFractions[analysisTurn - 1] ?? null;
-    return fraction !== null ? resolveAutoTurnSettings(fraction, doubles) : { mode: 'auto' };
-  }
-  return { depth: prefs.depth, samples: prefs.samples, mode: prefs.mode };
+  const wanted = setupSettings(analysisTurn, graph, prefs, doubles);
+  const held = graph.settings[analysisTurn - 1];
+  if (!held) return wanted;
+  if (!('depth' in wanted) || sameEngine(held, wanted)) return null;
+  if (!supersedesStored(held, wanted, prefs.mode, graph.faintedFractions[analysisTurn - 1], doubles)) return null;
+  return { ...wanted, again: true };
 }
 
 export function useEvalView(inputs: EvalViewInputs) {

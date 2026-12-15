@@ -103,6 +103,7 @@ export interface LikeliestTurn {
   unforced: string[];
   /** Draws of the played turn that no die names and no forced tie covers. */
   unnamed: number;
+  durations: string[];
 }
 
 /** `draws` holds the draw each die was read from, `drawOrder` the order the turn asked for them (die keys). */
@@ -113,8 +114,8 @@ export interface PinnedTurn extends LikeliestTurn {
 
 /** `play` writes both sides' choices and runs several times, on copies. */
 export function playLikeliestTurn(live: Battle, play: (battle: Battle) => void): LikeliestTurn {
-  const { battle, dice, unforced, unnamed } = playTurnWith(live, play, []);
-  return { battle, dice, unforced, unnamed };
+  const { battle, dice, unforced, unnamed, durations } = playTurnWith(live, play, []);
+  return { battle, dice, unforced, unnamed, durations };
 }
 
 /** Pinned dice hold wherever drawn; a die a pin makes appear (a forced hit adds a crit) is read from its own draw. */
@@ -154,6 +155,7 @@ export function playTurnWith(live: Battle, play: (battle: Battle) => void, pinne
         drawOrder: [...seen.keys()],
         unforced: [...new Set([...skipped].filter(([key, name]) => name.kind !== 'random-target' || sampleDecides(aimed.get(key) ?? '', draws.get(key))).map(([, name]) => name.kind))],
         unnamed: report.unnamed ?? 0,
+        durations: report.durations ?? [],
         draws,
       };
     }

@@ -1,4 +1,5 @@
-import type { EvalResult, RankedChoice } from '../types.ts';
+import type { EvalResult, EvalSettings, RankedChoice } from '../types.ts';
+import { matchPlayedChoice } from '../turn-analysis/played-match.ts';
 import { cellKey, type ValueMatrix } from './matrix.ts';
 
 export const TIE_EPSILON = 0.02;
@@ -10,6 +11,24 @@ export const GIMMICK_TOKENS = new Set(['terastallize', 'mega', 'ultra']);
 
 export const coreOf = (choice: string) => choice.split(',').map(part =>
   part.trim().split(' ').filter(token => !GIMMICK_TOKENS.has(token)).join(' ')).join(', ');
+
+export interface PlayedChoices { p1?: string; p2?: string }
+
+/** The ranked rows the singles hint `keepPlayed` names; doubles slots carry no trend layer, so they are not read. */
+export function playedChoicesOf(result: EvalResult, keepPlayed: EvalSettings['keepPlayed']): PlayedChoices {
+  const played: PlayedChoices = {};
+  for (const side of ['p1', 'p2'] as const) {
+    const match = matchPlayedChoice(result, side, keepPlayed?.[side] ?? null);
+    if (match) played[side] = match.choice;
+  }
+  return played;
+}
+
+export interface TieGroup {
+  side: 'p1' | 'p2';
+  rows: TieRow[];
+  outside: TieRow | null;
+}
 
 export interface TieRow {
   side: 'p1' | 'p2';
@@ -49,15 +68,26 @@ function decisiveCells(matrix: ValueMatrix, side: 'p1' | 'p2', own: number, moda
     (side === 'p1' ? [own, opp] : [opp, own]) as [number, number]);
 }
 
+function playedRow(
+  matrix: ValueMatrix, side: 'p1' | 'p2', list: RankedChoice[], group: TieRow[], choice: string | undefined, modal: number,
+): TieRow | null {
+  if (choice === undefined || group.some(row => row.entry.choice === choice)) return null;
+  const listIndex = list.findIndex(entry => entry.choice === choice);
+  const options = side === 'p1' ? matrix.p1Options : matrix.p2Options;
+  const own = options.findIndex(option => option.choice === choice);
+  if (listIndex < 0 || own < 0) return null;
+  return { side, entry: list[listIndex], listIndex, cells: decisiveCells(matrix, side, own, modal) };
+}
+
 /** A gimmick variant tied with its own core is a resource-spend question, so only the first row per core enters. */
-export function tieGroups(matrix: ValueMatrix, result: EvalResult): TieRow[][] {
+export function tieGroups(matrix: ValueMatrix, result: EvalResult, played: PlayedChoices = {}): TieGroup[] {
   const mixes = result.matrix?.mixes;
   if (!mixes) return [];
   const byChoice = {
     p1: new Map(matrix.p1Options.map((option, index) => [option.choice, index])),
     p2: new Map(matrix.p2Options.map((option, index) => [option.choice, index])),
   };
-  const groups: TieRow[][] = [];
+  const groups: TieGroup[] = [];
   for (const side of ['p1', 'p2'] as const) {
     const list = result.perSide[side];
     if (list.length < 2) continue;
@@ -70,7 +100,9 @@ export function tieGroups(matrix: ValueMatrix, result: EvalResult): TieRow[][] {
       if (own === undefined) break;
       group.push({ side, entry, listIndex, cells: decisiveCells(matrix, side, own, modal) });
     }
-    if (group.length === tied.length) groups.push(group);
+    if (group.length !== tied.length) continue;
+    const outside = playedRow(matrix, side, list, group, played[side], modal);
+    groups.push({ side, rows: group, outside });
   }
   return groups;
 }
@@ -79,11 +111,12 @@ export function selectTieProbeCells(
   matrix: ValueMatrix,
   result: EvalResult,
   trends: Map<number, number>,
+  played?: PlayedChoices,
 ): [number, number][] {
   const cells: [number, number][] = [];
   const seen = new Set<number>();
-  for (const group of tieGroups(matrix, result)) {
-    for (const row of group) {
+  for (const group of tieGroups(matrix, result, played)) {
+    for (const row of group.outside ? [...group.rows, group.outside] : group.rows) {
       for (const [i, j] of row.cells) {
         const key = cellKey(i, j);
         if (seen.has(key) || matrix.ended[i][j] || trends.has(key)) continue;

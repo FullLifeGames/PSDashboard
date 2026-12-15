@@ -1,5 +1,6 @@
 import type { LoggedHit, OpponentTeamInfo, RevealedPokemonInfo } from '../types.ts';
-import { calcGenerationFor, calcModOf, type CalcGeneration } from '../calc-gen.ts';
+import { calcGenerationFor, type CalcGeneration } from '../calc-gen.ts';
+import { calcModOf } from '../rules-dex.ts';
 import type { ItemDamageJudge } from './damage-ruleouts.ts';
 import { evBudget, type EvBudget } from '../spreads/ev-budget.ts';
 import { toId } from '../ids.ts';

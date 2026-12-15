@@ -5,7 +5,7 @@ import { test, expect, type Browser, type BrowserContext, type Locator, type Pag
 import type { ReplayData } from '@fulllifegames/replay-core';
 import { evalStoreFileName, type SearchGuard } from './eval-store';
 import { openReplayAnalysis } from './eval-store-seed';
-import { installReplayEmbedCache } from './helpers';
+import { installReplayEmbedCache, settleOnTurn } from './helpers';
 import { variationPanel } from './dock-helpers';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -64,28 +64,13 @@ async function withSetupBox(page: Page, check: (box: Locator) => Promise<void>):
 
 interface Offer { own: string; best: string; hurtMost: string[] }
 
-// The first report of a game lands the panel on the game report and closes the turn's view; a column click reopens it.
-async function settleOnTurn(page: Page, panel: Locator, turn: number): Promise<void> {
-  const deadline = Date.now() + 150_000;
-  while (Date.now() < deadline) {
-    const column = panel.locator(`svg rect[data-turn="${turn}"]`).first();
-    if (await column.count() > 0) await column.click({ force: true, timeout: 5000 }).catch(() => {});
-    if (await panel.locator('.ps-eval-bar').first().isVisible()) {
-      await page.waitForTimeout(1500);
-      if (await panel.locator('.ps-eval-bar').first().isVisible()) return;
-    }
-    await page.waitForTimeout(2000);
-  }
-  throw new Error(`the card of turn ${turn} did not open within 150 s`);
-}
-
 async function evaluateTurn(page: Page, guard: SearchGuard, turn: number): Promise<Offer> {
   const panel = page.locator('.ps-main-right .ps-eval-panel');
   await page.locator('input[type="range"]').fill(String(turn));
   const analyze = panel.getByRole('button', { name: /^Analyze this position/ });
   await expect(analyze).toBeEnabled({ timeout: 60_000 });
   await analyze.click();
-  await guard.race(settleOnTurn(page, panel, turn));
+  await guard.race(settleOnTurn(page, panel, turn, [panel.locator('.ps-eval-bar').first()]));
   const label = async (column: number): Promise<string> =>
     ((await panel.locator('.ps-eval-column').nth(column).locator('.ps-eval-choice-main > span').nth(1).textContent()) ?? '').trim();
   const own = await label(0);

@@ -114,7 +114,7 @@ describe('Champions battles run on the Champions mod', () => {
         format, p1Team, p2Team, replayLog: replay.log, targetTurn: 3, snapshot: snapshots[2], bringOnly: replayBringOnly(replay, snapshots),
       });
       const battle = runtime.battleStream.battle!;
-      expect(battle.dex.currentMod).toBe('champions');
+      expect(battle.dex.currentMod).toBe(kind === 'doubles' ? 'championsregmb' : 'champions');
       expect(battle.format.id).toBe(format);
       expect(battle.gameType).toBe(kind);
       for (const side of battle.sides) {

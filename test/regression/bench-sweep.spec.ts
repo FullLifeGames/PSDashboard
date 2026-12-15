@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   broughtSpeciesFor, buildTeamsFromReplay, getBranchSimulatorFormat, getReplayBringCount, parseReplayLog, replayBringList, replayBringOnly,
-  replayRules, speciesBaseId, type ReplayData, type TurnSnapshot,
+  replayRules, speciesBaseId, type ReplayData, type TurnSnapshot, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import {
   BRING_WORLD_CAP, bringWorlds, createBranchStateFromBattle, loadSimMods, reconstructBranchRuntime, serializeLiveBattle, type BringWorld,
@@ -109,7 +109,7 @@ function snapshotProblems(game: Game): string[] {
 }
 
 async function battleProblems(game: Game, targetTurn: number): Promise<string[]> {
-  await loadSimMods(getBranchSimulatorFormat(game.source));
+  await loadSimMods(inferReplayFormatId(game.source));
   const { p1Team, p2Team } = buildTeamsFromReplay(game.source.log);
   const { world, bringOnly } = appReading(game);
   const runtime = await reconstructBranchRuntime({

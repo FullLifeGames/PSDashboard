@@ -26,6 +26,14 @@ describe('AnalyzePositionButton', () => {
     expect(screen.queryByRole('button', { name: /Think deeper/ })).toBeNull();
   });
 
+  test('a turn that holds another engine\'s result offers Analyze again with the engine\'s Setup name', () => {
+    const { rerender } = render(<AnalyzePositionButton onAnalyze={vi.fn()} target={{ depth: 1, samples: 1, mode: 'mcts', again: true }} disabled={false} />);
+    expect(screen.getByRole('button', { name: 'Analyze again (MCTS)' })).toHaveClass('ps-btn');
+    rerender(<AnalyzePositionButton onAnalyze={vi.fn()} target={{ depth: 2, samples: 1, mode: 'matrix', again: true }} disabled={false} />);
+    expect(screen.getByRole('button', { name: 'Analyze again (depth 2)' })).toBeInTheDocument();
+    expect(screen.getByRole('button')).toHaveAttribute('title', expect.stringMatching(/^Search this turn again at Setup's engine/));
+  });
+
   test('waiting on Smogon data disables it and says why', () => {
     render(<AnalyzePositionButton onAnalyze={vi.fn()} target={{ depth: 1, samples: 1, mode: 'matrix' }} disabled smogonPending />);
     const button = screen.getByRole('button');

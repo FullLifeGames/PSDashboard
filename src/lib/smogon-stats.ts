@@ -1,14 +1,14 @@
 import { type SmogonUsageStats, toId } from '@fulllifegames/replay-core';
 import { dataPkmnStatsUrl, parseSmogonChaosStats } from './smogon/stats-parse';
 import { nationalDexDoublesFormat, ouFallbackFormat, vgcYearFormat } from './smogon/format-fallback';
-import { fetcherKey } from './smogon/fetcher-key';
+import { fetcherMemo } from './smogon/fetcher-memo';
 import { withSmogonFallback, type SmogonFetch } from './smogon/hosts';
 
 export type { SmogonUsageStats } from '@fulllifegames/replay-core';
 export { parseSmogonChaosStats, parseSpread } from './smogon/stats-parse';
 export { alternativeItems, fillUsageMoves, getSpeciesUsageSet } from '@fulllifegames/replay-core';
 
-const usageCache = new Map<string, Promise<SmogonUsageStats | null>>();
+const usageCacheOf = fetcherMemo<Promise<SmogonUsageStats | null>>();
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';
 
@@ -79,7 +79,8 @@ export async function fetchSmogonUsageStats(
   options?: { now?: Date; signal?: AbortSignal; fetcher?: typeof fetch },
 ): Promise<SmogonUsageStats | null> {
   const format = getSmogonStatsFormat(formatId);
-  const cacheKey = `${format}:${options?.now?.toISOString() ?? 'latest'}:${fetcherKey(options?.fetcher)}`;
+  const usageCache = usageCacheOf(options?.fetcher);
+  const cacheKey = `${format}:${options?.now?.toISOString() ?? 'latest'}`;
   const cached = usageCache.get(cacheKey);
   if (cached) {
     // A joined load that another caller aborts is not this caller's answer; the memo dropped it, so ask again.

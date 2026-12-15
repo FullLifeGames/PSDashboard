@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { applyTeamSheetToInfo } from '../src/team-sheets.ts';
-import type { OpponentTeamInfo, PokemonEvs, PokemonEvsInfo } from '../src/types.ts';
+import type { OpponentTeamInfo, PokemonEvs, PokemonEvsInfo, PokemonFieldInfo } from '../src/types.ts';
 
 const allIvs = (ivs: Partial<PokemonEvs> = {}): PokemonEvs => ({ hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31, ...ivs });
 
-const infoWith = (ivs?: PokemonEvsInfo): OpponentTeamInfo => ({
+const infoWith = (ivs?: PokemonEvsInfo, nature?: PokemonFieldInfo): OpponentTeamInfo => ({
   pokemon: [{
     species: 'Heatran',
     moves: [{ name: 'Overheat', source: 'revealed' }],
@@ -13,6 +13,7 @@ const infoWith = (ivs?: PokemonEvsInfo): OpponentTeamInfo => ({
     teraType: { value: '', source: 'unknown' },
     evs: { value: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, source: 'unknown' },
     ...(ivs ? { ivs } : {}),
+    ...(nature ? { nature } : {}),
     level: 100,
     gender: 'M',
   }],
@@ -45,5 +46,30 @@ describe('a posted team sheet fills the IVs the panel shows', () => {
 
   test('an all-31 sheet adds no IV table where none stood', () => {
     expect(applyTeamSheetToInfo(infoWith(), sheetWith({})).pokemon[0].ivs).toBeUndefined();
+  });
+});
+
+describe('a posted team sheet fills the nature the panel shows', () => {
+  const natureOf = (info: OpponentTeamInfo) => applyTeamSheetToInfo(info, sheetWith({})).pokemon[0].nature;
+  const sheetNature = { value: 'Modest', source: 'sheet', sourceDetail: expect.stringContaining('team sheet') };
+
+  test('a sheet nature reaches the panel where none stood, with the sheet as its source', () => {
+    expect(natureOf(infoWith())).toEqual(sheetNature);
+  });
+
+  test('the sheet replaces a guessed nature', () => {
+    expect(natureOf(infoWith(undefined, { value: 'Timid', source: 'guessed' }))).toEqual(sheetNature);
+  });
+
+  test.each(['revealed', 'manual'] as const)('a %s nature stays', source => {
+    const stands: PokemonFieldInfo = { value: 'Timid', source };
+    expect(natureOf(infoWith(undefined, stands))).toEqual(stands);
+  });
+
+  test('a sheet that names no nature keeps the guess', () => {
+    const guessed: PokemonFieldInfo = { value: 'Timid', source: 'guessed' };
+    const open = [{ ...(sheetWith({}) as unknown as { nature: string }[])[0], nature: '' }] as never;
+    expect(applyTeamSheetToInfo(infoWith(undefined, guessed), open).pokemon[0].nature).toEqual(guessed);
+    expect(applyTeamSheetToInfo(infoWith(), open).pokemon[0].nature).toBeUndefined();
   });
 });

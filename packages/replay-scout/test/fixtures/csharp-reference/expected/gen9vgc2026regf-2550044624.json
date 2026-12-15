@@ -1,0 +1,234 @@
+{
+  "id": "gen9vgc2026regf-2550044624",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 6,
+    "winner": "p1",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "OpenTeamPlz",
+        "rating": 1665,
+        "leads": [
+          "Flutter Mane",
+          "Dragonite"
+        ],
+        "brought": [
+          "Flutter Mane",
+          "Dragonite",
+          "Lapras",
+          "Urshifu"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "tryashy",
+        "rating": 1721,
+        "leads": [
+          "Urshifu-Rapid-Strike",
+          "Tsareena"
+        ],
+        "brought": [
+          "Urshifu-Rapid-Strike",
+          "Landorus-Therian",
+          "Regidrago",
+          "Tsareena"
+        ],
+        "tera": {
+          "pokemon": "Tsareena",
+          "type": "Fire",
+          "turn": 1
+        }
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Dragonite",
+        "turn": 1
+      },
+      {
+        "side": "p2",
+        "pokemon": "Tsareena",
+        "turn": 2
+      },
+      {
+        "side": "p1",
+        "pokemon": "Flutter Mane",
+        "turn": 2
+      },
+      {
+        "side": "p2",
+        "pokemon": "Landorus-Therian",
+        "turn": 5
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Flutter Mane",
+        "ability": "Protosynthesis",
+        "item": "Focus Sash",
+        "teraType": "Fairy",
+        "lead": false,
+        "moves": [
+          "Protect",
+          "Perish Song",
+          "Dazzling Gleam",
+          "Shadow Ball"
+        ]
+      },
+      {
+        "name": "Dragonite",
+        "ability": "Inner Focus",
+        "item": "Choice Band",
+        "teraType": "Normal",
+        "lead": false,
+        "moves": [
+          "Extreme Speed",
+          "Aqua Jet",
+          "Aerial Ace",
+          "Outrage"
+        ]
+      },
+      {
+        "name": "Lapras",
+        "ability": "Water Absorb",
+        "item": "Bright Powder",
+        "teraType": "Ghost",
+        "lead": false,
+        "moves": [
+          "Protect",
+          "Perish Song",
+          "Sheer Cold",
+          "Ice Shard"
+        ]
+      },
+      {
+        "name": "Amoonguss",
+        "ability": "Regenerator",
+        "item": "Sitrus Berry",
+        "teraType": "Rock",
+        "lead": false,
+        "moves": [
+          "Protect",
+          "Spore",
+          "Pollen Puff",
+          "Rage Powder"
+        ]
+      },
+      {
+        "name": "Urshifu",
+        "ability": "Unseen Fist",
+        "item": "Black Glasses",
+        "teraType": "Poison",
+        "lead": false,
+        "moves": [
+          "Detect",
+          "Close Combat",
+          "Wicked Blow",
+          "Sucker Punch"
+        ]
+      },
+      {
+        "name": "Torkoal",
+        "ability": "Drought",
+        "item": "Leftovers",
+        "teraType": "Grass",
+        "lead": false,
+        "moves": [
+          "Protect",
+          "Yawn",
+          "Fissure",
+          "Heat Wave"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Urshifu",
+        "formName": "Urshifu-Rapid-Strike",
+        "ability": "Unseen Fist",
+        "item": "Mystic Water",
+        "teraType": "Steel",
+        "lead": false,
+        "moves": [
+          "Surging Strikes",
+          "U-turn",
+          "Aqua Jet",
+          "Detect"
+        ]
+      },
+      {
+        "name": "Landorus-Therian",
+        "ability": "Intimidate",
+        "item": "Choice Band",
+        "teraType": "Steel",
+        "lead": false,
+        "moves": [
+          "Earthquake",
+          "U-turn",
+          "Stomping Tantrum",
+          "Rock Slide"
+        ]
+      },
+      {
+        "name": "Tornadus",
+        "ability": "Prankster",
+        "item": "Focus Sash",
+        "teraType": "Flying",
+        "lead": false,
+        "moves": [
+          "Bleakwind Storm",
+          "Tailwind",
+          "Rain Dance",
+          "Protect"
+        ]
+      },
+      {
+        "name": "Regidrago",
+        "ability": "Dragon's Maw",
+        "item": "Choice Scarf",
+        "teraType": "Dragon",
+        "lead": false,
+        "moves": [
+          "Dragon Energy",
+          "Draco Meteor",
+          "Earth Power",
+          "Dragon Pulse"
+        ]
+      },
+      {
+        "name": "Fezandipiti",
+        "ability": "Toxic Chain",
+        "item": "Choice Specs",
+        "teraType": "Water",
+        "lead": false,
+        "moves": [
+          "Dazzling Gleam",
+          "Moonblast",
+          "Sludge Bomb",
+          "Heat Wave"
+        ]
+      },
+      {
+        "name": "Tsareena",
+        "ability": "Queenly Majesty",
+        "item": "Wide Lens",
+        "teraType": "Fire",
+        "lead": false,
+        "moves": [
+          "Taunt",
+          "Helping Hand",
+          "Power Whip",
+          "Triple Axel"
+        ]
+      }
+    ]
+  ]
+}

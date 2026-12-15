@@ -36,7 +36,7 @@ const SLOTS = [
   { id: 'gen9doublesou-2541045678-1ertvggdw53ukc02fm57whpqor02nrdpw', turn: 4, type: 'Doubles OU', what: 'Incineroar enters p1a, Dondozo p1b', check: 'same' },
   { id: 'gen9doublesou-2540933323-oyd64ua9y2vdpq5olnuxeqsd6mavqxvpw', turn: 4, type: 'Doubles OU', what: 'Landorus enters p1a, Moltres p1b', check: 'same' },
   { id: 'gen9doublesou-2540881163-kjrg80o41xdbjc2icm49ms5de61au5mpw', turn: 3, type: 'Doubles OU', what: 'p2b takes the body of p2b', check: 'within' },
-  { id: 'gen9championsvgc2026regmbbo3-2682059865', turn: 1, type: 'Champions VGC', what: 'two different bench bodies', check: 'distinct' },
+  { id: 'gen9championsvgc2026regmbbo3-2682059865', turn: 1, type: 'Champions VGC', what: 'Liepard keeps 4 HP and only Eelektross enters', check: 'same' },
 ];
 
 describe('a forced replacement enters the slot the log names', () => {
@@ -44,15 +44,10 @@ describe('a forced replacement enters the slot the log names', () => {
     test.skipIf(!existsSync(CORPUS(row.id)))(`${row.type} ${row.id} turn ${row.turn}: ${row.what}`, async () => {
       const { logged, emitted, refusals } = await rebuildThrough(row.id, row.turn);
       if (row.check === 'same') expect(entrances(emitted)).toEqual(entrances(logged));
-      else if (row.check === 'within') {
+      else {
         const switches = entrances(emitted).filter(line => line.startsWith('switch|p2'));
         expect(switches.length).toBeGreaterThan(0);
         expect(switches.every(line => entrances(logged).includes(line))).toBe(true);
-      } else {
-        const sent = emitted.filter(line => line.startsWith('|switch|')).map(line => line.split('|')[3]);
-        expect(sent.length).toBeGreaterThan(1);
-        expect(new Set(sent).size).toBe(sent.length);
-        expect(entrances(logged).every(entrance => entrances(emitted).includes(entrance))).toBe(true);
       }
       expect(await refusalsOfTurn(row.id, row.turn, refusals)).toBe(0);
     }, 300_000);

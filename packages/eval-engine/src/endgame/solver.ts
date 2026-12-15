@@ -101,11 +101,15 @@ class EndgameSolver {
     return { value: solution.value, exact: cells.every(row => row.every(cell => cell.exact)), pv };
   }
 
-  oneTurn(position: SimPosition): OneTurnMatrix | null {
+  oneTurn(position: SimPosition, onCell?: () => void): OneTurnMatrix | null {
     const p1 = searchOptions(position, 'p1', this.options);
     const p2 = searchOptions(position, 'p2', this.options);
     if (positionBattle(position).ended || p1.length === 0 || p2.length === 0) return null;
-    const cells = p1.map(first => p2.map(second => this.cell(position, first.choice, second.choice, 0)));
+    const cells = p1.map(first => p2.map(second => {
+      const solved = this.cell(position, first.choice, second.choice, 0);
+      onCell?.();
+      return solved;
+    }));
     const solution = solveMatrixGame(cells.map(row => row.map(cell => cell.value)));
     this.states += 1;
     return { p1, p2, values: cells.map(row => row.map(cell => cell.value)), p1Mix: solution.p1Mix, p2Mix: solution.p2Mix, value: solution.value, cells: p1.length * p2.length, unpriced: this.flags.has('unpriced') };
@@ -140,9 +144,9 @@ export interface OneTurnMatrix {
 }
 
 export function oneTurnMatrix(
-  position: SimPosition, options: { tera?: TeraAllowance; sleepClause?: boolean; ruleset?: StaticRuleset } = {},
+  position: SimPosition, options: { tera?: TeraAllowance; sleepClause?: boolean; ruleset?: StaticRuleset } = {}, onCell?: () => void,
 ): OneTurnMatrix | null {
-  return new EndgameSolver({ ...ENDGAME_CAPS, turns: 1 }, options.ruleset ?? position.ruleset ?? 'standard', options).oneTurn(position);
+  return new EndgameSolver({ ...ENDGAME_CAPS, turns: 1 }, options.ruleset ?? position.ruleset ?? 'standard', options).oneTurn(position, onCell);
 }
 
 /** Solves an endgame given as a serialized battle; an unset `ruleset` reads as 'standard'. */

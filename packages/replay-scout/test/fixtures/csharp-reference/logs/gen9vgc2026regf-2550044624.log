@@ -1,0 +1,130 @@
+|gametype|doubles
+|player|p1|OpenTeamPlz|265|1665
+|player|p2|tryashy|dawn|1721
+|gen|9
+|tier|[Gen 9] VGC 2026 Reg F
+|rated|
+|rule|Species Clause: Limit one of each Pokémon
+|rule|Item Clause: Limit 1 of each item
+|clearpoke
+|poke|p1|Flutter Mane, L50|
+|poke|p1|Dragonite, L50, M|
+|poke|p1|Lapras, L50, F|
+|poke|p1|Amoonguss, L50, F|
+|poke|p1|Urshifu-*, L50, M|
+|poke|p1|Torkoal, L50, M|
+|poke|p2|Urshifu-*, L50, M|
+|poke|p2|Landorus-Therian, L50, M|
+|poke|p2|Tornadus, L50, M|
+|poke|p2|Regidrago, L50|
+|poke|p2|Fezandipiti, L50, M|
+|poke|p2|Tsareena, L50, F|
+|teampreview|4
+OpenTeamPlz has agreed to open team sheets.
+tryashy has agreed to open team sheets.
+|showteam|p1|Flutter Mane||FocusSash|Protosynthesis|Protect,PerishSong,DazzlingGleam,ShadowBall||||||50|,,,,,Fairy]Dragonite||ChoiceBand|InnerFocus|ExtremeSpeed,AquaJet,AerialAce,Outrage|||M|||50|,,,,,Normal]Lapras||BrightPowder|WaterAbsorb|Protect,PerishSong,SheerCold,IceShard|||F|||50|,,,,,Ghost]Amoonguss||SitrusBerry|Regenerator|Protect,Spore,PollenPuff,RagePowder|||F|||50|,,,,,Rock]Urshifu||BlackGlasses|UnseenFist|Detect,CloseCombat,WickedBlow,SuckerPunch|||M|||50|,,,,,Poison]Torkoal||Leftovers|Drought|Protect,Yawn,Fissure,HeatWave|||M|||50|,,,,,Grass
+|showteam|p2|Urshifu-Rapid-Strike||MysticWater|UnseenFist|SurgingStrikes,Uturn,AquaJet,Detect|||M|||50|,,,,,Steel]Landorus-Therian||ChoiceBand|Intimidate|Earthquake,Uturn,StompingTantrum,RockSlide|||M|||50|,,,,,Steel]Tornadus||FocusSash|Prankster|BleakwindStorm,Tailwind,RainDance,Protect|||M|||50|,,,,,Flying]Regidrago||ChoiceScarf|DragonsMaw|DragonEnergy,DracoMeteor,EarthPower,DragonPulse||||||50|,,,,,Dragon]Fezandipiti||ChoiceSpecs|ToxicChain|DazzlingGleam,Moonblast,SludgeBomb,HeatWave|||M|||50|,,,,,Water]Tsareena||WideLens|QueenlyMajesty|Taunt,HelpingHand,PowerWhip,TripleAxel|||F|||50|,,,,,Fire
+|
+|teamsize|p1|4
+|teamsize|p2|4
+|start
+|switch|p1a: Dragonite|Dragonite, L50, M|100/100
+|switch|p1b: Flutter Mane|Flutter Mane, L50|100/100
+|switch|p2a: Urshifu|Urshifu-Rapid-Strike, L50, M|100/100
+|switch|p2b: Tsareena|Tsareena, L50, F|100/100
+|turn|1
+|
+|-terastallize|p2b: Tsareena|Fire
+|move|p2a: Urshifu|Detect|p2a: Urshifu
+|-singleturn|p2a: Urshifu|Protect
+|move|p1b: Flutter Mane|Dazzling Gleam|p2a: Urshifu|[spread] p2b
+|-activate|p2a: Urshifu|move: Protect
+|-resisted|p2b: Tsareena
+|-damage|p2b: Tsareena|82/100
+|move|p2b: Tsareena|Triple Axel|p1a: Dragonite
+|-supereffective|p1a: Dragonite
+|-damage|p1a: Dragonite|72/100
+|-supereffective|p1a: Dragonite
+|-damage|p1a: Dragonite|18/100
+|-supereffective|p1a: Dragonite
+|-damage|p1a: Dragonite|0 fnt
+|faint|p1a: Dragonite
+|-hitcount|p1: Dragonite|3
+|
+|upkeep
+|
+|switch|p1a: Urshifu|Urshifu, L50, M|100/100
+|turn|2
+|
+|move|p1b: Flutter Mane|Dazzling Gleam|p2a: Urshifu|[spread] p2a,p2b
+|-supereffective|p2a: Urshifu
+|-resisted|p2b: Tsareena
+|-damage|p2a: Urshifu|24/100
+|-damage|p2b: Tsareena|63/100
+|move|p1a: Urshifu|Wicked Blow|p2b: Tsareena
+|-crit|p2b: Tsareena
+|-damage|p2b: Tsareena|0 fnt
+|faint|p2b: Tsareena
+|move|p2a: Urshifu|Surging Strikes|p1b: Flutter Mane
+|-crit|p1b: Flutter Mane
+|-damage|p1b: Flutter Mane|47/100
+|-crit|p1b: Flutter Mane
+|-damage|p1b: Flutter Mane|0 fnt
+|faint|p1b: Flutter Mane
+|-end|p1b: Flutter Mane|Protosynthesis|[silent]
+|-hitcount|p1: Flutter Mane|2
+|
+|upkeep
+|
+|switch|p1b: Lapras|Lapras, L50, F, shiny|100/100
+|switch|p2b: Regidrago|Regidrago, L50|100/100
+|turn|3
+|
+|move|p1a: Urshifu|Sucker Punch|p2b: Regidrago
+|-damage|p2b: Regidrago|54/100
+|move|p2a: Urshifu|Aqua Jet|p1a: Urshifu
+|-damage|p1a: Urshifu|77/100
+|move|p1b: Lapras|Ice Shard|p2b: Regidrago
+|-supereffective|p2b: Regidrago
+|-damage|p2b: Regidrago|27/100
+|move|p2b: Regidrago|Dragon Energy|p1a: Urshifu|[spread] p1a
+|-miss|p2b: Regidrago|p1b: Lapras
+|-damage|p1a: Urshifu|49/100
+|
+|upkeep
+|turn|4
+|
+|switch|p2a: Landorus|Landorus-Therian, L50, M|100/100
+|-ability|p2a: Landorus|Intimidate|boost
+|-unboost|p1a: Urshifu|atk|1
+|-unboost|p1b: Lapras|atk|1
+|move|p1b: Lapras|Ice Shard|p2b: Regidrago
+|-supereffective|p2b: Regidrago
+|-damage|p2b: Regidrago|9/100
+|move|p2b: Regidrago|Dragon Energy|p1a: Urshifu|[spread] p1a,p1b
+|-damage|p1a: Urshifu|40/100
+|-damage|p1b: Lapras|95/100
+|move|p1a: Urshifu|Wicked Blow|p2a: Landorus
+|-crit|p2a: Landorus
+|-damage|p2a: Landorus|33/100
+|
+|upkeep
+|turn|5
+|
+|switch|p2b: Urshifu|Urshifu-Rapid-Strike, L50, M|24/100
+|move|p1a: Urshifu|Sucker Punch|p2a: Landorus
+|-damage|p2a: Landorus|4/100
+|move|p1b: Lapras|Ice Shard|p2a: Landorus
+|-supereffective|p2a: Landorus
+|-damage|p2a: Landorus|0 fnt
+|faint|p2a: Landorus
+|
+|upkeep
+|
+|switch|p2a: Regidrago|Regidrago, L50|9/100
+|turn|6
+|-message|tryashy forfeited.
+|
+|win|OpenTeamPlz
+|player|p2|
+|player|p1|

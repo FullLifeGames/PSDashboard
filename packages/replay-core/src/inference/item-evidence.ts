@@ -5,7 +5,9 @@ import { arg, fromEffect, hasKw, keyOf, ofIdent, type LogLine } from './log-line
 import type { RevealedPokemonInfo } from '../types.ts';
 import { toId } from '../ids.ts';
 import { spendsAfterOwnMove, spentAfterOwnMove, type SelfItem } from './spent-items.ts';
+import { onEntry, onHp, onSwap, healthOf } from './board-watch.ts';
 import { contactLands, noteContactTell } from './contact-tell.ts';
+import { newGuardHits, newGuardWatch, noteGuardHit, silentGuards, watchGuards, type GuardHits, type GuardWatch } from './guard-evidence.ts';
 
 // Design: EVALUATION.md "Rule-outs".
 
@@ -17,6 +19,7 @@ interface ActionWatch {
   shown: Set<string>;
   fainted: Set<string>;
   doubt: boolean;
+  guarded: GuardHits;
 }
 
 export interface ItemWatch {
@@ -32,6 +35,7 @@ export interface ItemWatch {
   healBlocked: Set<string>;
   embargoed: Set<string>;
   magicRoom: boolean;
+  guard: GuardWatch;
 }
 
 // Not |replace|: an Illusion breaks inside the hit, before the attacker's recoil. "done" is the "|" line.
@@ -39,7 +43,6 @@ const ACTION_BOUNDARIES = new Set(['done', 'move', 'switch', 'drag', 'cant', 'tu
 const ITEM_LINES = new Set(['-item', '-enditem']);
 const RESIDUAL_ITEMS = ['leftovers', 'blacksludge'];
 
-const healthOf = (text: string | undefined) => Protocol.parseHealth((text ?? '') as Protocol.PokemonHPStatus);
 function belowFull(text: string | undefined): boolean {
   const health = healthOf(text);
   return !!health && health.hp > 0 && health.hp < health.maxhp;
@@ -54,7 +57,7 @@ function activatedItem(line: LogLine): string {
 function newWatch(): ItemWatch {
   return {
     action: null, hp: new Map(), slots: new Map(), items: new Map(), residual: null, residualShown: new Set(), residualSilenced: new Set(),
-    healBlocked: new Set(), embargoed: new Set(), magicRoom: false,
+    healBlocked: new Set(), embargoed: new Set(), magicRoom: false, guard: newGuardWatch(),
   };
 }
 
@@ -183,6 +186,14 @@ function judgeSilentHelmet(state: InferrerState, watch: ItemWatch, action: Actio
   if (silent) noteContactTell(state, info, action.move);
 }
 
+function judgeSilentGuards(state: InferrerState, watch: ItemWatch, action: ActionWatch) {
+  const info = unknownItemHolder(state, action.attacker);
+  if (!info || watch.magicRoom) return;
+  const subject = { key: action.attacker, ident: action.ident, species: info.species };
+  const silent = silentGuards(state, watch.guard, action.guarded, subject, [...new Set(watch.slots.values())], (ident: string) => possibleAbilities(state, ident), id => id === 'magicguard' || id === 'longreach');
+  if (silent.length > 0) noteContactTell(state, info, action.move, `${silent.map(guard => guard.name).join(' and ')} did not touch it on contact`);
+}
+
 function judgeAttacker(state: InferrerState, watch: ItemWatch, action: ActionWatch, hitOthers: string[]) {
   judgeSilentHelmet(state, watch, action, hitOthers);
   judgeSpentItems(state, watch, action);
@@ -196,6 +207,7 @@ function judgeAttacker(state: InferrerState, watch: ItemWatch, action: ActionWat
 
 function judgeAction(state: InferrerState, watch: ItemWatch, action: ActionWatch) {
   if (action.doubt || action.fainted.has(action.attacker)) return;
+  if (action.attacker.startsWith(state.opponentSide)) judgeSilentGuards(state, watch, action);
   const hitOthers = [...action.hits].filter(key => key !== action.attacker);
   if (hitOthers.length === 0) return;
   if (action.attacker.startsWith(state.opponentSide)) {
@@ -235,38 +247,12 @@ function noteSilenced(watch: ItemWatch) {
   }
 }
 
-interface LineContext {
+export interface LineContext {
   state: InferrerState;
   watch: ItemWatch;
   line: LogLine;
   key: string;
   opponent: boolean;
-}
-
-function onEntry({ watch, line, key, opponent }: LineContext) {
-  if (!opponent) return;
-  watch.slots.set(arg(line, 1).slice(0, 3), key);
-  watch.hp.set(key, arg(line, 3));
-}
-
-// Full HP inside the residual phase (Grassy Terrain before the Leftovers turn) leaves nothing to heal.
-function onHp({ watch, line, key, opponent }: LineContext) {
-  if (!opponent) return;
-  watch.hp.set(key, arg(line, 2));
-  const health = healthOf(arg(line, 2));
-  if (watch.residual?.has(key) && health && health.hp >= health.maxhp) watch.residualSilenced.add(key);
-}
-
-function onSwap({ watch, line, opponent }: LineContext) {
-  if (!opponent) return;
-  const from = arg(line, 1).slice(0, 3);
-  const to = `${from.slice(0, 2)}${'abcd'[Number(arg(line, 2))] ?? ''}`;
-  const moved = watch.slots.get(from);
-  const other = watch.slots.get(to);
-  if (!moved || to === from) return;
-  watch.slots.set(to, moved);
-  if (other) watch.slots.set(from, other);
-  else watch.slots.delete(from);
 }
 
 function onFaint({ watch, key }: LineContext) {
@@ -320,6 +306,7 @@ function trackAction(watch: ItemWatch, context: LineContext) {
   const { line, key } = context;
   if (line.cmd === '-damage' && !hasKw(line, 'from')) action.hits.add(key);
   if (line.cmd === 'faint' || (line.cmd === '-damage' && healthOf(arg(line, 2))?.fainted)) action.fainted.add(key);
+  noteGuardHit(watch.guard, action.guarded, line, action.attacker);
   noteItemLine(action, context);
 }
 
@@ -334,7 +321,7 @@ function notePhase(state: InferrerState, watch: ItemWatch, line: LogLine) {
   } else if (line.cmd === 'move' && arg(line, 1) && !hasKw(line, 'from')) {
     watch.action = {
       ident: arg(line, 1), attacker: keyOf(arg(line, 1)), move: arg(line, 2),
-      hits: new Set(), shown: new Set(), fainted: new Set(), doubt: false,
+      hits: new Set(), shown: new Set(), fainted: new Set(), doubt: false, guarded: newGuardHits(),
     };
   }
 }
@@ -343,6 +330,7 @@ export function watchItemEvidence(state: InferrerState, line: LogLine) {
   const watch = (state.itemWatch ??= newWatch());
   if (ACTION_BOUNDARIES.has(line.cmd)) closeAction(state, watch);
   notePhase(state, watch, line);
+  watchGuards(state, watch.guard, line);
   const key = keyOf(arg(line, 1));
   const context: LineContext = { state, watch, line, key, opponent: key.startsWith(state.opponentSide) };
   BOARD[line.cmd]?.(context);

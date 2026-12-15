@@ -1,0 +1,78 @@
+|gametype|doubles
+|player|p1|eragon|#dwcopiii|
+|player|p2|lctrem|ghetsis-gen5bw|
+|gen|9
+|tier|[Gen 9] Doubles OU
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|rule|Species Clause: Limit one of each Pokémon
+|rule|OHKO Clause: OHKO moves are banned
+|rule|Evasion Moves Clause: Evasion moves are banned
+|rule|Gravity Sleep Clause: The combination of sleep-inducing moves with imperfect accuracy and Gravity or Gigantamax Orbeetle are banned
+|rule|Evasion Abilities Clause: Evasion abilities are banned
+|clearpoke
+|poke|p1|Volcarona, M|
+|poke|p1|Sinistcha|
+|poke|p1|Ursaluna-Bloodmoon, M|
+|poke|p1|Incineroar, F|
+|poke|p1|Roaring Moon|
+|poke|p1|Gholdengo|
+|poke|p2|Hoopa-Unbound|
+|poke|p2|Indeedee-F, F|
+|poke|p2|Torkoal, F|
+|poke|p2|Diancie|
+|poke|p2|Hatterene, F|
+|poke|p2|Ursaluna, M|
+|teampreview
+|
+|teamsize|p1|6
+|teamsize|p2|6
+|start
+|switch|p1a: Incineroar|Incineroar, F|100/100
+|switch|p1b: Gholdengo|Gholdengo|100/100
+|switch|p2a: Hi Five Ghost|Hatterene, F|100/100
+|switch|p2b: Mordecai|Indeedee-F, F|100/100
+|-ability|p1a: Incineroar|Intimidate|boost
+|-unboost|p2a: Hi Five Ghost|atk|1
+|-unboost|p2b: Mordecai|atk|1
+|-fieldstart|move: Psychic Terrain|[from] ability: Psychic Surge|[of] p2b: Mordecai
+|turn|1
+|
+|move|p2b: Mordecai|Follow Me|p2b: Mordecai
+|-singleturn|p2b: Mordecai|move: Follow Me
+|move|p1b: Gholdengo|Make It Rain|p2a: Hi Five Ghost|[spread] p2a,p2b
+|-supereffective|p2a: Hi Five Ghost
+|-damage|p2a: Hi Five Ghost|0 fnt
+|-damage|p2b: Mordecai|30/100
+|-unboost|p1b: Gholdengo|spa|1
+|faint|p2a: Hi Five Ghost
+|move|p1a: Incineroar|Parting Shot|p2b: Mordecai
+|-unboost|p2b: Mordecai|atk|1
+|-unboost|p2b: Mordecai|spa|1
+|
+|switch|p1a: Volcarona|Volcarona, M|100/100|[from] Parting Shot
+|
+|upkeep
+|
+|switch|p2a: Muscle Man|Diancie|100/100
+|turn|2
+|
+|-terastallize|p2a: Muscle Man|Grass
+|move|p2b: Mordecai|Follow Me|p2b: Mordecai
+|-singleturn|p2b: Mordecai|move: Follow Me
+|move|p1a: Volcarona|Heat Wave|p2b: Mordecai|[spread] p2a,p2b
+|-supereffective|p2a: Muscle Man
+|-damage|p2a: Muscle Man|46/100
+|-damage|p2b: Mordecai|0 fnt
+|-status|p2a: Muscle Man|brn
+|faint|p2b: Mordecai
+|move|p1b: Gholdengo|Make It Rain|p2a: Muscle Man
+|-damage|p2a: Muscle Man|0 fnt
+|-unboost|p1b: Gholdengo|spa|1
+|faint|p2a: Muscle Man
+|
+|upkeep
+|-message|lctrem forfeited.
+|
+|win|eragon
+|player|p2|

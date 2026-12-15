@@ -2,7 +2,7 @@ import type { RevealedPokemonInfo } from '../types.ts';
 import { findPokemonByNickname } from './lookup.ts';
 import { abilitiesAreFree } from '../team/dex-legal.ts';
 import { toId } from '../ids.ts';
-import { calcModOf, type CHAMPIONS_MOD } from '../calc-gen.ts';
+import { calcModOf } from '../rules-dex.ts';
 import { dexOf } from '../rules-dex.ts';
 import type { ItemWatch } from './item-evidence.ts';
 import type { TriggerWatch } from './trigger-evidence.ts';
@@ -30,7 +30,7 @@ export interface InferrerState {
   swappedIdents: Map<string, object | null>;
   gen: number;
   /** The replay's mod, read from its tier line; the game's Dex is `rulesDex(gen, mod)`. */
-  mod: typeof CHAMPIONS_MOD | undefined;
+  mod: string | undefined;
   /** A format that lets any species hold any ability (Balanced Hackmons; a custom game keeps the usual ones). */
   freeAbilities: boolean;
   itemWatch?: ItemWatch;

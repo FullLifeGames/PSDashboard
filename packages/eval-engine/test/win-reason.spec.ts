@@ -233,7 +233,7 @@ describe('win-reason detection', () => {
       mk(3, -0.3, -0.55),
       mk(4, -0.55, -0.8),
     ], names, 'p2');
-    expect(report.summary).toContain('Beta won it on reads: Flip Turn on turn 1 (+8%) and switching to Heatran on turn 2 (+5%).');
+    expect(report.summary).toContain('Beta won it on reads: Flip Turn on turn 1 and switching to Heatran on turn 2.');
     expect(report.winPath).toEqual({ factor: 'reads', size: 0.25 });
   });
 
@@ -277,6 +277,7 @@ describe('win-reason detection', () => {
     expect(report.summary).toContain('Beta built it step by step from turn 1');
     expect(report.summary).toContain('+20% across 8 turns');
     expect(report.summary).toContain('hard to spot');
+    expect(report.summary).toContain('a read that paid off on turn 6 (switching to Heatran).');
     expect(report.summary).toContain('2 turns where only one line held');
     expect(report.summary).toContain('switching to Heatran');
     expect(report.winPath?.factor).toBe('grind');

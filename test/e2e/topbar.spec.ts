@@ -49,6 +49,22 @@ for (const viewport of [{ width: 2560, height: 1290 }, { width: 1366, height: 76
   });
 }
 
+test('390 px: the format, both names and the Smogon status each show whole on a bar that wraps', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loadLongNames(page);
+  await page.evaluate(() => {
+    const status = document.createElement('span');
+    status.textContent = 'Smogon stats loading...';
+    status.style.fontSize = '10px';
+    document.querySelector('.ps-topbar-match')!.append(status);
+  });
+  const clipped = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.ps-topbar-match > span')]
+    .filter(element => element.scrollWidth > element.clientWidth + 1).map(element => element.textContent));
+  expect(clipped, 'the spans of the match line that clip their text').toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 async function openSetupPanel(page: Page, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport);
   await lightEngine(page);

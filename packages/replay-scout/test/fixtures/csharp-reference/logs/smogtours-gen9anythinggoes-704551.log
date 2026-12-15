@@ -1,0 +1,296 @@
+|gametype|singles
+|player|p1|Inder|#pmpliidachsbuns|
+|player|p2|SOULWIND|#wcop2023spain2|
+|teamsize|p1|6
+|teamsize|p2|6
+|gen|9
+|tier|[Gen 9] Anything Goes
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|clearpoke
+|poke|p1|Calyrex-Shadow|
+|poke|p1|Miraidon|
+|poke|p1|Arceus|
+|poke|p1|Giratina-Origin|
+|poke|p1|Skeledirge, M|
+|poke|p1|Ting-Lu|
+|poke|p2|Calyrex-Shadow|
+|poke|p2|Arceus-Ground|
+|poke|p2|Arceus-Fairy|
+|poke|p2|Giratina-Origin|
+|poke|p2|Miraidon|
+|poke|p2|Arceus-Dark|
+|teampreview
+|
+|start
+|switch|p1a: Miraidon|Miraidon|341/341
+|switch|p2a: Arceus|Arceus-Fairy|444/444
+|-fieldstart|move: Electric Terrain|[from] ability: Hadron Engine|[of] p1a: Miraidon
+|turn|1
+|
+|move|p1a: Miraidon|Volt Switch|p2a: Arceus
+|-damage|p2a: Arceus|267/444
+|
+|switch|p1a: Skeledirge|Skeledirge, M|411/411|[from] Volt Switch
+|move|p2a: Arceus|Judgment|p1a: Skeledirge
+|-resisted|p1a: Skeledirge
+|-damage|p1a: Skeledirge|307/411
+|
+|upkeep
+|turn|2
+|
+|move|p2a: Arceus|Recover|p2a: Arceus
+|-heal|p2a: Arceus|444/444
+|move|p1a: Skeledirge|Will-O-Wisp|p2a: Arceus
+|-status|p2a: Arceus|brn
+|
+|-damage|p2a: Arceus|417/444 brn|[from] brn
+|upkeep
+|turn|3
+|
+|switch|p2a: Arceus|Arceus-Ground|444/444
+|move|p1a: Skeledirge|Torch Song|p2a: Arceus
+|-damage|p2a: Arceus|354/444
+|-boost|p1a: Skeledirge|spa|1
+|
+|upkeep
+|turn|4
+|
+|move|p2a: Arceus|Judgment|p1a: Skeledirge
+|-supereffective|p1a: Skeledirge
+|-damage|p1a: Skeledirge|0 fnt
+|faint|p1a: Skeledirge
+|
+|upkeep
+|
+|switch|p1a: Calyrex|Calyrex-Shadow|341/341
+|-ability|p1a: Calyrex|As One
+|-ability|p1a: Calyrex|Unnerve
+|turn|5
+|
+|switch|p2a: Arceus|Arceus-Dark|443/443
+|move|p1a: Calyrex|Grass Knot|p2a: Arceus
+|-damage|p2a: Arceus|315/443
+|
+|-fieldend|move: Electric Terrain
+|upkeep
+|turn|6
+|
+|switch|p1a: Ting-Lu|Ting-Lu|501/501
+|-ability|p1a: Ting-Lu|Vessel of Ruin
+|move|p2a: Arceus|Will-O-Wisp|p1a: Ting-Lu
+|-status|p1a: Ting-Lu|brn
+|
+|-damage|p1a: Ting-Lu|470/501 brn|[from] brn
+|upkeep
+|turn|7
+|
+|move|p2a: Arceus|Taunt|p1a: Ting-Lu
+|-start|p1a: Ting-Lu|move: Taunt
+|cant|p1a: Ting-Lu|move: Taunt|Spikes
+|
+|-heal|p1a: Ting-Lu|501/501 brn|[from] item: Leftovers
+|-damage|p1a: Ting-Lu|470/501 brn|[from] brn
+|upkeep
+|turn|8
+|
+|switch|p2a: Arceus|Arceus-Ground|354/444
+|move|p1a: Ting-Lu|Ruination|p2a: Arceus
+|-damage|p2a: Arceus|177/444
+|
+|-heal|p1a: Ting-Lu|501/501 brn|[from] item: Leftovers
+|-damage|p1a: Ting-Lu|470/501 brn|[from] brn
+|upkeep
+|turn|9
+|
+|switch|p1a: Giratina|Giratina-Origin|501/501
+|move|p2a: Arceus|Recover|p2a: Arceus
+|-heal|p2a: Arceus|399/444
+|
+|upkeep
+|turn|10
+|
+|move|p2a: Arceus|Ice Beam|p1a: Giratina
+|-supereffective|p1a: Giratina
+|-damage|p1a: Giratina|327/501
+|move|p1a: Giratina|Will-O-Wisp|p2a: Arceus
+|-status|p2a: Arceus|brn
+|
+|-damage|p2a: Arceus|372/444 brn|[from] brn
+|upkeep
+|turn|11
+|
+|switch|p1a: Ting-Lu|Ting-Lu|470/501 brn
+|-ability|p1a: Ting-Lu|Vessel of Ruin
+|move|p2a: Arceus|Ice Beam|p1a: Ting-Lu
+|-supereffective|p1a: Ting-Lu
+|-damage|p1a: Ting-Lu|364/501 brn
+|
+|-heal|p1a: Ting-Lu|395/501 brn|[from] item: Leftovers
+|-damage|p2a: Arceus|345/444 brn|[from] brn
+|-damage|p1a: Ting-Lu|364/501 brn|[from] brn
+|upkeep
+|turn|12
+|
+|move|p2a: Arceus|Taunt|p1a: Ting-Lu
+|-start|p1a: Ting-Lu|move: Taunt
+|cant|p1a: Ting-Lu|move: Taunt|Spikes
+|
+|-heal|p1a: Ting-Lu|395/501 brn|[from] item: Leftovers
+|-damage|p2a: Arceus|318/444 brn|[from] brn
+|-damage|p1a: Ting-Lu|364/501 brn|[from] brn
+|upkeep
+|turn|13
+|
+|move|p2a: Arceus|Ice Beam|p1a: Ting-Lu
+|-supereffective|p1a: Ting-Lu
+|-damage|p1a: Ting-Lu|258/501 brn
+|move|p1a: Ting-Lu|Ruination|p2a: Arceus
+|-damage|p2a: Arceus|159/444 brn
+|
+|-heal|p1a: Ting-Lu|289/501 brn|[from] item: Leftovers
+|-damage|p2a: Arceus|132/444 brn|[from] brn
+|-damage|p1a: Ting-Lu|258/501 brn|[from] brn
+|upkeep
+|turn|14
+|
+|switch|p1a: Calyrex|Calyrex-Shadow|341/341
+|-ability|p1a: Calyrex|As One
+|-ability|p1a: Calyrex|Unnerve
+|move|p2a: Arceus|Judgment|p1a: Calyrex
+|-crit|p1a: Calyrex
+|-damage|p1a: Calyrex|82/341
+|
+|-damage|p2a: Arceus|105/444 brn|[from] brn
+|upkeep
+|turn|15
+|
+|switch|p1a: Miraidon|Miraidon|341/341
+|-fieldstart|move: Electric Terrain|[from] ability: Hadron Engine|[of] p1a: Miraidon
+|move|p2a: Arceus|Judgment|p1a: Miraidon
+|-supereffective|p1a: Miraidon
+|-damage|p1a: Miraidon|45/341
+|
+|-damage|p2a: Arceus|78/444 brn|[from] brn
+|upkeep
+|turn|16
+|
+|move|p1a: Miraidon|Draco Meteor|p2a: Arceus
+|-damage|p2a: Arceus|0 fnt
+|-unboost|p1a: Miraidon|spa|2
+|faint|p2a: Arceus
+|
+|upkeep
+|
+|switch|p2a: Arceus|Arceus-Fairy|417/444 brn
+|turn|17
+|
+|switch|p1a: Ting-Lu|Ting-Lu|258/501 brn
+|-ability|p1a: Ting-Lu|Vessel of Ruin
+|move|p2a: Arceus|Calm Mind|p2a: Arceus
+|-boost|p2a: Arceus|spa|1
+|-boost|p2a: Arceus|spd|1
+|
+|-heal|p1a: Ting-Lu|289/501 brn|[from] item: Leftovers
+|-damage|p2a: Arceus|390/444 brn|[from] brn
+|-damage|p1a: Ting-Lu|258/501 brn|[from] brn
+|upkeep
+|turn|18
+|
+|move|p2a: Arceus|Judgment|p1a: Ting-Lu
+|-supereffective|p1a: Ting-Lu
+|-damage|p1a: Ting-Lu|0 fnt
+|faint|p1a: Ting-Lu
+|
+|-damage|p2a: Arceus|363/444 brn|[from] brn
+|upkeep
+|
+|switch|p1a: Calyrex|Calyrex-Shadow|82/341
+|-ability|p1a: Calyrex|As One
+|-ability|p1a: Calyrex|Unnerve
+|turn|19
+|
+|move|p1a: Calyrex|Astral Barrage|p2a: Arceus
+|-damage|p2a: Arceus|219/444 brn
+|move|p2a: Arceus|Judgment|p1a: Calyrex
+|-damage|p1a: Calyrex|0 fnt
+|faint|p1a: Calyrex
+|
+|-damage|p2a: Arceus|192/444 brn|[from] brn
+|-fieldend|move: Electric Terrain
+|upkeep
+|
+|switch|p1a: Arceus|Arceus|433/433
+|turn|20
+|
+|move|p2a: Arceus|Taunt|p1a: Arceus
+|-start|p1a: Arceus|move: Taunt
+|cant|p1a: Arceus|move: Taunt|Swords Dance
+|
+|-damage|p2a: Arceus|165/444 brn|[from] brn
+|upkeep
+|turn|21
+|
+|switch|p1a: Miraidon|Miraidon|45/341
+|-fieldstart|move: Electric Terrain|[from] ability: Hadron Engine|[of] p1a: Miraidon
+|move|p2a: Arceus|Judgment|p1a: Miraidon
+|-supereffective|p1a: Miraidon
+|-damage|p1a: Miraidon|0 fnt
+|faint|p1a: Miraidon
+|
+|-damage|p2a: Arceus|138/444 brn|[from] brn
+|upkeep
+|
+|switch|p1a: Arceus|Arceus|433/433
+|turn|22
+|
+|move|p1a: Arceus|Extreme Speed|p2a: Arceus
+|-damage|p2a: Arceus|8/444 brn
+|move|p2a: Arceus|Taunt|p1a: Arceus
+|-start|p1a: Arceus|move: Taunt
+|
+|-damage|p2a: Arceus|0 fnt|[from] brn
+|faint|p2a: Arceus
+|upkeep
+|
+|switch|p2a: Miraidon|Miraidon|341/341
+|-activate|p2a: Miraidon|ability: Hadron Engine
+|turn|23
+|
+|switch|p1a: Giratina|Giratina-Origin|327/501
+|move|p2a: Miraidon|Electro Drift|p1a: Giratina
+|-resisted|p1a: Giratina
+|-damage|p1a: Giratina|168/501
+|
+|upkeep
+|turn|24
+|
+|move|p2a: Miraidon|Electro Drift|p1a: Giratina
+|-resisted|p1a: Giratina
+|-damage|p1a: Giratina|9/501
+|move|p1a: Giratina|Dragon Tail|p2a: Miraidon|[miss]
+|-miss|p1a: Giratina|p2a: Miraidon
+|
+|upkeep
+|turn|25
+|
+|move|p2a: Miraidon|Electro Drift|p1a: Giratina
+|-resisted|p1a: Giratina
+|-damage|p1a: Giratina|0 fnt
+|faint|p1a: Giratina
+|
+|-fieldend|move: Electric Terrain
+|upkeep
+|
+|switch|p1a: Arceus|Arceus|433/433
+|turn|26
+|
+|move|p2a: Miraidon|Taunt|p1a: Arceus
+|-start|p1a: Arceus|move: Taunt
+|cant|p1a: Arceus|move: Taunt|Swords Dance
+|
+|upkeep
+|turn|27
+|-message|Inder forfeited.
+|
+|win|SOULWIND

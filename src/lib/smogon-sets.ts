@@ -4,7 +4,7 @@ import {
   generatesTeam, generationsFor, toId, type PokemonSetAssumption, type SetAssumption, type SetSpreadAssumption, type SmogonSetAssumptions as PublishedSets,
 } from '@fulllifegames/replay-core';
 import { championsSetsFormat, nationalDexDoublesFormat, ouFallbackFormat, vgcYearFormat } from './smogon/format-fallback';
-import { fetcherKey } from './smogon/fetcher-key';
+import { fetcherMemo } from './smogon/fetcher-memo';
 import { withSmogonFallback, type SmogonFetch } from './smogon/hosts';
 import { fetchRandomSets, type RandomSetFile } from './random-sets';
 
@@ -27,7 +27,7 @@ type RawSetsFile = Record<string, Record<string, RawSet | undefined> | undefined
 
 // Published sets are read as published, on the standard Generations of replay-core (no mod).
 const gens = generationsFor('');
-const cache = new Map<string, Promise<SmogonSetAssumptions | null>>();
+const cacheOf = fetcherMemo<Promise<SmogonSetAssumptions | null>>();
 
 // A free function: @pkmn/smogon calls `this.fetch(url)`; window.fetch throws "Illegal invocation" on a foreign `this`.
 const boundFetch: SmogonFetch = (input, init) => fetch(input, init);
@@ -180,7 +180,8 @@ export async function fetchSmogonSetAssumptions(params: {
   const species = [...new Set(params.species.filter(Boolean).map(name => name.trim()))];
   if (species.length === 0) return null;
 
-  const cacheKey = `${format}:${species.map(toId).sort().join(',')}:${fetcherKey(params.fetcher)}`;
+  const cache = cacheOf(params.fetcher);
+  const cacheKey = `${format}:${species.map(toId).sort().join(',')}`;
   const cached = cache.get(cacheKey);
   if (cached) return cached;
 

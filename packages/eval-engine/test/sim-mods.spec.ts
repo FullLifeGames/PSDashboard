@@ -38,6 +38,7 @@ import {
   toId,
   buildTeamsFromReplay,
   getBranchSimulatorFormat,
+  inferReplayFormatId,
   logRules,
   speciesBaseId,
   type GameRules,
@@ -523,8 +524,8 @@ describe('the built sets switch in with the lines the replay has', () => {
   });
 
   test.each(SWEEP.map(entry => [entry.tag, entry.replay] as const))('%s: every body of the replay exists in the branch battle as the replay shows it', async (_tag, replay) => {
+    await loadSimMods(inferReplayFormatId(replay as never));
     const format = getBranchSimulatorFormat(replay as never);
-    await loadSimMods(format);
     const { p1Team, p2Team } = buildTeamsFromReplay(replay.log);
     const battle = new Battle({
       formatid: format as never, seed: [1, 2, 3, 4],

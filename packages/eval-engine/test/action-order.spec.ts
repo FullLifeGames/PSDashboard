@@ -12,7 +12,7 @@ import {
   parseReplayLog,
   parseReplayLogWithObservations,
   replayBringOnly,
-  type ReplayData,
+  type ReplayData, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import { buildChoiceLockContext } from '../src/choice-lock';
 import { reconstructBranchRuntime } from '../src/branch-engine';
@@ -113,7 +113,7 @@ describe('stand-in-order', () => {
   interface Scene { battle: SimBattle; preUpkeep: string[]; logged: string[] }
 
   async function sceneOf(dragonite?: string[]): Promise<Scene> {
-    await loadSimMods(getBranchSimulatorFormat(replay));
+    await loadSimMods(inferReplayFormatId(replay));
     const { snapshots, observations, speedOrders } = parseReplayLogWithObservations(replay.log);
     const { p1Team, p2Team } = buildTeamsFromReplay(replay.log, { observations, speedOrders });
     if (dragonite) {

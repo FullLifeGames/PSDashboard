@@ -6,7 +6,7 @@ import { BRING_WORLD_CAP, bringWorlds, type BringWorld } from '../src/branch/bri
 import { loadSimMods } from '../src/forward/sim-mods';
 import {
   buildTeamsFromReplay, getBranchSimulatorFormat, getReplayBringCount, parseReplayLog, replayBringList, replayBringOnly, replayRules,
-  parseReplayLogWithObservations, speciesBaseId, type ReplayData, type SmogonUsageStats,
+  parseReplayLogWithObservations, speciesBaseId, type ReplayData, type SmogonUsageStats, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import type { PokemonSet } from '@pkmn/sim';
 
@@ -204,6 +204,22 @@ describe('bring-limited team preview (VGC 4 of 6)', () => {
     expect(open).not.toBeNull();
     expect(legalChoices(createRootPosition(open!), 'p2')).toHaveLength(15);
   });
+
+  test.each([
+    { game: 'doubles', format: 'gen9doublesou', p1: ['Pikachu', 'Raichu', 'Jolteon', 'Eevee'], p2: ['Squirtle', 'Ivysaur', 'Bulbasaur', 'Charmander'] },
+    { game: 'singles', format: 'gen9customgame', p1: ['Raichu', 'Jolteon', 'Eevee'], p2: ['Squirtle', 'Ivysaur', 'Bulbasaur'] },
+  ])('the team-preview position forwards the guessed counts to the trim, $game', ({ format, p1, p2 }) => {
+    const known = serializePreviewPosition(format, p1Team, p2Team, { p1, p2 });
+    expect(known).not.toBeNull();
+    const guessedFirst = serializePreviewPosition(format, p1Team, p2Team, { p1, p2, guessed: { p1: 1, p2: 0 } });
+    const guessedSecond = serializePreviewPosition(format, p1Team, p2Team, { p1, p2, guessed: { p1: 0, p2: 1 } });
+    expect(guessedFirst).not.toBeNull();
+    expect(guessedFirst).not.toBe(known);
+    expect(guessedSecond).not.toBeNull();
+    expect(guessedSecond).not.toBe(known);
+    expect(guessedSecond).not.toBe(guessedFirst);
+    expect(serializePreviewPosition(format, p1Team, p2Team, { p1, p2, guessed: { p1: 0, p2: 0 } })).toBe(known);
+  });
 });
 
 const baseNames = (sets: PokemonSet[]) => sets.map(set => set.species).sort();
@@ -299,8 +315,8 @@ const SCENES = [
 interface Boundaries { sizes: [number, number]; parties: Record<number, [string[], string[]]> }
 
 async function rebuildWorld(replay: ReplayData, world: BringWorld, teams: { p1Team: PokemonSet[]; p2Team: PokemonSet[] }): Promise<Boundaries> {
+  await loadSimMods(inferReplayFormatId(replay));
   const format = getBranchSimulatorFormat(replay);
-  await loadSimMods(format);
   const rules = replayRules(replay);
   const snapshots = parseReplayLog(replay.log);
   const parties: Boundaries['parties'] = {};
@@ -327,7 +343,7 @@ describe('the worlds of a short side', () => {
   for (const scene of SCENES) {
     test(`${scene.label}: replayBringList names the fielded bodies and the candidates, and every world rebuilds the count against the count`, async () => {
       const replay = fixture(scene.file);
-      await loadSimMods(getBranchSimulatorFormat(replay));
+      await loadSimMods(inferReplayFormatId(replay));
       const rules = replayRules(replay);
       const list = replayBringList(replay, parseReplayLog(replay.log))!;
       expect(list).not.toBeNull();

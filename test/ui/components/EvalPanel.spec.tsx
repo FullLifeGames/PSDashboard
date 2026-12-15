@@ -7,7 +7,7 @@ import { evalGraph, evalResult, gameReport } from '../fixtures/eval-result';
 import { misplayedSide, turnAnalysis } from '../fixtures/analysis';
 
 const names: [string, string] = ['Alice', 'Bob'];
-const prefs: EvalPreferences = { depth: 1, samples: 1, mode: 'matrix', auto: false, autoAnalyze: false, tera: 'auto' };
+const prefs: EvalPreferences = { depth: 1, samples: 1, mode: 'matrix', autoAnalyze: false, tera: 'auto' };
 const emptyGraph = () => evalGraph('singles', {
   scores: [], results: [], settings: [], faintedFractions: [], played: [], playedOutcome: [], verified: [], sensitivity: [], evalErrors: [],
 });
@@ -17,7 +17,7 @@ type Props = Parameters<typeof EvalPanel>[0];
 function props(overrides: Partial<Props> = {}): Props {
   return {
     playerNames: names, status: 'idle', result: null, progress: null, reconstructProgress: null, error: null, prefs,
-    onPrefsChange: vi.fn(), onCancel: vi.fn(), showAuto: false, graph: emptyGraph(), currentTurn: 1, analysis: null,
+    onPrefsChange: vi.fn(), onCancel: vi.fn(), graph: emptyGraph(), currentTurn: 1, analysis: null,
     ...overrides,
   };
 }
@@ -26,13 +26,13 @@ describe('EvalPanel', () => {
   test('branch mode: header, position label, and the single result with clickable lines; no graph section without a sweep', async () => {
     const onPickChoice = vi.fn();
     const result = evalResult();
-    const wired = props({ status: 'done', result, onEvaluate: vi.fn(), showAuto: true, positionLabel: 'Turn 3 · variation', onPickChoice, resultSettings: { depth: 1, samples: 1, mode: 'matrix' } });
+    const wired = props({ status: 'done', result, onEvaluate: vi.fn(), positionLabel: 'Turn 3 · variation', onPickChoice, resultSettings: { depth: 1, samples: 1, mode: 'matrix' } });
     render(<EvalPanel {...wired} />);
     expect(screen.getByText('Evaluation')).toBeInTheDocument();
     expect(screen.queryByText('Game graph')).toBeNull();
     expect(screen.getByText('Turn 3 · variation')).toBeInTheDocument();
     expect(screen.getByText('depth 1 · 1 sample')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Follow' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Follow' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Re-evaluate' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Earthquake/ }));
     expect(onPickChoice).toHaveBeenCalledWith('p1', result.perSide.p1[0], result.perSide.p2[0], result);
@@ -50,17 +50,17 @@ describe('EvalPanel', () => {
 
   test('at a finished variation the panel names the winner instead of a bar and empty lines, and offers no Evaluate', () => {
     const stale = evalResult('singles', { score: 1, perSide: { p1: [], p2: [] } });
-    const { rerender } = render(<EvalPanel {...props({ status: 'done', result: stale, onEvaluate: vi.fn(), showAuto: true, positionLabel: 'Turn 21 · variation', ended: { winner: 'Alice' } })} />);
+    const { rerender } = render(<EvalPanel {...props({ status: 'done', result: stale, onEvaluate: vi.fn(), positionLabel: 'Turn 21 · variation', ended: { winner: 'Alice' } })} />);
     expect(screen.getByRole('status')).toHaveTextContent('Alice wins this variation.');
     expect(screen.queryByRole('img', { name: /Advantage estimate/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /valuate/ })).toBeNull();
     expect(screen.queryByText('Position changed; re-evaluate.')).toBeNull();
 
-    rerender(<EvalPanel {...props({ status: 'stale', result: stale, onEvaluate: vi.fn(), showAuto: true, ended: { winner: null } })} />);
+    rerender(<EvalPanel {...props({ status: 'stale', result: stale, onEvaluate: vi.fn(), ended: { winner: null } })} />);
     expect(screen.getByRole('status')).toHaveTextContent('The variation ended without a winner.');
     expect(screen.queryByText('Position changed; re-evaluate.')).toBeNull();
 
-    rerender(<EvalPanel {...props({ status: 'done', result: evalResult(), onEvaluate: vi.fn(), showAuto: true, ended: null })} />);
+    rerender(<EvalPanel {...props({ status: 'done', result: evalResult(), onEvaluate: vi.fn(), ended: null })} />);
     expect(screen.getByRole('img', { name: /Advantage estimate/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Re-evaluate' })).toBeInTheDocument();
     expect(screen.queryByText(/wins this variation/)).toBeNull();

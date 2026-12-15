@@ -16,7 +16,7 @@ async function loadReplay(page: Page, replay: ReplayData) {
   await page.goto('/');
   await page.evaluate(() => {
     localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
-    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, auto: false, tera: 'auto' }));
+    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, tera: 'auto' }));
   });
   await page.reload();
   // Registered last, so it answers before routeOfflineFixtures' default replay.

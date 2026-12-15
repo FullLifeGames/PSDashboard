@@ -3,7 +3,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import type { ReplayData } from '@fulllifegames/replay-core';
-import { installReplayEmbedCache, routeOfflineFixtures } from './helpers';
+import { installReplayEmbedCache, routeOfflineFixtures, settleOnTurn } from './helpers';
 import { variationPanel } from './dock-helpers';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -22,28 +22,13 @@ async function openPage(page: Page, replay: ReplayData): Promise<void> {
   await routeOfflineFixtures(page);
   await page.addInitScript(() => {
     localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
-    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, mode: 'matrix', auto: false, tera: 'auto' }));
+    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, mode: 'matrix', tera: 'auto' }));
   });
   await page.goto('/');
   await page.route('**/replay.pokemonshowdown.com/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(replay) }));
   await page.locator('input[type="text"]').first().fill(replay.id);
   await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
   await expect(page.getByText(replay.players[0], { exact: true }).first()).toBeVisible({ timeout: 30_000 });
-}
-
-// The panel can land on the game report right after a search; a graph click opens the card again.
-async function settleOnTurn(page: Page, panel: Locator, turn: number): Promise<void> {
-  const deadline = Date.now() + 150_000;
-  while (Date.now() < deadline) {
-    const column = panel.locator(`svg rect[data-turn="${turn}"]`).first();
-    if (await column.count() > 0) await column.click({ force: true, timeout: 5000 }).catch(() => {});
-    if (await panel.locator('.ps-eval-analysis').getByRole('button', { name: 'Open matrix' }).isVisible()) {
-      await page.waitForTimeout(1500);
-      if (await panel.locator('.ps-eval-analysis').getByRole('button', { name: 'Open matrix' }).isVisible()) return;
-    }
-    await page.waitForTimeout(2000);
-  }
-  throw new Error(`the card of turn ${turn} showed no Open matrix button within 150 s`);
 }
 
 async function expectFits(page: Page, dialog: Locator): Promise<void> {
@@ -67,7 +52,7 @@ for (const game of GAMES) {
     const analyze = panel.getByRole('button', { name: /^Analyze this position/ });
     await expect(analyze).toBeEnabled({ timeout: 60_000 });
     await analyze.click();
-    await settleOnTurn(page, panel, game.turn);
+    await settleOnTurn(page, panel, game.turn, [panel.locator('.ps-eval-analysis').getByRole('button', { name: 'Open matrix' })]);
 
     await expect(panel.locator('button.ps-eval-matrix-toggle')).toBeVisible();
 

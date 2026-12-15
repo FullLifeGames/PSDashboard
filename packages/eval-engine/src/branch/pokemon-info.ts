@@ -1,4 +1,4 @@
-import { dexOf, type GameRules } from '@fulllifegames/replay-core';
+import { dexOf, isChampionsMod, type GameRules } from '@fulllifegames/replay-core';
 import { bodyFromInfo, simBodyFacts } from '../calc/body.ts';
 import { teraClicked } from '../calc/tera-click.ts';
 import { twinBattle, twinFormat } from '../sim-ask/index.ts';
@@ -85,7 +85,7 @@ export function makePokemonInfo(
     teraType,
     stellarBoostedTypes: [...pokemon.stellarBoostedTypes],
     ...simBodyFacts(pokemon),
-    ...(pokemon.battle.dex.currentMod === 'champions' ? { mod: 'champions' } : {}),
+    ...(isChampionsMod(pokemon.battle.dex.currentMod) ? { mod: pokemon.battle.dex.currentMod } : {}),
     ...(isCommanding(pokemon) ? { commanding: true } : {}),
     boosts: { ...pokemon.boosts },
     level,

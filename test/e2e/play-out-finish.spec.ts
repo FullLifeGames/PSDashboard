@@ -116,7 +116,7 @@ test.describe('the end of a play-out', () => {
       await expect(branchIframe(page)).toHaveCount(1);
       await expect(page.locator('.ps-line-chip button.on-vari')).toBeVisible();
       const later = await frameState(frame);
-      expect(later.turn, 'the frame stands where the run left it').toBe(atNotice.turn);
+      expect(later.turn, 'the frame stands where the run left it, or on the first covered turn').toBe(Math.max(atNotice.turn, 3));
       // The pointer takes the first covered turn: 3 for a run from turn 2.
       expect(await sliderTurn(page)).toBe(Math.max(atNotice.turn, 3));
     });

@@ -51,7 +51,7 @@ export interface GraphSweepParams {
   acquirePreview?(): Promise<string | null>;
   playedLeads?: { p1: string[] | null; p2: string[] | null };
   /** Guessed-item mons per side with plausible alternative items (rule-outs applied); absent = no probing. */
-  sensitivityTargetsFor?(side: 'p1' | 'p2'): SensitivityTarget[];
+  sensitivityTargetsFor?(side: 'p1' | 'p2'): Promise<SensitivityTarget[]>;
   /** This replay's store-key prefix (evalStorePrefix): the run reads every persisted eval under it once. */
   storePrefix?: string;
   /** Replacement request rounds (full-game sweeps only), priced at the captured position by `replacementKeyFor`. */

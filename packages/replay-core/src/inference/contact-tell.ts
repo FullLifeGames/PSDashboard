@@ -43,12 +43,69 @@ export function noteItemTell(state: InferrerState, info: RevealedPokemonInfo, te
   (state.itemTells ??= new Map()).set(info, tell);
 }
 
-export function noteContactTell(state: InferrerState, info: RevealedPokemonInfo, moveName: string) {
+export function noteContactTell(state: InferrerState, info: RevealedPokemonInfo, moveName: string, detail = 'A shown Rocky Helmet did not damage it on contact') {
   const dex = dexOf(state);
   const [id, ...others] = contactBreakers(dex, moveName);
-  if (id && others.length === 0) noteItemTell(state, info, { id, name: dex.items.get(id).name, detail: 'A shown Rocky Helmet did not damage it on contact' });
+  if (id && others.length === 0) noteItemTell(state, info, { id, name: dex.items.get(id).name, detail });
 }
 
+export type GuardEffect = { kind: 'damage' | 'boost' } | { kind: 'status'; status: string };
+
+export interface Guard {
+  id: string;
+  name: string;
+  charges: boolean;
+  effect: GuardEffect;
+}
+
+type Handler = (this: unknown, ...args: unknown[]) => unknown;
+
+function probeGuard(dex: RulesDex, move: ReturnType<RulesDex['moves']['get']>): Guard | null {
+  const condition = (move.condition ?? {}) as Record<string, unknown>;
+  for (const [name, charges] of [['onTryHit', false], ['onHit', true]] as const) {
+    const handler = condition[name];
+    if (typeof handler !== 'function') continue;
+    const seen: GuardEffect[] = [];
+    const source = { baseMaxhp: 100, volatiles: {}, getVolatile: () => undefined, trySetStatus: (status: string) => seen.push({ kind: 'status', status }) };
+    const battle = {
+      dex, NOT_FAIL: null, add: () => undefined, checkMoveBypassesProtect: () => false, checkMoveMakesContact: () => true,
+      damage: () => seen.push({ kind: 'damage' }), boost: () => seen.push({ kind: 'boost' }),
+    };
+    try {
+      (handler as Handler).call(battle, {}, source, dex.getActiveMove(move.id));
+    } catch {
+      continue;
+    }
+    if (seen[0]) return { id: move.id, name: move.name, charges, effect: seen[0] };
+  }
+  return null;
+}
+
+const guards = new WeakMap<RulesDex, Map<string, Guard | null>>();
+
+export function guardOf(dex: RulesDex, moveName: string): Guard | null {
+  const byMove = guards.get(dex) ?? new Map<string, Guard | null>();
+  guards.set(dex, byMove);
+  const id = toId(moveName);
+  let found = byMove.get(id);
+  if (found === undefined) {
+    const move = dex.moves.get(id);
+    found = move.exists && move.gen <= dex.gen ? probeGuard(dex, move) : null;
+    byMove.set(id, found);
+  }
+  return found;
+}
+
+const HANDLERS: Record<GuardEffect['kind'], RegExp> = { damage: /^$/, boost: /^on(Ally)?(TryBoost|ChangeBoost)$/, status: /^on(Ally)?SetStatus$/ };
+
+export function mayHideGuard(entry: object, guard: Guard): boolean {
+  return Object.keys(entry).some(key => HANDLERS[guard.effect.kind].test(key));
+}
+
+export function typesHideGuard(dex: RulesDex, guard: Guard, types: readonly string[]): boolean {
+  const { effect } = guard;
+  return effect.kind === 'status' && types.some(type => (dex.types.get(type).damageTaken as Record<string, number>)[effect.status] === 3);
+}
 
 export function applyItemTells(state: InferrerState, log: string) {
   if (!state.itemTells) return;

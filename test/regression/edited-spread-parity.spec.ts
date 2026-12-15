@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
-  applyInferredSpreads, buildTeamsFromReplay, getBranchSimulatorFormat, parseReplayLogWithObservations, solveReplaySpreads, toId,
+  applyInferredSpreads, buildTeamsFromReplay, inferReplayFormatId, parseReplayLogWithObservations, solveReplaySpreads, toId,
   type OpponentTeamInfo, type RevealedPokemonInfo,
 } from '@fulllifegames/replay-core';
 import { loadSimMods } from '@fulllifegames/eval-engine';
@@ -44,7 +44,7 @@ const setFor = <T extends { species: string }>(team: T[], info: RevealedPokemonI
 
 async function sweep(id: string) {
   const replay = JSON.parse(readFileSync(join(FIXTURES, `${id}.json`), 'utf-8')) as { log: string; formatid: string };
-  await loadSimMods(getBranchSimulatorFormat(replay));
+  await loadSimMods(inferReplayFormatId(replay));
   const seed = appTeamSeed(replay.log, parseReplayLogWithObservations(replay.log));
   const usageStats = await fetchSmogonUsageStats(replay.formatid, { fetcher: pinnedFetcher });
   const setAssumptions = await fetchSmogonSetAssumptions({ formatId: replay.formatid, species: seed.species, fetcher: pinnedFetcher });

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { splitReplayPassword } from '@fulllifegames/replay-core';
 import { parseReplayUrl } from '../lib/replay-fetcher';
 
 /** `?replay=<id>&turn=<n>` is read once at start and lands once; a turn outside the replay clamps to its range. */
@@ -8,6 +9,13 @@ export function parseRequestedTurn(value: string | null): number | null {
   if (value === null || !/^-?\d+$/.test(value)) return null;
   const turn = Number(value);
   return Number.isSafeInteger(turn) ? turn : null;
+}
+
+function requestNamesReplay(requested: string, loadedId: string): boolean {
+  const parsed = parseReplayUrl(requested);
+  const loaded = loadedId.toLowerCase();
+  if (parsed !== null && /^\d+$/.test(parsed) && splitReplayPassword(loaded)[1] === null) return parsed === loaded.slice(loaded.lastIndexOf('-') + 1);
+  return parsed === loaded;
 }
 
 export interface RequestedTurnInputs {
@@ -25,7 +33,7 @@ export function useRequestedTurn({ requestedReplay, requestedTurn, replayId, max
   useEffect(() => {
     if (spentRef.current || requestedTurn === null || requestedReplay === null || replayId === null) return;
     spentRef.current = true;
-    if (parseReplayUrl(requestedReplay) !== replayId.toLowerCase()) return;
+    if (!requestNamesReplay(requestedReplay, replayId)) return;
     landOnTurn(Math.min(Math.max(1, requestedTurn), Math.max(1, maxTurn)));
   }, [requestedReplay, requestedTurn, replayId, maxTurn, landOnTurn]);
 }

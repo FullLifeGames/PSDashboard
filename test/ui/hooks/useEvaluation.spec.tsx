@@ -51,27 +51,27 @@ afterEach(() => {
 const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, auto: false, autoAnalyze: false, tera: 'auto' as const };
 
 describe('useEvaluation preferences', () => {
-  test('defaults, sanitized restore from storage, and persistence', () => {
+  test('defaults, sanitized restore from storage (an old Follow flag is dropped), and persistence', () => {
     const fresh = renderHook(() => useEvaluation());
-    expect(fresh.result.current.prefs).toEqual({ depth: 2, samples: 3, mode: 'auto', auto: false, autoAnalyze: false, tera: 'auto' });
+    expect(fresh.result.current.prefs).toEqual({ depth: 2, samples: 3, mode: 'auto', autoAnalyze: false, tera: 'auto' });
 
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ depth: 3, samples: 4, mode: 'weird', auto: 1, autoAnalyze: true, tera: 'on' }));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ depth: 3, samples: 4, mode: 'weird', auto: true, autoAnalyze: true, tera: 'on' }));
     const restored = renderHook(() => useEvaluation());
-    expect(restored.result.current.prefs).toEqual({ depth: 2, samples: 3, mode: 'matrix', auto: true, autoAnalyze: true, tera: 'on' });
+    expect(restored.result.current.prefs).toEqual({ depth: 2, samples: 3, mode: 'matrix', autoAnalyze: true, tera: 'on' });
 
     act(() => restored.result.current.setPrefs({ ...matrixPrefs, samples: 5 }));
     expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toMatchObject({ depth: 1, samples: 5, mode: 'matrix' });
   });
 
-  test('a search-relevant preference change marks a finished result stale; the auto switch alone does not', async () => {
+  test('a search-relevant preference change marks a finished result stale; On load alone does not', async () => {
     const { result } = renderHook(() => useEvaluation());
     act(() => result.current.setPrefs(matrixPrefs));
     act(() => result.current.evaluate({ cacheKey: null, tera: false, acquire: async () => position(0), tag: 'main:2' }));
     await waitFor(() => expect(result.current.status).toBe('done'));
 
-    act(() => result.current.setPrefs({ ...matrixPrefs, auto: true }));
+    act(() => result.current.setPrefs({ ...matrixPrefs, autoAnalyze: true }));
     expect(result.current.status).toBe('done');
-    act(() => result.current.setPrefs({ ...matrixPrefs, auto: true, depth: 2 }));
+    act(() => result.current.setPrefs({ ...matrixPrefs, autoAnalyze: true, depth: 2 }));
     expect(result.current.status).toBe('stale');
   });
 });

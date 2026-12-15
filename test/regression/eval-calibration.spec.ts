@@ -912,6 +912,307 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * static basis for this mass; the next lever, if any, is search/
  * planning-side.
  *
+ * ROUND 92 2026-12-07 to 2026-12-12 (improvement round 92, the wave of 1.2.2:
+ * the 32 issues of milestone 1.2.2 are built, 31 of them close with the pull
+ * request and #273 closed on 10.12. with its own pull request #284; branch r92
+ * from master cb758a28 with the lane branches r92-a, r92-b (follow-up r92-b4),
+ * r92-c, r92-d, r92-e, r92-f and r92-h, merged lane by lane in the round
+ * branch after each lane's Tests run, and r92-h-client for #273; master
+ * 3ea53939 merged in as a6c940b4; 112 commits from cb758a28 to the head
+ * 9e18032b, merges included; 315 files, 6,067 lines added and 1,416 removed
+ * against master 3ea53939; probes docs/perf/probes/2026-12-07-r92/).
+ * Score-touching (D3) for the wave as a whole, lossless (D4) lane by lane
+ * where it held (lanes A and H). EVAL_ENGINE_CACHE_VERSION 81 to 82
+ * (9e18032b, once for the round, with the cache-key row). Gates: review pages
+ * of versions 37 to 45, rulings 1 to 4 of the brief. The release commit
+ * (version 1.2.2) is not in the head. What drove it: the click-through test of
+ * 1.2.1 and its free-text points became issues, and the wave filed six more
+ * for 1.2.2 from its probes and testers (#280, #281, #283, #285, #286, #287)
+ * and ten for 1.2.3. Twelve measurement issues left for milestone 1.2.3 at the
+ * first gate (ruling 1).
+ *
+ * DELIVERED, engine (packages/eval-engine). Options and rules: #238 a body
+ * whose request hides every move (only Imprison does) is offered Struggle
+ * (c0ad59c0, new sweep struggle-choices.spec.ts); #240 Sleep Talk and Snore
+ * stay in the options of an awake body that a foe moving first can put to
+ * sleep, decided by a guarded copy that takes the format's Sleep Clause
+ * (f6884c5a, 5ba70971; one rule beside refusedByBody in sim-ask/own-state.ts,
+ * sweep noop-moves-oracle.spec.ts; 168fea01 plays its every-move part only
+ * where the dice sweeps do); #250 a hit on the body that inherits a Baton Pass
+ * or a Shed Tail is priced (0d783044, the sweep includes Generation 2; doubles
+ * stay digit-identical); #248 contact play no longer leaves its heal wrapper
+ * on the copy that the next copy inherits (e6fa6ca0); #272 two rows hold the
+ * guessed counts that a team-preview position forwards (38246023). Races and
+ * leaves: #257 the last pair's race reads an even guess when its first move is
+ * a priority move that waits on the foe's choice (e5460617, waitsOnFoeChoice,
+ * new sweep last-pair-priority-sweep.spec.ts), and the luck step prices a die
+ * that decides a later turn by the position it leaves (83f26151, ac5b7da8; two
+ * rows of the Champions VGC 2695803506 turn 10 scene moved in 8fcd5de7); #280
+ * a burn costs a body by the share of its usable damaging moves that it
+ * halves, read from the simulator (babf0b01, new sweep
+ * burn-offence-sweep.spec.ts, the Will-O-Wisp row of budget.spec.ts
+ * re-recorded in 25ecb26b). Grading: #275 and #276 the played row of a singles
+ * matrix gets the same decisive cells, probe and shift as the tied rows
+ * (538bf611, documents 157728a1; one rule in ranking/ties.ts and
+ * ranking/trend.ts, both search copies); #253 a doubles side grades only the
+ * slot that moved (c17336b2, accf44aa, d6bc3908), and the root list keeps an
+ * allowed fill for a slot that fell before it moved (743fa92b, 0c60ca0a,
+ * 1eeb3953, row re-pin 1e9d7d16). Lines and prose: #239 one place for the
+ * replacement wording, the principal variation marks a searched replacement
+ * (f4693d01, replacesText); #252 the explanation, the Lines role and the Game
+ * report name why a slot shows no choice and name the slot that moved
+ * (70a6e4fd, b234d9f9, 5ce0ff28, b77a2e3d, actedLabel); #260 a line names the
+ * draws it leaves to the seed: trap, sleep, confusion and lock turns
+ * (0e87a0f1, 7582001b, new sweep dice-duration-sweep.spec.ts; Generations 2
+ * and 3 keep "draws that no die names" for the Quick Claw roll); #267 the
+ * key-moment chip and the summary read a paid-off read once, without a second
+ * number (e468178f). Win paths: #266 the winner's question names the proof's
+ * chance and calls its line one way to reach it (3c9c9ad9, aa8ba5a6); #277 the
+ * engine meters each step as it runs (0128e46b, 5005e6fb, WITNESS_SHARE 0.25).
+ *
+ * DELIVERED, replay-core. #255 a race that a Speed lowerer touches keeps its
+ * race with the effect recorded, and only Generation 1 drops it (c8ef142d,
+ * 0e470afe; gen1HidesOrder in protocol/speed-effects.ts; new sweep
+ * speed-lowerers-sweep.spec.ts, 284 of 309 rows red before the fix; the 22
+ * re-pins of old verdicts in a724bfb1); #265 and #154 each Champions
+ * regulation plays by its own mod: Reg M-B reads championsregmb, Reg M-A, Reg
+ * M-C and the games before Reg M-D stay on champions (28861a41 the sweep
+ * champions-regulations-sweep.spec.ts, red until the mod loads; 314fc871
+ * rules-dex.ts holds the rule: isChampionsMod, calcModOf, customGameOf,
+ * registerChampionsDex; 6c140806 documents; the spec fixes 9288ef7c, f1b96554,
+ * 443348c0 and c4070213 load the mods before they ask the resolver;
+ * ENGINE_PROTOCOL stays /1, ENGINES.md names the registration); #287 an open
+ * team sheet's nature is booked as revealed, the solver keeps it and a body it
+ * does not reach takes the most used usage spread of that nature (59dc9547,
+ * b7be5f6c, 40386fa0, ceb1e715; the sweep in opponent-inferrer.spec.ts was red
+ * on 151 rows; the Mawile row of runtime.identity-choices.spec.ts moved in
+ * fdf142bb); #237 Protective Pads are read from a contact hit into a punishing
+ * protection move (78002b06, fb3b006a; new modules inference/guard-evidence.ts
+ * and inference/board-watch.ts, sweep over the Dex's protection conditions in
+ * Generations 6 to 9 and Champions); #259 the field watch starts a restarted
+ * weather's count again (25761500). Package API: replay-core 3 lines more
+ * (customGameOf, isChampionsMod, isDerivedCustomGame), eval-engine 5 lines
+ * more (OnRequestMeter, WinPathsMeter, actedLabel, referenceForSide,
+ * replacesText), named in the pull request. Spec files: replay-core 82 to 83,
+ * eval-engine 330 to 335, ui 206 unchanged. ENGINE_PROTOCOL,
+ * SUPPORT_STATE_VERSION and the share link's version did not move.
+ *
+ * DELIVERED, app (src). Win paths: #277 one bar per win-paths question, each
+ * step fills a third, an early end jumps ahead, the line names the step
+ * (b273cfa8, 11a39b84, 0288b1c4, f25f215a, ADR 0025 amended; browser check 2
+ * cut the longest stand in a Luck step of 912045 turn 8 from 56 s to 9.7 s);
+ * #266 the headline "The engine proved the win in N % of the dice ... is one
+ * way to reach it" and a note when the line is shorter than the proof's span
+ * (3c9c9ad9, aa8ba5a6, 3a08317d); #281 the win-path sentence prints only the
+ * slot that moved (2e775f9c). Variations and Setup: #278 the Follow switch is
+ * gone and a variation evaluates each new position once one position of it was
+ * evaluated (71349015; ce4abc36 keeps the field as an optional, ignored member
+ * of EvalPreferences; 129fa58e, 5a2d4e2f and 06b0c082 keep a variation tip's
+ * result for the session); #285 a bare replay number opens turn 1 (c73b4138)
+ * and the turn card offers "Analyze again (<engine>)" when Setup's engine
+ * differs from the turn's result (cc3811f3). Probes: #249 the item probes read
+ * the spread solve's answer and the open team sheets (3a699a22); #283 the item
+ * check tries a body that came in by a switch (9276818f). Game report and
+ * matrix: #267 a key-moment turn that praises or names a read or an unpunished
+ * risk shows one chip (6e3b3e18, 7be7b9f0), the proof line's note (3a08317d),
+ * the top bar's match line wraps at 640 px and below (32f5d671); the matrix
+ * marks the engine's own top row and outlines the reference row as played
+ * (5ce0ff28). Small fixes without an issue: the top bar names the turn the
+ * timeline shows while a tip waits for a replacement (7e56e573), a long ranked
+ * choice keeps its number on the first line (0dae6593), a Game report chip
+ * keeps its turn, badge and swing whole (301d7ce5).
+ *
+ * DELIVERED, harness. #256 five engine spec files play a sample of their rule
+ * sets in a plain run (f837bf23 sampleCases, 7e72d784, 05e74fd9, 58b299c9,
+ * 36835111, 7b19a553, e8de7f8a; own entry in
+ * docs/completed/test-infrastructure.md); #271 one retrying settleOnTurn for
+ * the Lines browser rows (866e2d15); #274 one Smogon memo per fetcher, held
+ * weakly, so the corpus file fits its worker (17d998da); #286 the timeline
+ * play-out row stops after three turns and checks the seeded variation, and
+ * the play-out-finish doubles row expects the later of the notice's turn and
+ * turn 3 (60daf550, 6c322a4f); #273 the saved copy of Showdown's client was
+ * recorded again on master (c1bfe2fa, a9b5e439, pull request #284); the
+ * feedback compare reads a one-run download (5c104e96); a row holds the
+ * calibration test's budget under the bank slice job's limit (1cbaa6a3), and
+ * the budget is 120 minutes (77fb8948). Documents moved with the lanes
+ * (README, GLOSSARY, ARCHITECTURE, ARCHITECTURE-DETAILS, ENGINES, EVALUATION,
+ * EVALUATION-DETAILS, scripts/README.md and ADR 0025). A reviewer read the
+ * nine changed documents against 9e18032b: 3 wrong lines and 6 gaps, fixed in
+ * 48356bb0.
+ *
+ * MEASUREMENT, by lane (each against the base of its day, CI, bank 838 rows).
+ * Lane A (157728a1 against cb758a28): bank byte-identical (cmp 0), every
+ * pooled row +0; three feedback runs per side byte-identical within each side;
+ * the tier census moves 7 singles turns (2628340185 t7 p2 none to inaccuracy,
+ * t16 p2 mistake to blunder; 649664 t2 p1 none to inaccuracy; 653785 t6 p2
+ * none to inaccuracy; 655336 t13 p2 mistake to inaccuracy; 573756 t21 and t22
+ * p2 inaccuracy to none) and one known-drift line of the golden 655336 heals.
+ * A two-ply reference check of the seven supports 2 clearly and 1 by distance,
+ * goes against 3, and leaves t16 against, provisional. Scene: draft 2058494320
+ * turn 10 p2 regret 0.1123 to 0.0714, turn 46 p2 0.1215 to 0.0000, both to no
+ * tier; probe calls per graded turn 12 to 17 and 15 to 19. #237: 7,183 games,
+ * 0 moved sets; #259: 7,033 games byte-identical. Lane B (1eeb3953 against
+ * r92-a, then 301d7ce5 and 7be7b9f0): steps 1 to 5 bank byte-identical and one
+ * moved turn (Doubles OU 2663093831 t7 p1 inaccuracy to none, 0.158 to 0.072);
+ * with steps 8 and 9, 6 of 838 rows move, all doubles, no pooled harm (fixed K
+ * full all -3 [-12, +3], doubles -9 [-37, +8]; hq all +1 [+0, +2]); holdouts
+ * Doubles OU 1,092 rows gain (full all -5, doubles -5), Champions VGC 1,449
+ * rows gain (full all -5, hq -2), VGC (holdout-vgc2) 4,223 rows no gain
+ * resolved, none with harm or warning; feedback census 2 doubles turns
+ * (2663093831 t7 p1; 912045 t3 attribution chance to shift); step 13 moves no
+ * feedback dump. Lane C (9276818f against 45087914): 10 of 12 dumps
+ * byte-identical, two doubles dumps move; census 1 turn (Doubles OU 2663093831
+ * t10 p2 inaccuracy to no grade, regret 0.381 unchanged, the grade waits on
+ * Chien-Pao's item); Champions VGC 2695803506 t1 and t6 sensitivity probes
+ * change with the solved sets and move no tier. Lane D: bank 838 rows no
+ * pooled row moves; holdouts Champions OU, Doubles OU and VGC2 without harm
+ * (VGC2 full -1 [-4, +2]); #265 Champions VGC holdout 1,449 rows (919 of 946
+ * Reg M-B rows move, Reg M-A 320 and Reg M-C 183 byte-identical) no pooled
+ * harm (full -3 [-12, +6], hq -9 [-25, +5]), one hq late phase-cell warning
+ * +12 [+0, +31] that own K does not repeat; set diffs 0 of 17,088 sets moved
+ * on both build paths in 1,423 games; feedback 36 of 36 dumps identical; #254
+ * sees no refit trigger. Lane E (61fd44f9 against 45087914; negative = new
+ * side better): bank full all +0 [-6, +8], singles +5 [-2, +15] unresolved,
+ * doubles -11 [-22, -1] better; hq singles +9 [+0, +22] unresolved; late
+ * singles warnings (full +12 [+0, +30]); holdouts Doubles OU +0, VGC2 +0 [-2,
+ * +3], Champions OU -5 [-8, -2] better, Champions VGC +3 [-1, +7] (mid warning
+ * +10); the census moves 24 turns (16 of them and the GAP pin 573756 t73 from
+ * #280, 8 from #257; #238, #240 and #250 move none; singles 32/7/2 to 34/6/1
+ * inaccuracy, mistake, blunder, doubles 8/5/0 to 6/5/0), and a two-ply
+ * reference supports 9 of the tier moves (2 weak), goes against 3 (2628340185
+ * t5, 2663093831 t10, 653785 t15) and leaves 1 unclear. Cost probe, eight
+ * positions interleaved, wall x1.002 [0.985, 1.045], CPU x1.016 [1.006,
+ * 1.069]; Champions small searches wall x1.21 [1.19, 1.37]. Lane F (ceb1e715
+ * against 7be7b9f0): bank byte-identical, feedback 0 moved turns, fit set diff
+ * 3,311 of 17,088 sets in 681 Champions VGC games (EVs only), the other
+ * families 0; Champions VGC holdout 1,449 rows full +2 [-10, +15],
+ * luck-adjusted +14 [+0, +28], one luck-adjusted early warning +35 [+2, +72]
+ * (own K +32 [+4, +61], 237 games), 21 exclusive flips (9 for the base, 12 for
+ * the head). Lane H: #274 peak resident memory of the corpus file 4.0 GB to
+ * 1.39 GB, found lists byte-identical (326 passed, 2 expected fail); #256
+ * plain rows 719 to 335 in both speed modes, 747 full rows unchanged by full
+ * name, five mutations red; CI seconds of the five files 1,048 to 333 (speed
+ * layer on) and 1,116 to 390 (off), Full sweeps part 3 10.0 to 20.6 min; #286
+ * first slow commit a87754f5 (a near tie at step 1 of the app's seed 0 plays
+ * Swords Dance, then a 100-entry Tackle loop; ten of twelve bodies carry the
+ * Tackle filler in the test's empty data). Lane testers: lane B 1 broken
+ * (fixed, the #253 doubles scene), lane C 1 broken (fixed), a second browser
+ * check of lane C holds F1 to F7 and found one wrong headline (fixed in
+ * aa8ba5a6).
+ *
+ * WAVE, 12.12. (master 3ea53939 against r92, cache version 82, CI): bank 838
+ * positions of 129 games (r92 48356bb0, whose dumps equal 9e18032b's) fixed K
+ * all -3 bp [-15, +8], singles +5 [-3, +14], doubles -20 [-52, +5]; hq all +5,
+ * singles +9, doubles -9; luck-adjusted early -18 better; own K no harm, one
+ * warning hq all late +18. Holdouts on 9e18032b: VGC2 4,222 joined positions
+ * of 1,410 games all +1 [-4, +5] (base 6f59b3bf, master's engine with the
+ * 120-minute budget, since master's own run lost two slices to its 60-minute
+ * budget); Champions OU 445 positions -4 [-9, +0]; Champions VGC 1,449
+ * positions -1 [-18, +15], warnings luck-adjusted early +42 (lane F read +35)
+ * and late +11; Doubles OU 1,092 positions all -4 [-11, +2], hq 24 positions
+ * of 8 games fixed K +25 [+0, +51] harm (own K +16 [-16, +43]): the merge step
+ * cb758a28 to 45087914 adds +10 and lane E +15, 910266 t2, 911051 t3 and
+ * 911063 t3 and t13 carry it, and the bank's doubles hq reads -9. Feedback:
+ * three runs per head byte-identical, base two; 9e18032b, 48356bb0 and
+ * 9f6f76b0 give the same dumps; 31 moved turns (singles 13, Doubles OU 8, VGC
+ * 0, Champions OU 3, Champions VGC 7), each matched to a lane census; no pin
+ * changes status. Showdown's replay server answered 522 from about 03:00 to
+ * 06:07, so the first bank pair failed and ran again after 06:07. Wave tester
+ * on 9e18032b: 1 broken (Analyze again on a deeper held result, fixed in
+ * dde8c8e9), 2 wrong texts (39b02c02, bab9aec5), the turn 46 numbers fixed in
+ * 9f6f76b0. Final suite on 9f6f76b0 with CORPUS_SWEEP=full: 28,966 passed, 3
+ * failed: the Reg M-B 2682059865 turn 1 replacement row (Liepard keeps 4 HP,
+ * only Eelektross enters, as in the log; b89971d7 moves the row, a re-pin at
+ * the final gate), bank-search "auto reads the budget" (63 s against the 60 s
+ * default, 55 s on master; 7d698857 gives it the 600 s of its two search
+ * neighbours), bring-worlds-corpus (600 s timeout under load; 503 s alone).
+ *
+ * GATE: ruling 1, 07.12.: the 12 measurement issues (#207, #242, #245, #247,
+ * #251, #254, #258, #261, #262, #268, #269, #270) go to a new milestone 1.2.3
+ * and 1.2.2 ships the rest; the winner's headline names the proof's chance and
+ * calls the line one way to it; #267 item 3 closes as known; the Follow option
+ * goes; Reg M-B games read championsregmb, the missing mods go on the upstream
+ * list and #154 folds into #265; #254 stays as the check on lane D's bank.
+ * Ruling 2, 08.12.: #265 is built with its corrected scene (Rock Slide,
+ * Stalwart against a Substitute, the PP values), the derived M-B Custom Games
+ * stay out of New game, a key-moment turn drops its read chip, #277 gets one
+ * bar per question, lane A's seven moved singles grades stay and a 1.2.3 issue
+ * checks the trend look-ahead (#282), the 23 rows of #253 and #255 move to the
+ * new verdicts, and burn on a special attacker (#280), the doubles item check
+ * (#283) and the win-path panel's fill (#281) join 1.2.2. Ruling 3, 10.12.:
+ * only a turn whose key moment praises the same read drops its read chip, the
+ * summary names that read without a number, the risk chip follows the read
+ * rule, #257 passes when the regret falls under 0.1 and the value moves toward
+ * the solver, the new proof headline stays, the luck-step fix stays and moves
+ * two rows, #285, #286 and #287 join 1.2.2, and #288 to #293 are filed for
+ * 1.2.3; #284 merges into master. Ruling 4, 11.12.: lane E keeps the burn and
+ * the Sucker Punch changes, the Will-O-Wisp row moves from 0.1450 to 0.1307,
+ * the item check's tied rows (#295) and the tie group's cap (#296) go to
+ * 1.2.3, the 390 px dock gets no issue, the turn card offers "Analyze again",
+ * the timeline row stops after three turns, the doubles play-out row expects
+ * the later of the notice's turn and turn 3, the VGC holdout's slices become
+ * #297, and lane F stays with its Mawile row at 10 of 16 rolls.
+ * Ruling 5, 12.12.: the dev tools move to their latest minor versions before
+ * the release (0d67999c); the release ships, and #298 traces the Doubles OU
+ * high-quality slice and checks its early K; the turn 46 sentence names the
+ * part no roll explains (9f6f76b0); the Reg M-B 2682059865 turn 1 row follows
+ * the log's one entrance (b89971d7); the plan's usage reads under three
+ * quarters of the week; nine issues go to 1.2.3 (#298 to #306; #305 takes Tera
+ * Blast and Shell Side Arm together) and #307 is parked until an entry starts
+ * a variation on a pending replacement.
+ *
+ * LESSONS: (1) A strict resolver found four specs that asked for a Champions
+ * mod before they loaded it (the CI run on f1b96554); the stage's sweep had
+ * looked at production helpers only, so the next change to a resolver greps
+ * every spec that reads a format. (2) The click-through tester caught what the
+ * unit rows missed twice: Doubles OU 2663093831 t7 p1 still read an inaccuracy
+ * after #253's first fix because the doubles root list cut every allowed fill,
+ * and one proof headline named two different turn counts. A lane with a
+ * visible grade runs its tester before its merge. (3) Two issue texts were
+ * wrong about the code (#239 named staticPicks, #265 named Flash Fire); a
+ * probe or a reviewer read of the issue against the code before the build kept
+ * both out of the fix. (4) The timeline row looked like an engine slowdown; a
+ * scout over 89 CI attempts showed two groups with nothing between and the
+ * probe showed a test fixture whose seed played a 100-entry Tackle loop, so
+ * the row changed and the engine did not. Measure the game's length before the
+ * cost per search. (5) The shared heavy locks deadlocked once with another
+ * project's job (lock order: the gate lock first, then the round's); the
+ * re-queued scripts take them in that order. (6) A retained parsed file per
+ * fetcher cost 18 MB per game in the corpus spec; a WeakMap per fetcher kept
+ * the memo's contract and cut the peak by two thirds. (7) With CI as the
+ * second machine from lane B step 4 on, a lane step ran locally only the specs
+ * it touched and the lane's Tests run found the rest (the Mawile row, the four
+ * load-order specs, the timeline row); the integrator read each run before the
+ * next merge. (8) The VGC holdout no longer fits 16 jobs under its slice
+ * budget (four CI runs lost one or two slices each); the budget went to 120
+ * minutes and #297 balances the slices.
+ *
+ * RESTS: milestone 1.2.3 holds 31 issues: the 12 moved at the first gate and
+ * nineteen from this round: #282 the trend look-ahead's weight and its reading
+ * of a switch, #288 the priority flag behind #257 in the matchup,
+ * unanswered-threat and boost-race terms, #289 the end-of-turn Quick Claw roll
+ * of Generations 2 and 3, #290 a doubles slot that the game's end cut off,
+ * #291 four display rests (the replacement line names no player, the 1366 px
+ * top bar clips the format, "vs" ends a line at 390 px, a doubles card's
+ * played text drops the target), #292 the luck step prices a damage roll as
+ * certain when its HP decides a later turn, #293 the first step back after
+ * Play of a line leaves the replay running, #295 the item check re-prices one
+ * of two tied best rows, #296 a tie group capped at three rows decides a
+ * look-ahead bonus by 0.0001, #297 the VGC holdout's slices, #298 the Doubles
+ * OU high-quality slice, #299 a turn without a grade still splits the swing in
+ * its summary, #300 the proof headline names the die its line rests on, #301
+ * the Game report's paid-off chip signs for its side, #302 the replay frame
+ * says when Showdown's viewer did not load, #303 a side knocked out before it
+ * acted gets no trend shift, #304 an ability that Skill Swap, Wandering
+ * Spirit, Mummy or Lingering Aroma gave reads as Protective Pads, #305 the
+ * burn read of a physical Tera Blast and of Shell Side Arm, #306 Showdown's
+ * client recorded again. Parked: #307 the top bar's turn on a variation that
+ * starts with a replacement pending. Not an issue: a Safeguard on the
+ * protector's side hides #237's tell (a missed tell, wave/rests-review.md).
+ * Upstream list: no subpath export of @pkmn/mods names a types condition, and
+ * a question whether BSS Reg M-B left the library when 0.10.12 moved the base
+ * to Reg M-C (lanes/P/upstream.md).
+ *
  * ROUND 91 2026-11-25 to 2026-12-07 (improvement round 91, the wave of 1.2.1:
  * the 48 open issues of the milestone close, 34 fully and 14 with a rest
  * named under RESTS, beside #162, which closed before the round; branch r91
@@ -8577,7 +8878,7 @@ async function exportPosition(
 type WorldReadContext = {
   id: string; replay: { id: string; log: string; formatid?: string }; p1Team: Parameters<typeof buildChoiceLockContext>[1]['p1Team'];
   p2Team: Parameters<typeof buildChoiceLockContext>[1]['p2Team']; snapshots: ReturnType<typeof parseReplayLogWithObservations>['snapshots'];
-  instrument: ReturnType<typeof passInstrument>; legacy: boolean; replaySettings: ReturnType<typeof bankSettings>;
+  instrument: ReturnType<typeof passInstrument>; legacy: boolean; replaySettings: Awaited<ReturnType<typeof bankSettings>>;
   sampleCount: Parameters<typeof bankSearch>[0]['samples']; gameType: Sample['gameType'];
 };
 
@@ -8664,9 +8965,9 @@ async function readWorld(ctx: WorldReadContext, world: BankWorld, rawAt: Map<num
 
 describe.skipIf(!process.env.EVAL_CALIBRATION)('eval calibration against real replays', () => {
 
-  test('score sign tracks the actual winner', { timeout: 3600000 }, async () => {
-    // 60 min: a half-corpus mcts slice with per-result equilibrium solves
-    // crossed the old 40-min budget by minutes (2026-08-11).
+  test('score sign tracks the actual winner', { timeout: 7200000 }, async () => {
+    // 120 min: VGC2 holdout slices in 16 CI jobs of 4 ran 22 to 63 min (round 92); the old
+    // 60-min budget had replaced 40 min when a half-corpus mcts slice crossed it (2026-08-11).
     applyCalibrationLevers();
     const samples: Sample[] = [];
     const sampleCount = bankSampleCount(process.env.EVAL_CALIBRATION_SAMPLES);
@@ -8721,7 +9022,7 @@ describe.skipIf(!process.env.EVAL_CALIBRATION)('eval calibration against real re
       // Observations drive spread inference — same path the app takes.
       const parsed = parseReplayLogWithObservations(replay.log);
       const { snapshots, observations } = parsed;
-      const replaySettings = bankSettings(replay);
+      const replaySettings = await bankSettings(replay);
       // With the fills the build is the app's own chain (round 52): enriched
       // infos, the two-stage solve, the hidden-power evidence — the teams a
       // user sees, so the bank grades what the app ships. The switches:

@@ -5,7 +5,7 @@ import {
   DECIDED_SCORE, REGRET_THRESHOLD, RISK_PAYOFF_MARGIN,
   TIER_THRESHOLDS, type AnalyzeTurnParams, type NoChoiceSlot, type SensitivityProbe, type Side, type SideAnalysis, type VerdictTier,
 } from './types.ts';
-import { matchPlayedChoice, matchPlayedSlots, noChoiceSlots, phantomStayIn, setupMoveClicked } from './played-match.ts';
+import { matchPlayedChoice, matchPlayedSlots, noChoiceSlots, phantomStayIn, referenceRow, setupMoveClicked } from './played-match.ts';
 import { rulesOfActives } from './rules.ts';
 import { turnRolledFor } from './luck.ts';
 import { praisedSack, sackGate, type SackGate, type SackGrade } from './sack-gates.ts';
@@ -50,7 +50,7 @@ function matchPlayedForSide(
   return { played, playedPartial, neverActed, noChoice };
 }
 
-// Verification can only ACQUIT: a deep pass that confirms the gap keeps the shallow equilibrium regret.
+// Verification only ACQUITS: its deep pass prices the reference row (`referenceForSide`), so it clears the same regret.
 function verifiedRegret(
   params: AnalyzeTurnParams,
   key: Side,
@@ -150,7 +150,6 @@ export interface SideGrading {
   neverActed: boolean;
   noChoice: NoChoiceSlot[];
   options: RankedChoice[];
-  /** The top choice by equilibrium EV, the grading reference. */
   best: RankedChoice | null;
   /** The max-floor choice, the engine's safe line. */
   safe: RankedChoice | null;
@@ -164,7 +163,6 @@ export interface SideGrading {
   sensitivity: SideAnalysis['sensitivity'];
 }
 
-// Both sides' matched played lines go to the one rule that builds `rolledFor` (luck.ts); only a side with a sack asks.
 function rolledForTurn(params: AnalyzeTurnParams, key: Side, played: RankedChoice | null): { p1: boolean; p2: boolean } | undefined {
   if (!params.sacks?.[key]) return undefined;
   const foe: Side = key === 'p1' ? 'p2' : 'p1';
@@ -179,7 +177,7 @@ export function gradeSide(params: AnalyzeTurnParams, key: Side): SideGrading {
   const playedSlots = key === 'p1' ? params.played?.p1Slots : params.played?.p2Slots;
   const { played, playedPartial, neverActed, noChoice } = matchPlayedForSide(params, key, playedSlots, playedRaw);
   const options = params.result.perSide[key];
-  const best = options[0] ?? null;
+  const best = referenceRow(options, played, noChoice);
   const safe = options.length > 0
     ? options.reduce((a, b) => (b.worstCase > a.worstCase ? b : a))
     : null;

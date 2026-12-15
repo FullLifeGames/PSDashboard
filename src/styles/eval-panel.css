@@ -192,6 +192,7 @@ button.ps-eval-choice:hover,
   display: flex;
   gap: 5px;
   align-items: baseline;
+  overflow-wrap: normal;
   padding: 2px 6px;
   font-size: 10px;
 }
@@ -286,6 +287,7 @@ button.ps-eval-choice:hover,
 .ps-eval-review-line .text { min-width: 0; overflow-wrap: anywhere; }
 
 .ps-winpaths { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 2px 8px; padding: 4px 0 2px 8px; border-left: 2px solid rgba(190, 222, 255, 0.25); }
+.ps-winpaths-meter { margin: 0 0 2px; }
 .ps-winpaths-turns { display: flex; flex-wrap: wrap; gap: 4px; }
 .ps-winpaths-turns .ps-btn[aria-pressed="true"] { border-color: #8db2e0; color: #fff; }
 .ps-winpaths-step { padding-top: 3px; border-top: 1px solid rgba(190, 222, 255, 0.08); }

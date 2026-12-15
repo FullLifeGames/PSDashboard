@@ -6,7 +6,7 @@ import { lineHistory } from '../../../src/lib/line-history';
 import { lineAnchor } from '../../../src/lib/line-view';
 import { doublesLine, singlesLine } from '../fixtures/lines';
 
-function appWith(variationSpan: { startTurn: number; length: number } | null, auto = true) {
+function appWith(variationSpan: { startTurn: number; length: number } | null) {
   const restoreVariation = vi.fn().mockResolvedValue(undefined);
   const followNextTip = vi.fn();
   const setVariationScores = vi.fn();
@@ -16,7 +16,7 @@ function appWith(variationSpan: { startTurn: number; length: number } | null, au
   const app = {
     board: { deviation: { restoreVariation }, timeline: { variationSpan, followNextTip, setVariationScores } },
     transients: { setPendingConfirm, setPlayOutNotice },
-    ctx: { evaluation: { prefs: { depth: 1, samples: 1, auto, tera: 'auto' }, setPrefs } },
+    ctx: { evaluation: { prefs: { depth: 1, samples: 1, tera: 'auto' }, setPrefs } },
   } as unknown as AppController;
   return { app, restoreVariation, followNextTip, setVariationScores, setPendingConfirm, setPlayOutNotice, setPrefs };
 }
@@ -89,13 +89,6 @@ describe('usePlayLine', () => {
     const longer = appWith({ startTurn: 12, length: 4 });
     rerender({ app: longer.app });
     expect(result.current.confirm).toBeNull();
-  });
-
-  test('the engine view switches Auto on, as a click on an engine row does', () => {
-    const stub = appWith(null, false);
-    const { result } = renderHook(() => usePlayLine(stub.app));
-    result.current.onPlay(singlesLine, 20);
-    expect(stub.setPrefs).toHaveBeenCalledWith(expect.objectContaining({ auto: true }));
   });
 });
 

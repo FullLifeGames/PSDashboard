@@ -29,8 +29,8 @@ export type DieTook = 'applied' | 'no-draw' | 'no-chance' | 'blocked';
 /** One forced die with its fate; `landed`: the hits the protocol counts, on a later-hit die the chain never reached. */
 export interface DieReport { die: ForcedDie; took: DieTook; chance?: number; logIndex?: number; reason?: string; landed?: number }
 
-/** The dice of one turn; `unnamed` counts draws no die names (a duration, a non-move tie); the seed decides. */
-export interface DiceReport { forced: DieReport[]; naturalEndSeed: string; unnamed?: number }
+/** The dice of one turn; `unnamed` counts draws no die names, `durations` the condition of each that sets a duration */
+export interface DiceReport { forced: DieReport[]; naturalEndSeed: string; unnamed?: number; durations?: string[] }
 
 /** The key of a die; a later `multiaccuracy` hit's accuracy die keeps `hit<N>`, so the user can decide one hit. */
 export function dieKey(name: DieName): string {

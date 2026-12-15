@@ -140,8 +140,10 @@ const ATTACK = 'flamethrower';
 
 const hitBody = (log: readonly string[]): string => log.find(line => line.startsWith('|-damage|p2a:') && !line.includes('[from]'))!.split('|')[2];
 const movesFirst = (log: readonly string[]): 'p1' | 'p2' => (log.findIndex(line => line.startsWith('|move|p2a:')) < log.findIndex(line => line.startsWith('|move|p1a:')) ? 'p2' : 'p1');
+const hitsSubstitute = (log: readonly string[]): boolean => log.some(line => /^\|-activate\|p2a: [^|]*\|(move: )?Substitute\|\[damage\]/.test(line));
+const passes = (dex: ReturnType<typeof dexOfRules>, id: string): boolean => typeof dex.moves.get(id).selfSwitch === 'string';
 
-describe.each(SINGLES.filter(entry => entry.rules.generation >= 3))('a pivot pair on the other side: $name', ({ rules, name }) => {
+describe.each(SINGLES.filter(entry => entry.rules.generation >= 2))('a pivot pair on the other side: $name', ({ rules, name }) => {
   const dex = dexOfRules(rules);
   const { moves } = sweepMoves(rules, move => isPivotMove(dex, move.id), false, true);
   const chance = (entriesOf(dex.moves.get(ATTACK))[0].chance ?? 0) / 100;
@@ -159,9 +161,12 @@ describe.each(SINGLES.filter(entry => entry.rules.generation >= 3))('a pivot pai
         const root = rootOf(board);
         const { log } = advancePositionWithLog(root, p1, p2, '1,2,3,4');
         const first = movesFirst(log);
-        // A pivot that carries something to the incoming body (Baton Pass, Shed Tail) is read as before.
-        if (first === 'p2' && (move as { selfSwitch?: unknown }).selfSwitch !== true) {
-          if (plan.kind !== 'fail') problems.push(`${move.id}: first, carrying its state to the next body, and the plan reads ${plan.kind}`);
+        if (rules.generation <= 2) {
+          if (plan.kind !== 'none') problems.push(`${move.id}: ${first} first, the plan reads ${plan.kind}`);
+          continue;
+        }
+        if (first === 'p2' && passes(dex, move.id) && hitsSubstitute(log)) {
+          if (plan.kind !== 'none') problems.push(`${move.id}: the hit lands on the passed substitute, and the plan reads ${plan.kind}`);
           continue;
         }
         if (plan.kind !== 'events') {
@@ -180,6 +185,46 @@ describe.each(SINGLES.filter(entry => entry.rules.generation >= 3))('a pivot pai
       expect(moves.length).toBeGreaterThan(0);
     });
   }
+
+  const passing = moves.filter(move => passes(dex, move.id));
+  test.runIf(passing.length > 0 && rules.generation >= 3)(`${name}: a passing pivot that is ahead hits a body that carries the pass, read on a copy`, () => {
+    const problems: string[] = [];
+    for (const move of passing) {
+      const board = benchBoard(rules, 'Snorlax', 'psychic', [move.id]);
+      const bench = board.sides[1].pokemon[1];
+      bench.sethp(Math.ceil(bench.maxhp * 0.04));
+      board.sides[1].active[0].boosts.spd = 6;
+      const [p1, p2] = ['move psychic', `move ${move.id} > switch 2`];
+      const before = fingerprint(board, everyBody(board), 'psychic');
+      const plan = planCellEvents(board, p1, p2);
+      if (fingerprint(board, everyBody(board), 'psychic') !== before) problems.push(`${move.id}: the plan changed the live battle`);
+      const { log } = advancePositionWithLog(rootOf(board), p1, p2, '1,2,3,4');
+      const faints = log.some(line => line.startsWith('|faint|p2a:'));
+      if (plan.kind === 'fail') problems.push(`${move.id}: the plan reads fail`);
+      // A crit ignores the passed stages, so a hit that leaves the body standing still has a small knock-out share.
+      const kill = plan.kind === 'events' ? plan.events.find(event => event.side === 'p1')?.event.killFraction ?? 0 : 0;
+      if (faints ? kill <= 0 : kill >= 0.5) problems.push(`${move.id}: the simulator ${faints ? 'knocks the body out' : 'leaves it standing'}, the plan reads a knock-out share of ${kill}`);
+    }
+    expect(joined(problems)).toBe('');
+  });
+
+  test.runIf(passing.length > 0 && rules.generation >= 3)(`${name}: a passing pivot that fails leaves its user in, and the plan prices the hit on it`, () => {
+    const problems: string[] = [];
+    for (const move of passing) {
+      const board = benchBoard(rules, 'Snorlax', ATTACK, [move.id]);
+      const user = board.sides[1].active[0];
+      user.sethp(Math.floor(user.maxhp / 2));
+      const [p1, p2] = [`move ${ATTACK}`, `move ${move.id} > switch 2`];
+      const plan = planCellEvents(board, p1, p2);
+      const { log } = advancePositionWithLog(rootOf(board), p1, p2, '1,2,3,4');
+      const failed = !log.some(line => line.startsWith('|switch|p2a: Blissey'));
+      if (!failed) continue;
+      const attack = plan.kind === 'events' ? plan.events.find(event => event.side === 'p1') : undefined;
+      if (!attack || attack.defenderIdent !== hitBody(log)) problems.push(`${move.id}: the move fails, the simulator hits ${hitBody(log)}, the plan reads ${plan.kind}`);
+      else problems.push(...weightProblems(foldClassWeights(plan.events, 'p2'), want, toleranceOf(rules)).map(text => `${move.id}: ${text}`));
+    }
+    expect(joined(problems)).toBe('');
+  });
 });
 
 describe('a switch to a body whose own rules remove the secondary', () => {

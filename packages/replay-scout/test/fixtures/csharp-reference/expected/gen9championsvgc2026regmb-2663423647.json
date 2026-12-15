@@ -1,0 +1,153 @@
+{
+  "id": "gen9championsvgc2026regmb-2663423647",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 7,
+    "winner": "p2",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Elektriktoad2",
+        "rating": 1805,
+        "leads": [
+          "Victreebel",
+          "Sneasler"
+        ],
+        "brought": [
+          "Victreebel",
+          "Corviknight",
+          "Sneasler",
+          "Sableye"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Mell0Tea",
+        "rating": 1812,
+        "leads": [
+          "Sneasler",
+          "Delphox"
+        ],
+        "brought": [
+          "Incineroar",
+          "Sneasler",
+          "Delphox",
+          "Sinistcha-Masterpiece"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Victreebel",
+        "turn": 3
+      },
+      {
+        "side": "p1",
+        "pokemon": "Corviknight",
+        "turn": 6
+      },
+      {
+        "side": "p1",
+        "pokemon": "Sneasler",
+        "turn": 6
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Victreebel",
+        "formName": "Victreebel-Mega",
+        "item": "Victreebelite",
+        "lead": false,
+        "moves": [
+          "Sucker Punch"
+        ]
+      },
+      {
+        "name": "Corviknight",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Iron Defense",
+          "Brave Bird"
+        ]
+      },
+      {
+        "name": "Sneasler",
+        "lead": false,
+        "moves": [
+          "Protect",
+          "Dire Claw",
+          "Feint"
+        ]
+      },
+      {
+        "name": "Sableye",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Kingambit",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Raichu",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Incineroar",
+        "ability": "Intimidate",
+        "lead": false,
+        "moves": [
+          "Fake Out"
+        ]
+      },
+      {
+        "name": "Sneasler",
+        "lead": false,
+        "moves": [
+          "Fake Out",
+          "Poison Jab"
+        ]
+      },
+      {
+        "name": "Blastoise",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Delphox",
+        "formName": "Delphox-Mega",
+        "item": "Delphoxite",
+        "lead": false,
+        "moves": [
+          "Psychic",
+          "Protect",
+          "Heat Wave"
+        ]
+      },
+      {
+        "name": "Sinistcha-Masterpiece",
+        "lead": false,
+        "moves": [
+          "Rage Powder"
+        ]
+      },
+      {
+        "name": "Kingambit",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

@@ -589,7 +589,7 @@ describe('win-reason-order', () => {
         analyses.push(mk(turn, before, before + 0.02, { p1 }));
       }
       const report = buildGameReport(analyses, names, 'p1');
-      expect(report.summary).toContain('Alpha won it on reads: Dragon Dance on turn 13 (+16%) and Dragon Claw on turn 27 (+38%).');
+      expect(report.summary).toContain('Alpha won it on reads: Dragon Dance on turn 13 and Dragon Claw on turn 27.');
       expect(report.reads.map(entry => entry.turn)).toEqual([13, 27]);
     });
 
@@ -600,7 +600,7 @@ describe('win-reason-order', () => {
         mk(3, 0.15, 0.3, { p1: read('Hyper Voice + Life Dew', 'move hypervoice, move lifedew', 0.4) }),
         mk(4, 0.3, 0.6),
       ], names, 'p1');
-      expect(report.summary).toContain('Alpha won it on reads: Breaking Swipe + Make It Rain on turn 1 (+6%) and Hyper Voice + Life Dew on turn 3 (+20%).');
+      expect(report.summary).toContain('Alpha won it on reads: Breaking Swipe + Make It Rain on turn 1 and Hyper Voice + Life Dew on turn 3.');
     });
   });
 

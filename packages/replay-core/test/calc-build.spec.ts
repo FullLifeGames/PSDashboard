@@ -103,6 +103,20 @@ describe('what the build offers', () => {
     expect(speedKnowledgeFor(infos(log), nobody, null).get('p2:gengar')?.itemOffers ?? []).toEqual([]);
   });
 
+  test('a revealed nature stays in the knowledge, and the usage spreads of other natures leave it', () => {
+    const usageStats = stats(['Leftovers']);
+    usageStats.pokemon.gengar.spreads.push({ value: 'test', probability: 0.5, sourceDetail: 'test', nature: 'Modest', evs: evs({ spa: 252, hp: 252 }) });
+    const log = lockedLog();
+    const revealed = infos(log);
+    revealed.p2.pokemon.find(mon => mon.species === 'Gengar')!.nature = { value: 'Modest', source: 'revealed' };
+    const pinned = speedKnowledgeFor(revealed, nobody, usageStats).get('p2:gengar');
+    expect(pinned?.nature).toBe('Modest');
+    expect(pinned?.spreads.map(spread => spread.nature)).toEqual(['Modest']);
+    const open = speedKnowledgeFor(infos(log), nobody, usageStats).get('p2:gengar');
+    expect(open?.nature).toBeUndefined();
+    expect(open?.spreads.map(spread => spread.nature)).toEqual(['Timid', 'Modest']);
+  });
+
   test('the clause limit: the log\'s rule line first (both spellings), else the simulator\'s rule table of the tier, a Custom Game none', () => {
     const rule = (line: string, tier = '[Gen 9] Doubles OU') => ['|gen|9', `|tier|${tier}`, ...(line ? [line] : [])].join('\n');
     expect(itemClauseLimit(rule('|rule|Item Clause: Limit 1 of each item'))).toBe(1);

@@ -1,0 +1,148 @@
+{
+  "id": "smogtours-gen3ou-729963",
+  "details": {
+    "gen": 3,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": false,
+    "turns": 15,
+    "winner": "p1",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "fakenagol ♕",
+        "leads": [
+          "Zapdos"
+        ],
+        "brought": [
+          "Zapdos",
+          "Dugtrio",
+          "Metagross",
+          "Celebi"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "SOULWIND",
+        "leads": [
+          "Metagross"
+        ],
+        "brought": [
+          "Metagross",
+          "Blissey",
+          "Salamence",
+          "Magneton",
+          "Suicune"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Blissey",
+        "turn": 5
+      },
+      {
+        "side": "p2",
+        "pokemon": "Metagross",
+        "turn": 9
+      },
+      {
+        "side": "p2",
+        "pokemon": "Salamence",
+        "turn": 10
+      },
+      {
+        "side": "p1",
+        "pokemon": "Zapdos",
+        "turn": 12
+      },
+      {
+        "side": "p2",
+        "pokemon": "Suicune",
+        "turn": 15
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Zapdos",
+        "ability": "Pressure",
+        "item": "Leftovers",
+        "lead": true,
+        "moves": [
+          "Substitute",
+          "Thunderbolt",
+          "Baton Pass",
+          "Hidden Power"
+        ]
+      },
+      {
+        "name": "Dugtrio",
+        "lead": false,
+        "moves": [
+          "Beat Up"
+        ]
+      },
+      {
+        "name": "Metagross",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Celebi",
+        "lead": false,
+        "moves": [
+          "Calm Mind",
+          "Giga Drain"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Metagross",
+        "item": "Leftovers",
+        "lead": true,
+        "moves": [
+          "Toxic",
+          "Earthquake",
+          "Meteor Mash"
+        ]
+      },
+      {
+        "name": "Blissey",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Seismic Toss",
+          "Soft-Boiled"
+        ]
+      },
+      {
+        "name": "Salamence",
+        "ability": "Intimidate",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Magneton",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Thunderbolt"
+        ]
+      },
+      {
+        "name": "Suicune",
+        "ability": "Pressure",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Calm Mind"
+        ]
+      }
+    ]
+  ]
+}

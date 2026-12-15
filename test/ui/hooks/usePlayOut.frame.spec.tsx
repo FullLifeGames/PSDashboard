@@ -32,7 +32,7 @@ function harness(kind: 'singles' | 'doubles') {
       interruptPlayOut: transients.interruptPlayOut, onNavigate: () => {}, executing,
     });
     const evaluation = {
-      prefs: { depth: 1, samples: 1, mode: 'matrix', auto: true, autoAnalyze: false, tera: 'auto' },
+      prefs: { depth: 1, samples: 1, mode: 'matrix', autoAnalyze: false, tera: 'auto' },
       setPrefs: () => {}, setEngineOverride: () => {},
       status: ev.status, result: ev.result, resultTag: ev.tag, error: null,
     } as unknown as Evaluation;
@@ -61,7 +61,7 @@ function harness(kind: 'singles' | 'doubles') {
     executed: executeSpy.mock.calls.length, active: !!cur().transients.playOut?.active,
   });
   async function armAndLand() {
-    await act(async () => { cur().transients.setPlayOut({ active: true, executed: 0, turns: 0, startTurn: FIRST_TURN, prevAuto: false }); });
+    await act(async () => { cur().transients.setPlayOut({ active: true, executed: 0, turns: 0, startTurn: FIRST_TURN }); });
     await result(`variation:${FIRST_TURN}`);
     await act(async () => {});
   }

@@ -4,11 +4,11 @@ import type { Battle } from '@pkmn/sim';
 import { getMainChoice } from '../src/branch/protocol-choices';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { copyOf } from '../src/sim-ask/copy';
-import { CHAMPIONS, mon, playClicks, RULES, sweepSelection, type Mode, type Rules } from './dice-fixtures';
+import { CHAMPIONS, mon, playClicks, RULES, sampleCases, sweepSelection, type Mode, type Rules } from './dice-fixtures';
 import { dexOfRules, type DexMove } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
 
-// A plain run plays the whole bracket sweep; the Dex census of moves reads a fixed sample, `DICE_SWEEPS=full` all.
+// A plain run samples the cases and the census moves; `DICE_SWEEPS=full` plays every one.
 await loadSimMods('gen9championsou');
 vi.setConfig({ testTimeout: 600_000 });
 
@@ -94,7 +94,7 @@ const CANT = '|cant|p1a: Snorlax|flinch';
 const foeLine = (species: string, move: string): string => `|move|p2a: ${species}|${move}|p1a: Snorlax`;
 const FOES = ['Pikachu', 'Shuckle'];
 
-describe.each(CASES)('the stand-in for a slot the log never shows acting: $name', c => {
+describe.each(sampleCases(CASES))('the stand-in for a slot the log never shows acting: $name', c => {
   const dex = dexOfRules(c.rules);
   const brackets = bracketsOf(c);
   const priorities = [...brackets.keys()].sort((a, b) => b - a);

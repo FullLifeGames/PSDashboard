@@ -1,0 +1,61 @@
+|gametype|singles
+|player|p1|starmaster|#starmastersnow|
+|player|p2|watashi|#watashisnow|
+|gen|9
+|tier|[Gen 9] Challenge Cup 1v1
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Terastal Clause: You cannot Terastallize
+|clearpoke
+|poke|p1|Dusclops, L76, F|
+|poke|p1|Porygon2, L73|
+|poke|p1|Flutter Mane, L70|
+|poke|p1|Slugma, L93, M|
+|poke|p1|Litleo, L83, F|
+|poke|p1|Torterra, L72, F|
+|poke|p2|Raboot, L79, M|
+|poke|p2|Stantler, L76, M|
+|poke|p2|Calyrex-Shadow, L65|
+|poke|p2|Talonflame, L74, M|
+|poke|p2|Hitmontop, L76, M|
+|poke|p2|Rellor, L91, F|
+|teampreview|1
+|
+|teamsize|p1|1
+|teamsize|p2|1
+|start
+|switch|p1a: Porygon2|Porygon2, L73|228/228
+|switch|p2a: Stantler|Stantler, L76, M|198/198
+|-item|p1a: Porygon2|Spell Tag|[from] ability: Frisk|[of] p2a: Stantler
+|-ability|p1a: Porygon2|Frisk|Trace|[from] ability: Trace|[of] p2a: Stantler
+|-item|p2a: Stantler|Punching Glove|[from] ability: Frisk|[of] p1a: Porygon2
+|turn|1
+|
+|move|p2a: Stantler|Stomp|p1a: Porygon2
+|-damage|p1a: Porygon2|173/228
+|move|p1a: Porygon2|Psychic|p2a: Stantler
+|-damage|p2a: Stantler|106/198
+|
+|upkeep
+|turn|2
+|
+|move|p2a: Stantler|Stomp|p1a: Porygon2
+|-damage|p1a: Porygon2|113/228
+|move|p1a: Porygon2|Trick Room|p1a: Porygon2
+|-fieldstart|move: Trick Room|[of] p1a: Porygon2
+|
+|upkeep
+|turn|3
+|
+|move|p1a: Porygon2|Psychic|p2a: Stantler
+|-damage|p2a: Stantler|3/198
+|move|p2a: Stantler|Stomp|p1a: Porygon2
+|-damage|p1a: Porygon2|61/228
+|
+|upkeep
+|turn|4
+|
+|move|p1a: Porygon2|Psychic|p2a: Stantler
+|-damage|p2a: Stantler|0 fnt
+|faint|p2a: Stantler
+|
+|win|starmaster

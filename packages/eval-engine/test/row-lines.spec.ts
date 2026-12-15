@@ -4,6 +4,7 @@ import type { PokemonSet } from '@pkmn/sim';
 import { mctsRoot, mctsTreeSearch } from '../src/mcts';
 import { cellKey } from '../src/rank';
 import { LINE_MIN_VISITS, lineFrom, principalVariation, rowLines as rowLinesAt, type Node } from '../src/search/mcts-node';
+import { formatLine } from '../src/prose/line';
 import type { EvalSettings, RowLines, TreeLineStep } from '../src/types';
 
 
@@ -104,6 +105,30 @@ describe('the line of a root row', () => {
       child: Object.assign(node(['(waiting)'], ['→ Mew', '→ Gyarados'], [{ i: 0, j: 1, visits: 14 }]), { boundary: false }),
     }]);
     expect(lineFrom(root, 0, 8).map(step => [step.p1, step.p2])).toEqual([['Surf', 'Moonblast'], ['(waiting)', '→ Gyarados']]);
+  });
+
+  test('singles: the principal variation marks the step of a forced-switch node by the side that picks', () => {
+    const forced = Object.assign(node(['(waiting)'], ['→ Mew', '→ Gyarados'], [{ i: 0, j: 1, visits: 14 }]), { boundary: false });
+    forced.p1Options = [{ choice: 'wait', label: '(waiting)' }];
+    const root = node(['Surf'], ['Moonblast'], [{ i: 0, j: 0, visits: 30, child: forced }]);
+    expect(principalVariation(root)).toEqual([{ p1: 'Surf', p2: 'Moonblast' }, { p1: '(waiting)', p2: '→ Gyarados', replacement: 'p2' }]);
+    expect(formatLine(principalVariation(root))).toBe('Surf · Moonblast → replaces: → Gyarados');
+  });
+
+  test('doubles: a forced-switch node where both sides pick is marked both, one that waits names the other side', () => {
+    const both = Object.assign(node(['→ Rillaboom + pass'], ['→ Amoonguss + → Incineroar'], [{ i: 0, j: 0, visits: 12 }]), { boundary: false });
+    const alone = Object.assign(node(['(waiting)'], ['pass + → Zamazenta-Crowned'], [{ i: 0, j: 0, visits: 9 }]), { boundary: false });
+    alone.p1Options = [{ choice: 'wait', label: '(waiting)' }];
+    const root = node(['Fake Out + Flare Blitz'], ['Spore + Protect'], [{ i: 0, j: 0, visits: 30, child: both }]);
+    expect(principalVariation(root).map(step => step.replacement)).toEqual([undefined, 'both']);
+    both.children.set(cellKey(0, 0), Object.assign(alone, { visits: 12 }));
+    expect(principalVariation(root).map(step => step.replacement)).toEqual([undefined, 'both', 'p2']);
+    expect(formatLine(principalVariation(root))).toBe('Fake Out + Flare Blitz · Spore + Protect → replaces: → Rillaboom · → Amoonguss + → Incineroar, replaces: → Zamazenta-Crowned');
+  });
+
+  test('a boundary node reads no mark, so the visits walk keeps its steps as they were', () => {
+    const root = node(['A'], ['B'], [{ i: 0, j: 0, visits: 30, child: node(['E'], ['F'], [{ i: 0, j: 0, visits: 8 }]) }]);
+    expect(principalVariation(root).every(step => !('replacement' in step))).toBe(true);
   });
 
   test('principalVariation is the walk it was: the same steps on the same nodes', () => {
@@ -398,6 +423,22 @@ describe('real trees: the later steps follow the rule, the principal variation s
   const cases: [string, string, [string, string[]][], [string, string[]][]][] = [
     ['singles', 'gen9customgame', SINGLES, FOES], ['doubles', 'gen9doublescustomgame', DOUBLES, DOUBLES.slice().reverse()],
   ];
+
+  test('singles: a tree that sends in a replacement marks that step, and only that step', () => {
+    const lowFoes: [string, string[]][] = [['Pikachu', ['Thunderbolt', 'Surf']], ['Eevee', ['Tackle', 'Quick Attack']]];
+    const battle = new Battle({
+      formatid: toID('gen9customgame'), seed: '1,2,3,4',
+      p1: { name: 'Alpha', team: Teams.pack(sets([['Machamp', ['Seismic Toss', 'Bulk Up']], ['Mew', ['Psychic']]])) },
+      p2: { name: 'Beta', team: Teams.pack(sets(lowFoes).map((set, index) => ({ ...set, level: index === 0 ? 5 : 50 }))) },
+    });
+    battle.choose('p1', 'team 12');
+    battle.choose('p2', 'team 12');
+    const line = principalVariation(mctsRoot(JSON.stringify(State.serializeBattle(battle)), { ...SETTINGS }, 0));
+    const replaced = line.filter(step => step.replacement);
+    expect(replaced.length).toBeGreaterThan(0);
+    for (const step of replaced) expect(step.replacement === 'p2' ? step.p1 : step.p2).toBe('(waiting)');
+    expect(line.filter(step => !step.replacement).every(step => step.p1 !== '(waiting)' && step.p2 !== '(waiting)')).toBe(true);
+  });
 
   for (const [name, format, p1, p2] of cases) {
     test(`${name}: every second step of every row's line is the rule's pair, and principalVariation equals the walk of visits`, () => {

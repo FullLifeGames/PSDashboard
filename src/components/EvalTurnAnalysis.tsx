@@ -138,7 +138,7 @@ export function EvalTurnAnalysis({ analysis, playerNames, reads, onExplore, resu
         <span style={{ color: badge.color }}>{badge.text}</span>
         <MatrixDialogButton key={analysis.turn} result={result} analysis={analysis} playerNames={playerNames} onPickPair={onPickPair} />
       </div>
-      <TurnSummary key={analysis.turn} text={summarizeTurn(analysis, playerNames)} />
+      <TurnSummary key={analysis.turn} text={summarizeTurn(analysis, playerNames, slotNames)} />
       {analysis.decisionDelta !== null && analysis.chanceDelta !== null && <SplitRow analysis={analysis} name={playerNames[0]} />}
       {analysis.playedTracking === false ? (
         <>

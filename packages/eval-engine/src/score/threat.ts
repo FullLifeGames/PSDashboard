@@ -16,6 +16,7 @@ export interface PairThreat {
   physical: number;
   special: number;
   priority: boolean;
+  priorityMoves?: string[];
   /** Accuracy 0 to 1 of the category-max move; only the narrative race reads it, the score never does. */
   physicalAcc?: number;
   specialAcc?: number;
@@ -26,7 +27,6 @@ export interface PairThreat {
   axes?: AxisThreat[];
 }
 
-/** One move whose damage reads other stages than its category's (PairThreat.axes). */
 export interface AxisThreat {
   fraction: number;
   acc: number;
@@ -43,12 +43,11 @@ export type MatchupCache = Map<string, PairThreat> & {
   readonly ruleset: StaticRuleset;
 };
 
-/** A search's memo under its rule set; an unset rule set reads as 'standard'. */
 export function createMatchupCache(ruleset: StaticRuleset | undefined): MatchupCache {
   return Object.assign(new Map<string, PairThreat>(), { ruleset: ruleset ?? 'standard' });
 }
 
-function lockedMoveId(pokemon: Pokemon): string | null {
+export function lockedMoveId(pokemon: Pokemon): string | null {
   const locked = pokemon.volatiles['choicelock'] as { move?: string } | undefined;
   return locked?.move ?? null;
 }
@@ -257,7 +256,10 @@ function addMove(threat: PairThreat, move: DexMove, use: Landed, fraction: numbe
   } else if (use.category === 'Physical') {
     if (fraction > threat.physical) { threat.physical = fraction; threat.physicalAcc = accuracy; threat.physicalMove = move.id; }
   } else if (fraction > threat.special) { threat.special = fraction; threat.specialAcc = accuracy; threat.specialMove = move.id; }
-  if (move.priority > 0) threat.priority = true;
+  if (move.priority > 0) {
+    threat.priority = true;
+    (threat.priorityMoves ??= []).push(move.id);
+  }
 }
 
 const threatUse = (attacker: Pokemon, defender: Pokemon, move: DexMove, battle: Battle, staged: boolean): Landed =>

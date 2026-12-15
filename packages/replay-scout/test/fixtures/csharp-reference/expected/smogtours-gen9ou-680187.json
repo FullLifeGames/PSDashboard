@@ -1,0 +1,157 @@
+{
+  "id": "smogtours-gen9ou-680187",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 8,
+    "winner": "p2",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Beraldinhoo",
+        "leads": [
+          "Iron Valiant"
+        ],
+        "brought": [
+          "Iron Valiant",
+          "Volcarona",
+          "Great Tusk",
+          "Gholdengo",
+          "Rotom-Wash"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "41K LOOR",
+        "leads": [
+          "Meowscarada"
+        ],
+        "brought": [
+          "Roaring Moon",
+          "Meowscarada",
+          "Orthworm"
+        ],
+        "tera": {
+          "pokemon": "Roaring Moon",
+          "type": "Flying",
+          "turn": 5
+        }
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Iron Valiant",
+        "turn": 1
+      },
+      {
+        "side": "p2",
+        "pokemon": "Meowscarada",
+        "turn": 2
+      },
+      {
+        "side": "p1",
+        "pokemon": "Great Tusk",
+        "turn": 5
+      },
+      {
+        "side": "p1",
+        "pokemon": "Volcarona",
+        "turn": 7
+      },
+      {
+        "side": "p1",
+        "pokemon": "Rotom-Wash",
+        "turn": 8
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Iron Valiant",
+        "ability": "Quark Drive",
+        "item": "Booster Energy",
+        "lead": false,
+        "moves": [
+          "Spirit Break"
+        ]
+      },
+      {
+        "name": "Volcarona",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Great Tusk",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Gholdengo",
+        "lead": false,
+        "moves": [
+          "Shadow Ball"
+        ]
+      },
+      {
+        "name": "Rotom-Wash",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Roaring Moon",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Roaring Moon",
+        "ability": "Protosynthesis",
+        "item": "Booster Energy",
+        "teraType": "Flying",
+        "lead": false,
+        "moves": [
+          "Dragon Dance",
+          "Acrobatics",
+          "Crunch"
+        ]
+      },
+      {
+        "name": "Dragonite",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Meowscarada",
+        "item": "Focus Sash",
+        "lead": false,
+        "moves": [
+          "Leaf Storm"
+        ]
+      },
+      {
+        "name": "Iron Valiant",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Orthworm",
+        "item": "Sitrus Berry",
+        "lead": false,
+        "moves": [
+          "Shed Tail"
+        ]
+      },
+      {
+        "name": "Zoroark-Hisui",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

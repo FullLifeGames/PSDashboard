@@ -184,7 +184,7 @@ export interface HiddenPowerEvidence {
 
 /** The Speed effects one mover stood under, as ids a twin battle of the simulator replays. */
 export interface RaceSpeedEffects {
-  /** The Speed stage above 0 (absent at 0 and in Generation 1). */
+  /** The Speed stage, negative too (absent at 0 and in Generation 1). */
   stage?: number;
   volatile?: string;
   sideConditions?: string[];

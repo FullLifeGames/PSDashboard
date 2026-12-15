@@ -29,7 +29,7 @@ const { useEvaluation } = await import('../../../src/hooks/useEvaluation');
 
 const position = () => JSON.stringify({ sides: [{ pokemon: [{ hp: 100, fainted: false }] }] });
 const doublesPosition = () => JSON.stringify({ gameType: 'doubles', ...JSON.parse(position()) });
-const treePrefs = { depth: 1 as const, samples: 1 as const, mode: 'mcts' as const, auto: false, autoAnalyze: false, tera: 'auto' as const };
+const treePrefs = { depth: 1 as const, samples: 1 as const, mode: 'mcts' as const, autoAnalyze: false, tera: 'auto' as const };
 const matrixPrefs = { ...treePrefs, mode: 'matrix' as const };
 
 const move = (name: string, targetLoc?: number): PlayedAction => ({ kind: 'move', name, ...(targetLoc !== undefined ? { targetLoc } : {}) });

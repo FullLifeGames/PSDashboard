@@ -38,24 +38,34 @@ export function nextChoosingSlot(sideState: Side, from: number): number {
   return slot;
 }
 
-function submittablePart(part: string, entries: RequestMove[]): string {
+function struggleTarget(sideState: Side, slot: number, move: RequestMove): string[] {
+  const type = move.target as string | undefined;
+  const user = sideState.active[slot];
+  if (!type || !user || sideState.active.length < 2 || !sideState.battle.actions.targetTypeChoices(type)) return [];
+  const loc = [1, 2, -1, -2].find(candidate => sideState.battle.validTargetLoc(candidate, user, type));
+  return loc === undefined ? [] : [String(loc)];
+}
+
+function submittablePart(sideState: Side, slot: number, part: string, entries: RequestMove[]): string {
   const tokens = part.split(' ');
   if (tokens[0] !== 'move') return part;
   const index = entries.findIndex(entry => requestMoveKey(entry) === tokens[1]);
-  if (index < 0 || !isLockedEntry(entries[index])) return part;
+  // eslint-disable-next-line names/no-new-dex-name -- entry 1 stands in for a Struggle the request lacks (side.js chooseMove)
+  if (index < 0 && tokens[1] === 'struggle' && entries.length > 0) return ['move', '1', ...struggleTarget(sideState, slot, entries[0])].join(' ');
+  if (index < 0 || sideState.active.length < 2 || !isLockedEntry(entries[index])) return part;
   return ['move', String(index + 1), ...tokens.slice(2).filter(token => !/^[+-]?\d+$/.test(token))].join(' ');
 }
 
-/** A doubles choice the sim accepts: locked parts go by entry index, without a target number. */
+/** A choice the sim accepts: locked parts go by entry index without a target; an unlisted Struggle goes as move 1. */
 // By name the sim demands a target for a locked move (side.js:397,469); by index it uses the locked one (side.js:384).
 export function submittableChoice(sideState: Side, choice: string): string {
-  if (sideState.active.length < 2 || sideState.requestState !== 'move') return choice;
+  if (sideState.requestState !== 'move') return choice;
   const slots = (sideState.activeRequest as { active?: (RequestSlot | null)[] } | null)?.active;
   if (!slots) return choice;
   let slot = 0;
   const parts = choice.split(',').map(raw => {
     slot = nextChoosingSlot(sideState, slot);
-    const part = submittablePart(raw.trim(), slots[slot]?.moves ?? []);
+    const part = submittablePart(sideState, slot, raw.trim(), slots[slot]?.moves ?? []);
     slot++;
     return part;
   });

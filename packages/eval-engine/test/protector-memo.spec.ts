@@ -5,6 +5,7 @@ import { deserializeBattleExact, serializeBattleStable } from '../src/forward/se
 import { copyBattle } from '../src/forward/sim-fast';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { FixedDice, protectorStops, setAskCheck } from '../src/sim-ask';
+import { SWEEPS_FULL, sweepSelection } from './dice-fixtures';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 
@@ -14,19 +15,22 @@ await loadSimMods('gen9championsou');
 beforeAll(() => setAskCheck(false));
 afterAll(() => setAskCheck(null));
 
-interface Rules { name: string; format: string; level: number; doubles: boolean; evs?: PokemonSet['evs']; everyItem?: boolean }
+interface Rules { name: string; format: string; level: number; doubles: boolean; evs?: PokemonSet['evs']; everyItem?: boolean; sampled?: boolean }
 
 const CHAMPIONS_EVS = { hp: 32, atk: 32, def: 0, spa: 32, spd: 2, spe: 0 };
 const RULES: Rules[] = [
-  { name: 'Scarlet/Violet doubles', format: 'gen9doublescustomgame', level: 100, doubles: true, everyItem: true },
-  { name: 'Pokémon Champions doubles', format: 'gen9championsdoublescustomgame', level: 50, doubles: true, evs: CHAMPIONS_EVS, everyItem: true },
+  { name: 'Scarlet/Violet doubles', format: 'gen9doublescustomgame', level: 100, doubles: true, everyItem: true, sampled: true },
+  { name: 'Pokémon Champions doubles', format: 'gen9championsdoublescustomgame', level: 50, doubles: true, evs: CHAMPIONS_EVS, everyItem: true, sampled: true },
   { name: 'Generation 8 doubles', format: 'gen8doublescustomgame', level: 100, doubles: true },
   { name: 'Generation 6 doubles', format: 'gen6doublescustomgame', level: 100, doubles: true },
   { name: 'Generation 5 doubles', format: 'gen5doublescustomgame', level: 100, doubles: true },
-  { name: 'Generation 4 doubles', format: 'gen4doublescustomgame', level: 100, doubles: true },
-  { name: 'Generation 7 singles', format: 'gen7customgame', level: 100, doubles: false },
-  { name: 'Pokémon Champions singles', format: 'gen9championscustomgame', level: 50, doubles: false, evs: CHAMPIONS_EVS },
+  { name: 'Generation 4 doubles', format: 'gen4doublescustomgame', level: 100, doubles: true, sampled: true },
+  { name: 'Generation 7 singles', format: 'gen7customgame', level: 100, doubles: false, sampled: true },
+  { name: 'Pokémon Champions singles', format: 'gen9championscustomgame', level: 50, doubles: false, evs: CHAMPIONS_EVS, sampled: true },
 ];
+
+const PLAYED = SWEEPS_FULL ? RULES : RULES.filter(rules => rules.sampled);
+const KEPT = /^source ability (unseenfist|piercingdrill)$/;
 
 type Mutation = (battle: Battle, source: Pokemon, target: Pokemon) => void;
 interface Board { label: string; apply: Mutation }
@@ -165,7 +169,7 @@ function variantsOf(dex: Battle['dex'], id: string): { label: string; make: () =
   ];
 }
 
-describe.each(RULES)('$name: the shared answers of protectorStops equal a copy of the board', rules => {
+describe.each(PLAYED)('$name: the shared answers of protectorStops equal a copy of the board', rules => {
   const base = freshBoard(rules);
   const dex = base.dex;
   const protectors = dex.moves.all()
@@ -174,7 +178,9 @@ describe.each(RULES)('$name: the shared answers of protectorStops equal a copy o
   const hand = handBoards(dex, rules.doubles);
   const everyAttack = attackClasses(dex);
   const probes = probeAttacks(dex);
-  const boards: Board[] = [...hand, ...dexBoards(dex, !!rules.everyItem)];
+  const fromDex = dexBoards(dex, !!rules.everyItem);
+  const sampled = new Set(sweepSelection(fromDex, 'pool'));
+  const boards: Board[] = [...hand, ...fromDex.filter(board => sampled.has(board) || KEPT.test(board.label))];
 
   function pass(order: Board[]): string[] {
     const wrong: string[] = [];

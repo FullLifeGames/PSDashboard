@@ -86,6 +86,7 @@ value calcSpecies
 value callingMoves
 value choiceItems
 value countMatchingSpecies
+value customGameOf
 value dexOf
 value dexOfCalc
 value dexOfFormat
@@ -116,6 +117,8 @@ value historyPower
 value inferOpponentTeam
 value inferReplayFormatId
 value isChampionsFormat
+value isChampionsMod
+value isDerivedCustomGame
 value isInferredItemDetail
 value isRuledOutItemDetail
 value isScreen

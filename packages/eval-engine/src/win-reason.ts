@@ -1,7 +1,7 @@
 import { BREADTH_MIN_OPTIONS, TIER_THRESHOLDS, playedSetupMove, type SideAnalysis, type TurnAnalysis } from './analysis.ts';
 import { DECIDED_SCORE } from './turn-analysis/types.ts';
 import { KEY_TURN_SWING } from './graph.ts';
-import { NEVER_ACTED_WORDS, choiceSentence, delayClause, displayBest, forcedQualifier, koPhrase, phrase, regretText } from './prose/phrases.ts';
+import { NEVER_ACTED_WORDS, choiceSentence, delayClause, displayBest, forcedQualifier, koPhrase, partnerWas, phrase, playedLabel, regretText } from './prose/phrases.ts';
 import { chanceRolled, rollsCarry, type LuckSplit } from './turn-analysis/luck.ts';
 import { lostGround } from './turn-analysis/risk.ts';
 import { SPOKEN_MASS } from './types.ts';
@@ -216,8 +216,7 @@ const grindSentence = (grind: Grind, winnerName: string): string => {
   const parts: string[] = [];
   if (grind.narrow > 0) parts.push(`${grind.narrow} turn${grind.narrow === 1 ? '' : 's'} where only one line held`);
   if (grind.read) {
-    parts.push(`a read that paid off on turn ${grind.read.turn} ` +
-      `(${phrase(grind.read.label)}, ${winDeltaText(grind.read.payoff)})`);
+    parts.push(`a read that paid off on turn ${grind.read.turn} (${phrase(grind.read.label)})`);
   }
   const rider = parts.length > 0
     ? ` ${winnerName} kept finding the right play where it was hard to spot: ${parts.join(', and ')}.`
@@ -292,7 +291,7 @@ export function winPathFor(args: WinPathArgs): WinPathResult | null {
   }
   if (top.factor === 'reads') {
     const examples = reads.slice(0, 2).sort((a, b) => a.turn - b.turn)
-      .map(read => `${phrase(read.label)} on turn ${read.turn} (${winDeltaText(read.payoff)})`);
+      .map(read => `${phrase(read.label)} on turn ${read.turn}`);
     return { winPath: { factor: 'reads', size: top.size }, sentence: `${winnerName} won it on reads: ${examples.join(' and ')}.`, foldLuck: false };
   }
   const sentence = args.chanceSplit
@@ -327,7 +326,9 @@ export function seedPhrase(analysis: TurnAnalysis, loser: Side): string {
   const odds = side.hitStopped?.played ? undefined : side.played!.koOdds;
   const oddsBit = odds ? ` (${odds.label ? `${phrase(odds.label)}: ` : ''}${koPhrase(odds)})` : '';
   // A body that fell before it moved played nothing; the sentence says so instead of printing the stand-in's label.
-  const played = side.neverActed ? NEVER_ACTED_WORDS : `${phrase(side.played!.label)}${oddsBit}`;
+  const played = side.neverActed
+    ? NEVER_ACTED_WORDS
+    : `${phrase(playedLabel(side))}${oddsBit}${side.noChoiceSlots?.length ? `; ${partnerWas('its', side)}` : ''}`;
   return `turn ${analysis.turn} (${played}, ` +
     `${regretText(side.regret ?? 0, better.ev, side.played!.ev, side.faintedFraction)}; safer was ${phrase(better.label)}${setup})`;
 }

@@ -2,7 +2,7 @@
 
 import { calculate, Move, type Pokemon } from '@smogon/calc';
 import type { PokemonSet } from '@pkmn/sim';
-import { type DamageObservation, type OpponentTeamInfo, typedHiddenPowerId, inferOpponentTeam, itemSetValue, replayRuleset, toId, calcGenerationFor, dexOf, dexOfCalc, choiceItems, type RulesDex, type CalcGeneration, abilityStateAtHit, fieldOf, historyPower, poweredMove } from '@fulllifegames/replay-core';
+import { type DamageObservation, type OpponentTeamInfo, typedHiddenPowerId, inferOpponentTeam, itemSetValue, replayRules, toId, calcGenerationFor, dexOf, dexOfCalc, choiceItems, type RulesDex, type CalcGeneration, abilityStateAtHit, fieldOf, historyPower, poweredMove } from '@fulllifegames/replay-core';
 import { attackerAtUse, calcPokemon, type CalcBody } from './calc/body.ts';
 import { defenderAbilities, defenderItems, formeAbility, isBodyOf, pricedSpecies, type DefenderRead } from './choice-lock-defender.ts';
 import { calcMove } from './calc/move.ts';
@@ -333,7 +333,7 @@ export function buildChoiceLockContext(
 ): ChoiceLockContext {
   const replayLog = normalizeLineEndings(rawLog);
   const genNum = parseInt(replayLog.match(/^\|gen\|(\d)/m)?.[1] ?? '9', 10);
-  const mod = replayRuleset({ log: replayLog }) === 'champions' ? 'champions' : undefined;
+  const { mod } = replayRules({ log: replayLog });
   const eligibility: ChoiceLockContext['eligibility'] = { p1: {}, p2: {} };
   const infos = { p1: inferOpponentTeam(replayLog, 'p1'), p2: inferOpponentTeam(replayLog, 'p2') };
   for (const side of ['p1', 'p2'] as const) {
