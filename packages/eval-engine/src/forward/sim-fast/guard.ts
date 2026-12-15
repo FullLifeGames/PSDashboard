@@ -1,16 +1,17 @@
 // Under Node the layer hashes the source of the sim functions it relies on (FNV-1a over toString) at first use;
 // a change steps it back (forced mode throws). A browser bundle prints minified source: there the pin and CI guard.
-import { Battle, Pokemon, toID } from '@pkmn/sim';
+import { Battle, Pokemon, Side, toID } from '@pkmn/sim';
 import { simFormats } from '@fulllifegames/replay-core';
 import { breakSimFast, onNode, type SimFastLever } from './state.ts';
 
 type HashTable = Readonly<Record<string, string>>;
-export interface SimProtos { battle: object; pokemon: object; field: object; formats: object }
+export interface SimProtos { battle: object; pokemon: object; side: object; field: object; formats: object }
 
 const FUNCTIONS: readonly [SimFastLever, keyof SimProtos, string, readonly string[]][] = [
   ['dispatch', 'battle', 'Battle', ['runEvent', 'findEventHandlers', 'findPokemonEventHandlers', 'findSideEventHandlers',
-    'findFieldEventHandlers', 'findBattleEventHandlers', 'getCallback', 'modify']],
-  ['dispatch', 'pokemon', 'Pokemon', ['getStatus', 'getAbility', 'getItem']],
+    'findFieldEventHandlers', 'findBattleEventHandlers', 'getCallback', 'modify', 'speedSort']],
+  ['dispatch', 'pokemon', 'Pokemon', ['getStatus', 'getAbility', 'getItem', 'alliesAndSelf', 'allies', 'foes']],
+  ['dispatch', 'side', 'Side', ['allies', 'foes', 'activeTeam']],
   ['dispatch', 'field', 'Field', ['getWeather', 'getTerrain']],
   ['rules', 'formats', 'DexFormats', ['getRuleTable']],
 ];
@@ -23,6 +24,8 @@ export const PINNED_SIM_HASHES: Readonly<Record<'esm' | 'cjs', HashTable>> = {
     'Battle.findBattleEventHandlers': '12e97530', 'Battle.getCallback': '0c352070', 'Battle.modify': 'db4b25ab',
     'Pokemon.getStatus': '63d4338d', 'Pokemon.getAbility': '48320f6f', 'Pokemon.getItem': '969bd06d',
     'Field.getWeather': '6cdee693', 'Field.getTerrain': '7c6d1d5d', 'DexFormats.getRuleTable': '111039e5',
+    'Battle.speedSort': '1794453d', 'Pokemon.alliesAndSelf': '2fea5fb8', 'Pokemon.allies': '2a9de446', 'Pokemon.foes': 'd5b8bae5',
+    'Side.allies': '04c50ea5', 'Side.foes': '2bbe4589', 'Side.activeTeam': 'a1d3432b',
   },
   cjs: {
     'Battle.runEvent': '0a7cfc07', 'Battle.findEventHandlers': '791d0893', 'Battle.findPokemonEventHandlers': 'e6d2de11',
@@ -30,6 +33,8 @@ export const PINNED_SIM_HASHES: Readonly<Record<'esm' | 'cjs', HashTable>> = {
     'Battle.findBattleEventHandlers': '12e97530', 'Battle.getCallback': '0c21f4d7', 'Battle.modify': 'db4b25ab',
     'Pokemon.getStatus': '63d4338d', 'Pokemon.getAbility': '48320f6f', 'Pokemon.getItem': '969bd06d',
     'Field.getWeather': '6cdee693', 'Field.getTerrain': '7c6d1d5d', 'DexFormats.getRuleTable': '111039e5',
+    'Battle.speedSort': '1794453d', 'Pokemon.alliesAndSelf': '2fea5fb8', 'Pokemon.allies': '2a9de446', 'Pokemon.foes': 'd5b8bae5',
+    'Side.allies': '04c50ea5', 'Side.foes': '2bbe4589', 'Side.activeTeam': 'a1d3432b',
   },
 };
 
@@ -62,7 +67,7 @@ export function setPinnedHashes(table: Readonly<Record<string, HashTable>> | nul
 function liveHashes(): Record<string, string> {
   const field = new Battle({ formatid: toID('gen9customgame') }).field;
   return hashSources({
-    battle: Battle.prototype, pokemon: Pokemon.prototype,
+    battle: Battle.prototype, pokemon: Pokemon.prototype, side: Side.prototype,
     field: Object.getPrototypeOf(field) as object, formats: Object.getPrototypeOf(simFormats()) as object,
   });
 }

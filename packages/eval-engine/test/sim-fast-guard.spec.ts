@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 const protosOf = (sim: typeof esm) => ({
-  battle: sim.Battle.prototype, pokemon: sim.Pokemon.prototype,
+  battle: sim.Battle.prototype, pokemon: sim.Pokemon.prototype, side: sim.Side.prototype,
   field: Object.getPrototypeOf(new sim.Battle({ formatid: sim.toID('gen9customgame') }).field) as object,
   formats: Object.getPrototypeOf(sim.Dex.formats) as object,
 });
@@ -276,7 +276,8 @@ describe('the hash gate', () => {
     clone: [],
     dispatch: ['Battle.runEvent', 'Battle.findEventHandlers', 'Battle.findPokemonEventHandlers', 'Battle.findSideEventHandlers',
       'Battle.findFieldEventHandlers', 'Battle.findBattleEventHandlers', 'Battle.getCallback', 'Battle.modify',
-      'Pokemon.getStatus', 'Pokemon.getAbility', 'Pokemon.getItem', 'Field.getWeather', 'Field.getTerrain'],
+      'Pokemon.getStatus', 'Pokemon.getAbility', 'Pokemon.getItem', 'Field.getWeather', 'Field.getTerrain',
+      'Battle.speedSort', 'Pokemon.alliesAndSelf', 'Pokemon.allies', 'Pokemon.foes', 'Side.allies', 'Side.foes', 'Side.activeTeam'],
   };
   const COUNTER = { rules: 'ruleTables', clone: 'clones', dispatch: 'dispatchCalls' } as const;
   const falsified = (key: string) => ({
