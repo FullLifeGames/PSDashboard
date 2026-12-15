@@ -14,7 +14,7 @@ import { adoptTemplate, copyBattle, setTemplateHook } from '../src/forward/sim-f
 import {
   configureSimFast, resetSimFastForTests, SIM_FAST_LEVERS, simFastStatus, takeSimFastReport, type SimFastLever,
 } from '../src/forward/sim-fast/state';
-import { loadPositions, ownKeyLists, SEEDS, stableLog, withSimFast } from './sim-fast-helpers';
+import { deepKeyLists, loadPositions, ownKeyLists, SEEDS, stableLog, withSimFast } from './sim-fast-helpers';
 
 const require = createRequire(import.meta.url);
 const cjs = require('@pkmn/sim') as typeof esm;
@@ -94,7 +94,37 @@ function censusRoot(formatid: string): string {
   return JSON.stringify(esm.State.serializeBattle(battle));
 }
 
-interface CensusTally { forks: number; templates: number; snapshots: number; mismatches: string[] }
+const CENSUS_DRIFT: readonly string[] = [
+  'battle.lastMove +ignoreAbility=undefined', 'battle.lastMove +isExternal=undefined',
+  'battle.lastMove +pranksterBoosted=undefined', 'battle.lastMove +totalDamage=undefined', 'battle.lastMove -ignoreAbility',
+  'battle.lastMove.secondaries.# +category', 'battle.lastMove.secondaries.# +flags', 'battle.lastMove.secondaries.# +type',
+  'battle.lastMove.secondaries.#.flags +object', 'battle.queue.list.# +maxMove=undefined',
+  'battle.queue.list.# +terastallize=undefined', 'battle.queue.list.# +zmove=undefined',
+  'side#.lastEnemyMove.secondaries.# +category', 'side#.lastEnemyMove.secondaries.# +type',
+  'side#.lastMove.secondaries.# +category', 'side#.lastMove.secondaries.# +type',
+  'side#.pokemon#.attackedBy.# +damageValue=undefined', 'side#.pokemon#.lastMove +ignoreAbility=undefined',
+  'side#.pokemon#.lastMove +isExternal=undefined', 'side#.pokemon#.lastMove +pranksterBoosted=undefined',
+  'side#.pokemon#.lastMove +totalDamage=undefined', 'side#.pokemon#.lastMove -ignoreAbility',
+  'side#.pokemon#.lastMove.secondaries.# +category', 'side#.pokemon#.lastMove.secondaries.# +type',
+  'side#.pokemon#.lastMoveEncore +totalDamage=undefined', 'side#.pokemon#.lastMoveEncore.secondaries.# +category',
+  'side#.pokemon#.lastMoveEncore.secondaries.# +type', 'side#.pokemon#.lastMoveUsed +ignoreAbility=undefined',
+  'side#.pokemon#.lastMoveUsed +isExternal=undefined', 'side#.pokemon#.lastMoveUsed +pranksterBoosted=undefined',
+  'side#.pokemon#.lastMoveUsed +totalDamage=undefined', 'side#.pokemon#.lastMoveUsed -ignoreAbility',
+  'side#.pokemon#.lastMoveUsed.secondaries.# +category', 'side#.pokemon#.lastMoveUsed.secondaries.# +flags',
+  'side#.pokemon#.lastMoveUsed.secondaries.# +type', 'side#.pokemon#.lastMoveUsed.secondaries.#.flags +object',
+  'side#.pokemon#.lastMoveUsed.self +flags', 'side#.pokemon#.lastMoveUsed.self.flags +object',
+  'side#.pokemon#.volatiles.confusion.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.grudge.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.partiallytrapped.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.rollout.sourceEffect +isExternal=undefined',
+  'side#.pokemon#.volatiles.rollout.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.trapped.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.trapped.sourceEffect +totalDamage=undefined',
+  'side#.pokemon#.volatiles.trapper.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.trapper.sourceEffect +totalDamage=undefined',
+];
+
+interface CensusTally { forks: number; templates: number; snapshots: number; mismatches: string[]; drift: Set<string> }
 
 function firstDifference(today: readonly string[], copied: readonly string[]): string {
   let index = 0;
@@ -105,25 +135,53 @@ function firstDifference(today: readonly string[], copied: readonly string[]): s
   return `#${index}: today ...${a.slice(Math.max(0, at - 60), at + 60)} | copy ...${b.slice(Math.max(0, at - 60), at + 60)}`;
 }
 
+// Below the top classes a copy keeps keys the round trip drops; each kind (path, key) is pinned, a new one fails.
+function compareKeys(label: string, today: esm.Battle, copied: esm.Battle, tally: CensusTally): void {
+  const [top, copiedTop] = [ownKeyLists(today), ownKeyLists(copied)];
+  if (copiedTop.join('\n') !== top.join('\n')) tally.mismatches.push(`${label}: ${firstDifference(top, copiedTop)}`);
+  const byPath = (battle: esm.Battle) => {
+    const lines = new Map<string, string>();
+    for (const line of deepKeyLists(battle, sharedClasses(battle))) {
+      const path = line.slice(0, line.indexOf(' '));
+      let n = 0;
+      while (lines.has(`${path}@${n}`)) n++;
+      lines.set(`${path}@${n}`, line.slice(path.length + 1));
+    }
+    return lines;
+  };
+  const [deep, copiedDeep] = [byPath(today), byPath(copied)];
+  for (const key of new Set([...deep.keys(), ...copiedDeep.keys()])) {
+    const [theirs, mine] = [deep.get(key), copiedDeep.get(key)];
+    if (theirs === mine) continue;
+    const kind = key.slice(0, key.indexOf('@')).replace(/\d+/g, '#');
+    if (theirs === undefined || mine === undefined) {
+      tally.drift.add(`${kind} ${theirs === undefined ? '+' : '-'}object`);
+      continue;
+    }
+    const [mineTokens, theirTokens] = [new Set(mine.split(',')), new Set(theirs.split(','))];
+    for (const token of mineTokens) if (!theirTokens.has(token)) tally.drift.add(`${kind} +${token}`);
+    for (const token of theirTokens) if (!mineTokens.has(token)) tally.drift.add(`${kind} -${token}`);
+  }
+}
+
 function censusTemplate(template: esm.Battle, tally: CensusTally): void {
   tally.templates++;
   if (template.sides.some(side => side.requestState === 'switch')) tally.snapshots++;
   const copy = copyBattle(template)!;
   copy.prng = new esm.PRNG('1,2,3,4');
-  const today = ownKeyLists(deserializeFromParsed(parseSearchState(serializeBattleStable(copy))));
+  const fresh = deserializeFromParsed(parseSearchState(serializeBattleStable(copy)));
   restoreSideInvariants(copy);
-  const copied = ownKeyLists(copy);
-  if (copied.join('\n') !== today.join('\n')) tally.mismatches.push(`${template.format.id} template: ${firstDifference(today, copied)}`);
+  compareKeys(`${template.format.id} template`, fresh, copy, tally);
 }
 
 function censusPlayout(label: string, root: string, seed: (typeof SEEDS)[number], pick: number, tally: CensusTally): void {
   let copied = createRootPosition(root);
   let today = createRootPosition(root);
   for (let ply = 0; ply < 5; ply++) {
-    const forked = withSimFast(['clone'], () => ownKeyLists(forkBattle(copied, seed)));
-    const expected = withSimFast([], () => ownKeyLists(forkBattle(today, seed)));
+    const forked = withSimFast(['clone'], () => forkBattle(copied, seed));
+    const expected = withSimFast([], () => forkBattle(today, seed));
     tally.forks++;
-    if (forked.join('\n') !== expected.join('\n')) tally.mismatches.push(`${label} ply ${ply} fork: ${firstDifference(expected, forked)}`);
+    compareKeys(`${label} ply ${ply} fork`, expected, forked, tally);
     if (positionBattle(today).ended) return;
     const [a, b] = (['p1', 'p2'] as const).map((side, index) => {
       const options = legalChoices(today, side);
@@ -225,8 +283,8 @@ describe('the pins the layer relies on', () => {
     expect([...emptied].sort()).toContain('moveThisTurnResult');
   });
 
-  test('census: in every gen a copy source forks with today\'s own keys and plays as today (singles and doubles)', () => {
-    const tally: CensusTally = { forks: 0, templates: 0, snapshots: 0, mismatches: [] };
+  test('census: in every gen a copy source forks with today\'s keys, below the top classes too, and plays as today (singles and doubles)', () => {
+    const tally: CensusTally = { forks: 0, templates: 0, snapshots: 0, mismatches: [], drift: new Set() };
     setTemplateHook(template => censusTemplate(template, tally));
     try {
       for (const formatid of CENSUS_FORMATS) {
@@ -239,6 +297,7 @@ describe('the pins the layer relies on', () => {
       setTemplateHook(null);
     }
     expect(tally.mismatches).toEqual([]);
+    expect([...tally.drift].sort()).toEqual(CENSUS_DRIFT);
     expect(tally.forks).toBeGreaterThan(CENSUS_FORMATS.length * 2 * 3);
     expect(tally.snapshots).toBeGreaterThan(0);
   }, 120_000);

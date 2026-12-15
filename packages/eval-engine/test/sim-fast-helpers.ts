@@ -39,3 +39,25 @@ export function withSimFast<T>(levers: readonly SimFastLever[], run: () => T): T
     resetSimFastForTests();
   }
 }
+
+export function deepKeyLists(battle: Battle, shared: ReadonlySet<object>): string[] {
+  const lines: string[] = [];
+  const roots: [object, string][] = [[battle, 'battle'], [battle.field, 'field'], ...battle.sides.flatMap((side, i) =>
+    [[side, `side${i}`], ...side.pokemon.map((pokemon, j): [object, string] => [pokemon, `side${i}.pokemon${j}`])] as [object, string][])];
+  const top = new Set(roots.map(([root]) => root));
+  const mark = (entries: [string, unknown][]) => entries.map(([key, child]) => child === undefined ? `${key}=undefined` : key);
+  const visit = (value: unknown, path: string, ancestors: readonly object[]): void => {
+    if (typeof value !== 'object' || value === null || ancestors.includes(value)) return;
+    if (ancestors.length > 0 && top.has(value)) return;
+    const proto = Object.getPrototypeOf(value) as object | null;
+    const activeMove = Object.hasOwn(value, 'hit') && (Object.hasOwn(value, 'id') || Object.hasOwn(value, 'move'));
+    if (proto !== null && shared.has(proto) && !activeMove) return;
+    const entries = Object.entries(value);
+    lines.push(Array.isArray(value)
+      ? `${path} [${value.length}] ${mark(entries).filter(entry => entry.endsWith('=undefined')).join()}`
+      : `${path} ${mark(entries).join()}`);
+    for (const [key, child] of entries) visit(child, `${path}.${key}`, [...ancestors, value]);
+  };
+  for (const [root, path] of roots) visit(root, path, []);
+  return lines;
+}
