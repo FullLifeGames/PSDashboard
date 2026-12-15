@@ -1,0 +1,171 @@
+|badge|p2|silver|gen9ubers|30-8
+|gametype|singles
+|player|p1|Fragments|#bssplxespathras|
+|player|p2|ox04|#wcop2024europe|
+|gen|8
+|tier|[Gen 8] Ubers
+|rule|Sleep Clause Mod: Limit one foe put to sleep
+|rule|Species Clause: Limit one of each Pokémon
+|rule|OHKO Clause: OHKO moves are banned
+|rule|Evasion Items Clause: Evasion items are banned
+|rule|Evasion Moves Clause: Evasion moves are banned
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Dynamax Clause: You cannot dynamax
+|clearpoke
+|poke|p1|Calyrex-Shadow|
+|poke|p1|Necrozma-Dusk-Mane|
+|poke|p1|Eternatus|
+|poke|p1|Yveltal|
+|poke|p1|Groudon|
+|poke|p1|Xerneas-*|
+|poke|p2|Marshadow|
+|poke|p2|Yveltal|
+|poke|p2|Kyogre|
+|poke|p2|Ho-Oh|
+|poke|p2|Xerneas-*|
+|poke|p2|Pheromosa|
+|teampreview
+|player|p1|
+|player|p1|Fragments|#bssplxespathras|
+|
+|teamsize|p1|6
+|teamsize|p2|6
+|start
+|switch|p1a: Eternatus|Eternatus|100/100
+|switch|p2a: Kyogre|Kyogre|100/100
+|-ability|p1a: Eternatus|Pressure
+|-item|p1a: Eternatus|Air Balloon
+|-weather|RainDance|[from] ability: Drizzle|[of] p2a: Kyogre
+|turn|1
+|
+|switch|p2a: Ho-Oh|Ho-Oh|100/100
+|move|p1a: Eternatus|Sludge Bomb|p2a: Ho-Oh
+|-damage|p2a: Ho-Oh|78/100
+|
+|-weather|RainDance|[upkeep]
+|upkeep
+|turn|2
+|
+|move|p1a: Eternatus|Sludge Bomb|p2a: Ho-Oh
+|-damage|p2a: Ho-Oh|54/100
+|move|p2a: Ho-Oh|Thunder Wave|p1a: Eternatus
+|-status|p1a: Eternatus|par
+|
+|-weather|RainDance|[upkeep]
+|upkeep
+|turn|3
+|
+|switch|p1a: Groudon|Groudon|100/100
+|-weather|SunnyDay|[from] ability: Drought|[of] p1a: Groudon
+|move|p2a: Ho-Oh|Brave Bird|p1a: Groudon
+|-damage|p1a: Groudon|71/100
+|-damage|p2a: Ho-Oh|44/100|[from] Recoil
+|
+|-weather|SunnyDay|[upkeep]
+|-heal|p1a: Groudon|77/100|[from] item: Leftovers
+|upkeep
+|turn|4
+|
+|switch|p2a: Kyogre|Kyogre|100/100
+|-weather|RainDance|[from] ability: Drizzle|[of] p2a: Kyogre
+|move|p1a: Groudon|Stealth Rock|p2a: Kyogre
+|-sidestart|p2: ox04|move: Stealth Rock
+|
+|-weather|RainDance|[upkeep]
+|-heal|p1a: Groudon|83/100|[from] item: Leftovers
+|upkeep
+|turn|5
+|
+|switch|p1a: Necrozma|Necrozma-Dusk-Mane|100/100
+|move|p2a: Kyogre|Water Spout|p1a: Necrozma
+|-damage|p1a: Necrozma|0 fnt
+|faint|p1a: Necrozma
+|
+|-weather|RainDance|[upkeep]
+|upkeep
+|
+|switch|p1a: Eternatus|Eternatus|100/100 par
+|-ability|p1a: Eternatus|Pressure
+|-item|p1a: Eternatus|Air Balloon
+|turn|6
+|
+|switch|p2a: Ho-Oh|Ho-Oh|77/100
+|move|p1a: Eternatus|Sludge Bomb|p2a: Ho-Oh
+|-damage|p2a: Ho-Oh|53/100
+|-status|p2a: Ho-Oh|psn
+|
+|-weather|RainDance|[upkeep]
+|-damage|p2a: Ho-Oh|41/100 psn|[from] psn
+|upkeep
+|turn|7
+|
+|move|p2a: Ho-Oh|Defog|p1a: Eternatus
+|-unboost|p1a: Eternatus|evasion|1
+|-sideend|p2: ox04|Stealth Rock|[from] move: Defog|[of] p2a: Ho-Oh
+|move|p1a: Eternatus|Sludge Bomb|p2a: Ho-Oh
+|-damage|p2a: Ho-Oh|16/100 psn
+|
+|-weather|RainDance|[upkeep]
+|-damage|p2a: Ho-Oh|4/100 psn|[from] psn
+|upkeep
+|turn|8
+|
+|move|p2a: Ho-Oh|Brave Bird|p1a: Eternatus
+|-damage|p1a: Eternatus|52/100 par
+|-enditem|p1a: Eternatus|Air Balloon
+|-damage|p2a: Ho-Oh|0 fnt|[from] Recoil
+|faint|p2a: Ho-Oh
+|move|p1a: Eternatus|Sludge Bomb|p2: Ho-Oh|[notarget]
+|-fail|p1a: Eternatus
+|
+|-weather|none
+|upkeep
+|
+|switch|p2a: Xerneas|Xerneas, shiny|100/100
+|-ability|p2a: Xerneas|Fairy Aura
+|turn|9
+|
+|move|p2a: Xerneas|Geomancy||[still]
+|-prepare|p2a: Xerneas|Geomancy
+|-enditem|p2a: Xerneas|Power Herb
+|-anim|p2a: Xerneas|Geomancy|p2a: Xerneas
+|-boost|p2a: Xerneas|spa|2
+|-boost|p2a: Xerneas|spd|2
+|-boost|p2a: Xerneas|spe|2
+|cant|p1a: Eternatus|par
+|
+|upkeep
+|turn|10
+|
+|move|p2a: Xerneas|Moonblast|p1a: Eternatus
+|-damage|p1a: Eternatus|0 fnt
+|faint|p1a: Eternatus
+|
+|upkeep
+|
+|switch|p1a: Groudon|Groudon|83/100
+|-weather|SunnyDay|[from] ability: Drought|[of] p1a: Groudon
+|turn|11
+|
+|move|p2a: Xerneas|Moonblast|p1a: Groudon
+|-damage|p1a: Groudon|0 fnt
+|faint|p1a: Groudon
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|
+|switch|p1a: Xerneas|Xerneas|100/100
+|-ability|p1a: Xerneas|Fairy Aura
+|turn|12
+|
+|move|p2a: Xerneas|Moonblast|p1a: Xerneas
+|-damage|p1a: Xerneas|0 fnt
+|faint|p1a: Xerneas
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|-message|Fragments forfeited.
+|
+|win|ox04
+|player|p1|

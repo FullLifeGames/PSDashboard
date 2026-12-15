@@ -1,0 +1,112 @@
+{
+  "id": "smogtours-gen9challengecup1v1-875761",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 1,
+    "winner": "p1",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "starmaster",
+        "leads": [
+          "Perrserker"
+        ],
+        "brought": [
+          "Perrserker"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "watashi",
+        "leads": [
+          "Calyrex-Shadow"
+        ],
+        "brought": [
+          "Calyrex-Shadow"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Calyrex-Shadow",
+        "turn": 1
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Giratina",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Perrserker",
+        "lead": false,
+        "moves": [
+          "Lash Out"
+        ]
+      },
+      {
+        "name": "Hattrem",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Slowking",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Zorua",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Luvdisc",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Vileplume",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Carkol",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Calyrex-Shadow",
+        "ability": "As One (Spectrier)",
+        "lead": false,
+        "moves": [
+          "Hex"
+        ]
+      },
+      {
+        "name": "Chien-Pao",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Hattrem",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Gogoat",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

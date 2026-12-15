@@ -1,0 +1,61 @@
+{
+  "id": "sim-gen9-transform",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 5,
+    "end": "unfinished",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Alice",
+        "leads": [
+          "Ditto"
+        ],
+        "brought": [
+          "Ditto",
+          "Mew"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Bob",
+        "leads": [
+          "Snorlax"
+        ],
+        "brought": [
+          "Snorlax"
+        ]
+      }
+    ],
+    "faints": []
+  },
+  "teams": [
+    [
+      {
+        "name": "Ditto",
+        "ability": "Imposter",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Mew",
+        "lead": false,
+        "moves": [
+          "Transform"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Snorlax",
+        "lead": false,
+        "moves": [
+          "Curse"
+        ]
+      }
+    ]
+  ]
+}

@@ -1,0 +1,44 @@
+|gametype|singles
+|player|p1|Alice||
+|player|p2|Bob||
+|gen|9
+|tier|[Gen 9] Custom Game
+|clearpoke
+|poke|p1|Blissey, F|
+|poke|p2|Zoroark, M|
+|poke|p2|Hypno, F|
+|teampreview
+|
+|teamsize|p1|1
+|teamsize|p2|2
+|start
+|switch|p1a: Blissey|Blissey, F|651/651
+|switch|p2a: Hypno|Hypno, F|261/261
+|turn|1
+|
+|move|p2a: Hypno|Nasty Plot|p2a: Hypno
+|-boost|p2a: Hypno|spa|2
+|move|p1a: Blissey|Seismic Toss|p2a: Hypno
+|-damage|p2a: Hypno|161/261
+|replace|p2a: Zoroark|Zoroark, M
+|-end|p2a: Zoroark|Illusion
+|
+|upkeep
+|turn|2
+|
+|switch|p2a: Hypno|Hypno, F|311/311
+|-activate|p2a: Hypno|ability: Forewarn|Seismic Toss|[of] p1a: Blissey
+|move|p1a: Blissey|Soft-Boiled||[still]
+|-fail|p1a: Blissey|heal
+|
+|upkeep
+|turn|3
+|
+|move|p2a: Hypno|Toxic|p1a: Blissey
+|-status|p1a: Blissey|tox
+|move|p1a: Blissey|Soft-Boiled||[still]
+|-fail|p1a: Blissey|heal
+|
+|-damage|p1a: Blissey|611/651 tox|[from] psn
+|upkeep
+|turn|4

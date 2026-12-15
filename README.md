@@ -74,6 +74,7 @@ The app posts `ps-embed-ready` once it accepts replays and answers every `ps-loa
 - `src/`: the React app (Vite, TypeScript): components, controller hooks, `lib/`, and the worker that runs searches and replay jobs off the main thread.
 - [packages/replay-core](./packages/replay-core/): `@fulllifegames/replay-core`, replay logs to snapshots, revealed teams, simulator sets, and fitted spreads. No network, no DOM.
 - [packages/eval-engine](./packages/eval-engine/): `@fulllifegames/eval-engine`, position reconstruction, search, grading, and the game report.
+- [packages/replay-scout](./packages/replay-scout/): `@fulllifegames/replay-scout`, replay scouting without the simulator: both teams, what each Pokémon showed, and how the game went. No dependencies; the Replay Scouter reads replays with it.
 - `test/regression/`: Vitest specs for the app code and the measurement harnesses; `test/ui/`: component and hook specs under jsdom.
 - `test/e2e/`: Playwright browser flows, one file per theme; `test/e2e-capture/`: the capture of the saved engine results the browser flows seed; `test/e2e-build/`: a smoke test of the minified bundle; `test/e2e-feedback/`: the expert-feedback drift suite.
 - `scripts/`: bank, feedback, fit corpus, lint-ratchet, release, and test tooling ([scripts/README.md](./scripts/README.md) says how to call each script); `examples/`: the embed host page; `packages/eval-engine/examples/engine-python/`: a sample engine; `public/`: static assets.
@@ -81,7 +82,7 @@ The app posts `ps-embed-ready` once it accepts replays and answers every `ps-loa
 
 ## Development
 
-Node.js 24 and npm. One install covers the npm workspace (the app and the two packages).
+Node.js 24 and npm. One install covers the npm workspace (the app and the three packages).
 
 ```bash
 npm install
@@ -93,9 +94,9 @@ npm run dev              # local Vite server
 | --- | --- |
 | `npm run lint` | ESLint with size and complexity ceilings, import zones, the name ratchet, the comment rules (shape and history) with their line ratchet, the spec-file ratchet, the rule for test titles and spec file names and the dash rule for the text the app shows |
 | `npm run build` | the production bundle |
-| `npm run build:packages` | compiles both packages to their `dist/` |
+| `npm run build:packages` | compiles the three packages to their `dist/` |
 | `npm run bench:eval` | the engine bench: forward-model and search throughput on a six against six position, printed to the console (outside the suite) |
-| `npm run test:regression` | the Vitest suite in four projects: app, replay-core, eval-engine, ui (`npx vitest` for watch mode, `--changed` for the tests behind your edits); the specs that read the local fit corpus (`.fit-corpus`, absent in CI) play a fixed sample of the corpus in a plain run (every game with a `|-transform|` line and every 8th of the rest) and the whole corpus under `CORPUS_SWEEP=full` |
+| `npm run test:regression` | the Vitest suite in five projects: app, replay-core, replay-scout, eval-engine, ui (`npx vitest` for watch mode, `--changed` for the tests behind your edits); the specs that read the local fit corpus (`.fit-corpus`, absent in CI) play a fixed sample of the corpus in a plain run (every game with a `|-transform|` line and every 8th of the rest) and the whole corpus under `CORPUS_SWEEP=full` |
 | `npm run test:ui` | the app suite alone: components and hooks under jsdom with Testing Library |
 | `npm run test:coverage` | the whole Vitest suite with the v8 coverage provider (`@vitest/coverage-v8`, pinned to vitest's version); it writes `coverage-final.json` and the summary to `.calibration/coverage/` and takes about an hour on devbox |
 | `node scripts/cov-compare.mjs <before> <after> <root>` | two `coverage-final.json` files of the same source: statements, branches, functions and lines per package, and every item the first covers and the second does not (exit 1; exit 2 when a source file changed between the runs) |
@@ -108,10 +109,10 @@ npm run dev              # local Vite server
 | `npm run test:feedback` | the expert-feedback drift report, on demand; it writes its report to `docs/reports/`, which stays local |
 | `npm run knip` | unused files, exports, and dependencies |
 | `npm test -w packages/<name>` | one package's own suite |
-| `npm run pack:smoke` | packs both packages and runs their README examples from the tarballs |
+| `npm run pack:smoke` | packs the three packages and runs their README examples from the tarballs |
 | `npx @fulllifegames/eval-engine check-engine <url>` | an engine endpoint against the engine protocol ([ENGINES.md](./ENGINES.md)) |
 
-CI ([test.yml](./.github/workflows/test.yml)) runs on every push to master and on pull requests, in nine required checks: the Node suites (the app, replay-core and ui projects), the eval-engine project twice with the simulator speed layer forced off and forced on (`EVAL_SIM_FAST=0` and `1`; the only runs of that project), the dice sweeps over every move of the Dex (`DICE_SWEEPS=full`), the other specs that read the same switch (the sweeps and the generated-games spec, which plays 20 games per format in a plain run and 40, or 85 for Gen 7 singles, under the switch; three parts, each a check of its own), the browser flows (three parts side by side and a last job named `Browser flows` that gates them), and a smoke test of the production build with `npm run pack:smoke`. A job outside the nine required checks, "Live Showdown client, no required check", compares the recorded client files and the teambuilder table with the live host and blocks nothing. A plain run of the engine sweep specs plays a sample of their rule sets (the oldest rules of each mode, Generation 9 and Champions), and `DICE_SWEEPS=full` plays every one, the ability sweep of `status-fix.spec.ts` and the protector memo included (Full sweeps part 3). A branch can run the same jobs by hand with `workflow_dispatch`. Two more workflows start only from a pushed branch: [bank.yml](./.github/workflows/bank.yml) runs the calibration bank (`bank/<name>`) and [feedback.yml](./.github/workflows/feedback.yml) runs the feedback corpus several times and compares the runs byte for byte (`feedback/<name>`). The pages workflow lints before it deploys.
+CI ([test.yml](./.github/workflows/test.yml)) runs on every push to master and on pull requests, in nine required checks: the Node suites (the app, replay-core, replay-scout and ui projects), the eval-engine project twice with the simulator speed layer forced off and forced on (`EVAL_SIM_FAST=0` and `1`; the only runs of that project), the dice sweeps over every move of the Dex (`DICE_SWEEPS=full`), the other specs that read the same switch (the sweeps and the generated-games spec, which plays 20 games per format in a plain run and 40, or 85 for Gen 7 singles, under the switch; three parts, each a check of its own), the browser flows (three parts side by side and a last job named `Browser flows` that gates them), and a smoke test of the production build with `npm run pack:smoke`. A job outside the nine required checks, "Live Showdown client, no required check", compares the recorded client files and the teambuilder table with the live host and blocks nothing. A plain run of the engine sweep specs plays a sample of their rule sets (the oldest rules of each mode, Generation 9 and Champions), and `DICE_SWEEPS=full` plays every one, the ability sweep of `status-fix.spec.ts` and the protector memo included (Full sweeps part 3). A branch can run the same jobs by hand with `workflow_dispatch`. Two more workflows start only from a pushed branch: [bank.yml](./.github/workflows/bank.yml) runs the calibration bank (`bank/<name>`) and [feedback.yml](./.github/workflows/feedback.yml) runs the feedback corpus several times and compares the runs byte for byte (`feedback/<name>`). The pages workflow lints before it deploys.
 
 ### Contributing
 
@@ -124,9 +125,9 @@ CI ([test.yml](./.github/workflows/test.yml)) runs on every push to master and o
 
 ## Releases and hosting
 
-Bumping the version on `master` cuts a release (`npm version patch --workspaces --include-workspace-root --no-git-tag-version` moves the app and both packages; the pull request with that commit is merged). The [release workflow](./.github/workflows/release.yml) builds the app, tags `v<version>`, and publishes a GitHub Release with `ps-dashboard-<version>.zip`.
+Bumping the version on `master` cuts a release (`npm version patch --workspaces --include-workspace-root --no-git-tag-version` moves the app and the three packages; the pull request with that commit is merged). The [release workflow](./.github/workflows/release.yml) builds the app, tags `v<version>`, and publishes a GitHub Release with `ps-dashboard-<version>.zip`.
 
-The same release publishes both library packages at that version ([scripts/publish-packages.mjs](./scripts/publish-packages.mjs), `--dry-run` prints the plan). Each package names this repository and `release.yml` as its npm trusted publisher, so there is no npm secret and every published version carries a provenance attestation.
+The same release publishes the three library packages at that version ([scripts/publish-packages.mjs](./scripts/publish-packages.mjs), `--dry-run` prints the plan). Each package names this repository and `release.yml` as its npm trusted publisher, so there is no npm secret and every published version carries a provenance attestation. npm sets up a trusted publisher only for a package that is already on the registry, so a new package's first version is published by hand; the release then skips a version that is on the registry already. A new trusted publisher expires unless a publish uses it within 2 days, so it is set up right before the release that first publishes through it.
 
 The [pages workflow](./.github/workflows/pages.yml) deploys every push to `master` once its tests pass, and every release:
 

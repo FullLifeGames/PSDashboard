@@ -1,0 +1,117 @@
+|gametype|singles
+|player|p1|starmaster|#starmastersnow|
+|player|p2|Morgane & Kadabra|lady-gen4|
+|gen|4
+|tier|[Gen 4] OU
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Beat Up Nicknames Mod: Beat Up will not reveal any party members
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|rule|Species Clause: Limit one of each Pokémon
+|rule|OHKO Clause: OHKO moves are banned
+|rule|Evasion Items Clause: Evasion items are banned
+|rule|Evasion Moves Clause: Evasion moves are banned
+|rule|Evasion Abilities Clause: Evasion abilities are banned
+|rule|Baton Pass Stat Trap Clause: No Baton Passer may have a way to boost stats or trap Pokémon
+|rule|Freeze Clause Mod: Limit one foe frozen
+|rule|Sleep Moves Clause: Sleep-inducing moves are banned
+|
+|teamsize|p1|6
+|teamsize|p2|6
+|start
+|switch|p1a: Roserade|Roserade, M|100/100
+|switch|p2a: Jirachi|Jirachi|100/100
+|turn|1
+|
+|move|p2a: Jirachi|Iron Head|p1a: Roserade
+|-damage|p1a: Roserade|44/100
+|move|p1a: Roserade|Toxic Spikes|p2a: Jirachi
+|-sidestart|p2: Morgane & Kadabra|move: Toxic Spikes
+|
+|upkeep
+|turn|2
+|
+|switch|p2a: Swampert|Swampert, M|100/100
+|-status|p2a: Swampert|psn
+|switch|p1a: Swampert|Swampert, F|100/100
+|
+|-damage|p2a: Swampert|88/100 psn|[from] psn
+|upkeep
+|turn|3
+|
+|move|p1a: Swampert|Earthquake|p2a: Swampert
+|-damage|p2a: Swampert|56/100 psn
+|move|p2a: Swampert|Stealth Rock|p1a: Swampert
+|-sidestart|p1: starmaster|move: Stealth Rock
+|
+|-heal|p2a: Swampert|62/100 psn|[from] item: Leftovers
+|-damage|p2a: Swampert|50/100 psn|[from] psn
+|upkeep
+|turn|4
+|
+|switch|p2a: Gengar|Gengar, M|100/100
+|move|p1a: Swampert|Stealth Rock|p2a: Gengar
+|-sidestart|p2: Morgane & Kadabra|move: Stealth Rock
+|
+|upkeep
+|turn|5
+|
+|switch|p1a: Heatran|Heatran, M|100/100
+|-damage|p1a: Heatran|88/100|[from] Stealth Rock
+|move|p2a: Gengar|Shadow Ball|p1a: Heatran
+|-resisted|p1a: Heatran
+|-damage|p1a: Heatran|70/100
+|-damage|p2a: Gengar|91/100|[from] item: Life Orb
+|
+|-heal|p1a: Heatran|76/100|[from] item: Leftovers
+|upkeep
+|turn|6
+|
+|switch|p1a: Rotom|Rotom-Wash|100/100
+|-damage|p1a: Rotom|88/100|[from] Stealth Rock
+|move|p2a: Gengar|Focus Blast|p1a: Rotom
+|-immune|p1a: Rotom
+|
+|upkeep
+|turn|7
+|
+|switch|p2a: Jolteon|Jolteon, F|100/100
+|-status|p2a: Jolteon|psn
+|-damage|p2a: Jolteon|88/100 psn|[from] Stealth Rock
+|move|p1a: Rotom|Shadow Ball|p2a: Jolteon
+|-crit|p2a: Jolteon
+|-damage|p2a: Jolteon|4/100 psn
+|
+|-heal|p2a: Jolteon|10/100 psn|[from] item: Leftovers
+|-damage|p2a: Jolteon|0 fnt|[from] psn
+|faint|p2a: Jolteon
+|upkeep
+|
+|switch|p2a: Tyranitar|Tyranitar, F|100/100
+|-status|p2a: Tyranitar|psn
+|-damage|p2a: Tyranitar|88/100 psn|[from] Stealth Rock
+|-weather|Sandstorm|[from] ability: Sand Stream|[of] p2a: Tyranitar
+|turn|8
+|
+|switch|p1a: Swampert|Swampert, F|100/100
+|-damage|p1a: Swampert|94/100|[from] Stealth Rock
+|move|p2a: Tyranitar|Crunch|p1a: Swampert
+|-damage|p1a: Swampert|55/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Tyranitar|76/100 psn|[from] psn
+|-heal|p1a: Swampert|61/100|[from] item: Leftovers
+|upkeep
+|turn|9
+|
+|switch|p2a: Gengar|Gengar, M|91/100
+|-damage|p2a: Gengar|78/100|[from] Stealth Rock
+|move|p1a: Swampert|Waterfall|p2a: Gengar
+|-damage|p2a: Gengar|0 fnt
+|faint|p2a: Gengar
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p1a: Swampert|67/100|[from] item: Leftovers
+|upkeep
+|-message|Morgane & Kadabra forfeited.
+|
+|win|starmaster

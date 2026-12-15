@@ -1,0 +1,119 @@
+{
+  "id": "gen9ou-2661677128",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 6,
+    "winner": "p1",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Histriman",
+        "rating": 1311,
+        "leads": [
+          "Grimmsnarl"
+        ],
+        "brought": [
+          "Grimmsnarl",
+          "Gliscor"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "hylyght",
+        "rating": 1248,
+        "leads": [
+          "Garchomp"
+        ],
+        "brought": [
+          "Alomomola",
+          "Garchomp",
+          "Toedscruel"
+        ]
+      }
+    ],
+    "faints": []
+  },
+  "teams": [
+    [
+      {
+        "name": "Grimmsnarl",
+        "lead": false,
+        "moves": [
+          "Taunt",
+          "Reflect",
+          "Light Screen",
+          "Parting Shot"
+        ]
+      },
+      {
+        "name": "Gliscor",
+        "ability": "Poison Heal",
+        "item": "Toxic Orb",
+        "lead": false,
+        "moves": [
+          "Swords Dance"
+        ]
+      },
+      {
+        "name": "Dragonite",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Kingambit",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Raging Bolt",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Iron Valiant",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Zamazenta",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Kingambit",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Alomomola",
+        "lead": false,
+        "moves": [
+          "Flip Turn"
+        ]
+      },
+      {
+        "name": "Oricorio-Pom-Pom",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Garchomp",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Toedscruel",
+        "lead": false,
+        "moves": [
+          "Flash Cannon"
+        ]
+      }
+    ]
+  ]
+}

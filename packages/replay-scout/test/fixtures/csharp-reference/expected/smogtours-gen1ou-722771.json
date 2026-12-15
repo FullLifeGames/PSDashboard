@@ -1,0 +1,165 @@
+{
+  "id": "smogtours-gen1ou-722771",
+  "details": {
+    "gen": 1,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": false,
+    "turns": 23,
+    "winner": "p2",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "robjr",
+        "leads": [
+          "Starmie"
+        ],
+        "brought": [
+          "Starmie",
+          "Chansey",
+          "Exeggutor",
+          "Snorlax",
+          "Tauros",
+          "Rhydon"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "SOULWIND",
+        "leads": [
+          "Starmie"
+        ],
+        "brought": [
+          "Starmie",
+          "Exeggutor",
+          "Tauros",
+          "Snorlax"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Exeggutor",
+        "turn": 4
+      },
+      {
+        "side": "p1",
+        "pokemon": "Starmie",
+        "turn": 9
+      },
+      {
+        "side": "p2",
+        "pokemon": "Snorlax",
+        "turn": 11
+      },
+      {
+        "side": "p1",
+        "pokemon": "Snorlax",
+        "turn": 11
+      },
+      {
+        "side": "p1",
+        "pokemon": "Exeggutor",
+        "turn": 12
+      },
+      {
+        "side": "p2",
+        "pokemon": "Tauros",
+        "turn": 15
+      },
+      {
+        "side": "p1",
+        "pokemon": "Chansey",
+        "turn": 20
+      },
+      {
+        "side": "p1",
+        "pokemon": "Tauros",
+        "turn": 21
+      },
+      {
+        "side": "p1",
+        "pokemon": "Rhydon",
+        "turn": 23
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Starmie",
+        "lead": true,
+        "moves": [
+          "Thunder Wave",
+          "Recover"
+        ]
+      },
+      {
+        "name": "Chansey",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Exeggutor",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Snorlax",
+        "lead": false,
+        "moves": [
+          "Body Slam",
+          "Self-Destruct"
+        ]
+      },
+      {
+        "name": "Tauros",
+        "lead": false,
+        "moves": [
+          "Body Slam"
+        ]
+      },
+      {
+        "name": "Rhydon",
+        "lead": false,
+        "moves": [
+          "Body Slam"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Starmie",
+        "lead": true,
+        "moves": [
+          "Psychic"
+        ]
+      },
+      {
+        "name": "Exeggutor",
+        "lead": false,
+        "moves": [
+          "Sleep Powder",
+          "Psychic",
+          "Explosion"
+        ]
+      },
+      {
+        "name": "Tauros",
+        "lead": false,
+        "moves": [
+          "Body Slam"
+        ]
+      },
+      {
+        "name": "Snorlax",
+        "lead": false,
+        "moves": [
+          "Body Slam"
+        ]
+      }
+    ]
+  ]
+}

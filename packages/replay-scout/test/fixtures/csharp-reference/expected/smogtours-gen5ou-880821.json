@@ -1,0 +1,152 @@
+{
+  "id": "smogtours-gen5ou-880821",
+  "details": {
+    "gen": 5,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 9,
+    "winner": "p2",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "bbeeaa",
+        "leads": [
+          "Keldeo"
+        ],
+        "brought": [
+          "Tyranitar",
+          "Keldeo",
+          "Gliscor",
+          "Celebi"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "starmaster",
+        "leads": [
+          "Landorus-Therian"
+        ],
+        "brought": [
+          "Conkeldurr",
+          "Jirachi",
+          "Landorus-Therian"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Celebi",
+        "turn": 5
+      },
+      {
+        "side": "p1",
+        "pokemon": "Tyranitar",
+        "turn": 6
+      },
+      {
+        "side": "p1",
+        "pokemon": "Keldeo",
+        "turn": 7
+      },
+      {
+        "side": "p1",
+        "pokemon": "Gliscor",
+        "turn": 9
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Tyranitar",
+        "ability": "Sand Stream",
+        "item": "Chople Berry",
+        "lead": false,
+        "moves": [
+          "Thunder Wave"
+        ]
+      },
+      {
+        "name": "Keldeo",
+        "lead": false,
+        "moves": [
+          "Hidden Power",
+          "Hydro Pump"
+        ]
+      },
+      {
+        "name": "Gliscor",
+        "ability": "Poison Heal",
+        "item": "Toxic Orb",
+        "lead": false,
+        "moves": [
+          "Stealth Rock",
+          "U-turn",
+          "Earthquake"
+        ]
+      },
+      {
+        "name": "Garchomp",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Celebi",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Nasty Plot"
+        ]
+      },
+      {
+        "name": "Excadrill",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Volcarona",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Conkeldurr",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Bulk Up",
+          "Payback",
+          "Drain Punch"
+        ]
+      },
+      {
+        "name": "Dragonite",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Jirachi",
+        "item": "Eject Button",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Landorus-Therian",
+        "ability": "Intimidate",
+        "lead": false,
+        "moves": [
+          "U-turn"
+        ]
+      },
+      {
+        "name": "Starmie",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

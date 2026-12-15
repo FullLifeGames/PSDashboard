@@ -1,0 +1,116 @@
+|gametype|doubles
+|player|p1|Elektriktoad2|janine|1805
+|player|p2|Mell0Tea|169|1812
+|gen|9
+|tier|[Gen 9 Champions] VGC 2026 Reg M-B
+|rated|
+|rule|Species Clause: Limit one of each Pokémon
+|rule|Item Clause: Limit 1 of each item
+|clearpoke
+|poke|p1|Victreebel, L50, F|
+|poke|p1|Corviknight, L50, M|
+|poke|p1|Sneasler, L50, M|
+|poke|p1|Sableye, L50, F|
+|poke|p1|Kingambit, L50, F|
+|poke|p1|Raichu, L50, F|
+|poke|p2|Incineroar, L50, M|
+|poke|p2|Sneasler, L50, F|
+|poke|p2|Blastoise, L50, M|
+|poke|p2|Delphox, L50, M|
+|poke|p2|Sinistcha-Masterpiece, L50|
+|poke|p2|Kingambit, L50, M|
+|teampreview|4
+|
+|teamsize|p1|4
+|teamsize|p2|4
+|start
+|switch|p1a: Victreebel|Victreebel, L50, F|100/100
+|switch|p1b: Sneasler|Sneasler, L50, M|100/100
+|switch|p2a: Delphox|Delphox, L50, M|100/100
+|switch|p2b: Sneasler|Sneasler, L50, F|100/100
+|turn|1
+|
+|detailschange|p2a: Delphox|Delphox-Mega, L50, M
+|-mega|p2a: Delphox|Delphox|Delphoxite
+|detailschange|p1a: Victreebel|Victreebel-Mega, L50, F
+|-mega|p1a: Victreebel|Victreebel|Victreebelite
+|move|p1b: Sneasler|Protect|p1b: Sneasler
+|-singleturn|p1b: Sneasler|Protect
+|move|p2b: Sneasler|Fake Out|p1a: Victreebel
+|-damage|p1a: Victreebel|86/100
+|move|p2a: Delphox|Psychic|p1b: Sneasler
+|-activate|p1b: Sneasler|move: Protect
+|cant|p1a: Victreebel|flinch
+|
+|upkeep
+|turn|2
+|
+|move|p2a: Delphox|Protect|p2a: Delphox
+|-singleturn|p2a: Delphox|Protect
+|move|p1a: Victreebel|Sucker Punch||[still]
+|-fail|p1a: Victreebel
+|move|p2b: Sneasler|Poison Jab|p1a: Victreebel
+|-damage|p1a: Victreebel|39/100
+|move|p1b: Sneasler|Dire Claw|p2a: Delphox
+|-activate|p2a: Delphox|move: Protect
+|
+|upkeep
+|turn|3
+|
+|switch|p2a: Incineroar|Incineroar, L50, M|100/100
+|-ability|p2a: Incineroar|Intimidate|boost
+|-unboost|p1a: Victreebel|atk|1
+|-unboost|p1b: Sneasler|atk|1
+|move|p1b: Sneasler|Dire Claw|p2a: Incineroar
+|-damage|p2a: Incineroar|77/100
+|move|p2b: Sneasler|Poison Jab|p1a: Victreebel
+|-damage|p1a: Victreebel|0 fnt
+|-damage|p2b: Sneasler|52/100|[from] ability: Innards Out|[of] p1a: Victreebel
+|faint|p1a: Victreebel
+|
+|upkeep
+|
+|switch|p1a: Corviknight|Corviknight, L50, M|100/100
+|turn|4
+|
+|switch|p2b: Delphox|Delphox-Mega, L50, M|100/100
+|move|p2a: Incineroar|Fake Out|p1b: Sneasler
+|-damage|p1b: Sneasler|82/100
+|cant|p1b: Sneasler|flinch
+|move|p1a: Corviknight|Iron Defense|p1a: Corviknight
+|-boost|p1a: Corviknight|def|2
+|
+|upkeep
+|turn|5
+|
+|switch|p2a: Sinistcha|Sinistcha-Masterpiece, L50|100/100
+|move|p1b: Sneasler|Feint|p2b: Delphox
+|-damage|p2b: Delphox|92/100
+|move|p2b: Delphox|Heat Wave|p1b: Sneasler|[spread] p1a,p1b
+|-supereffective|p1a: Corviknight|1
+|-damage|p1a: Corviknight|32/100
+|-damage|p1b: Sneasler|28/100
+|move|p1a: Corviknight|Brave Bird|p2b: Delphox
+|-damage|p2b: Delphox|40/100
+|-damage|p1a: Corviknight|19/100|[from] Recoil
+|
+|-heal|p1a: Corviknight|24/100|[from] item: Leftovers
+|upkeep
+|turn|6
+|
+|move|p2a: Sinistcha|Rage Powder|p2a: Sinistcha
+|-singleturn|p2a: Sinistcha|move: Rage Powder
+|move|p2b: Delphox|Heat Wave|p1a: Corviknight|[spread] p1a,p1b
+|-supereffective|p1a: Corviknight|1
+|-damage|p1a: Corviknight|0 fnt
+|-damage|p1b: Sneasler|0 fnt
+|faint|p1a: Corviknight
+|faint|p1b: Sneasler
+|
+|upkeep
+|
+|switch|p1a: Sableye|Sableye, L50, F|100/100
+|turn|7
+|-message|Elektriktoad2 forfeited.
+|
+|win|Mell0Tea

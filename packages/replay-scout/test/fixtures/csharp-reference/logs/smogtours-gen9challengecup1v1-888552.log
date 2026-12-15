@@ -1,0 +1,39 @@
+|gametype|singles
+|player|p1|methemoiselle|nancy|
+|player|p2|starmaster|#starmaster|
+|gen|9
+|tier|[Gen 9] Challenge Cup 1v1
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Terastal Clause: You cannot Terastallize
+|clearpoke
+|poke|p1|Surskit, L91, F|
+|poke|p1|Infernape, L72, F|
+|poke|p1|Wigglytuff, L78, F|
+|poke|p1|Charmeleon, L80, F|
+|poke|p1|Pikipek, L92, F|
+|poke|p1|Ditto, L90|
+|poke|p2|Zekrom, L65|
+|poke|p2|Weezing-Galar, L75, F|
+|poke|p2|Gothita, L89, M|
+|poke|p2|Krookodile, L73, F|
+|poke|p2|Goomy, L88, F|
+|poke|p2|Frogadier, L80, M|
+|teampreview|1
+|
+|teamsize|p1|1
+|teamsize|p2|1
+|start
+|switch|p1a: Ditto|Ditto, L90|221/221
+|switch|p2a: Zekrom|Zekrom, L65|234/234
+|-transform|p1a: Ditto|p2a: Zekrom|[from] ability: Imposter
+|-ability|p1a: Ditto|Teravolt
+|-ability|p2a: Zekrom|Teravolt
+|turn|1
+|
+|move|p2a: Zekrom|Outrage|p1a: Ditto
+|-supereffective|p1a: Ditto
+|-crit|p1a: Ditto
+|-damage|p1a: Ditto|0 fnt
+|faint|p1a: Ditto
+|
+|win|starmaster

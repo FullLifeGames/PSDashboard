@@ -1,0 +1,41 @@
+|gametype|singles
+|player|p1|elodin|lucas|
+|player|p2|starmaster|#starmastersnow|
+|gen|9
+|tier|[Gen 9] Challenge Cup 1v1
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Terastal Clause: You cannot Terastallize
+|clearpoke
+|poke|p1|Duskull, L89, M|
+|poke|p1|Skeledirge, L72, F|
+|poke|p1|Cufant, L86, F|
+|poke|p1|Politoed, L74, F|
+|poke|p1|Iron Jugulis, L70|
+|poke|p1|Staravia, L85, M|
+|poke|p2|Wo-Chien, L70|
+|poke|p2|Grafaiai, L75, M|
+|poke|p2|Lampent, L83, F|
+|poke|p2|Amoonguss, L76, M|
+|poke|p2|Solosis, L90, M|
+|poke|p2|Cramorant, L76, F|
+|teampreview|1
+|
+|teamsize|p1|1
+|teamsize|p2|1
+|start
+|switch|p1a: Staravia|Staravia, L85, M|199/199
+|switch|p2a: Cramorant|Cramorant, L76, F|210/210
+|-ability|p1a: Staravia|Intimidate|boost
+|-unboost|p2a: Cramorant|atk|1
+|turn|1
+|
+|move|p1a: Staravia|Double-Edge|p2a: Cramorant
+|-damage|p2a: Cramorant|44/210
+|-damage|p1a: Staravia|144/199|[from] Recoil
+|move|p2a: Cramorant|Blizzard|p1a: Staravia
+|-supereffective|p1a: Staravia
+|-crit|p1a: Staravia
+|-damage|p1a: Staravia|0 fnt
+|faint|p1a: Staravia
+|
+|win|starmaster

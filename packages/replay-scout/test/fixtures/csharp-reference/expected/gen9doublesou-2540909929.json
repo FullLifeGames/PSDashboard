@@ -1,0 +1,139 @@
+{
+  "id": "gen9doublesou-2540909929",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 2,
+    "winner": "p1",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "eragon",
+        "leads": [
+          "Incineroar",
+          "Gholdengo"
+        ],
+        "brought": [
+          "Volcarona",
+          "Incineroar",
+          "Gholdengo"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "lctrem",
+        "leads": [
+          "Indeedee-F",
+          "Hatterene"
+        ],
+        "brought": [
+          "Indeedee-F",
+          "Diancie",
+          "Hatterene"
+        ],
+        "tera": {
+          "pokemon": "Diancie",
+          "type": "Grass",
+          "turn": 2
+        }
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Hatterene",
+        "turn": 1
+      },
+      {
+        "side": "p2",
+        "pokemon": "Indeedee-F",
+        "turn": 2
+      },
+      {
+        "side": "p2",
+        "pokemon": "Diancie",
+        "turn": 2
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Volcarona",
+        "lead": false,
+        "moves": [
+          "Heat Wave"
+        ]
+      },
+      {
+        "name": "Sinistcha",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Ursaluna-Bloodmoon",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Incineroar",
+        "ability": "Intimidate",
+        "lead": false,
+        "moves": [
+          "Parting Shot"
+        ]
+      },
+      {
+        "name": "Roaring Moon",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Gholdengo",
+        "lead": false,
+        "moves": [
+          "Make It Rain"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Hoopa-Unbound",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Indeedee-F",
+        "ability": "Psychic Surge",
+        "lead": false,
+        "moves": [
+          "Follow Me"
+        ]
+      },
+      {
+        "name": "Torkoal",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Diancie",
+        "teraType": "Grass",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Hatterene",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Ursaluna",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}
