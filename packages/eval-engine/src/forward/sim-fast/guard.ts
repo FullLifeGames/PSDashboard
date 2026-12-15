@@ -86,7 +86,13 @@ function liveHashes(): Record<string, string> {
 function check(lever: SimFastLever): boolean {
   const keys = FUNCTIONS.filter(([owner]) => owner === lever).flatMap(([, , name, names]) => names.map(fn => `${name}.${fn}`));
   if (keys.length === 0) return true;
-  const actual = liveHashes();
+  let actual: Record<string, string>;
+  try {
+    actual = liveHashes();
+  } catch (error) {
+    breakSimFast('hash-mismatch', `probe battle: ${error instanceof Error ? error.message : String(error)}`, [lever]);
+    return false;
+  }
   const tables = Object.values(pinned);
   if (tables.some(table => keys.every(key => table[key] === actual[key]))) return true;
   const changed = keys.filter(key => tables.every(table => table[key] !== actual[key]));

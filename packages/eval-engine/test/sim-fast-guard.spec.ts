@@ -2,14 +2,14 @@ import * as esm from '@pkmn/sim';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { advancePositionWithLog, createRootPosition, legalChoices, positionBattle } from '../src/forward-model';
 import { deserializeFromParsed, parseSearchState } from '../src/forward/parsed-state';
 import { forkBattle } from '../src/forward/position';
 import { restoreSideInvariants, serializeBattleStable } from '../src/forward/serialize';
 import { resetClosuresForTests, sharedClasses } from '../src/forward/sim-fast/clone';
 import { compileClosures } from '../src/forward/sim-fast/clone-plan';
-import { hashSources, PINNED_SIM_HASHES, setPinnedHashes } from '../src/forward/sim-fast/guard';
+import { guardPasses, hashSources, PINNED_SIM_HASHES, setPinnedHashes } from '../src/forward/sim-fast/guard';
 import { copyBattle, setTemplateHook } from '../src/forward/sim-fast/index';
 import {
   configureSimFast, resetSimFastForTests, SIM_FAST_LEVERS, simFastStatus, takeSimFastReport, type SimFastLever,
@@ -322,6 +322,22 @@ describe('the hash gate', () => {
       configureSimFast([lever], { forced: true });
       expect(play, key).toThrow(/sim-fast hash-mismatch/);
       expect(play, key).toThrow(/sim-fast hash-mismatch/);
+    }
+  });
+
+  test('a probe battle that throws: hash-mismatch and the standard path; forced, it throws', () => {
+    const probe = vi.spyOn(esm.Battle.prototype, 'initEffectState').mockImplementation(() => { throw new Error('no probe battle'); });
+    try {
+      setPinnedHashes(null);
+      configureSimFast(['rules']);
+      expect(guardPasses('rules')).toBe(false);
+      expect(simFastStatus()).toBe('hash-mismatch');
+      resetSimFastForTests();
+      setPinnedHashes(null);
+      configureSimFast(['rules'], { forced: true });
+      expect(() => guardPasses('rules')).toThrow(/sim-fast hash-mismatch: .*no probe battle/);
+    } finally {
+      probe.mockRestore();
     }
   });
 });
