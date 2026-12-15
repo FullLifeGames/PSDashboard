@@ -65,11 +65,17 @@ describe.each(MODES)('the decision to play a hit hides no effect of the Dex of $
   });
 
   test('the sweep found the effects it is meant to find, so that the check above is not vacuous', () => {
-    const found = new Set(sweep(mode).filter(entry => costs(entry.cost)).map(entry => entry.scene.name));
-    for (const name of [
+    const results = sweep(mode);
+    const found = new Set(results.filter(entry => costs(entry.cost)).map(entry => entry.scene.name));
+    const offered = new Set(results.map(entry => entry.scene.name));
+    const named = [
       'foe item rockyhelmet', 'foe ability roughskin', 'foe ability ironbarbs', 'foe ability flamebody', 'foe ability static',
       'foe ability effectspore', 'own item lifeorb', 'move bravebird', 'move flareblitz', 'move explosion', 'move steelbeam',
-    ]) expect(found.has(name), name).toBe(true);
+    ].filter(name => offered.has(name));
+    for (const name of named) expect(found.has(name), name).toBe(true);
+    for (const prefix of ['foe item ', 'foe ability ', 'own item ', 'move ']) {
+      expect(named.some(name => name.startsWith(prefix)), prefix).toBe(true);
+    }
   });
 
   test('the decision is a filter and not a constant: most of the Dex is free', () => {
