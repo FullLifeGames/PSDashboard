@@ -86,11 +86,12 @@ function buildPlan() {
     const changed = previousTag ? changedSince(previousTag, dir) : true;
     let reason;
     if (all) reason = 'selected by --all';
+    else if (published === version) reason = `${version} is on the registry already`;
     else if (published === null) reason = 'first publish: not on the registry yet';
     else if (!previousTag) reason = 'no earlier release tag';
     else if (changed) reason = `changed since ${previousTag}`;
     else reason = `unchanged since ${previousTag}, ${published} stays`;
-    const publish = all || published === null || !previousTag || changed;
+    const publish = all || (published !== version && (published === null || !previousTag || changed));
     return { short, name, dir, version, published, publish, reason };
   });
   const byName = new Map(entries.map(entry => [entry.name, entry]));

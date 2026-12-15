@@ -127,7 +127,7 @@ CI ([test.yml](./.github/workflows/test.yml)) runs on every push to master and o
 
 Bumping the version on `master` cuts a release (`npm version patch --workspaces --include-workspace-root --no-git-tag-version` moves the app and the three packages; the pull request with that commit is merged). The [release workflow](./.github/workflows/release.yml) builds the app, tags `v<version>`, and publishes a GitHub Release with `ps-dashboard-<version>.zip`.
 
-The same release publishes the three library packages at that version ([scripts/publish-packages.mjs](./scripts/publish-packages.mjs), `--dry-run` prints the plan). Each package names this repository and `release.yml` as its npm trusted publisher, so there is no npm secret and every published version carries a provenance attestation.
+The same release publishes the three library packages at that version ([scripts/publish-packages.mjs](./scripts/publish-packages.mjs), `--dry-run` prints the plan). Each package names this repository and `release.yml` as its npm trusted publisher, so there is no npm secret and every published version carries a provenance attestation. npm sets up a trusted publisher only for a package that is already on the registry, so a new package's first version is published by hand; the release then skips a version that is on the registry already. A new trusted publisher expires unless a publish uses it within 2 days, so it is set up right before the release that first publishes through it.
 
 The [pages workflow](./.github/workflows/pages.yml) deploys every push to `master` once its tests pass, and every release:
 
