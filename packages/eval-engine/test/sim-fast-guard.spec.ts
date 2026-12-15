@@ -10,7 +10,7 @@ import { restoreSideInvariants, serializeBattleStable } from '../src/forward/ser
 import { resetClosuresForTests, sharedClasses } from '../src/forward/sim-fast/clone';
 import { compileClosures } from '../src/forward/sim-fast/clone-plan';
 import { guardPasses, hashSources, PINNED_SIM_HASHES, setPinnedHashes } from '../src/forward/sim-fast/guard';
-import { copyBattle, setTemplateHook } from '../src/forward/sim-fast/index';
+import { adoptTemplate, copyBattle, setTemplateHook } from '../src/forward/sim-fast/index';
 import {
   configureSimFast, resetSimFastForTests, SIM_FAST_LEVERS, simFastStatus, takeSimFastReport, type SimFastLever,
 } from '../src/forward/sim-fast/state';
@@ -339,5 +339,28 @@ describe('the hash gate', () => {
     } finally {
       probe.mockRestore();
     }
+  });
+});
+
+describe('templates', () => {
+  test('a template keeps an emptied key its own teams\' constructor creates, and drops it for other teams', () => {
+    class TeamKeyed extends esm.Battle {
+      constructor(options: ConstructorParameters<typeof esm.Battle>[0]) {
+        super(options);
+        if (JSON.stringify(options.p1?.team).includes('Mew')) (this as unknown as Record<string, unknown>).teamKey = undefined;
+      }
+    }
+    const template = (species: string) => {
+      const team = esm.Teams.pack([{ name: species, species, item: '', ability: 'No Ability', moves: ['tackle'], nature: 'Hardy',
+        evs: {}, ivs: {}, level: 50, gender: '' }] as unknown as esm.PokemonSet[]);
+      const battle = new esm.Battle({ formatid: esm.toID('gen9customgame'), seed: '1,2,3,4', p1: { name: 'x', team }, p2: { name: 'y', team: TEAM } });
+      Object.setPrototypeOf(battle, TeamKeyed.prototype);
+      (battle as unknown as Record<string, unknown>).teamKey = undefined;
+      return adoptTemplate(battle);
+    };
+    configureSimFast(['clone']);
+    expect(Object.hasOwn(template('Pikachu'), 'teamKey')).toBe(false);
+    expect(Object.hasOwn(template('Mew'), 'teamKey')).toBe(true);
+    expect(Object.hasOwn(template('Pikachu'), 'teamKey')).toBe(false);
   });
 });
