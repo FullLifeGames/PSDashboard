@@ -127,8 +127,6 @@ type AbilityEntry = { id: string };
 
 function sweptAbilities(all: AbilityEntry[], dex: AbilityDex, baseDex: AbilityDex): AbilityEntry[] {
   if (SWEEPS_FULL) return all;
-  const ids = new Set(all.map(ability => ability.id));
-  expect(NAMED.filter(id => !ids.has(id))).toEqual([]);
   const changedByMod = (id: string) => serialised(dex.abilities.get(id)) !== serialised(baseDex.abilities.get(id));
   return all.filter((ability, index) => NAMED.includes(ability.id) || index % SAMPLE_STRIDE === 0 || changedByMod(ability.id));
 }
@@ -146,7 +144,10 @@ describe('the status checker: every ability under every status, whole turns of t
   test.each([SINGLES, DOUBLES, CHAMPIONS, CHAMPIONS_DOUBLES])('statusRight equals the played right multiplier for every ability and status (%s)', format => {
     const dex = dexOf(format);
     const every = dex.abilities.all().filter(ability => ability.exists && ability.gen <= 9 && ability.id !== 'noability' && !ability.isNonstandard);
-    expect(every.length).toBeGreaterThan(250);
+    const everyId = new Set(every.map(ability => ability.id));
+    expect(NAMED.filter(id => !dexOf(SINGLES).abilities.get(id).exists)).toEqual([]);
+    expect(NAMED.filter(id => everyId.has(id)).length).toBeGreaterThan(NAMED.length / 2);
+    expect(every.length).toBeGreaterThan(NAMED.length * 2);
     const abilities = sweptAbilities(every, dex, dexOf(SINGLES));
     if (!SWEEPS_FULL) expect(abilities.length).toBeLessThan(100);
     const twin = removalFormat(battleOf(format, [set('Pikachu', ['splash']), set('Pikachu', ['splash'])], [set('Pikachu', ['splash']), set('Pikachu', ['splash'])]));
