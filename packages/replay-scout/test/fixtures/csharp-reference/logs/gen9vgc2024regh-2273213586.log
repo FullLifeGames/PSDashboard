@@ -1,0 +1,52 @@
+|gametype|doubles
+|player|p1|Aditya1|101|1078
+|player|p2|Shadowknight16|102|1127
+|teamsize|p1|6
+|teamsize|p2|6
+|gen|9
+|tier|[Gen 9] VGC 2024 Reg H
+|rated|
+|rule|Species Clause: Limit one of each Pokémon
+|rule|Item Clause: Limit 1 of each item
+|clearpoke
+|poke|p1|Annihilape, L50, M|
+|poke|p1|Ninetales-Alola, L50, F|
+|poke|p1|Talonflame, L50, M|
+|poke|p1|Garchomp, L50, M|
+|poke|p1|Vivillon-Ocean, L50, F|
+|poke|p1|Gholdengo, L50|
+|poke|p2|Cetitan, L50, F|
+|poke|p2|Maushold-Four, L50|
+|poke|p2|Flamigo, L50, F|
+|poke|p2|Ninetales-Alola, L50, M|
+|poke|p2|Archaludon, L50, M|
+|poke|p2|Kommo-o, L50, M|
+|teampreview|4
+|
+|start
+|switch|p1a: Vivillon|Vivillon-Ocean, L50, F|100/100
+|switch|p1b: Garchomp|Garchomp, L50, M|100/100
+|switch|p2a: Ninetales|Ninetales-Alola, L50, M|100/100
+|switch|p2b: Cetitan|Cetitan, L50, F|100/100
+|-weather|Snow|[from] ability: Snow Warning|[of] p2a: Ninetales
+|turn|1
+|
+|move|p2b: Cetitan|Protect|p2b: Cetitan
+|-singleturn|p2b: Cetitan|Protect
+|move|p2a: Ninetales|Blizzard|p1b: Garchomp|[spread] p1a,p1b
+|-supereffective|p1a: Vivillon
+|-supereffective|p1b: Garchomp
+|-enditem|p1a: Vivillon|Focus Sash
+|-damage|p1a: Vivillon|1/100
+|-damage|p1b: Garchomp|0 fnt
+|faint|p1b: Garchomp
+|move|p1a: Vivillon|Sleep Powder|p2b: Cetitan
+|-activate|p2b: Cetitan|move: Protect
+|
+|-weather|Snow|[upkeep]
+|upkeep
+|-message|Aditya1 forfeited.
+|
+|win|Shadowknight16
+|player|p1|
+|player|p2|

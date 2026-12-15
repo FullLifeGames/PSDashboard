@@ -1,0 +1,202 @@
+|player|p1|MCVPodge|1
+|teamsize|p1|6
+|player|p2|Lord meganium|164
+|teamsize|p2|6
+|gametype|singles
+|gen|1
+|tier|[Gen 1] Random Battle
+|seed|7843,29984,62986,62000,14831,48841,40744,19362,13162,36582,60891,39745
+|rule|Sleep Clause Mod: Limit one foe put to sleep
+|rule|HP Percentage Mod: HP is shown in percentages
+|
+|start
+|switch|p1a: Zapdos|, L68|100/100
+|switch|p2a: Hitmonchan|, L74|100/100
+|turn|1
+|choice|move drillpeck|switch 5
+|
+|switch|p2a: Snorlax|, L68|100/100
+|move|p1a: Zapdos|Drill Peck|p2a: Snorlax
+|-damage|p2a: Snorlax|78/100
+|
+|upkeep
+|turn|2
+|choice|move thunderwave|move amnesia
+|
+|move|p1a: Zapdos|Thunder Wave|p2a: Snorlax
+|-status|p2a: Snorlax|par
+|move|p2a: Snorlax|Amnesia|p2a: Snorlax
+|-boost|p2a: Snorlax|spd|2
+|-boost|p2a: Snorlax|spa|2
+|
+|upkeep
+|turn|3
+|choice|switch 3|move blizzard
+|
+|switch|p1a: Meowth|, L88|100/100
+|cant|p2a: Snorlax|par
+|
+|upkeep
+|turn|4
+|choice|move slash|move bodyslam
+|
+|move|p1a: Meowth|Slash|p2a: Snorlax
+|-crit|p2a: Snorlax
+|-damage|p2a: Snorlax|38/100 par
+|move|p2a: Snorlax|Body Slam|p1a: Meowth
+|-damage|p1a: Meowth|63/100
+|
+|upkeep
+|turn|5
+|choice|move slash|move blizzard
+|
+|move|p1a: Meowth|Slash|p2a: Snorlax
+|-crit|p2a: Snorlax
+|-damage|p2a: Snorlax|0 fnt
+|faint|p2a: Snorlax
+|choice||switch 5
+|
+|switch|p2a: Hitmonchan|, L74|100/100
+|turn|6
+|choice|switch 3|move agility
+|
+|switch|p1a: Zapdos|, L68|100/100
+|move|p2a: Hitmonchan|Agility|p2a: Hitmonchan
+|-boost|p2a: Hitmonchan|spe|2
+|
+|upkeep
+|turn|7
+|choice|move agility|move seismictoss
+|
+|move|p2a: Hitmonchan|Seismic Toss|p1a: Zapdos
+|-damage|p1a: Zapdos|72/100
+|move|p1a: Zapdos|Agility|p1a: Zapdos
+|-boost|p1a: Zapdos|spe|2
+|
+|upkeep
+|turn|8
+|choice|move drillpeck|move seismictoss
+|
+|move|p1a: Zapdos|Drill Peck|p2a: Hitmonchan
+|-supereffective|p2a: Hitmonchan
+|-damage|p2a: Hitmonchan|39/100
+|move|p2a: Hitmonchan|Seismic Toss|p1a: Zapdos
+|-damage|p1a: Zapdos|44/100
+|
+|upkeep
+|turn|9
+|choice|move drillpeck|move seismictoss
+|
+|move|p1a: Zapdos|Drill Peck|p2a: Hitmonchan
+|-supereffective|p2a: Hitmonchan
+|-damage|p2a: Hitmonchan|0 fnt
+|faint|p2a: Hitmonchan
+|choice||switch 3
+|
+|switch|p2a: Mr. Mime|, L74|100/100
+|turn|10
+|choice|move thunderbolt|move psychic
+|
+|move|p1a: Zapdos|Thunderbolt|p2a: Mr. Mime
+|-damage|p2a: Mr. Mime|59/100
+|move|p2a: Mr. Mime|Psychic|p1a: Zapdos
+|-damage|p1a: Zapdos|18/100
+|
+|upkeep
+|turn|11
+|choice|move thunderbolt|move psychic
+|
+|move|p1a: Zapdos|Thunderbolt|p2a: Mr. Mime
+|-damage|p2a: Mr. Mime|20/100
+|-status|p2a: Mr. Mime|par
+|move|p2a: Mr. Mime|Psychic|p1a: Zapdos
+|-crit|p1a: Zapdos
+|-damage|p1a: Zapdos|0 fnt
+|faint|p1a: Zapdos
+|choice|switch 3|
+|
+|switch|p1a: Meowth|, L88|63/100
+|turn|12
+|choice|move slash|move psychic
+|
+|move|p1a: Meowth|Slash|p2a: Mr. Mime
+|-crit|p2a: Mr. Mime
+|-damage|p2a: Mr. Mime|0 fnt
+|faint|p2a: Mr. Mime
+|choice||switch 6
+|
+|switch|p2a: Beedrill|, L74|100/100
+|turn|13
+|choice|move slash|move doubleedge
+|
+|move|p1a: Meowth|Slash|p2a: Beedrill
+|-crit|p2a: Beedrill
+|-damage|p2a: Beedrill|25/100
+|move|p2a: Beedrill|Double-Edge|p1a: Meowth
+|-damage|p1a: Meowth|31/100
+|-damage|p2a: Beedrill|17/100|[from] Recoil|[of] p1a: Meowth
+|
+|upkeep
+|turn|14
+|choice|move slash|move doubleedge
+|
+|move|p1a: Meowth|Slash|p2a: Beedrill
+|-crit|p2a: Beedrill
+|-damage|p2a: Beedrill|0 fnt
+|faint|p2a: Beedrill
+|choice||switch 2
+|
+|switch|p2a: Articuno|, L74|100/100
+|turn|15
+|choice|move slash|move icebeam
+|
+|move|p1a: Meowth|Slash|p2a: Articuno
+|-crit|p2a: Articuno
+|-damage|p2a: Articuno|60/100
+|move|p2a: Articuno|Ice Beam|p1a: Meowth
+|-crit|p1a: Meowth
+|-damage|p1a: Meowth|0 fnt
+|faint|p1a: Meowth
+|choice|switch 6|
+|
+|switch|p1a: Magneton|, L74|100/100
+|turn|16
+|choice|move thunderwave|move blizzard
+|
+|move|p2a: Articuno|Blizzard|p1a: Magneton
+|-damage|p1a: Magneton|55/100
+|move|p1a: Magneton|Thunder Wave|p2a: Articuno
+|-status|p2a: Articuno|par
+|
+|upkeep
+|turn|17
+|choice|move thunderbolt|move blizzard
+|
+|move|p1a: Magneton|Thunderbolt|p2a: Articuno
+|-crit|p2a: Articuno
+|-supereffective|p2a: Articuno
+|-damage|p2a: Articuno|0 fnt
+|faint|p2a: Articuno
+|choice||switch 4
+|
+|switch|p2a: Pidgey|, L88|100/100
+|turn|18
+|choice|move thunderwave|move mirrormove
+|
+|move|p2a: Pidgey|Mirror Move|p2a: Pidgey
+|move|p2a: Pidgey|Thunderbolt|p1a: Magneton|[from]Mirror Move
+|-resisted|p1a: Magneton
+|-damage|p1a: Magneton|47/100
+|move|p1a: Magneton|Thunder Wave|p2a: Pidgey
+|-status|p2a: Pidgey|par
+|
+|upkeep
+|turn|19
+|choice|move thunderbolt|move doubleedge
+|
+|move|p1a: Magneton|Thunderbolt|p2a: Pidgey
+|-supereffective|p2a: Pidgey
+|-damage|p2a: Pidgey|0 fnt
+|faint|p2a: Pidgey
+|
+|win|MCVPodge

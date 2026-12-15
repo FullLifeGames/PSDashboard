@@ -1,0 +1,118 @@
+|gametype|doubles
+|player|p1|daniiivgc|lucas|1692
+|player|p2|trchlt1|1|1747
+|gen|9
+|tier|[Gen 9] VGC 2025 Reg I
+|rated|
+|rule|Species Clause: Limit one of each Pokémon
+|rule|Item Clause: Limit 1 of each item
+|clearpoke
+|poke|p1|Infernape, L50, F|
+|poke|p1|Groudon, L50|
+|poke|p1|Walking Wake, L50|
+|poke|p1|Raging Bolt, L50|
+|poke|p1|Zacian-*, L50|
+|poke|p1|Annihilape, L50, M|
+|poke|p2|Miraidon, L50|
+|poke|p2|Zamazenta-*, L50|
+|poke|p2|Entei, L50|
+|poke|p2|Grimmsnarl, L50, M|
+|poke|p2|Iron Bundle, L50|
+|poke|p2|Iron Hands, L50|
+|teampreview|4
+|
+|teamsize|p1|4
+|teamsize|p2|4
+|start
+|switch|p1a: Infernape|Infernape, L50, F|100/100
+|switch|p1b: Groudon|Groudon, L50|100/100
+|switch|p2a: Iron Bundle|Iron Bundle, L50|100/100
+|switch|p2b: Zamazenta|Zamazenta-Crowned, L50|100/100
+|-ability|p2b: Zamazenta|Dauntless Shield|boost
+|-boost|p2b: Zamazenta|def|1
+|-weather|SunnyDay|[from] ability: Drought|[of] p1b: Groudon
+|turn|1
+|
+|move|p1a: Infernape|Fake Out|p2a: Iron Bundle
+|-damage|p2a: Iron Bundle|89/100
+|cant|p2a: Iron Bundle|flinch
+|move|p2b: Zamazenta|Body Press|p1b: Groudon
+|-damage|p1b: Groudon|54/100
+|move|p1b: Groudon|Precipice Blades|p2b: Zamazenta|[spread] p2a
+|-miss|p1b: Groudon|p2b: Zamazenta
+|-damage|p2a: Iron Bundle|22/100
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|turn|2
+|
+|move|p2a: Iron Bundle|Encore|p1a: Infernape
+|-start|p1a: Infernape|Encore
+|move|p2b: Zamazenta|Body Press|p1b: Groudon
+|-damage|p1b: Groudon|8/100
+|move|p1a: Infernape|Fake Out||[still]
+|-hint|Fake Out only works on your first turn out.
+|-fail|p1a: Infernape
+|move|p1b: Groudon|Precipice Blades|p2a: Iron Bundle|[spread] p2a
+|-miss|p1b: Groudon|p2b: Zamazenta
+|-damage|p2a: Iron Bundle|0 fnt
+|faint|p2a: Iron Bundle
+|-end|p2a: Iron Bundle|Quark Drive|[silent]
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|
+|switch|p2a: Iron Hands|Iron Hands, L50|100/100
+|turn|3
+|
+|switch|p1a: Zacian|Zacian-Crowned, L50|100/100
+|-ability|p1a: Zacian|Intrepid Sword|boost
+|-boost|p1a: Zacian|atk|1
+|move|p2b: Zamazenta|Body Press|p1b: Groudon
+|-damage|p1b: Groudon|0 fnt
+|faint|p1b: Groudon
+|move|p2a: Iron Hands|Low Kick|p1a: Zacian
+|-damage|p1a: Zacian|43/100
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|
+|switch|p1b: Infernape|Infernape, L50, F|100/100
+|turn|4
+|
+|move|p1b: Infernape|Fake Out|p2b: Zamazenta
+|-resisted|p2b: Zamazenta
+|-damage|p2b: Zamazenta|99/100
+|move|p1a: Zacian|Play Rough|p2a: Iron Hands
+|-supereffective|p2a: Iron Hands
+|-damage|p2a: Iron Hands|0 fnt
+|faint|p2a: Iron Hands
+|-end|p2a: Iron Hands|Quark Drive|[silent]
+|cant|p2b: Zamazenta|flinch
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|
+|switch|p2a: Grimmsnarl|Grimmsnarl, L50, M|100/100
+|turn|5
+|
+|move|p2a: Grimmsnarl|Thunder Wave|p1a: Zacian
+|-status|p1a: Zacian|par
+|move|p2b: Zamazenta|Body Press|p1a: Zacian
+|-damage|p1a: Zacian|0 fnt
+|faint|p1a: Zacian
+|move|p1b: Infernape|Flamethrower|p2b: Zamazenta
+|-supereffective|p2b: Zamazenta
+|-damage|p2b: Zamazenta|0 fnt
+|faint|p2b: Zamazenta
+|
+|-weather|none
+|upkeep
+|
+|switch|p1a: Raging Bolt|Raging Bolt, L50|100/100
+|turn|6
+|-message|trchlt1 forfeited.
+|
+|win|daniiivgc
+|player|p2|
+|player|p1|

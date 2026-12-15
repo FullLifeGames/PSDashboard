@@ -1,0 +1,185 @@
+|gametype|doubles
+|player|p1|Sunny_zong|bugsy|1557
+|player|p2|roykeenkennedy|101|1682
+|gen|9
+|tier|[Gen 9] VGC 2026 Reg I
+|rated|
+|rule|Species Clause: Limit one of each Pokémon
+|rule|Item Clause: Limit 1 of each item
+|clearpoke
+|poke|p1|Glimmora, L50, F|
+|poke|p1|Tatsugiri, L50, F|
+|poke|p1|Dondozo, L50, M|
+|poke|p1|Calyrex-Shadow, L50|
+|poke|p1|Kyogre, L50|
+|poke|p1|Grimmsnarl, L50, M|
+|poke|p2|Calyrex-Ice, L50|
+|poke|p2|Annihilape, L50, F|
+|poke|p2|Grimmsnarl, L50, M|
+|poke|p2|Sinistcha-Masterpiece, L50|
+|poke|p2|Miraidon, L50|
+|poke|p2|Iron Hands, L50|
+|teampreview|4
+|
+|teamsize|p1|4
+|teamsize|p2|4
+|start
+|switch|p1a: Grimmsnarl|Grimmsnarl, L50, M|100/100
+|switch|p1b: Glimmora|Glimmora, L50, F|100/100
+|switch|p2a: Miraidon|Miraidon, L50|100/100
+|switch|p2b: Grimmsnarl|Grimmsnarl, L50, M|100/100
+|-fieldstart|move: Electric Terrain|[from] ability: Hadron Engine|[of] p2a: Miraidon
+|turn|1
+|
+|switch|p2b: Sinistcha|Sinistcha-Masterpiece, L50|100/100
+|-terastallize|p2a: Miraidon|Electric
+|move|p1a: Grimmsnarl|Light Screen|p1a: Grimmsnarl
+|-sidestart|p1: Sunny_zong|move: Light Screen
+|move|p2a: Miraidon|Electro Drift|p2b: Sinistcha
+|-resisted|p2b: Sinistcha
+|-damage|p2b: Sinistcha|32/100
+|-damage|p2a: Miraidon|84/100|[from] item: Rocky Helmet|[of] p2b: Sinistcha
+|move|p1b: Glimmora|Toxic Spikes|p2b: Sinistcha
+|-sidestart|p2: roykeenkennedy|move: Toxic Spikes
+|
+|-damage|p1a: Grimmsnarl|88/100|[from] item: Sticky Barb
+|upkeep
+|turn|2
+|player|p2|
+|player|p2|roykeenkennedy|101|
+|
+|move|p1a: Grimmsnarl|Trick|p2a: Miraidon
+|-activate|p1a: Grimmsnarl|move: Trick|[of] p2a: Miraidon
+|-item|p2a: Miraidon|Sticky Barb|[from] move: Trick
+|-item|p1a: Grimmsnarl|Assault Vest|[from] move: Trick
+|move|p2a: Miraidon|Electro Drift|p1b: Glimmora
+|-enditem|p1b: Glimmora|Focus Sash
+|-damage|p1b: Glimmora|1/100
+|move|p1b: Glimmora|Mortal Spin|p2b: Sinistcha|[spread] p2a,p2b
+|-damage|p2a: Miraidon|79/100
+|-damage|p2b: Sinistcha|27/100
+|-status|p2a: Miraidon|psn
+|-status|p2b: Sinistcha|psn
+|-damage|p1b: Glimmora|0 fnt|[from] item: Rocky Helmet|[of] p2b: Sinistcha
+|faint|p1b: Glimmora
+|move|p2b: Sinistcha|Matcha Gotcha|p1a: Grimmsnarl
+|-damage|p1a: Grimmsnarl|74/100
+|-heal|p2b: Sinistcha|35/100 psn|[from] drain|[of] p1a: Grimmsnarl
+|
+|-damage|p2a: Miraidon|67/100 psn|[from] psn
+|-damage|p2b: Sinistcha|23/100 psn|[from] psn
+|upkeep
+|
+|switch|p1b: Dondozo|Dondozo, L50, M|100/100
+|turn|3
+|
+|switch|p1a: Tatsugiri|Tatsugiri, L50, F|100/100
+|-activate|p1a: Tatsugiri|ability: Commander|[of] p1b: Dondozo
+|-boost|p1b: Dondozo|atk|2
+|-boost|p1b: Dondozo|spa|2
+|-boost|p1b: Dondozo|spe|2
+|-boost|p1b: Dondozo|def|2
+|-boost|p1b: Dondozo|spd|2
+|-terastallize|p1b: Dondozo|Grass
+|move|p2a: Miraidon|Draco Meteor|p1b: Dondozo
+|-damage|p1b: Dondozo|76/100
+|-unboost|p2a: Miraidon|spa|2
+|move|p1b: Dondozo|Order Up|p2b: Sinistcha
+|-damage|p2b: Sinistcha|0 fnt
+|faint|p2b: Sinistcha
+|-boost|p1b: Dondozo|atk|1
+|
+|-heal|p1b: Dondozo|82/100|[from] item: Leftovers
+|-damage|p2a: Miraidon|55/100 psn|[from] psn
+|upkeep
+|
+|switch|p2b: Calyrex|Calyrex-Ice, L50|100/100
+|-ability|p2b: Calyrex|As One
+|-ability|p2b: Calyrex|Unnerve
+|-status|p2b: Calyrex|psn
+|turn|4
+|
+|move|p1b: Dondozo|Protect|p1b: Dondozo
+|-singleturn|p1b: Dondozo|Protect
+|move|p2a: Miraidon|Draco Meteor|p1b: Dondozo
+|-activate|p1b: Dondozo|move: Protect
+|move|p2b: Calyrex|Glacial Lance|p1b: Dondozo|[spread] 
+|-miss|p2b: Calyrex|p1a: Tatsugiri
+|-activate|p1b: Dondozo|move: Protect
+|
+|-heal|p1b: Dondozo|88/100|[from] item: Leftovers
+|-damage|p2a: Miraidon|43/100 psn|[from] psn
+|-damage|p2b: Calyrex|88/100 psn|[from] psn
+|upkeep
+|turn|5
+|
+|move|p2a: Miraidon|Draco Meteor|p1b: Dondozo
+|-damage|p1b: Dondozo|63/100
+|-unboost|p2a: Miraidon|spa|2
+|move|p1b: Dondozo|Order Up|p2b: Calyrex
+|-crit|p2b: Calyrex
+|-damage|p2b: Calyrex|48/100 psn
+|-boost|p1b: Dondozo|atk|1
+|move|p2b: Calyrex|Glacial Lance|p1a: Tatsugiri|[spread] p1b
+|-miss|p2b: Calyrex|p1a: Tatsugiri
+|-supereffective|p1b: Dondozo
+|-damage|p1b: Dondozo|32/100
+|
+|-heal|p1b: Dondozo|39/100|[from] item: Leftovers
+|-damage|p2a: Miraidon|30/100 psn|[from] psn
+|-damage|p2b: Calyrex|36/100 psn|[from] psn
+|-sideend|p1: Sunny_zong|move: Light Screen
+|-fieldend|move: Electric Terrain
+|upkeep
+|turn|6
+|
+|switch|p2a: Grimmsnarl|Grimmsnarl, L50, M|100/100
+|-status|p2a: Grimmsnarl|psn
+|move|p1b: Dondozo|Protect|p1b: Dondozo
+|-singleturn|p1b: Dondozo|Protect
+|move|p2b: Calyrex|Trick Room|p2b: Calyrex
+|-fieldstart|move: Trick Room|[of] p2b: Calyrex
+|
+|-heal|p1b: Dondozo|45/100|[from] item: Leftovers
+|-damage|p2b: Calyrex|24/100 psn|[from] psn
+|-damage|p2a: Grimmsnarl|88/100 psn|[from] psn
+|upkeep
+|turn|7
+|
+|move|p2b: Calyrex|Glacial Lance|p1b: Dondozo|[spread] p1b
+|-miss|p2b: Calyrex|p1a: Tatsugiri
+|-supereffective|p1b: Dondozo
+|-damage|p1b: Dondozo|12/100
+|move|p2a: Grimmsnarl|Spirit Break|p1b: Dondozo
+|-damage|p1b: Dondozo|3/100
+|-unboost|p1b: Dondozo|spa|1
+|move|p1b: Dondozo|Dive||[still]
+|-prepare|p1b: Dondozo|Dive
+|
+|-heal|p1b: Dondozo|9/100|[from] item: Leftovers
+|-damage|p2b: Calyrex|12/100 psn|[from] psn
+|-damage|p2a: Grimmsnarl|76/100 psn|[from] psn
+|upkeep
+|turn|8
+|
+|move|p2a: Grimmsnarl|Reflect|p2a: Grimmsnarl
+|-sidestart|p2: roykeenkennedy|Reflect
+|move|p2b: Calyrex|Glacial Lance|p1b: Dondozo|[spread] 
+|-miss|p2b: Calyrex|p1a: Tatsugiri
+|-miss|p2b: Calyrex|p1b: Dondozo
+|move|p1b: Dondozo|Dive|p2b: Calyrex|[from] lockedmove
+|-damage|p2b: Calyrex|0 fnt
+|faint|p2b: Calyrex
+|
+|-heal|p1b: Dondozo|15/100|[from] item: Leftovers
+|-damage|p2a: Grimmsnarl|63/100 psn|[from] psn
+|upkeep
+|
+|switch|p2b: Miraidon|Miraidon, L50, tera:Electric|30/100 psn
+|-fieldstart|move: Electric Terrain|[from] ability: Hadron Engine|[of] p2b: Miraidon
+|turn|9
+|-message|roykeenkennedy forfeited.
+|
+|win|Sunny_zong
+|player|p2|
+|player|p1|

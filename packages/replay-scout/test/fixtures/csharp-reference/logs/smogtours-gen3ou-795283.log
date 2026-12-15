@@ -1,0 +1,678 @@
+|gametype|singles
+|player|p1|SOULWIND|#wcop2024spain2|
+|player|p2|crucify|#splxiiisharks|
+|teamsize|p1|6
+|teamsize|p2|6
+|gen|3
+|tier|[Gen 3] OU
+|rule|Sleep Clause Mod: Limit one foe put to sleep
+|rule|Switch Priority Clause Mod: Faster Pokémon switch first
+|rule|Species Clause: Limit one of each Pokémon
+|rule|OHKO Clause: OHKO moves are banned
+|rule|Evasion Items Clause: Evasion items are banned
+|rule|Evasion Moves Clause: Evasion moves are banned
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|One Boost Passer Clause: Limit one Baton Passer that has a way to boost its stats
+|rule|Freeze Clause Mod: Limit one foe frozen
+|
+|start
+|switch|p1a: Zapdos|Zapdos|100/100
+|switch|p2a: Image|Jynx, F|100/100
+|turn|1
+|
+|move|p2a: Image|Lovely Kiss|p1a: Zapdos
+|-status|p1a: Zapdos|slp|[from] move: Lovely Kiss
+|cant|p1a: Zapdos|slp
+|
+|upkeep
+|turn|2
+|
+|switch|p1a: Tyranitar|Tyranitar, M|100/100
+|-weather|Sandstorm|[from] ability: Sand Stream|[of] p1a: Tyranitar
+|move|p2a: Image|Substitute|p2a: Image
+|-start|p2a: Image|Substitute
+|-damage|p2a: Image|76/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Image|70/100|[from] Sandstorm
+|-heal|p2a: Image|76/100|[from] item: Leftovers
+|upkeep
+|turn|3
+|
+|switch|p1a: Blissey|Blissey, F|100/100
+|move|p2a: Image|Ice Beam|p1a: Blissey
+|-damage|p1a: Blissey|83/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Image|70/100|[from] Sandstorm
+|-damage|p1a: Blissey|77/100|[from] Sandstorm
+|-heal|p2a: Image|76/100|[from] item: Leftovers
+|-heal|p1a: Blissey|83/100|[from] item: Leftovers
+|upkeep
+|turn|4
+|
+|move|p2a: Image|Ice Beam|p1a: Blissey
+|-damage|p1a: Blissey|67/100
+|move|p1a: Blissey|Seismic Toss|p2a: Image
+|-end|p2a: Image|Substitute
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Image|70/100|[from] Sandstorm
+|-damage|p1a: Blissey|61/100|[from] Sandstorm
+|-heal|p2a: Image|76/100|[from] item: Leftovers
+|-heal|p1a: Blissey|67/100|[from] item: Leftovers
+|upkeep
+|turn|5
+|
+|switch|p2a: Watching T.V.|Metagross, shiny|100/100
+|move|p1a: Blissey|Seismic Toss|p2a: Watching T.V.
+|-damage|p2a: Watching T.V.|71/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Blissey|61/100|[from] Sandstorm
+|-heal|p2a: Watching T.V.|77/100|[from] item: Leftovers
+|-heal|p1a: Blissey|67/100|[from] item: Leftovers
+|upkeep
+|turn|6
+|
+|switch|p1a: Swampert|Swampert, M|100/100
+|move|p2a: Watching T.V.|Meteor Mash|p1a: Swampert
+|-resisted|p1a: Swampert
+|-damage|p1a: Swampert|81/100
+|-boost|p2a: Watching T.V.|atk|1
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p2a: Watching T.V.|84/100|[from] item: Leftovers
+|-heal|p1a: Swampert|87/100|[from] item: Leftovers
+|upkeep
+|turn|7
+|
+|switch|p2a: Cry for Me|Gengar, F|100/100
+|move|p1a: Swampert|Hydro Pump|p2a: Cry for Me
+|-damage|p2a: Cry for Me|63/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|57/100|[from] Sandstorm
+|-heal|p2a: Cry for Me|63/100|[from] item: Leftovers
+|-heal|p1a: Swampert|93/100|[from] item: Leftovers
+|upkeep
+|turn|8
+|
+|switch|p1a: Tyranitar|Tyranitar, M|100/100
+|move|p2a: Cry for Me|Giga Drain|p1a: Tyranitar
+|-supereffective|p1a: Tyranitar
+|-damage|p1a: Tyranitar|68/100
+|-heal|p2a: Cry for Me|83/100|[from] drain|[of] p1a: Tyranitar
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|77/100|[from] Sandstorm
+|-heal|p2a: Cry for Me|83/100|[from] item: Leftovers
+|-heal|p1a: Tyranitar|74/100|[from] item: Leftovers
+|upkeep
+|turn|9
+|
+|switch|p2a: Killing Time|Dugtrio, F|100/100
+|move|p1a: Tyranitar|Crunch|p2a: Killing Time
+|-damage|p2a: Killing Time|20/100
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p1a: Tyranitar|80/100|[from] item: Leftovers
+|upkeep
+|turn|10
+|
+|move|p2a: Killing Time|Earthquake|p1a: Tyranitar
+|-supereffective|p1a: Tyranitar
+|-damage|p1a: Tyranitar|0 fnt
+|faint|p1a: Tyranitar
+|
+|switch|p1a: Forretress|Forretress, F|100/100
+|
+|-weather|Sandstorm|[upkeep]
+|upkeep
+|turn|11
+|
+|move|p2a: Killing Time|Earthquake|p1a: Forretress
+|-damage|p1a: Forretress|59/100
+|move|p1a: Forretress|Spikes|p2a: Killing Time
+|-sidestart|p2: crucify|Spikes
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p1a: Forretress|65/100|[from] item: Leftovers
+|upkeep
+|turn|12
+|
+|switch|p2a: That's My Floor|Claydol|100/100
+|move|p1a: Forretress|Earthquake|p2a: That's My Floor
+|-immune|p2a: That's My Floor
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p1a: Forretress|71/100|[from] item: Leftovers
+|upkeep
+|turn|13
+|
+|switch|p1a: Salamence|Salamence, F|100/100
+|-ability|p1a: Salamence|Intimidate|boost
+|-unboost|p2a: That's My Floor|atk|1
+|move|p2a: That's My Floor|Rapid Spin|p1a: Salamence
+|-damage|p1a: Salamence|98/100
+|-sideend|p2: crucify|Spikes|[from] move: Rapid Spin|[of] p2a: That's My Floor
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Salamence|91/100|[from] Sandstorm
+|-heal|p1a: Salamence|98/100|[from] item: Leftovers
+|upkeep
+|turn|14
+|
+|switch|p2a: AngelOnASatellite|Suicune|100/100
+|move|p1a: Salamence|Fire Blast|p2a: AngelOnASatellite|[miss]
+|-miss|p1a: Salamence|p2a: AngelOnASatellite
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Salamence|91/100|[from] Sandstorm
+|-damage|p2a: AngelOnASatellite|94/100|[from] Sandstorm
+|-heal|p1a: Salamence|98/100|[from] item: Leftovers
+|-heal|p2a: AngelOnASatellite|100/100|[from] item: Leftovers
+|upkeep
+|turn|15
+|
+|switch|p1a: Blissey|Blissey, F|67/100
+|move|p2a: AngelOnASatellite|Ice Beam|p1a: Blissey
+|-damage|p1a: Blissey|58/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: AngelOnASatellite|94/100|[from] Sandstorm
+|-damage|p1a: Blissey|52/100|[from] Sandstorm
+|-heal|p2a: AngelOnASatellite|100/100|[from] item: Leftovers
+|-heal|p1a: Blissey|58/100|[from] item: Leftovers
+|upkeep
+|turn|16
+|
+|switch|p2a: Watching T.V.|Metagross, shiny|84/100
+|move|p1a: Blissey|Soft-Boiled|p1a: Blissey
+|-heal|p1a: Blissey|100/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Blissey|94/100|[from] Sandstorm
+|-heal|p2a: Watching T.V.|90/100|[from] item: Leftovers
+|-heal|p1a: Blissey|100/100|[from] item: Leftovers
+|upkeep
+|turn|17
+|
+|switch|p2a: Cry for Me|Gengar, F|83/100
+|switch|p1a: Swampert|Swampert, M|93/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|77/100|[from] Sandstorm
+|-heal|p2a: Cry for Me|83/100|[from] item: Leftovers
+|-heal|p1a: Swampert|99/100|[from] item: Leftovers
+|upkeep
+|turn|18
+|
+|switch|p1a: Blissey|Blissey, F|100/100
+|move|p2a: Cry for Me|Will-O-Wisp|p1a: Blissey|[miss]
+|-miss|p2a: Cry for Me|p1a: Blissey
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|77/100|[from] Sandstorm
+|-damage|p1a: Blissey|94/100|[from] Sandstorm
+|-heal|p2a: Cry for Me|83/100|[from] item: Leftovers
+|-heal|p1a: Blissey|100/100|[from] item: Leftovers
+|upkeep
+|turn|19
+|
+|move|p2a: Cry for Me|Taunt|p1a: Blissey
+|-start|p1a: Blissey|move: Taunt
+|move|p1a: Blissey|Ice Beam|p2a: Cry for Me
+|-damage|p2a: Cry for Me|66/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|60/100|[from] Sandstorm
+|-damage|p1a: Blissey|94/100|[from] Sandstorm
+|-heal|p2a: Cry for Me|66/100|[from] item: Leftovers
+|-heal|p1a: Blissey|100/100|[from] item: Leftovers
+|upkeep
+|turn|20
+|
+|move|p2a: Cry for Me|Will-O-Wisp|p1a: Blissey
+|-status|p1a: Blissey|brn
+|move|p1a: Blissey|Ice Beam|p2a: Cry for Me
+|-damage|p2a: Cry for Me|46/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|40/100|[from] Sandstorm
+|-damage|p1a: Blissey|94/100 brn|[from] Sandstorm
+|-heal|p2a: Cry for Me|46/100|[from] item: Leftovers
+|-heal|p1a: Blissey|100/100 brn|[from] item: Leftovers
+|-damage|p1a: Blissey|88/100 brn|[from] brn
+|-end|p1a: Blissey|move: Taunt|[silent]
+|upkeep
+|turn|21
+|
+|switch|p2a: Image|Jynx, F|76/100
+|-curestatus|p1a: Blissey|brn|[from] ability: Natural Cure
+|switch|p1a: Zapdos|Zapdos|100/100 slp
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Image|70/100|[from] Sandstorm
+|-damage|p1a: Zapdos|94/100 slp|[from] Sandstorm
+|-heal|p2a: Image|76/100|[from] item: Leftovers
+|-heal|p1a: Zapdos|100/100 slp|[from] item: Leftovers
+|upkeep
+|turn|22
+|
+|switch|p1a: Blissey|Blissey, F|88/100
+|move|p2a: Image|Calm Mind|p2a: Image
+|-boost|p2a: Image|spa|1
+|-boost|p2a: Image|spd|1
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Image|70/100|[from] Sandstorm
+|-damage|p1a: Blissey|82/100|[from] Sandstorm
+|-heal|p2a: Image|76/100|[from] item: Leftovers
+|-heal|p1a: Blissey|88/100|[from] item: Leftovers
+|upkeep
+|turn|23
+|
+|move|p2a: Image|Ice Beam|p1a: Blissey
+|-damage|p1a: Blissey|60/100
+|move|p1a: Blissey|Seismic Toss|p2a: Image
+|-damage|p2a: Image|39/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Image|33/100|[from] Sandstorm
+|-damage|p1a: Blissey|54/100|[from] Sandstorm
+|-heal|p2a: Image|39/100|[from] item: Leftovers
+|-heal|p1a: Blissey|60/100|[from] item: Leftovers
+|upkeep
+|turn|24
+|
+|move|p2a: Image|Calm Mind|p2a: Image
+|-boost|p2a: Image|spa|1
+|-boost|p2a: Image|spd|1
+|move|p1a: Blissey|Soft-Boiled|p1a: Blissey
+|-heal|p1a: Blissey|100/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Image|33/100|[from] Sandstorm
+|-damage|p1a: Blissey|94/100|[from] Sandstorm
+|-heal|p2a: Image|39/100|[from] item: Leftovers
+|-heal|p1a: Blissey|100/100|[from] item: Leftovers
+|upkeep
+|turn|25
+|
+|move|p2a: Image|Ice Beam|p1a: Blissey
+|-damage|p1a: Blissey|64/100
+|move|p1a: Blissey|Seismic Toss|p2a: Image
+|-damage|p2a: Image|2/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Image|0 fnt|[from] Sandstorm
+|-damage|p1a: Blissey|58/100|[from] Sandstorm
+|faint|p2a: Image
+|-heal|p1a: Blissey|64/100|[from] item: Leftovers
+|upkeep
+|
+|switch|p2a: Killing Time|Dugtrio, F|20/100
+|turn|26
+|
+|move|p2a: Killing Time|Earthquake|p1a: Blissey
+|-damage|p1a: Blissey|15/100
+|move|p1a: Blissey|Seismic Toss|p2a: Killing Time
+|-damage|p2a: Killing Time|0 fnt
+|faint|p2a: Killing Time
+|
+|switch|p2a: Watching T.V.|Metagross, shiny|90/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Blissey|9/100|[from] Sandstorm
+|-heal|p2a: Watching T.V.|96/100|[from] item: Leftovers
+|-heal|p1a: Blissey|15/100|[from] item: Leftovers
+|upkeep
+|turn|27
+|
+|switch|p1a: Swampert|Swampert, M|99/100
+|move|p2a: Watching T.V.|Earthquake|p1a: Swampert
+|-damage|p1a: Swampert|73/100
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p2a: Watching T.V.|100/100|[from] item: Leftovers
+|-heal|p1a: Swampert|79/100|[from] item: Leftovers
+|upkeep
+|turn|28
+|
+|switch|p2a: Cry for Me|Gengar, F|46/100
+|move|p1a: Swampert|Earthquake|p2a: Cry for Me
+|-immune|p2a: Cry for Me
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|40/100|[from] Sandstorm
+|-heal|p2a: Cry for Me|46/100|[from] item: Leftovers
+|-heal|p1a: Swampert|86/100|[from] item: Leftovers
+|upkeep
+|turn|29
+|
+|move|p1a: Swampert|Protect|p1a: Swampert
+|-singleturn|p1a: Swampert|Protect
+|move|p2a: Cry for Me|Giga Drain|p1a: Swampert
+|-activate|p1a: Swampert|Protect
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|40/100|[from] Sandstorm
+|-heal|p2a: Cry for Me|46/100|[from] item: Leftovers
+|-heal|p1a: Swampert|92/100|[from] item: Leftovers
+|upkeep
+|turn|30
+|
+|switch|p1a: Zapdos|Zapdos|100/100 slp
+|move|p2a: Cry for Me|Thunderbolt|p1a: Zapdos
+|-damage|p1a: Zapdos|81/100 slp
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|40/100|[from] Sandstorm
+|-damage|p1a: Zapdos|75/100 slp|[from] Sandstorm
+|-heal|p2a: Cry for Me|46/100|[from] item: Leftovers
+|-heal|p1a: Zapdos|81/100 slp|[from] item: Leftovers
+|upkeep
+|turn|31
+|
+|move|p2a: Cry for Me|Thunderbolt|p1a: Zapdos
+|-damage|p1a: Zapdos|60/100 slp
+|cant|p1a: Zapdos|slp
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|40/100|[from] Sandstorm
+|-damage|p1a: Zapdos|54/100 slp|[from] Sandstorm
+|-heal|p2a: Cry for Me|46/100|[from] item: Leftovers
+|-heal|p1a: Zapdos|60/100 slp|[from] item: Leftovers
+|upkeep
+|turn|32
+|
+|move|p2a: Cry for Me|Thunderbolt|p1a: Zapdos
+|-damage|p1a: Zapdos|39/100 slp
+|-curestatus|p1a: Zapdos|slp|[msg]
+|move|p1a: Zapdos|Thunderbolt|p2a: Cry for Me
+|-damage|p2a: Cry for Me|9/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|3/100|[from] Sandstorm
+|-damage|p1a: Zapdos|33/100|[from] Sandstorm
+|-heal|p2a: Cry for Me|9/100|[from] item: Leftovers
+|-heal|p1a: Zapdos|39/100|[from] item: Leftovers
+|upkeep
+|turn|33
+|
+|move|p2a: Cry for Me|Taunt|p1a: Zapdos
+|-start|p1a: Zapdos|move: Taunt
+|cant|p1a: Zapdos|move: Taunt|Rest
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: Cry for Me|3/100|[from] Sandstorm
+|-damage|p1a: Zapdos|33/100|[from] Sandstorm
+|-heal|p2a: Cry for Me|9/100|[from] item: Leftovers
+|-heal|p1a: Zapdos|39/100|[from] item: Leftovers
+|upkeep
+|turn|34
+|
+|switch|p1a: Salamence|Salamence, F|98/100
+|-ability|p1a: Salamence|Intimidate|boost
+|-unboost|p2a: Cry for Me|atk|1
+|move|p2a: Cry for Me|Thunderbolt|p1a: Salamence
+|-damage|p1a: Salamence|62/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Salamence|56/100|[from] Sandstorm
+|-damage|p2a: Cry for Me|3/100|[from] Sandstorm
+|-heal|p1a: Salamence|62/100|[from] item: Leftovers
+|-heal|p2a: Cry for Me|9/100|[from] item: Leftovers
+|upkeep
+|turn|35
+|
+|move|p1a: Salamence|Dragon Claw|p2a: Cry for Me
+|-damage|p2a: Cry for Me|0 fnt
+|faint|p2a: Cry for Me
+|
+|switch|p2a: AngelOnASatellite|Suicune|100/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Salamence|56/100|[from] Sandstorm
+|-damage|p2a: AngelOnASatellite|94/100|[from] Sandstorm
+|-heal|p1a: Salamence|62/100|[from] item: Leftovers
+|-heal|p2a: AngelOnASatellite|100/100|[from] item: Leftovers
+|upkeep
+|turn|36
+|
+|move|p1a: Salamence|Dragon Claw|p2a: AngelOnASatellite
+|-damage|p2a: AngelOnASatellite|71/100
+|move|p2a: AngelOnASatellite|Ice Beam|p1a: Salamence
+|-supereffective|p1a: Salamence
+|-damage|p1a: Salamence|0 fnt
+|faint|p1a: Salamence
+|
+|switch|p1a: Zapdos|Zapdos|39/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Zapdos|33/100|[from] Sandstorm
+|-damage|p2a: AngelOnASatellite|65/100|[from] Sandstorm
+|-heal|p1a: Zapdos|39/100|[from] item: Leftovers
+|-heal|p2a: AngelOnASatellite|71/100|[from] item: Leftovers
+|upkeep
+|turn|37
+|
+|switch|p1a: Swampert|Swampert, M|92/100
+|move|p2a: AngelOnASatellite|Ice Beam|p1a: Swampert
+|-crit|p1a: Swampert
+|-damage|p1a: Swampert|47/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: AngelOnASatellite|65/100|[from] Sandstorm
+|-heal|p2a: AngelOnASatellite|71/100|[from] item: Leftovers
+|-heal|p1a: Swampert|53/100|[from] item: Leftovers
+|upkeep
+|turn|38
+|
+|move|p2a: AngelOnASatellite|Hydro Pump|p1a: Swampert
+|-damage|p1a: Swampert|8/100
+|move|p1a: Swampert|Earthquake|p2a: AngelOnASatellite
+|-damage|p2a: AngelOnASatellite|43/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: AngelOnASatellite|37/100|[from] Sandstorm
+|-heal|p2a: AngelOnASatellite|43/100|[from] item: Leftovers
+|-heal|p1a: Swampert|14/100|[from] item: Leftovers
+|upkeep
+|turn|39
+|
+|move|p1a: Swampert|Protect|p1a: Swampert
+|-singleturn|p1a: Swampert|Protect
+|move|p2a: AngelOnASatellite|Ice Beam|p1a: Swampert
+|-activate|p1a: Swampert|Protect
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p2a: AngelOnASatellite|37/100|[from] Sandstorm
+|-heal|p2a: AngelOnASatellite|43/100|[from] item: Leftovers
+|-heal|p1a: Swampert|20/100|[from] item: Leftovers
+|upkeep
+|turn|40
+|
+|switch|p1a: Blissey|Blissey, F|15/100
+|move|p2a: AngelOnASatellite|Hydro Pump|p1a: Blissey
+|-damage|p1a: Blissey|0 fnt
+|faint|p1a: Blissey
+|
+|switch|p1a: Zapdos|Zapdos|39/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Zapdos|33/100|[from] Sandstorm
+|-damage|p2a: AngelOnASatellite|37/100|[from] Sandstorm
+|-heal|p1a: Zapdos|39/100|[from] item: Leftovers
+|-heal|p2a: AngelOnASatellite|43/100|[from] item: Leftovers
+|upkeep
+|turn|41
+|
+|switch|p2a: That's My Floor|Claydol|100/100
+|move|p1a: Zapdos|Thunderbolt|p2a: That's My Floor
+|-immune|p2a: That's My Floor
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Zapdos|33/100|[from] Sandstorm
+|-heal|p1a: Zapdos|39/100|[from] item: Leftovers
+|upkeep
+|turn|42
+|
+|switch|p1a: Forretress|Forretress, F|71/100
+|move|p2a: That's My Floor|Psychic|p1a: Forretress
+|-resisted|p1a: Forretress
+|-damage|p1a: Forretress|61/100
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p1a: Forretress|67/100|[from] item: Leftovers
+|upkeep
+|turn|43
+|
+|move|p2a: That's My Floor|Earthquake|p1a: Forretress
+|-damage|p1a: Forretress|50/100
+|move|p1a: Forretress|Spikes|p2a: That's My Floor
+|-sidestart|p2: crucify|Spikes
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p1a: Forretress|56/100|[from] item: Leftovers
+|upkeep
+|turn|44
+|
+|move|p2a: That's My Floor|Earthquake|p1a: Forretress
+|-damage|p1a: Forretress|35/100
+|move|p1a: Forretress|Explosion|p2a: That's My Floor
+|-crit|p2a: That's My Floor
+|-damage|p2a: That's My Floor|0 fnt
+|faint|p1a: Forretress
+|faint|p2a: That's My Floor
+|
+|switch|p2a: Watching T.V.|Metagross, shiny|100/100
+|switch|p1a: Swampert|Swampert, M|20/100
+|-damage|p2a: Watching T.V.|88/100|[from] Spikes
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p2a: Watching T.V.|94/100|[from] item: Leftovers
+|-heal|p1a: Swampert|27/100|[from] item: Leftovers
+|upkeep
+|turn|45
+|
+|move|p2a: Watching T.V.|Earthquake|p1a: Swampert
+|-damage|p1a: Swampert|1/100
+|move|p1a: Swampert|Earthquake|p2a: Watching T.V.
+|-supereffective|p2a: Watching T.V.
+|-damage|p2a: Watching T.V.|31/100
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p2a: Watching T.V.|37/100|[from] item: Leftovers
+|-heal|p1a: Swampert|7/100|[from] item: Leftovers
+|upkeep
+|turn|46
+|
+|switch|p1a: Zapdos|Zapdos|39/100
+|move|p2a: Watching T.V.|Earthquake|p1a: Zapdos
+|-immune|p1a: Zapdos
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Zapdos|33/100|[from] Sandstorm
+|-heal|p1a: Zapdos|39/100|[from] item: Leftovers
+|-heal|p2a: Watching T.V.|43/100|[from] item: Leftovers
+|upkeep
+|turn|47
+|
+|switch|p1a: Swampert|Swampert, M|7/100
+|move|p2a: Watching T.V.|Agility|p2a: Watching T.V.
+|-boost|p2a: Watching T.V.|spe|2
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p2a: Watching T.V.|49/100|[from] item: Leftovers
+|-heal|p1a: Swampert|13/100|[from] item: Leftovers
+|upkeep
+|turn|48
+|
+|move|p1a: Swampert|Protect|p1a: Swampert
+|-singleturn|p1a: Swampert|Protect
+|move|p2a: Watching T.V.|Earthquake|p1a: Swampert
+|-activate|p1a: Swampert|Protect
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p2a: Watching T.V.|55/100|[from] item: Leftovers
+|-heal|p1a: Swampert|20/100|[from] item: Leftovers
+|upkeep
+|turn|49
+|
+|switch|p1a: Zapdos|Zapdos|39/100
+|move|p2a: Watching T.V.|Earthquake|p1a: Zapdos
+|-immune|p1a: Zapdos
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Zapdos|33/100|[from] Sandstorm
+|-heal|p2a: Watching T.V.|61/100|[from] item: Leftovers
+|-heal|p1a: Zapdos|39/100|[from] item: Leftovers
+|upkeep
+|turn|50
+|
+|move|p2a: Watching T.V.|Meteor Mash|p1a: Zapdos
+|-resisted|p1a: Zapdos
+|-damage|p1a: Zapdos|10/100
+|move|p1a: Zapdos|Roar|p2a: Watching T.V.
+|drag|p2a: AngelOnASatellite|Suicune|43/100
+|-damage|p2a: AngelOnASatellite|31/100|[from] Spikes
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Zapdos|4/100|[from] Sandstorm
+|-damage|p2a: AngelOnASatellite|25/100|[from] Sandstorm
+|-heal|p1a: Zapdos|10/100|[from] item: Leftovers
+|-heal|p2a: AngelOnASatellite|31/100|[from] item: Leftovers
+|upkeep
+|turn|51
+|
+|move|p1a: Zapdos|Thunderbolt|p2a: AngelOnASatellite
+|-supereffective|p2a: AngelOnASatellite
+|-damage|p2a: AngelOnASatellite|0 fnt
+|faint|p2a: AngelOnASatellite
+|
+|switch|p2a: Watching T.V.|Metagross, shiny|61/100
+|-damage|p2a: Watching T.V.|49/100|[from] Spikes
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1a: Zapdos|4/100|[from] Sandstorm
+|-heal|p1a: Zapdos|10/100|[from] item: Leftovers
+|-heal|p2a: Watching T.V.|55/100|[from] item: Leftovers
+|upkeep
+|turn|52
+|
+|move|p1a: Zapdos|Thunderbolt|p2a: Watching T.V.
+|-damage|p2a: Watching T.V.|10/100
+|move|p2a: Watching T.V.|Meteor Mash|p1a: Zapdos
+|-resisted|p1a: Zapdos
+|-damage|p1a: Zapdos|0 fnt
+|faint|p1a: Zapdos
+|
+|switch|p1a: Swampert|Swampert, M|20/100
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p2a: Watching T.V.|17/100|[from] item: Leftovers
+|-heal|p1a: Swampert|26/100|[from] item: Leftovers
+|upkeep
+|turn|53
+|
+|move|p1a: Swampert|Protect|p1a: Swampert
+|-singleturn|p1a: Swampert|Protect
+|move|p2a: Watching T.V.|Earthquake|p1a: Swampert
+|-activate|p1a: Swampert|Protect
+|
+|-weather|Sandstorm|[upkeep]
+|-heal|p2a: Watching T.V.|23/100|[from] item: Leftovers
+|-heal|p1a: Swampert|32/100|[from] item: Leftovers
+|upkeep
+|turn|54
+|
+|move|p2a: Watching T.V.|Explosion|p1a: Swampert
+|-damage|p1a: Swampert|0 fnt
+|faint|p2a: Watching T.V.
+|faint|p1a: Swampert
+|
+|tie
+|player|p1|
