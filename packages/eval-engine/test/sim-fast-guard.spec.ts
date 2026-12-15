@@ -11,7 +11,9 @@ import { resetClosuresForTests, sharedClasses } from '../src/forward/sim-fast/cl
 import { compileClosures } from '../src/forward/sim-fast/clone-plan';
 import { hashSources, PINNED_SIM_HASHES, setPinnedHashes } from '../src/forward/sim-fast/guard';
 import { copyBattle, setTemplateHook } from '../src/forward/sim-fast/index';
-import { configureSimFast, resetSimFastForTests, simFastStatus, takeSimFastReport } from '../src/forward/sim-fast/state';
+import {
+  configureSimFast, resetSimFastForTests, SIM_FAST_LEVERS, simFastStatus, takeSimFastReport, type SimFastLever,
+} from '../src/forward/sim-fast/state';
 import { loadPositions, ownKeyLists, SEEDS, stableLog, withSimFast } from './sim-fast-helpers';
 
 const require = createRequire(import.meta.url);
@@ -269,34 +271,52 @@ describe('the rebuilt closures', () => {
 });
 
 describe('the hash gate', () => {
-  test('a changed pin: hash-mismatch, standard path, same results; forced, it throws', () => {
-    const position = positions[0];
-    const play = () => {
-      const root = createRootPosition(position.serialized);
-      const { child, log } = advancePositionWithLog(root, legalChoices(root, 'p1')[0].choice, legalChoices(root, 'p2')[0].choice, SEEDS[0]);
-      return `${child.serialized}\n${stableLog(log)}`;
-    };
+  const HASHED_BY_LEVER: Record<SimFastLever, readonly string[]> = {
+    rules: ['DexFormats.getRuleTable'],
+    clone: [],
+    dispatch: ['Battle.runEvent', 'Battle.findEventHandlers', 'Battle.findPokemonEventHandlers', 'Battle.findSideEventHandlers',
+      'Battle.findFieldEventHandlers', 'Battle.findBattleEventHandlers', 'Battle.getCallback', 'Battle.modify',
+      'Pokemon.getStatus', 'Pokemon.getAbility', 'Pokemon.getItem', 'Field.getWeather', 'Field.getTerrain'],
+  };
+  const COUNTER = { rules: 'ruleTables', clone: 'clones', dispatch: 'dispatchCalls' } as const;
+  const falsified = (key: string) => ({
+    esm: { ...PINNED_SIM_HASHES.esm, [key]: '00000000' },
+    cjs: { ...PINNED_SIM_HASHES.cjs, [key]: '00000000' },
+  });
+  const play = () => {
+    const root = createRootPosition(positions[0].serialized);
+    const { child, log } = advancePositionWithLog(root, legalChoices(root, 'p1')[0].choice, legalChoices(root, 'p2')[0].choice, SEEDS[0]);
+    return `${child.serialized}\n${stableLog(log)}`;
+  };
+
+  test('every pinned source belongs to exactly one lever, in both builds', () => {
+    const owned = Object.values(HASHED_BY_LEVER).flat().sort();
+    expect(new Set(owned).size).toBe(owned.length);
+    expect(Object.keys(PINNED_SIM_HASHES.esm).sort()).toEqual(owned);
+    expect(Object.keys(PINNED_SIM_HASHES.cjs).sort()).toEqual(owned);
+  });
+
+  test('a changed pin switches off exactly its lever: hash-mismatch, the others run, same results; forced, it throws', () => {
     const today = withSimFast([], play);
-    const falsified = {
-      esm: { ...PINNED_SIM_HASHES.esm, 'Battle.runEvent': '00000000' },
-      cjs: { ...PINNED_SIM_HASHES.cjs, 'Battle.runEvent': '00000000' },
-    };
-    // One lever at a time: with all three, the rules gate breaks first and turns the others off.
-    const counter = { rules: 'ruleTables', clone: 'clones', dispatch: 'dispatchCalls' } as const;
-    for (const lever of ['rules', 'clone', 'dispatch'] as const) {
-      resetSimFastForTests();
-      setPinnedHashes(falsified);
-      configureSimFast([lever]);
-      expect(play(), lever).toBe(today);
-      expect(simFastStatus(), lever).toBe('hash-mismatch');
-      expect(takeSimFastReport().counters[counter[lever]], lever).toBe(0);
+    for (const lever of SIM_FAST_LEVERS) {
+      for (const key of HASHED_BY_LEVER[lever]) {
+        resetSimFastForTests();
+        setPinnedHashes(falsified(key));
+        configureSimFast(SIM_FAST_LEVERS);
+        expect(play(), key).toBe(today);
+        expect(simFastStatus(), key).toBe('hash-mismatch');
+        const counters = takeSimFastReport().counters;
+        for (const other of SIM_FAST_LEVERS) expect(counters[COUNTER[other]] > 0, `${key}: ${other}`).toBe(other !== lever);
+      }
     }
-    for (const lever of ['clone', 'dispatch'] as const) {
+    for (const lever of SIM_FAST_LEVERS) {
+      const [key] = HASHED_BY_LEVER[lever];
+      if (!key) continue;
       resetSimFastForTests();
-      setPinnedHashes(falsified);
+      setPinnedHashes(falsified(key));
       configureSimFast([lever], { forced: true });
-      expect(play, lever).toThrow(/sim-fast hash-mismatch/);
-      expect(play, lever).toThrow(/sim-fast hash-mismatch/);
+      expect(play, key).toThrow(/sim-fast hash-mismatch/);
+      expect(play, key).toThrow(/sim-fast hash-mismatch/);
     }
   });
 });

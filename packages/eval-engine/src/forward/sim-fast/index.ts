@@ -18,12 +18,12 @@ let templateHook: ((battle: Battle) => void) | null = null;
 
 /** Lever rules: runs before the first `new Battle` of a format (deserializeFromParsed). */
 export function prepareFormat(formatid: string): void {
-  if (simFastOn('rules') && guardPasses()) ensureRuleTable(formatid);
+  if (simFastOn('rules') && guardPasses('rules')) ensureRuleTable(formatid);
 }
 
 /** Lever clone: a copy of a template (PRNG unset, history empty), or null when the lever is off or the copy broke. */
 export function copyBattle(template: Battle): Battle | null {
-  if (!simFastOn('clone') || !guardPasses()) return null;
+  if (!simFastOn('clone') || !guardPasses('clone')) return null;
   try {
     const copy = cloneBattle(template);
     simFastCounters.clones++;
@@ -93,5 +93,5 @@ export function setTemplateHook(hook: ((battle: Battle) => void) | null): void {
 }
 
 export function prepareBattle(battle: Battle): void {
-  if (simFastOn('dispatch') && guardPasses()) attachDispatch(battle);
+  if (simFastOn('dispatch') && guardPasses('dispatch')) attachDispatch(battle);
 }

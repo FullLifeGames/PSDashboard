@@ -2,17 +2,17 @@
 // a change steps it back (forced mode throws). A browser bundle prints minified source: there the pin and CI guard.
 import { Battle, Pokemon, toID } from '@pkmn/sim';
 import { simFormats } from '@fulllifegames/replay-core';
-import { breakSimFast, onNode } from './state.ts';
+import { breakSimFast, onNode, type SimFastLever } from './state.ts';
 
 type HashTable = Readonly<Record<string, string>>;
 export interface SimProtos { battle: object; pokemon: object; field: object; formats: object }
 
-const FUNCTIONS: readonly [keyof SimProtos, string, readonly string[]][] = [
-  ['battle', 'Battle', ['runEvent', 'findEventHandlers', 'findPokemonEventHandlers', 'findSideEventHandlers',
+const FUNCTIONS: readonly [SimFastLever, keyof SimProtos, string, readonly string[]][] = [
+  ['dispatch', 'battle', 'Battle', ['runEvent', 'findEventHandlers', 'findPokemonEventHandlers', 'findSideEventHandlers',
     'findFieldEventHandlers', 'findBattleEventHandlers', 'getCallback', 'modify']],
-  ['pokemon', 'Pokemon', ['getStatus', 'getAbility', 'getItem']],
-  ['field', 'Field', ['getWeather', 'getTerrain']],
-  ['formats', 'DexFormats', ['getRuleTable']],
+  ['dispatch', 'pokemon', 'Pokemon', ['getStatus', 'getAbility', 'getItem']],
+  ['dispatch', 'field', 'Field', ['getWeather', 'getTerrain']],
+  ['rules', 'formats', 'DexFormats', ['getRuleTable']],
 ];
 
 /** FNV-1a hashes of the sim functions the layer relies on, per build of the pinned @pkmn/sim (ESM and CJS differ). */
@@ -44,7 +44,7 @@ export function fnv1a(text: string): string {
 
 export function hashSources(protos: SimProtos): Record<string, string> {
   const table: Record<string, string> = {};
-  for (const [key, owner, names] of FUNCTIONS) {
+  for (const [, key, owner, names] of FUNCTIONS) {
     const proto = protos[key] as Record<string, unknown>;
     for (const name of names) table[`${owner}.${name}`] = fnv1a(String(proto[name]));
   }
@@ -52,29 +52,39 @@ export function hashSources(protos: SimProtos): Record<string, string> {
 }
 
 let pinned: Readonly<Record<string, HashTable>> = PINNED_SIM_HASHES;
-let verdict: boolean | null = null;
+const verdicts = new Map<SimFastLever, boolean>();
 
 export function setPinnedHashes(table: Readonly<Record<string, HashTable>> | null): void {
   pinned = table ?? PINNED_SIM_HASHES;
-  verdict = null;
+  verdicts.clear();
 }
 
-function check(): boolean {
+function liveHashes(): Record<string, string> {
   const field = new Battle({ formatid: toID('gen9customgame') }).field;
-  const actual = hashSources({
+  return hashSources({
     battle: Battle.prototype, pokemon: Pokemon.prototype,
     field: Object.getPrototypeOf(field) as object, formats: Object.getPrototypeOf(simFormats()) as object,
   });
+}
+
+function check(lever: SimFastLever): boolean {
+  const keys = FUNCTIONS.filter(([owner]) => owner === lever).flatMap(([, , name, names]) => names.map(fn => `${name}.${fn}`));
+  if (keys.length === 0) return true;
+  const actual = liveHashes();
   const tables = Object.values(pinned);
-  const match = tables.some(table => Object.keys(table).every(key => table[key] === actual[key]));
-  if (match) return true;
-  const changed = Object.keys(actual).filter(key => tables.every(table => table[key] !== actual[key]));
+  if (tables.some(table => keys.every(key => table[key] === actual[key]))) return true;
+  const changed = keys.filter(key => tables.every(table => table[key] !== actual[key]));
   // No cached verdict before the break: forced mode throws there, and must throw again on the next use.
-  breakSimFast('hash-mismatch', `changed: ${changed.join(', ')}`);
+  breakSimFast('hash-mismatch', `changed: ${changed.join(', ')}`, [lever]);
   return false;
 }
 
-export function guardPasses(): boolean {
-  if (verdict === null) verdict = onNode() ? check() : true;
+/** Whether the sources this lever relies on match the pins; checked once per lever under Node, always true elsewhere. */
+export function guardPasses(lever: SimFastLever): boolean {
+  let verdict = verdicts.get(lever);
+  if (verdict === undefined) {
+    verdict = onNode() ? check(lever) : true;
+    verdicts.set(lever, verdict);
+  }
   return verdict;
 }
