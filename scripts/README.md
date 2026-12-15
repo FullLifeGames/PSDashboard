@@ -197,7 +197,7 @@ node scripts/feedback-run-config.mjs compare <dir>   # compare the artifacts <di
 
 `feedback.yml` treats `.feedback-run.json` (`{ "name": "fbci-try", "runs": 3 }`) as untrusted input, as `bank.yml` does with `.bank-run.json`: the script validates it against an allowlist (`name` as in `bank-run-config.mjs`, `runs` from 1 to 5), and the workflow passes only the run index to the shell. A run started by hand has no file and gets three runs under the name `dispatch`. `check` appends `runs` (a JSON list of run indices) and `name` to `$GITHUB_OUTPUT` when the variable is set.
 
-`compare` asks whether every run wrote the same bytes: every `feedback-full-*.json` of the first run must exist in the others with the same content, and the drift reports (`feedback-drift.json`, `feedback-drift.md`) must match beyond their date and wall times. Exit 1 when they differ or when the folder count differs from `runs`; exit 2 for a wrong file or command.
+`compare` asks whether every run wrote the same bytes: every `feedback-full-*.json` of the first run must exist in the others with the same content, and the drift reports (`feedback-drift.json`, `feedback-drift.md`) must match beyond their date and wall times. With `runs: 1` the job downloads a lone artifact, which Actions unpacks into `<dir>` without a `feedback-run-1` folder, so `compare` then reads the files of `<dir>` as run 1 and checks that the run holds dumps. Exit 1 when they differ or when the folder count differs from `runs`; exit 2 for a wrong file or command.
 
 ### tier-census.mjs
 
@@ -348,7 +348,7 @@ The script runs ESLint over the sources and tests, so it takes a while. It refus
 node scripts/spec-counts.mjs
 ```
 
-The check behind rule 5 of AGENTS.md "What earns a test": it counts `*.spec.ts` and `*.spec.tsx` files per test project (`SPEC_PROJECTS`: app, replay-core, eval-engine, ui, e2e, e2e-feedback, e2e-build, e2e-capture) and exits 1 when a project holds more than `spec-count-ratchet.json` says.
+The check behind rule 5 of AGENTS.md "What earns a test": it counts `*.spec.ts` and `*.spec.tsx` files per test project (`SPEC_PROJECTS`: app, replay-core, eval-engine, replay-scout, ui, e2e, e2e-feedback, e2e-build, e2e-capture) and exits 1 when a project holds more than `spec-count-ratchet.json` says.
 
 ### comment-counts.mjs
 
@@ -356,7 +356,7 @@ The check behind rule 5 of AGENTS.md "What earns a test": it counts `*.spec.ts` 
 node scripts/comment-counts.mjs [--shape [files...]]
 ```
 
-Without a flag it checks the two comment ratchets of `comment-ratchet.json` and exits 1 when one is above its baseline: comment lines per project (`source:eval-engine`, `source:replay-core`, `source:app`, `source:app-css`, `workflows`, `scripts`, `config` and one `test:<project>` each; the calibration ledger spec stays out) and history lines per workflow file. The history lines of the source files are held by the lint rule `comments/no-history`.
+Without a flag it checks the two comment ratchets of `comment-ratchet.json` and exits 1 when one is above its baseline: comment lines per project (`source:eval-engine`, `source:replay-core`, `source:replay-scout`, `source:app`, `source:app-css`, `workflows`, `scripts`, `config` and one `test:<project>` each; the calibration ledger spec stays out) and history lines per workflow file. The history lines of the source files are held by the lint rule `comments/no-history`.
 
 `--shape` also checks the shape of the workflow files and the app's stylesheets, which no lint rule reads; `npm run lint` passes it. With file arguments (paths from the current folder) it checks only those files, skips the ratchets and exits 1 on a hit.
 
@@ -407,10 +407,10 @@ node scripts/publish-packages.mjs --pack <dir> --all  # tarballs for every packa
 node scripts/publish-packages.mjs                     # publish the selected packages
 ```
 
-Publishes `@fulllifegames/replay-core` and `@fulllifegames/eval-engine`, in that order, as part of the release flow. Run it from the repository root. `release.yml` runs the last form, in CI through npm trusted publishing (the workflow holds the OIDC permission); locally the publish needs `npm login`.
+Publishes `@fulllifegames/replay-core`, `@fulllifegames/eval-engine` and `@fulllifegames/replay-scout`, in that order, as part of the release flow. Run it from the repository root. `release.yml` runs the last form, in CI through npm trusted publishing (the workflow holds the OIDC permission); locally the publish needs `npm login`.
 
 - One global version: every package manifest carries the version of the root `package.json` (`test/regression/package-api.spec.ts`), and the script writes it again while it runs.
-- Changed-only selection: a package is selected when its files changed since the previous release tag (the newest `v*` tag below the current version), when no earlier tag exists, or when the registry has no version of it yet. The release bump moves every manifest, so a release selects every package. `--all` selects both.
+- Changed-only selection: a package is selected when its files changed since the previous release tag (the newest `v*` tag below the current version), when no earlier tag exists, or when the registry has no version of it yet. A package whose version is on the registry already stays out (a first version published by hand, or a publish job run again after one package failed). The release bump moves every manifest, so a release selects every package. `--all` selects every package.
 - The workspace reference `*` on the sibling package becomes a caret range on the version being published, or on the latest published version when the sibling is skipped this round.
 - Without `--all` the script reads `git ls-remote --tags origin` and stops when origin has release tags below the current version that the local tags lack: run `git fetch --tags` first. Otherwise the plan would compare against an older release and publish a package that did not move.
 - The script deletes and rebuilds each package's `dist/` with `tsc -b`, and it restores the manifests afterwards, whatever happens in between.
@@ -424,7 +424,7 @@ Exit: 1 on any failure; 2 when not run from the repository root.
 npm run pack:smoke          # or: node scripts/pack-smoke.mjs [--keep]
 ```
 
-Installs the packed workspace packages into a throwaway Node project and runs the README examples there, the way a consumer would. It packs both packages with `publish-packages.mjs --pack <dir> --all` (so it builds), installs the tarballs plus the `@pkmn` and `@smogon/calc` peers linked from this repository's `node_modules` (no registry), runs both examples against `test/e2e/fixtures/replay.json`, and type-checks a NodeNext TypeScript consumer against the shipped declarations. `--keep` leaves the temp directory behind; a failed run keeps it anyway and prints its path. Exit 1 on a failure.
+Installs the packed workspace packages into a throwaway Node project and runs the README examples there, the way a consumer would. It packs the three packages with `publish-packages.mjs --pack <dir> --all` (so it builds), installs the tarballs plus the `@pkmn` and `@smogon/calc` peers linked from this repository's `node_modules` (no registry), runs the three examples against `test/e2e/fixtures/replay.json`, and type-checks a NodeNext TypeScript consumer against the shipped declarations. `--keep` leaves the temp directory behind; a failed run keeps it anyway and prints its path. Exit 1 on a failure.
 
 ### upgrade-pkmn.mjs
 
@@ -432,7 +432,7 @@ Installs the packed workspace packages into a throwaway Node project and runs th
 npm run upgrade:pkmn -- [version] [--dry-run]
 ```
 
-Moves the `@pkmn` release train to one version in the three manifests (the root and both packages). `@pkmn/sim` and `@pkmn/mods` stay pinned to the exact version, because the speed layer copies the classes of one simulator version and checks no hash in the browser; `@pkmn/dex` and `@pkmn/data` take `^version`. Without a version the registry's latest `@pkmn/sim` is taken; a version must read `x.y.z`.
+Moves the `@pkmn` release train to one version in the three manifests that name it (the root, replay-core and eval-engine; replay-scout has no `@pkmn` dependency). `@pkmn/sim` and `@pkmn/mods` stay pinned to the exact version, because the speed layer copies the classes of one simulator version and checks no hash in the browser; `@pkmn/dex` and `@pkmn/data` take `^version`. Without a version the registry's latest `@pkmn/sim` is taken; a version must read `x.y.z`.
 
 The script prints the changes per manifest, rewrites the manifests that change, runs `npm install` and prints the checks a simulator change needs before it ships. `--dry-run` prints the plan per manifest and changes nothing.
 

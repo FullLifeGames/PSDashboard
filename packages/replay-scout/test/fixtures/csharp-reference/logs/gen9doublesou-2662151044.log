@@ -1,0 +1,74 @@
+|gametype|doubles
+|player|p1|Stick1953|2|1063
+|player|p2|Nfhdksksksk|101|1055
+|gen|9
+|tier|[Gen 9] Doubles OU
+|rated|
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|rule|Species Clause: Limit one of each Pokémon
+|rule|OHKO Clause: OHKO moves are banned
+|rule|Evasion Moves Clause: Evasion moves are banned
+|rule|Gravity Sleep Clause: The combination of sleep-inducing moves with imperfect accuracy and Gravity or Gigantamax Orbeetle are banned
+|rule|Evasion Abilities Clause: Evasion abilities are banned
+|clearpoke
+|poke|p1|Whimsicott, M|
+|poke|p1|Chi-Yu|
+|poke|p1|Chien-Pao|
+|poke|p1|Landorus, M|
+|poke|p1|Gholdengo|
+|poke|p1|Rillaboom, F|
+|poke|p2|Venusaur, F|
+|poke|p2|Torkoal, M|
+|poke|p2|Vileplume, M|
+|poke|p2|Lycanroc, F|
+|poke|p2|Gliscor, F|
+|poke|p2|Metagross|
+|teampreview
+|
+|teamsize|p1|6
+|teamsize|p2|6
+|start
+|switch|p1a: Whimsicott|Whimsicott, M|100/100
+|switch|p1b: Chi-Yu|Chi-Yu|100/100
+|switch|p2a: Vileplume|Vileplume, M|100/100
+|switch|p2b: Torkoal|Torkoal, M|100/100
+|-ability|p1b: Chi-Yu|Beads of Ruin
+|-weather|SunnyDay|[from] ability: Drought|[of] p2b: Torkoal
+|-item|p2b: Torkoal|Air Balloon
+|turn|1
+|
+|-terastallize|p1b: Chi-Yu|Water
+|move|p1a: Whimsicott|Tailwind|p1a: Whimsicott
+|-sidestart|p1: Stick1953|move: Tailwind
+|move|p1b: Chi-Yu|Tera Blast|p2b: Torkoal|[anim] Tera Blast Water
+|-supereffective|p2b: Torkoal
+|-damage|p2b: Torkoal|0 fnt
+|-enditem|p2b: Torkoal|Air Balloon
+|faint|p2b: Torkoal
+|move|p2a: Vileplume|After You|p2: Torkoal|[notarget]
+|-fail|p2a: Vileplume
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|
+|switch|p2b: Gliscor|Gliscor, F|100/100
+|turn|2
+|
+|move|p1a: Whimsicott|Helping Hand|p1b: Chi-Yu
+|-singleturn|p1b: Chi-Yu|Helping Hand|[of] p1a: Whimsicott
+|move|p1b: Chi-Yu|Tera Blast|p2b: Gliscor|[anim] Tera Blast Water
+|-supereffective|p2b: Gliscor
+|-damage|p2b: Gliscor|0 fnt
+|faint|p2b: Gliscor
+|move|p2a: Vileplume|Giga Drain|p1b: Chi-Yu
+|-supereffective|p1b: Chi-Yu
+|-damage|p1b: Chi-Yu|17/100
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|player|p2|
+|player|p1|
+|-message|Nfhdksksksk lost due to inactivity.
+|
+|win|Stick1953

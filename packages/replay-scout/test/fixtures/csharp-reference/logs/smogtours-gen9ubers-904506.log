@@ -1,0 +1,156 @@
+|gametype|singles
+|player|p1|xu9|#scl5foxes2|
+|player|p2|Frito|#wcop2025uswest|
+|gen|9
+|tier|[Gen 9] Ubers
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|rule|Sleep Clause Mod: Limit one foe put to sleep
+|rule|Species Clause: Limit one of each Pokémon
+|rule|OHKO Clause: OHKO moves are banned
+|rule|Evasion Items Clause: Evasion items are banned
+|rule|Evasion Moves Clause: Evasion moves are banned
+|clearpoke
+|poke|p1|Zacian-*|
+|poke|p1|Koraidon|
+|poke|p1|Necrozma-Dusk-Mane|
+|poke|p1|Kyogre|
+|poke|p1|Arceus|
+|poke|p1|Glimmora, M|
+|poke|p2|Koraidon|
+|poke|p2|Hatterene, F|
+|poke|p2|Arceus-Ghost|
+|poke|p2|Eternatus|
+|poke|p2|Ho-Oh|
+|poke|p2|Kyogre|
+|teampreview
+|
+|teamsize|p1|6
+|teamsize|p2|6
+|start
+|switch|p1a: Kyogre|Kyogre|100/100
+|switch|p2a: Kyogre|Kyogre|100/100
+|-weather|RainDance|[from] ability: Drizzle|[of] p2a: Kyogre
+|-item|p2a: Kyogre|Air Balloon
+|turn|1
+|
+|move|p2a: Kyogre|Thunder|p1a: Kyogre
+|-supereffective|p1a: Kyogre
+|-damage|p1a: Kyogre|41/100
+|-status|p1a: Kyogre|par
+|move|p1a: Kyogre|Thunder|p2a: Kyogre
+|-supereffective|p2a: Kyogre
+|-crit|p2a: Kyogre
+|-damage|p2a: Kyogre|28/100
+|-enditem|p2a: Kyogre|Air Balloon
+|
+|-weather|RainDance|[upkeep]
+|upkeep
+|turn|2
+|
+|move|p2a: Kyogre|Thunder|p1a: Kyogre
+|-supereffective|p1a: Kyogre
+|-damage|p1a: Kyogre|0 fnt
+|faint|p1a: Kyogre
+|
+|-weather|RainDance|[upkeep]
+|upkeep
+|
+|switch|p1a: Koraidon|Koraidon|100/100
+|-weather|SunnyDay|[from] ability: Orichalcum Pulse|[of] p1a: Koraidon
+|-activate|p1a: Koraidon|Orichalcum Pulse|[source]
+|turn|3
+|
+|move|p1a: Koraidon|Scale Shot|p2a: Kyogre
+|-damage|p2a: Kyogre|11/100
+|-crit|p2a: Kyogre
+|-damage|p2a: Kyogre|0 fnt
+|faint|p2a: Kyogre
+|-hitcount|p2: Kyogre|2
+|-unboost|p1a: Koraidon|def|1
+|-boost|p1a: Koraidon|spe|1
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|
+|switch|p2a: Hatterene|Hatterene, F|100/100
+|turn|4
+|
+|switch|p1a: Glimmora|Glimmora, M|100/100
+|move|p2a: Hatterene|Psychic Noise|p1a: Glimmora
+|-supereffective|p1a: Glimmora
+|-damage|p1a: Glimmora|10/100
+|-start|p1a: Glimmora|move: Heal Block
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|turn|5
+|
+|move|p1a: Glimmora|Sludge Bomb|p2a: Hatterene
+|-supereffective|p2a: Hatterene
+|-damage|p2a: Hatterene|18/100
+|move|p2a: Hatterene|Psychic Noise|p1a: Glimmora
+|-supereffective|p1a: Glimmora
+|-damage|p1a: Glimmora|0 fnt
+|faint|p1a: Glimmora
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|
+|switch|p1a: Necrozma|Necrozma-Dusk-Mane|100/100
+|turn|6
+|
+|switch|p2a: Arceus|Arceus-Ghost|100/100
+|move|p1a: Necrozma|Dragon Dance|p1a: Necrozma
+|-boost|p1a: Necrozma|atk|1
+|-boost|p1a: Necrozma|spe|1
+|
+|-weather|SunnyDay|[upkeep]
+|upkeep
+|turn|7
+|
+|-terastallize|p1a: Necrozma|Dark
+|move|p1a: Necrozma|Knock Off|p2a: Arceus
+|-supereffective|p2a: Arceus
+|-damage|p2a: Arceus|26/100
+|move|p2a: Arceus|Judgment|p1a: Necrozma
+|-resisted|p1a: Necrozma
+|-damage|p1a: Necrozma|79/100
+|
+|-weather|none
+|upkeep
+|turn|8
+|
+|move|p1a: Necrozma|Dragon Dance|p1a: Necrozma
+|-boost|p1a: Necrozma|atk|1
+|-boost|p1a: Necrozma|spe|1
+|move|p2a: Arceus|Focus Blast|p1a: Necrozma
+|-supereffective|p1a: Necrozma
+|-damage|p1a: Necrozma|32/100
+|
+|upkeep
+|turn|9
+|
+|switch|p2a: Eternatus|Eternatus|100/100
+|-ability|p2a: Eternatus|Pressure
+|move|p1a: Necrozma|Photon Geyser|p2a: Eternatus
+|-supereffective|p2a: Eternatus
+|-damage|p2a: Eternatus|0 fnt
+|faint|p2a: Eternatus
+|
+|upkeep
+|
+|switch|p2a: Arceus|Arceus-Ghost|26/100
+|turn|10
+|
+|-terastallize|p2a: Arceus|Dark
+|move|p1a: Necrozma|Stone Edge|p2a: Arceus
+|-damage|p2a: Arceus|0 fnt
+|faint|p2a: Arceus
+|
+|upkeep
+|-message|Frito forfeited.
+|
+|win|xu9
+|player|p2|
+|player|p1|

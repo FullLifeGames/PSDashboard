@@ -9,7 +9,8 @@ import {
   type SmogonUsageStats,
 } from '../../src/lib/smogon-stats';
 import { smogonDataPath, withSmogonFallback } from '../../src/lib/smogon/hosts';
-import { fetcherKey } from '../../src/lib/smogon/fetcher-key';
+import { fetcherMemo } from '../../src/lib/smogon/fetcher-memo';
+import { collectGarbage } from './collect-garbage';
 
 const usageStats: SmogonUsageStats = {
   format: 'gen9ou',
@@ -465,14 +466,26 @@ test('the same fetcher asks for each candidate file once', async () => {
   ]);
 });
 
-test('no fetcher keys as global, every custom fetcher as itself', () => {
+test('no fetcher shares the global memo, every fetcher object has its own', () => {
+  const memoOf = fetcherMemo<number>();
   const fetcher = statsFetcher('Heatran', []);
-  const key = fetcherKey(fetcher);
 
-  expect(fetcherKey(undefined)).toBe('global');
-  expect(key).not.toBe('global');
-  expect(fetcherKey(fetcher)).toBe(key);
-  expect(fetcherKey(statsFetcher('Heatran', []))).not.toBe(key);
+  expect(memoOf(undefined)).toBe(memoOf(undefined));
+  expect(memoOf(fetcher)).toBe(memoOf(fetcher));
+  expect(memoOf(fetcher)).not.toBe(memoOf(undefined));
+  expect(memoOf(statsFetcher('Heatran', []))).not.toBe(memoOf(fetcher));
+});
+
+test('a dropped fetcher frees the usage stats it fetched', async () => {
+  const stats = async () => {
+    const result = await fetchSmogonUsageStats('gen4ou', { fetcher: statsFetcher('Gliscor', []) });
+    return new WeakRef(result!);
+  };
+  const ref = await stats();
+  await Promise.resolve();
+
+  await collectGarbage();
+  expect(ref.deref()).toBeUndefined();
 });
 
 const statsBody = (species: string) => JSON.stringify({ pokemon: { [species]: { count: 100, moves: { Earthquake: 0.9 } } } });

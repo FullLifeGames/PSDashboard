@@ -142,7 +142,7 @@ describe('the "Opponent reads my move" checkbox in the Setup menu', () => {
   });
 });
 
-const prefs: EvalPreferences = { depth: 1, samples: 1, mode: 'matrix', auto: false, autoAnalyze: false, tera: 'auto' };
+const prefs: EvalPreferences = { depth: 1, samples: 1, mode: 'matrix', autoAnalyze: false, tera: 'auto' };
 
 type Search = NonNullable<Parameters<typeof SetupMenu>[0]['search']>;
 

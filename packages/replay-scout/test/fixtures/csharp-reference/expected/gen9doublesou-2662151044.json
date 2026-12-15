@@ -1,0 +1,136 @@
+{
+  "id": "gen9doublesou-2662151044",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 2,
+    "winner": "p1",
+    "end": "timer",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Stick1953",
+        "rating": 1063,
+        "leads": [
+          "Whimsicott",
+          "Chi-Yu"
+        ],
+        "brought": [
+          "Whimsicott",
+          "Chi-Yu"
+        ],
+        "tera": {
+          "pokemon": "Chi-Yu",
+          "type": "Water",
+          "turn": 1
+        }
+      },
+      {
+        "side": "p2",
+        "player": "Nfhdksksksk",
+        "rating": 1055,
+        "leads": [
+          "Torkoal",
+          "Vileplume"
+        ],
+        "brought": [
+          "Torkoal",
+          "Vileplume",
+          "Gliscor"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Torkoal",
+        "turn": 1
+      },
+      {
+        "side": "p2",
+        "pokemon": "Gliscor",
+        "turn": 2
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Whimsicott",
+        "lead": false,
+        "moves": [
+          "Tailwind",
+          "Helping Hand"
+        ]
+      },
+      {
+        "name": "Chi-Yu",
+        "ability": "Beads of Ruin",
+        "teraType": "Water",
+        "lead": false,
+        "moves": [
+          "Tera Blast"
+        ]
+      },
+      {
+        "name": "Chien-Pao",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Landorus",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Gholdengo",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Rillaboom",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Venusaur",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Torkoal",
+        "ability": "Drought",
+        "item": "Air Balloon",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Vileplume",
+        "lead": false,
+        "moves": [
+          "After You",
+          "Giga Drain"
+        ]
+      },
+      {
+        "name": "Lycanroc",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Gliscor",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Metagross",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

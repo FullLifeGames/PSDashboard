@@ -1,7 +1,7 @@
 import { calculate, Field, Move, Pokemon } from '@smogon/calc';
 import { buildCalcPokemon, calcKnowsMove } from '../calc-build.ts';
-import { calcModOf, type CalcGeneration } from '../calc-gen.ts';
-import { rulesDex, type RulesDex } from '../rules-dex.ts';
+import type { CalcGeneration } from '../calc-gen.ts';
+import { calcModOf, rulesDex, type RulesDex } from '../rules-dex.ts';
 import type { HitParty, LoggedHit, OpponentTeamInfo, PokemonEvs, RevealedPokemonInfo } from '../types.ts';
 import { itemSetValue } from '../team-info.ts';
 import { abilitiesAreFree } from './dex-legal.ts';

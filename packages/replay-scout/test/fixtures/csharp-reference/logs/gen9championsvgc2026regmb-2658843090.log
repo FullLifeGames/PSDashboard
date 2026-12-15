@@ -1,0 +1,178 @@
+|gametype|doubles
+|player|p1|crosseczek|maid|1742
+|player|p2|Shockey7|169|1799
+|gen|9
+|tier|[Gen 9 Champions] VGC 2026 Reg M-B
+|rated|
+|rule|Species Clause: Limit one of each Pokémon
+|rule|Item Clause: Limit 1 of each item
+|clearpoke
+|poke|p1|Mawile, L50, M|
+|poke|p1|Maushold, L50|
+|poke|p1|Whimsicott, L50, F|
+|poke|p1|Raichu, L50, F|
+|poke|p1|Incineroar, L50, M|
+|poke|p1|Farigiraf, L50, F|
+|poke|p2|Garchomp, L50, F|
+|poke|p2|Sneasler, L50, F|
+|poke|p2|Tyranitar, L50, M|
+|poke|p2|Corviknight, L50, M|
+|poke|p2|Basculegion, L50, M|
+|poke|p2|Scizor, L50, F|
+|teampreview|4
+|
+|teamsize|p1|4
+|teamsize|p2|4
+|start
+|switch|p1a: Farigiraf|Farigiraf, L50, F|100/100
+|switch|p1b: Incineroar|Incineroar, L50, M|100/100
+|switch|p2a: Tyranitar|Tyranitar, L50, M|100/100
+|switch|p2b: Scizor|Scizor, L50, F|100/100
+|-weather|Sandstorm|[from] ability: Sand Stream|[of] p2a: Tyranitar
+|-ability|p1b: Incineroar|Intimidate|boost
+|-unboost|p2a: Tyranitar|atk|1
+|-unboost|p2b: Scizor|atk|1
+|turn|1
+|
+|move|p1b: Incineroar|Fake Out|p2b: Scizor
+|-resisted|p2b: Scizor|1
+|-damage|p2b: Scizor|90/100
+|-damage|p1b: Incineroar|90/100|[from] item: Life Orb
+|move|p2a: Tyranitar|Rock Slide|p1a: Farigiraf|[spread] p1b
+|-miss|p2a: Tyranitar|p1a: Farigiraf
+|-supereffective|p1b: Incineroar|1
+|-damage|p1b: Incineroar|54/100
+|cant|p2b: Scizor|flinch
+|move|p1a: Farigiraf|Trick Room|p1a: Farigiraf
+|-fieldstart|move: Trick Room|[of] p1a: Farigiraf
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1b: Incineroar|48/100|[from] Sandstorm
+|-damage|p1a: Farigiraf|93/100|[from] Sandstorm
+|upkeep
+|turn|2
+|
+|switch|p1a: Mawile|Mawile, L50, M|100/100
+|move|p2b: Scizor|Protect|p2b: Scizor
+|-singleturn|p2b: Scizor|Protect
+|move|p1b: Incineroar|Flare Blitz|p2b: Scizor
+|-activate|p2b: Scizor|move: Protect
+|move|p2a: Tyranitar|Rock Slide|p1a: Mawile|[spread] p1a,p1b
+|-resisted|p1a: Mawile|1
+|-supereffective|p1b: Incineroar|1
+|-damage|p1a: Mawile|89/100
+|-damage|p1b: Incineroar|8/100
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1b: Incineroar|2/100|[from] Sandstorm
+|upkeep
+|turn|3
+|
+|switch|p1b: Farigiraf|Farigiraf, L50, F|93/100
+|detailschange|p1a: Mawile|Mawile-Mega, L50, M
+|-mega|p1a: Mawile|Mawile|Mawilite
+|move|p2b: Scizor|Bullet Punch||[still]
+|cant|p1b: Farigiraf|ability: Armor Tail|Bullet Punch|[of] p2b: Scizor
+|move|p1a: Mawile|Play Rough|p2a: Tyranitar
+|-supereffective|p2a: Tyranitar|1
+|-damage|p2a: Tyranitar|0 fnt
+|faint|p2a: Tyranitar
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1b: Farigiraf|87/100|[from] Sandstorm
+|upkeep
+|
+|switch|p2a: Basculegion|Basculegion, L50, M|100/100
+|turn|4
+|
+|move|p2a: Basculegion|Protect|p2a: Basculegion
+|-singleturn|p2a: Basculegion|Protect
+|move|p1a: Mawile|Rock Slide|p2b: Scizor|[spread] p2b
+|-activate|p2a: Basculegion|move: Protect
+|-damage|p2b: Scizor|51/100
+|move|p1b: Farigiraf|Psychic|p2a: Basculegion
+|-activate|p2a: Basculegion|move: Protect
+|cant|p2b: Scizor|flinch
+|
+|-weather|Sandstorm|[upkeep]
+|-damage|p1b: Farigiraf|81/100|[from] Sandstorm
+|-damage|p2a: Basculegion|93/100|[from] Sandstorm
+|upkeep
+|turn|5
+|
+|move|p1a: Mawile|Play Rough|p2a: Basculegion
+|-damage|p2a: Basculegion|0 fnt
+|faint|p2a: Basculegion
+|move|p1b: Farigiraf|Psychic|p2b: Scizor
+|-resisted|p2b: Scizor|1
+|-damage|p2b: Scizor|23/100
+|move|p2b: Scizor|Bug Bite|p1b: Farigiraf
+|-supereffective|p1b: Farigiraf|1
+|-damage|p1b: Farigiraf|0 fnt
+|-enditem|p1b: Farigiraf|Colbur Berry|[from] stealeat|[move] Bug Bite|[of] p2b: Scizor
+|faint|p1b: Farigiraf
+|-damage|p2b: Scizor|14/100|[from] item: Life Orb
+|
+|-weather|none
+|-fieldend|move: Trick Room
+|upkeep
+|
+|switch|p2a: Garchomp|Garchomp, L50, F|100/100
+|switch|p1b: Incineroar|Incineroar, L50, M|2/100
+|-ability|p1b: Incineroar|Intimidate|boost
+|-unboost|p2a: Garchomp|atk|1
+|-unboost|p2b: Scizor|atk|1
+|turn|6
+|
+|move|p2a: Garchomp|Protect|p2a: Garchomp
+|-singleturn|p2a: Garchomp|Protect
+|move|p2b: Scizor|Protect|p2b: Scizor
+|-singleturn|p2b: Scizor|Protect
+|move|p1b: Incineroar|Fake Out|p2a: Garchomp
+|-activate|p2a: Garchomp|move: Protect
+|move|p1a: Mawile|Play Rough|p2a: Garchomp
+|-activate|p2a: Garchomp|move: Protect
+|
+|upkeep
+|turn|7
+|
+|detailschange|p2a: Garchomp|Garchomp-Mega, L50, F
+|-mega|p2a: Garchomp|Garchomp|Garchompite
+|move|p2b: Scizor|Bullet Punch|p1a: Mawile
+|-damage|p1a: Mawile|66/100
+|-damage|p2b: Scizor|4/100|[from] item: Life Orb
+|move|p2a: Garchomp|Earth Power|p1a: Mawile
+|-supereffective|p1a: Mawile|1
+|-crit|p1a: Mawile
+|-damage|p1a: Mawile|0 fnt
+|faint|p1a: Mawile
+|move|p1b: Incineroar|Flare Blitz|p2b: Scizor
+|-supereffective|p2b: Scizor|2
+|-damage|p2b: Scizor|0 fnt
+|faint|p2b: Scizor
+|-damage|p1b: Incineroar|1/100|[from] Recoil
+|-damage|p1b: Incineroar|0 fnt|[from] item: Life Orb
+|faint|p1b: Incineroar
+|
+|upkeep
+|
+|switch|p1a: Whimsicott|Whimsicott, L50, F|100/100
+|turn|8
+|
+|move|p2a: Garchomp|Power Gem|p1a: Whimsicott
+|-damage|p1a: Whimsicott|60/100
+|move|p1a: Whimsicott|Moonblast|p2a: Garchomp
+|-supereffective|p2a: Garchomp|1
+|-damage|p2a: Garchomp|22/100
+|
+|upkeep
+|turn|9
+|
+|move|p2a: Garchomp|Power Gem|p1a: Whimsicott
+|-damage|p1a: Whimsicott|20/100y
+|move|p1a: Whimsicott|Moonblast|p2a: Garchomp
+|-supereffective|p2a: Garchomp|1
+|-damage|p2a: Garchomp|0 fnt
+|faint|p2a: Garchomp
+|
+|win|crosseczek

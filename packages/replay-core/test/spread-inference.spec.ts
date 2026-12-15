@@ -4,7 +4,7 @@ import { Generations, Pokemon, Move, calculate } from '@smogon/calc';
 import { inferSpreads } from '../src/spread-inference';
 import { buildSolveContext, observationError, calcPokemon, keyOf, speedStat, spreadFor } from '../src/spreads/fit';
 import { toId } from '../src/ids';
-import type { SpeedKnowledge } from '../src/spreads/scarf';
+import type { SpeedKnowledge, SpeedKnowledgeMap } from '../src/spreads/scarf';
 import type { DamageObservation, PokemonEvs } from '../src/types';
 import { Battle, TeamValidator, type PokemonSet } from '@pkmn/sim';
 import { buildCalcPokemon } from '../src/calc-build';
@@ -21,7 +21,7 @@ const set = (species: string, moves: string[]): PokemonSet => ({
   level: 50, gender: '',
 });
 
-function observe(moveName: string, defEvs: Partial<Record<'hp' | 'def' | 'spd', number>>, defNature: string, lethal = false): DamageObservation {
+function observe(moveName: string, defEvs: Partial<Record<'hp' | 'def' | 'spd', number>>, defNature: string, lethal = false, roll?: number): DamageObservation {
   const attacker = new Pokemon(gen, 'Landorus-Therian', {
     level: 50, nature: 'Hardy',
     evs: { hp: 252, atk: 252, def: 0, spa: 0, spd: 4, spe: 0 },
@@ -29,7 +29,7 @@ function observe(moveName: string, defEvs: Partial<Record<'hp' | 'def' | 'spd', 
   const defender = new Pokemon(gen, 'Uxie', { level: 50, nature: defNature, evs: defEvs });
   const result = calculate(gen, attacker, defender, new Move(gen, moveName));
   const rolls = (Array.isArray(result.damage) ? (result.damage as number[]).flat() : [Number(result.damage)]).map(Number);
-  const mid = rolls[Math.floor(rolls.length / 2)];
+  const mid = rolls[roll ?? Math.floor(rolls.length / 2)];
   return {
     attackerSpecies: 'Landorus-Therian',
     defenderSpecies: 'Uxie',
@@ -151,6 +151,32 @@ describe('damage-consistent spread inference', () => {
     for (const value of Object.values(uxie!.evs)) expect(value).toBeLessThanOrEqual(32);
     const total = Object.values(uxie!.evs).reduce((sum, value) => sum + value, 0);
     expect(total).toBeLessThanOrEqual(66);
+  });
+});
+
+describe('a revealed nature stays: the ladder offers no rung that claims another', () => {
+  const bold = [
+    observe('U-turn', { hp: 252, def: 252 }, 'Bold', false, 0),
+    observe('Knock Off', { hp: 252, def: 252 }, 'Bold', false, 0),
+  ];
+  const adamantUxie = (nature: string) => ({
+    p1: [{ ...set('Uxie', ['Stealth Rock', 'U-turn']), nature }],
+    p2: sets.p2,
+  });
+  const revealed = (nature: string): SpeedKnowledgeMap => new Map([['p1:uxie', {
+    itemKnown: false, scarfRuledOut: false, spreadKnown: false, spreads: [], nature,
+  }]]);
+
+  test.each(['gen9customgame', 'gen9doublescustomgame'])('the damage that asks for Bold bulk fits as Adamant when the sheet said Adamant (%s)', formatid => {
+    const free = inferSpreads(bold, adamantUxie('Adamant'), formatid).get('p1:uxie');
+    expect(free).toMatchObject({ nature: 'Bold', evs: { hp: 252, def: 252 } });
+    const kept = inferSpreads(bold, adamantUxie('Adamant'), formatid, [], revealed('Adamant')).get('p1:uxie');
+    expect(kept).toMatchObject({ nature: 'Adamant', evs: { hp: 252, def: 252 } });
+  });
+
+  test('the revealed nature is the one the rungs inherit, whichever nature the prior set carries', () => {
+    const kept = inferSpreads(bold, adamantUxie('Hardy'), 'gen9customgame', [], revealed('Adamant')).get('p1:uxie');
+    expect(kept?.nature).toBe('Adamant');
   });
 });
 

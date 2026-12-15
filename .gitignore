@@ -53,3 +53,7 @@ deploy.ps1
 
 # Calibration slice runs (scripts/run-calibration.mjs): dumps, logs, summaries
 .calibration/
+
+# The replays of the replay-scout reference sweep (csharp-reference-sweep.spec.ts), despite logs and *.log above
+!packages/replay-scout/test/fixtures/csharp-reference/logs/
+!packages/replay-scout/test/fixtures/csharp-reference/logs/*.log

@@ -2,7 +2,7 @@
 // test/regression/fixtures/api/eval-engine.txt (UPDATE_API_SNAPSHOT=1).
 export {
   analyzeTurn, PAYOFF_WINDOW, REGRET_THRESHOLD, TIER_THRESHOLDS, decidedSeenKey, forcedWinSeenKey, unansweredSeenKey,
-  diffChoices, hiddenSlots, matchPlayedSide, phantomStayIn, playedSetupMove, standsIn,
+  actedLabel, diffChoices, hiddenSlots, matchPlayedSide, phantomStayIn, playedSetupMove, referenceForSide, standsIn,
 } from './analysis.ts';
 export type {
   AnalyzeTurnParams, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
@@ -54,9 +54,9 @@ export type { EndgameCaps, EndgameFlag, EndgameResult } from './endgame/solver.t
 export { PROVER_BUDGET, proveForcedWin } from './endgame/prover.ts';
 export type { ProveRequest, ProverBudget } from './endgame/prover.ts';
 export { WIN_BUDGET, winPaths } from './endgame/win-paths/index.ts';
-export type { WinBudget, WinPaths, WinPathsRequest, WinStep } from './endgame/win-paths/index.ts';
+export type { WinBudget, WinPaths, WinPathsMeter, WinPathsRequest, WinStep } from './endgame/win-paths/index.ts';
 export { runOnRequestJob } from './on-request.ts';
-export type { OnRequestJob, OnRequestResult, OnRequestStep } from './on-request.ts';
+export type { OnRequestJob, OnRequestMeter, OnRequestResult, OnRequestStep } from './on-request.ts';
 export { forcedWinFor } from './search/forced-win.ts';
 export { applyForcedWin, forcedWinInput, forcedWinPossible } from './search/forced-win-apply.ts';
 export { ENDGAME_MAX_BODIES, MIN_FORCED_MASS, SPOKEN_MASS } from './types.ts';
@@ -123,7 +123,7 @@ export { serializeLiveBattle } from './serialize.ts';
 export type { StreakHistoryEntry, StreakOdds } from './streaks.ts';
 export { summarizeTurn, quietVoice, formatRead } from './summary.ts';
 export type { QuietVoice } from './prose/quiet.ts';
-export { formatLine, replacementWords } from './prose/line.ts';
+export { formatLine, replacementWords, replacesText } from './prose/line.ts';
 export { REGRET_SPAN_MIN, regretText, rollText } from './prose/phrases.ts';
 export { heldDecided } from './turn-analysis/decided-held.ts';
 export { forcedWinSpeaks } from './turn-analysis/forced-speech.ts';

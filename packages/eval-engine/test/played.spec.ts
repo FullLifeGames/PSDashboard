@@ -7,7 +7,7 @@ import {
   type PlayedBounds,
   type PlayedTurn,
 } from '../src/played';
-import { logRules, getBranchSimulatorFormat, replayRuleset, type ReplayData } from '@fulllifegames/replay-core';
+import { logRules, inferReplayFormatId, replayRuleset, type ReplayData } from '@fulllifegames/replay-core';
 import type { TurnSnapshot } from '@fulllifegames/replay-core';
 import { analyzeTurn, type AnalyzeTurnParams } from '../src/analysis';
 import type { EvalResult, RankedChoice, EvalSettings } from '../src/types';
@@ -375,7 +375,7 @@ describe('655336 t25: the gate at both sets of numbers', () => {
   });
 });
 
-await loadSimMods(getBranchSimulatorFormat(JSON.parse(readFileSync(new URL('./fixtures/gen9championsvgc2026regmc-2710981835.json', import.meta.url), 'utf-8')) as ReplayData));
+await loadSimMods(inferReplayFormatId(JSON.parse(readFileSync(new URL('./fixtures/gen9championsvgc2026regmc-2710981835.json', import.meta.url), 'utf-8')) as ReplayData));
 
 describe('played-bounds-attach', () => {
   const mon = fixtureMon;

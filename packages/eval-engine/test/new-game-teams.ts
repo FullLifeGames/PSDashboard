@@ -1,9 +1,10 @@
 import { Dex, TeamValidator } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
+import { isDerivedCustomGame } from '@fulllifegames/replay-core';
 
 export function playableFormatIds(): string[] {
   return Dex.formats.all()
-    .filter(format => format.effectType === 'Format' && !format.team && (format.gameType === 'singles' || format.gameType === 'doubles'))
+    .filter(format => format.effectType === 'Format' && !format.team && !isDerivedCustomGame(format.id) && (format.gameType === 'singles' || format.gameType === 'doubles'))
     .map(format => format.id);
 }
 

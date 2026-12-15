@@ -94,9 +94,14 @@ function playRun(battle: Battle, attacker: Pokemon, defender: Pokemon, moveId: s
     if (args[1] === mine && typeof done === 'number' && done > 0) healed += done;
     return done;
   }) as Battle['heal'];
-  strike(setup, moveId);
-  // A charging move (Fly, Dig, Skull Bash) strikes on its second turn: the move finds its own volatile there.
-  if (mine.volatiles['twoturnmove'] && !setup.defender.fainted) strike(setup, moveId);
+  try {
+    strike(setup, moveId);
+    // A charging move (Fly, Dig, Skull Bash) strikes on its second turn: the move finds its own volatile there.
+    if (mine.volatiles['twoturnmove'] && !setup.defender.fainted) strike(setup, moveId);
+  } finally {
+    // The clone lever copies own functions by reference: a copy of this copy must not call this wrapper.
+    delete (copy as { heal?: unknown }).heal;
+  }
   const label = mine.status !== status ? mine.status : (mine.item && mine.item !== item ? `item:${mine.item}` : '');
   return { lost: Math.max(0, hp - mine.hp + healed) / mine.maxhp, label, setup };
 }

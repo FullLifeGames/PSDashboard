@@ -2,7 +2,7 @@ import type { PokemonSet } from '@pkmn/sim';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type DamageObservation, type HiddenPowerEvidence, type ItemDamageJudge, type OpponentTeamInfo, type ReplayData,
-  type SpeedOrderObservation, applyPastedTeam, countMatchingSpecies, applyInferredSpreads, enrichTeamInfos,
+  type SpeedOrderObservation, type SpreadCandidate, applyPastedTeam, countMatchingSpecies, applyInferredSpreads, enrichTeamInfos,
   applyTeamSheetToInfo, enrichPokemonInfo, inferReplayFormatId, withStandIns,
 } from '@fulllifegames/replay-core';
 import { loadImportPools, parseSetsImport, validateSetsImport, type ImportGame } from '../lib/sets-io';
@@ -14,7 +14,7 @@ import type { useSmogonUsageStats } from './useSmogonUsageStats';
 import type { useSmogonSetAssumptions } from './useSmogonSetAssumptions';
 import { forgetImportText, readImportText, saveTeamEdits } from '../lib/team-edits-store';
 import { useRestoredTeamEdits } from './useRestoredTeamEdits';
-import { useHpResolver, useSheetTeams, useSpreadSolve, useTeamPaste } from './useTeamSources';
+import { sheetsOfLog, useHpResolver, useSheetTeams, useSpreadSolve, useTeamPaste } from './useTeamSources';
 
 export interface TeamKnowledgeInputs {
   replayData: ReplayData | null;
@@ -174,7 +174,7 @@ export function useTeamKnowledge(inputs: TeamKnowledgeInputs) {
     effectiveP1Info, effectiveP2Info, usageStats, setAssumptions, replayWorker,
   });
 
-  const stats = useTeamStats({ effectiveP1Info, effectiveP2Info, sheetTeams, solvedSpreads, usageStats, setAssumptions, hpResolverFor });
+  const stats = useTeamStats({ replayData, effectiveP1Info, effectiveP2Info, sheetTeams, solvedSpreads, getInferredSpreads, usageStats, setAssumptions, hpResolverFor });
   const { applySetsText, loadPools } = useSetsIO({
     replayData, p1Info, opponentInfo, effectiveP1Info, effectiveP2Info, replayGenNumber,
     shownP1Info: stats.statsP1Info, shownP2Info: stats.statsP2Info,
@@ -219,29 +219,35 @@ function settleMovesUnderSolvedItem(
 }
 
 function useTeamStats(args: {
+  replayData: ReplayData | null;
   effectiveP1Info: OpponentTeamInfo | null;
   effectiveP2Info: OpponentTeamInfo | null;
   sheetTeams: ReturnType<typeof useSheetTeams>;
   solvedSpreads: ReturnType<typeof useSpreadSolve>['solvedSpreads'];
+  getInferredSpreads: ReturnType<typeof useSpreadSolve>['getInferredSpreads'];
   usageStats: ReturnType<typeof useSmogonUsageStats>;
   setAssumptions: ReturnType<typeof useSmogonSetAssumptions>;
   hpResolverFor: ReturnType<typeof useHpResolver>['hpResolverFor'];
 }) {
-  const { effectiveP1Info, effectiveP2Info, sheetTeams, solvedSpreads, usageStats, setAssumptions, hpResolverFor } = args;
-  const statsInfoOf = useCallback((side: 'p1' | 'p2', effective: OpponentTeamInfo | null, sheet: PokemonSet[] | null) => {
+  const { replayData, effectiveP1Info, effectiveP2Info, sheetTeams, solvedSpreads, getInferredSpreads, usageStats, setAssumptions, hpResolverFor } = args;
+  const statsInfoOf = useCallback((
+    side: 'p1' | 'p2', effective: OpponentTeamInfo | null, sheet: PokemonSet[] | null,
+    spreads: Map<string, SpreadCandidate> | null,
+  ) => {
     if (!effective) return null;
     const withSheet = applyTeamSheetToInfo(effective, sheet);
-    const shown = applyInferredSpreads(withSheet, side, solvedSpreads);
+    const shown = applyInferredSpreads(withSheet, side, spreads);
     const hpResolver = hpResolverFor(side);
     return settleMovesUnderSolvedItem(shown, withSheet,
       pokemon => enrichPokemonInfo(pokemon, usageStats.stats, setAssumptions.assumptions, hpResolver));
-  }, [solvedSpreads, usageStats.stats, setAssumptions.assumptions, hpResolverFor]);
-  const statsP1Info = useMemo(() => statsInfoOf('p1', effectiveP1Info, sheetTeams.p1), [statsInfoOf, effectiveP1Info, sheetTeams]);
-  const statsP2Info = useMemo(() => statsInfoOf('p2', effectiveP2Info, sheetTeams.p2), [statsInfoOf, effectiveP2Info, sheetTeams]);
-  const sensitivityTargetsFor = useCallback((side: 'p1' | 'p2'): SensitivityTarget[] => {
-    const info = side === 'p1' ? statsP1Info : statsP2Info;
+  }, [usageStats.stats, setAssumptions.assumptions, hpResolverFor]);
+  const statsP1Info = useMemo(() => statsInfoOf('p1', effectiveP1Info, sheetTeams.p1, solvedSpreads), [statsInfoOf, effectiveP1Info, sheetTeams, solvedSpreads]);
+  const statsP2Info = useMemo(() => statsInfoOf('p2', effectiveP2Info, sheetTeams.p2, solvedSpreads), [statsInfoOf, effectiveP2Info, sheetTeams, solvedSpreads]);
+  const sensitivityTargetsFor = useCallback(async (side: 'p1' | 'p2'): Promise<SensitivityTarget[]> => {
+    const [spreads, sheets] = await Promise.all([getInferredSpreads(), replayData ? sheetsOfLog(replayData.log) : null]);
+    const info = statsInfoOf(side, side === 'p1' ? effectiveP1Info : effectiveP2Info, sheets?.[side] ?? null, spreads ?? null);
     return buildSensitivityTargets(info, usageStats.stats);
-  }, [statsP1Info, statsP2Info, usageStats.stats]);
+  }, [getInferredSpreads, replayData, statsInfoOf, effectiveP1Info, effectiveP2Info, usageStats.stats]);
   return { statsP1Info, statsP2Info, sensitivityTargetsFor };
 }
 

@@ -1,9 +1,11 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { ForcedWinProver, PROVER_BUDGET, proveForcedWin } from '../src/endgame/prover';
 import { createRootPosition } from '../src/forward-model';
 import { searchOptions } from '../src/search/options';
 import { forcedWinInput } from '../src/search/forced-win-apply';
-import { strongerStep } from '../src/endgame/win-paths/stronger';
+import { strongerStep, WITNESS_SHARE } from '../src/endgame/win-paths/stronger';
+import { WinMeter } from '../src/endgame/win-paths/budget';
+import type { WinPathsRequest } from '../src/endgame/win-paths/types';
 import { mon, playLine, REQUEST, serializedBoard, won, type Board, playLineOn } from './win-paths-support';
 import { readFileSync } from 'node:fs';
 import type { ReplayData } from '@fulllifegames/replay-core';
@@ -180,6 +182,79 @@ describe('a stronger play, doubles', () => {
     expect(step.status).toBe('found');
     expect(step.chance!).toBeGreaterThanOrEqual(card.proof.mass - 1e-9);
     expect(step.line!.choice).toBe(card.proof.rootChoice);
+  }, 600_000);
+});
+
+function withShares(serialized: string, request: WinPathsRequest) {
+  const shares: number[] = [];
+  let proofEnd = 0;
+  const candidateProof = ForcedWinProver.prototype.candidateProof;
+  const spy = vi.spyOn(ForcedWinProver.prototype, 'candidateProof').mockImplementation(function (this: ForcedWinProver, ...args: Parameters<ForcedWinProver['candidateProof']>) {
+    const out = candidateProof.apply(this, args);
+    proofEnd = shares.length;
+    return out;
+  });
+  try {
+    const step = strongerStep(serialized, request, new WinMeter(request.budget, share => shares.push(share)));
+    return { step, shares, proofEnd };
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+function expectProofThenWitness({ step, shares, proofEnd }: ReturnType<typeof withShares>, plain: ReturnType<typeof strongerStep>) {
+  expect(shares.length, 'the step reports its work').toBeGreaterThan(0);
+  shares.forEach((share, index) => {
+    expect(share).toBeLessThanOrEqual(1);
+    if (index > 0) expect(share, 'the readings rise').toBeGreaterThan(shares[index - 1]);
+  });
+  for (const share of shares.slice(0, proofEnd)) expect(share, 'the proof leaves room for the witness').toBeLessThanOrEqual(1 - WITNESS_SHARE + 1e-9);
+  expect(step).toEqual(plain);
+}
+
+describe('the stronger step reads its work', () => {
+  test('singles: the proof fills up to the witness share and the witness fills the rest, the step unchanged', async () => {
+    const { serialized } = await serializedBoard(FOURTH_WITH_BENCH);
+    const request = REQUEST('p1', { rootOrder: RANKING });
+    const read = withShares(serialized, request);
+    expect(read.step.status).toBe('found');
+    expect(read.proofEnd, 'the proof reports before the witness').toBeGreaterThan(0);
+    expect(read.shares.length, 'the witness reports after the proof').toBeGreaterThan(read.proofEnd);
+    expectProofThenWitness(read, strongerStep(serialized, request));
+  }, 120_000);
+
+  test('singles: a proof the cap cuts, which still finds its choice, never reads below an earlier reading', async () => {
+    const { serialized } = await serializedBoard(FOURTH_WITH_BENCH);
+    const order = ['move seismictoss', 'move splash', 'move growl', 'move harden'];
+    const request = REQUEST('p1', { rootOrder: order, played: 'move splash', budget: { cells: cellsOfFirst(serialized, 'p1', 'move seismictoss', 3) } });
+    const read = withShares(serialized, request);
+    expect(read.step.chance, 'the first proof ended inside the budget').toBe(1);
+    expectProofThenWitness(read, strongerStep(serialized, request));
+  }, 120_000);
+
+  test('doubles: the same split, the step unchanged', async () => {
+    const board: Board = {
+      format: 'gen9doublescustomgame',
+      p1: [mon('Pikachu', ['Splash', 'Earthquake']), mon('Pidgeot', ['Splash'])],
+      p2: [mon('Pikachu', ['Splash', 'Growl']), mon('Pikachu', ['Splash', 'Growl'])],
+      prepare: battle => { battle.sides[1].pokemon[0].hp = 1; battle.sides[1].pokemon[1].hp = 1; },
+    };
+    const { serialized } = await serializedBoard(board);
+    const request = REQUEST('p1', { rootOrder: ['move earthquake, move splash'] });
+    const read = withShares(serialized, request);
+    expect(read.step.status).toBe('found');
+    expectProofThenWitness(read, strongerStep(serialized, request));
+  }, 240_000);
+
+  test('Champions VGC 2682637901 t6: the sure strike gives its cells back and no reading falls', async () => {
+    await loadSimMods('gen9championsdoublescustomgame');
+    const board = JSON.parse(readFileSync(new URL('./fixtures/forced-win/scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6.json', import.meta.url), 'utf-8')) as
+      { serialized: string; side: 'p1' | 'p2'; rootOrder: string[]; ruleset: 'champions' };
+    const own = { side: board.side, tera: false, ruleset: board.ruleset, rootOrder: board.rootOrder };
+    const request = REQUEST(board.side, { ...own, turns: proveForcedWin(board.serialized, own).turns, proof: { choice: proveForcedWin(board.serialized, own).choice } });
+    const read = withShares(board.serialized, request);
+    expect(read.step.status).toBe('found');
+    expectProofThenWitness(read, strongerStep(board.serialized, request));
   }, 600_000);
 });
 

@@ -1,0 +1,207 @@
+|gametype|singles
+|player|p1|robjr|#dpl9spectralthieves|
+|player|p2|SOULWIND|#wcop2023spain2|
+|teamsize|p1|6
+|teamsize|p2|6
+|gen|1
+|tier|[Gen 1] OU
+|rule|Desync Clause Mod: Desyncs changed to move failure.
+|rule|Sleep Clause Mod: Limit one foe put to sleep
+|rule|Freeze Clause Mod: Limit one foe frozen
+|rule|Species Clause: Limit one of each Pokémon
+|rule|OHKO Clause: OHKO moves are banned
+|rule|Evasion Moves Clause: Evasion moves are banned
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|rule|HP Percentage Mod: HP is shown in percentages
+|
+|start
+|switch|p1a: Starmie|Starmie|323/323
+|switch|p2a: Starmie|Starmie|323/323
+|turn|1
+|
+|switch|p2a: Exeggutor|Exeggutor|393/393
+|switch|p1a: Chansey|Chansey|703/703
+|
+|upkeep
+|turn|2
+|
+|move|p2a: Exeggutor|Sleep Powder|p1a: Chansey
+|-status|p1a: Chansey|slp|[from] move: Sleep Powder
+|cant|p1a: Chansey|slp
+|
+|upkeep
+|turn|3
+|
+|switch|p1a: Exeggutor|Exeggutor|393/393
+|move|p2a: Exeggutor|Psychic|p1a: Exeggutor
+|-resisted|p1a: Exeggutor
+|-damage|p1a: Exeggutor|337/393
+|-unboost|p1a: Exeggutor|spa|1
+|-unboost|p1a: Exeggutor|spd|1
+|
+|upkeep
+|turn|4
+|
+|move|p2a: Exeggutor|Explosion|p1a: Exeggutor
+|-damage|p1a: Exeggutor|66/393
+|faint|p2a: Exeggutor
+|
+|switch|p2a: Tauros|Tauros|353/353
+|turn|5
+|
+|switch|p1a: Starmie|Starmie|323/323
+|move|p2a: Tauros|Body Slam|p1a: Starmie
+|-damage|p1a: Starmie|204/323
+|
+|upkeep
+|turn|6
+|
+|move|p1a: Starmie|Thunder Wave|p2a: Tauros
+|-status|p2a: Tauros|par
+|move|p2a: Tauros|Body Slam|p1a: Starmie
+|-damage|p1a: Starmie|91/323
+|
+|upkeep
+|turn|7
+|
+|move|p1a: Starmie|Recover|p1a: Starmie
+|-heal|p1a: Starmie|252/323
+|move|p2a: Tauros|Body Slam|p1a: Starmie
+|-damage|p1a: Starmie|136/323
+|
+|upkeep
+|turn|8
+|
+|move|p1a: Starmie|Recover|p1a: Starmie
+|-heal|p1a: Starmie|297/323
+|move|p2a: Tauros|Body Slam|p1a: Starmie
+|-crit|p1a: Starmie
+|-damage|p1a: Starmie|87/323
+|-status|p1a: Starmie|par
+|
+|upkeep
+|turn|9
+|
+|cant|p1a: Starmie|par
+|move|p2a: Tauros|Body Slam|p1a: Starmie
+|-damage|p1a: Starmie|0 fnt
+|faint|p1a: Starmie
+|
+|switch|p1a: Snorlax|Snorlax|523/523
+|turn|10
+|
+|switch|p2a: Snorlax|Snorlax|523/523
+|move|p1a: Snorlax|Body Slam|p2a: Snorlax
+|-damage|p2a: Snorlax|376/523
+|
+|upkeep
+|turn|11
+|
+|move|p2a: Snorlax|Body Slam|p1a: Snorlax
+|-damage|p1a: Snorlax|384/523
+|move|p1a: Snorlax|Self-Destruct|p2a: Snorlax
+|-damage|p2a: Snorlax|0 fnt
+|faint|p2a: Snorlax
+|faint|p1a: Snorlax
+|
+|switch|p2a: Tauros|Tauros|353/353 par
+|switch|p1a: Chansey|Chansey|703/703 slp
+|turn|12
+|
+|switch|p1a: Exeggutor|Exeggutor|66/393
+|move|p2a: Tauros|Body Slam|p1a: Exeggutor
+|-damage|p1a: Exeggutor|0 fnt
+|faint|p1a: Exeggutor
+|
+|switch|p1a: Tauros|Tauros|353/353
+|turn|13
+|
+|move|p1a: Tauros|Body Slam|p2a: Tauros
+|-damage|p2a: Tauros|244/353 par
+|move|p2a: Tauros|Body Slam|p1a: Tauros
+|-damage|p1a: Tauros|247/353
+|
+|upkeep
+|turn|14
+|
+|move|p1a: Tauros|Body Slam|p2a: Tauros
+|-crit|p2a: Tauros
+|-damage|p2a: Tauros|54/353 par
+|cant|p2a: Tauros|par
+|
+|upkeep
+|turn|15
+|
+|move|p1a: Tauros|Body Slam|p2a: Tauros
+|-damage|p2a: Tauros|0 fnt
+|faint|p2a: Tauros
+|
+|switch|p2a: Starmie|Starmie|323/323
+|turn|16
+|
+|move|p2a: Starmie|Psychic|p1a: Tauros
+|-damage|p1a: Tauros|125/353
+|-unboost|p1a: Tauros|spa|1
+|-unboost|p1a: Tauros|spd|1
+|move|p1a: Tauros|Body Slam|p2a: Starmie
+|-damage|p2a: Starmie|216/323
+|
+|upkeep
+|turn|17
+|
+|switch|p1a: Chansey|Chansey|703/703 slp
+|move|p2a: Starmie|Psychic|p1a: Chansey
+|-crit|p1a: Chansey
+|-damage|p1a: Chansey|510/703 slp
+|-unboost|p1a: Chansey|spa|1
+|-unboost|p1a: Chansey|spd|1
+|
+|upkeep
+|turn|18
+|
+|move|p2a: Starmie|Psychic|p1a: Chansey
+|-crit|p1a: Chansey
+|-damage|p1a: Chansey|299/703 slp
+|cant|p1a: Chansey|slp
+|
+|upkeep
+|turn|19
+|
+|move|p2a: Starmie|Psychic|p1a: Chansey
+|-crit|p1a: Chansey
+|-damage|p1a: Chansey|117/703 slp
+|-unboost|p1a: Chansey|spa|1
+|-unboost|p1a: Chansey|spd|1
+|cant|p1a: Chansey|slp
+|
+|upkeep
+|turn|20
+|
+|move|p2a: Starmie|Psychic|p1a: Chansey
+|-damage|p1a: Chansey|0 fnt
+|faint|p1a: Chansey
+|
+|switch|p1a: Tauros|Tauros|125/353
+|turn|21
+|
+|move|p2a: Starmie|Psychic|p1a: Tauros
+|-damage|p1a: Tauros|0 fnt
+|faint|p1a: Tauros
+|
+|switch|p1a: Rhydon|Rhydon|413/413
+|turn|22
+|
+|move|p2a: Starmie|Psychic|p1a: Rhydon
+|-crit|p1a: Rhydon
+|-damage|p1a: Rhydon|69/413
+|move|p1a: Rhydon|Body Slam|p2a: Starmie
+|-damage|p2a: Starmie|131/323
+|
+|upkeep
+|turn|23
+|
+|move|p2a: Starmie|Psychic|p1a: Rhydon
+|-damage|p1a: Rhydon|0 fnt
+|faint|p1a: Rhydon
+|
+|win|SOULWIND

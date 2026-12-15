@@ -1,6 +1,7 @@
 import { test, expect, describe } from 'vitest';
 import { fetchReplay, parseReplayUrl, parseReplayViewpoint } from '../../src/lib/replay-fetcher';
 import { getBranchSimulatorFormat } from '@fulllifegames/replay-core';
+import { loadSimMods } from '@fulllifegames/eval-engine';
 
 const vgcReplay = {
   id: 'gen9championsvgc2026regmb-2639020147',
@@ -126,9 +127,10 @@ describe('replay fetcher', () => {
     })) as typeof fetch;
 
     try {
+      await loadSimMods('gen9championsou');
       const replay = await fetchReplay('https://replay.pokemonshowdown.com/gen9championsvgc2026regmb-2639020147');
       expect(replay.formatid).toBe('gen9championsvgc2026regmb');
-      expect(getBranchSimulatorFormat(replay)).toBe('gen9championsdoublescustomgame');
+      expect(getBranchSimulatorFormat(replay)).toBe('gen9championsregmbdoublescustomgame');
     } finally {
       globalThis.fetch = originalFetch;
     }

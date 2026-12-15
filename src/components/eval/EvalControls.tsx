@@ -30,8 +30,7 @@ function EvaluateButton({ running, onEvaluate, onCancel, result, status }: {
   );
 }
 
-export function EvalControls({ prefs, onPrefsChange, running, showAuto, onEvaluate, onCancel, result, status, engines }: PrefsProps & {
-  showAuto: boolean;
+export function EvalControls({ prefs, onPrefsChange, running, onEvaluate, onCancel, result, status, engines }: PrefsProps & {
   engines?: EngineChoice;
   onEvaluate?: () => void;
   onCancel: () => void;
@@ -46,19 +45,6 @@ export function EvalControls({ prefs, onPrefsChange, running, showAuto, onEvalua
       <span className="ps-eval-controls-title" title={note} style={named ? { marginRight: 0 } : undefined}>Evaluation</span>
       {named && <span className="ps-eval-controls-engine" title={`Selected engine: ${named.name}. ${note}`}>{named.name}</span>}
       {engines && <EngineControls engines={engines.engines} onAdd={engines.add} onRemove={engines.remove} />}
-      {showAuto && (
-        <label
-          title="After your first Evaluate in a variation, each position you play or step to evaluates by itself. The engine walk and Play line switch this on. Stays on across sessions."
-          style={LABEL_STYLE}
-        >
-          <input
-            type="checkbox"
-            checked={prefs.auto}
-            onChange={event => onPrefsChange({ ...prefs, auto: event.target.checked })}
-          />
-          Follow
-        </label>
-      )}
       <label
         title="Analyze game starts by itself when a replay loads, and the newest position of a variation evaluates without a click. Stays on across sessions."
         style={LABEL_STYLE}

@@ -1,0 +1,182 @@
+{
+  "id": "smogtours-gen6ou-660331",
+  "details": {
+    "gen": 6,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 14,
+    "winner": "p1",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "erz",
+        "leads": [
+          "Gliscor"
+        ],
+        "brought": [
+          "Manectric",
+          "Talonflame",
+          "Ferrothorn",
+          "Gliscor",
+          "Starmie",
+          "Weavile"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Empo",
+        "leads": [
+          "Azelf"
+        ],
+        "brought": [
+          "Azelf",
+          "Pinsir",
+          "Bisharp",
+          "Excadrill",
+          "Dragonite",
+          "Manaphy"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Azelf",
+        "turn": 2
+      },
+      {
+        "side": "p1",
+        "pokemon": "Starmie",
+        "turn": 4
+      },
+      {
+        "side": "p2",
+        "pokemon": "Dragonite",
+        "turn": 5
+      },
+      {
+        "side": "p1",
+        "pokemon": "Talonflame",
+        "turn": 7
+      },
+      {
+        "side": "p1",
+        "pokemon": "Ferrothorn",
+        "turn": 12
+      },
+      {
+        "side": "p2",
+        "pokemon": "Excadrill",
+        "turn": 13
+      },
+      {
+        "side": "p2",
+        "pokemon": "Pinsir",
+        "turn": 14
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Manectric",
+        "formName": "Manectric-Mega",
+        "item": "Manectite",
+        "lead": false,
+        "moves": [
+          "Flamethrower"
+        ]
+      },
+      {
+        "name": "Talonflame",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Will-O-Wisp"
+        ]
+      },
+      {
+        "name": "Ferrothorn",
+        "lead": false,
+        "moves": [
+          "Power Whip"
+        ]
+      },
+      {
+        "name": "Gliscor",
+        "ability": "Poison Heal",
+        "item": "Toxic Orb",
+        "lead": false,
+        "moves": [
+          "Stealth Rock",
+          "Roost",
+          "U-turn",
+          "Earthquake"
+        ]
+      },
+      {
+        "name": "Starmie",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Weavile",
+        "lead": false,
+        "moves": [
+          "Ice Shard"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Azelf",
+        "lead": false,
+        "moves": [
+          "Stealth Rock",
+          "Explosion"
+        ]
+      },
+      {
+        "name": "Pinsir",
+        "formName": "Pinsir-Mega",
+        "item": "Pinsirite",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Bisharp",
+        "lead": false,
+        "moves": [
+          "Swords Dance",
+          "Knock Off"
+        ]
+      },
+      {
+        "name": "Excadrill",
+        "ability": "Mold Breaker",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Dragonite",
+        "lead": false,
+        "moves": [
+          "Dragon Dance",
+          "Outrage"
+        ]
+      },
+      {
+        "name": "Manaphy",
+        "lead": false,
+        "moves": [
+          "Ice Beam",
+          "Tail Glow",
+          "Scald"
+        ]
+      }
+    ]
+  ]
+}

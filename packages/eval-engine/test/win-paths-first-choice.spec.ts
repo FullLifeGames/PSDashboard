@@ -43,4 +43,16 @@ describe.each([['singles', SINGLES], ['doubles', DOUBLES]] as const)('the first 
     expect(choice.ranked.p1[0].option).toBe(choice.p1);
     expect(choice.ranked.p1[0].value).toBeGreaterThanOrEqual(choice.ranked.p1[1].value);
   }, 60_000);
+
+  test('a matrix reports each priced cell while it runs, and the total stays the matrix size', async () => {
+    const { serialized } = await serializedBoard(board);
+    const position = createRootPosition(serialized, 'standard');
+    const cells = oneTurnMatrix(position)!.cells;
+    const seen: number[] = [];
+    const meter = new WinMeter({ cells }, share => seen.push(share));
+    new FirstChoice(meter, { tera: false }).at(position);
+    expect(seen).toHaveLength(cells);
+    expect(meter.cells).toBe(cells);
+    expect(meter.share).toBe(1);
+  }, 60_000);
 });

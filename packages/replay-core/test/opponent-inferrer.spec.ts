@@ -1,8 +1,10 @@
 import { test, expect, describe } from 'vitest';
 import { Battle, Teams, toID, type PokemonSet, Dex } from '@pkmn/sim';
-import { inferOpponentTeam } from '../src/opponent-inferrer';
+import { inferOpponentTeam, parseShowteamSheet } from '../src/opponent-inferrer';
 import type { LoggedHit } from '../src/types';
 import { buildTeamsFromReplay } from '../src/team-builder';
+import { readFileSync } from 'node:fs';
+import './champions-mod';
 
 // A `|cant|` line that names a move books it like a `|move|` line: the move never ran, so the log shows it only there.
 // A blocker's `[of]` line (Dazzling, Queenly Majesty, Armor Tail, Damp) books the move once for the stopped attacker.
@@ -504,5 +506,60 @@ describe('unknown-forme marker from team preview', () => {
     const { p2Team } = buildTeamsFromReplay(urshifuLog);
     expect(p2Team.map(set => set.species)).toEqual(['Miraidon', 'Urshifu-Rapid-Strike', 'Incineroar']);
     expect(p2Team[1].moves).toContain('Surging Strikes');
+  });
+});
+
+describe('the nature the simulator writes on an open team sheet', () => {
+  const NATURES = Dex.natures.all().map(nature => nature.name);
+  const nature = (index: number) => NATURES[index % NATURES.length];
+  const FAMILIES = [
+    { name: 'Champions VGC Reg M-B', formatid: 'gen9championsvgc2026regmb', writesNature: true },
+    { name: 'Champions VGC Reg M-B Bo3', formatid: 'gen9championsvgc2026regmbbo3', writesNature: true },
+    { name: 'Champions VGC Reg M-C', formatid: 'gen9championsvgc2026regmc', writesNature: true },
+    { name: 'Champions VGC Reg M-C Bo3', formatid: 'gen9championsvgc2026regmcbo3', writesNature: true },
+    { name: 'Scarlet/Violet VGC Reg I', formatid: 'gen9vgc2025regi', writesNature: false },
+    { name: 'Scarlet/Violet VGC Reg G', formatid: 'gen9vgc2024regg', writesNature: false },
+  ];
+
+  function sheetLog(formatid: string, shift: number): string {
+    const side = (species: string[], first: number) => Teams.pack(species.map((name, index) => ({
+      ...mon(name, 'Intimidate', ['Protect', 'Fake Out']), item: '', level: 50, nature: nature(first + index),
+    })));
+    const battle = new Battle({
+      formatid: toID(formatid), seed: '1,2,3,4',
+      p1: { name: 'Alpha', team: side(['Staraptor', 'Incineroar'], shift) },
+      p2: { name: 'Beta', team: side(['Incineroar', 'Staraptor'], shift + 2) },
+    });
+    if (!battle.log.some(line => line.startsWith('|showteam|'))) battle.showOpenTeamSheets();
+    return battle.log.join('\n');
+  }
+
+  describe.each(FAMILIES)('$name', ({ formatid, writesNature }) => {
+    test.each(NATURES.map((_, shift) => shift))('the sheet nature reads as the simulator wrote it, shift %i', shift => {
+      const log = sheetLog(formatid, shift);
+      const natures = (side: 'p1' | 'p2') => parseShowteamSheet(log, side)?.map(entry => entry.nature);
+      expect(natures('p1')).toEqual(writesNature ? [nature(shift), nature(shift + 1)] : ['', '']);
+      expect(natures('p2')).toEqual(writesNature ? [nature(shift + 2), nature(shift + 3)] : ['', '']);
+    });
+  });
+
+  test('the sheet of a Champions replay carries the nature the player brought', () => {
+    const { log } = JSON.parse(readFileSync(new URL('./fixtures/gen9championsvgc2026regmbbo3-2634204248.json', import.meta.url), 'utf-8')) as { log: string };
+    const staraptor = parseShowteamSheet(log, 'p1')?.find(entry => entry.species === 'Staraptor');
+    expect(staraptor?.nature).toBe('Adamant');
+  });
+
+  describe('the inferred opponent info books a sheet nature as revealed', () => {
+    const { log } = JSON.parse(readFileSync(new URL('./fixtures/gen9championsvgc2026regmbbo3-2634204248.json', import.meta.url), 'utf-8')) as { log: string };
+    const natureOf = (side: 'p1' | 'p2') => inferOpponentTeam(log, side).pokemon.find(entry => entry.species === 'Staraptor')?.nature;
+
+    test.each([['p1', 'Adamant'], ['p2', 'Jolly']] as const)('Champions VGC, side %s', (side, expected) => {
+      expect(natureOf(side)).toMatchObject({ value: expected, source: 'revealed' });
+    });
+
+    test('Scarlet/Violet VGC: an empty sheet nature books none', () => {
+      const info = inferOpponentTeam(sheetLog('gen9vgc2025regi', 3), 'p2');
+      expect(info.pokemon.map(entry => entry.nature)).toEqual([undefined, undefined]);
+    });
   });
 });

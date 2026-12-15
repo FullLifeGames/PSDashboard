@@ -1,0 +1,56 @@
+{
+  "id": "sim-gen8-dynamax",
+  "details": {
+    "gen": 8,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 5,
+    "end": "unfinished",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Alice",
+        "leads": [
+          "Charizard"
+        ],
+        "brought": [
+          "Charizard"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Bob",
+        "leads": [
+          "Blissey"
+        ],
+        "brought": [
+          "Blissey"
+        ]
+      }
+    ],
+    "faints": []
+  },
+  "teams": [
+    [
+      {
+        "name": "Charizard",
+        "item": "Life Orb",
+        "lead": false,
+        "moves": [
+          "Air Slash"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Blissey",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Calm Mind"
+        ]
+      }
+    ]
+  ]
+}

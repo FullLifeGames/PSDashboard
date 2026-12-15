@@ -75,9 +75,10 @@ function measuredStats(offenseStat: 'atk' | 'spa', hasAttackerObs: boolean, hasD
   ]);
 }
 
-// null when two options claim a nature or a kept stat's plus nature must stay.
-function rungNature(options: RungOption[], keepNature: boolean, priorNature: string): string | null {
+// null when two options claim a nature or a kept stat's plus nature must stay; a revealed nature takes no other claim.
+function rungNature(options: RungOption[], keepNature: boolean, priorNature: string, revealed?: string): string | null {
   const natures = options.map(option => option.nature).filter((nature): nature is string => !!nature);
+  if (revealed) return natures.every(nature => toId(nature) === toId(revealed)) ? revealed : null;
   if (natures.length > 1 || (keepNature && natures.length > 0)) return null;
   return natures[0] ?? priorNature;
 }
@@ -90,7 +91,7 @@ export function natureOf(dex: RulesDex, plus: keyof PokemonEvs, minus: keyof Pok
 
 // A kept Speed keeps a nature that lowers it: the settled orders may need it.
 function slowNature(nature: string | null, ctx: LadderContext): string | null {
-  if (!ctx.slowKept || nature === null) return nature;
+  if (!ctx.slowKept || nature === null || ctx.revealedNature) return nature;
   const plus = ctx.dex.natures.get(nature).plus as keyof PokemonEvs | undefined;
   return plus && nature !== ctx.priorNature ? natureOf(ctx.dex, plus, 'spe') : ctx.prior.nature;
 }
@@ -125,6 +126,7 @@ interface LadderContext {
   priorPlus: keyof PokemonEvs | undefined;
   priorNature: string;
   slowKept: boolean;
+  revealedNature: string | undefined;
 }
 
 // A kept stat keeps its plus nature: another nature would lower the very stat the evidence cannot measure.
@@ -136,18 +138,21 @@ function priorRungs(ctx: LadderContext): CandidateRung[] {
   const { prior, keep, fixed, budget } = ctx;
   const evs = { ...ZERO_EVS, ...prior.evs, ...fixed };
   const kept = new Set([...keep].filter(stat => fixed[stat] === undefined && (prior.evs[stat] ?? 0) > 0));
-  const first: CandidateRung = { evs: capToBudget(evs, new Set(), budget, kept, fixedStats(fixed)), nature: prior.nature };
+  const first: CandidateRung = {
+    evs: capToBudget(evs, new Set(), budget, kept, fixedStats(fixed)), nature: ctx.revealedNature ?? prior.nature,
+  };
   const offenseShaved = (first.evs[ctx.offenseStat] ?? 0) < (prior.evs[ctx.offenseStat] ?? 0);
   if (!kept.has(ctx.offenseStat) || !kept.has('spe') || !offenseShaved) return [first];
   const released = new Set([...kept].filter(stat => stat !== 'spe'));
   return [first, {
     evs: capToBudget(evs, new Set(), budget, released, fixedStats(fixed)),
-    nature: ctx.priorPlus === 'spe' ? 'Hardy' : prior.nature,
+    nature: ctx.revealedNature ?? (ctx.priorPlus === 'spe' ? 'Hardy' : prior.nature),
   }];
 }
 
 // The offense nature of the seen hit class opens beside the kept Speed EVs; bestRung prices the orders it may break.
 function heldTempoNature(ctx: LadderContext, options: RungOption[]): string | null {
+  if (ctx.revealedNature) return null;
   const natures = options.map(option => option.nature).filter((nature): nature is string => !!nature);
   const offenseNature = options[0]?.nature;
   return ctx.priorPlus === 'spe' && ctx.keep.has('spe') && offenseNature && natures.length === 1 ? offenseNature : null;
@@ -158,7 +163,7 @@ function offeredRung(ctx: LadderContext, options: RungOption[]): CandidateRung |
   const claimed: Partial<PokemonEvs> = Object.assign({}, ...options.map(option => option.evs ?? {}));
   const evs = composeRung(ctx.prior, claimed, ctx.keep, ctx.budget, ctx.fixed);
   if (expressed(evs, claimed, ctx.fixed)) {
-    const nature = slowNature(rungNature(options, keepsNature(ctx.keep, ctx.priorPlus), ctx.priorNature) ?? heldTempoNature(ctx, options), ctx);
+    const nature = slowNature(rungNature(options, keepsNature(ctx.keep, ctx.priorPlus), ctx.priorNature, ctx.revealedNature) ?? heldTempoNature(ctx, options), ctx);
     return nature === null ? null : { evs, nature };
   }
   return releasedRung(ctx, options, claimed, evs);
@@ -170,7 +175,7 @@ function releasedRung(ctx: LadderContext, options: RungOption[], claimed: Partia
   const offenseStarved = (kept[ctx.offenseStat] ?? 0) < (claimed[ctx.offenseStat] ?? 0);
   if (!ctx.keep.has('spe') || !offenseStarved) return null;
   const released = new Set([...ctx.keep].filter(stat => stat !== 'spe'));
-  const nature = rungNature(options, keepsNature(released, ctx.priorPlus), ctx.priorPlus === 'spe' ? 'Hardy' : ctx.priorNature);
+  const nature = rungNature(options, keepsNature(released, ctx.priorPlus), ctx.priorPlus === 'spe' ? 'Hardy' : ctx.priorNature, ctx.revealedNature);
   if (nature === null) return null;
   const evs = composeRung(ctx.prior, claimed, released, ctx.budget, ctx.fixed);
   return expressed(evs, claimed, ctx.fixed) ? { evs, nature } : null;
@@ -192,6 +197,7 @@ export function candidateLadder(
   budget: EvBudget,
   keep: ReadonlySet<keyof PokemonEvs> = new Set(),
   fixed: Partial<PokemonEvs> = {},
+  revealedNature?: string,
 ): CandidateRung[] {
   const held = unmeasuredTempo(prior, hasSpeedObs, keep);
   const keptAll = held ? new Set([...keep, 'spe' as const]) : keep;
@@ -208,6 +214,7 @@ export function candidateLadder(
     dex, prior, budget, fixed: fixedAll, keep: keptAll, offenseStat, priorPlus,
     priorNature: priorPlus && measured.has(priorPlus) ? 'Hardy' : prior.nature,
     slowKept: keptAll.has('spe') && dex.natures.get(prior.nature).minus === 'spe',
+    revealedNature,
   };
   const rungs = priorRungs(ctx);
   for (const o of offense) {

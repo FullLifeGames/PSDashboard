@@ -124,7 +124,7 @@ for (const game of PROOF_GAMES) {
     const win = panel.getByRole('region', { name: `How does ${player} win?` });
     await guard.race(expect(win.locator('[data-step]')).toHaveCount(1, { timeout: 60_000 }));
     await expect(win.locator('.ps-winpaths-step-title')).toHaveText('The proof\'s line');
-    await expect(win.locator('.ps-winpaths-headline')).toContainText(/ wins within \d+ turns? in \d+(\.\d)? % of the dice whatever .+ plays/);
+    await expect(win.locator('.ps-winpaths-headline')).toContainText(/^The engine proved the win in \d+ % of the dice whatever .+ plays.*is one way to reach it(; the line below wins within \d+ turns?)?\./);
     await expect(win.getByRole('group', { name: 'Endgame turn' })).toHaveCount(0);
     guard.assertClean();
     guard.pause();

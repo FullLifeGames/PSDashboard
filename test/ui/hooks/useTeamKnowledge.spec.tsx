@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import * as simulator from '@pkmn/sim';
 import { describe, expect, test, vi, afterEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { inferOpponentTeam, type SmogonUsageStats, type OpponentTeamInfo } from '@fulllifegames/replay-core';
+import { inferOpponentTeam, toId, type SmogonUsageStats, type OpponentTeamInfo } from '@fulllifegames/replay-core';
 import { useTeamKnowledge, type TeamKnowledgeInputs } from '../../../src/hooks/useTeamKnowledge';
 import { replayFixture, type ReplayKind } from '../fixtures/replay';
 import { fakeReplayWorkerClient } from '../fixtures/worker';
@@ -212,7 +212,50 @@ describe('useTeamKnowledge', () => {
     await result.current.getInferredSpreads();
     await waitFor(() => expect(result.current.solvedSpreads).not.toBeNull());
     expect(result.current.statsP1Info?.pokemon[0].evs.value.atk).toBe(252);
-    expect(result.current.sensitivityTargetsFor('p1')).toEqual([]);
+    await expect(result.current.sensitivityTargetsFor('p1')).resolves.toEqual([]);
+  });
+
+  describe('the item probes', () => {
+    const usageItems = (species: string[], items: string[]): SmogonUsageStats => ({
+      format: 'gen9ou', month: 'test', source: 'test',
+      pokemon: Object.fromEntries(species.map(name => [toId(name), {
+        species: name, rawCount: 100, abilities: [], moves: [], spreads: [],
+        items: items.map((value, index) => ({ value, probability: 0.6 - index * 0.1, sourceDetail: 'test' })),
+      }])),
+    });
+    const solved = { evs: { hp: 0, atk: 252, def: 0, spa: 0, spd: 4, spe: 252 }, nature: 'Jolly' };
+
+    test.each([
+      { kind: 'singles', body: 'Kingambit', items: ['Leftovers', 'Assault Vest', 'Mental Herb'], answer: { item: 'Choice Scarf', itemReason: 'moved-first' }, settled: [] },
+      { kind: 'doubles', body: 'Squirtle', items: ['Life Orb', 'Choice Scarf', 'Sitrus Berry', 'Focus Sash'], answer: { item: 'Focus Sash', itemReason: 'no-boost' }, settled: [{ items: ['Life Orb', 'Choice Scarf'] }] },
+      { kind: 'doubles', body: 'Bulbasaur', items: ['Life Orb', 'Choice Scarf', 'Sitrus Berry'], answer: { item: 'Focus Sash', itemReason: 'no-boost' }, settled: [] },
+    ] as const)('the $kind probes of $body asked before the spread solve answers read the items it settles', async ({ kind, body, items, answer, settled }) => {
+      const fixture = replayFixture(kind);
+      const foe = inferOpponentTeam(fixture.replayData.log, 'p2');
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>(resolve => { release = resolve; });
+      const { client, requests } = fakeReplayWorkerClient(async request => {
+        await gate;
+        return request.type === 'solveSpreads'
+          ? [{ type: 'solveSpreadsResult', id: request.id, entries: [[`p2:${toId(body)}`, { ...solved, ...answer }]] }]
+          : [];
+      });
+      const wired = inputs({
+        ...fixture, speedOrders: speedOrders, p1Info: inferOpponentTeam(fixture.replayData.log, 'p1'), opponentInfo: foe, replayWorker: client,
+        usageStats: { stats: usageItems([body], [...items]), loading: false, error: null },
+      });
+      const { result } = renderHook(() => useTeamKnowledge(wired));
+      expect(result.current.effectiveP2Info!.pokemon.find(mon => mon.species === body)!.item).toMatchObject({ value: items[0], source: 'guessed' });
+
+      const building = result.current.getInferredSpreads();
+      const early = result.current.sensitivityTargetsFor('p2');
+      await act(async () => release());
+      await building;
+      await expect(early).resolves.toEqual(settled.map(target => ({ species: body, ...target })));
+      await waitFor(() => expect(result.current.solvedSpreads).not.toBeNull());
+      await expect(result.current.sensitivityTargetsFor('p2')).resolves.toEqual(await early);
+      expect(requests.filter(request => request.type === 'solveSpreads')).toHaveLength(1);
+    });
   });
 });
 

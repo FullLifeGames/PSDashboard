@@ -1,0 +1,153 @@
+{
+  "id": "smogtours-gen8ubers-899574",
+  "details": {
+    "gen": 8,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 12,
+    "winner": "p2",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Fragments",
+        "leads": [
+          "Eternatus"
+        ],
+        "brought": [
+          "Necrozma-Dusk-Mane",
+          "Eternatus",
+          "Groudon",
+          "Xerneas"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "ox04",
+        "leads": [
+          "Kyogre"
+        ],
+        "brought": [
+          "Kyogre",
+          "Ho-Oh",
+          "Xerneas"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Necrozma-Dusk-Mane",
+        "turn": 5
+      },
+      {
+        "side": "p2",
+        "pokemon": "Ho-Oh",
+        "turn": 8
+      },
+      {
+        "side": "p1",
+        "pokemon": "Eternatus",
+        "turn": 10
+      },
+      {
+        "side": "p1",
+        "pokemon": "Groudon",
+        "turn": 11
+      },
+      {
+        "side": "p1",
+        "pokemon": "Xerneas",
+        "turn": 12
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Calyrex-Shadow",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Necrozma-Dusk-Mane",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Eternatus",
+        "ability": "Pressure",
+        "item": "Air Balloon",
+        "lead": false,
+        "moves": [
+          "Sludge Bomb"
+        ]
+      },
+      {
+        "name": "Yveltal",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Groudon",
+        "ability": "Drought",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Stealth Rock"
+        ]
+      },
+      {
+        "name": "Xerneas",
+        "ability": "Fairy Aura",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Marshadow",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Yveltal",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Kyogre",
+        "ability": "Drizzle",
+        "lead": false,
+        "moves": [
+          "Water Spout"
+        ]
+      },
+      {
+        "name": "Ho-Oh",
+        "lead": false,
+        "moves": [
+          "Thunder Wave",
+          "Brave Bird",
+          "Defog"
+        ]
+      },
+      {
+        "name": "Xerneas",
+        "ability": "Fairy Aura",
+        "item": "Power Herb",
+        "lead": false,
+        "moves": [
+          "Geomancy",
+          "Moonblast"
+        ]
+      },
+      {
+        "name": "Pheromosa",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

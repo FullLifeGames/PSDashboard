@@ -74,6 +74,7 @@ export interface TurnSensitivity {
 export interface NoChoiceSlot {
   slot: number;
   reason: 'fell' | 'ended';
+  name?: string;
 }
 
 /** One side's grading and narrative signals for one turn. */

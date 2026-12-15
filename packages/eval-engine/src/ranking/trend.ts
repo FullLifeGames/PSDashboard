@@ -1,6 +1,6 @@
 import type { EvalResult } from '../types.ts';
 import { cellKey, type ValueMatrix } from './matrix.ts';
-import { MIN_TREND_WEIGHT, tieGroups, TREND_MARGIN, type TieRow } from './ties.ts';
+import { MIN_TREND_WEIGHT, tieGroups, TREND_MARGIN, type PlayedChoices, type TieGroup, type TieRow } from './ties.ts';
 
 /** The mean of a cell's trends in one shared sum order, so the sync search and the orchestrator book the same bits. */
 export function meanTrend(trends: number[]): number {
@@ -26,14 +26,14 @@ function rowTrendValue(row: TieRow, matrix: ValueMatrix, trends: Map<number, num
 }
 
 function groupShifts(
-  group: TieRow[],
+  group: TieGroup,
   matrix: ValueMatrix,
   trends: Map<number, number>,
   oppMix: number[],
   lambda: number,
 ): { row: TieRow; shift: number }[] | null {
   const shifts: { row: TieRow; shift: number }[] = [];
-  for (const row of group) {
+  for (const row of group.outside ? [...group.rows, group.outside] : group.rows) {
     const value = rowTrendValue(row, matrix, trends, oppMix);
     if (value === null) return null;
     // Trends and matrix values are both p1-perspective, so the shift applies unsigned for both sides' groups.
@@ -61,19 +61,20 @@ function applyRowShift(matrix: ValueMatrix, side: 'p1' | 'p2', row: TieRow, shif
   return true;
 }
 
-/** Folds the one-ply trend of the tied rows into their `ev`; floors and the equilibrium stay unsolved. */
+/** Folds the one-ply trend of the tied rows and the played row into `ev`; floors and the equilibrium stay unsolved. */
 export function applyTrendExtrapolation(
   matrix: ValueMatrix,
   result: EvalResult,
   trends: Map<number, number>,
   lambda = TREND_LAMBDA,
+  played?: PlayedChoices,
 ): boolean {
   if (lambda === 0) return false;
   const mixes = result.matrix?.mixes;
   if (!mixes) return false;
   let applied = false;
-  for (const group of tieGroups(matrix, result)) {
-    const side = group[0].side;
+  for (const group of tieGroups(matrix, result, played)) {
+    const side = group.side;
     const oppMix = side === 'p1' ? mixes.p2 : mixes.p1;
     const shifts = groupShifts(group, matrix, trends, oppMix, lambda);
     if (!shifts) continue;
@@ -114,8 +115,7 @@ export function applyTrendTiebreak(
 ): void {
   const mixes = result.matrix?.mixes;
   if (!mixes) return;
-  for (const group of tieGroups(matrix, result)) {
-    const side = group[0].side;
+  for (const { rows: group, side } of tieGroups(matrix, result)) {
     const oppMix = side === 'p1' ? mixes.p2 : mixes.p1;
     const rowTrend = groupRowTrends(group, matrix, trends, oppMix);
     if (!rowTrend || rowTrend.size < group.length) continue;

@@ -1,0 +1,166 @@
+{
+  "id": "gen9doublesou-2662151355",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 4,
+    "winner": "p2",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Pikachungusano",
+        "rating": 1137,
+        "leads": [
+          "Medicham",
+          "Slaking"
+        ],
+        "brought": [
+          "Medicham",
+          "Slaking",
+          "Braviary",
+          "Shaymin-Sky",
+          "Clawitzer",
+          "Latios"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Enrique_garcias",
+        "rating": 1142,
+        "leads": [
+          "Armarouge",
+          "Dragapult"
+        ],
+        "brought": [
+          "Armarouge",
+          "Dragapult",
+          "Indeedee-F"
+        ],
+        "tera": {
+          "pokemon": "Armarouge",
+          "type": "Psychic",
+          "turn": 1
+        }
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Slaking",
+        "turn": 1
+      },
+      {
+        "side": "p1",
+        "pokemon": "Medicham",
+        "turn": 2
+      },
+      {
+        "side": "p1",
+        "pokemon": "Clawitzer",
+        "turn": 2
+      },
+      {
+        "side": "p1",
+        "pokemon": "Latios",
+        "turn": 3
+      },
+      {
+        "side": "p1",
+        "pokemon": "Braviary",
+        "turn": 4
+      },
+      {
+        "side": "p1",
+        "pokemon": "Shaymin-Sky",
+        "turn": 4
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Medicham",
+        "item": "Focus Sash",
+        "lead": false,
+        "moves": [
+          "Skill Swap"
+        ]
+      },
+      {
+        "name": "Slaking",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Braviary",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Shaymin-Sky",
+        "lead": false,
+        "moves": [
+          "Protect"
+        ]
+      },
+      {
+        "name": "Clawitzer",
+        "lead": false,
+        "moves": [
+          "Aqua Jet"
+        ]
+      },
+      {
+        "name": "Latios",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Armarouge",
+        "ability": "Weak Armor",
+        "item": "Weakness Policy",
+        "teraType": "Psychic",
+        "lead": false,
+        "moves": [
+          "Expanding Force"
+        ]
+      },
+      {
+        "name": "Dragapult",
+        "item": "Air Balloon",
+        "lead": false,
+        "moves": [
+          "U-turn"
+        ]
+      },
+      {
+        "name": "Indeedee-F",
+        "ability": "Psychic Surge",
+        "lead": false,
+        "moves": [
+          "Helping Hand"
+        ]
+      },
+      {
+        "name": "Pelipper",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Araquanid",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Slowbro",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

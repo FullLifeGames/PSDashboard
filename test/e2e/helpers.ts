@@ -280,3 +280,19 @@ export async function pickDepth(page: Page, value: '1' | '2' | 'mcts' | 'auto'):
   await page.locator('.ps-setup-panel label', { hasText: 'Depth' }).locator('select').selectOption(value);
   await page.keyboard.press('Escape');
 }
+
+/** Clicks the turn's column until every `ready` locator shows twice; a lost click gets another. */
+export async function settleOnTurn(page: Page, panel: Locator, turn: number, ready: Locator[]): Promise<void> {
+  const deadline = Date.now() + 150_000;
+  const allVisible = async () => (await Promise.all(ready.map(locator => locator.isVisible()))).every(Boolean);
+  while (Date.now() < deadline) {
+    const column = panel.locator(`svg rect[data-turn="${turn}"]`).first();
+    if (await column.count() > 0) await column.click({ force: true, timeout: 5000 }).catch(() => {});
+    if (await allVisible()) {
+      await page.waitForTimeout(1500);
+      if (await allVisible()) return;
+    }
+    await page.waitForTimeout(2000);
+  }
+  throw new Error(`the card of turn ${turn} did not settle within 150 s`);
+}

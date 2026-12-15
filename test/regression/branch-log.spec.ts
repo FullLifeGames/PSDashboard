@@ -7,7 +7,7 @@ import {
 } from '@fulllifegames/eval-engine';
 import {
   buildTeamsFromReplay, generationsFor, getBranchSimulatorFormat, parseReplayLog, parseReplayLogWithObservations,
-  replayBringOnly, replayRules, speciesBaseId, toId, type ReplayData,
+  replayBringOnly, replayRules, speciesBaseId, toId, type ReplayData, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import { branchFrameLog } from '../../src/lib/branch-log';
 import { decodeBranchShare, encodeBranchShare, makeBranchSharePayload } from '../../src/lib/branch-share';
@@ -56,7 +56,7 @@ async function playBranch(
   replay: ReplayData, branchTurn: number,
   options: { edit?: (p1Team: ReturnType<typeof buildTeamsFromReplay>['p1Team']) => void; opening?: BranchSlotChoice } = {},
 ): Promise<PlayedBranch> {
-  await loadSimMods(getBranchSimulatorFormat(replay));
+  await loadSimMods(inferReplayFormatId(replay));
   const { snapshots, observations, speedOrders } = parseReplayLogWithObservations(replay.log);
   const { p1Team, p2Team } = buildTeamsFromReplay(replay.log, { observations, speedOrders });
   options.edit?.(p1Team);

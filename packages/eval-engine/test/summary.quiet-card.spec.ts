@@ -364,7 +364,7 @@ describe('luck-cards', () => {
   describe('cards: a swing without a roll in its direction is an estimate that moved with no roll behind it', () => {
     test('singles chance card (649664 t12 shape): no roll toward BKC, so no "how the turn rolled"', () => {
       const reRead = summarizeTurn(turnWith({ rolledFor: { p1: false, p2: false } }), names);
-      expect(reRead).toContain('the estimate moved +12% with no roll behind it');
+      expect(reRead).toContain('the part no roll explains is +12%');
       expect(reRead).not.toContain('how the turn rolled');
       expect(summarizeTurn(turnWith({ rolledFor: { p1: true, p2: false } }), names)).toContain('how the turn rolled (+12%)');
       expect(summarizeTurn(turnWith({ rolledFor: { p1: false, p2: true } }), names)).not.toContain('how the turn rolled');
@@ -374,7 +374,7 @@ describe('luck-cards', () => {
     test('doubles chance card (2663093831 t2 shape): the same rule', () => {
       const pair = playing(ranked('move heatwave, move protect', 'Heat Wave + Protect', 0.1));
       const reRead = summarizeTurn(turnWith({ p1: pair, p2: pair, chanceDelta: -0.4, swing: -0.4, scoreAfter: -0.4, rolledFor: { p1: true, p2: false } }), names);
-      expect(reRead).toContain('the estimate moved −20% with no roll behind it');
+      expect(reRead).toContain('the part no roll explains is −20%');
       expect(reRead).not.toContain('how the turn rolled');
     });
 
@@ -384,7 +384,7 @@ describe('luck-cards', () => {
       };
       const turn = (rolledFor: { p1: boolean; p2: boolean }) =>
         turnWith({ attribution: 'p1-decision', p1: mistake, chanceDelta: -0.3, swing: -0.4, scoreAfter: -0.4, rolledFor });
-      expect(summarizeTurn(turn({ p1: false, p2: false }), names)).toContain('On top of that, the estimate moved −15% with no roll behind it.');
+      expect(summarizeTurn(turn({ p1: false, p2: false }), names)).toContain('On top of that, the part no roll explains is −15%.');
       expect(summarizeTurn(turn({ p1: false, p2: false }), names)).not.toContain('luck contributed');
       expect(summarizeTurn(turn({ p1: false, p2: true }), names)).toContain('On top of that, luck contributed −15%.');
     });
@@ -396,7 +396,7 @@ describe('luck-cards', () => {
       };
       const turn = (rolledFor: { p1: boolean; p2: boolean }) =>
         turnWith({ attribution: 'quiet', p1: credit, chanceDelta: -0.15, swing: -0.05, scoreAfter: -0.05, rolledFor });
-      expect(summarizeTurn(turn({ p1: false, p2: false }), names)).toContain('On top of that, the estimate moved −8% for BKC with no roll behind it.');
+      expect(summarizeTurn(turn({ p1: false, p2: false }), names)).toContain('On top of that, the part no roll explains is −8% for BKC.');
       expect(summarizeTurn(turn({ p1: false, p2: true }), names)).toContain('On top of that, luck contributed −8% for BKC.');
     });
 
@@ -481,6 +481,32 @@ describe('never-acted-prose', () => {
       expect(text).toContain('came instead');
       expect(text).not.toContain('knocked out before it moved');
     });
+  });
+});
+
+describe('a doubles slot without a choice (2663093831 t7 shape)', () => {
+  const WORDS = 'knocked out before it moved, so the log shows no choice';
+  const scene = () => {
+    const { analysis, names } = buildScene(GAMES[1][1], { reader: 'p1', kind: 'inaccuracy', playedCell: 0.325, safeCell: 0.454, lostGround: 0.1 });
+    const onBest = (side: TurnAnalysis['p1']): TurnAnalysis['p1'] => ({ ...side, hindsightRead: undefined, played: side.best, tier: undefined, regret: 0 });
+    const p1: TurnAnalysis['p1'] = {
+      ...onBest(analysis.p1), noChoiceSlots: [{ slot: 1, reason: 'fell' }], forcedMix: { label: 'Tailwind + Protect', weight: 0.97 },
+    };
+    return { analysis: { ...analysis, p1, p2: onBest(analysis.p2) } as TurnAnalysis, names };
+  };
+
+  test('the side with the slot gets no "played the engine\'s preferred line"; the side that moved keeps it', () => {
+    const { analysis, names } = scene();
+    const text = summarizeTurn(analysis, names);
+    expect(text).not.toContain('Both sides played');
+    expect(text).not.toContain(`${names[0]} played the engine`);
+    expect(text).toContain(`${names[1]} played the engine's preferred line.`);
+  });
+
+  test('the fallen Pokémon is named when the caller knows it, and a nameless slot keeps "partner"', () => {
+    const { analysis, names } = scene();
+    expect(summarizeTurn(analysis, names, { p1: ['Dragonite', 'Orthworm'] })).toContain(`came instead (Orthworm was ${WORDS}).`);
+    expect(summarizeTurn(analysis, names)).toContain(`came instead (${names[0]}'s partner was ${WORDS}).`);
   });
 });
 

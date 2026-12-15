@@ -200,7 +200,7 @@ describe('speed-order evidence', () => {
     expect(speedOrders.map(race => [race.turn, race.firstSpeed])).toEqual([[1, undefined], [2, [{ sideConditions: ['tailwind'] }]]]);
   });
 
-  test('paralysis is directional: it excuses the slow, never the fast', () => {
+  test('paralysis on the second mover and on the first mover both stay recorded on their race', () => {
     const { speedOrders } = parseReplayLogWithObservations(speedLog([
       '|move|p1a: Fast|Thunder Wave|p2a: Val',
       '|-status|p2a: Val|par',
@@ -210,11 +210,10 @@ describe('speed-order evidence', () => {
       '|move|p1a: Fast|Air Slash|p2a: Val',
       '|turn|3',
     ]));
-    expect(speedOrders).toEqual([{
-      firstSide: 'p2', firstSpecies: 'Iron Valiant',
-      secondSide: 'p1', secondSpecies: 'Noivern',
-      turn: 2,
-    }]);
+    expect(speedOrders).toEqual([
+      { firstSide: 'p1', firstSpecies: 'Noivern', secondSide: 'p2', secondSpecies: 'Iron Valiant', turn: 1 },
+      { firstSide: 'p2', firstSpecies: 'Iron Valiant', secondSide: 'p1', secondSpecies: 'Noivern', turn: 2, firstSpeed: [{ status: 'par' }] },
+    ]);
   });
 
   test('Tailwind on the SECOND mover keeps the evidence (it only strengthens)', () => {
@@ -233,7 +232,7 @@ describe('speed-order evidence', () => {
     }]);
   });
 
-  test('a speed drop on the first mover keeps the evidence', () => {
+  test('a speed drop on the first mover keeps the race with the stage recorded', () => {
     const { speedOrders } = parseReplayLogWithObservations(speedLog([
       '|move|p1a: Fast|Icy Wind|p2a: Val',
       '|-unboost|p2a: Val|spe|1',
@@ -243,11 +242,10 @@ describe('speed-order evidence', () => {
       '|move|p1a: Fast|Air Slash|p2a: Val',
       '|turn|3',
     ]));
-    expect(speedOrders).toEqual([{
-      firstSide: 'p2', firstSpecies: 'Iron Valiant',
-      secondSide: 'p1', secondSpecies: 'Noivern',
-      turn: 2,
-    }]);
+    expect(speedOrders).toEqual([
+      { firstSide: 'p1', firstSpecies: 'Noivern', secondSide: 'p2', secondSpecies: 'Iron Valiant', turn: 1 },
+      { firstSide: 'p2', firstSpecies: 'Iron Valiant', secondSide: 'p1', secondSpecies: 'Noivern', turn: 2, firstSpeed: [{ stage: -1 }] },
+    ]);
   });
 
   test('a race under Trick Room carries the flag, and the setup move itself races nothing (priority)', () => {

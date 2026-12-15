@@ -1,0 +1,106 @@
+|gametype|doubles
+|player|p1|ethemann|265|1434
+|player|p2|Mina_Botiezo|elesa|1426
+|gen|9
+|tier|[Gen 9] Doubles OU
+|rated|
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|rule|Species Clause: Limit one of each Pokémon
+|rule|OHKO Clause: OHKO moves are banned
+|rule|Evasion Moves Clause: Evasion moves are banned
+|rule|Gravity Sleep Clause: The combination of sleep-inducing moves with imperfect accuracy and Gravity or Gigantamax Orbeetle are banned
+|rule|Evasion Abilities Clause: Evasion abilities are banned
+|clearpoke
+|poke|p1|Great Tusk|
+|poke|p1|Primarina, F|
+|poke|p1|Ambipom, M|
+|poke|p1|Tornadus, M|
+|poke|p1|Typhlosion-Hisui, M|
+|poke|p1|Hydreigon, M|
+|poke|p2|Porygon2|
+|poke|p2|Lurantis, F|
+|poke|p2|Zoroark-Hisui, F|
+|poke|p2|Vaporeon, M|
+|poke|p2|Gallade, M|
+|poke|p2|Regirock|
+|teampreview
+|
+|teamsize|p1|6
+|teamsize|p2|6
+|start
+|switch|p1a: Tornadus|Tornadus, M|100/100
+|switch|p1b: Great Tusk|Great Tusk|100/100
+|switch|p2a: Poronga 2|Porygon2|100/100
+|switch|p2b: Takezo|Gallade, M, shiny|100/100
+|-enditem|p1b: Great Tusk|Booster Energy
+|-activate|p1b: Great Tusk|ability: Protosynthesis|[fromitem]
+|-start|p1b: Great Tusk|protosynthesisatk
+|turn|1
+|
+|-terastallize|p2b: Takezo|Ghost
+|move|p1a: Tornadus|Tailwind|p1a: Tornadus
+|-sidestart|p1: ethemann|move: Tailwind
+|move|p1b: Great Tusk|Close Combat|p2a: Poronga 2
+|-immune|p2a: Poronga 2
+|move|p2a: Poronga 2|Psychic|p1b: Great Tusk
+|-supereffective|p1b: Great Tusk
+|-damage|p1b: Great Tusk|21/100
+|-unboost|p1b: Great Tusk|spd|1
+|move|p2b: Takezo|Trick Room|p2b: Takezo
+|-fieldstart|move: Trick Room|[of] p2b: Takezo
+|
+|upkeep
+|turn|2
+|
+|move|p1a: Tornadus|Protect|p1a: Tornadus
+|-singleturn|p1a: Tornadus|Protect
+|move|p2b: Takezo|Sacred Sword|p1b: Great Tusk
+|-damage|p1b: Great Tusk|0 fnt
+|faint|p1b: Great Tusk
+|-end|p1b: Great Tusk|Protosynthesis|[silent]
+|move|p2a: Poronga 2|Psychic|p1a: Tornadus
+|-activate|p1a: Tornadus|move: Protect
+|
+|upkeep
+|
+|switch|p1b: Primarina|Primarina, F, shiny|100/100
+|turn|3
+|
+|move|p2b: Takezo|Psycho Cut|p1b: Primarina
+|-damage|p1b: Primarina|29/100
+|move|p2a: Poronga 2|Sludge Bomb|p1b: Primarina
+|-supereffective|p1b: Primarina
+|-damage|p1b: Primarina|0 fnt
+|faint|p1b: Primarina
+|move|p1a: Tornadus|Bleakwind Storm|p2a: Poronga 2|[spread] p2a,p2b
+|-damage|p2a: Poronga 2|29/100
+|-damage|p2b: Takezo|65/100
+|replace|p2a: Mariam Dileidy|Zoroark-Hisui, F, shiny
+|-end|p2a: Mariam Dileidy|Illusion
+|
+|upkeep
+|
+|switch|p1b: Nuke|Typhlosion-Hisui, M|100/100
+|-item|p2a: Mariam Dileidy|Focus Sash|[from] ability: Frisk|[of] p1b: Nuke
+|-item|p2b: Takezo|Clear Amulet|[from] ability: Frisk|[of] p1b: Nuke
+|turn|4
+|
+|move|p1a: Tornadus|Protect|p1a: Tornadus
+|-singleturn|p1a: Tornadus|Protect
+|move|p2b: Takezo|Psycho Cut|p1b: Nuke
+|-damage|p1b: Nuke|16/100
+|move|p2a: Mariam Dileidy|Dark Pulse|p1b: Nuke
+|-supereffective|p1b: Nuke
+|-damage|p1b: Nuke|0 fnt
+|faint|p1b: Nuke
+|
+|-sideend|p1: ethemann|move: Tailwind
+|upkeep
+|
+|switch|p1b: Hydreigon|Hydreigon, M|100/100
+|turn|5
+|-message|ethemann forfeited.
+|
+|win|Mina_Botiezo
+|player|p1|

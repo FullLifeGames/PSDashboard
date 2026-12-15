@@ -1,0 +1,184 @@
+{
+  "id": "smogtours-gen7ou-545229",
+  "details": {
+    "gen": 7,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 13,
+    "winner": "p1",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "sabella",
+        "leads": [
+          "Tornadus-Therian"
+        ],
+        "brought": [
+          "Pelipper",
+          "Swampert",
+          "Ferrothorn",
+          "Tornadus-Therian",
+          "Manaphy"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "z0mOG",
+        "leads": [
+          "Serperior"
+        ],
+        "brought": [
+          "Smeargle",
+          "Scizor",
+          "Serperior",
+          "Bisharp",
+          "Thundurus-Therian",
+          "Manaphy"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Serperior",
+        "turn": 1
+      },
+      {
+        "side": "p2",
+        "pokemon": "Smeargle",
+        "turn": 5
+      },
+      {
+        "side": "p1",
+        "pokemon": "Manaphy",
+        "turn": 7
+      },
+      {
+        "side": "p2",
+        "pokemon": "Manaphy",
+        "turn": 8
+      },
+      {
+        "side": "p1",
+        "pokemon": "Tornadus-Therian",
+        "turn": 11
+      },
+      {
+        "side": "p2",
+        "pokemon": "Scizor",
+        "turn": 11
+      },
+      {
+        "side": "p2",
+        "pokemon": "Bisharp",
+        "turn": 12
+      },
+      {
+        "side": "p2",
+        "pokemon": "Thundurus-Therian",
+        "turn": 13
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Pelipper",
+        "ability": "Drizzle",
+        "lead": false,
+        "moves": [
+          "Scald"
+        ]
+      },
+      {
+        "name": "Swampert",
+        "formName": "Swampert-Mega",
+        "item": "Swampertite",
+        "lead": false,
+        "moves": [
+          "Earthquake",
+          "Waterfall"
+        ]
+      },
+      {
+        "name": "Ferrothorn",
+        "lead": false,
+        "moves": [
+          "Power Whip"
+        ]
+      },
+      {
+        "name": "Greninja",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Tornadus-Therian",
+        "item": "Rocky Helmet",
+        "lead": false,
+        "moves": [
+          "Hurricane",
+          "U-turn"
+        ]
+      },
+      {
+        "name": "Manaphy",
+        "item": "Waterium Z",
+        "lead": false,
+        "moves": [
+          "Psychic",
+          "Surf"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Smeargle",
+        "lead": false,
+        "moves": [
+          "Sticky Web"
+        ]
+      },
+      {
+        "name": "Scizor",
+        "formName": "Scizor-Mega",
+        "item": "Scizorite",
+        "lead": false,
+        "moves": [
+          "Swords Dance",
+          "Double-Edge"
+        ]
+      },
+      {
+        "name": "Serperior",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Bisharp",
+        "lead": false,
+        "moves": [
+          "Knock Off",
+          "Sucker Punch"
+        ]
+      },
+      {
+        "name": "Thundurus-Therian",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Manaphy",
+        "item": "Sitrus Berry",
+        "lead": false,
+        "moves": [
+          "Tail Glow",
+          "Energy Ball",
+          "Ice Beam"
+        ]
+      }
+    ]
+  ]
+}

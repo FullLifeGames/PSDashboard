@@ -72,7 +72,7 @@ export async function buildBoard(scene: SceneBoard): Promise<Record<string, unkn
   applyTargetCorrections(battle, snapshotFor(scene.turn));
   const serialized = JSON.stringify(State.serializeBattle(battle));
   const doubles = /\|gametype\|doubles/.test(replay.log);
-  const settings = bankSettings(replay);
+  const settings = await bankSettings(replay);
   const keepPlayed = bankKeepPlayed(snapshots.map(snapshot => snapshot.log), scene.turn, doubles, logRules(replay.log)) ?? null;
   return {
     id: scene.id,

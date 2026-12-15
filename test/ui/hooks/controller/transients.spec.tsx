@@ -13,7 +13,7 @@ describe('useTransients', () => {
     act(() => {
       result.current.setDraftChoices({ p1: [choice], p2: [] });
       result.current.setPendingConfirm({ message: 'Replace?', proceed: () => {} });
-      result.current.setPlayOut({ active: true, executed: 0, turns: 0, startTurn: 2, prevAuto: false });
+      result.current.setPlayOut({ active: true, executed: 0, turns: 0, startTurn: 2 });
       result.current.setPlayOutNotice({ text: 'done', watchTurn: 2 });
     });
     expect(result.current.draftChoices.p1).toEqual([choice]);
@@ -42,7 +42,7 @@ describe('useTransients', () => {
     act(() => {
       result.current.setDraftChoices({ p1: [choice], p2: [choice] });
       result.current.setPendingConfirm({ message: 'Replace?', proceed: () => {} });
-      result.current.setPlayOut({ active: true, executed: 1, turns: 1, startTurn: 2, prevAuto: true });
+      result.current.setPlayOut({ active: true, executed: 1, turns: 1, startTurn: 2 });
       result.current.setPlayOutNotice({ text: 'done', watchTurn: 2 });
     });
     rerender('gen9ou-2');

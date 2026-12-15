@@ -30,7 +30,7 @@ const position = (fainted: number) => JSON.stringify({
   sides: [{ pokemon: Array.from({ length: 6 }, (_, i) => ({ hp: i < fainted ? 0 : 100, fainted: i < fainted })) }],
 });
 const REPLACEMENT_AT = 'replacement-position';
-const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, auto: false, autoAnalyze: false, tera: 'auto' as const };
+const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, autoAnalyze: false, tera: 'auto' as const };
 
 const round = (turn: number, ordinal: number, slots: ReplacementRound['slots'], species: ReplacementRound['species']): ReplacementRound =>
   ({ turn, ordinal, slots, species });

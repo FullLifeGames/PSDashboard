@@ -1,12 +1,13 @@
 import type { Battle, Pokemon } from '@pkmn/sim';
 import { hazardConditions } from '@fulllifegames/replay-core';
 import { isPivotMove } from './pivot-moves.ts';
-import { queuePlace } from './sim-ask/index.ts';
+import { afterPivot, queuePlace } from './sim-ask/index.ts';
 
 /** The body a hit lands on; `incoming` while it waits on the bench for the turn's switch. */
 export interface EventDefender {
   body: Pokemon;
   incoming: boolean;
+  board?: Battle;
 }
 
 export function moveIdOf(choice: string): string | null {
@@ -37,8 +38,10 @@ function pivotDefender(battle: Battle, oppIndex: 0 | 1, attack: [Pokemon, string
   const order = [false, true].map(chance => acts(battle, attack, [user, pivotId], chance));
   if (order[0] === null || order[0] !== order[1]) return null;
   if (order[0]) return { body: user, incoming: false };
-  // Baton Pass and Shed Tail hand state to the next body, which the plan does not read.
-  return battle.dex.moves.get(pivotId).selfSwitch === true ? incomingBody(battle, oppIndex, bench) : null;
+  const found = incomingBody(battle, oppIndex, bench);
+  if (!found || typeof battle.dex.moves.get(pivotId).selfSwitch !== 'string') return found;
+  const passed = afterPivot(battle, user, pivotId, found.body);
+  return passed ? { body: passed.body, incoming: true, board: passed.battle } : { body: user, incoming: false };
 }
 
 export function eventDefender(battle: Battle, oppIndex: 0 | 1, oppChoice: string, attack: [Pokemon, string]): EventDefender | null {

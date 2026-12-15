@@ -1,0 +1,318 @@
+|gametype|singles
+|player|p1|SOULWIND|#wcop2023spain2|
+|player|p2|Tuthur|#rbtt6teamlatias|
+|teamsize|p1|6
+|teamsize|p2|6
+|gen|8
+|tier|[Gen 8] Random Battle
+|rule|Species Clause: Limit one of each Pokémon
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Sleep Clause Mod: Limit one foe put to sleep
+|
+|start
+|switch|p1a: Corsola|Corsola, L93, M|272/272
+|switch|p2a: Slowbro|Slowbro, L84, F|297/297
+|turn|1
+|
+|move|p1a: Corsola|Stealth Rock|p2a: Slowbro
+|-sidestart|p2: Tuthur|move: Stealth Rock
+|move|p2a: Slowbro|Scald|p1a: Corsola
+|-damage|p1a: Corsola|203/272
+|
+|upkeep
+|turn|2
+|
+|move|p1a: Corsola|Scald|p2a: Slowbro
+|-resisted|p2a: Slowbro
+|-damage|p2a: Slowbro|256/297
+|move|p2a: Slowbro|Teleport|p2a: Slowbro
+|
+|switch|p2a: Rhydon|Rhydon, L87, M|324/324|[from] Teleport
+|-damage|p2a: Rhydon|304/324|[from] Stealth Rock
+|
+|upkeep
+|turn|3
+|
+|move|p2a: Rhydon|Earthquake|p1a: Corsola
+|-supereffective|p1a: Corsola
+|-damage|p1a: Corsola|0 fnt
+|faint|p1a: Corsola
+|
+|upkeep
+|
+|switch|p1a: Cloyster|Cloyster, L80, F|211/211
+|turn|4
+|
+|switch|p2a: Slowbro|Slowbro, L84, F|297/297
+|-damage|p2a: Slowbro|260/297|[from] Stealth Rock
+|move|p1a: Cloyster|Icicle Spear|p2a: Slowbro
+|-resisted|p2a: Slowbro
+|-damage|p2a: Slowbro|250/297
+|-resisted|p2a: Slowbro
+|-damage|p2a: Slowbro|238/297
+|-resisted|p2a: Slowbro
+|-damage|p2a: Slowbro|227/297
+|-resisted|p2a: Slowbro
+|-damage|p2a: Slowbro|217/297
+|-resisted|p2a: Slowbro
+|-damage|p2a: Slowbro|206/297
+|-hitcount|p2a: Slowbro|5
+|
+|-heal|p2a: Slowbro|224/297|[from] item: Leftovers
+|upkeep
+|turn|5
+|
+|switch|p1a: Jolteon|Jolteon, L82, M|241/241
+|move|p2a: Slowbro|Future Sight|p1a: Jolteon
+|-start|p2a: Slowbro|move: Future Sight
+|
+|-heal|p2a: Slowbro|242/297|[from] item: Leftovers
+|upkeep
+|turn|6
+|
+|switch|p2a: Rhydon|Rhydon, L87, M|304/324
+|-damage|p2a: Rhydon|284/324|[from] Stealth Rock
+|move|p1a: Jolteon|Shadow Ball|p2a: Rhydon
+|-crit|p2a: Rhydon
+|-damage|p2a: Rhydon|148/324
+|
+|upkeep
+|turn|7
+|
+|switch|p1a: Obstagoon|Obstagoon, L80, F|280/280
+|move|p2a: Rhydon|Stealth Rock|p1a: Obstagoon
+|-sidestart|p1: SOULWIND|move: Stealth Rock
+|
+|-end|p1a: Obstagoon|move: Future Sight
+|-immune|p1a: Obstagoon
+|-status|p1a: Obstagoon|brn|[from] item: Flame Orb
+|upkeep
+|turn|8
+|
+|move|p1a: Obstagoon|Knock Off|p2a: Rhydon
+|-damage|p2a: Rhydon|79/324
+|-enditem|p2a: Rhydon|Eviolite|[from] move: Knock Off|[of] p1a: Obstagoon
+|move|p2a: Rhydon|Megahorn|p1a: Obstagoon
+|-supereffective|p1a: Obstagoon
+|-damage|p1a: Obstagoon|62/280 brn
+|
+|-damage|p1a: Obstagoon|45/280 brn|[from] brn
+|upkeep
+|turn|9
+|
+|move|p1a: Obstagoon|Close Combat|p2a: Rhydon
+|-supereffective|p2a: Rhydon
+|-damage|p2a: Rhydon|0 fnt
+|-unboost|p1a: Obstagoon|def|1
+|-unboost|p1a: Obstagoon|spd|1
+|faint|p2a: Rhydon
+|
+|-damage|p1a: Obstagoon|28/280 brn|[from] brn
+|upkeep
+|
+|switch|p2a: Alcremie|Alcremie, L86, F|252/252
+|-damage|p2a: Alcremie|221/252|[from] Stealth Rock
+|turn|10
+|
+|switch|p2a: Shedinja|Shedinja, L88|1/1
+|move|p1a: Obstagoon|Facade|p2a: Shedinja
+|-immune|p2a: Shedinja|[from] ability: Wonder Guard
+|
+|-damage|p1a: Obstagoon|11/280 brn|[from] brn
+|upkeep
+|turn|11
+|
+|move|p1a: Obstagoon|Facade|p2a: Shedinja
+|-immune|p2a: Shedinja|[from] ability: Wonder Guard
+|move|p2a: Shedinja|Swords Dance|p2a: Shedinja
+|-boost|p2a: Shedinja|atk|2
+|
+|-damage|p1a: Obstagoon|0 fnt|[from] brn
+|faint|p1a: Obstagoon
+|upkeep
+|
+|switch|p1a: Jolteon|Jolteon, L82, M|241/241
+|-damage|p1a: Jolteon|211/241|[from] Stealth Rock
+|turn|12
+|
+|switch|p2a: Alcremie|Alcremie, L86, F|221/252
+|-damage|p2a: Alcremie|190/252|[from] Stealth Rock
+|move|p1a: Jolteon|Shadow Ball|p2a: Alcremie
+|-damage|p2a: Alcremie|119/252
+|
+|-heal|p2a: Alcremie|134/252|[from] item: Leftovers
+|upkeep
+|turn|13
+|
+|switch|p1a: Darmanitan|Darmanitan, L80, F|299/299
+|-damage|p1a: Darmanitan|225/299|[from] Stealth Rock
+|move|p2a: Alcremie|Recover|p2a: Alcremie
+|-heal|p2a: Alcremie|252/252
+|
+|upkeep
+|turn|14
+|
+|switch|p2a: Slowbro|Slowbro, L84, F|297/297
+|-damage|p2a: Slowbro|260/297|[from] Stealth Rock
+|move|p1a: Darmanitan|U-turn|p2a: Slowbro
+|-supereffective|p2a: Slowbro
+|-damage|p2a: Slowbro|112/297
+|-damage|p1a: Darmanitan|196/299|[from] item: Life Orb
+|
+|switch|p1a: Jolteon|Jolteon, L82, M|211/241|[from] U-turn
+|-damage|p1a: Jolteon|181/241|[from] Stealth Rock
+|
+|-heal|p2a: Slowbro|130/297|[from] item: Leftovers
+|upkeep
+|turn|15
+|
+|switch|p2a: Alcremie|Alcremie, L86, F|252/252
+|-damage|p2a: Alcremie|221/252|[from] Stealth Rock
+|move|p1a: Jolteon|Thunderbolt|p2a: Alcremie
+|-damage|p2a: Alcremie|112/252
+|-status|p2a: Alcremie|par
+|
+|-heal|p2a: Alcremie|127/252 par|[from] item: Leftovers
+|upkeep
+|turn|16
+|
+|move|p1a: Jolteon|Thunderbolt|p2a: Alcremie
+|-damage|p2a: Alcremie|10/252 par
+|move|p2a: Alcremie|Dazzling Gleam|p1a: Jolteon
+|-damage|p1a: Jolteon|87/241
+|
+|-heal|p2a: Alcremie|25/252 par|[from] item: Leftovers
+|upkeep
+|turn|17
+|
+|switch|p2a: Shedinja|Shedinja, L88|1/1
+|-start|p1a: Jolteon|Dynamax|
+|-heal|p1a: Jolteon|174/482|[silent]
+|move|p1a: Jolteon|Max Phantasm|p2a: Shedinja
+|-supereffective|p2a: Shedinja
+|-damage|p2a: Shedinja|0 fnt
+|faint|p2a: Shedinja
+|
+|upkeep
+|
+|switch|p2a: Golurk|Golurk, L82|280/280
+|-damage|p2a: Golurk|263/280|[from] Stealth Rock
+|turn|18
+|
+|-end|p1a: Jolteon|Dynamax
+|-heal|p1a: Jolteon|87/241|[silent]
+|switch|p1a: Cloyster|Cloyster, L80, F|211/211
+|-damage|p1a: Cloyster|159/211|[from] Stealth Rock
+|-start|p2a: Golurk|Dynamax|
+|-heal|p2a: Golurk|526/560|[silent]
+|move|p2a: Golurk|Max Quake|p1a: Cloyster
+|-damage|p1a: Cloyster|46/211
+|-boost|p2a: Golurk|spd|1
+|-damage|p2a: Golurk|498/560|[from] item: Life Orb
+|
+|upkeep
+|turn|19
+|
+|move|p1a: Cloyster|Icicle Spear|p2a: Golurk
+|-supereffective|p2a: Golurk
+|-damage|p2a: Golurk|444/560
+|-supereffective|p2a: Golurk
+|-damage|p2a: Golurk|390/560
+|-supereffective|p2a: Golurk
+|-damage|p2a: Golurk|340/560
+|-supereffective|p2a: Golurk
+|-damage|p2a: Golurk|290/560
+|-supereffective|p2a: Golurk
+|-damage|p2a: Golurk|234/560
+|-hitcount|p2a: Golurk|5
+|move|p2a: Golurk|Max Quake|p1a: Cloyster
+|-damage|p1a: Cloyster|0 fnt
+|-boost|p2a: Golurk|spd|1
+|faint|p1a: Cloyster
+|-damage|p2a: Golurk|206/560|[from] item: Life Orb
+|
+|upkeep
+|
+|switch|p1a: Darmanitan|Darmanitan, L80, F|196/299
+|-damage|p1a: Darmanitan|122/299|[from] Stealth Rock
+|turn|20
+|
+|-end|p2a: Golurk|Dynamax
+|-heal|p2a: Golurk|103/280|[silent]
+|switch|p2a: Alcremie|Alcremie, L86, F|25/252 par
+|-damage|p2a: Alcremie|0 fnt|[from] Stealth Rock
+|faint|p2a: Alcremie
+|move|p1a: Darmanitan|Flare Blitz|p2: Alcremie|[notarget]
+|-fail|p1a: Darmanitan
+|
+|upkeep
+|
+|switch|p2a: Slowbro|Slowbro, L84, F|229/297
+|-damage|p2a: Slowbro|192/297|[from] Stealth Rock
+|turn|21
+|
+|move|p1a: Darmanitan|U-turn|p2a: Slowbro
+|-supereffective|p2a: Slowbro
+|-crit|p2a: Slowbro
+|-damage|p2a: Slowbro|0 fnt
+|faint|p2a: Slowbro
+|-damage|p1a: Darmanitan|93/299|[from] item: Life Orb
+|
+|switch|p1a: Jolteon|Jolteon, L82, M|87/241|[from] U-turn
+|-damage|p1a: Jolteon|57/241|[from] Stealth Rock
+|
+|upkeep
+|
+|switch|p2a: Golurk|Golurk, L82|103/280
+|-damage|p2a: Golurk|86/280|[from] Stealth Rock
+|turn|22
+|
+|move|p1a: Jolteon|Shadow Ball|p2a: Golurk
+|-supereffective|p2a: Golurk
+|-damage|p2a: Golurk|0 fnt
+|faint|p2a: Golurk
+|
+|upkeep
+|
+|switch|p2a: Gyarados|Gyarados, L76, F|269/269
+|turn|23
+|
+|switch|p1a: Darmanitan|Darmanitan, L80, F|93/299
+|-damage|p1a: Darmanitan|19/299|[from] Stealth Rock
+|move|p2a: Gyarados|Dragon Dance|p2a: Gyarados
+|-boost|p2a: Gyarados|atk|1
+|-boost|p2a: Gyarados|spe|1
+|
+|upkeep
+|turn|24
+|
+|move|p2a: Gyarados|Dragon Dance|p2a: Gyarados
+|-boost|p2a: Gyarados|atk|1
+|-boost|p2a: Gyarados|spe|1
+|move|p1a: Darmanitan|Rock Slide|p2a: Gyarados
+|-supereffective|p2a: Gyarados
+|-damage|p2a: Gyarados|4/269
+|
+|upkeep
+|turn|25
+|
+|move|p2a: Gyarados|Waterfall|p1a: Darmanitan
+|-supereffective|p1a: Darmanitan
+|-damage|p1a: Darmanitan|0 fnt
+|faint|p1a: Darmanitan
+|-ability|p2a: Gyarados|Moxie|boost
+|-boost|p2a: Gyarados|atk|1
+|
+|upkeep
+|
+|switch|p1a: Mew|Mew, L80|291/291
+|-damage|p1a: Mew|255/291|[from] Stealth Rock
+|turn|26
+|
+|move|p2a: Gyarados|Waterfall|p1a: Mew
+|-damage|p1a: Mew|38/291
+|move|p1a: Mew|Psychic Fangs|p2a: Gyarados
+|-damage|p2a: Gyarados|0 fnt
+|faint|p2a: Gyarados
+|
+|win|SOULWIND

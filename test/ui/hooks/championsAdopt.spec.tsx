@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderHook } from '@testing-library/react';
-import { getBranchSimulatorFormat, parseReplayLogWithObservations, type ReplayData } from '@fulllifegames/replay-core';
+import { parseReplayLogWithObservations, type ReplayData } from '@fulllifegames/replay-core';
 import { usePositionSource } from '../../../src/hooks/usePositionSource';
 import type { TeamBuildSources } from '../../../src/lib/eval-acquire';
 import type { ReconstructOutcome } from '../../../src/lib/replay-jobs/types';
@@ -33,7 +33,7 @@ describe('the main thread loads the Champions mod before a Champions battle', ()
     const { result } = renderHook(() => usePositionSource({
       replayData, snapshots, observations, sources, setsFingerprint: 'fp1', bringOnlyLists: null, smogonPending: false, replayWorker: client,
     }));
-    const params = { format: getBranchSimulatorFormat(replayData), p1Team: [], p2Team: [], replayLog: replay.log, targetTurn: 3, snapshot: snapshots[2] ?? null };
+    const params = { format: 'gen9championsou', p1Team: [], p2Team: [], replayLog: replay.log, targetTurn: 3, snapshot: snapshots[2] ?? null };
     const runtime = await result.current.acquireRuntime(params, { isT0: false });
     expect(runtime.battleStream.battle?.dex.currentMod).toBe('champions');
   }, 60_000);

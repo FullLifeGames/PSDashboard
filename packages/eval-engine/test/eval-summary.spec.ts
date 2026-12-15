@@ -842,7 +842,7 @@ describe('round-13 narrative: entry-is-profit', () => {
       scoreAfter: 0.05,
     }), names);
     expect(summary).toContain('Lopunny-Mega has no live answer on the other side');
-    expect(summary).toContain('turns profit');
+    expect(summary).toContain('turns a profit');
   });
 
   test('no signal, no sentence', () => {

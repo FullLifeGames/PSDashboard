@@ -1,10 +1,17 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { PRNG, type Battle, type Pokemon, type PokemonSet } from '@pkmn/sim';
 import { hitReader, hitStats, NO_COST, resetHitMemo, type HitCost, playedHit } from '../src/score/contact';
 import { loadSimMods } from '../src/forward/sim-mods';
+import { deserializeBattleExact, serializeBattleStable } from '../src/forward/serialize';
 import { configureSimFast, resetSimFastForTests, simFastCounters } from '../src/forward/sim-fast/state';
 import { set } from './move-oracle';
 import { battleOf, fingerprint } from './power-oracle';
+
+const hooks: { onSource?: (battle: Battle) => void } = {};
+vi.mock('../src/sim-ask/copy', async importOriginal => {
+  const real = await importOriginal<typeof import('../src/sim-ask/copy')>();
+  return { ...real, copyOf: (battle: Battle) => { hooks.onSource?.(battle); return real.copyOf(battle); } };
+});
 
 await loadSimMods('gen9championscustomgame');
 
@@ -490,6 +497,37 @@ describe('the reader leaves the battle alone and keeps a memo', () => {
     const board = helmet();
     expect(hitReader(board)(mine(board), theirs(board), null)).toEqual(NO_COST);
     expect(hitReader(board)(mine(board), theirs(board), 'splash')).toEqual(NO_COST);
+  });
+});
+
+describe.each([
+  ['singles', SINGLES], ['doubles', DOUBLES], ['Champions singles', CHAMPIONS], ['Champions doubles', CHAMPIONS_DOUBLES],
+] as const)('a battle the contact play copies again carries no function of its own (%s)', (_name, format) => {
+  afterEach(() => {
+    hooks.onSource = undefined;
+    resetSimFastForTests();
+  });
+
+  const ownFunctions = (battle: Battle): string[] =>
+    Object.keys(battle).filter(key => typeof (battle as unknown as Record<string, unknown>)[key] === 'function');
+
+  test('the copy that plays the paralysis turns is as bare as a deserialized one', () => {
+    resetSimFastForTests();
+    configureSimFast(['rules', 'clone', 'dispatch']);
+    resetHitMemo();
+    const [me, them] = [attackerOf('Cobalion', ['ironhead']), foe('Raichu', { ability: 'Static' })];
+    const board = format === DOUBLES || format === CHAMPIONS_DOUBLES
+      ? battleOf(format, [me, foe('Clefable')], [them, foe('Snorlax')])
+      : battleOf(format, [me], [them]);
+    const seen: { source: Battle; own: string[] }[] = [];
+    hooks.onSource = source => seen.push({ source, own: ownFunctions(source) });
+    expect(statusOf(read(board, 'ironhead'), 'par')).toBeDefined();
+    const copies = seen.filter(entry => entry.source !== board);
+    expect(copies.length).toBeGreaterThan(0);
+    for (const { source, own } of copies) {
+      const bare = ownFunctions(deserializeBattleExact(serializeBattleStable(source)));
+      expect(own.filter(key => !bare.includes(key))).toEqual([]);
+    }
   });
 });
 

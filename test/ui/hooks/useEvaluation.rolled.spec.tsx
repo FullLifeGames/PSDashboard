@@ -30,7 +30,7 @@ const position = (fainted: number) => JSON.stringify({
   sides: [{ pokemon: Array.from({ length: 6 }, (_, i) => ({ hp: i < fainted ? 0 : 100, fainted: i < fainted })) }],
 });
 const COPY_AT = 'copy-position';
-const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, auto: false, autoAnalyze: false, tera: 'auto' as const };
+const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, autoAnalyze: false, tera: 'auto' as const };
 
 const roll: BiggestRoll = {
   turn: 2, side: 'p1', winner: 'p2', amount: 0.3, move: 'Fire Fang', accuracy: 0.95, after: { score: -0.6 },

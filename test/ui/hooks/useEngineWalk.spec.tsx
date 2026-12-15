@@ -9,9 +9,9 @@ import { simState } from '../fixtures/sim-state';
 
 type Evaluation = ReturnType<typeof useEvaluation>;
 
-function evaluationOf(shape: { auto?: boolean; hardMode?: boolean; status?: Evaluation['status']; result?: EvalResult | null; resultTag?: string | null } = {}) {
+function evaluationOf(shape: { hardMode?: boolean; status?: Evaluation['status']; result?: EvalResult | null; resultTag?: string | null } = {}) {
   const setPrefs = vi.fn();
-  const prefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, auto: shape.auto ?? true, autoAnalyze: false, tera: 'auto' as const, ...(shape.hardMode === undefined ? {} : { hardMode: shape.hardMode }) };
+  const prefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, autoAnalyze: false, tera: 'auto' as const, ...(shape.hardMode === undefined ? {} : { hardMode: shape.hardMode }) };
   const evaluation = {
     prefs, setPrefs, status: shape.status ?? 'idle', result: shape.result ?? null, resultTag: shape.resultTag ?? null,
   } as unknown as Evaluation;
@@ -55,11 +55,11 @@ describe('useEngineWalk', () => {
   });
 
   test('clicking an engine line on the live tip plays the turn out with the reply and re-evaluates', async () => {
-    const { evaluation, setPrefs } = evaluationOf({ auto: false });
+    const { evaluation, setPrefs } = evaluationOf();
     const wired = inputs({ evaluation });
     const { result } = renderHook(() => useEngineWalk(wired));
     act(() => result.current.handleExploreChoice('p1', rankedChoice('move earthquake', 'Earthquake', 0.3), rankedChoice('move leechseed', 'Leech Seed', -0.3)));
-    expect(setPrefs).toHaveBeenCalledWith(expect.objectContaining({ auto: true }));
+    expect(setPrefs).not.toHaveBeenCalled();
     expect(wired.handleSetChoice).toHaveBeenCalledWith('p1', expect.objectContaining({ moveId: 'earthquake' }), 0);
     expect(wired.handleSetChoice).toHaveBeenCalledWith('p2', expect.objectContaining({ moveId: 'leechseed' }), 0);
     expect(wired.executeTurn).toHaveBeenCalledTimes(1);

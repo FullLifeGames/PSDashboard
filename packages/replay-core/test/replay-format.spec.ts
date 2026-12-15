@@ -91,13 +91,13 @@ describe('replay format inference', () => {
     expect(getBranchSimulatorFormat({ id: 'gen9vgc2024regh-2160552710', log: '|gametype|doubles\n|gen|9' })).toBe('gen9doublesou');
   });
 
-  // Singles play the mod's OU, doubles its Doubles Custom Game; a mod format takes no custom-rule suffix.
-  test('Champions replays branch on the Champions mod\'s formats', () => {
-    expect(getBranchSimulatorFormat(vgcReplay)).toBe('gen9championsdoublescustomgame');
-    for (const id of ['gen9championsvgc2026regma-2604410427', 'gen9championsvgc2026regmabo3-2603652560', 'gen9championsvgc2026regmc-2695803506',
-      'gen9championsvgc2026regmbbo3-2634199230']) {
+  // Singles play the base mod's OU, doubles the Doubles Custom Game of the regulation's mod; no custom-rule suffix.
+  test('Champions replays branch on the Custom Game of their regulation\'s mod', () => {
+    expect(getBranchSimulatorFormat(vgcReplay)).toBe('gen9championsregmbdoublescustomgame');
+    for (const id of ['gen9championsvgc2026regma-2604410427', 'gen9championsvgc2026regmabo3-2603652560', 'gen9championsvgc2026regmc-2695803506']) {
       expect(getBranchSimulatorFormat({ id, log: '|gametype|doubles\n|gen|9' }), id).toBe('gen9championsdoublescustomgame');
     }
+    expect(getBranchSimulatorFormat({ id: 'gen9championsvgc2026regmbbo3-2634199230', log: '|gametype|doubles\n|gen|9' })).toBe('gen9championsregmbdoublescustomgame');
     expect(getBranchSimulatorFormat({ id: 'gen9championsou-2628340185', log: '|gametype|singles\n|gen|9\n|tier|[Gen 9 Champions] OU' }))
       .toBe('gen9championsou');
     // The mod's OU holds Sleep Moves Clause (Standard ruleset); only custom-game bases take a Sleep Clause suffix.

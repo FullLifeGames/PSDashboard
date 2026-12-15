@@ -6,12 +6,12 @@ import { loadSimMods } from '../src/forward/sim-mods';
 import { copyOf, FixedDice } from '../src/sim-ask/copy';
 import { queuePlace, actionPriority, activated } from '../src/sim-ask/action-order';
 import { fingerprint, setAskCheck } from '../src/sim-ask/guard';
-import { CHAMPIONS, mon, playClicks, RULES, sweepSelection, type Mode, type Rules } from './dice-fixtures';
+import { CHAMPIONS, mon, playClicks, RULES, sampleCases, sweepSelection, type Mode, type Rules } from './dice-fixtures';
 import { dexOfRules, type DexMove } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
 import { rulesDex } from '@fulllifegames/replay-core';
 
-// A plain run samples the probe moves and the Dex census of moves; `DICE_SWEEPS=full` plays every one.
+// A plain run samples the cases, the probe moves and the census moves; `DICE_SWEEPS=full` plays every one.
 await loadSimMods('gen9championsou');
 vi.setConfig({ testTimeout: 600_000 });
 
@@ -145,7 +145,7 @@ const activation = (side: 'p1a' | 'p2a', name: string, entry: Entry): string =>
   `|-activate|${side}: ${name}|${entry.kind}: ${(entry.kind === 'item' ? NAMES.items : NAMES.abilities).get(entry.id).name}`;
 const PLAIN: Scene = { entry: null, holder: 'body', variant: 'plain' };
 
-describe.each(CASES)('the priority a stand-in reads: $name', c => {
+describe.each(sampleCases(CASES))('the priority a stand-in reads: $name', c => {
   const entries = entriesOf(c.rules);
   const dex = dexOfRules(c.rules);
   const brackets = bracketsOf(c);

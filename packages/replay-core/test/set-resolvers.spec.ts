@@ -161,7 +161,7 @@ const sheet = (evs: PokemonSet['evs']): PokemonSet => ({
   ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, level: 50, gender: 'M',
 });
 const ZERO = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
-const SOLVED: SpreadCandidate = { evs: { hp: 26, atk: 32, def: 0, spa: 0, spd: 8, spe: 0 }, nature: 'Hardy', origin: 'damage' };
+const SOLVED: SpreadCandidate = { evs: { hp: 26, atk: 32, def: 0, spa: 0, spd: 8, spe: 0 }, nature: 'Adamant', origin: 'damage' };
 
 describe('buildSheetSet with a solved spread (the rule is format-free: singles and doubles read it alike)', () => {
   test('a sheet without EVs takes the solved EVs and keeps its nature', () => {
@@ -178,8 +178,63 @@ describe('buildSheetSet with a solved spread (the rule is format-free: singles a
   test('edited EVs win over the solver; a guess of the solver (origin prior) does not replace the usage fallback', () => {
     const edited = { hp: 4, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
     expect(buildSheetSet(info('Mawile'), sheet(ZERO), { editedEvs: edited, editedNature: null, editedIvs: null }, null, null, SOLVED).evs).toEqual(edited);
-    const usage = { spread: { nature: 'Jolly', evs: { hp: 0, atk: 32, def: 0, spa: 0, spd: 2, spe: 32 } } } as never;
+    const top = { nature: 'Adamant', evs: { hp: 0, atk: 32, def: 0, spa: 0, spd: 2, spe: 32 } };
+    const usage = { spread: top, spreads: [top] } as never;
     expect(buildSheetSet(info('Mawile'), sheet(ZERO), { editedEvs: null, editedNature: null, editedIvs: null }, usage, null, { ...SOLVED, origin: 'prior' }).evs)
       .toEqual({ hp: 0, atk: 32, def: 0, spa: 0, spd: 2, spe: 32 });
+  });
+});
+
+describe('a revealed nature takes the spread guesses that play it (the rule is format-free: singles and doubles read it alike)', () => {
+  const JOLLY = { nature: 'Jolly', evs: { hp: 0, atk: 32, def: 0, spa: 0, spd: 2, spe: 32 } };
+  const ADAMANT = { nature: 'Adamant', evs: { hp: 32, atk: 32, def: 2, spa: 0, spd: 0, spe: 0 } };
+  const usageOf = (...spreads: (typeof JOLLY)[]) => ({ spread: spreads[0], spreads }) as never;
+  const revealed = { ...info('Mawile'), nature: { value: 'Adamant', source: 'revealed' } } as unknown as RevealedPokemonInfo;
+  const unpinned = { editedEvs: null, editedNature: null, shownNature: null, editedIvs: null };
+  const solvedJolly: SpreadCandidate = { evs: { hp: 4, atk: 4, def: 4, spa: 4, spd: 4, spe: 4 }, nature: 'Jolly', origin: 'damage' };
+  const evsOf = (usageSet: never, inferred?: SpreadCandidate, edited = editedFields(revealed)) =>
+    resolveSpread(rulesDex(9), 'Mawile', edited, inferred, null, usageSet, undefined).evs;
+
+  test('the most used usage spread of that nature, not the top one', () => {
+    expect(evsOf(usageOf(JOLLY, ADAMANT))).toEqual(ADAMANT.evs);
+  });
+
+  test('no usage spread of that nature leaves the default EVs, not the top spread', () => {
+    const none = evsOf(null as never);
+    expect(evsOf(usageOf(JOLLY))).toEqual(none);
+    expect(none).not.toEqual(JOLLY.evs);
+  });
+
+  test('a solved spread of another nature is dropped, one of the same nature stays', () => {
+    expect(evsOf(usageOf(JOLLY, ADAMANT), solvedJolly)).toEqual(ADAMANT.evs);
+    expect(evsOf(usageOf(JOLLY, ADAMANT), { ...solvedJolly, nature: 'Adamant' })).toEqual(solvedJolly.evs);
+  });
+
+  test('without a revealed nature the top usage spread stays', () => {
+    expect(evsOf(usageOf(JOLLY, ADAMANT), undefined, unpinned)).toEqual(JOLLY.evs);
+  });
+
+  describe('a sheet that names its nature', () => {
+    const sheetOf = (nature: string) => ({ ...sheet(ZERO), nature }) as PokemonSet;
+    const build = (nature: string, usageSet: never, solved?: SpreadCandidate) =>
+      buildSheetSet(info('Mawile'), sheetOf(nature), unpinned, usageSet, null, solved);
+
+    test('the usage spread of the sheet nature fills the EVs', () => {
+      expect(build('Adamant', usageOf(JOLLY, ADAMANT)).evs).toEqual(ADAMANT.evs);
+    });
+
+    test('a usage spread of another nature fills none: the sheet keeps its empty EVs', () => {
+      expect(build('Adamant', usageOf(JOLLY)).evs).toEqual(ZERO);
+    });
+
+    test('a solved spread of another nature fills none', () => {
+      expect(build('Adamant', usageOf(JOLLY, ADAMANT), solvedJolly).evs).toEqual(ADAMANT.evs);
+    });
+
+    test('a sheet without a nature (Scarlet/Violet) keeps the top usage spread and its nature', () => {
+      const set = build('', usageOf(JOLLY, ADAMANT));
+      expect(set.evs).toEqual(JOLLY.evs);
+      expect(set.nature).toBe('Jolly');
+    });
   });
 });

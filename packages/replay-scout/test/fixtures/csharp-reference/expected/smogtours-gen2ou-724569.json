@@ -1,0 +1,220 @@
+{
+  "id": "smogtours-gen2ou-724569",
+  "details": {
+    "gen": 2,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": false,
+    "turns": 30,
+    "winner": "p2",
+    "end": "faint",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Conflict",
+        "leads": [
+          "Exeggutor"
+        ],
+        "brought": [
+          "Exeggutor",
+          "Snorlax",
+          "Gengar",
+          "Cloyster",
+          "Steelix",
+          "Jolteon"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "SOULWIND",
+        "leads": [
+          "Exeggutor"
+        ],
+        "brought": [
+          "Exeggutor",
+          "Zapdos",
+          "Forretress",
+          "Snorlax",
+          "Golem",
+          "Vaporeon"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Cloyster",
+        "turn": 13
+      },
+      {
+        "side": "p2",
+        "pokemon": "Golem",
+        "turn": 20
+      },
+      {
+        "side": "p1",
+        "pokemon": "Snorlax",
+        "turn": 20
+      },
+      {
+        "side": "p1",
+        "pokemon": "Exeggutor",
+        "turn": 23
+      },
+      {
+        "side": "p2",
+        "pokemon": "Exeggutor",
+        "turn": 23
+      },
+      {
+        "side": "p1",
+        "pokemon": "Steelix",
+        "turn": 25
+      },
+      {
+        "side": "p2",
+        "pokemon": "Zapdos",
+        "turn": 25
+      },
+      {
+        "side": "p1",
+        "pokemon": "Gengar",
+        "turn": 28
+      },
+      {
+        "side": "p2",
+        "pokemon": "Vaporeon",
+        "turn": 28
+      },
+      {
+        "side": "p2",
+        "pokemon": "Forretress",
+        "turn": 29
+      },
+      {
+        "side": "p1",
+        "pokemon": "Jolteon",
+        "turn": 30
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Exeggutor",
+        "lead": true,
+        "moves": [
+          "Thief",
+          "Psychic",
+          "Sleep Powder",
+          "Explosion"
+        ]
+      },
+      {
+        "name": "Snorlax",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Double-Edge",
+          "Earthquake"
+        ]
+      },
+      {
+        "name": "Gengar",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Ice Punch",
+          "Hidden Power",
+          "Destiny Bond"
+        ]
+      },
+      {
+        "name": "Cloyster",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Toxic",
+          "Spikes"
+        ]
+      },
+      {
+        "name": "Steelix",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Curse",
+          "Earthquake",
+          "Explosion"
+        ]
+      },
+      {
+        "name": "Jolteon",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Reflect",
+          "Thunder"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Exeggutor",
+        "item": "Leftovers",
+        "lead": true,
+        "moves": [
+          "Hidden Power"
+        ]
+      },
+      {
+        "name": "Zapdos",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Hidden Power",
+          "Thunder"
+        ]
+      },
+      {
+        "name": "Forretress",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Spikes",
+          "Toxic",
+          "Explosion"
+        ]
+      },
+      {
+        "name": "Snorlax",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Curse",
+          "Double-Edge",
+          "Earthquake"
+        ]
+      },
+      {
+        "name": "Golem",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Rapid Spin",
+          "Earthquake",
+          "Explosion"
+        ]
+      },
+      {
+        "name": "Vaporeon",
+        "item": "Leftovers",
+        "lead": false,
+        "moves": [
+          "Growth",
+          "Surf"
+        ]
+      }
+    ]
+  ]
+}

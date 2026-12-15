@@ -1,0 +1,107 @@
+|gametype|doubles
+|player|p1|Pikachungusano|102|1137
+|player|p2|Enrique_garcias|falkner|1142
+|gen|9
+|tier|[Gen 9] Doubles OU
+|rated|
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|rule|Species Clause: Limit one of each Pokémon
+|rule|OHKO Clause: OHKO moves are banned
+|rule|Evasion Moves Clause: Evasion moves are banned
+|rule|Gravity Sleep Clause: The combination of sleep-inducing moves with imperfect accuracy and Gravity or Gigantamax Orbeetle are banned
+|rule|Evasion Abilities Clause: Evasion abilities are banned
+|clearpoke
+|poke|p1|Medicham, F|
+|poke|p1|Slaking, F|
+|poke|p1|Braviary, M|
+|poke|p1|Shaymin-Sky|
+|poke|p1|Clawitzer, F|
+|poke|p1|Latios, M|
+|poke|p2|Armarouge, M|
+|poke|p2|Dragapult, F|
+|poke|p2|Indeedee-F, F|
+|poke|p2|Pelipper, M|
+|poke|p2|Araquanid, M|
+|poke|p2|Slowbro, F|
+|teampreview
+|
+|teamsize|p1|6
+|teamsize|p2|6
+|start
+|switch|p1a: Medicham|Medicham, F|100/100
+|switch|p1b: Slaking|Slaking, F|100/100
+|switch|p2a: Armarouge|Armarouge, M|100/100
+|switch|p2b: Dragapult|Dragapult, F|100/100
+|-item|p2b: Dragapult|Air Balloon
+|turn|1
+|
+|-terastallize|p2a: Armarouge|Psychic
+|move|p2b: Dragapult|U-turn|p2a: Armarouge
+|-supereffective|p2a: Armarouge
+|-crit|p2a: Armarouge
+|-damage|p2a: Armarouge|45/100
+|-ability|p2a: Armarouge|Weak Armor|boost
+|-unboost|p2a: Armarouge|def|1
+|-boost|p2a: Armarouge|spe|2
+|-enditem|p2a: Armarouge|Weakness Policy
+|-boost|p2a: Armarouge|atk|2|[from] item: Weakness Policy
+|-boost|p2a: Armarouge|spa|2|[from] item: Weakness Policy
+|
+|switch|p2b: Indeedee|Indeedee-F, F|100/100|[from] U-turn
+|-fieldstart|move: Psychic Terrain|[from] ability: Psychic Surge|[of] p2b: Indeedee
+|move|p2a: Armarouge|Expanding Force|p1b: Slaking|[spread] p1a,p1b
+|-enditem|p1a: Medicham|Focus Sash
+|-damage|p1a: Medicham|1/100
+|-damage|p1b: Slaking|0 fnt
+|faint|p1b: Slaking
+|move|p1a: Medicham|Skill Swap|p1: Slaking|[notarget]
+|-fail|p1a: Medicham
+|
+|upkeep
+|
+|switch|p1b: Clawitzer|Clawitzer, F|100/100
+|turn|2
+|
+|move|p2b: Indeedee|Helping Hand|p2a: Armarouge
+|-singleturn|p2a: Armarouge|Helping Hand|[of] p2b: Indeedee
+|move|p1b: Clawitzer|Aqua Jet|p2a: Armarouge
+|-activate|p2a: Armarouge|move: Psychic Terrain
+|move|p2a: Armarouge|Expanding Force|p1b: Clawitzer|[spread] p1a,p1b
+|-crit|p1b: Clawitzer
+|-damage|p1a: Medicham|0 fnt
+|-damage|p1b: Clawitzer|0 fnt
+|faint|p1a: Medicham
+|faint|p1b: Clawitzer
+|
+|upkeep
+|
+|switch|p1a: Latios|Latios, M|100/100
+|switch|p1b: Shaymin|Shaymin-Sky|100/100
+|turn|3
+|
+|move|p2b: Indeedee|Helping Hand|p2a: Armarouge
+|-singleturn|p2a: Armarouge|Helping Hand|[of] p2b: Indeedee
+|move|p1b: Shaymin|Protect|p1b: Shaymin
+|-singleturn|p1b: Shaymin|Protect
+|move|p2a: Armarouge|Expanding Force|p1b: Shaymin|[spread] p1a
+|-activate|p1b: Shaymin|move: Protect
+|-resisted|p1a: Latios
+|-damage|p1a: Latios|0 fnt
+|faint|p1a: Latios
+|
+|upkeep
+|
+|switch|p1a: Braviary|Braviary, M|100/100
+|turn|4
+|
+|move|p2b: Indeedee|Helping Hand|p2a: Armarouge
+|-singleturn|p2a: Armarouge|Helping Hand|[of] p2b: Indeedee
+|move|p2a: Armarouge|Expanding Force|p1b: Shaymin|[spread] p1a,p1b
+|-damage|p1a: Braviary|0 fnt
+|-damage|p1b: Shaymin|0 fnt
+|faint|p1a: Braviary
+|faint|p1b: Shaymin
+|
+|win|Enrique_garcias
+|player|p2|

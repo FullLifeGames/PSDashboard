@@ -24,6 +24,8 @@ function sheetMatchFor(info: RevealedPokemonInfo, sheet: PokemonSet[]): PokemonS
 const hasNonZeroEvs = (evs: PokemonSet['evs'] | undefined): boolean =>
   !!evs && Object.values(evs).some(value => (value ?? 0) > 0);
 
+const unknownNature: PokemonFieldInfo = { value: '', source: 'unknown' };
+
 const ALL_31: PokemonEvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
 
 /** Fills the fields the protocol never proved from the posted team sheet, which is authoritative over usage guesses. */
@@ -62,6 +64,7 @@ export function applyTeamSheetToInfo(info: OpponentTeamInfo, sheet: PokemonSet[]
         item: field(pokemon.item, match.item),
         ability: field(pokemon.ability, match.ability),
         teraType: field(pokemon.teraType, match.teraType),
+        ...(pokemon.nature || match.nature ? { nature: field(pokemon.nature ?? unknownNature, match.nature) } : {}),
         evs,
         ...(ivs ? { ivs } : {}),
         moves: [...knownMoves, ...sheetMoves],

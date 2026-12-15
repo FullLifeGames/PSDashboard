@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  buildTeamsFromReplay, getBranchSimulatorFormat, parseReplayLog, parseReplayLogWithObservations, type ReplayData,
+  buildTeamsFromReplay, getBranchSimulatorFormat, parseReplayLog, parseReplayLogWithObservations, type ReplayData, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import { buildChoiceLockContext, reconstructBranchRuntime, serializeLiveBattle, loadSimMods } from '@fulllifegames/eval-engine';
 import type { TurnAlignmentRecord } from '@fulllifegames/eval-engine';
@@ -46,7 +46,7 @@ export interface Rebuilt {
 
 export async function rebuild(id: string, options: { naked?: boolean; corpus?: boolean; through?: number; bare?: boolean } = {}): Promise<Rebuilt> {
   const replay = JSON.parse(readFileSync(options.corpus ? join('.fit-corpus', `${id}.json`) : join('test', 'e2e-feedback', 'fixtures', `${id}.json`), 'utf-8')) as Fixture;
-  await loadSimMods(getBranchSimulatorFormat(replay));
+  await loadSimMods(inferReplayFormatId(replay));
   const parsed = parseReplayLogWithObservations(replay.log);
   const built = options.naked
     ? { teams: buildTeamsFromReplay(replay.log, { observations: parsed.observations, speedOrders: parsed.speedOrders }), usageStats: null, reason: 'no teams' }

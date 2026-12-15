@@ -132,15 +132,22 @@ describe('MatrixDialogButton', () => {
   test.each([
     ['Doubles OU 2663093831 t7', 'fell'],
     ['Champions VGC 2682637901 t6', 'ended'],
-  ] as const)('%s: a doubles side with a slot that showed no choice has no played row and no worst cell, and the other side keeps both (%s)', async (_scene, reason) => {
+  ] as const)('%s: a doubles side with a slot that showed no choice outlines its reference row as played and tags the list head as engine, with no worst cell; the other side keeps both (%s)', async (_scene, reason) => {
     const { result, analysis } = doubles();
     const patched: TurnAnalysis = { ...analysis, p1: { ...analysis.p1, noChoiceSlots: [{ slot: 0, reason }] } };
     renderButton({ result, analysis: patched });
     await userEvent.click(screen.getByRole('button', { name: 'Open matrix' }));
     const table = screen.getByRole('table');
+    const reference = headerOf(table, 'Fake Out → Rillaboom 2 + Spore → Tornadus 2');
+    const head = headerOf(table, 'Fake Out → Rillaboom 0 + Spore → Tornadus 0');
     expect(headerOf(table, 'Fake Out → Rillaboom 5 + Spore → Tornadus 5')).not.toHaveTextContent(/played/);
+    expect(reference).toHaveTextContent(/played/);
+    expect(reference).not.toHaveTextContent(/engine/);
+    expect(head).toHaveTextContent(/engine/);
+    expect(head).not.toHaveTextContent(/played/);
     expect(headerOf(table, 'Tailwind 9 + Grassy Glide → Incineroar 9')).toHaveTextContent(/played/);
-    expect(within(table).queryAllByText('played')).toHaveLength(1);
+    expect(within(table).queryAllByText('played')).toHaveLength(2);
+    expect(within(table).getAllByText('engine')).toHaveLength(2);
     expect(within(table).getAllByText(/worst/)).toHaveLength(1);
   });
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { Battle } from '@pkmn/sim';
 import {
-  buildTeamsFromReplay, getBranchSimulatorFormat, logRules, parseReplayLog, parseReplayLogWithObservations, replayBringOnly, type ReplayData,
+  buildTeamsFromReplay, getBranchSimulatorFormat, logRules, parseReplayLog, parseReplayLogWithObservations, replayBringOnly, type ReplayData, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import { buildChoiceLockContext } from '../src/choice-lock';
 import { reconstructBranchRuntime } from '../src/branch-engine';
@@ -58,7 +58,7 @@ describe('doubles: replay 2710981835 turn 7', () => {
   const REPORTED_SET = ['extremespeed', 'dragonpulse', 'thunderbolt', 'protect'];
 
   async function sceneOf(dragonite?: string[]): Promise<{ battle: SimBattle; preUpkeep: string[] }> {
-    await loadSimMods(getBranchSimulatorFormat(replay));
+    await loadSimMods(inferReplayFormatId(replay));
     const { snapshots, observations, speedOrders } = parseReplayLogWithObservations(replay.log);
     const { p1Team, p2Team } = buildTeamsFromReplay(replay.log, { observations, speedOrders });
     if (dragonite) p1Team.find(set => set.species.startsWith('Dragonite'))!.moves = dragonite;

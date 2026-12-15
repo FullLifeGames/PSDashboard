@@ -1,8 +1,9 @@
 import { Pokemon, calculate } from '@smogon/calc';
 import { buildCalcPokemon, calcBaseStats, calcKnowsMove } from '../calc-build.ts';
-import { calcGenerationFor, calcModOf, CHAMPIONS_MOD, type CalcGeneration } from '../calc-gen.ts';
+import { calcGenerationFor, type CalcGeneration } from '../calc-gen.ts';
 import type { PokemonSet } from '@pkmn/sim';
-import { dexOfCalc, type RulesDex } from '../rules-dex.ts';
+import { isChampionsFormat } from '../champions-format.ts';
+import { calcModOf, dexOfCalc, type RulesDex } from '../rules-dex.ts';
 import type { DamageObservation, PokemonEvs, RaceSpeedEffects, SpeedOrderObservation } from '../types.ts';
 import { typedHiddenPowerId } from '../hidden-power.ts';
 import { calcIvs, coupleSpecial, evBudget, evsOfSet, onBudgetScale, statPointsOfEv, ZERO_EVS, type EvBudget } from './ev-budget.ts';
@@ -108,7 +109,7 @@ export function buildSolveContext(
   const budget = evBudget(formatid);
   const ctx: SolveContext = {
     gen: genOf(formatid),
-    champions: calcModOf(formatid) === CHAMPIONS_MOD,
+    champions: isChampionsFormat(formatid),
     budget,
     sets: onScale(sets, budget),
     solved: new Map<string, SpreadCandidate>(),

@@ -36,7 +36,7 @@ jobs:
         run: nproc && free -m
 
       - name: Run the Node suites
-        run: npx vitest run --project app --project replay-core --project ui
+        run: npx vitest run --project app --project replay-core --project replay-scout --project ui
 
   # The engine suite runs twice: speed layer forced off (the kill switch) and forced on (a break throws).
   engine-speed-layer:
@@ -142,7 +142,11 @@ jobs:
           - part: 3
             files: >-
               packages/eval-engine/test/board-key-census.spec.ts
+              packages/eval-engine/test/burn-offence-sweep.spec.ts
               packages/eval-engine/test/cell-tree-sweep.spec.ts
+              packages/eval-engine/test/noop-moves-oracle.spec.ts
+              packages/eval-engine/test/protector-memo.spec.ts
+              packages/eval-engine/test/status-fix.spec.ts
               packages/eval-engine/test/switch-out-sweep.spec.ts
               test/regression/generated-games.spec.ts
     steps:

@@ -285,8 +285,16 @@ describe('SideRow', () => {
     test('the stand-in earns no tick and no floor note: its row is the engine\'s pricing', () => {
       render(<SideRow name="Alice" side={sideOf()} names={[name, 'Partner']} />);
       expect(screen.queryByText(/the engine's move/)).toBeNull();
-      expect(screen.getByText(/engine:/)).toHaveTextContent(`engine: ${filled} (${winPctText(0.47)})`);
+      expect(screen.getByText(/engine:/)).toHaveTextContent(`engine: ${moved} (${winPctText(0.47)})`);
+      expect(document.body.textContent).not.toContain(filled);
       expect(screen.queryByText(/risked/)).toBeNull();
+    });
+
+    test('the engine column of a better row names the slot that moved, not the stand-in beside it', () => {
+      const better = rankedChoice('move 5, move 2', `${filled.split(' + ')[0]} + Spore → Tornadus`, 0.6);
+      render(<SideRow name="Alice" side={sideOf({ best: better, safe: better, regret: 0.13, tier: 'inaccuracy' })} names={[name, 'Partner']} />);
+      expect(screen.getByText(/engine:/)).toHaveTextContent('engine: Spore → Tornadus');
+      expect(document.body.textContent).not.toContain(filled.split(' + ')[0]);
     });
 
     test('without the names of the bodies the slot reads by its place', () => {

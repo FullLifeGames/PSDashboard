@@ -1,0 +1,39 @@
+|gametype|singles
+|player|p1|starmaster|#starmaster|
+|player|p2|watashi|#watashi|
+|gen|9
+|tier|[Gen 9] Challenge Cup 1v1
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Terastal Clause: You cannot Terastallize
+|clearpoke
+|poke|p1|Giratina, L64|
+|poke|p1|Perrserker, L78, M|
+|poke|p1|Hattrem, L83, F|
+|poke|p1|Slowking, L75, M|
+|poke|p1|Zorua, L86, F|
+|poke|p1|Luvdisc, L85, M|
+|poke|p2|Vileplume, L75, F|
+|poke|p2|Carkol, L79, M|
+|poke|p2|Calyrex-Shadow, L65|
+|poke|p2|Chien-Pao, L70|
+|poke|p2|Hattrem, L83, F|
+|poke|p2|Gogoat, L72, M|
+|teampreview|1
+|
+|teamsize|p1|1
+|teamsize|p2|1
+|start
+|switch|p1a: Perrserker|Perrserker, L78, M|226/226
+|switch|p2a: Calyrex|Calyrex-Shadow, L65|206/206
+|-ability|p2a: Calyrex|As One
+|-ability|p2a: Calyrex|Unnerve
+|turn|1
+|
+|move|p2a: Calyrex|Hex|p1a: Perrserker
+|-damage|p1a: Perrserker|100/226
+|move|p1a: Perrserker|Lash Out|p2a: Calyrex
+|-supereffective|p2a: Calyrex
+|-damage|p2a: Calyrex|0 fnt
+|faint|p2a: Calyrex
+|
+|win|starmaster

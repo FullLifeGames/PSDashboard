@@ -19,18 +19,16 @@ export function usePlayLine(app: AppController): { onPlay: (line: EvalLine, turn
   const { timeline } = app.board;
   const { variationSpan, followNextTip, setVariationScores } = timeline;
   const { setPlayOutNotice } = app.transients;
-  const { prefs, setPrefs } = app.ctx.evaluation;
   const [asked, setAsked] = useState<AskedReplace | null>(null);
   const run = useCallback((line: EvalLine, turn: number) => {
     setAsked(null);
     setPlayOutNotice(null);
-    if (!prefs.auto) setPrefs({ ...prefs, auto: true });
     setVariationScores([]);
     followNextTip();
     void restoreVariation({
       startTurn: turn, history: lineHistory(line, turn), prefill: { p1Choices: [], p2Choices: [] }, pinnedTeams: null,
     });
-  }, [restoreVariation, followNextTip, setVariationScores, setPlayOutNotice, prefs, setPrefs]);
+  }, [restoreVariation, followNextTip, setVariationScores, setPlayOutNotice]);
   const onPlay = useCallback((line: EvalLine, turn: number, place: LinePlace = 'lines') => {
     if (variationSpan) setAsked({ line, turn, place, span: { startTurn: variationSpan.startTurn, length: variationSpan.length } });
     else run(line, turn);

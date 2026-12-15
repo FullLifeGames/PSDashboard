@@ -218,6 +218,8 @@ describe('sacrifice detection', () => {
     expect(analysis.p2.neverActed).toBe(true);
     expect(analysis.p2.played?.label).toContain('stayed in');
     expect(analysis.p2.tier).toBe('mistake');
+    expect(analysis.p2.best?.choice).toBe('switch 2');
+    expect(analysis.p2.regret).toBeCloseTo(0.3, 9);
     expect(analysis.p2.riskUnpunished).toBeFalsy();
     expect(analysis.attribution).not.toBe('unclear');
   });

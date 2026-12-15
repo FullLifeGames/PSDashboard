@@ -1,0 +1,121 @@
+{
+  "id": "gen9vgc2024regh-2273213586",
+  "details": {
+    "gen": 9,
+    "gameType": "doubles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 1,
+    "winner": "p2",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Aditya1",
+        "rating": 1078,
+        "leads": [
+          "Garchomp",
+          "Vivillon-Ocean"
+        ],
+        "brought": [
+          "Garchomp",
+          "Vivillon-Ocean"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "Shadowknight16",
+        "rating": 1127,
+        "leads": [
+          "Cetitan",
+          "Ninetales-Alola"
+        ],
+        "brought": [
+          "Cetitan",
+          "Ninetales-Alola"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Garchomp",
+        "turn": 1
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Annihilape",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Ninetales-Alola",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Talonflame",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Garchomp",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Vivillon-Ocean",
+        "item": "Focus Sash",
+        "lead": false,
+        "moves": [
+          "Sleep Powder"
+        ]
+      },
+      {
+        "name": "Gholdengo",
+        "lead": false,
+        "moves": []
+      }
+    ],
+    [
+      {
+        "name": "Cetitan",
+        "lead": false,
+        "moves": [
+          "Protect"
+        ]
+      },
+      {
+        "name": "Maushold-Four",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Flamigo",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Ninetales-Alola",
+        "ability": "Snow Warning",
+        "lead": false,
+        "moves": [
+          "Blizzard"
+        ]
+      },
+      {
+        "name": "Archaludon",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Kommo-o",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

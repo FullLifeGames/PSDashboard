@@ -4,7 +4,7 @@ import { recordSimFastReport } from './sim-fast-setting';
 export interface PendingEntry {
   resolve(response: EvalWorkerResponse): void;
   reject(error: Error): void;
-  /** Streaming responses (progress, partial, a job's step) that must not settle the RPC. */
+  /** Streaming responses (progress, partial, a job's step or reading) that must not settle the RPC. */
   onStream?(response: EvalWorkerResponse): void;
 }
 
@@ -22,7 +22,7 @@ export function spawnWorker(forget: (handle: WorkerHandle) => void): WorkerHandl
     if (response.simFast) recordSimFastReport(response.simFast);
     const entry = handle.pending.get(response.id);
     if (!entry) return;
-    if ((response.type === 'progress' || response.type === 'partial' || response.type === 'jobStep') && entry.onStream) {
+    if ((response.type === 'progress' || response.type === 'partial' || response.type === 'jobStep' || response.type === 'jobMeter') && entry.onStream) {
       entry.onStream(response);
       return;
     }

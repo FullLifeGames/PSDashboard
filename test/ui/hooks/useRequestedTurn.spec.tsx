@@ -59,6 +59,18 @@ describe('useRequestedTurn', () => {
     }
   });
 
+  test('a bare replay number lands on the replay whose number it is, in singles and doubles', () => {
+    expect(setup({ requestedReplay: '123', requestedTurn: 3, replayId: 'gen9ou-123', maxTurn: 5 }).landOnTurn).toHaveBeenCalledExactlyOnceWith(3);
+    expect(setup({ requestedReplay: '2663093831', requestedTurn: 7, replayId: 'gen9doublesou-2663093831', maxTurn: 15 }).landOnTurn).toHaveBeenCalledExactlyOnceWith(7);
+  });
+
+  test('a bare number names the whole last segment of the id and never a private replay', () => {
+    for (const replayId of ['gen9ou-1123', 'gen9ou-999', 'gen9ou-123-abcpw', 'gen9doublesou-12']) {
+      expect(setup({ requestedReplay: '123', requestedTurn: 3, replayId, maxTurn: 5 }).landOnTurn, replayId).not.toHaveBeenCalled();
+    }
+    expect(setup({ requestedReplay: 'gen9ou-123-abcpw', requestedTurn: 3, replayId: 'gen9ou-123-abcpw', maxTurn: 5 }).landOnTurn).toHaveBeenCalledExactlyOnceWith(3);
+  });
+
   test('another replay that opens first (a file, a host message) takes the turn with it: it belongs to the link only', () => {
     const { rerender, landOnTurn } = setup({ requestedReplay: 'gen9ou-123', requestedTurn: 3, replayId: 'gen9ou-999', maxTurn: 5 });
     rerender({ requestedReplay: 'gen9ou-123', requestedTurn: 3, replayId: 'gen9ou-123', maxTurn: 5 });

@@ -1,0 +1,143 @@
+{
+  "id": "gen9championsou-2693832490",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": true,
+    "teamPreview": true,
+    "turns": 5,
+    "winner": "p1",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "Dioporseo",
+        "rating": 1354,
+        "leads": [
+          "Meganium"
+        ],
+        "brought": [
+          "Corviknight",
+          "Meganium"
+        ]
+      },
+      {
+        "side": "p2",
+        "player": "white winged fox",
+        "rating": 1447,
+        "leads": [
+          "Aegislash"
+        ],
+        "brought": [
+          "Absol",
+          "Aegislash",
+          "Corviknight"
+        ]
+      }
+    ],
+    "faints": [
+      {
+        "side": "p2",
+        "pokemon": "Aegislash",
+        "turn": 2
+      },
+      {
+        "side": "p2",
+        "pokemon": "Corviknight",
+        "turn": 3
+      },
+      {
+        "side": "p1",
+        "pokemon": "Meganium",
+        "turn": 4
+      },
+      {
+        "side": "p2",
+        "pokemon": "Absol",
+        "turn": 5
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Kingambit",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Slowking-Galar",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Garchomp",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Dragapult",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Corviknight",
+        "ability": "Pressure",
+        "lead": false,
+        "moves": [
+          "Brave Bird"
+        ]
+      },
+      {
+        "name": "Meganium",
+        "formName": "Meganium-Mega",
+        "item": "Meganiumite",
+        "lead": false,
+        "moves": [
+          "Weather Ball"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Absol",
+        "formName": "Absol-Mega-Z",
+        "item": "Absolite Z",
+        "lead": false,
+        "moves": [
+          "Shadow Claw",
+          "Swords Dance"
+        ]
+      },
+      {
+        "name": "Samurott-Hisui",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Aegislash",
+        "lead": false,
+        "moves": [
+          "Shadow Ball",
+          "Shadow Sneak"
+        ]
+      },
+      {
+        "name": "Garchomp",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Primarina",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Corviknight",
+        "ability": "Pressure",
+        "lead": false,
+        "moves": []
+      }
+    ]
+  ]
+}

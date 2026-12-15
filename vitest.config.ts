@@ -15,6 +15,7 @@ export default defineConfig({
     alias: {
       '@fulllifegames/replay-core': workspaceSource('replay-core'),
       '@fulllifegames/eval-engine': workspaceSource('eval-engine'),
+      '@fulllifegames/replay-scout': workspaceSource('replay-scout'),
     },
   },
   test: {
@@ -33,6 +34,7 @@ export default defineConfig({
     projects: [
       project('app', 'test/regression/**/*.spec.ts'),
       project('replay-core', 'packages/replay-core/test/**/*.spec.ts'),
+      project('replay-scout', 'packages/replay-scout/test/**/*.spec.ts'),
       project('eval-engine', 'packages/eval-engine/test/**/*.spec.ts'),
       project('ui', 'test/ui/**/*.spec.{ts,tsx}', {
         environment: 'jsdom',

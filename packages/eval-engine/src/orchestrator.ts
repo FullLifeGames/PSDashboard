@@ -1,6 +1,6 @@
 import {
-  applyTrendExtrapolation, applyTrendTiebreak, attachLines, cellKey, meanTrend, rankFromMatrix, selectExpansionCells,
-  selectTieProbeCells, toResult, TOP_EXPANSION, type PvStep, type Ranked, type ValueMatrix,
+  applyTrendExtrapolation, applyTrendTiebreak, attachLines, cellKey, meanTrend, playedChoicesOf, rankFromMatrix,
+  selectExpansionCells, selectTieProbeCells, toResult, TOP_EXPANSION, type PvStep, type Ranked, type ValueMatrix,
 } from './rank.ts';
 import { perfSpan, perfSync } from './perf-trace.ts';
 import type {
@@ -148,12 +148,12 @@ async function deepenForcedRootAsync(state: Orchestration): Promise<boolean> {
   return false;
 }
 
-// Horizon-trend tiebreak, mirroring searchPosition: singles-shaped lists only; one-ply probes of the tied rows' cells.
 async function applyTrendLayersAsync(state: Orchestration, result: EvalResult, stopped: boolean): Promise<void> {
   const combined = state.p1.some(option => option.choice.includes(',')) ||
     state.p2.some(option => option.choice.includes(','));
   if (!(!stopped && !combined)) return;
-  const probes = selectTieProbeCells(state.matrix, result, state.trendMap);
+  const played = playedChoicesOf(result, state.settings.keepPlayed);
+  const probes = selectTieProbeCells(state.matrix, result, state.trendMap, played);
   if (probes.length > 0) {
     const jobs = probes.flatMap(([i, j]) => (state.baseDraws.get(cellKey(i, j)) ?? [undefined]).map(draw => ({ i, j, draw })));
     const subs = await Promise.all(jobs.map(({ i, j, draw }) => state.executor.subSearch({
@@ -168,7 +168,7 @@ async function applyTrendLayersAsync(state: Orchestration, result: EvalResult, s
     });
     for (const [key, drawTrends] of trends) state.trendMap.set(key, meanTrend(drawTrends));
   }
-  applyTrendExtrapolation(state.matrix, result, state.trendMap);
+  applyTrendExtrapolation(state.matrix, result, state.trendMap, undefined, played);
   applyTrendTiebreak(state.matrix, result, state.trendMap);
 }
 

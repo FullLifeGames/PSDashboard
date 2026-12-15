@@ -5,6 +5,7 @@ import type {
   LeadAnalysis,
 } from '@fulllifegames/eval-engine';
 import type { EvalGraphState, EvalStatus, TurnEvalSettings } from '../hooks/useEvaluation';
+import type { AnalyzeTarget } from '../hooks/useEvalView';
 import type { VariationSeries } from '../lib/eval-graph-view';
 import type { LinesHost } from '../lib/line-view';
 import { EvalControls } from './eval/EvalControls';
@@ -28,10 +29,9 @@ interface EvalPanelProps {
   onPickPair?: (p1: { choice: string; label: string }, p2: { choice: string; label: string }) => void;
   resultSettings?: TurnEvalSettings | null;
   onAnalyzeTurn?: () => void;
-  analyzeTarget?: TurnEvalSettings | { mode: 'auto' } | null;
+  analyzeTarget?: AnalyzeTarget | null;
   /** Smogon usage/sets still loading: a sweep started now builds teams without the guessed fills. */
   smogonPending?: boolean;
-  showAuto: boolean;
   engines?: EngineChoice;
   graph: EvalGraphState;
   /** The gold curve's scores (`scores[turn − 1]`) and the fainted share of the variation's own board before each. */
@@ -109,7 +109,6 @@ function PanelHeader({ running, ...props }: EvalPanelProps & { running: boolean 
         prefs={props.prefs}
         onPrefsChange={props.onPrefsChange}
         running={running}
-        showAuto={props.showAuto}
         onEvaluate={props.ended ? undefined : props.onEvaluate}
         onCancel={props.onCancel}
         result={props.result}

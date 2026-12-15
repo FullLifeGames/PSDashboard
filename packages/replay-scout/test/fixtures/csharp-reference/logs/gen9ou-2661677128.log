@@ -1,0 +1,86 @@
+|gametype|singles
+|player|p1|Histriman|alder|1311
+|player|p2|hylyght|265|1248
+|gen|9
+|tier|[Gen 9] OU
+|rated|
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|rule|Species Clause: Limit one of each Pokémon
+|rule|OHKO Clause: OHKO moves are banned
+|rule|Evasion Items Clause: Evasion items are banned
+|rule|Evasion Moves Clause: Evasion moves are banned
+|rule|Evasion Abilities Clause: Evasion abilities are banned
+|rule|Sleep Moves Clause: Sleep-inducing moves are banned
+|clearpoke
+|poke|p1|Grimmsnarl, M|
+|poke|p1|Gliscor, M|
+|poke|p1|Dragonite, F|
+|poke|p1|Kingambit, M|
+|poke|p1|Raging Bolt|
+|poke|p1|Iron Valiant|
+|poke|p2|Zamazenta-*|
+|poke|p2|Kingambit, M|
+|poke|p2|Alomomola, F|
+|poke|p2|Oricorio-Pom-Pom, M|
+|poke|p2|Garchomp, M|
+|poke|p2|Toedscruel, F|
+|teampreview
+|
+|teamsize|p1|6
+|teamsize|p2|6
+|start
+|switch|p1a: Dracula|Grimmsnarl, M, shiny|100/100
+|switch|p2a: Garchomp|Garchomp, M|100/100
+|turn|1
+|
+|switch|p2a: Alomomola|Alomomola, F|100/100
+|move|p1a: Dracula|Taunt|p2a: Alomomola
+|-start|p2a: Alomomola|move: Taunt
+|
+|upkeep
+|turn|2
+|
+|move|p1a: Dracula|Reflect|p1a: Dracula
+|-sidestart|p1: Histriman|Reflect
+|move|p2a: Alomomola|Flip Turn|p1a: Dracula
+|-damage|p1a: Dracula|91/100
+|
+|switch|p2a: Toedscruel|Toedscruel, F|100/100|[from] Flip Turn
+|
+|upkeep
+|turn|3
+|
+|move|p1a: Dracula|Light Screen|p1a: Dracula
+|-sidestart|p1: Histriman|move: Light Screen
+|move|p2a: Toedscruel|Flash Cannon|p1a: Dracula
+|-supereffective|p1a: Dracula
+|-damage|p1a: Dracula|79/100
+|
+|upkeep
+|turn|4
+|
+|move|p1a: Dracula|Parting Shot|p2a: Toedscruel
+|-unboost|p2a: Toedscruel|atk|1
+|-unboost|p2a: Toedscruel|spa|1
+|
+|switch|p1a: Quin talen|Gliscor, M, shiny|100/100|[from] Parting Shot
+|move|p2a: Toedscruel|Flash Cannon|p1a: Quin talen
+|-damage|p1a: Quin talen|93/100
+|-unboost|p1a: Quin talen|spd|1
+|
+|-status|p1a: Quin talen|tox|[from] item: Toxic Orb
+|upkeep
+|turn|5
+|
+|switch|p2a: Garchomp|Garchomp, M|100/100
+|move|p1a: Quin talen|Swords Dance|p1a: Quin talen
+|-boost|p1a: Quin talen|atk|2
+|
+|-heal|p1a: Quin talen|100/100 tox|[from] ability: Poison Heal
+|upkeep
+|turn|6
+|-message|hylyght forfeited.
+|
+|win|Histriman
+|player|p1|

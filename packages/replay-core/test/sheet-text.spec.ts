@@ -47,8 +47,9 @@ function expectSameSheet(log: string, side: 'p1' | 'p2', exact: boolean) {
   const now = parseShowteamSheet(log, side);
   expect(now === null).toBe(old === null);
   if (!old || !now) return;
-  const reading = (mon: LegacySheetPokemon) => ({
+  const reading = (mon: LegacySheetPokemon & { nature?: string }) => ({
     ...mon,
+    nature: '',
     species: exact ? dexSpelled(Dex.species, mon.species) : toId(mon.species),
     item: exact ? dexSpelled(Dex.items, mon.item) : toId(mon.item),
     ability: exact ? dexSpelled(Dex.abilities, mon.ability) : toId(mon.ability),

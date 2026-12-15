@@ -1,0 +1,188 @@
+|gametype|singles
+|player|p1|fakenagol ♕|sina|
+|player|p2|SOULWIND|#wcop2023spain2|
+|teamsize|p1|6
+|teamsize|p2|6
+|gen|3
+|tier|[Gen 3] OU
+|rule|Sleep Clause Mod: Limit one foe put to sleep
+|rule|Switch Priority Clause Mod: Faster Pokémon switch first
+|rule|Species Clause: Limit one of each Pokémon
+|rule|OHKO Clause: OHKO moves are banned
+|rule|Evasion Items Clause: Evasion items are banned
+|rule|Evasion Moves Clause: Evasion moves are banned
+|rule|Endless Battle Clause: Forcing endless battles is banned
+|rule|HP Percentage Mod: HP is shown in percentages
+|rule|One Boost Passer Clause: Limit one Baton Passer that has a way to boost its stats
+|rule|Freeze Clause Mod: Limit one foe frozen
+|
+|start
+|switch|p1a: Zapdos|Zapdos|322/322
+|switch|p2a: Metagross|Metagross|363/363
+|-ability|p1a: Zapdos|Pressure|[silent]
+|turn|1
+|
+|move|p1a: Zapdos|Substitute|p1a: Zapdos
+|-start|p1a: Zapdos|Substitute
+|-damage|p1a: Zapdos|242/322
+|move|p2a: Metagross|Toxic|p1a: Zapdos|[miss]
+|-miss|p2a: Metagross|p1a: Zapdos
+|
+|-heal|p1a: Zapdos|262/322|[from] item: Leftovers
+|upkeep
+|turn|2
+|
+|switch|p2a: Blissey|Blissey, F|651/651
+|move|p1a: Zapdos|Thunderbolt|p2a: Blissey
+|-damage|p2a: Blissey|512/651
+|
+|-heal|p1a: Zapdos|282/322|[from] item: Leftovers
+|-heal|p2a: Blissey|552/651|[from] item: Leftovers
+|upkeep
+|turn|3
+|
+|move|p1a: Zapdos|Baton Pass|p1a: Zapdos
+|
+|switch|p1a: Dugtrio|Dugtrio, F|229/229|[from] Baton Pass
+|move|p2a: Blissey|Seismic Toss|p1a: Dugtrio
+|-end|p1a: Dugtrio|Substitute
+|
+|-heal|p2a: Blissey|592/651|[from] item: Leftovers
+|upkeep
+|turn|4
+|
+|move|p1a: Dugtrio|Beat Up|p2a: Blissey
+|-damage|p2a: Blissey|525/651
+|-damage|p2a: Blissey|446/651
+|-damage|p2a: Blissey|345/651
+|-damage|p2a: Blissey|241/651
+|-crit|p2a: Blissey
+|-damage|p2a: Blissey|123/651
+|-damage|p2a: Blissey|51/651
+|-hitcount|p2a: Blissey|6
+|move|p2a: Blissey|Soft-Boiled|p2a: Blissey
+|-heal|p2a: Blissey|376/651
+|
+|-heal|p2a: Blissey|416/651|[from] item: Leftovers
+|upkeep
+|turn|5
+|
+|move|p1a: Dugtrio|Beat Up|p2a: Blissey
+|-damage|p2a: Blissey|352/651
+|-damage|p2a: Blissey|277/651
+|-damage|p2a: Blissey|177/651
+|-damage|p2a: Blissey|65/651
+|-damage|p2a: Blissey|3/651
+|-crit|p2a: Blissey
+|-damage|p2a: Blissey|0 fnt
+|-hitcount|p2a: Blissey|6
+|faint|p2a: Blissey
+|
+|switch|p2a: Metagross|Metagross|363/363
+|
+|upkeep
+|turn|6
+|
+|switch|p1a: Metagross|Metagross|349/349
+|move|p2a: Metagross|Toxic|p1a: Metagross
+|-immune|p1a: Metagross
+|
+|upkeep
+|turn|7
+|
+|switch|p1a: Zapdos|Zapdos|282/322
+|-ability|p1a: Zapdos|Pressure|[silent]
+|move|p2a: Metagross|Earthquake|p1a: Zapdos
+|-immune|p1a: Zapdos
+|
+|-heal|p1a: Zapdos|302/322|[from] item: Leftovers
+|upkeep
+|turn|8
+|
+|move|p1a: Zapdos|Thunderbolt|p2a: Metagross
+|-damage|p2a: Metagross|188/363
+|move|p2a: Metagross|Meteor Mash|p1a: Zapdos
+|-resisted|p1a: Zapdos
+|-damage|p1a: Zapdos|201/322
+|
+|-heal|p1a: Zapdos|221/322|[from] item: Leftovers
+|-heal|p2a: Metagross|210/363|[from] item: Leftovers
+|upkeep
+|turn|9
+|
+|move|p1a: Zapdos|Thunderbolt|p2a: Metagross
+|-crit|p2a: Metagross
+|-damage|p2a: Metagross|0 fnt
+|faint|p2a: Metagross
+|
+|switch|p2a: Salamence|Salamence, F|331/331
+|-ability|p2a: Salamence|Intimidate|boost
+|-unboost|p1a: Zapdos|atk|1
+|
+|-heal|p1a: Zapdos|241/322|[from] item: Leftovers
+|upkeep
+|turn|10
+|
+|move|p1a: Zapdos|Hidden Power|p2a: Salamence
+|-supereffective|p2a: Salamence
+|-damage|p2a: Salamence|0 fnt
+|faint|p2a: Salamence
+|
+|switch|p2a: Magneton|Magneton|277/277
+|
+|-heal|p1a: Zapdos|261/322|[from] item: Leftovers
+|upkeep
+|turn|11
+|
+|move|p1a: Zapdos|Thunderbolt|p2a: Magneton
+|-resisted|p2a: Magneton
+|-damage|p2a: Magneton|174/277
+|-status|p2a: Magneton|par
+|move|p2a: Magneton|Thunderbolt|p1a: Zapdos
+|-damage|p1a: Zapdos|110/322
+|
+|-heal|p1a: Zapdos|130/322|[from] item: Leftovers
+|-heal|p2a: Magneton|191/277 par|[from] item: Leftovers
+|upkeep
+|turn|12
+|
+|move|p1a: Zapdos|Thunderbolt|p2a: Magneton
+|-resisted|p2a: Magneton
+|-damage|p2a: Magneton|71/277 par
+|move|p2a: Magneton|Thunderbolt|p1a: Zapdos
+|-damage|p1a: Zapdos|0 fnt
+|faint|p1a: Zapdos
+|
+|switch|p1a: Celebi|Celebi|404/404
+|
+|-heal|p2a: Magneton|88/277 par|[from] item: Leftovers
+|upkeep
+|turn|13
+|
+|switch|p2a: Suicune|Suicune|401/401
+|-ability|p2a: Suicune|Pressure|[silent]
+|move|p1a: Celebi|Calm Mind|p1a: Celebi
+|-boost|p1a: Celebi|spa|1
+|-boost|p1a: Celebi|spd|1
+|
+|upkeep
+|turn|14
+|
+|move|p1a: Celebi|Giga Drain|p2a: Suicune
+|-supereffective|p2a: Suicune
+|-damage|p2a: Suicune|148/401
+|move|p2a: Suicune|Calm Mind|p2a: Suicune
+|-boost|p2a: Suicune|spa|1
+|-boost|p2a: Suicune|spd|1
+|
+|-heal|p2a: Suicune|173/401|[from] item: Leftovers
+|upkeep
+|turn|15
+|
+|move|p1a: Celebi|Giga Drain|p2a: Suicune
+|-supereffective|p2a: Suicune
+|-damage|p2a: Suicune|0 fnt
+|faint|p2a: Suicune
+|-message|SOULWIND forfeited.
+|
+|win|fakenagol ♕

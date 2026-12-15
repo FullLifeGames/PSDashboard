@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { autoTurnSettings, searchBudget, type EvalPreferences, type EvalSettings } from '@fulllifegames/eval-engine';
 
 const PREFS_KEY = 'ps-replay-interceptor:eval-prefs';
-const DEFAULT_PREFS: EvalPreferences = { depth: 2, samples: 3, mode: 'auto', auto: false, autoAnalyze: false, tera: 'auto' };
+const DEFAULT_PREFS: EvalPreferences = { depth: 2, samples: 3, mode: 'auto', autoAnalyze: false, tera: 'auto' };
 
 function loadPrefs(): EvalPreferences {
   try {
@@ -13,7 +13,6 @@ function loadPrefs(): EvalPreferences {
       depth: parsed.depth === 1 ? 1 : 2,
       samples: parsed.samples === 1 || parsed.samples === 5 ? parsed.samples : 3,
       mode: parsed.mode === 'mcts' || parsed.mode === 'auto' ? parsed.mode : 'matrix',
-      auto: !!parsed.auto,
       autoAnalyze: !!parsed.autoAnalyze,
       tera: parsed.tera === 'on' || parsed.tera === 'off' || parsed.tera === 'revealed' ? parsed.tera : 'auto',
       ...(parsed.hardMode === true ? { hardMode: true } : {}),

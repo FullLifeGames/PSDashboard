@@ -351,6 +351,25 @@ const sinistcha = (overrides: Partial<RevealedPokemonInfo> = {}): RevealedPokemo
 });
 
 for (const format of ['gen9ou', 'gen9doublesou']) {
+  describe(`EVs beside a revealed nature (${format})`, () => {
+    const withNature = (value: string, source: 'revealed' | 'guessed') =>
+      enrichPokemonInfo(sinistcha({ nature: { value, source } }), null, assumptions(format, published()));
+
+    test('the published spread of the same nature is the guess', () => {
+      expect(withNature('Quiet', 'revealed').evs).toMatchObject({ source: 'guessed', value: spread(252, 0, 4, 252, 0, 0) });
+    });
+
+    test('a published spread of another nature is no guess for the body', () => {
+      const mon = withNature('Bold', 'revealed');
+      expect(mon.evs.source).toBe('unknown');
+      expect(mon.nature?.value).toBe('Bold');
+    });
+
+    test('a guessed nature does not hold the spread back', () => {
+      expect(withNature('Bold', 'guessed').evs).toMatchObject({ source: 'guessed', value: spread(252, 0, 4, 252, 0, 0) });
+    });
+  });
+
   describe(`IVs in the enriched info (${format})`, () => {
     test('a Trick Room set shows its published IVs as a guess', () => {
       const mon = enrichPokemonInfo(sinistcha(), null, assumptions(format, published({ atk: 0, spe: 0 })));

@@ -100,7 +100,7 @@ export const heldEvalMessages = (page: Page): Promise<number> => page.evaluate((
 export async function lightEngine(page: Page): Promise<void> {
   await page.addInitScript(() => {
     localStorage.setItem('ps-replay-interceptor:eval-pool', '2');
-    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, auto: false, tera: 'auto' }));
+    localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ depth: 1, samples: 1, tera: 'auto' }));
   });
 }
 

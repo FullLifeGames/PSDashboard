@@ -1,0 +1,167 @@
+{
+  "id": "smogtours-gen9ubers-904506",
+  "details": {
+    "gen": 9,
+    "gameType": "singles",
+    "rated": false,
+    "teamPreview": true,
+    "turns": 10,
+    "winner": "p1",
+    "end": "forfeit",
+    "sides": [
+      {
+        "side": "p1",
+        "player": "xu9",
+        "leads": [
+          "Kyogre"
+        ],
+        "brought": [
+          "Koraidon",
+          "Necrozma-Dusk-Mane",
+          "Kyogre",
+          "Glimmora"
+        ],
+        "tera": {
+          "pokemon": "Necrozma-Dusk-Mane",
+          "type": "Dark",
+          "turn": 7
+        }
+      },
+      {
+        "side": "p2",
+        "player": "Frito",
+        "leads": [
+          "Kyogre"
+        ],
+        "brought": [
+          "Hatterene",
+          "Arceus-Ghost",
+          "Eternatus",
+          "Kyogre"
+        ],
+        "tera": {
+          "pokemon": "Arceus-Ghost",
+          "type": "Dark",
+          "turn": 10
+        }
+      }
+    ],
+    "faints": [
+      {
+        "side": "p1",
+        "pokemon": "Kyogre",
+        "turn": 2
+      },
+      {
+        "side": "p2",
+        "pokemon": "Kyogre",
+        "turn": 3
+      },
+      {
+        "side": "p1",
+        "pokemon": "Glimmora",
+        "turn": 5
+      },
+      {
+        "side": "p2",
+        "pokemon": "Eternatus",
+        "turn": 9
+      },
+      {
+        "side": "p2",
+        "pokemon": "Arceus-Ghost",
+        "turn": 10
+      }
+    ]
+  },
+  "teams": [
+    [
+      {
+        "name": "Zacian",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Koraidon",
+        "ability": "Orichalcum Pulse",
+        "lead": false,
+        "moves": [
+          "Scale Shot"
+        ]
+      },
+      {
+        "name": "Necrozma-Dusk-Mane",
+        "teraType": "Dark",
+        "lead": false,
+        "moves": [
+          "Dragon Dance",
+          "Knock Off",
+          "Photon Geyser",
+          "Stone Edge"
+        ]
+      },
+      {
+        "name": "Kyogre",
+        "lead": false,
+        "moves": [
+          "Thunder"
+        ]
+      },
+      {
+        "name": "Arceus",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Glimmora",
+        "lead": false,
+        "moves": [
+          "Sludge Bomb"
+        ]
+      }
+    ],
+    [
+      {
+        "name": "Koraidon",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Hatterene",
+        "lead": false,
+        "moves": [
+          "Psychic Noise"
+        ]
+      },
+      {
+        "name": "Arceus-Ghost",
+        "teraType": "Dark",
+        "lead": false,
+        "moves": [
+          "Judgment",
+          "Focus Blast"
+        ]
+      },
+      {
+        "name": "Eternatus",
+        "ability": "Pressure",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Ho-Oh",
+        "lead": false,
+        "moves": []
+      },
+      {
+        "name": "Kyogre",
+        "ability": "Drizzle",
+        "item": "Air Balloon",
+        "lead": false,
+        "moves": [
+          "Thunder"
+        ]
+      }
+    ]
+  ]
+}

@@ -148,6 +148,8 @@ export function useSpreadSolve(inputs: {
   return { solvedSpreads: solved.spreads, getInferredSpreads };
 }
 
+export const sheetsOfLog = (log: string) => import('../lib/lazy/team-builder').then(({ extractTeamSheets }) => extractTeamSheets(log));
+
 /** Posted open team sheets, surfaced in the stats panel as 'sheet' knowledge. */
 export function useSheetTeams(replayData: ReplayData | null) {
   const [sheetTeams, setSheetTeams] = useState<{ p1: PokemonSet[] | null; p2: PokemonSet[] | null }>({ p1: null, p2: null });
@@ -159,8 +161,8 @@ export function useSheetTeams(replayData: ReplayData | null) {
   useEffect(() => {
     let stale = false;
     if (!replayData) return;
-    void import('../lib/lazy/team-builder').then(({ extractTeamSheets }) => {
-      if (!stale) setSheetTeams(extractTeamSheets(replayData.log));
+    void sheetsOfLog(replayData.log).then(sheets => {
+      if (!stale) setSheetTeams(sheets);
     });
     return () => { stale = true; };
   }, [replayData]);

@@ -1,6 +1,6 @@
 import type { GenerationNum } from '@pkmn/data';
 import { RuleTable, TeamValidator, type PokemonSet, type Species } from '@pkmn/sim';
-import { CHAMPIONS_MOD, evBudget, generationsFor, rulesDex, simFormats, toId } from '@fulllifegames/replay-core';
+import { calcModOf, customGameOf, evBudget, generationsFor, rulesDex, simFormats, toId } from '@fulllifegames/replay-core';
 
 // Loaded only through import(): the dex and learnset data stay out of the entry chunk.
 const gens = generationsFor('');
@@ -14,7 +14,7 @@ export const NATURES: readonly string[] = [
 
 // The generation wrapper drops the Champions mod's species and Mega Stones, so its pools come from the mod itself.
 const isChampions = (format: string | undefined): boolean => !!format && evBudget(format).statPoints;
-const championsDex = () => rulesDex(9, CHAMPIONS_MOD);
+const championsDex = (format: string | undefined) => rulesDex(9, calcModOf(format ?? ''));
 
 export async function prepareFormat(format: string): Promise<void> {
   if (!isChampions(format)) return;
@@ -54,7 +54,7 @@ const NOT_EXISTING = /does not exist|not obtainable|Smogon CAP|Let's Go|placehol
 function battleFormat(gen: GenerationNum, format: string): string {
   const own = simFormats().get(format.split('@@@')[0]);
   if (own.exists) return own.id;
-  return isChampions(format) ? 'gen9championscustomgame' : `gen${gen}customgame`;
+  return isChampions(format) ? customGameOf(championsDex(format)) : `gen${gen}customgame`;
 }
 
 function existenceFormat(gen: GenerationNum, format: string | undefined, use: PoolUse): string | null {
@@ -139,7 +139,7 @@ function playsSpecies(gen: GenerationNum, dex: RulesDex, formatId: string, entry
 
 function standingSpecies(gen: GenerationNum, format: string | undefined, species: string): StandingSpecies | null {
   if (!format) return null;
-  const dex = isChampions(format) ? championsDex() : rulesDex(gen);
+  const dex = isChampions(format) ? championsDex(format) : rulesDex(gen);
   const entry = dex.species.get(species);
   if (!entry.exists || !entry.isNonstandard) return null;
   const id = battleFormat(gen, format);
@@ -154,8 +154,8 @@ function standingMovePool({ dex, entry, natDex }: StandingSpecies): string[] {
   return moves.map(move => move.name).sort((a, b) => a.localeCompare(b));
 }
 
-async function getChampionsMovePool(species: string): Promise<string[]> {
-  const dex = championsDex();
+async function getChampionsMovePool(species: string, format: string | undefined): Promise<string[]> {
+  const dex = championsDex(format);
   const names = new Set<string>();
   const entry = dex.species.get(species);
   for (const id of new Set([entry.id, toSimId(entry.changesFrom ?? entry.baseSpecies)])) {
@@ -180,7 +180,7 @@ export function getMovePool(species: string, gen: number, format?: string): Prom
   const generation = gens.get(clampGen(gen));
   const champions = isChampions(format);
   const standing = standingSpecies(generation.num, format, species);
-  const cacheKey = `${champions ? 'champions' : generation.num}:${species.toLowerCase()}:${standing?.format ?? ''}`;
+  const cacheKey = `${champions ? calcModOf(format!) : generation.num}:${species.toLowerCase()}:${standing?.format ?? ''}`;
   const cached = movePoolCache.get(cacheKey);
   if (cached) return cached;
   if (standing) {
@@ -190,7 +190,7 @@ export function getMovePool(species: string, gen: number, format?: string): Prom
     return pool;
   }
   if (champions) {
-    const pool = getChampionsMovePool(species);
+    const pool = getChampionsMovePool(species, format);
     movePoolCache.set(cacheKey, pool);
     return pool;
   }
@@ -218,7 +218,7 @@ export function getMovePool(species: string, gen: number, format?: string): Prom
 
 export function getEveryMovePool(gen: number, format?: string, use: PoolUse = 'editor'): string[] {
   if (isChampions(format)) {
-    return [...championsDex().moves.all()].filter(move => !move.isNonstandard).map(move => move.name).sort((a, b) => a.localeCompare(b));
+    return [...championsDex(format).moves.all()].filter(move => !move.isNonstandard).map(move => move.name).sort((a, b) => a.localeCompare(b));
   }
   const generation = clampGen(gen);
   return withExisting(allGenMoves(generation), existingBeyondStandard(generation, format, use)?.moves);
@@ -226,7 +226,7 @@ export function getEveryMovePool(gen: number, format?: string, use: PoolUse = 'e
 
 export function getEveryAbilityPool(gen: number, format?: string, use: PoolUse = 'editor'): string[] {
   if (isChampions(format)) {
-    return [...championsDex().abilities.all()].filter(ability => !ability.isNonstandard).map(ability => ability.name).sort((a, b) => a.localeCompare(b));
+    return [...championsDex(format).abilities.all()].filter(ability => !ability.isNonstandard).map(ability => ability.name).sort((a, b) => a.localeCompare(b));
   }
   const generation = gens.get(clampGen(gen));
   if (generation.num < 3) return [];
@@ -235,7 +235,7 @@ export function getEveryAbilityPool(gen: number, format?: string, use: PoolUse =
 
 export function getItemPool(gen: number, format?: string, use: PoolUse = 'editor'): string[] {
   if (isChampions(format)) {
-    return [...championsDex().items.all()].filter(item => !item.isNonstandard).map(item => item.name).sort((a, b) => a.localeCompare(b));
+    return [...championsDex(format).items.all()].filter(item => !item.isNonstandard).map(item => item.name).sort((a, b) => a.localeCompare(b));
   }
   const generation = gens.get(clampGen(gen));
   if (generation.num < 2) return [];
@@ -245,7 +245,7 @@ export function getItemPool(gen: number, format?: string, use: PoolUse = 'editor
 export function getAbilityPool(species: string, gen: number, format?: string): string[] {
   const abilitiesOf = (entry: { abilities: object }) => Object.values(entry.abilities).filter((name): name is string => !!name);
   if (isChampions(format)) {
-    const entry = championsDex().species.get(species);
+    const entry = championsDex(format).species.get(species);
     return entry.exists ? abilitiesOf(entry) : [];
   }
   const generation = gens.get(clampGen(gen));
