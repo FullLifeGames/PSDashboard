@@ -33,7 +33,7 @@ function averageSpeed(side: Side, battle: Battle): number {
 // A stranded body keeps only its damped alive share and leaves hazardCost: the entry that finishes it is charged here.
 function bodyShare(pokemon: Pokemon, stranded: ReadonlySet<Pokemon>): number {
   const applied = EVAL_WEIGHTS.status[pokemon.status];
-  return (bodyFraction(pokemon, stranded) * (applied === undefined ? 1 : statusApplied(pokemon, applied))) * itemMultiplier(pokemon);
+  return (bodyFraction(pokemon, stranded) * (applied === undefined ? 1 : statusApplied(pokemon, applied, EVAL_WEIGHTS.status['psn']))) * itemMultiplier(pokemon);
 }
 
 function bodyFraction(pokemon: Pokemon, stranded: ReadonlySet<Pokemon>): number {
@@ -47,8 +47,9 @@ function bodyFraction(pokemon: Pokemon, stranded: ReadonlySet<Pokemon>): number 
 function statusFixOf(pokemon: Pokemon, stranded: ReadonlySet<Pokemon>, twin: string): number {
   const weight = EVAL_WEIGHTS.status[pokemon.status];
   if (weight === undefined) return 0;
-  const applied = statusApplied(pokemon, weight);
-  const right = statusRight(twin, pokemon.ability, pokemon.status, applied);
+  const poisoned = EVAL_WEIGHTS.status['psn'];
+  const applied = statusApplied(pokemon, weight, poisoned);
+  const right = statusRight(twin, pokemon.ability, pokemon.status, statusApplied(pokemon, weight, poisoned, true));
   return right === applied ? 0 : (right - applied) * bodyFraction(pokemon, stranded) * itemMultiplier(pokemon);
 }
 

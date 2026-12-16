@@ -2,6 +2,7 @@ import { PRNG, toID, type Battle, type ID, type Pokemon, type PokemonSet } from 
 import { customGameOf } from '@fulllifegames/replay-core';
 import { categoryAtUse, picksItsCategory, twinBattle } from '../sim-ask/index.ts';
 import { abilitySuppressed } from '../calc/body.ts';
+import { residualFraction, statusResidual } from './races.ts';
 import { usableSlots } from './threat.ts';
 
 const PLAYED = new Set(['brn', 'par', 'psn', 'tox']);
@@ -253,8 +254,18 @@ function halvedBy(pokemon: Pokemon, ability: string, moveId: string, foes: reado
   return halves ? foes.filter(foe => categoryAtUse(battle, pokemon, foe, moveId) === 'Physical').length / foes.length : 0;
 }
 
-/** `applied` scaled to the share of the body's usable damaging moves that its burn halves; other statuses keep it. */
-export function statusApplied(pokemon: Pokemon, applied: number): number {
+function residualPart(pokemon: Pokemon, total: number, poisoned: number, blind: boolean): { typical: number; paid: number } {
+  const { gen } = pokemon.battle;
+  const perPoisonTurn = residualFraction('psn', gen);
+  const typical = Math.min(total, ((1 - poisoned) * residualFraction('brn', gen)) / perPoisonTurn);
+  return { typical, paid: blind ? typical : Math.min(typical, ((1 - poisoned) * statusResidual(pokemon)) / perPoisonTurn) };
+}
+
+/**
+ * `applied` for a burned body: the residual part priced like `poisoned`, then the rest scaled to the share of the body's
+ * usable damaging moves its burn halves. `blind` prices the residual as a body without ability would pay it.
+ */
+export function statusApplied(pokemon: Pokemon, applied: number, poisoned: number, blind = false): number {
   if (pokemon.status !== 'brn') return applied;
   const { dex } = pokemon.battle;
   const damaging = usableSlots(pokemon).filter(slot => dex.moves.get(slot.id).category !== 'Status');
@@ -262,5 +273,6 @@ export function statusApplied(pokemon: Pokemon, applied: number): number {
   const ability = abilitySuppressed(pokemon) ? '' : pokemon.ability;
   const foes = foesOf(pokemon);
   const halved = damaging.reduce((sum, slot) => sum + halvedBy(pokemon, ability, slot.id, foes), 0);
-  return 1 - ((1 - applied) * halved) / damaging.length;
+  const { typical, paid } = residualPart(pokemon, 1 - applied, poisoned, blind);
+  return 1 - paid - ((1 - applied - typical) * halved) / damaging.length;
 }
