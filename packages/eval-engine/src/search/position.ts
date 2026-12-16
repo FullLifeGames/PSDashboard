@@ -23,7 +23,7 @@ import { FORCED_ROOT_LEVEL, deepenWholeLevel, recordDeepenedCell, withStaticPick
 import { deepenForcedRoot, isForcedRoot } from './forced-root.ts';
 import { forcedWinFor } from './forced-win.ts';
 import { rootOptions, rootPayload } from './root-setup.ts';
-import { applyForcedWin, forcedWinInput, proverRootOrders } from './forced-win-apply.ts';
+import { applyForcedWin, forcedWinInput } from './forced-win-apply.ts';
 import { perfCount, perfSync } from '../perf-trace.ts';
 import { buildMatrix, cellValueMemo, maximinRows, minimaxColumns, type Matrix, type SearchCallbacks } from './matrix.ts';
 import { benchOrder, callbacksToGiven, executorToGiven, resultToGiven } from './bench-order.ts';
@@ -221,7 +221,7 @@ function searchOn(
   result = levels.result;
   const { stopped } = levels;
 
-  const rootOrder = proverRootOrders(result);
+  const { rootOrder } = forcedWinInput(result, settings);
   applyTrendLayers(state, result, p1Options, p2Options, restrictCandidates, stopped);
   if (!restrictCandidates && settings.prove !== false) {
     applyForcedWin(result, perfSync('prover', () => forcedWinFor(root, forcedWinInput(result, settings, rootOrder))));
