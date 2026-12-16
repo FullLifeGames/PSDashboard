@@ -109,7 +109,7 @@ The fixture is a synthetic four-turn game, so its unrevealed move slots fall bac
 - Types for all of the above: `EvalResult`, `RankedChoice`, `TurnAnalysis`, `GameReport`, `BranchRuntime`, `BranchSimState`, and their parts.
 
 - Pokémon Champions: battles in Champions formats run on the Champions mod of `@pkmn/mods`, which loads on demand the first time a Champions position is built (`loadSimMods(format)` registers the base mod and the regulation mod `championsregmb`, and a host awaits it before it asks replay-core's resolver, `calcModOf` and `customGameOf`), and the search scores them with Champions' own weight tables.
-- Speed layer: under Node the engine runs the simulator through a faster battle copy and event dispatch by default. Set `EVAL_SIM_FAST=0` to switch the layer off, or `EVAL_SIM_FAST=rules,clone,dispatch` (any subset) to pick levers. A browser host leaves it off until it configures it.
+- Speed layer: under Node the engine runs the simulator through a faster battle copy and event dispatch by default. Set `EVAL_SIM_FAST=0` to switch the layer off, or `EVAL_SIM_FAST=rules,clone,dispatch` (any subset) to pick levers. A browser host leaves it off until it configures it; the app reads the `localStorage` key `ps-replay-interceptor:sim-fast` (same values) and turns the layer off for an unknown one.
 
 The barrel is the API: it lists what the app, its worker, and the examples use, plus every type those signatures mention. `test/regression/fixtures/api/eval-engine.txt` in the repository pins that list, so widening the surface is a one-line edit to `src/index.ts` plus a snapshot refresh.
 

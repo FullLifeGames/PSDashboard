@@ -11,7 +11,7 @@ function stubStorage(values: Record<string, string>): void {
 
 afterEach(() => vi.unstubAllGlobals());
 
-test('the override: 0, 1 or a lever list; missing or unknown means the default', () => {
+test('the override: 0, 1 or a lever list; a missing key means the default', () => {
   stubStorage({});
   expect(readSimFastLevers()).toEqual(SIM_FAST_DEFAULT);
   stubStorage({ [SIM_FAST_STORAGE_KEY]: '0' });
@@ -20,8 +20,32 @@ test('the override: 0, 1 or a lever list; missing or unknown means the default',
   expect(readSimFastLevers()).toEqual(['rules', 'clone', 'dispatch']);
   stubStorage({ [SIM_FAST_STORAGE_KEY]: 'clone' });
   expect(readSimFastLevers()).toEqual(['clone']);
-  stubStorage({ [SIM_FAST_STORAGE_KEY]: 'turbo' });
-  expect(readSimFastLevers()).toEqual(SIM_FAST_DEFAULT);
+  stubStorage({ [SIM_FAST_STORAGE_KEY]: 'dispatch, rules' });
+  expect(readSimFastLevers()).toEqual(['rules', 'dispatch']);
+});
+
+test.each(['off', 'turbo', 'clone,turbo'])('an unknown value %s turns the layer off and warns once per page load', async value => {
+  vi.resetModules();
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const fresh = await import('../../src/lib/eval/sim-fast-setting');
+  stubStorage({ [fresh.SIM_FAST_STORAGE_KEY]: value });
+  expect(fresh.readSimFastLevers()).toEqual([]);
+  expect(fresh.simFastLevers()).toEqual([]);
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(warn).toHaveBeenCalledWith(
+    'The speed layer is off: localStorage key "ps-replay-interceptor:sim-fast" holds an unknown value. Use 0, 1 or a list of rules, clone, dispatch, or remove the key for the default.',
+  );
+  warn.mockRestore();
+});
+
+test('a known value or a missing key never warns', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  for (const stored of [{}, { [SIM_FAST_STORAGE_KEY]: '0' }, { [SIM_FAST_STORAGE_KEY]: '1' }, { [SIM_FAST_STORAGE_KEY]: 'rules,clone' }]) {
+    stubStorage(stored);
+    readSimFastLevers();
+  }
+  expect(warn).not.toHaveBeenCalled();
+  warn.mockRestore();
 });
 
 test('a worker report lands in the perf trace', () => {
