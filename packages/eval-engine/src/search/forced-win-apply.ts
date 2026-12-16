@@ -22,14 +22,11 @@ function proverRootOrder(rows: RankedChoice[]): string[] {
 }
 
 /** The prover's input from a finished search; sim-free, so the main thread can build it for the pool path. */
-export function forcedWinInput(
-  result: EvalResult, settings: EvalSettings,
-  rootOrder = { p1: proverRootOrder(result.perSide.p1), p2: proverRootOrder(result.perSide.p2) },
-): ForcedWinInput {
+export function forcedWinInput(result: EvalResult, settings: EvalSettings): ForcedWinInput {
   return {
     score: result.score,
     ...(result.unanswered ? { unanswered: result.unanswered } : {}),
-    rootOrder,
+    rootOrder: { p1: proverRootOrder(result.perSide.p1), p2: proverRootOrder(result.perSide.p2) },
     ...(settings.tera !== undefined ? { tera: settings.tera } : {}),
     ...(settings.sleepClause !== undefined ? { sleepClause: settings.sleepClause } : {}),
     ...(settings.ruleset !== undefined ? { ruleset: settings.ruleset } : {}),

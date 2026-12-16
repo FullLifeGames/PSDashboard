@@ -3,7 +3,7 @@ import {
   advancePosition, createRootPosition, positionBattle, type ChoiceOption, type SimPosition,
 } from '../forward-model.ts';
 import {
-  applyTrendExtrapolation, applyTrendTiebreak, attachLines, cellKey, meanTrend, playedChoicesOf, rankFromMatrix,
+  attachLines, cellKey, foldTrends, meanTrend, playedChoicesOf, rankFromMatrix,
   selectExpansionCells, selectTieProbeCells, toResult, TOP_EXPANSION, type PvStep, type Ranked,
 } from '../rank.ts';
 import { koOddsForOptions } from '../cell-blend.ts';
@@ -123,20 +123,20 @@ function applyTrendLayers(
   p2Options: ChoiceOption[],
   restrictCandidates: boolean,
   stopped: boolean,
-): void {
-  if (!(!stopped && !restrictCandidates && !isCombined(p1Options) && !isCombined(p2Options))) return;
+): EvalResult {
+  if (!(!stopped && !restrictCandidates && !isCombined(p1Options) && !isCombined(p2Options))) return result;
   const settings: EvalSettings = { ...state.settings, depth: 1, samples: 1, keepPlayed: undefined };
   const search = (serialized: string) => subSearch(serialized, settings, state.matchupCache);
   const played = playedChoicesOf(result, state.settings.keepPlayed, rulesOfBattle(positionBattle(state.root)));
-  for (const [i, j] of selectTieProbeCells(state.matrix, result, state.trendMap, played)) {
+  const probes = selectTieProbeCells(state.matrix, result, state.trendMap, played);
+  for (const [i, j] of probes) {
     const draws = state.baseDraws.get(cellKey(i, j));
     const trend = draws
       ? meanTrend(draws.map(draw => probeDraw(state.root, p1Options[i].choice, p2Options[j].choice, draw, search, state.matchupCache).trend))
       : search(state.matrix.children[i][j].serialized).score - state.staticValues[i][j];
     state.trendMap.set(cellKey(i, j), trend);
   }
-  applyTrendExtrapolation(state.matrix, result, state.trendMap, undefined, played);
-  applyTrendTiebreak(state.matrix, result, state.trendMap);
+  return foldTrends(state.matrix, result, state.trendMap, probes, played);
 }
 
 /** The root search on the canonical bench order; choices, partials included, come back in the given board's slots. */
@@ -206,8 +206,7 @@ function searchOn(
   // Root matrices blend boundary cells analytically; restricted sub-searches keep the plain seed average.
   const matrix = buildMatrix(root, p1Options, p2Options, settings.samples, 1, callbacks, progress, matchupCache, !restrictCandidates);
   const payload = rootPayload(battle, matrix, p1Options, p2Options, matchupCache, restrictCandidates, settings);
-  // Pre-deepening statics: the trend baseline; every trend the tiebreak compares is 1-ply-vs-static, mixed ply counts
-  // in one comparison are a depth-asymmetry trap.
+  // Pre-deepening statics, the baseline of every trend: mixed ply counts in one comparison are the trap.
   const state: Deepening = {
     matrix, blends: matrix.blends, staticValues: matrix.values.map(row => [...row]), trendMap: new Map<number, number>(),
     pvByCell: new Map<number, PvStep[]>(), root, baseDraws: matrix.baseDraws, rootValue, settings, callbacks, matchupCache,
@@ -221,10 +220,9 @@ function searchOn(
   result = levels.result;
   const { stopped } = levels;
 
-  const { rootOrder } = forcedWinInput(result, settings);
-  applyTrendLayers(state, result, p1Options, p2Options, restrictCandidates, stopped);
+  const proverRanking = applyTrendLayers(state, result, p1Options, p2Options, restrictCandidates, stopped);
   if (!restrictCandidates && settings.prove !== false) {
-    applyForcedWin(result, perfSync('prover', () => forcedWinFor(root, forcedWinInput(result, settings, rootOrder))));
+    applyForcedWin(result, perfSync('prover', () => forcedWinFor(root, forcedWinInput(proverRanking, settings))));
   }
   return result;
 }

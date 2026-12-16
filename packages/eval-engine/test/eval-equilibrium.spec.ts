@@ -5,13 +5,14 @@ import type { PokemonSet } from '@pkmn/sim';
 import { searchOrchestrated, type SearchExecutor } from '../src/orchestrator';
 import { createLocalExecutor, searchPosition } from '../src/search';
 import type { GameRules } from '@fulllifegames/replay-core';
-import type { EvalResult, EvalSettings } from '../src/types';
+import { PROVER_ROOT_ROWS, type EvalResult, type EvalSettings } from '../src/types';
+import { ForcedWinProver, PROVER_BUDGET } from '../src/endgame/prover';
 import { forcedWinFor } from '../src/search/forced-win';
 import { createRootPosition } from '../src/forward-model';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 import {
-  applyTrendExtrapolation, applyTrendTiebreak, cellKey, playedChoicesOf, rankFromMatrix, selectTieProbeCells,
+  applyTrendExtrapolation, applyTrendTiebreak, cellKey, foldTrends, playedChoicesOf, rankFromMatrix, selectTieProbeCells,
   solveMatrixGame, toResult, TIE_EPSILON, TREND_MARGIN, type ValueMatrix,
 } from '../src/rank';
 
@@ -563,16 +564,21 @@ describe('the trend layer reads singles-shaped lists only', () => {
   });
 });
 
-describe('the look-ahead shift leaves the order the prover tries alone', () => {
+describe('the prover reads the look-ahead shifts of its own root rows alone', () => {
   const settings: EvalSettings = { depth: 1, samples: 1, mode: 'matrix', tera: false };
   const even = { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 };
-  const board = (format: string) => {
+  const body = (name: string, species: string, ability: string, moves: string[]) =>
+    set(species, moves, { name, ability, item: 'Leftovers', evs: even });
+  const board = (format: string, hp: [number, number]) => {
     const doubles = format.includes('doubles');
-    const bench = doubles ? [set('Minior', ['Splash'])] : [];
-    const battle = battleOf(format,
-      [set('Zoroark', ['Leafage', 'Expanding Force', 'Sketch', 'Endure'], { ability: 'Illusion', item: 'Leftovers', evs: even }), ...bench],
-      [set('Staraptor', ['Beak Blast', 'Psychic Noise', 'Follow Me', 'Light Screen'], { ability: 'Intimidate', item: 'Leftovers', evs: even }), ...bench]);
-    battle.sides[0].pokemon[0].hp = 47;
+    const battle = battleOf(format, [
+      body('Zoroark0', 'Zoroark', 'Illusion', ['Leafage', 'Expanding Force', 'Sketch', 'Endure']),
+      ...(doubles ? [body('Minior1', 'Minior', 'Shields Down', ['Dive', 'Gust', 'Defend Order', 'String Shot'])] : []),
+    ], [
+      body('Staraptor0', 'Staraptor', 'Intimidate', ['Beak Blast', 'Psychic Noise', 'Follow Me', 'Light Screen']),
+      ...(doubles ? [body('Sandaconda1', 'Sandaconda', 'Sand Spit', ['Brick Break', 'Revelation Dance', 'Clangorous Soul', 'Take Heart'])] : []),
+    ]);
+    battle.sides.forEach((side, index) => { side.pokemon[0].hp = hp[index]; });
     if (doubles) {
       for (const side of battle.sides) {
         Object.assign(side.pokemon[1], { hp: 0, fainted: true });
@@ -583,8 +589,10 @@ describe('the look-ahead shift leaves the order the prover tries alone', () => {
     return JSON.stringify(State.serializeBattle(battle));
   };
 
-  test.each(['gen9customgame', 'gen9doublescustomgame'])('%s: the shift lifts tied rows over Beak Blast, and its proof stands in both paths', async format => {
-    const serialized = board(format);
+  test.each([
+    ['gen9customgame', [80, 320]], ['gen9doublescustomgame', [47, 331]],
+  ] as [string, [number, number]][])('%s: the grades lift a fourth tied row over Beak Blast, and its proof stands in both paths', async (format, hp) => {
+    const serialized = board(format, hp);
     for (const result of [searchPosition(serialized, settings), await searchOrchestrated(createLocalExecutor(serialized), settings)]) {
       expect(result.perSide.p2[0].choice).not.toContain('beakblast');
       expect(result.forcedWin).toMatchObject({ side: 'p2', rootChoice: expect.stringContaining('beakblast') });
@@ -592,26 +600,53 @@ describe('the look-ahead shift leaves the order the prover tries alone', () => {
     }
   }, 120_000);
 
-  test('singles: a winner the shift of a tied row would push to fourth place is still proven', async () => {
+  const pikachu = () => {
     const battle = battleOf('gen9customgame',
-      [set('Pikachu', ['Splash', 'Growl', 'Harden', 'Seismic Toss'])], [set('Snorlax', ['Tackle']), { ...set('Snorlax', ['Tackle']), name: 'Second' }]);
+      [set('Pikachu', ['Growl', 'Harden', 'Seismic Toss', 'Splash'])], [set('Snorlax', ['Tackle']), { ...set('Snorlax', ['Tackle']), name: 'Second' }]);
     battle.sides[0].pokemon[0].hp = 1;
     for (const mon of battle.sides[1].pokemon) mon.hp = 30;
-    const root = createRootPosition(JSON.stringify(State.serializeBattle(battle)));
-    const labels = ['Splash', 'Growl', 'Harden', 'Seismic Toss'];
+    return createRootPosition(JSON.stringify(State.serializeBattle(battle)));
+  };
+  const growlFirst = ['move growl', 'move harden', 'move seismictoss', 'move splash'];
+
+  test.each([
+    ['the fourth, Splash, and the prover keeps its order', 3, growlFirst],
+    ['the second, Harden, and the prover follows', 1, ['move harden', 'move growl', 'move seismictoss', 'move splash']],
+  ])('singles: of four tied rows the look-ahead lifts %s', async (_, lifted, order) => {
+    const root = pikachu();
     const orders: string[][] = [];
     const executor: SearchExecutor = {
       choices: async () => ({
-        p1: labels.map(label => ({ choice: `move ${label.toLowerCase().replace(' ', '')}`, label })), p2: [{ choice: 'move tackle', label: 'Tackle' }],
-        rootValue: 0, rootEnded: false,
+        p1: ['Growl', 'Harden', 'Seismic Toss', 'Splash'].map((label, i) => ({ choice: growlFirst[i], label })),
+        p2: [{ choice: 'move tackle', label: 'Tackle' }], rootValue: 0, rootEnded: false,
       }),
       evalCells: async jobs => jobs.map(({ i, j }) => ({ i, j, value: 0.1, ended: false })),
-      subSearch: async ({ i }) => ({ score: i === 0 ? 0.5 : 0.1, interval: 0, depthCompleted: 1, perSide: { p1: [], p2: [] } }),
+      subSearch: async ({ i }) => ({ score: i === lifted ? 0.5 : 0.1, interval: 0, depthCompleted: 1, perSide: { p1: [], p2: [] } }),
       prove: async input => { orders.push(input.rootOrder.p1); return forcedWinFor(root, input); },
     };
     const result = await searchOrchestrated(executor, settings);
-    expect(result.perSide.p1[0].label).toBe('Splash');
-    expect(result.forcedWin).toMatchObject({ side: 'p1', mass: 1 });
-    expect(orders).toEqual([['move growl', 'move harden', 'move seismictoss', 'move splash']]);
+    expect(result.perSide.p1[0].choice).toBe(growlFirst[lifted]);
+    expect(orders).toEqual([order]);
+    expect(result.forcedWin).toMatchObject({ side: 'p1', mass: 1, rootChoice: 'move seismictoss' });
+  });
+
+  test('a fourth row that moves up to third place has no trend in the copy the prover reads, so nothing reorders there', () => {
+    const options = (names: string[]) => names.map(choice => ({ choice, label: choice }));
+    const matrix: ValueMatrix = {
+      p1Options: options(['a', 'b', 'c', 'd']), p2Options: options(['x']),
+      values: [[0.1], [0.099], [0.098], [0.097]], ended: [[false], [false], [false], [false]],
+    };
+    const result = toResult(rankFromMatrix(matrix, 0), 1);
+    const trends = new Map([[0, 0], [1, 0], [2, -0.015], [3, 0.3]].map(([row, trend]) => [cellKey(row, 0), trend]));
+    const copy = foldTrends(matrix, result, trends, [[0, 0], [1, 0], [2, 0], [3, 0]], {});
+    expect(copy.perSide.p1.map(row => row.choice)).toEqual(['a', 'b', 'd', 'c']);
+    expect(copy.perSide.p1[2].ev).toBeCloseTo(0.097, 10);
+    expect(result.perSide.p1.map(row => row.choice)).toEqual(['d', 'a', 'b', 'c']);
+    expect(matrix.values[3][0]).toBeCloseTo(0.097 + 0.5 * 0.3, 10);
+  });
+
+  test('the prover tries as many root rows as the limited tie group holds', () => {
+    const prover = new ForcedWinProver('p1', { tera: false }, PROVER_BUDGET, { states: 0, cells: 0 });
+    expect(prover.rootCandidates(pikachu(), growlFirst)).toHaveLength(PROVER_ROOT_ROWS);
   });
 });

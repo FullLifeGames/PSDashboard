@@ -42,10 +42,10 @@ export interface TieRow {
   cells: [number, number][];
 }
 
-function tiedPrefix(list: RankedChoice[]): { entry: RankedChoice; listIndex: number }[] {
+function tiedPrefix(list: RankedChoice[], limit: number): { entry: RankedChoice; listIndex: number }[] {
   const cores = new Set<string>();
   const tied: { entry: RankedChoice; listIndex: number }[] = [];
-  for (const [listIndex, entry] of list.entries()) {
+  for (const [listIndex, entry] of list.slice(0, limit).entries()) {
     if (list[0].ev - entry.ev > TIE_EPSILON) break;
     const core = coreOf(entry.choice);
     if (cores.has(core)) continue;
@@ -83,7 +83,9 @@ function playedRow(
 }
 
 /** A gimmick variant tied with its own core is a resource-spend question, so only the first row per core enters. */
-export function tieGroups(matrix: ValueMatrix, result: EvalResult, played: PlayedChoices = {}): TieGroup[] {
+export function tieGroups(
+  matrix: ValueMatrix, result: EvalResult, played: PlayedChoices = {}, limit = Infinity,
+): TieGroup[] {
   const mixes = result.matrix?.mixes;
   if (!mixes) return [];
   const byChoice = {
@@ -94,7 +96,7 @@ export function tieGroups(matrix: ValueMatrix, result: EvalResult, played: Playe
   for (const side of ['p1', 'p2'] as const) {
     const list = result.perSide[side];
     if (list.length < 2) continue;
-    const tied = tiedPrefix(list);
+    const tied = tiedPrefix(list, limit);
     if (tied.length < 2) continue;
     const modal = modalIndex(side === 'p1' ? mixes.p2 : mixes.p1);
     const group: TieRow[] = [];
@@ -115,10 +117,11 @@ export function selectTieProbeCells(
   result: EvalResult,
   trends: Map<number, number>,
   played?: PlayedChoices,
+  limit?: number,
 ): [number, number][] {
   const cells: [number, number][] = [];
   const seen = new Set<number>();
-  for (const group of tieGroups(matrix, result, played)) {
+  for (const group of tieGroups(matrix, result, played, limit)) {
     for (const row of group.outside ? [...group.rows, group.outside] : group.rows) {
       for (const [i, j] of row.cells) {
         const key = cellKey(i, j);

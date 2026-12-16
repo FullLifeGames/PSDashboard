@@ -297,6 +297,8 @@ export const ENDGAME_MAX_BODIES = 3;
 export const MIN_FORCED_MASS = 0.5;
 /** Outside the small endgame the prover runs only when the search already reads the board at this score or beyond. */
 export const PROVER_SCORE_FLOOR = 0.6;
+/** The root rows the prover tries beside a sure strike; only their look-ahead shifts reach its root order. */
+export const PROVER_ROOT_ROWS = 3;
 /** Proofs at or above this mass are spoken. */
 export const SPOKEN_MASS = 0.9;
 
