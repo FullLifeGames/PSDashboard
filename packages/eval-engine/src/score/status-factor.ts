@@ -261,10 +261,7 @@ function residualPart(pokemon: Pokemon, total: number, poisoned: number, blind: 
   return { typical, paid: blind ? typical : Math.min(typical, ((1 - poisoned) * statusResidual(pokemon)) / perPoisonTurn) };
 }
 
-/**
- * `applied` for a burned body: the residual part priced like `poisoned`, then the rest scaled to the share of the body's
- * usable damaging moves its burn halves. `blind` prices the residual as a body without ability would pay it.
- */
+/** A burned body's `applied`: a residual part priced like `poisoned`, the rest by its share of halved moves. */
 export function statusApplied(pokemon: Pokemon, applied: number, poisoned: number, blind = false): number {
   if (pokemon.status !== 'brn') return applied;
   const { dex } = pokemon.battle;

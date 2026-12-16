@@ -6,7 +6,6 @@ type TypeAndMoveHandler = (this: never, move: unknown, pokemon: unknown, target:
 
 const picking = new WeakMap<object, Map<string, TypeAndMoveHandler[]>>();
 
-// A handler counts as picking when its source assigns `category`: no move named here, a new Dex entry joins by itself.
 function handlersOf(dex: Battle['dex'], moveId: string): TypeAndMoveHandler[] {
   let byMove = picking.get(dex);
   if (!byMove) picking.set(dex, byMove = new Map());
@@ -21,12 +20,10 @@ function handlersOf(dex: Battle['dex'], moveId: string): TypeAndMoveHandler[] {
   return handlers;
 }
 
-/** Whether the simulator lets the user's stats, Tera state or foe decide the move's category at use. */
 export function picksItsCategory(dex: Battle['dex'], moveId: string): boolean {
   return handlersOf(dex, moveId).length > 0;
 }
 
-/** The category the move takes at use for this user against this foe, from the Dex handlers on a read-only view of the battle. */
 export function categoryAtUse(battle: Battle, user: Pokemon, foe: Pokemon, moveId: string): string {
   const { dex } = battle;
   const handlers = handlersOf(dex, moveId);
