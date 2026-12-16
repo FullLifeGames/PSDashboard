@@ -574,7 +574,10 @@ describe('the look-ahead shift leaves the order the prover tries alone', () => {
       [set('Staraptor', ['Beak Blast', 'Psychic Noise', 'Follow Me', 'Light Screen'], { ability: 'Intimidate', item: 'Leftovers', evs: even }), ...bench]);
     battle.sides[0].pokemon[0].hp = 47;
     if (doubles) {
-      for (const side of battle.sides) Object.assign(side.pokemon[1], { hp: 0, fainted: true }), side.pokemonLeft = 1;
+      for (const side of battle.sides) {
+        Object.assign(side.pokemon[1], { hp: 0, fainted: true });
+        side.pokemonLeft = 1;
+      }
       battle.makeRequest('move');
     }
     return JSON.stringify(State.serializeBattle(battle));
