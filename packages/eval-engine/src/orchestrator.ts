@@ -8,7 +8,7 @@ import type {
   CellBlend, CellDraw, EvalCellJob, EvalCellValue, EvalChoiceOption, EvalChoicesInfo, EvalLine, EvalResult, EvalSettings,
   EvalSubSearchJob, ForcedWinInput, ForcedWinOutcome, KoOddsMismatch, LinesInput, SearchProgress, TeraAllowance,
 } from './types.ts';
-import { applyForcedWin, forcedWinInput } from './search/forced-win-apply.ts';
+import { applyForcedWin, forcedWinInput, proverRootOrders } from './search/forced-win-apply.ts';
 import { attachRootPayload, koOddsMapsFor, type RootPayload } from './search/root-payload.ts';
 import {
   FORCED_ROOT_LEVEL, liveCells, recordDeepenedCell, recordDeepenedLevel, recordTurnCell, turnSettings, type DeepeningState,
@@ -247,14 +247,16 @@ export async function searchOrchestrated(
   result = levels.result;
   const { stopped } = levels;
 
+  const rootOrder = proverRootOrders(result);
   await applyTrendLayersAsync(state, result, stopped);
-  await proveRoot(executor, result, settings, callbacks);
+  await proveRoot(executor, result, settings, rootOrder, callbacks);
   return result;
 }
 
 async function proveRoot(
-  executor: SearchExecutor, result: EvalResult, settings: EvalSettings, callbacks?: OrchestratorCallbacks,
+  executor: SearchExecutor, result: EvalResult, settings: EvalSettings, rootOrder: ForcedWinInput['rootOrder'],
+  callbacks?: OrchestratorCallbacks,
 ): Promise<void> {
   if (settings.prove === false || callbacks?.shouldStop?.()) return;
-  applyForcedWin(result, await perfSpan('prover', () => executor.prove(forcedWinInput(result, settings))));
+  applyForcedWin(result, await perfSpan('prover', () => executor.prove(forcedWinInput(result, settings, rootOrder))));
 }

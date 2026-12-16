@@ -6,6 +6,10 @@ import { searchOrchestrated, type SearchExecutor } from '../src/orchestrator';
 import { createLocalExecutor, searchPosition } from '../src/search';
 import type { GameRules } from '@fulllifegames/replay-core';
 import type { EvalResult, EvalSettings } from '../src/types';
+import { forcedWinFor } from '../src/search/forced-win';
+import { createRootPosition } from '../src/forward-model';
+import { set } from './move-oracle';
+import { battleOf } from './power-oracle';
 import {
   applyTrendExtrapolation, applyTrendTiebreak, cellKey, playedChoicesOf, rankFromMatrix, selectTieProbeCells,
   solveMatrixGame, toResult, TIE_EPSILON, TREND_MARGIN, type ValueMatrix,
@@ -556,5 +560,55 @@ describe('the trend layer reads singles-shaped lists only', () => {
       { p1Slots: [{ kind: 'move', name: 'A', targetLoc: 1 }, { kind: 'move', name: 'D', targetLoc: 2 }] });
     expect(probes).toEqual([]);
     expect(result.perSide.p1.map(row => row.ev)).toEqual([0.1, 0.1, -0.5]);
+  });
+});
+
+describe('the look-ahead shift leaves the order the prover tries alone', () => {
+  const settings: EvalSettings = { depth: 1, samples: 1, mode: 'matrix', tera: false };
+  const even = { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 };
+  const board = (format: string) => {
+    const doubles = format.includes('doubles');
+    const bench = doubles ? [set('Minior', ['Splash'])] : [];
+    const battle = battleOf(format,
+      [set('Zoroark', ['Leafage', 'Expanding Force', 'Sketch', 'Endure'], { ability: 'Illusion', item: 'Leftovers', evs: even }), ...bench],
+      [set('Staraptor', ['Beak Blast', 'Psychic Noise', 'Follow Me', 'Light Screen'], { ability: 'Intimidate', item: 'Leftovers', evs: even }), ...bench]);
+    battle.sides[0].pokemon[0].hp = 47;
+    if (doubles) {
+      for (const side of battle.sides) Object.assign(side.pokemon[1], { hp: 0, fainted: true }), side.pokemonLeft = 1;
+      battle.makeRequest('move');
+    }
+    return JSON.stringify(State.serializeBattle(battle));
+  };
+
+  test.each(['gen9customgame', 'gen9doublescustomgame'])('%s: the shift lifts tied rows over Beak Blast, and its proof stands in both paths', async format => {
+    const serialized = board(format);
+    for (const result of [searchPosition(serialized, settings), await searchOrchestrated(createLocalExecutor(serialized), settings)]) {
+      expect(result.perSide.p2[0].choice).not.toContain('beakblast');
+      expect(result.forcedWin).toMatchObject({ side: 'p2', rootChoice: expect.stringContaining('beakblast') });
+      expect(result.score).toBeLessThan(-0.9);
+    }
+  }, 120_000);
+
+  test('singles: a winner the shift of a tied row would push to fourth place is still proven', async () => {
+    const battle = battleOf('gen9customgame',
+      [set('Pikachu', ['Splash', 'Growl', 'Harden', 'Seismic Toss'])], [set('Snorlax', ['Tackle']), { ...set('Snorlax', ['Tackle']), name: 'Second' }]);
+    battle.sides[0].pokemon[0].hp = 1;
+    for (const mon of battle.sides[1].pokemon) mon.hp = 30;
+    const root = createRootPosition(JSON.stringify(State.serializeBattle(battle)));
+    const labels = ['Splash', 'Growl', 'Harden', 'Seismic Toss'];
+    const orders: string[][] = [];
+    const executor: SearchExecutor = {
+      choices: async () => ({
+        p1: labels.map(label => ({ choice: `move ${label.toLowerCase().replace(' ', '')}`, label })), p2: [{ choice: 'move tackle', label: 'Tackle' }],
+        rootValue: 0, rootEnded: false,
+      }),
+      evalCells: async jobs => jobs.map(({ i, j }) => ({ i, j, value: 0.1, ended: false })),
+      subSearch: async ({ i }) => ({ score: i === 0 ? 0.5 : 0.1, interval: 0, depthCompleted: 1, perSide: { p1: [], p2: [] } }),
+      prove: async input => { orders.push(input.rootOrder.p1); return forcedWinFor(root, input); },
+    };
+    const result = await searchOrchestrated(executor, settings);
+    expect(result.perSide.p1[0].label).toBe('Splash');
+    expect(result.forcedWin).toMatchObject({ side: 'p1', mass: 1 });
+    expect(orders).toEqual([['move growl', 'move harden', 'move seismictoss', 'move splash']]);
   });
 });
