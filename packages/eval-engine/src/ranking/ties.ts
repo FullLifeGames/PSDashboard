@@ -5,7 +5,6 @@ import { cellKey, type ValueMatrix } from './matrix.ts';
 
 export const TIE_EPSILON = 0.02;
 export const TREND_MARGIN = 0.02;
-const TIE_GROUP_CAP = 3;
 export const MIN_TREND_WEIGHT = 0.05;
 
 export const GIMMICK_TOKENS = new Set(['terastallize', 'mega', 'ultra']);
@@ -46,8 +45,7 @@ export interface TieRow {
 function tiedPrefix(list: RankedChoice[]): { entry: RankedChoice; listIndex: number }[] {
   const cores = new Set<string>();
   const tied: { entry: RankedChoice; listIndex: number }[] = [];
-  for (let listIndex = 0; listIndex < Math.min(list.length, TIE_GROUP_CAP); listIndex++) {
-    const entry = list[listIndex];
+  for (const [listIndex, entry] of list.entries()) {
     if (list[0].ev - entry.ev > TIE_EPSILON) break;
     const core = coreOf(entry.choice);
     if (cores.has(core)) continue;

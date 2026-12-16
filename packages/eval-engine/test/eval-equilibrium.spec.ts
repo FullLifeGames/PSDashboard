@@ -195,6 +195,27 @@ describe('horizon-trend tiebreak', () => {
     expect(selectTieProbeCells(clear, resultOf(clear), new Map())).toEqual([]);
   });
 
+  test.each([0.0001, 0.002])('a fourth row %d behind the third is probed and shifted like the rows before it', gap => {
+    const third = 0.0875;
+    const matrix = matrixOf([[0.1], [0.0974], [third], [third - gap], [0.1 - TIE_EPSILON * 1.5]]);
+    const result = resultOf(matrix);
+    const trends = new Map<number, number>();
+    const probes = selectTieProbeCells(matrix, result, trends);
+    expect(probes).toEqual([[0, 0], [1, 0], [2, 0], [3, 0]]);
+    for (const [i, j] of probes) trends.set(cellKey(i, j), i === 3 ? 0.26 : 0);
+    expect(applyTrendExtrapolation(matrix, result, trends, 0.5)).toBe(true);
+    expect(result.perSide.p1[0].choice).toBe('p1c3');
+    // The row's own value plus lambda * trend: 0.5 * 0.26.
+    expect(result.perSide.p1[0].ev).toBeCloseTo(third - gap + 0.13, 10);
+  });
+
+  test('a tie of five rows reorders whole, and the row outside the margin keeps its place', () => {
+    const matrix = matrixOf([[0.1], [0.1], [0.1], [0.1], [0.1], [0.1 - TIE_EPSILON * 2]]);
+    const result = resultOf(matrix);
+    applyTrendTiebreak(matrix, result, new Map([-0.02, 0.01, 0, 0.03, 0.05, 0.5].map((trend, i) => [cellKey(i, 0), trend])));
+    expect(result.perSide.p1.map(choice => choice.choice)).toEqual(['p1c4', 'p1c3', 'p1c1', 'p1c2', 'p1c0', 'p1c5']);
+  });
+
   test('the played row outside the tie gets its decisive cells probed after the tied rows, once', () => {
     const matrix = matrixOf([[0.1], [0.1], [-0.5]]);
     const result = resultOf(matrix);
@@ -485,14 +506,14 @@ describe('the floor of a trend-corrected row stays its lowest cell', () => {
 });
 
 describe('the trend layer reads singles-shaped lists only', () => {
-  const orchestrate = async (p1: string[], p2: string[], keepPlayed: EvalSettings['keepPlayed'], rules?: GameRules) => {
+  const orchestrate = async (p1: string[], p2: string[], keepPlayed: EvalSettings['keepPlayed'], rules?: GameRules, tied = 2) => {
     const probes: [number, number][] = [];
     const executor: SearchExecutor = {
       choices: async () => ({
         p1: p1.map(choice => ({ choice, label: choice })), p2: p2.map(choice => ({ choice, label: choice })),
         rootValue: 0, rootEnded: false, ...(rules ? { rules } : {}),
       }),
-      evalCells: async jobs => jobs.map(job => ({ i: job.i, j: job.j, value: job.i < 2 ? 0.1 : -0.5, ended: false })),
+      evalCells: async jobs => jobs.map(job => ({ i: job.i, j: job.j, value: job.i < tied ? 0.1 : -0.5, ended: false })),
       subSearch: async job => {
         probes.push([job.i, job.j]);
         return { score: 0.2, interval: 0, depthCompleted: 1, perSide: { p1: [], p2: [] } };
@@ -506,6 +527,14 @@ describe('the trend layer reads singles-shaped lists only', () => {
   test('singles lists probe the tied rows and the played row outside the tie', async () => {
     const { probes } = await orchestrate(['move a', 'move b', 'move c'], ['move x'], { p1: { kind: 'move', name: 'C' } });
     expect(probes).toEqual([[0, 0], [1, 0], [2, 0]]);
+  });
+
+  test('a tie of four rows is probed whole in singles-shaped lists and not at all in combined doubles lists', async () => {
+    const singles = await orchestrate(['move a', 'move b', 'move c', 'switch 2', 'switch 3'], ['move x'], undefined, undefined, 4);
+    expect(singles.probes).toEqual([[0, 0], [1, 0], [2, 0], [3, 0]]);
+    const doubles = await orchestrate(
+      ['move a 1, move b 2', 'move a 1, move c 2', 'move a 1, move d 2', 'move a 1, switch 3'], ['move x 1, move y 2'], undefined, undefined, 4);
+    expect(doubles.probes).toEqual([]);
   });
 
   test('a side that fell before acting probes its stand-in row like a played row', async () => {
