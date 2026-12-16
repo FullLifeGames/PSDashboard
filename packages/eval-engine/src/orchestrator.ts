@@ -1,3 +1,4 @@
+import type { GameRules } from '@fulllifegames/replay-core';
 import {
   applyTrendExtrapolation, applyTrendTiebreak, attachLines, cellKey, meanTrend, playedChoicesOf, rankFromMatrix,
   selectExpansionCells, selectTieProbeCells, toResult, TOP_EXPANSION, type PvStep, type Ranked, type ValueMatrix,
@@ -76,6 +77,7 @@ interface Orchestration extends DeepeningState {
   settings: EvalSettings;
   callbacks: OrchestratorCallbacks | undefined;
   rootValue: number;
+  rules: GameRules | undefined;
   p1: EvalChoiceOption[];
   p2: EvalChoiceOption[];
   /** cellKey → the base draws behind a cell of more than one draw. */
@@ -152,7 +154,7 @@ async function applyTrendLayersAsync(state: Orchestration, result: EvalResult, s
   const combined = state.p1.some(option => option.choice.includes(',')) ||
     state.p2.some(option => option.choice.includes(','));
   if (!(!stopped && !combined)) return;
-  const played = playedChoicesOf(result, state.settings.keepPlayed);
+  const played = playedChoicesOf(result, state.settings.keepPlayed, state.rules);
   const probes = selectTieProbeCells(state.matrix, result, state.trendMap, played);
   if (probes.length > 0) {
     const jobs = probes.flatMap(([i, j]) => (state.baseDraws.get(cellKey(i, j)) ?? [undefined]).map(draw => ({ i, j, draw })));
@@ -234,7 +236,7 @@ export async function searchOrchestrated(
   // Trend baseline, mirroring searchPosition: uniformly 1-ply-vs-static.
   const state: Orchestration = {
     matrix, blends, staticValues: values.map(row => [...row]), trendMap: new Map<number, number>(),
-    pvByCell: new Map<number, PvStep[]>(), executor, settings, callbacks, rootValue, p1, p2, baseDraws,
+    pvByCell: new Map<number, PvStep[]>(), executor, settings, callbacks, rootValue, rules: info.rules, p1, p2, baseDraws,
     ranked: perfSync('main:rank', () => rankFromMatrix(matrix, rootValue)),
   };
   let result = toResult(state.ranked, 1);

@@ -1,5 +1,5 @@
 import type { SimBattle, SimPokemon } from './types.ts';
-import { sideIndex, toId } from '@fulllifegames/replay-core';
+import { isChampionsMod, sideIndex, toId, type GameRules } from '@fulllifegames/replay-core';
 import { queuePlace, activated } from '../sim-ask/index.ts';
 import type { FellMark, LoggedMove, PlayedBounds, PlayedTurn, SlotBound } from '../played.ts';
 
@@ -45,6 +45,10 @@ export function ruledOutMoves(battle: SimBattle, body: SimPokemon, mark: FellMar
   }
   return { moves: [...out], switchOut: true };
 }
+
+export const rulesOfBattle = (battle: SimBattle): GameRules => ({
+  gen: battle.gen, mod: isChampionsMod(battle.dex.currentMod) ? battle.dex.currentMod : undefined,
+});
 
 export function playedBoundsOf(battle: SimBattle, fell: PlayedTurn['fell']): PlayedBounds | undefined {
   if (!fell) return undefined;

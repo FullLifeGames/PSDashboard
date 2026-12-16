@@ -1,5 +1,6 @@
+import type { GameRules } from '@fulllifegames/replay-core';
 import type { EvalResult, EvalSettings, RankedChoice } from '../types.ts';
-import { matchPlayedChoice } from '../turn-analysis/played-match.ts';
+import { matchPlayedChoice, phantomStayIn } from '../turn-analysis/played-match.ts';
 import { cellKey, type ValueMatrix } from './matrix.ts';
 
 export const TIE_EPSILON = 0.02;
@@ -14,11 +15,15 @@ export const coreOf = (choice: string) => choice.split(',').map(part =>
 
 export interface PlayedChoices { p1?: string; p2?: string }
 
-/** The ranked rows the singles hint `keepPlayed` names; doubles slots carry no trend layer, so they are not read. */
-export function playedChoicesOf(result: EvalResult, keepPlayed: EvalSettings['keepPlayed']): PlayedChoices {
+/** The ranked rows the singles hint names; a side KO'd before acting gets its stand-in row. */
+export function playedChoicesOf(
+  result: EvalResult, keepPlayed: EvalSettings['keepPlayed'], rules?: GameRules,
+): PlayedChoices {
   const played: PlayedChoices = {};
+  const turn = keepPlayed && { p1: keepPlayed.p1 ?? null, p2: keepPlayed.p2 ?? null, ...keepPlayed };
   for (const side of ['p1', 'p2'] as const) {
-    const match = matchPlayedChoice(result, side, keepPlayed?.[side] ?? null);
+    const match = matchPlayedChoice(result, side, keepPlayed?.[side] ?? null) ??
+      phantomStayIn(result, side, turn, rules, result.playedBounds?.[side]?.[0]);
     if (match) played[side] = match.choice;
   }
   return played;

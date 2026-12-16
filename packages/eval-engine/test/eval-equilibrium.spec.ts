@@ -4,6 +4,7 @@ import { Battle, State, Teams, toID } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
 import { searchOrchestrated, type SearchExecutor } from '../src/orchestrator';
 import { createLocalExecutor, searchPosition } from '../src/search';
+import type { GameRules } from '@fulllifegames/replay-core';
 import type { EvalResult, EvalSettings } from '../src/types';
 import {
   applyTrendExtrapolation, applyTrendTiebreak, cellKey, playedChoicesOf, rankFromMatrix, selectTieProbeCells,
@@ -372,6 +373,37 @@ describe('horizon-trend extrapolation (2b)', () => {
   });
 });
 
+describe('the stand-in row of a side the game prevented', () => {
+  const matrix: ValueMatrix = {
+    p1Options: [{ choice: 'move tackle', label: 'Tackle' }],
+    p2Options: [
+      { choice: 'switch 2', label: '→ Eevee' }, { choice: 'switch 3', label: '→ Snorlax' }, { choice: 'move tackle', label: 'Tackle' },
+    ],
+    values: [[-0.1, -0.1, 0.5]],
+    ended: [[false, false, false]],
+  };
+  const rules = { gen: 9, mod: undefined };
+  const fainted = { p1: null, p2: null, prevented: { p2: 'faint' } };
+
+  test('it is named as the played row, and shifts by its own trend like one', () => {
+    const result = toResult(rankFromMatrix(matrix, 0), 1);
+    const played = playedChoicesOf(result, fainted, rules);
+    expect(played).toEqual({ p2: 'move tackle' });
+    expect(selectTieProbeCells(matrix, result, new Map(), played)).toEqual([[0, 0], [0, 1], [0, 2]]);
+    const trends = new Map([[cellKey(0, 0), -0.06], [cellKey(0, 1), 0.06], [cellKey(0, 2), -0.2]]);
+    expect(applyTrendExtrapolation(matrix, result, trends, 0.5, played)).toBe(true);
+    expect(result.perSide.p2.find(row => row.choice === 'move tackle')!.ev).toBeCloseTo(-0.4, 10);
+  });
+
+  test('a cant, a side that acted and a doubles slot hint get no stand-in', () => {
+    const result = toResult(rankFromMatrix(matrix, 0), 1);
+    expect(playedChoicesOf(result, { p1: null, p2: null, prevented: { p2: 'slp' } }, rules)).toEqual({});
+    expect(playedChoicesOf(result, { p1: null, p2: { kind: 'move', name: 'Surf' }, prevented: { p2: 'faint' } }, rules)).toEqual({});
+    expect(playedChoicesOf(result, { ...fainted, p2Slots: [null, null] }, rules)).toEqual({});
+    expect(playedChoicesOf(result, fainted)).toEqual({});
+  });
+});
+
 describe('the floor of a trend-corrected row stays its lowest cell', () => {
   function expectFloorsInTable(result: EvalResult): number {
     const table = result.matrix!;
@@ -453,12 +485,12 @@ describe('the floor of a trend-corrected row stays its lowest cell', () => {
 });
 
 describe('the trend layer reads singles-shaped lists only', () => {
-  const orchestrate = async (p1: string[], p2: string[], keepPlayed: EvalSettings['keepPlayed']) => {
+  const orchestrate = async (p1: string[], p2: string[], keepPlayed: EvalSettings['keepPlayed'], rules?: GameRules) => {
     const probes: [number, number][] = [];
     const executor: SearchExecutor = {
       choices: async () => ({
         p1: p1.map(choice => ({ choice, label: choice })), p2: p2.map(choice => ({ choice, label: choice })),
-        rootValue: 0, rootEnded: false,
+        rootValue: 0, rootEnded: false, ...(rules ? { rules } : {}),
       }),
       evalCells: async jobs => jobs.map(job => ({ i: job.i, j: job.j, value: job.i < 2 ? 0.1 : -0.5, ended: false })),
       subSearch: async job => {
@@ -474,6 +506,20 @@ describe('the trend layer reads singles-shaped lists only', () => {
   test('singles lists probe the tied rows and the played row outside the tie', async () => {
     const { probes } = await orchestrate(['move a', 'move b', 'move c'], ['move x'], { p1: { kind: 'move', name: 'C' } });
     expect(probes).toEqual([[0, 0], [1, 0], [2, 0]]);
+  });
+
+  test('a side that fell before acting probes its stand-in row like a played row', async () => {
+    const keepPlayed = { p1: null, p2: null, prevented: { p1: 'faint' } };
+    const rules = { gen: 9, mod: undefined };
+    expect((await orchestrate(['switch 2', 'switch 3', 'move c'], ['move x'], keepPlayed, rules)).probes).toEqual([[0, 0], [1, 0], [2, 0]]);
+    expect((await orchestrate(['switch 2', 'switch 3', 'move c'], ['move x'], keepPlayed)).probes).toEqual([[0, 0], [1, 0]]);
+  });
+
+  test('doubles lists with a prevented slot get no stand-in probe either', async () => {
+    const { probes } = await orchestrate(
+      ['move a 1, move b 2', 'move a 1, move c 2', 'move a 1, move d 2'], ['move x 1, move y 2'],
+      { p1: null, p2: null, p1Slots: [null, null], prevented: { p1: 'faint' } }, { gen: 9, mod: undefined });
+    expect(probes).toEqual([]);
   });
 
   test('doubles lists carry combined choices and get no probe, played row or not', async () => {

@@ -7,7 +7,7 @@ import {
   selectExpansionCells, selectTieProbeCells, toResult, TOP_EXPANSION, type PvStep, type Ranked,
 } from '../rank.ts';
 import { koOddsForOptions } from '../cell-blend.ts';
-import { playedBoundsOf } from '../branch/action-bound.ts';
+import { playedBoundsOf, rulesOfBattle } from '../branch/action-bound.ts';
 import type { CellValue, SearchExecutor } from '../orchestrator.ts';
 import type { CellDraw, EvalCellJob, EvalResult, EvalSettings, RankedChoice } from '../types.ts';
 import { countFainted, leafValue } from './leaf.ts';
@@ -127,7 +127,7 @@ function applyTrendLayers(
   if (!(!stopped && !restrictCandidates && !isCombined(p1Options) && !isCombined(p2Options))) return;
   const settings: EvalSettings = { ...state.settings, depth: 1, samples: 1, keepPlayed: undefined };
   const search = (serialized: string) => subSearch(serialized, settings, state.matchupCache);
-  const played = playedChoicesOf(result, state.settings.keepPlayed);
+  const played = playedChoicesOf(result, state.settings.keepPlayed, rulesOfBattle(positionBattle(state.root)));
   for (const [i, j] of selectTieProbeCells(state.matrix, result, state.trendMap, played)) {
     const draws = state.baseDraws.get(cellKey(i, j));
     const trend = draws
@@ -289,6 +289,7 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
         },
         unanswered: unansweredMons(battle, matchupCache),
         ...(playedBounds ? { playedBounds } : {}),
+        ...(keepPlayed?.prevented ? { rules: rulesOfBattle(battle) } : {}),
         ...(isForcedRoot(root) ? { forced: true } : {}),
       };
     },
