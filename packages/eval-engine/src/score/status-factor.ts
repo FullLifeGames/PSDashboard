@@ -1,6 +1,6 @@
 import { PRNG, toID, type Battle, type ID, type Pokemon, type PokemonSet } from '@pkmn/sim';
 import { customGameOf } from '@fulllifegames/replay-core';
-import { twinBattle } from '../sim-ask/index.ts';
+import { categoryAtUse, picksItsCategory, twinBattle } from '../sim-ask/index.ts';
 import { usableSlots } from './threat.ts';
 
 const PLAYED = new Set(['brn', 'par', 'psn', 'tox']);
@@ -238,6 +238,20 @@ export function burnHalves(dex: Battle['dex'], ability: string, moveId: string, 
   return halves;
 }
 
+function foesOf(pokemon: Pokemon): Pokemon[] {
+  const { battle } = pokemon;
+  return battle.sides[1 - pokemon.side.n].active.filter((foe): foe is Pokemon => !!foe && !foe.fainted);
+}
+
+function halvedBy(pokemon: Pokemon, ability: string, moveId: string, foes: readonly Pokemon[]): number {
+  const { battle } = pokemon;
+  const { dex } = battle;
+  if (!picksItsCategory(dex, moveId)) return burnHalves(dex, ability, moveId, true) ? 1 : 0;
+  const halves = burnHalves(dex, ability, PHYSICAL, true);
+  if (foes.length === 0) return halves && dex.moves.get(moveId).category === 'Physical' ? 1 : 0;
+  return halves ? foes.filter(foe => categoryAtUse(battle, pokemon, foe, moveId) === 'Physical').length / foes.length : 0;
+}
+
 /** `applied` scaled to the share of the body's usable damaging moves that its burn halves; other statuses keep it. */
 export function statusApplied(pokemon: Pokemon, applied: number): number {
   if (pokemon.status !== 'brn') return applied;
@@ -245,7 +259,7 @@ export function statusApplied(pokemon: Pokemon, applied: number): number {
   const damaging = usableSlots(pokemon).filter(slot => dex.moves.get(slot.id).category !== 'Status');
   if (damaging.length === 0) return applied;
   const ability = pokemon.ignoringAbility() ? '' : pokemon.ability;
-  const higher = pokemon.storedStats.atk > pokemon.storedStats.spa;
-  const halved = damaging.filter(slot => burnHalves(dex, ability, slot.id, higher)).length;
+  const foes = foesOf(pokemon);
+  const halved = damaging.reduce((sum, slot) => sum + halvedBy(pokemon, ability, slot.id, foes), 0);
   return 1 - ((1 - applied) * halved) / damaging.length;
 }
