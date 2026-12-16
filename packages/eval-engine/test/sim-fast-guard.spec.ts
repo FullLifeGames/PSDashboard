@@ -2,17 +2,19 @@ import * as esm from '@pkmn/sim';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { advancePositionWithLog, createRootPosition, legalChoices, positionBattle } from '../src/forward-model';
 import { deserializeFromParsed, parseSearchState } from '../src/forward/parsed-state';
 import { forkBattle } from '../src/forward/position';
 import { restoreSideInvariants, serializeBattleStable } from '../src/forward/serialize';
 import { resetClosuresForTests, sharedClasses } from '../src/forward/sim-fast/clone';
 import { compileClosures } from '../src/forward/sim-fast/clone-plan';
-import { hashSources, PINNED_SIM_HASHES, setPinnedHashes } from '../src/forward/sim-fast/guard';
-import { copyBattle, setTemplateHook } from '../src/forward/sim-fast/index';
-import { configureSimFast, resetSimFastForTests, simFastStatus, takeSimFastReport } from '../src/forward/sim-fast/state';
-import { loadPositions, ownKeyLists, SEEDS, stableLog, withSimFast } from './sim-fast-helpers';
+import { guardPasses, hashSources, PINNED_SIM_HASHES, setPinnedHashes } from '../src/forward/sim-fast/guard';
+import { adoptTemplate, copyBattle, setTemplateHook } from '../src/forward/sim-fast/index';
+import {
+  configureSimFast, resetSimFastForTests, SIM_FAST_LEVERS, simFastStatus, takeSimFastReport, type SimFastLever,
+} from '../src/forward/sim-fast/state';
+import { deepKeyLists, loadPositions, ownKeyLists, SEEDS, stableLog, withSimFast } from './sim-fast-helpers';
 
 const require = createRequire(import.meta.url);
 const cjs = require('@pkmn/sim') as typeof esm;
@@ -25,11 +27,14 @@ afterEach(() => {
   resetSimFastForTests();
 });
 
-const protosOf = (sim: typeof esm) => ({
-  battle: sim.Battle.prototype, pokemon: sim.Pokemon.prototype,
-  field: Object.getPrototypeOf(new sim.Battle({ formatid: sim.toID('gen9customgame') }).field) as object,
-  formats: Object.getPrototypeOf(sim.Dex.formats) as object,
-});
+const protosOf = (sim: typeof esm) => {
+  const probe = new sim.Battle({ formatid: sim.toID('gen9customgame') });
+  return {
+    battle: sim.Battle.prototype, pokemon: sim.Pokemon.prototype, side: sim.Side.prototype, field: Object.getPrototypeOf(probe.field) as object,
+    queue: Object.getPrototypeOf(probe.queue) as object, actions: Object.getPrototypeOf(probe.actions) as object,
+    state: Object.getPrototypeOf(sim.State) as object, formats: Object.getPrototypeOf(sim.Dex.formats) as object,
+  };
+};
 
 const TEAM = esm.Teams.pack([
   { name: 'A', species: 'Pikachu', item: '', ability: 'Static', moves: ['thunderbolt'], nature: 'Hardy', evs: {}, ivs: {}, level: 50, gender: '' },
@@ -89,7 +94,37 @@ function censusRoot(formatid: string): string {
   return JSON.stringify(esm.State.serializeBattle(battle));
 }
 
-interface CensusTally { forks: number; templates: number; snapshots: number; mismatches: string[] }
+const CENSUS_DRIFT: readonly string[] = [
+  'battle.lastMove +ignoreAbility=undefined', 'battle.lastMove +isExternal=undefined',
+  'battle.lastMove +pranksterBoosted=undefined', 'battle.lastMove +totalDamage=undefined', 'battle.lastMove -ignoreAbility',
+  'battle.lastMove.secondaries.# +category', 'battle.lastMove.secondaries.# +flags', 'battle.lastMove.secondaries.# +type',
+  'battle.lastMove.secondaries.#.flags +object', 'battle.queue.list.# +maxMove=undefined',
+  'battle.queue.list.# +terastallize=undefined', 'battle.queue.list.# +zmove=undefined',
+  'side#.lastEnemyMove.secondaries.# +category', 'side#.lastEnemyMove.secondaries.# +type',
+  'side#.lastMove.secondaries.# +category', 'side#.lastMove.secondaries.# +type',
+  'side#.pokemon#.attackedBy.# +damageValue=undefined', 'side#.pokemon#.lastMove +ignoreAbility=undefined',
+  'side#.pokemon#.lastMove +isExternal=undefined', 'side#.pokemon#.lastMove +pranksterBoosted=undefined',
+  'side#.pokemon#.lastMove +totalDamage=undefined', 'side#.pokemon#.lastMove -ignoreAbility',
+  'side#.pokemon#.lastMove.secondaries.# +category', 'side#.pokemon#.lastMove.secondaries.# +type',
+  'side#.pokemon#.lastMoveEncore +totalDamage=undefined', 'side#.pokemon#.lastMoveEncore.secondaries.# +category',
+  'side#.pokemon#.lastMoveEncore.secondaries.# +type', 'side#.pokemon#.lastMoveUsed +ignoreAbility=undefined',
+  'side#.pokemon#.lastMoveUsed +isExternal=undefined', 'side#.pokemon#.lastMoveUsed +pranksterBoosted=undefined',
+  'side#.pokemon#.lastMoveUsed +totalDamage=undefined', 'side#.pokemon#.lastMoveUsed -ignoreAbility',
+  'side#.pokemon#.lastMoveUsed.secondaries.# +category', 'side#.pokemon#.lastMoveUsed.secondaries.# +flags',
+  'side#.pokemon#.lastMoveUsed.secondaries.# +type', 'side#.pokemon#.lastMoveUsed.secondaries.#.flags +object',
+  'side#.pokemon#.lastMoveUsed.self +flags', 'side#.pokemon#.lastMoveUsed.self.flags +object',
+  'side#.pokemon#.volatiles.confusion.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.grudge.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.partiallytrapped.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.rollout.sourceEffect +isExternal=undefined',
+  'side#.pokemon#.volatiles.rollout.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.trapped.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.trapped.sourceEffect +totalDamage=undefined',
+  'side#.pokemon#.volatiles.trapper.sourceEffect +pranksterBoosted=undefined',
+  'side#.pokemon#.volatiles.trapper.sourceEffect +totalDamage=undefined',
+];
+
+interface CensusTally { forks: number; templates: number; snapshots: number; mismatches: string[]; drift: Set<string> }
 
 function firstDifference(today: readonly string[], copied: readonly string[]): string {
   let index = 0;
@@ -100,25 +135,53 @@ function firstDifference(today: readonly string[], copied: readonly string[]): s
   return `#${index}: today ...${a.slice(Math.max(0, at - 60), at + 60)} | copy ...${b.slice(Math.max(0, at - 60), at + 60)}`;
 }
 
+// Below the top classes a copy keeps keys the round trip drops; each kind (path, key) is pinned, a new one fails.
+function compareKeys(label: string, today: esm.Battle, copied: esm.Battle, tally: CensusTally): void {
+  const [top, copiedTop] = [ownKeyLists(today), ownKeyLists(copied)];
+  if (copiedTop.join('\n') !== top.join('\n')) tally.mismatches.push(`${label}: ${firstDifference(top, copiedTop)}`);
+  const byPath = (battle: esm.Battle) => {
+    const lines = new Map<string, string>();
+    for (const line of deepKeyLists(battle, sharedClasses(battle))) {
+      const path = line.slice(0, line.indexOf(' '));
+      let n = 0;
+      while (lines.has(`${path}@${n}`)) n++;
+      lines.set(`${path}@${n}`, line.slice(path.length + 1));
+    }
+    return lines;
+  };
+  const [deep, copiedDeep] = [byPath(today), byPath(copied)];
+  for (const key of new Set([...deep.keys(), ...copiedDeep.keys()])) {
+    const [theirs, mine] = [deep.get(key), copiedDeep.get(key)];
+    if (theirs === mine) continue;
+    const kind = key.slice(0, key.indexOf('@')).replace(/\d+/g, '#');
+    if (theirs === undefined || mine === undefined) {
+      tally.drift.add(`${kind} ${theirs === undefined ? '+' : '-'}object`);
+      continue;
+    }
+    const [mineTokens, theirTokens] = [new Set(mine.split(',')), new Set(theirs.split(','))];
+    for (const token of mineTokens) if (!theirTokens.has(token)) tally.drift.add(`${kind} +${token}`);
+    for (const token of theirTokens) if (!mineTokens.has(token)) tally.drift.add(`${kind} -${token}`);
+  }
+}
+
 function censusTemplate(template: esm.Battle, tally: CensusTally): void {
   tally.templates++;
   if (template.sides.some(side => side.requestState === 'switch')) tally.snapshots++;
   const copy = copyBattle(template)!;
   copy.prng = new esm.PRNG('1,2,3,4');
-  const today = ownKeyLists(deserializeFromParsed(parseSearchState(serializeBattleStable(copy))));
+  const fresh = deserializeFromParsed(parseSearchState(serializeBattleStable(copy)));
   restoreSideInvariants(copy);
-  const copied = ownKeyLists(copy);
-  if (copied.join('\n') !== today.join('\n')) tally.mismatches.push(`${template.format.id} template: ${firstDifference(today, copied)}`);
+  compareKeys(`${template.format.id} template`, fresh, copy, tally);
 }
 
 function censusPlayout(label: string, root: string, seed: (typeof SEEDS)[number], pick: number, tally: CensusTally): void {
   let copied = createRootPosition(root);
   let today = createRootPosition(root);
   for (let ply = 0; ply < 5; ply++) {
-    const forked = withSimFast(['clone'], () => ownKeyLists(forkBattle(copied, seed)));
-    const expected = withSimFast([], () => ownKeyLists(forkBattle(today, seed)));
+    const forked = withSimFast(['clone'], () => forkBattle(copied, seed));
+    const expected = withSimFast([], () => forkBattle(today, seed));
     tally.forks++;
-    if (forked.join('\n') !== expected.join('\n')) tally.mismatches.push(`${label} ply ${ply} fork: ${firstDifference(expected, forked)}`);
+    compareKeys(`${label} ply ${ply} fork`, expected, forked, tally);
     if (positionBattle(today).ended) return;
     const [a, b] = (['p1', 'p2'] as const).map((side, index) => {
       const options = legalChoices(today, side);
@@ -220,8 +283,8 @@ describe('the pins the layer relies on', () => {
     expect([...emptied].sort()).toContain('moveThisTurnResult');
   });
 
-  test('census: in every gen a copy source forks with today\'s own keys and plays as today (singles and doubles)', () => {
-    const tally: CensusTally = { forks: 0, templates: 0, snapshots: 0, mismatches: [] };
+  test('census: in every gen a copy source forks with today\'s keys, below the top classes too, and plays as today (singles and doubles)', () => {
+    const tally: CensusTally = { forks: 0, templates: 0, snapshots: 0, mismatches: [], drift: new Set() };
     setTemplateHook(template => censusTemplate(template, tally));
     try {
       for (const formatid of CENSUS_FORMATS) {
@@ -234,6 +297,7 @@ describe('the pins the layer relies on', () => {
       setTemplateHook(null);
     }
     expect(tally.mismatches).toEqual([]);
+    expect([...tally.drift].sort()).toEqual(CENSUS_DRIFT);
     expect(tally.forks).toBeGreaterThan(CENSUS_FORMATS.length * 2 * 3);
     expect(tally.snapshots).toBeGreaterThan(0);
   }, 120_000);
@@ -269,34 +333,93 @@ describe('the rebuilt closures', () => {
 });
 
 describe('the hash gate', () => {
-  test('a changed pin: hash-mismatch, standard path, same results; forced, it throws', () => {
-    const position = positions[0];
-    const play = () => {
-      const root = createRootPosition(position.serialized);
-      const { child, log } = advancePositionWithLog(root, legalChoices(root, 'p1')[0].choice, legalChoices(root, 'p2')[0].choice, SEEDS[0]);
-      return `${child.serialized}\n${stableLog(log)}`;
-    };
+  const HASHED_BY_LEVER: Record<SimFastLever, readonly string[]> = {
+    rules: ['DexFormats.getRuleTable'],
+    clone: ['Battle.constructor', 'Side.constructor', 'Pokemon.constructor', 'Field.constructor', 'BattleQueue.constructor',
+      'BattleActions.constructor', 'State.constructor'],
+    dispatch: ['Battle.runEvent', 'Battle.findEventHandlers', 'Battle.findPokemonEventHandlers', 'Battle.findSideEventHandlers',
+      'Battle.findFieldEventHandlers', 'Battle.findBattleEventHandlers', 'Battle.getCallback', 'Battle.modify',
+      'Pokemon.getStatus', 'Pokemon.getAbility', 'Pokemon.getItem', 'Field.getWeather', 'Field.getTerrain',
+      'Battle.speedSort', 'Pokemon.alliesAndSelf', 'Pokemon.allies', 'Pokemon.foes', 'Side.allies', 'Side.foes', 'Side.activeTeam'],
+  };
+  const COUNTER = { rules: 'ruleTables', clone: 'clones', dispatch: 'dispatchCalls' } as const;
+  const falsified = (key: string) => ({
+    esm: { ...PINNED_SIM_HASHES.esm, [key]: '00000000' },
+    cjs: { ...PINNED_SIM_HASHES.cjs, [key]: '00000000' },
+  });
+  const play = () => {
+    const root = createRootPosition(positions[0].serialized);
+    const { child, log } = advancePositionWithLog(root, legalChoices(root, 'p1')[0].choice, legalChoices(root, 'p2')[0].choice, SEEDS[0]);
+    return `${child.serialized}\n${stableLog(log)}`;
+  };
+
+  test('every pinned source belongs to exactly one lever, in both builds', () => {
+    const owned = Object.values(HASHED_BY_LEVER).flat().sort();
+    expect(new Set(owned).size).toBe(owned.length);
+    expect(Object.keys(PINNED_SIM_HASHES.esm).sort()).toEqual(owned);
+    expect(Object.keys(PINNED_SIM_HASHES.cjs).sort()).toEqual(owned);
+  });
+
+  test('a changed pin switches off exactly its lever: hash-mismatch, the others run, same results; forced, it throws', () => {
     const today = withSimFast([], play);
-    const falsified = {
-      esm: { ...PINNED_SIM_HASHES.esm, 'Battle.runEvent': '00000000' },
-      cjs: { ...PINNED_SIM_HASHES.cjs, 'Battle.runEvent': '00000000' },
-    };
-    // One lever at a time: with all three, the rules gate breaks first and turns the others off.
-    const counter = { rules: 'ruleTables', clone: 'clones', dispatch: 'dispatchCalls' } as const;
-    for (const lever of ['rules', 'clone', 'dispatch'] as const) {
-      resetSimFastForTests();
-      setPinnedHashes(falsified);
-      configureSimFast([lever]);
-      expect(play(), lever).toBe(today);
-      expect(simFastStatus(), lever).toBe('hash-mismatch');
-      expect(takeSimFastReport().counters[counter[lever]], lever).toBe(0);
+    for (const lever of SIM_FAST_LEVERS) {
+      for (const key of HASHED_BY_LEVER[lever]) {
+        resetSimFastForTests();
+        setPinnedHashes(falsified(key));
+        configureSimFast(SIM_FAST_LEVERS);
+        expect(play(), key).toBe(today);
+        expect(simFastStatus(), key).toBe('hash-mismatch');
+        const counters = takeSimFastReport().counters;
+        for (const other of SIM_FAST_LEVERS) expect(counters[COUNTER[other]] > 0, `${key}: ${other}`).toBe(other !== lever);
+      }
     }
-    for (const lever of ['clone', 'dispatch'] as const) {
+    for (const lever of SIM_FAST_LEVERS) {
+      const [key] = HASHED_BY_LEVER[lever];
+      if (!key) continue;
       resetSimFastForTests();
-      setPinnedHashes(falsified);
+      setPinnedHashes(falsified(key));
       configureSimFast([lever], { forced: true });
-      expect(play, lever).toThrow(/sim-fast hash-mismatch/);
-      expect(play, lever).toThrow(/sim-fast hash-mismatch/);
+      expect(play, key).toThrow(/sim-fast hash-mismatch/);
+      expect(play, key).toThrow(/sim-fast hash-mismatch/);
     }
+  });
+
+  test('a probe battle that throws: hash-mismatch and the standard path; forced, it throws', () => {
+    const probe = vi.spyOn(esm.Battle.prototype, 'initEffectState').mockImplementation(() => { throw new Error('no probe battle'); });
+    try {
+      setPinnedHashes(null);
+      configureSimFast(['rules']);
+      expect(guardPasses('rules')).toBe(false);
+      expect(simFastStatus()).toBe('hash-mismatch');
+      resetSimFastForTests();
+      setPinnedHashes(null);
+      configureSimFast(['rules'], { forced: true });
+      expect(() => guardPasses('rules')).toThrow(/sim-fast hash-mismatch: .*no probe battle/);
+    } finally {
+      probe.mockRestore();
+    }
+  });
+});
+
+describe('templates', () => {
+  test('a template keeps an emptied key its own teams\' constructor creates, and drops it for other teams', () => {
+    class TeamKeyed extends esm.Battle {
+      constructor(options: ConstructorParameters<typeof esm.Battle>[0]) {
+        super(options);
+        if (JSON.stringify(options.p1?.team).includes('Mew')) (this as unknown as Record<string, unknown>).teamKey = undefined;
+      }
+    }
+    const template = (species: string) => {
+      const team = esm.Teams.pack([{ name: species, species, item: '', ability: 'No Ability', moves: ['tackle'], nature: 'Hardy',
+        evs: {}, ivs: {}, level: 50, gender: '' }] as unknown as esm.PokemonSet[]);
+      const battle = new esm.Battle({ formatid: esm.toID('gen9customgame'), seed: '1,2,3,4', p1: { name: 'x', team }, p2: { name: 'y', team: TEAM } });
+      Object.setPrototypeOf(battle, TeamKeyed.prototype);
+      (battle as unknown as Record<string, unknown>).teamKey = undefined;
+      return adoptTemplate(battle);
+    };
+    configureSimFast(['clone']);
+    expect(Object.hasOwn(template('Pikachu'), 'teamKey')).toBe(false);
+    expect(Object.hasOwn(template('Mew'), 'teamKey')).toBe(true);
+    expect(Object.hasOwn(template('Pikachu'), 'teamKey')).toBe(false);
   });
 });

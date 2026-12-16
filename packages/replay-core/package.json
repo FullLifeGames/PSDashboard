@@ -45,10 +45,10 @@
   },
   "peerDependencies": {
     "@pkmn/client": "^0.7.5",
-    "@pkmn/data": "^0.11.2",
-    "@pkmn/dex": "^0.11.2",
+    "@pkmn/data": "^0.11.3",
+    "@pkmn/dex": "^0.11.3",
     "@pkmn/protocol": "^0.7.5",
-    "@pkmn/sim": "0.11.2",
+    "@pkmn/sim": "0.11.3",
     "@smogon/calc": "^0.12.0"
   }
 }

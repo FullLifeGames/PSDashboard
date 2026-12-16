@@ -23,6 +23,20 @@ import { searchPosition } from '../src/search';
 import { loadPositions, ownKeyLists, SEEDS, stableLog, withSimFast, type FixturePosition } from './sim-fast-helpers';
 import { loadSimMods } from '../src/forward/sim-mods';
 
+function deepFreeze(value: unknown, shared: ReadonlySet<object>, seen: Set<object>): void {
+  if (typeof value !== 'object' || value === null || seen.has(value)) return;
+  seen.add(value);
+  const proto = Object.getPrototypeOf(value) as object | null;
+  const activeMove = Object.hasOwn(value, 'hit') && (Object.hasOwn(value, 'id') || Object.hasOwn(value, 'move'));
+  if (proto !== null && shared.has(proto) && !activeMove) return;
+  for (const [key, child] of Object.entries(value)) {
+    // Every standard deserialization normalizes the set objects in place (pokemon.mjs:94-150).
+    if (key === 'set' || key === 'team') continue;
+    deepFreeze(child, shared, seen);
+  }
+  Object.freeze(value);
+}
+
 describe('sim-fast-fork', () => {
   const positions = loadPositions();
   const byId = (id: string) => positions.find(position => position.id === id)!;
@@ -268,6 +282,19 @@ describe('sim-fast-fork', () => {
       }
     });
 
+    test('a position builds its template once and every later fork copies it (singles and doubles)', () => {
+      for (const id of ['smogtours-gen9ou-749828#23', 'gen9vgc2026regi-2629760324#6']) {
+        let templates = 0;
+        const clones = withSimFast(['clone'], () => {
+          setTemplateHook(() => { templates++; });
+          const root = createRootPosition(byId(id).serialized);
+          for (const seed of [...SEEDS, ...SEEDS]) forkBattle(root, seed);
+          return takeSimFastReport().counters.clones;
+        });
+        expect([templates, clones], id).toEqual([1, 4]);
+      }
+    });
+
     test('after a fallback the next fork is today\'s fork', () => {
       const position = positions[0];
       const today = withSimFast([], () => serializeBattleStable(forkBattle(createRootPosition(position.serialized), SEEDS[0])));
@@ -299,20 +326,6 @@ describe('sim-fast-fork', () => {
     });
   });
 
-  function deepFreeze(value: unknown, shared: ReadonlySet<object>, seen: Set<object>): void {
-    if (typeof value !== 'object' || value === null || seen.has(value)) return;
-    seen.add(value);
-    const proto = Object.getPrototypeOf(value) as object | null;
-    const activeMove = Object.hasOwn(value, 'hit') && (Object.hasOwn(value, 'id') || Object.hasOwn(value, 'move'));
-    if (proto !== null && shared.has(proto) && !activeMove) return;
-    for (const [key, child] of Object.entries(value)) {
-      // Every standard deserialization normalizes the set objects in place (pokemon.mjs:94-150).
-      if (key === 'set' || key === 'team') continue;
-      deepFreeze(child, shared, seen);
-    }
-    Object.freeze(value);
-  }
-
   const SEARCH_LEVERS: readonly (readonly SimFastLever[])[] = [['clone'], ['clone', 'dispatch']];
 
   describe('templates are never written', () => {
@@ -321,6 +334,7 @@ describe('sim-fast-fork', () => {
       : searchPosition(position.serialized, { depth: 1, samples: 1, tera: false, mode: 'matrix' }));
     const jobs: [string, 'mcts' | 'matrix'][] = [
       ['smogtours-gen9ou-749828#23', 'mcts'], ['gen9vgc2026regi-2629760324#6', 'mcts'], ['smogtours-gen9ou-749351#10', 'matrix'],
+      ['gen9vgc2026regi-2629760324#6', 'matrix'],
     ];
 
     for (const levers of SEARCH_LEVERS) {
@@ -343,6 +357,54 @@ describe('sim-fast-fork', () => {
       }, 600_000);
     }
   });
+});
+
+describe('sim-fast-templates-gen1-gen2', () => {
+  afterEach(() => {
+    setTemplateHook(null);
+    resetSimFastForTests();
+  });
+
+  const pokemonSet = (species: string, moves: string[]): PokemonSet => ({
+    name: species, species, item: '', ability: 'No Ability', moves, nature: 'Hardy', gender: '', level: 100,
+    evs: { hp: 252, atk: 252, def: 252, spa: 252, spd: 252, spe: 252 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+  });
+  const started = (formatid: string, p1: PokemonSet[], p2: PokemonSet[]) => advancePositionWithLog(createRootPosition(JSON.stringify(
+    State.serializeBattle(new Battle({ formatid: toID(formatid), seed: '1,2,3,4', p1: { name: 'Alpha', team: p1 }, p2: { name: 'Beta', team: p2 } })))),
+  `move ${toID(p1[0].moves[0])}`, `move ${toID(p2[0].moves[0])}`, SEEDS[0]).child;
+
+  function writtenHistoryMoves(formatid: string): string[] {
+    const dex = Dex.forFormat(Dex.formats.get(formatid));
+    return dex.moves.all().filter(move => move.category !== 'Status' && !move.isNonstandard && move.secondaries?.length).filter(move => {
+      const child = withSimFast([], () => positionBattle(started(formatid, [pokemonSet('Snorlax', [move.name])], [pokemonSet('Chansey', ['Splash'])])));
+      const last = child.sides[0].active[0]?.lastMove;
+      return last?.id === move.id && (last.secondaries ?? []).some(secondary => Object.hasOwn(secondary, 'category') || Object.hasOwn(secondary, 'type'));
+    }).map(move => move.name);
+  }
+
+  for (const formatid of ['gen1customgame', 'gen2customgame']) {
+    test(`frozen templates through a search after history moves the damage path wrote, results as today (${formatid})`, () => {
+      const found = writtenHistoryMoves(formatid);
+      expect(found.length, 'the damage path writes into history moves').toBeGreaterThan(3);
+      const spread = [0, 1, 2, 3, 4, 5].map(i => found[Math.floor(i * found.length / 6)]);
+      const child = withSimFast([], () => started(formatid, [pokemonSet('Snorlax', spread.slice(0, 3)), pokemonSet('Tauros', spread.slice(3))],
+        [pokemonSet('Chansey', spread.slice(3)), pokemonSet('Starmie', spread.slice(0, 3))]));
+      const run = () => JSON.stringify(mctsTreeSearch(child.serialized, { depth: 2, samples: 1, tera: false, mode: 'mcts', prove: true }, 0));
+      const today = withSimFast([], run);
+      for (const levers of [['clone'], ['clone', 'dispatch']] as const) {
+        let withHistory = 0;
+        const frozen = withSimFast(levers, () => {
+          setTemplateHook(battle => {
+            if (battle.sides.some(side => side.active[0]?.lastMove?.secondaries?.length)) withHistory++;
+            deepFreeze(battle, sharedClasses(battle), new Set());
+          });
+          return run();
+        });
+        expect(frozen, `${formatid} ${levers.join('+')}`).toBe(today);
+        expect(withHistory, `${formatid} templates holding a history move`).toBeGreaterThan(0);
+      }
+    }, 600_000);
+  }
 });
 
 await loadSimMods('gen9championsou');
@@ -557,6 +619,7 @@ describe('sim-fast-state', () => {
 
     test('under Node without the variable the default holds and nothing is forced', () => {
       withEnvironment(undefined, () => {
+        expect(SIM_FAST_DEFAULT).toEqual(['rules', 'clone', 'dispatch']);
         expect(simFastStatus()).toBe(SIM_FAST_DEFAULT.length > 0 ? 'active' : 'off');
         expect(() => breakSimFast('fallback', 'probe')).not.toThrow();
         expect(simFastStatus()).toBe('fallback');

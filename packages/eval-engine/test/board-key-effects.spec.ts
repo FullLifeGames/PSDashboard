@@ -160,26 +160,31 @@ describe.each(CASES)('the effect states are keyed on $name', ({ rules, mode, nam
     const abilities = rules.generation >= 3 ? dex.abilities.all().filter(ability => ability.exists && !ability.isNonstandard && ability.id !== 'noability').map(ability => ability.id) : [];
     const items = rules.generation >= 2 ? dex.items.all().filter(item => item.exists && !item.isNonstandard).map(item => item.id) : [];
     const fired = new Set<string>();
+    const stateful: { kind: 'ability' | 'item'; id: string; holder: Holder }[] = [];
     for (const [kind, ids] of [['ability', abilities], ['item', items]] as const) {
-      for (const id of ids.filter((_, index) => SWEEPS_FULL || index % 4 === 0)) {
+      for (const id of ids) {
         for (const holder of holders) {
           const probe = boardFor(rules, mode, move, { [holder]: { [kind]: id } });
           const state = holderBody(probe, holder)?.[kind === 'ability' ? 'abilityState' : 'itemState'] as unknown as Record<string, unknown> | undefined;
-          if (!state) continue;
-          for (const field of fieldsOf(state)) {
-            const pair = twoValues(state[field])!;
-            const boards = [0, 1].map(index => {
-              const battle = boardFor(rules, mode, move, { [holder]: { [kind]: id } });
-              (holderBody(battle, holder)![kind === 'ability' ? 'abilityState' : 'itemState'] as unknown as Record<string, unknown>)[field] = pair[index];
-              return battle;
-            });
-            rows++;
-            if (verdictOf(boards[0], boards[1], move) === 'wrong') wrong.push(`${name} hit: ${kind} ${id} on ${holder}, field ${field}`);
-            if (residualVerdict(boards[0], boards[1], fired) === 'wrong') wrong.push(`${name} end of turn: ${kind} ${id} on ${holder}, field ${field}`);
-          }
+          if (state && fieldsOf(state).length > 0) stateful.push({ kind, id, holder });
         }
       }
     }
+    for (const { kind, id, holder } of stateful.filter((_, index) => SWEEPS_FULL || index % 4 === 0)) {
+      const state = holderBody(boardFor(rules, mode, move, { [holder]: { [kind]: id } }), holder)![kind === 'ability' ? 'abilityState' : 'itemState'] as unknown as Record<string, unknown>;
+      for (const field of fieldsOf(state)) {
+        const pair = twoValues(state[field])!;
+        const boards = [0, 1].map(index => {
+          const battle = boardFor(rules, mode, move, { [holder]: { [kind]: id } });
+          (holderBody(battle, holder)![kind === 'ability' ? 'abilityState' : 'itemState'] as unknown as Record<string, unknown>)[field] = pair[index];
+          return battle;
+        });
+        rows++;
+        if (verdictOf(boards[0], boards[1], move) === 'wrong') wrong.push(`${name} hit: ${kind} ${id} on ${holder}, field ${field}`);
+        if (residualVerdict(boards[0], boards[1], fired) === 'wrong') wrong.push(`${name} end of turn: ${kind} ${id} on ${holder}, field ${field}`);
+      }
+    }
+    if (rules.generation >= 3) expect(stateful.length).toBeGreaterThan(0);
     expect(wrong).toEqual([]);
     if (rules.generation >= 3) expect(rows).toBeGreaterThan(0);
   });

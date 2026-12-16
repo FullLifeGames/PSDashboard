@@ -3,7 +3,7 @@
 
 /** One lever of the speed layer: rule tables, battle copy or the dispatch pre-check. */
 export type SimFastLever = 'rules' | 'clone' | 'dispatch';
-/** The layer's state: active, off, or stepped back after a hash mismatch or a fallback. */
+/** The layer's state: active, off, or stepped back after a hash mismatch (its levers) or a fallback (every lever). */
 export type SimFastStatus = 'active' | 'off' | 'hash-mismatch' | 'fallback';
 
 /** What the levers did between two reports. */
@@ -44,6 +44,7 @@ let configured = false;
 let levers: readonly SimFastLever[] = [];
 let forced = false;
 let broken: 'hash-mismatch' | 'fallback' | null = null;
+const brokenLevers = new Set<SimFastLever>();
 let changeHook: (() => void) | null = null;
 
 /** Parses EVAL_SIM_FAST: null when unset, [] for '0', every lever for '1', else the named list; unknown ones throw. */
@@ -66,7 +67,7 @@ function zeroCounters(): void {
 }
 
 function applyFlags(): void {
-  for (const lever of SIM_FAST_LEVERS) simFastFlags[lever] = broken === null && levers.includes(lever);
+  for (const lever of SIM_FAST_LEVERS) simFastFlags[lever] = !brokenLevers.has(lever) && levers.includes(lever);
   changeHook?.();
 }
 
@@ -96,10 +97,11 @@ export function onSimFastChange(hook: () => void): void {
   changeHook = hook;
 }
 
-/** Steps back to the standard path for the rest of the process; forced mode throws instead. */
-export function breakSimFast(status: 'hash-mismatch' | 'fallback', reason: string): void {
+/** Steps the named levers (default all) back to the standard path for the rest of the process; forced mode throws. */
+export function breakSimFast(status: 'hash-mismatch' | 'fallback', reason: string, stepped: readonly SimFastLever[] = SIM_FAST_LEVERS): void {
   if (forced) throw new Error(`sim-fast ${status}: ${reason}`);
   broken ??= status;
+  for (const lever of stepped) brokenLevers.add(lever);
   simFastCounters.fallbacks++;
   applyFlags();
 }
@@ -123,6 +125,7 @@ export function resetSimFastForTests(): void {
   levers = [];
   forced = false;
   broken = null;
+  brokenLevers.clear();
   zeroCounters();
   applyFlags();
 }

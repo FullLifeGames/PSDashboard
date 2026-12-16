@@ -108,6 +108,19 @@ describe.each(['doubles', 'singles'] as const)('worker client tree partials (%s)
     expect(heard[0].perSide.p1.length + heard[0].perSide.p2.length).toBeGreaterThan(0);
   });
 
+  test('every message carries the page\'s speed-layer levers, and each request\'s last answer, only that one, the worker\'s report', async () => {
+    localStorage.setItem('ps-replay-interceptor:sim-fast', 'clone');
+    onTestFinished(() => localStorage.removeItem('ps-replay-interceptor:sim-fast'));
+    await evaluate(BATTLES[game], () => undefined);
+    expect(treeMessages().length).toBeGreaterThan(0);
+    for (const request of posted) expect(request.simFast, request.type).toEqual(['clone']);
+    for (const request of posted) {
+      const reported = answered.filter(message => message.id === request.id).map(message => message.simFast !== undefined);
+      expect(reported, request.type).toEqual([...reported.slice(0, -1).map(() => false), true]);
+    }
+    expect(answered.some(message => message.type === 'partial')).toBe(true);
+  });
+
   test('without a listener no tree message asks for interim results', async () => {
     await evaluate(BATTLES[game]);
     expect(treeMessages().length).toBeGreaterThan(0);

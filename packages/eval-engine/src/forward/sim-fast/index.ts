@@ -18,12 +18,12 @@ let templateHook: ((battle: Battle) => void) | null = null;
 
 /** Lever rules: runs before the first `new Battle` of a format (deserializeFromParsed). */
 export function prepareFormat(formatid: string): void {
-  if (simFastOn('rules') && guardPasses()) ensureRuleTable(formatid);
+  if (simFastOn('rules') && guardPasses('rules')) ensureRuleTable(formatid);
 }
 
 /** Lever clone: a copy of a template (PRNG unset, history empty), or null when the lever is off or the copy broke. */
 export function copyBattle(template: Battle): Battle | null {
-  if (!simFastOn('clone') || !guardPasses()) return null;
+  if (!simFastOn('clone') || !guardPasses('clone')) return null;
   try {
     const copy = cloneBattle(template);
     simFastCounters.clones++;
@@ -39,13 +39,29 @@ interface CreatedKeys { battle: Keys; field: Keys; side: Keys; pokemon: Keys }
 type BattleOptions = ConstructorParameters<typeof Battle>[0];
 
 const createdByProto = new WeakMap<object, Map<string, CreatedKeys>>();
+const setText = new WeakMap<object, string>();
+
+function teamsKey(battle: Battle): string {
+  let key = battle.format.id;
+  for (const side of battle.sides) {
+    key += '\n';
+    for (const pokemon of side.pokemon) {
+      let text = setText.get(pokemon.set);
+      if (text === undefined) setText.set(pokemon.set, text = JSON.stringify(pokemon.set));
+      key += text;
+    }
+  }
+  return key;
+}
 
 function constructorKeys(battle: Battle): CreatedKeys {
   const proto = Object.getPrototypeOf(battle) as object;
-  let byFormat = createdByProto.get(proto);
-  if (!byFormat) createdByProto.set(proto, byFormat = new Map());
-  let created = byFormat.get(battle.format.id);
+  let byTeams = createdByProto.get(proto);
+  if (!byTeams) createdByProto.set(proto, byTeams = new Map());
+  const key = teamsKey(battle);
+  let created = byTeams.get(key);
   if (!created) {
+    if (byTeams.size >= 64) byTeams.clear();
     const options: BattleOptions = { formatid: battle.format.id, seed: battle.prngSeed, deserialized: true };
     for (const side of battle.sides) {
       options[side.id] = { name: side.name, team: side.pokemon.map(pokemon => JSON.parse(JSON.stringify(pokemon.set)) as PokemonSet) };
@@ -56,7 +72,7 @@ function constructorKeys(battle: Battle): CreatedKeys {
       battle: keysOf([fresh]), field: keysOf([fresh.field]), side: keysOf(fresh.sides),
       pokemon: keysOf(fresh.sides.flatMap(side => side.pokemon)),
     };
-    byFormat.set(battle.format.id, created);
+    byTeams.set(key, created);
   }
   return created;
 }
@@ -93,5 +109,5 @@ export function setTemplateHook(hook: ((battle: Battle) => void) | null): void {
 }
 
 export function prepareBattle(battle: Battle): void {
-  if (simFastOn('dispatch') && guardPasses()) attachDispatch(battle);
+  if (simFastOn('dispatch') && guardPasses('dispatch')) attachDispatch(battle);
 }
