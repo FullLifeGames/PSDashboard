@@ -214,10 +214,10 @@ describe.each([['singles', SINGLES], ['doubles', DOUBLES], ['Champions singles',
     expect(evalFeatures(battle).statusFix).toBeCloseTo((1 - appliedOf('tox')) * share(), 12);
   });
 
-  test('a Gliscor with Guts under burn: the burn is no cost, the fix is the whole discount', () => {
+  test('a Gliscor with Guts under burn: the burn is no cost, the fix is what the residual part took off', () => {
     const battle = board(format, 'Guts', 'brn');
     expect(right('guts', 'brn')).toBe(1);
-    expect(evalFeatures(battle).statusFix).toBeCloseTo((1 - appliedOf('brn')) * share(), 12);
+    expect(evalFeatures(battle).statusFix).toBeCloseTo((1 - appliedOf('psn')) / 2 * share(), 12);
   });
 
   test('bodies plus statusFix of the statused board equals the bodies of the healthy board', () => {

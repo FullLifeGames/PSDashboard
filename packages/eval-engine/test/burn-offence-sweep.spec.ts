@@ -284,12 +284,13 @@ function idleLoss(view: SimView, ability: string, status: 'brn' | 'psn', seed = 
   return (hp - body.hp) / body.maxhp;
 }
 
-function burnedPays(view: SimView, ability: string, moves: string[]): number {
+function burnedPays(view: SimView, ability: string, moves: string[], outOfPp = false): number {
   const mine = [mon('Snorlax', moves, { ability })];
   const foes = [mon('Snorlax', ['splash'])];
   if (view.doubles) { mine.push(mon('Snorlax', ['splash'])); foes.push(mon('Snorlax', ['splash'])); }
   const body = battleIn(view, mine, foes).sides[0].active[0]!;
   body.setStatus('brn', null, null, true);
+  if (outOfPp) for (const slot of body.moveSlots) slot.pp = 0;
   return 1 - statusApplied(body, BURN_APPLIED, POISON_APPLIED);
 }
 
@@ -301,6 +302,12 @@ describe.each(ALL_VIEWS)('the burn pays a residual part like poison and a halvin
   test('a body without ability pays the residual part by the simulator\'s burn against poison, and the whole discount with every move halved', () => {
     expect(burnedPays(view, 'noability', ['psychic'])).toBeCloseTo(typical, 2);
     expect(burnedPays(view, 'noability', ['tackle'])).toBeCloseTo(1 - BURN_APPLIED, 10);
+  });
+
+  test('a body with only status moves, or damaging moves out of PP, pays the residual part alone', () => {
+    const special = burnedPays(view, 'noability', ['psychic']);
+    expect(burnedPays(view, 'noability', ['splash'])).toBeCloseTo(special, 10);
+    expect(burnedPays(view, 'noability', ['tackle'], true)).toBeCloseTo(special, 10);
   });
 
   test('the halving part follows the share of halved moves', () => {

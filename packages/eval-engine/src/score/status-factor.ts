@@ -266,10 +266,9 @@ export function statusApplied(pokemon: Pokemon, applied: number, poisoned: numbe
   if (pokemon.status !== 'brn') return applied;
   const { dex } = pokemon.battle;
   const damaging = usableSlots(pokemon).filter(slot => dex.moves.get(slot.id).category !== 'Status');
-  if (damaging.length === 0) return applied;
   const ability = abilitySuppressed(pokemon) ? '' : pokemon.ability;
   const foes = foesOf(pokemon);
   const halved = damaging.reduce((sum, slot) => sum + halvedBy(pokemon, ability, slot.id, foes), 0);
   const { typical, paid } = residualPart(pokemon, 1 - applied, poisoned, blind);
-  return 1 - paid - ((1 - applied - typical) * halved) / damaging.length;
+  return 1 - paid - ((1 - applied - typical) * halved) / Math.max(1, damaging.length);
 }
