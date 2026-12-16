@@ -205,8 +205,7 @@ describe('horizon-trend tiebreak', () => {
     for (const [i, j] of probes) trends.set(cellKey(i, j), i === 3 ? 0.26 : 0);
     expect(applyTrendExtrapolation(matrix, result, trends, 0.5)).toBe(true);
     expect(result.perSide.p1[0].choice).toBe('p1c3');
-    // The row's own value plus lambda * trend: 0.5 * 0.26.
-    expect(result.perSide.p1[0].ev).toBeCloseTo(third - gap + 0.13, 10);
+    expect(result.perSide.p1[0].ev).toBeCloseTo(third - gap + 0.5 * 0.26, 10);
   });
 
   test('a tie of five rows reorders whole, and the row outside the margin keeps its place', () => {
