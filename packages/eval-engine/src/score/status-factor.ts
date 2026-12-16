@@ -1,6 +1,7 @@
 import { PRNG, toID, type Battle, type ID, type Pokemon, type PokemonSet } from '@pkmn/sim';
 import { customGameOf } from '@fulllifegames/replay-core';
 import { categoryAtUse, picksItsCategory, twinBattle } from '../sim-ask/index.ts';
+import { abilitySuppressed } from '../calc/body.ts';
 import { usableSlots } from './threat.ts';
 
 const PLAYED = new Set(['brn', 'par', 'psn', 'tox']);
@@ -258,7 +259,7 @@ export function statusApplied(pokemon: Pokemon, applied: number): number {
   const { dex } = pokemon.battle;
   const damaging = usableSlots(pokemon).filter(slot => dex.moves.get(slot.id).category !== 'Status');
   if (damaging.length === 0) return applied;
-  const ability = pokemon.ignoringAbility() ? '' : pokemon.ability;
+  const ability = abilitySuppressed(pokemon) ? '' : pokemon.ability;
   const foes = foesOf(pokemon);
   const halved = damaging.reduce((sum, slot) => sum + halvedBy(pokemon, ability, slot.id, foes), 0);
   return 1 - ((1 - applied) * halved) / damaging.length;

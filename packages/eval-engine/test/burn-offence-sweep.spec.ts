@@ -239,3 +239,28 @@ describe.each(ALL_VIEWS.filter(view => pickersOf(view).length > 0))('a burned bo
     expect(seen).toContain(1);
   });
 });
+
+function burnedShare(view: SimView, ability: string, benched: boolean): number | null {
+  const set = mon('Snorlax', ['tackle', 'moonblast'], { ability });
+  const filler = () => mon('Snorlax', ['splash']);
+  const mine = view.doubles ? (benched ? [filler(), filler(), set, filler()] : [set, filler(), filler(), filler()]) : (benched ? [filler(), set] : [set, filler()]);
+  const battle = battleIn(view, mine, [filler(), ...(view.doubles ? [filler()] : [])]);
+  const body = battle.sides[0].pokemon[benched ? (view.doubles ? 2 : 1) : 0];
+  if (!body.setStatus('brn', null, null, true)) body.status = 'brn' as typeof body.status;
+  return (1 - statusApplied(body, HALF_APPLIED)) / (1 - HALF_APPLIED);
+}
+
+describe.each(ALL_VIEWS.filter(view => view.dex.gen >= 5))('a burned body on the bench reads its ability as it acts once active, $name', { timeout: 600_000 }, view => {
+  const changing = view.dex.abilities.all().filter(ability => ability.exists && !ability.isNonstandard && !ability.id.startsWith('noability'))
+    .map(ability => ability.name).filter(name => simulatorTruth(view, 'tackle', name, true) === 'whole');
+
+  test('the sweep finds an ability that stops the halving', () => {
+    expect(changing.length).toBeGreaterThan(0);
+  });
+
+  test.each(changing)('%s', ability => {
+    const [active, benched] = [burnedShare(view, ability, false), burnedShare(view, ability, true)];
+    expect(active).not.toBeNull();
+    expect(benched).toBe(active);
+  });
+});
