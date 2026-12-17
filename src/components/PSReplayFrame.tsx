@@ -69,6 +69,11 @@ function useLiveDocumentGeneration(log: string, liveUpdates: boolean): number {
   return seen.generation;
 }
 
+function lastTurnOf(log: string): number {
+  const turns = [...log.matchAll(/^\|turn\|(\d+)/gm)].map(match => Number(match[1]));
+  return turns.length ? Math.max(...turns) : 0;
+}
+
 function EmptyFrame({ height }: { height: number }) {
   return (
     <div style={{
@@ -135,6 +140,7 @@ function PSReplayFrameDocument({
   useEffect(() => () => followRef.current?.(), []);
   const reportTurn = !!onTurnChange;
   const [documentLog] = useState(initialDocumentLog);
+  const [lastTurn] = useState(() => lastTurnOf(documentLog));
   const [initialSeek] = useState(() => ({ seekTurn: documentSeekTurn, autoPlay }));
   // A live document seeks once, where it opened: a later seekTurn would end a turn playing in.
   const frameSeekTurn = liveUpdates ? initialSeek.seekTurn : seekTurn;
@@ -144,7 +150,7 @@ function PSReplayFrameDocument({
   });
   const lastReportedTurnRef = useTurnReports(onTurnChange, blobUrl);
   useSideReports(iframeRef, onSideChange);
-  useSeekTurn({ iframeRef, seekTurn: frameSeekTurn, autoPlay, blobUrl, liveUpdates, lastReportedTurnRef });
+  useSeekTurn({ iframeRef, seekTurn: frameSeekTurn, lastTurn, autoPlay, blobUrl, liveUpdates, lastReportedTurnRef });
   useSeekRequests(iframeRef, seekRequest);
   const viewerFailed = useViewerFailed(iframeRef, blobUrl);
   useLiveAppend({ iframeRef, liveUpdates, reloadKey, blobUrl, documentLog, log, seekTurn, liveAppendMode, liveAppendTurn });

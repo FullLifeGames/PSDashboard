@@ -176,7 +176,7 @@ describe('useSeekTurn', () => {
     vi.useFakeTimers();
     const { iframeRef, postMessage } = frame();
     const lastReportedTurnRef = { current: null as number | null };
-    renderHook(() => useSeekTurn({ iframeRef, seekTurn: 5, autoPlay: false, blobUrl: 'blob:test/1', liveUpdates: false, lastReportedTurnRef }));
+    renderHook(() => useSeekTurn({ iframeRef, seekTurn: 5, lastTurn: 9, autoPlay: false, blobUrl: 'blob:test/1', liveUpdates: false, lastReportedTurnRef }));
     expect(postMessage).toHaveBeenCalledWith({ type: 'ps-seek-turn', turn: 5, autoPlay: false }, '*');
     expect(postMessage).toHaveBeenCalledTimes(1);
 
@@ -194,7 +194,7 @@ describe('useSeekTurn', () => {
     const { iframeRef, postMessage } = frame();
     const lastReportedTurnRef = { current: 3 as number | null };
     const { rerender } = renderHook(
-      (props: { seekTurn: number; liveUpdates: boolean }) => useSeekTurn({ iframeRef, seekTurn: props.seekTurn, autoPlay: true, blobUrl: 'blob:test/1', liveUpdates: props.liveUpdates, lastReportedTurnRef }),
+      (props: { seekTurn: number; liveUpdates: boolean }) => useSeekTurn({ iframeRef, seekTurn: props.seekTurn, lastTurn: 9, autoPlay: true, blobUrl: 'blob:test/1', liveUpdates: props.liveUpdates, lastReportedTurnRef }),
       { initialProps: { seekTurn: 3, liveUpdates: false } },
     );
     expect(postMessage).not.toHaveBeenCalled();
@@ -209,11 +209,32 @@ describe('useSeekTurn', () => {
     expect(postMessage).toHaveBeenCalledTimes(afterFirst);
   });
 
+  test('a step back from past the log\'s last turn is sent although the frame reported that turn; a turn the frame played to is not', () => {
+    vi.useFakeTimers();
+    const { iframeRef, postMessage } = frame();
+    const lastReportedTurnRef = { current: 3 as number | null };
+    const { rerender } = renderHook(
+      (turn: number) => useSeekTurn({ iframeRef, seekTurn: turn, lastTurn: 3, autoPlay: false, blobUrl: 'blob:test/1', liveUpdates: false, lastReportedTurnRef }),
+      { initialProps: 4 },
+    );
+    act(() => vi.advanceTimersByTime(1500));
+    postMessage.mockClear();
+
+    rerender(3);
+    expect(postMessage).toHaveBeenCalledWith({ type: 'ps-seek-turn', turn: 3, autoPlay: false }, '*');
+    act(() => vi.advanceTimersByTime(1500));
+    postMessage.mockClear();
+
+    lastReportedTurnRef.current = 2;
+    rerender(2);
+    expect(postMessage).not.toHaveBeenCalled();
+  });
+
   test('a live frame that reports ready stops its retries: a late retry would cut short a turn its appends play', () => {
     vi.useFakeTimers();
     const { iframeRef, postMessage } = frame();
     const lastReportedTurnRef = { current: null as number | null };
-    renderHook(() => useSeekTurn({ iframeRef, seekTurn: 4, autoPlay: false, blobUrl: 'blob:test/1', liveUpdates: true, lastReportedTurnRef }));
+    renderHook(() => useSeekTurn({ iframeRef, seekTurn: 4, lastTurn: 9, autoPlay: false, blobUrl: 'blob:test/1', liveUpdates: true, lastReportedTurnRef }));
     act(() => vi.advanceTimersByTime(200));
     expect(postMessage).toHaveBeenCalledTimes(2);
     reportReady(iframeRef);

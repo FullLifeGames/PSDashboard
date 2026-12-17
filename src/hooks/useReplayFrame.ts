@@ -7,7 +7,6 @@ type FrameRef = React.RefObject<HTMLIFrameElement | null>;
 
 export type FrameSide = 'p1' | 'p2';
 
-// `id` names one request across its retries: the bridge runs a play seek with an id once.
 const postSeek = (iframeRef: FrameRef, turn: number, autoPlay: boolean, id?: number) =>
   iframeRef.current?.contentWindow?.postMessage(id === undefined ? { type: 'ps-seek-turn', turn, autoPlay } : { type: 'ps-seek-turn', turn, autoPlay, id }, '*');
 
@@ -125,18 +124,22 @@ export function useSideReports(iframeRef: FrameRef, onSideChange: ((side: FrameS
 export function useSeekTurn(args: {
   iframeRef: FrameRef;
   seekTurn: number | undefined;
+  lastTurn: number;
   autoPlay: boolean | undefined;
   blobUrl: string | null;
   liveUpdates: boolean;
   lastReportedTurnRef: React.RefObject<number | null>;
 }) {
-  const { iframeRef, seekTurn, autoPlay, blobUrl, liveUpdates, lastReportedTurnRef } = args;
+  const { iframeRef, seekTurn, lastTurn, autoPlay, blobUrl, liveUpdates, lastReportedTurnRef } = args;
   const didInitialLiveSeekRef = useRef(false);
+  const previousSeekRef = useRef<number | null>(null);
   useEffect(() => {
     if (seekTurn == null) return;
+    const previous = previousSeekRef.current;
+    previousSeekRef.current = seekTurn;
     if (liveUpdates && didInitialLiveSeekRef.current) return;
     // seekTurn may only echo a turn the iframe reported (Play/Next inside the embed); re-seeking would pause playback.
-    if (!liveUpdates && lastReportedTurnRef.current === seekTurn) return;
+    if (!liveUpdates && lastReportedTurnRef.current === seekTurn && !(previous !== null && previous > lastTurn)) return;
     const sendSeek = () => postSeek(iframeRef, seekTurn, !!autoPlay);
     didInitialLiveSeekRef.current = true;
     sendSeek();
@@ -155,7 +158,7 @@ export function useSeekTurn(args: {
       window.clearTimeout(stopRetry);
       window.removeEventListener('message', handler);
     };
-  }, [seekTurn, autoPlay, blobUrl, liveUpdates, iframeRef, lastReportedTurnRef]);
+  }, [seekTurn, lastTurn, autoPlay, blobUrl, liveUpdates, iframeRef, lastReportedTurnRef]);
 }
 
 export interface SeekRequest {

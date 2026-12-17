@@ -22,6 +22,7 @@ export type ReplayWindow = Window & {
       turn?: number;
       currentStep?: number;
       paused?: boolean;
+      ended?: boolean;
       seeking?: number | null;
       atQueueEnd?: boolean;
       viewpointSwitched?: boolean;
@@ -61,6 +62,16 @@ export async function expectReplaySettled(frame: Frame) {
     const battle = (window as ReplayWindow).Replays?.battle;
     return !!battle && battle.seeking === null && battle.atQueueEnd === true;
   }), { timeout: 60_000 }).toBe(true);
+}
+
+export async function expectFrameAtTurnStart(page: Page, frame: Frame) {
+  await expect.poll(async () => {
+    const turn = Number(await page.locator('.ps-branch-bar input[type="range"]').inputValue());
+    return frame.evaluate(shown => {
+      const battle = (window as ReplayWindow).Replays?.battle;
+      return !!battle && battle.turn === shown && battle.paused === true && !battle.ended && battle.seeking === null;
+    }, turn);
+  }, { timeout: 30_000 }).toBe(true);
 }
 
 export type DockSlotKey = 'p1a' | 'p1b' | 'p2a' | 'p2b';

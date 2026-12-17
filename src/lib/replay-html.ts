@@ -122,9 +122,8 @@ const REPLAY_BRIDGE_BODY = `
     var battle = Replays.battle;
     var seek = pendingSeek;
     pendingSeek = null;
-    // A play seek with an id is the app's own request (Watch from turn N). It runs once per id whatever the battle does at
-    // the time: a frame that already plays at or past the turn is the case the guards below would drop. Its retries carry
-    // the same id and change nothing.
+    // A play seek with an id is the app's own request (Watch from turn N): it runs once per id, even where the guards below
+    // would drop it. Its retries carry the same id and change nothing.
     var first = typeof seek.id === 'number' && seek.id !== lastSeekId;
     if (first) lastSeekId = seek.id;
     if (seek.autoPlay && typeof seek.id === 'number') {
@@ -133,9 +132,7 @@ const REPLAY_BRIDGE_BODY = `
       waitSeekEnd(battle);
       return;
     }
-    // Parent-side retries land here after the seek finished — or while the
-    // very same seek is still scrubbing: nothing to do either way.
-    // battle.turn keeps the last played turn while that turn plays in and after the game ended.
+    // Retries land here after the seek finished or while it scrubs. battle.turn stays on the last turn while it plays in or ended.
     if (battle.seeking === null && battle.turn === seek.turn && !seek.autoPlay && !battle.ended && (battle.paused || !first)) return;
     if (battle.seeking !== null && battle.seeking === seek.turn && !seek.autoPlay) return;
     // Same for play-seeks: a retry while the battle already plays at/past the
