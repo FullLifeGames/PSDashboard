@@ -1,15 +1,16 @@
 import { useCallback, useState } from 'react';
 
-/** `ask(what, run)` runs at once and returns false when nothing is unsaved, else holds the action and returns true. */
+/** `ask(what, run, closes)` runs at once, or holds the action (true) when a variation is unsaved or `closes` is set. */
 export function useLeaveAsk(unsaved: (() => boolean) | undefined, active = true) {
   const [held, setHeld] = useState<{ message: string; run: () => void } | null>(null);
   if (!active && held) setHeld(null);
-  const ask = useCallback((what: string, run: () => void): boolean => {
-    if (!unsaved?.()) {
+  const ask = useCallback((what: string, run: () => void, closes = false): boolean => {
+    const unsavedNow = !!unsaved?.();
+    if (!unsavedNow && !closes) {
       run();
       return false;
     }
-    setHeld({ message: `The open variation is not saved. ${what} closes it.`, run });
+    setHeld({ message: unsavedNow ? `The open variation is not saved. ${what} closes it.` : `${what} closes the open variation.`, run });
     return true;
   }, [unsaved]);
   const question = held && {

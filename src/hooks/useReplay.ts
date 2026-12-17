@@ -28,20 +28,23 @@ export interface LoadReplayResult {
   error: string | null;
 }
 
+const NO_REPLAY: ReplayState = {
+  loading: false,
+  error: null,
+  replayData: null,
+  snapshots: [],
+  observations: [],
+  speedOrders: [],
+  hpEvidence: [],
+  p1Info: null,
+  opponentInfo: null,
+  itemJudge: null,
+  byLink: false,
+};
+
 export function useReplay() {
-  const [state, setState] = useState<ReplayState>({
-    loading: false,
-    error: null,
-    replayData: null,
-    snapshots: [],
-    observations: [],
-    speedOrders: [],
-    hpEvidence: [],
-    p1Info: null,
-    opponentInfo: null,
-    itemJudge: null,
-    byLink: false,
-  });
+  const [state, setState] = useState<ReplayState>(NO_REPLAY);
+  const closeReplay = useCallback(() => setState(NO_REPLAY), []);
 
   const runLoad = useCallback(async (task: () => Promise<ReplayData>, given?: { p1: OpponentTeamInfo; p2: OpponentTeamInfo }, byLink = false): Promise<LoadReplayResult> => {
     setState(prev => ({ ...prev, loading: true, error: null }));
@@ -89,5 +92,5 @@ export function useReplay() {
     [runLoad],
   );
 
-  return { ...state, loadReplay, loadReplayFile, openGame, extendGame };
+  return { ...state, loadReplay, loadReplayFile, openGame, extendGame, closeReplay };
 }
