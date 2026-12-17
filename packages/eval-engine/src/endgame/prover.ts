@@ -1,17 +1,17 @@
 import type { Battle } from '@pkmn/sim';
-import { sideIndex } from '@fulllifegames/replay-core';
 import { createMatchupCache, type MatchupCache, type StaticRuleset } from '../eval-function.ts';
 import { createRootPosition, legalChoices, positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
 import { isCombined } from '../search/hints.ts';
 import { leafValue } from '../search/leaf.ts';
 import { searchOptions } from '../search/options.ts';
 import { MIN_FORCED_MASS, type ForcedWinCaveat, type ForcedWinProof, type TeraAllowance } from '../types.ts';
-import { endgameChildren, type EndgameChild, type EndgameChildren } from './children.ts';
-import { delayMass, readDelay } from './delay-rule.ts';
+import { endgameChildren, type EndgameChildren } from './children.ts';
+import { readDelay } from './delay-rule.ts';
 import { endgameKey } from './key.ts';
+import { cellProof, worse } from './prover-cell.ts';
 import { proveChildren } from './prover-children.ts';
 import { helpedSources } from './prover-helping.ts';
-import { critable, NONE, openFields, orderByOdds, dominates, orderByRanking, minWithin, other, proofCaveat, proofTurns, sumWithin, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
+import { NONE, openFields, orderByOdds, orderByRanking, minWithin, other, proofCaveat, proofTurns, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
 import { cachedStrike, rootChoiceFields } from './prover-strike.ts';
 
 export { dominates } from './prover-order.ts';
@@ -50,11 +50,6 @@ interface ReplyProof { proven: Proven; cells: CellProof[]; plan?: ProofPlan; cho
 /** The defaults are the production path. */
 export interface ProverExtras { floor?: number; plan?: boolean; onWork?: (share: number) => void }
 interface ProverOptions { tera?: TeraAllowance; sleepClause?: boolean; ruleset?: StaticRuleset }
-
-const CAVEAT_RANK: Record<ForcedWinCaveat, number> = { none: 0, 'barring-crit': 1, 'middle-roll': 2, 'sampled-rolls': 3 };
-const worse = (a: ForcedWinCaveat, b: ForcedWinCaveat): ForcedWinCaveat => (CAVEAT_RANK[b] > CAVEAT_RANK[a] ? b : a);
-
-const sampled = (root: Battle, cell: Cell): boolean => cell.plain && (root.gameType !== 'singles' || cell.spread);
 
 export class ForcedWinProver {
   /** Swapped for a fresh map during a lazy pass: a lazy mass must never answer the full pass. */
@@ -280,56 +275,7 @@ export class ForcedWinProver {
     const floor = !read && view.missing.length === 0 ? this.floor : 0;
     // A turned child that ended costs no cell and no state, so the lazy pass reads it.
     const proofs = proveChildren(view.children, sources, floor, (child, index) => (!read?.delays[index] && !(this.lazy && child.turned && !child.ended) ? this.prove(child.position, ply + 1) : NONE));
-    let mass = 0;
-    let turns = 0;
-    let delayShare = 0;
-    let delay: string | undefined;
-    let caveat = this.cellCaveat(root, cell, view, proofs);
-    const credited: Array<[number, number[]]> = [];
-    const credit = (share: number, proof: Proven, child: EndgameChild) => {
-      mass += share * proof.mass;
-      credited.push([share, proof.within]);
-      if (proof.mass > 0) {
-        if (child.rolled && !child.ended) caveat = worse(caveat, 'middle-roll');
-        turns = Math.max(turns, proof.turns);
-        caveat = worse(caveat, proof.caveat);
-        delay ??= proof.delay;
-      }
-    };
-    proofs.forEach((proof, index) => (read?.delays[index] ? (delayShare += view.children[index].share) : credit(view.children[index].share, proof, view.children[index])));
-    for (const gap of view.missing) {
-      const index = view.children.findIndex(child => child.key !== undefined && dominates(child.key, gap.key, view.events, this.side));
-      if (index >= 0) credit(gap.share, proofs[index], view.children[index]);
-    }
-    const within = sumWithin(credited, delayShare, turns + 1);
-    if (read) {
-      mass = delayMass(mass, delayShare);
-      if (mass > 0) delay = read.move;
-      // The delay children read as the cell itself (the parent with a weaker stall): the bar's open share is 1 - mass.
-      read.delays.forEach((isDelay, index) => { if (isDelay) proofs[index] = { mass, turns, caveat, within }; });
-    }
-    return { cell: view, proofs, proven: { mass, turns: turns + 1, caveat, within, ...(delay ? { delay } : {}) } };
-  }
-
-  private cellCaveat(root: Battle, cell: Cell, view: Cell, proofs: Proven[]): ForcedWinCaveat {
-    if (cell.tree) return 'none';
-    return sampled(root, cell) ? 'sampled-rolls' : this.survivedHit(root, view, proofs) ? 'barring-crit' : 'none';
-  }
-
-  /** A defender hit by a critable move and still standing in a PROVEN child: the class plan never priced the crit. */
-  private survivedHit(root: Battle, cell: Cell, proofs: Proven[]): boolean {
-    for (const side of ['p1', 'p2'] as const) {
-      const choice = side === 'p1' ? cell.p1Choice : cell.p2Choice;
-      if (!critable(root, choice)) continue;
-      const defender = root.sides[sideIndex(other(side))].active[0];
-      if (!defender) continue;
-      for (const [index, child] of cell.children.entries()) {
-        if (proofs[index].mass === 0) continue;
-        const after = positionBattle(child.position).sides[sideIndex(other(side))].pokemon.find(mon => mon.name === defender.name);
-        if (after && !after.fainted && after.hp < defender.hp) return true;
-      }
-    }
-    return false;
+    return cellProof(root, cell, view, proofs, read, this.side);
   }
 }
 
