@@ -154,6 +154,21 @@ describe.each(SWEEP_CASES)('the offer follows the state: $name', ({ rules, mode 
     }
   });
 
+  test('a user that a contact hit can faint still offers the counts the die rolls', () => {
+    const dex = dexOfRules(rules);
+    if (!has(rules, 'abilities', 'roughskin') || !dex.species.get('Cinccino').exists || !dex.moves.get('tailslap').exists) return;
+    play('lowhp');
+    const offerAt = (a: { item?: string; ability?: string }) => {
+      const board = outfitBoard(rules, mode, { species: 'Cinccino', moves: ['tailslap'], ...a }, { species: 'Garchomp', ability: 'Rough Skin' });
+      board.sides[0].active[0]!.hp = 1;
+      return offeredDice(board, 'p1a', choice('tailslap')).filter(offer => offer.name.kind === 'hit-count');
+    };
+    const hitsOf = (offers: DieOffer[]): number[] => offers.flatMap(offer => offer.results.map(result => ('hits' in result ? result.hits : -1)));
+    expect(hitsOf(offerAt({}))).toEqual([2, 3, 4, 5]);
+    if (has(rules, 'items', 'loadeddice')) expect(hitsOf(offerAt({ item: 'Loaded Dice' }))).toEqual([4, 5]);
+    if (has(rules, 'abilities', 'skilllink')) expect(hitsOf(offerAt({ ability: 'Skill Link' }))).toEqual([5]);
+  });
+
   test('a stalling die exists on the second use only', () => {
     const dex = dexOfRules(rules);
     const move = ['protect', 'detect'].find(id => dex.moves.get(id).exists && dex.moves.get(id).gen <= dex.gen);
@@ -174,7 +189,7 @@ describe.each(SWEEP_CASES)('the offer follows the state: $name', ({ rules, mode 
 });
 
 describe('the offer rows played', () => {
-  test.each(['kingsrock', 'abilities', 'skilllink', 'loadeddice', 'stalling', 'gen2'])('%s', row => {
+  test.each(['kingsrock', 'abilities', 'skilllink', 'loadeddice', 'lowhp', 'stalling', 'gen2'])('%s', row => {
     expect(played.get(row) ?? 0, row).toBeGreaterThan(0);
   });
 });

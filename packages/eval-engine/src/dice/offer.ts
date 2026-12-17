@@ -151,8 +151,8 @@ export function secondaryDiceOf(battle: Battle, userSlot: string, moveId: string
   return entriesOn(copy, user, move, target).map(entry => ({ effectId: secondaryEffectId(entry), chance: chanceOfEntry(entry.chance) }));
 }
 
-function makeFoesUnfaintable(battle: Battle, userSlot: string): void {
-  for (const foe of battle.sides.flatMap(side => side.active)) if (foe && foe.getSlot() !== userSlot) foe.hp = foe.maxhp = 100_000;
+function makeBodiesUnfaintable(battle: Battle): void {
+  for (const body of battle.sides.flatMap(side => side.active)) if (body) body.hp = body.maxhp = 100_000;
 }
 
 function hitCountOffers(copy: Battle, user: Pokemon, move: ActiveMove, base: Base, targets: Pokemon[]): DieOffer[] {
@@ -161,7 +161,7 @@ function hitCountOffers(copy: Battle, user: Pokemon, move: ActiveMove, base: Bas
   if (!aimed || !(Array.isArray(multihit) || (typeof multihit === 'number' && multihit >= 2))) return [];
   const [userSlot, aimedSlot] = [user.getSlot(), aimed.getSlot()];
   const play = (battle: Battle): void => {
-    makeFoesUnfaintable(battle, userSlot);
+    makeBodiesUnfaintable(battle);
     battle.actions.useMove(move.id, bodyAt(battle, userSlot)!, { target: bodyAt(battle, aimedSlot) });
   };
   const name: DieName = { ...base, kind: 'hit-count' };
