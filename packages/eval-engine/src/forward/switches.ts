@@ -1,6 +1,6 @@
 import { PRNG } from '@pkmn/sim';
 import type { Battle, PRNGSeed, Side } from '@pkmn/sim';
-import { createMatchupCache, evaluatePosition } from '../eval-function.ts';
+import { createMatchupCache, evaluatePosition, type MatchupCache } from '../eval-function.ts';
 import type { StaticRuleset } from '../score/weights.ts';
 import { battleRuleset } from './ruleset.ts';
 import { sideIndex } from '@fulllifegames/replay-core';
@@ -97,16 +97,29 @@ export function answerFollowUps(
   return 'pending';
 }
 
+const BENCH_MEMO_ENTRIES = 20_000;
+const FULL_HAPPINESS = 255;
+let benchMemo: { dex: Battle['dex']; memo: MatchupCache } | null = null;
+
+// The memo key names neither the Dex nor a body's happiness (Return, Frustration), and both may change with the game.
+function benchMemoOf(battle: Battle, ruleset: StaticRuleset): MatchupCache {
+  if (battle.sides.some(side => side.pokemon.some(pokemon => pokemon.happiness !== FULL_HAPPINESS))) return createMatchupCache(ruleset);
+  const stale = benchMemo?.dex !== battle.dex || benchMemo.memo.ruleset !== ruleset || benchMemo.memo.size > BENCH_MEMO_ENTRIES;
+  if (!benchMemo || stale) benchMemo = { dex: battle.dex, memo: createMatchupCache(ruleset) };
+  return benchMemo.memo;
+}
+
 function bestAssignment(side: Side, midTurn: () => Battle, seed: PRNGSeed, assignments: string[], ruleset: StaticRuleset): string {
   let best = assignments[0];
   if (assignments.length > 1) {
     const perspective = side.id === 'p1' ? 1 : -1;
     let bestValue = -Infinity;
+    const memo = benchMemoOf(side.battle, ruleset);
     for (const candidate of assignments) {
       const trial = midTurn();
       trial.prng = new PRNG(seed);
       if (!trial.choose(side.id as 'p1' | 'p2', candidate)) continue;
-      const value = perspective * evaluatePosition(trial, createMatchupCache(ruleset));
+      const value = perspective * evaluatePosition(trial, memo);
       if (value > bestValue) {
         bestValue = value;
         best = candidate;

@@ -1,5 +1,5 @@
 import { test, expect, describe } from 'vitest';
-import { Battle, Teams, toID } from '@pkmn/sim';
+import { Battle, PRNG, State, Teams, toID } from '@pkmn/sim';
 import type { Pokemon, PokemonSet } from '@pkmn/sim';
 import { createMatchupCache, pairThreat, threatGetter, boostedFraction, singleMoveFraction } from '../src/score/threat';
 import { battleOf, powerInTurn } from './power-oracle';
@@ -10,8 +10,8 @@ import { active, set } from './move-oracle';
 import { doublesRoot } from './pair-battles';
 import { hazardEntryFraction } from '../src/score/hazards';
 import { evalFeatures } from '../src/score/features';
-
-// Super Fang, Nature's Madness and Ruination deal half the target's CURRENT HP: the memo key must carry it.
+import { evaluatePosition } from '../src/eval-function';
+import { resolveForcedSwitches } from '../src/forward/switches';
 
 const makeSet = (species: string, moves: string[]): PokemonSet => ({
   name: species, species, item: '', ability: 'No Ability', moves,
@@ -114,6 +114,45 @@ describe('matchup memo', () => {
     expect(cached(attacker, defender)).toEqual(full);
     expect(cached(attacker, defender)).toEqual(pairThreat(attacker, defender, battle));
     expect(cache.size).toBe(1);
+  });
+});
+
+describe('the memo of the greedy replacement', () => {
+  // Leech Life has 20 power before Gen 7 and 80 from Gen 7 on; Return has 102 at full happiness and 1 at none.
+  const BENCHES = {
+    dex: [{ ...makeSet('Golbat', ['leechlife']), name: 'Leech Life' }, { ...makeSet('Golbat', ['wingattack']), name: 'Wing Attack' }],
+    happiness: [{ ...makeSet('Raticate', ['return']), name: 'Return' }, { ...makeSet('Raticate', ['bodyslam']), name: 'Body Slam' }],
+  };
+  function fallen(format: string, bench: PokemonSet[], happiness: number): Battle {
+    const lead = [makeSet('Pikachu', ['memento']), makeSet('Eevee', ['splash'])];
+    const doubles = format.includes('doubles');
+    const battle = battleOf(format, [...lead.slice(0, doubles ? 2 : 1), ...bench.map(mon => ({ ...mon, happiness }))], [makeSet('Umbreon', ['splash', 'payback']), makeSet('Slowking', ['splash', 'surf']), makeSet('Blissey', ['splash', 'icebeam'])]);
+    battle.choose('p1', doubles ? 'move 1 1, move 1' : 'move 1');
+    battle.choose('p2', doubles ? 'move 1, move 1' : 'move 1');
+    return battle;
+  }
+  const choicesOf = (battle: Battle): string[] => (battle.gameType === 'doubles' ? ['switch 3, pass', 'switch 4, pass'] : ['switch 2', 'switch 3']);
+  function freshPick(battle: Battle): string {
+    const values = choicesOf(battle).map(choice => {
+      const trial = State.deserializeBattle(State.serializeBattle(battle));
+      trial.prng = new PRNG('1,2,3,4');
+      expect(trial.choose('p1', choice)).toBe(true);
+      return { label: trial.sides[0].active[0].name, value: evaluatePosition(trial, createMatchupCache()) };
+    });
+    return values.reduce((best, entry) => (entry.value > best.value ? entry : best)).label;
+  }
+
+  test.each([['singles', ''], ['doubles', 'doubles']])('%s: boards of other games before it leave the pick as a fresh memo reads it', (_name, kind) => {
+    const boards = [
+      ...['gen6', 'gen7', 'gen6'].map(gen => fallen(`${gen}${kind}customgame`, BENCHES.dex, 255)),
+      ...[255, 0, 255].map(happiness => fallen(`gen7${kind}customgame`, BENCHES.happiness, happiness)),
+    ];
+    const fresh = boards.map(freshPick);
+    expect(fresh).toEqual(['Wing Attack', 'Leech Life', 'Wing Attack', 'Return', 'Body Slam', 'Return']);
+    expect(boards.map(battle => {
+      resolveForcedSwitches(battle, '1,2,3,4');
+      return battle.sides[0].active[0].name;
+    })).toEqual(fresh);
   });
 });
 
