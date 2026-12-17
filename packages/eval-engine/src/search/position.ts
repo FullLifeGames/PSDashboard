@@ -25,18 +25,19 @@ import { forcedWinFor } from './forced-win.ts';
 import { rootOptions, rootPayload } from './root-setup.ts';
 import { applyForcedWin, forcedWinInput } from './forced-win-apply.ts';
 import { perfCount, perfSync } from '../perf-trace.ts';
-import { buildMatrix, cellValueMemo, maximinRows, minimaxColumns, type Matrix, type SearchCallbacks } from './matrix.ts';
+import { buildMatrix, cellValueMemo, guaranteedValues, maximinRows, minimaxColumns, type Matrix, type SearchCallbacks } from './matrix.ts';
 import { benchOrder, callbacksToGiven, executorToGiven, resultToGiven } from './bench-order.ts';
 import { playLines } from './lines.ts';
 import { turnSearch } from './turn-search.ts';
 
 
-/** Score-focused depth-1 search with alpha/beta cutoffs: matches `searchPosition` in score, interval and tops only. */
+/** Depth-1 search with alpha/beta cutoffs: `searchPosition`'s score, interval and, with `rows`, its tops. */
 export function subSearchDepth1(
   serializedBattle: string,
   settings: EvalSettings,
   matchupCache: MatchupCache = createMatchupCache(settings.ruleset),
   light = false,
+  rows = true,
 ): EvalResult {
   const root = createRootPosition(serializedBattle, settings.ruleset);
   const battle = positionBattle(root);
@@ -53,6 +54,7 @@ export function subSearchDepth1(
   }
 
   const cellValue = cellValueMemo(root, countFainted(battle), p1Options, p2Options, settings.samples, matchupCache);
+  if (!rows) return betweenBounds(guaranteedValues(cellValue, p1Options.length, p2Options.length), { p1: [], p2: [] });
   const { v1, bestI, bestIPunish } = maximinRows(cellValue, p1Options.length, p2Options.length);
   const { v2, bestJ, bestJPunish } = minimaxColumns(cellValue, p1Options.length, p2Options.length);
   const p1Top: RankedChoice = {
@@ -63,13 +65,11 @@ export function subSearchDepth1(
     choice: p2Options[bestJ].choice, label: p2Options[bestJ].label,
     worstCase: -v2, expected: -v2, ev: -v2, punishedBy: p1Options[bestJPunish].label,
   };
-  return {
-    score: (v1 + v2) / 2,
-    interval: Math.max(0, v2 - v1),
-    depthCompleted: 1,
-    perSide: { p1: [p1Top], p2: [p2Top] },
-  };
+  return betweenBounds({ v1, v2 }, { p1: [p1Top], p2: [p2Top] });
 }
+
+const betweenBounds = ({ v1, v2 }: { v1: number; v2: number }, perSide: EvalResult['perSide']): EvalResult =>
+  ({ score: (v1 + v2) / 2, interval: Math.max(0, v2 - v1), depthCompleted: 1, perSide });
 
 function subSearch(serializedBattle: string, settings: EvalSettings, matchupCache: MatchupCache): EvalResult {
   return settings.depth === 1
@@ -126,7 +126,7 @@ function applyTrendLayers(
 ): EvalResult {
   if (!(!stopped && !restrictCandidates && !isCombined(p1Options) && !isCombined(p2Options))) return result;
   const settings: EvalSettings = { ...state.settings, depth: 1, samples: 1, keepPlayed: undefined };
-  const search = (serialized: string) => subSearch(serialized, settings, state.matchupCache);
+  const search = (serialized: string) => subSearchDepth1(serialized, settings, state.matchupCache, false, false);
   const played = playedChoicesOf(result, state.settings.keepPlayed, rulesOfBattle(positionBattle(state.root)));
   const probes = selectTieProbeCells(state.matrix, result, state.trendMap, played);
   for (const [i, j] of probes) {
@@ -317,7 +317,7 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
       return out;
     },
     async subSearch(job) {
-      if (job.draw) return probeDraw(root, job.p1Choice, job.p2Choice, job.draw, serialized => subSearch(serialized, job.settings, matchupCache), matchupCache);
+      if (job.draw) return probeDraw(root, job.p1Choice, job.p2Choice, job.draw, serialized => subSearchDepth1(serialized, job.settings, matchupCache, false, false), matchupCache);
       const child = advancePosition(root, job.p1Choice, job.p2Choice, cellSeeds(root, job.p1Choice, job.p2Choice)[0]);
       if (job.turn) return replacementTurn(child.serialized, job.settings, matchupCache);
       return withStaticPicks(subSearch(child.serialized, job.settings, matchupCache), child);
