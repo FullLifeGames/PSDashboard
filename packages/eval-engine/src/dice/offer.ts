@@ -3,13 +3,13 @@ import type { BranchSlotChoice } from '../branch-choices.ts';
 import { strengthMix } from '../calc/fickle.ts';
 import { copyOf } from '../sim-ask/copy.ts';
 import { fixedCountOffers } from './fixed-count.ts';
-import { reachableOptions } from './learn.ts';
+import { reachableHits, reachableOptions } from './learn.ts';
 import { naturalTurn } from './play.ts';
 import { RecordingPRNG } from './prng.ts';
 import { chanceOfEntry, genShape, rollsAtTurnStart, secondaryEffectId } from './recognize.ts';
 import { readsStartRoll } from './start-roll.ts';
 import { probeCheck } from './status-probe.ts';
-import { dieKey, tieName, type DieName, type DieResult, type SecondaryEntry } from './types.ts';
+import { dieKey, tieName, type DieName, type DieResult, type ForcedDie, type SecondaryEntry } from './types.ts';
 import { watchBattle } from './watch.ts';
 
 /** The dice the panel offers for a move choice, read on copies; `dice-offer.spec.ts` holds each to a simulator draw. */
@@ -151,14 +151,30 @@ export function secondaryDiceOf(battle: Battle, userSlot: string, moveId: string
   return entriesOn(copy, user, move, target).map(entry => ({ effectId: secondaryEffectId(entry), chance: chanceOfEntry(entry.chance) }));
 }
 
+function makeFoesUnfaintable(battle: Battle, userSlot: string): void {
+  for (const foe of battle.sides.flatMap(side => side.active)) if (foe && foe.getSlot() !== userSlot) foe.hp = foe.maxhp = 100_000;
+}
+
+function hitCountOffers(copy: Battle, user: Pokemon, move: ActiveMove, base: Base, targets: Pokemon[]): DieOffer[] {
+  const { multihit } = move;
+  const aimed = targets.find(target => !target.fainted);
+  if (!aimed || !(Array.isArray(multihit) || (typeof multihit === 'number' && multihit >= 2))) return [];
+  const [userSlot, aimedSlot] = [user.getSlot(), aimed.getSlot()];
+  const play = (battle: Battle): void => {
+    makeFoesUnfaintable(battle, userSlot);
+    battle.actions.useMove(move.id, bodyAt(battle, userSlot)!, { target: bodyAt(battle, aimedSlot) });
+  };
+  const name: DieName = { ...base, kind: 'hit-count' };
+  const lands: ForcedDie = { name: { ...base, targetSlot: aimedSlot, kind: 'accuracy' }, result: { happens: true } };
+  const hits = reachableHits({ live: copy, forced: [lands], record: new Map(), play, fork: prng => prng.clone(), name });
+  return hits.length === 0 ? [] : [{ name, results: hits.map((count): DieResult => ({ hits: count })) }];
+}
+
 function moveOffers(copy: Battle, user: Pokemon, move: ActiveMove, targets: Pokemon[]): DieOffer[] {
   const base = { slot: user.getSlot(), moveId: move.id };
   const slots = targets.map(slotOf).filter((slot): slot is string => slot !== undefined);
   const offers = [...accuracyOffers(copy, move, base, slots), ...damageOffers(copy, move, base, slots), ...secondaryOffers(copy, user, move, base, targets)];
-  if (Array.isArray(move.multihit)) {
-    const [low, high] = move.multihit;
-    offers.push({ name: { ...base, kind: 'hit-count' }, results: Array.from({ length: high - low + 1 }, (_, offset): DieResult => ({ hits: low + offset })) });
-  }
+  offers.push(...hitCountOffers(copy, user, move, base, targets));
   const mix = strengthMix(copy.dex, move.name);
   if (mix) offers.push({ name: { ...base, kind: 'power', effectId: move.id }, results: YES_NO, chance: mix.chance });
   return offers;
@@ -182,7 +198,6 @@ function hitEvents(copy: Battle, userSlot: string, targetSlot: string, moveId: s
   }
 }
 
-// No ability or item is named: a holder whose handler draws nothing offers nothing.
 function procOffers(battle: Battle, user: Pokemon, move: ActiveMove, targets: Pokemon[]): DieOffer[] {
   if (move.category === 'Status') return [];
   const offers: DieOffer[] = [];
