@@ -1,6 +1,6 @@
 import type { Battle, ID, Pokemon } from '@pkmn/sim';
 import { abilitySuppressed } from '../calc/body.ts';
-import { onCopy } from './action-order.ts';
+import { onCopy, queuePlace } from './action-order.ts';
 import { copyOf, FixedDice, playOnCopy } from './copy.ts';
 import { guarded } from './guard.ts';
 import { callHandler } from './handler.ts';
@@ -119,10 +119,13 @@ export type TryReading = 'holds' | 'waits' | 'spent';
 interface Reply { reply: string; place: Place | null }
 interface Ask { battle: Battle; user: Pokemon; foe: Pokemon; met: () => Met; ordered: boolean }
 
-function askAhead(ask: Ask, moveId: string, handler: Handler, { reply }: Reply): boolean {
+function askAhead(ask: Ask, moveId: string, handler: Handler, { reply, place }: Reply): boolean {
   const { battle, user, foe } = ask;
   const { dex } = battle;
-  const move = overDex(dex, reply);
+  // From Generation 6 the queue writes the action's priority into the move, which Upper Hand's Try event reads.
+  const queuedPriority = (): number => (place ?? queuePlace(ask.met()[0], ask.met()[2], reply, false)).priority;
+  const priority = battle.gen > 5 ? queuedPriority() : dex.moves.getByID(reply as ID).priority;
+  const move = overDex(dex, reply, { priority: { value: priority } });
   const bare = bareBeforeFoe(dex, user, foe, moveId, move, handler);
   if (bare !== null) return bare;
   ask.ordered = true;

@@ -97,10 +97,12 @@ function readingOf(battle: Battle, user: Pokemon, foe: Pokemon, threat: PairThre
 
 /** Reads both threats' flags through the simulator's Try event; `a` and `b` are the live bodies, never a stage view. */
 export function priorityEdge(battle: Battle, a: Pokemon, b: Pokemon, threatA: PairThreat, threatB: PairThreat): PriorityEdge {
-  if (threatA.priority === threatB.priority) return EVEN;
-  const reading = threatA.priority ? readingOf(battle, a, b, threatA) : readingOf(battle, b, a, threatB);
-  if (reading === 'waits') return GUESS;
-  return threatA.priority ? A_FIRST : B_FIRST;
+  if (!threatA.priority && !threatB.priority) return EVEN;
+  const readA = threatA.priority ? readingOf(battle, a, b, threatA) : 'spent';
+  const readB = threatB.priority ? readingOf(battle, b, a, threatB) : 'spent';
+  if ((readA === 'spent') === (readB === 'spent')) return EVEN;
+  if (readA === 'waits' || readB === 'waits') return GUESS;
+  return readB === 'spent' ? A_FIRST : B_FIRST;
 }
 
 export function edgeOnce(battle: Battle, a: Pokemon, b: Pokemon, threatA: PairThreat, threatB: PairThreat): () => PriorityEdge {

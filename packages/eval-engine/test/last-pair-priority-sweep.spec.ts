@@ -7,6 +7,7 @@ import { residualReader } from '../src/score/residuals';
 import { createMatchupCache, type MatchupCache, type PairThreat } from '../src/score/threat';
 import { unansweredMons } from '../src/score/unanswered';
 import { setAskCheck, tryReading } from '../src/sim-ask';
+import { fingerprint } from './power-oracle';
 import { ALL_VIEWS, battleIn, known, mon, type SimView } from './sim-views';
 
 type Verdict = 'tried' | 'refused' | 'unoffered';
@@ -24,8 +25,27 @@ const priorityMoves = (view: SimView): string[] =>
 const slowUserBoard = (view: SimView, moveId: string, reply: string): Battle => battleIn(view,
   [mon('Snorlax', [moveId, 'splash']), mon('Snorlax', ['splash'])], [mon('Blissey', [reply, 'splash']), mon('Blissey', ['splash'])]);
 
-function simulatorVerdict(view: SimView, moveId: string, reply: string): Verdict {
-  const battle = slowUserBoard(view, moveId, reply);
+type Stage = 'fresh' | 'acted' | 'benched';
+
+function stagedBoard(view: SimView, moveId: string, reply: string, stage: Stage): Battle {
+  const battle = battleIn(view,
+    [mon('Snorlax', [moveId, 'splash']), mon('Snorlax', ['splash']), mon('Snorlax', ['splash'])],
+    [mon('Blissey', [reply, 'splash']), mon('Blissey', ['splash'])]);
+  const turns = stage === 'fresh' ? [] : stage === 'acted' ? ['move splash'] : ['move splash', view.doubles ? 'switch 3' : 'switch 2'];
+  for (const turn of turns) {
+    expect(battle.choose('p1', view.doubles ? `${turn}, move splash` : turn)).toBe(true);
+    expect(battle.choose('p2', view.doubles ? 'move splash, move splash' : 'move splash')).toBe(true);
+  }
+  return battle;
+}
+
+function simulatorVerdict(view: SimView, moveId: string, reply: string, stage: Stage = 'fresh', prepare: (battle: Battle) => void = () => {}): Verdict {
+  const battle = stage === 'fresh' ? slowUserBoard(view, moveId, reply) : stagedBoard(view, moveId, reply, stage);
+  if (stage === 'benched') {
+    battle.choose('p1', view.doubles ? 'switch 3, move splash' : 'switch 2');
+    battle.choose('p2', view.doubles ? 'move splash, move splash' : 'move splash');
+  }
+  prepare(battle);
   let verdict: Verdict = 'unoffered';
   const original = battle.singleEvent.bind(battle);
   battle.singleEvent = ((eventid: string, effect: { id: string; effectType: string }, ...rest: unknown[]) => {
@@ -52,11 +72,12 @@ interface Scene { battle: Battle; userSide: 0 | 1; threatWith: (flags: [user: Fl
 const NONE: Flags = { priority: false };
 const FIRM: Flags = { priority: true };
 
-function pairScene(view: SimView, moveId: string, replies: string[], userSide: 0 | 1, userExtra: string[], foeExtra: string[]): Scene {
-  const size = view.doubles ? 3 : 2;
+function pairScene(view: SimView, moveId: string, replies: string[], userSide: 0 | 1, userExtra: string[], foeExtra: string[], acted: boolean): Scene {
+  const size = (view.doubles ? 2 : 1) + (acted ? 0 : 1);
   const users = Array.from({ length: size }, () => mon('Snorlax', [moveId, ...userExtra]));
   const foes = Array.from({ length: size }, () => mon('Blissey', [...replies, ...foeExtra]));
   const battle = userSide === 0 ? battleIn(view, users, foes) : battleIn(view, foes, users);
+  if (acted) for (const body of battle.sides[userSide].active) body!.activeMoveActions = 1;
   return {
     battle, userSide,
     threatWith: ([user, foe], rates) => attacker => attacker.side.n === userSide
@@ -69,7 +90,7 @@ function cacheOf(scene: Scene, threat: (attacker: Pokemon) => PairThreat): Match
   return Object.assign(createMatchupCache('standard'), { get: (key: string) => bySide[key.startsWith('p1:') ? 0 : 1] });
 }
 
-interface Frame { name: string; rates: Rates; foeExtra?: string[]; stage?: number; yesOrNo?: true; read: (scene: Scene, threat: (attacker: Pokemon) => PairThreat) => unknown }
+interface Frame { name: string; rates: Rates; foeExtra?: string[]; stage?: number; yesOrNo?: true; twoFoes?: true; read: (scene: Scene, threat: (attacker: Pokemon) => PairThreat) => unknown }
 
 const MATCHUP_FRAMES: Frame[] = [
   { name: 'the tie of a pair', rates: { user: 2, foe: 2 }, yesOrNo: true, read: (scene, threat) => matchupTerms(scene.battle, cacheOf(scene, threat)).matchup },
@@ -80,7 +101,7 @@ const MATCHUP_FRAMES: Frame[] = [
 
 const UNANSWERED_FRAMES: Frame[] = [
   { name: 'the tie of an entry and of a sweep', rates: { user: 2, foe: 2 }, read: (scene, threat) => unansweredMons(scene.battle, cacheOf(scene, threat)) },
-  { name: 'the hits a sweeper takes', rates: { user: 0.5, foe: 0.3 }, read: (scene, threat) => unansweredMons(scene.battle, cacheOf(scene, threat)) },
+  { name: 'the hits a sweeper takes', rates: { user: 0.5, foe: 0.3 }, twoFoes: true, read: (scene, threat) => unansweredMons(scene.battle, cacheOf(scene, threat)) },
 ];
 
 function racesOf({ battle, userSide }: Scene, threat: (attacker: Pokemon) => PairThreat) {
@@ -109,7 +130,9 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
     const asked = [...replies, ...known(view, ['softboiled'])];
     const moves = priorityMoves(view);
     const truth = new Map(moves.map(id => [id, new Map(asked.map(reply => [reply, simulatorVerdict(view, id, reply)]))]));
-    const verdictsOf = (id: string, against: string[]) => against.map(reply => truth.get(id)!.get(reply)!);
+    const truthActed = new Map(moves.map(id => [id, new Map(asked.map(reply => [reply, simulatorVerdict(view, id, reply, 'acted')]))]));
+    const canFail = (id: string) => asked.some(reply => truth.get(id)!.get(reply) === 'refused' || truthActed.get(id)!.get(reply) === 'refused');
+    const verdictsOf = (id: string, against: string[], acted = false) => against.map(reply => (acted ? truthActed : truth).get(id)!.get(reply)!);
 
     const expectedGuess = (ids: string[], against: string[]): boolean => {
       const passes = (id: string, kind: Verdict) => verdictsOf(id, against).some(verdict => verdict === kind);
@@ -144,32 +167,88 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
       expect(wrong).toEqual([]);
     });
 
-    const verdictOf = (id: string, against: string[]): 'holds' | 'waits' | 'spent' => {
-      const tried = verdictsOf(id, against).filter(verdict => verdict === 'tried').length;
+    const verdictOf = (id: string, against: string[], acted: boolean): 'holds' | 'waits' | 'spent' => {
+      const tried = verdictsOf(id, against, acted).filter(verdict => verdict === 'tried').length;
       return tried === against.length ? 'holds' : tried > 0 ? 'waits' : 'spent';
     };
     const sets = REPLY_SETS.map(set => known(view, set)).filter((set, index) => set.length === REPLY_SETS[index].length);
-    const canFail = (id: string) => asked.some(reply => truth.get(id)!.get(reply) === 'refused');
-    const scenesOf = moves.flatMap(id => (canFail(id) ? sets : [['tackle']]).filter(against => !verdictsOf(id, against).includes('unoffered') && verdictOf(id, against) !== 'spent')
-      .flatMap(against => ([0, 1] as const).map(userSide => ({ id, against, userSide }))));
+    const scenesOf = moves.flatMap(id => (canFail(id) ? sets : [['tackle']]).flatMap(against => [false, true].filter(acted => !verdictsOf(id, against, acted).includes('unoffered'))
+      .flatMap(acted => ([0, 1] as const).map(userSide => ({ id, against, userSide, acted })))));
 
     function problemsOf(frame: Frame): string[] {
-      return scenesOf.flatMap(({ id, against, userSide }) => {
-        const scene = pairScene(view, id, against, userSide, ['splash'], frame.foeExtra ?? []);
+      return scenesOf.filter(({ acted }) => !acted || view.doubles || !frame.twoFoes).flatMap(({ id, against, userSide, acted }) => {
+        const scene = pairScene(view, id, against, userSide, ['splash'], frame.foeExtra ?? [], acted);
         if (frame.stage) for (const body of scene.battle.sides[userSide].active) body!.boosts.atk = frame.stage;
         const foeMoves = against.filter(reply => moves.includes(reply));
         const foeFlag: Flags = foeMoves.length > 0 ? { priority: true, priorityMoves: foeMoves } : NONE;
         const read = (flags: [Flags, Flags]): string => JSON.stringify(frame.read(scene, scene.threatWith(flags, frame.rates)));
         const slow = read([NONE, NONE]);
         if (read([FIRM, NONE]) === slow) return [`${id}: the frame does not see the flag`];
-        const verdict = verdictOf(id, [...against, ...(frame.foeExtra ?? [])]);
+        const verdict = verdictOf(id, [...against, ...(frame.foeExtra ?? [])], acted);
         const guess = verdict === 'waits' && foeMoves.length === 0;
         const firm = verdict === 'holds' && foeMoves.length === 0;
-        const expected = guess && frame.yesOrNo ? '0' : firm ? read([FIRM, NONE]) : slow;
+        const spent = verdict === 'spent' && foeMoves.length > 0;
+        const expected = guess && frame.yesOrNo ? '0' : firm ? read([FIRM, NONE]) : spent ? read([NONE, FIRM]) : slow;
         const got = read([{ priority: true, priorityMoves: [id] }, foeFlag]);
-        return got === expected ? [] : [`${id} of side ${userSide} against ${against.join('+')}: ${got} instead of ${expected}`];
+        return got === expected ? [] : [`${id} of side ${userSide}${acted ? ' after its first turn' : ''} against ${against.join('+')}: ${got} instead of ${expected}`];
       });
     }
+
+    test.each(['acted', 'benched'] as const)('every priority move of a body that has %s reads as the simulator tries it, and the live battle stays', stage => {
+      const offered = moves.flatMap(id => replies.map(reply => ({ id, reply, verdict: simulatorVerdict(view, id, reply, stage) })))
+        .filter(({ verdict }) => verdict !== 'unoffered');
+      expect(offered.length).toBeGreaterThan(0);
+      const wrong = offered.flatMap(({ id, reply, verdict }) => {
+        const battle = stagedBoard(view, id, reply, stage);
+        const user = battle.sides[0].pokemon.find(body => body.moveSlots.some(slot => slot.id === id))!;
+        const foe = battle.sides[1].active[0]!;
+        const bodies = battle.sides.flatMap(side => side.pokemon);
+        const before = fingerprint(battle, bodies, id);
+        const reading = tryReading(battle, user, foe, [id], [reply]).reading;
+        if (fingerprint(battle, bodies, id) !== before) return [`${id} against ${reply}: the live battle changed`];
+        return reading === (verdict === 'tried' ? 'holds' : 'spent') ? [] : [`${id} against ${reply}: ${reading}, the simulator ${verdict}`];
+      });
+      expect(wrong).toEqual([]);
+    });
+
+    test('a foe whose ability shifts a priority is read in the order the queue gives it', () => {
+      const shifters = view.dex.abilities.all().filter(ability => ability.exists && ability.isNonstandard !== 'Future' && 'onModifyPriority' in ability);
+      const wrong = shifters.flatMap(ability => known(view, ['tackle', 'splash', 'gust', 'absorb', 'protect']).flatMap(reply => moves.filter(canFail).flatMap(id => {
+        const prepare = (battle: Battle) => { battle.sides[1].active[0]!.setAbility(ability.id); };
+        const verdict = simulatorVerdict(view, id, reply, 'fresh', prepare);
+        if (verdict === 'unoffered') return [];
+        const battle = slowUserBoard(view, id, reply);
+        prepare(battle);
+        const reading = tryReading(battle, battle.sides[0].active[0]!, battle.sides[1].active[0]!, [id], [reply]).reading;
+        return reading === (verdict === 'tried' ? 'holds' : 'spent') ? [] : [`${id} against ${reply} of ${ability.id}: ${reading}, the simulator ${verdict}`];
+      })));
+      expect(wrong).toEqual([]);
+    });
+
+    test('no condition of the Dex shifts a move\'s priority, nor does an ability or item of another body', () => {
+      const entries = [
+        ...view.dex.abilities.all(), ...view.dex.items.all(), ...view.dex.moves.all().flatMap(move => [move, move.condition ?? {}]),
+        ...Object.keys(view.dex.data.Conditions).map(id => view.dex.conditions.get(id)),
+      ];
+      const foreign = entries.flatMap(entry => Object.keys(entry)).filter(key => /^on.+ModifyPriority$/.test(key));
+      const held = Object.keys(view.dex.data.Conditions).filter(id => 'onModifyPriority' in view.dex.conditions.get(id));
+      expect([...foreign, ...held]).toEqual([]);
+    });
+
+    test('a reply whose own handler raises its priority counts with the raised priority', () => {
+      const raised = view.dex.moves.all()
+        .filter(move => isReal(view, move.id) && move.category !== 'Status' && 'onModifyPriority' in move).map(move => move.id as string);
+      const wrong = raised.flatMap(reply => ['', 'grassyterrain', 'psychicterrain'].flatMap(terrain => moves.flatMap(id => {
+        const prepare = (battle: Battle) => { if (terrain) battle.field.setTerrain(terrain, battle.sides[1].active[0]!); };
+        const verdict = simulatorVerdict(view, id, reply, 'fresh', prepare);
+        if (verdict === 'unoffered') return [];
+        const battle = slowUserBoard(view, id, reply);
+        prepare(battle);
+        const reading = tryReading(battle, battle.sides[0].active[0]!, battle.sides[1].active[0]!, [id], [reply]).reading;
+        return reading === (verdict === 'tried' ? 'holds' : 'spent') ? [] : [`${id} against ${reply} in ${terrain || 'no terrain'}: ${reading}, the simulator ${verdict}`];
+      })));
+      expect(wrong).toEqual([]);
+    });
 
     describe('the terms, the leak check off: the rows above hold it', () => {
       beforeAll(() => setAskCheck(false));
