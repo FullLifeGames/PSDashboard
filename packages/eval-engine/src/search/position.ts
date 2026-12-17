@@ -28,6 +28,7 @@ import { perfCount, perfSync } from '../perf-trace.ts';
 import { buildMatrix, cellValueMemo, maximinRows, minimaxColumns, type Matrix, type SearchCallbacks } from './matrix.ts';
 import { benchOrder, callbacksToGiven, executorToGiven, resultToGiven } from './bench-order.ts';
 import { playLines } from './lines.ts';
+import { turnSearch } from './turn-search.ts';
 
 
 /** Score-focused depth-1 search with alpha/beta cutoffs: matches `searchPosition` in score, interval and tops only. */
@@ -114,7 +115,6 @@ function deepenLevel(state: Deepening, depth: number, wholeLevel: boolean): bool
   return false;
 }
 
-// Root search with singles-shaped lists only (doubles combo probes cost more than a swap is worth); sub-searches skip.
 // A decisive cell of several draws is probed from each base draw against its own leaf: one draw vs the mean is noise.
 function applyTrendLayers(
   state: Deepening,
@@ -152,6 +152,10 @@ export function searchPosition(
   return resultToGiven(order, searchOn(order.serialized, settings, callbacksToGiven(order, callbacks), matchupCache, restrictCandidates));
 }
 
+function replacementTurn(serialized: string, settings: EvalSettings, matchupCache: MatchupCache): EvalResult {
+  return turnSearch(serialized, settings, matchupCache) ?? searchPosition(serialized, settings, undefined, matchupCache);
+}
+
 function deepenRoot(
   state: Deepening, root: SimPosition, payload: RootPayload, first: EvalResult, restrictCandidates: boolean,
 ): { result: EvalResult; stopped: boolean } {
@@ -161,7 +165,7 @@ function deepenRoot(
   let firstLevel = 2;
   if (!restrictCandidates && isForcedRoot(root)) {
     firstLevel = FORCED_ROOT_LEVEL + 1;
-    stopped = deepenForcedRoot(state, (serialized, turn) => searchPosition(serialized, turn, undefined, state.matchupCache));
+    stopped = deepenForcedRoot(state, (serialized, turn) => replacementTurn(serialized, turn, state.matchupCache));
     if (!stopped) {
       state.ranked = rankFromMatrix(matrix, rootValue);
       attachLines(matrix, state.ranked, state.pvByCell);
@@ -203,10 +207,8 @@ function searchOn(
   const { p1Options, p2Options } = rootOptions(root, settings, restrictCandidates);
   const progress = { done: 0, total: Math.max(p1Options.length * p2Options.length, 1) };
 
-  // Root matrices blend boundary cells analytically; restricted sub-searches keep the plain seed average.
   const matrix = buildMatrix(root, p1Options, p2Options, settings.samples, 1, callbacks, progress, matchupCache, !restrictCandidates);
   const payload = rootPayload(battle, matrix, p1Options, p2Options, matchupCache, restrictCandidates, settings);
-  // Pre-deepening statics, the baseline of every trend: mixed ply counts in one comparison are the trap.
   const state: Deepening = {
     matrix, blends: matrix.blends, staticValues: matrix.values.map(row => [...row]), trendMap: new Map<number, number>(),
     pvByCell: new Map<number, PvStep[]>(), root, baseDraws: matrix.baseDraws, rootValue, settings, callbacks, matchupCache,
@@ -317,7 +319,7 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
     async subSearch(job) {
       if (job.draw) return probeDraw(root, job.p1Choice, job.p2Choice, job.draw, serialized => subSearch(serialized, job.settings, matchupCache), matchupCache);
       const child = advancePosition(root, job.p1Choice, job.p2Choice, cellSeeds(root, job.p1Choice, job.p2Choice)[0]);
-      if (job.turn) return searchPosition(child.serialized, job.settings, undefined, matchupCache);
+      if (job.turn) return replacementTurn(child.serialized, job.settings, matchupCache);
       return withStaticPicks(subSearch(child.serialized, job.settings, matchupCache), child);
     },
     async prove(input) {

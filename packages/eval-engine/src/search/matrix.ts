@@ -62,7 +62,7 @@ export function buildMatrix(
   return { p1Options, p2Options, values, ended, children, blends, diagnostics, baseDraws };
 }
 
-/** Memoized cell sampler over the root's option lists (plain seed average, no blend). */
+/** Memoized cell sampler over the root's option lists: the plain seed average, or a root cell with `blendRoot`. */
 export function cellValueMemo(
   root: SimPosition,
   rootFainted: number,
@@ -70,13 +70,14 @@ export function cellValueMemo(
   p2Options: ChoiceOption[],
   samples: number,
   matchupCache: MatchupCache,
+  blendRoot = false,
 ): (i: number, j: number) => number {
   const cellMemo = new Map<number, number>();
   return (i, j) => {
     const key = cellKey(i, j);
     let value = cellMemo.get(key);
     if (value === undefined) {
-      value = sampleCell(root, rootFainted, p1Options[i].choice, p2Options[j].choice, samples, matchupCache).value;
+      value = sampleCell(root, rootFainted, p1Options[i].choice, p2Options[j].choice, samples, matchupCache, blendRoot).value;
       cellMemo.set(key, value);
     }
     return value;
@@ -146,4 +147,36 @@ export function minimaxColumns(
     }
   }
   return { v2, bestJ, bestJPunish };
+}
+
+function bestFloor(
+  value: (own: number, other: number) => number, owns: number[], others: number[],
+): { floor: number; best: number; floors: number[]; order: number[] } {
+  const order = [...others];
+  const floors: number[] = [];
+  let floor = -Infinity;
+  let best = owns[0];
+  for (const own of owns) {
+    let low = Infinity;
+    let refuting = 0;
+    for (let at = 0; at < order.length && low > floor; at++) {
+      const cell = value(own, order[at]);
+      if (cell < low) { low = cell; refuting = at; }
+    }
+    order.unshift(...order.splice(refuting, 1));
+    floors[own] = low;
+    if (low > floor) { floor = low; best = own; }
+  }
+  return { floor, best, floors, order };
+}
+
+/** Both sides' guaranteed values, v1 <= v2, the last refuting answer asked first; a tie names no fixed row. */
+export function guaranteedValues(
+  cellValue: (i: number, j: number) => number, rows: number, cols: number,
+): { v1: number; v2: number; row: number; column: number } {
+  const indices = (length: number) => Array.from({ length }, (_, index) => index);
+  const p1 = bestFloor(cellValue, indices(rows), indices(cols));
+  const strongest = indices(rows).sort((a, b) => p1.floors[b] - p1.floors[a]);
+  const p2 = bestFloor((j, i) => -cellValue(i, j), p1.order, strongest);
+  return { v1: p1.floor, v2: -p2.floor, row: p1.best, column: p2.best };
 }

@@ -22,6 +22,11 @@ import {
 } from '../src/forward-model';
 import { serializeLiveBattle } from '../src/serialize';
 import { loadSimModsFor } from '../src/forward/sim-mods';
+import { configureSimFast, resetSimFastForTests } from '../src/forward/sim-fast/state';
+import { benchOrder } from '../src/search/bench-order';
+import { buildMatrix } from '../src/search/matrix';
+import { rootOptions } from '../src/search/root-setup';
+import { cellSeeds } from '../src/search/root-quantile';
 import type { StaticRuleset } from '../src/eval-function';
 import type { EvalResult, EvalSettings, SearchProgress } from '../src/types';
 import { evaluatePosition } from '../src/eval-function';
@@ -72,7 +77,7 @@ async function expectTurnValues(scene: Fixture, serialized: string, settings: Ev
   const rows = result.perSide[side];
   const reference = await perBody(scene, serialized, settings, side, rows.map(row => row.choice));
   expect(rows[0].choice).toBe(argmax(reference));
-  for (const row of rows) expect(row.ev).toBeCloseTo(reference.get(row.choice)!, 6);
+  for (const row of rows) expect(row.ev, row.label).toBe(reference.get(row.choice)!);
   return { result, side, reference };
 }
 
@@ -159,6 +164,51 @@ function smallGame(memento: boolean): string {
   return serializeLiveBattle(battle);
 }
 const small = { settings: { tera: false, ruleset: 'standard' as StaticRuleset, sleepClause: false }, serialized: smallGame(true) };
+function smallPairGame(): string {
+  const battle = battleOf('gen9doublescustomgame',
+    [mon('Rillaboom', ['Memento']), mon('Pikachu', ['Discharge']), mon('Eevee', ['Swift']), mon('Snorlax', ['Earthquake'])],
+    [mon('Corviknight', ['Splash', 'Heat Wave']), mon('Garchomp', ['Earthquake', 'Splash'])]);
+  battle.choose('p1', 'move 1 1, move 1');
+  battle.choose('p2', 'move 1, move 2');
+  return serializeLiveBattle(battle);
+}
+const smallPair = { ...small, serialized: smallPairGame() };
+
+describe('the turn search of a replacement plays its matrix and nothing else', () => {
+  let forks = 0;
+  const original = State.deserializeBattle;
+  beforeEach(() => {
+    configureSimFast([]);
+    State.deserializeBattle = serialized => { forks += 1; return original.call(State, serialized); };
+  });
+  afterEach(() => { State.deserializeBattle = original; resetSimFastForTests(); });
+
+  test.each([['singles', small, false], ['doubles', smallPair, true]] as const)('%s: no cell beyond the matrix, fewer where both guaranteed values meet, the same value to the bit', async (_name, scene, named) => {
+    const settings = settingsOf(scene, 3);
+    const root = createRootPosition(scene.serialized, scene.settings.ruleset);
+    const [p1Choice, p2Choice] = [legalChoices(root, 'p1'), legalChoices(root, 'p2')[0].choice];
+    const counted = { turn: 0, matrix: 0 };
+    for (const { choice, label } of p1Choice) {
+      const child = () => advancePosition(root, choice, p2Choice, cellSeeds(root, choice, p2Choice)[0]);
+      forks = 0;
+      const turn = await createLocalExecutor(scene.serialized, scene.settings.ruleset).subSearch({ i: 0, j: 0, p1Choice: choice, p2Choice, settings, turn: true });
+      const turnForks = forks;
+      forks = 0;
+      const serialized = child().serialized;
+      const board = createRootPosition(benchOrder(serialized)?.serialized ?? serialized, scene.settings.ruleset);
+      const { p1Options, p2Options } = rootOptions(board, settings, false);
+      buildMatrix(board, p1Options, p2Options, 3, 1, undefined, { done: 0, total: 1 }, createMatchupCache(scene.settings.ruleset), true);
+      expect(turnForks, label).toBeLessThanOrEqual(forks);
+      counted.turn += turnForks;
+      counted.matrix += forks;
+      const whole = searchPosition(child().serialized, settings);
+      expect(turn.score, label).toBe(whole.score);
+      expect([turn.perSide.p1[0]?.label, turn.perSide.p2[0]?.label], label)
+        .toEqual(named ? [whole.perSide.p1[0].label, whole.perSide.p2[0].label] : [undefined, undefined]);
+    }
+    expect(counted.turn).toBeLessThan(counted.matrix);
+  }, 240_000);
+});
 
 describe('guards', () => {
   test('a root with no forced request keeps its matrix: no turn search, depth 1', async () => {

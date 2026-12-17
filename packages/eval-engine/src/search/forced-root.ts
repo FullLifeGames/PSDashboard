@@ -19,7 +19,6 @@ export interface ForcedRootState extends DeepeningState {
   callbacks: SearchCallbacks | undefined;
 }
 
-// A stop before the last cell leaves the arrival values untouched: rows on two scales would rank wrongly.
 /** Forced root level 2: each switch-in's child gets the engine's search of its turn, all or none; true if stopped. */
 export function deepenForcedRoot(state: ForcedRootState, search: (serialized: string, settings: EvalSettings) => EvalResult): boolean {
   const { matrix } = state;
