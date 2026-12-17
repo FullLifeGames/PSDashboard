@@ -1,7 +1,7 @@
 import type { BranchSlotChoice } from './branch-choices.ts';
 import type { EvalCellJob, EvalCellValue, EvalChoiceOption, EvalChoicesInfo, EvalSubSearchJob } from './executor-types.ts';
 import type { ForcedDie } from './dice/types.ts';
-import type { OnRequestJob, OnRequestMeter, OnRequestResult, OnRequestStep } from './on-request.ts';
+import type { OnRequestJob, OnRequestMeter, OnRequestOf, OnRequestResult, OnRequestStep } from './on-request.ts';
 import type { PlayedAction, PlayedBounds, PlayedTurn } from './played.ts';
 import type { SimFastLever, SimFastReport } from './forward/sim-fast/state.ts';
 import type { SearchBudget } from './search/budget.ts';
@@ -431,7 +431,7 @@ export type EvalWorkerRequest = (
   | { type: 'subsearch'; id: number; serializedBattle: string; job: EvalSubSearchJob }
   | { type: 'prove'; id: number; serializedBattle: string; input: ForcedWinInput }
   | { type: 'lines'; id: number; serializedBattle: string; input: LinesInput }
-  | { type: 'job'; id: number; serializedBattle: string; job: OnRequestJob }
+  | { type: 'job'; id: number; serializedBattle: string; job: OnRequestOf<OnRequestJob, 'winPaths'> }
 ) & SimFastStamp & RulesetStamp;
 
 /** Final answers carry the worker's speed-layer status and its counters since the last one. */
@@ -444,8 +444,8 @@ export type EvalWorkerResponse = (
   | { type: 'cellsResult'; id: number; values: EvalCellValue[] }
   | { type: 'proveResult'; id: number; outcome: ForcedWinOutcome | null }
   | { type: 'linesResult'; id: number; lines: EvalLine[] }
-  | { type: 'jobStep'; id: number; step: OnRequestStep }
-  | { type: 'jobMeter'; id: number; meter: OnRequestMeter }
-  | { type: 'jobResult'; id: number; result: OnRequestResult }
+  | { type: 'jobStep'; id: number; step: OnRequestOf<OnRequestStep, 'winPaths'> }
+  | { type: 'jobMeter'; id: number; meter: OnRequestOf<OnRequestMeter, 'winPaths'> }
+  | { type: 'jobResult'; id: number; result: OnRequestOf<OnRequestResult, 'winPaths'> }
   | { type: 'error'; id: number; message: string }
 ) & { simFast?: SimFastReport };

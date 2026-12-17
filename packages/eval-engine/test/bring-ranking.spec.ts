@@ -6,10 +6,10 @@ import {
   parseReplayLogWithObservations, replayBringList, replayRuleset, type ReplayData,
 } from '@fulllifegames/replay-core';
 import {
-  BRING_WORLD_CAP, blendValues, bringRanking, bringRequestOf, bringSets, bringWorlds, loadSimMods,
-  readBringSets, resolveTeraPreference, searchPosition, serializePreviewPosition,
-  type BringMeter, type BringRankingRequest, type BringReading, type BringShare, type BringWorld, type EvalResult,
-  type StaticRuleset,
+  BRING_WORLD_CAP, analyzeLeads, blendValues, bringRanking, bringRequestOf, bringSets, bringWorlds, loadSimMods, parseLeadSpecies,
+  readBringSets, resolveTeraPreference, runOnRequestJob, searchPosition, serializePreviewPosition,
+  type BringMeter, type BringRankingRequest, type BringReading, type BringShare, type BringWorld, type EvalResult, type OnRequestMeter,
+  type OnRequestStep, type StaticRuleset,
 } from '../src/index';
 import { legalTeams, playableFormatIds } from './new-game-teams';
 
@@ -250,4 +250,24 @@ describe('a side the log shows short', () => {
     const request = bringRequestOf({ ...p1, teams: { ...p1.teams, p1: p1Team } }, [{ ...worlds[0], p1: list }])!;
     expect(bringSets(6, 4)[request.always[0]]).toEqual([1, 2, 3, 4]);
   });
+});
+
+describe('the on-request job', () => {
+  test('singles and VGC: the job reads a share, streams each set and its cells, and leaves the lead search as it was', async () => {
+    for (const name of ['singles', 'vgc'] as const) {
+      const game = games[name];
+      const request = game.of.p2;
+      const share: BringShare = { pass: 'first', sets: [0, request.always[0]] };
+      const leadsOf = (result: EvalResult) => JSON.stringify([result, analyzeLeads(result, parseLeadSpecies(game.log))]);
+      const before = leadsOf(leadSearchBeforeLookAheads(game));
+      const steps: OnRequestStep[] = [];
+      const meters: OnRequestMeter[] = [];
+      const result = await runOnRequestJob('', game.ruleset, { kind: 'bringRanking', request, share }, step => steps.push(step), meter => meters.push(meter));
+      expect(result).toEqual({ kind: 'bringRanking', readings: await readBringSets(request, game.ruleset, share) });
+      expect(steps.map(step => step.kind === 'bringRanking' && step.step)).toEqual(result.kind === 'bringRanking' && result.readings);
+      const cells = name === 'singles' ? 9 : 36;
+      expect(meters.at(-1)).toEqual({ kind: 'bringRanking', meter: { pass: 'first', done: 2 * cells, total: 2 * cells } });
+      expect(leadsOf(leadSearchBeforeLookAheads(game))).toBe(before);
+    }
+  }, 120_000);
 });

@@ -102,6 +102,7 @@ type NewGameStart
 type NoChoiceSlot
 type OnRequestJob
 type OnRequestMeter
+type OnRequestOf
 type OnRequestResult
 type OnRequestStep
 type OrchestratorCallbacks
