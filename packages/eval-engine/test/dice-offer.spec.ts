@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { afterAll, describe, expect, test } from 'vitest';
-import { PRNG, type Battle } from '@pkmn/sim';
+import { PRNG, type Battle, type Pokemon } from '@pkmn/sim';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { offeredDice, type DieOffer } from '../src/dice/offer';
 import { RecordingPRNG } from '../src/dice/prng';
@@ -169,6 +169,22 @@ describe.each(SWEEP_CASES)('the offer follows the state: $name', ({ rules, mode 
     if (has(rules, 'abilities', 'skilllink')) expect(hitsOf(offerAt({ ability: 'Skill Link' }))).toEqual([5]);
   });
 
+  test.each([
+    ['a foe in the air or underground', 'Garchomp', (foe: Pokemon) => void foe.addVolatile('fly')],
+    ['a foe the move cannot hurt', 'Gengar', () => undefined],
+    ['a foe behind a Substitute', 'Garchomp', (foe: Pokemon) => void foe.addVolatile('substitute')],
+  ] as const)('the hit counts stay offered against %s', (_scene, species, setup) => {
+    if (rules.generation < 4 || !dexOfRules(rules).species.get(species).exists) return;
+    play('hitsagainst');
+    const hitsOf = (item?: string): number[] => {
+      const board = outfitBoard(rules, mode, { species: FAST, moves: ['furyattack'], ...(item ? { item } : {}) }, { species });
+      setup(board.sides[1].active[0]!);
+      return offeredDice(board, 'p1a', choice('furyattack')).filter(offer => offer.name.kind === 'hit-count').flatMap(offer => offer.results.map(result => ('hits' in result ? result.hits : -1)));
+    };
+    expect(hitsOf()).toEqual([2, 3, 4, 5]);
+    if (has(rules, 'items', 'loadeddice')) expect(hitsOf('Loaded Dice')).toEqual([4, 5]);
+  });
+
   test('a stalling die exists on the second use only', () => {
     const dex = dexOfRules(rules);
     const move = ['protect', 'detect'].find(id => dex.moves.get(id).exists && dex.moves.get(id).gen <= dex.gen);
@@ -189,7 +205,7 @@ describe.each(SWEEP_CASES)('the offer follows the state: $name', ({ rules, mode 
 });
 
 describe('the offer rows played', () => {
-  test.each(['kingsrock', 'abilities', 'skilllink', 'loadeddice', 'lowhp', 'stalling', 'gen2'])('%s', row => {
+  test.each(['kingsrock', 'abilities', 'skilllink', 'loadeddice', 'lowhp', 'hitsagainst', 'stalling', 'gen2'])('%s', row => {
     expect(played.get(row) ?? 0, row).toBeGreaterThan(0);
   });
 });

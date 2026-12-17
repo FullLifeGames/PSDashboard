@@ -155,6 +155,13 @@ function makeBodiesUnfaintable(battle: Battle): void {
   for (const body of battle.sides.flatMap(side => side.active)) if (body) body.hp = body.maxhp = 100_000;
 }
 
+function makeTargetHittable(battle: Battle, target: Pokemon): void {
+  for (const id of Object.keys(target.volatiles)) {
+    if (typeof (battle.dex.conditions.get(id) as unknown as { onInvulnerability?: unknown }).onInvulnerability === 'function') delete target.volatiles[id];
+  }
+  Object.assign(target, { types: ['???'], addedType: '', terastallized: undefined });
+}
+
 function hitCountOffers(copy: Battle, user: Pokemon, move: ActiveMove, base: Base, targets: Pokemon[]): DieOffer[] {
   const { multihit } = move;
   const aimed = targets.find(target => !target.fainted);
@@ -162,6 +169,7 @@ function hitCountOffers(copy: Battle, user: Pokemon, move: ActiveMove, base: Bas
   const [userSlot, aimedSlot] = [user.getSlot(), aimed.getSlot()];
   const play = (battle: Battle): void => {
     makeBodiesUnfaintable(battle);
+    makeTargetHittable(battle, bodyAt(battle, aimedSlot)!);
     battle.actions.useMove(move.id, bodyAt(battle, userSlot)!, { target: bodyAt(battle, aimedSlot) });
   };
   const name: DieName = { ...base, kind: 'hit-count' };
