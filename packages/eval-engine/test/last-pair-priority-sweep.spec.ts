@@ -83,6 +83,23 @@ const UNANSWERED_FRAMES: Frame[] = [
   { name: 'the hits a sweeper takes', rates: { user: 0.5, foe: 0.3 }, read: (scene, threat) => unansweredMons(scene.battle, cacheOf(scene, threat)) },
 ];
 
+function racesOf({ battle, userSide }: Scene, threat: (attacker: Pokemon) => PairThreat) {
+  const [user, foe] = [battle.sides[userSide].active[0]!, battle.sides[1 - userSide].active[0]!];
+  const bodies = raceBodies(battle, residualReader(battle));
+  return [[user, foe], [foe, user]].map(([mine, other]) => {
+    const race = pairRace(mine, other, battle, threat, bodies, hitReader(battle));
+    return [race.held, race.full, race.without('atk')];
+  });
+}
+
+const BOOST_FRAMES: Frame[] = [
+  { name: 'the race of a raised stage', rates: { user: 1, foe: 1 }, stage: 1, read: racesOf },
+  {
+    name: 'a holder taken down before it acts', rates: { user: 0.4, foe: 1 }, stage: 1,
+    read: ({ battle, userSide }, threat) => holderActsInFront(battle.sides[userSide].active[0]!, [battle.sides[1 - userSide].active[0]!], battle, threat),
+  },
+];
+
 describe('a priority move that waits on the foe\'s choice is a guess, held to the simulator', () => {
   beforeAll(() => setAskCheck(true));
   afterAll(() => setAskCheck(null));
@@ -157,6 +174,10 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
     describe('the terms, the leak check off: the rows above hold it', () => {
       beforeAll(() => setAskCheck(false));
       afterAll(() => setAskCheck(true));
+
+      test.each(BOOST_FRAMES)('boost race, $name: a guess is no first move', frame => {
+        expect(problemsOf(frame)).toEqual([]);
+      });
 
       test.each(UNANSWERED_FRAMES)('unanswered, $name: a guess is no first move', frame => {
         expect(problemsOf(frame)).toEqual([]);
