@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { Battle, Pokemon } from '@pkmn/sim';
 import { holderActsInFront, pairRace, raceBodies } from '../src/score/boost-race';
 import { hitReader } from '../src/score/contact';
+import { lastPairRace } from '../src/score/last-pair';
 import { matchupTerms, sweepCells } from '../src/score/matchup';
 import { residualReader } from '../src/score/residuals';
 import { createMatchupCache, type MatchupCache, type PairThreat } from '../src/score/threat';
@@ -98,6 +99,41 @@ const MATCHUP_FRAMES: Frame[] = [
   { name: 'a sweep that rests on the tie', rates: { user: 0.7, foe: 1 }, stage: 1, read: (scene, threat) => sweepCells(scene.userSide, scene.battle, threat, new Set()) },
   { name: 'the fast cell of a sweep', rates: { user: 0.3, foe: 0.34 }, stage: 2, read: (scene, threat) => sweepCells(scene.userSide, scene.battle, threat, new Set()) },
 ];
+
+type Pace = 'faster' | 'slower' | 'tied';
+const SPEEDS: Record<Pace, [user: number, foe: number]> = { faster: [200, 100], slower: [100, 200], tied: [150, 150] };
+const ORDER_SEEDS = ['1,2,3,4', '5,6,7,8', '9,10,11,12', '13,14,15,16'];
+
+function pace(battle: Battle, userSide: 0 | 1, at: Pace, trickRoom: boolean): void {
+  const [user, foe] = SPEEDS[at];
+  for (const side of battle.sides) for (const body of side.pokemon) body.storedStats.spe = side.n === userSide ? user : foe;
+  if (trickRoom) battle.field.addPseudoWeather('trickroom', battle.sides[0].active[0]!);
+}
+
+function ordinaryMoveFirst(view: SimView, moveId: string, at: Pace, trickRoom: boolean): boolean {
+  return ORDER_SEEDS.every(seed => ['tackle', 'splash'].every(reply => {
+    const team = (species: string, moves: string[]) => Array.from({ length: view.doubles ? 2 : 1 }, () => mon(species, moves));
+    const battle = battleIn(view, team('Snorlax', [moveId, 'tackle', 'splash']), team('Blissey', ['tackle', 'splash']), seed);
+    pace(battle, 0, at, trickRoom);
+    const click = (move: string) => (view.doubles ? `move ${move}${move === 'tackle' ? ' 1' : ''}, move splash` : `move ${move}`);
+    expect([battle.choose('p1', click('tackle')), battle.choose('p2', click(reply))]).toEqual([true, true]);
+    const order = battle.log.filter(line => /^\|move\|p[12]a/.test(line)).map(line => line.slice(6, 8));
+    expect(order.length).toBeGreaterThan(0);
+    return order[0] === 'p1';
+  }));
+}
+
+function loneScene(view: SimView, moves: [user: string[], foe: string[]], userSide: 0 | 1, at: Pace, trickRoom: boolean): Battle {
+  const team = (species: string, own: string[]) => Array.from({ length: view.doubles ? 2 : 1 }, () => mon(species, own));
+  const teams = [team('Snorlax', moves[0]), team('Blissey', moves[1])];
+  const battle = battleIn(view, teams[userSide], teams[1 - userSide]);
+  if (view.doubles) {
+    for (const side of battle.sides) side.active[1]!.faint();
+    battle.resolveFaints();
+  }
+  pace(battle, userSide, at, trickRoom);
+  return battle;
+}
 
 const UNANSWERED_FRAMES: Frame[] = [
   { name: 'the tie of an entry and of a sweep', rates: { user: 2, foe: 2 }, read: (scene, threat) => unansweredMons(scene.battle, cacheOf(scene, threat)) },
@@ -246,6 +282,43 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
         prepare(battle);
         const reading = tryReading(battle, battle.sides[0].active[0]!, battle.sides[1].active[0]!, [id], [reply]).reading;
         return reading === (verdict === 'tried' ? 'holds' : 'spent') ? [] : [`${id} against ${reply} in ${terrain || 'no terrain'}: ${reading}, the simulator ${verdict}`];
+      })));
+      expect(wrong).toEqual([]);
+    });
+
+    const paces = (['faster', 'slower', 'tied'] as const).flatMap(at => [false, true].map(trickRoom => ({ at, trickRoom })));
+    const sceneName = (at: Pace, trickRoom: boolean, userSide: number) => `${at} side ${userSide}${trickRoom ? ' in Trick Room' : ''}`;
+
+    function tieReads(battle: Battle, flags: [Flags, Flags], userSide: 0 | 1): { matchup: number; race: { winner: number; guess: boolean } } {
+      const threat = (attacker: Pokemon): PairThreat => ({ physical: 2, special: 0, ...flags[attacker.side.n === userSide ? 0 : 1] });
+      const cache = () => cacheOf({ battle, userSide, threatWith: () => threat }, threat);
+      const race = lastPairRace(battle, cache())!;
+      return { matchup: matchupTerms(battle, cache()).matchup, race: { winner: race.winner, guess: !!race.guess } };
+    }
+
+    test.each(paces)('a waiting move of a $at side (Trick Room $trickRoom) is a guess unless its ordinary move is first anyway', ({ at, trickRoom }) => {
+      const waiting = moves.flatMap(id => [['splash', 'tackle'], ['tackle', 'protect']].filter(against => verdictOf(id, against, false) === 'waits').map(against => ({ id, against })));
+      const wrong = waiting.flatMap(({ id, against }) => {
+        const certain = ordinaryMoveFirst(view, id, at, trickRoom);
+        return ([0, 1] as const).flatMap(userSide => {
+          const battle = loneScene(view, [[id, 'tackle'], against], userSide, at, trickRoom);
+          const { matchup, race } = tieReads(battle, [{ priority: true, priorityMoves: [id] }, NONE], userSide);
+          const sign = userSide === 0 ? 1 : -1;
+          const right = certain ? matchup === sign && race.winner === userSide && !race.guess : matchup === 0 && race.guess;
+          return right ? [] : [`${id} against ${against.join('+')}, ${sceneName(at, trickRoom, userSide)}: matchup ${matchup}, winner ${race.winner}, guess ${race.guess}; first for certain ${certain}`];
+        });
+      });
+      expect(wrong).toEqual([]);
+    });
+
+    test('two flags that stand leave the tie to Speed: both wait, or the foe holds its own', () => {
+      const both = known(view, ['suckerpunch']).filter(id => moves.includes(id));
+      const wrong = both.flatMap(id => [id, 'quickattack'].flatMap(foeMove => paces.filter(({ at }) => at !== 'tied').flatMap(({ at, trickRoom }) => {
+        const battle = loneScene(view, [[id, 'tackle', 'splash'], [foeMove, 'tackle', 'splash']], 0, at, trickRoom);
+        const { matchup, race } = tieReads(battle, [{ priority: true, priorityMoves: [id] }, { priority: true, priorityMoves: [foeMove] }], 0);
+        const first = (at === 'faster') !== trickRoom;
+        return matchup === (first ? 1 : -1) && race.winner === (first ? 0 : 1) && !race.guess ? []
+          : [`${id} against ${foeMove}, ${sceneName(at, trickRoom, 0)}: matchup ${matchup}, winner ${race.winner}, guess ${race.guess}`];
       })));
       expect(wrong).toEqual([]);
     });

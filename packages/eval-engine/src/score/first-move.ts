@@ -1,6 +1,7 @@
 import type { Battle, ID, Pokemon } from '@pkmn/sim';
 import { abilitySuppressed } from '../calc/body.ts';
 import { abilityShifts, firstTurnOnly, tryReading, type TryReading } from '../sim-ask/index.ts';
+import { movesFirst } from '../speed.ts';
 import { lockedMoveId, usableSlots, type PairThreat } from './threat.ts';
 
 interface Flag { priority: boolean }
@@ -95,14 +96,16 @@ function readingOf(battle: Battle, user: Pokemon, foe: Pokemon, threat: PairThre
   return reading;
 }
 
-/** Reads both threats' flags through the simulator's Try event; `a` and `b` are the live bodies, never a stage view. */
+/** Both flags through the Try event, a guess only where Speed is against it; `a`, `b`: live bodies, no stage view. */
 export function priorityEdge(battle: Battle, a: Pokemon, b: Pokemon, threatA: PairThreat, threatB: PairThreat): PriorityEdge {
   if (!threatA.priority && !threatB.priority) return EVEN;
   const readA = threatA.priority ? readingOf(battle, a, b, threatA) : 'spent';
   const readB = threatB.priority ? readingOf(battle, b, a, threatB) : 'spent';
   if ((readA === 'spent') === (readB === 'spent')) return EVEN;
-  if (readA === 'waits' || readB === 'waits') return GUESS;
-  return readB === 'spent' ? A_FIRST : B_FIRST;
+  if (readA === 'holds') return A_FIRST;
+  if (readB === 'holds') return B_FIRST;
+  const [user, foe] = readA === 'waits' ? [a, b] : [b, a];
+  return movesFirst(user, foe, OFF, OFF, battle) ? EVEN : GUESS;
 }
 
 export function edgeOnce(battle: Battle, a: Pokemon, b: Pokemon, threatA: PairThreat, threatB: PairThreat): () => PriorityEdge {
