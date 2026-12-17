@@ -18,13 +18,18 @@ export interface Proven {
   turns: number;
   caveat: ForcedWinCaveat;
   within: number[];
+  /** The most the mass can still reach: dice no pass has played count as won. */
+  reach: number;
   /** The stalling move whose repeat the proof delays; absent when no cell of the proof leans on a delay. */
   delay?: string;
 }
 export interface Cell extends EndgameChildren { reply: ChoiceOption; p1Choice: string; p2Choice: string }
 export interface CellProof { cell: Cell; proofs: Proven[]; proven: Proven }
 
-export const NONE: Proven = { mass: 0, turns: 0, caveat: 'none', within: [0] };
+export const NONE: Proven = { mass: 0, turns: 0, caveat: 'none', within: [0], reach: 0 };
+export const OPEN: Proven = { ...NONE, reach: 1 };
+export const WON: Proven = { mass: 1, turns: 0, caveat: 'none', within: [1], reach: 1 };
+export const SURE = 1 - 1e-9;
 
 export const withinAt = (within: number[], turn: number): number => within[Math.min(Math.max(turn, 0), within.length - 1)];
 

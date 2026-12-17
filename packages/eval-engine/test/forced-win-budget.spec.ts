@@ -52,6 +52,7 @@ describe('the budget scenes: the third root candidate finds its cells again', ()
     ['Doubles OU 2695084835 turn 8 (the trace scene)', 'gen9doublesou-2695084835-t8'],
     ['VGC 2474083068 turn 10', 'gen9vgc2025regh-2474083068-t10'],
     ['VGC 2532857804 turn 7', 'gen9vgc2026regf-2532857804-t7'],
+    ['singles 2663113106 turn 20', 'gen9ou-2663113106-t20'],
   ])('%s', async (_title, name) => expectProof(name));
 });
 

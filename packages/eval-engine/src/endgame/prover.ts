@@ -5,13 +5,11 @@ import { isCombined } from '../search/hints.ts';
 import { leafValue } from '../search/leaf.ts';
 import { searchOptions } from '../search/options.ts';
 import { MIN_FORCED_MASS, type ForcedWinCaveat, type ForcedWinProof, type TeraAllowance } from '../types.ts';
-import { endgameChildren, type EndgameChildren } from './children.ts';
-import { readDelay } from './delay-rule.ts';
-import { endgameKey } from './key.ts';
+import { endgameChildren, type EndgameChild } from './children.ts';
 import { cellProof, worse } from './prover-cell.ts';
+import { CellBook } from './prover-cells.ts';
 import { proveChildren } from './prover-children.ts';
-import { helpedSources } from './prover-helping.ts';
-import { NONE, openFields, orderByOdds, orderByRanking, minWithin, other, proofCaveat, proofTurns, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
+import { NONE, OPEN, SURE, WON, openFields, orderByOdds, orderByRanking, minWithin, other, proofCaveat, proofTurns, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
 import { cachedStrike, rootChoiceFields } from './prover-strike.ts';
 
 export { dominates } from './prover-order.ts';
@@ -31,6 +29,9 @@ const PROVER_DRAW_BUDGET = 6;
 const PROVER_INNER_DRAW_BUDGET = 3;
 const ROOT_CANDIDATES = 3;
 const INNER_CANDIDATES = 2;
+interface Pass { depth: number; wide?: boolean }
+// A wide pass runs only while nothing is proved, and its inner nodes read on past a candidate that proves nothing.
+const PASSES: Pass[] = [{ depth: 2 }, { depth: 3 }, { depth: 3, wide: true }, { depth: 5 }, { depth: 7 }];
 
 /** What `proveForcedWin` needs besides the position: the side, the root order, the rules and the budget. */
 export interface ProveRequest {
@@ -44,7 +45,9 @@ export interface ProveRequest {
   spent?: { states: number; cells: number };
 }
 
-interface Memo extends Proven { remaining: number }
+interface Memo extends Proven { remaining: number; wide: boolean }
+interface Book { proofs: Map<string, Memo>; reach: Map<string, number> }
+const newBook = (): Book => ({ proofs: new Map(), reach: new Map() });
 export interface ProofPlan { own: ChoiceOption; reply: ChoiceOption }
 interface ReplyProof { proven: Proven; cells: CellProof[]; plan?: ProofPlan; choice?: string }
 /** The defaults are the production path. */
@@ -52,16 +55,19 @@ export interface ProverExtras { floor?: number; plan?: boolean; onWork?: (share:
 interface ProverOptions { tera?: TeraAllowance; sleepClause?: boolean; ruleset?: StaticRuleset }
 
 export class ForcedWinProver {
-  /** Swapped for a fresh map during a lazy pass: a lazy mass must never answer the full pass. */
-  private memo = new Map<string, Memo>();
+  /** Swapped for a fresh book during a lazy pass: a lazy mass must never answer the full pass. */
+  private book = newBook();
   private lazy = false;
-  private readonly cellCache = new Map<string, EndgameChildren>();
+  private readonly drawn = new CellBook();
+  private readonly entered = new Set<string>();
   private readonly inProgress = new Set<string>();
   private readonly strikes = new WeakMap<SimPosition, ChoiceOption | null>();
   private readonly cache: MatchupCache;
   private readonly side: Side;
   private readonly opts: ProverOptions;
   private budget: ProverBudget;
+  private depth: number;
+  private wide = false;
   private readonly floor: number;
   private readonly planned: boolean;
   private readonly onWork: ((share: number) => void) | undefined;
@@ -76,6 +82,7 @@ export class ForcedWinProver {
     this.opts = opts;
     this.cache = createMatchupCache(opts.ruleset);
     this.budget = budget;
+    this.depth = budget.depth;
     this.states = spent.states;
     this.cells = spent.cells;
     this.floor = extras.floor ?? MIN_FORCED_MASS;
@@ -85,41 +92,40 @@ export class ForcedWinProver {
 
   private work(): void { this.onWork?.(Math.max(this.states / this.budget.states, this.cells / this.budget.cells)); }
 
+  private get last(): boolean { return this.depth >= this.budget.depth; }
+
+  private lost(mass: number): boolean { return mass <= 0 || mass < this.floor; }
+
   prove(position: SimPosition, ply: number): Proven {
     const battle = positionBattle(position);
-    if (battle.ended) return wonBy(battle, this.side) ? { mass: 1, turns: 0, caveat: 'none', within: [1] } : NONE;
-    const key = endgameKey(battle);
-    const hit = this.memo.get(key);
-    if (hit && (hit.mass >= 1 || hit.remaining >= this.budget.depth - ply)) return hit;
-    if (this.inProgress.has(key) || ply >= this.budget.depth) return NONE;
-    if (this.states >= this.budget.states) {
-      this.capped = true;
-      return NONE;
-    }
-    this.states += 1;
-    this.work();
+    if (battle.ended) return wonBy(battle, this.side) ? WON : NONE;
+    const key = this.drawn.keyOf(position);
+    const hit = this.book.proofs.get(key);
+    if (hit && this.settled(hit, this.depth - ply)) return hit;
+    if (this.inProgress.has(key) || ply >= this.depth || !this.enter(key)) return hit ?? OPEN;
     this.inProgress.add(key);
     const { proven, plan } = this.expand(position, ply, null);
     this.inProgress.delete(key);
-    this.memo.set(key, { ...proven, remaining: this.budget.depth - ply });
-    if (plan && proven.mass > 0) this.plans.set(key, plan);
-    return proven;
+    const kept = hit && hit.mass >= proven.mass ? { ...hit, reach: Math.min(hit.reach, proven.reach) } : proven;
+    this.book.proofs.set(key, { ...kept, remaining: this.depth - ply, wide: this.wide || this.last });
+    if (plan && proven.mass > 0 && kept === proven) this.plans.set(key, plan);
+    return kept;
   }
 
-  private cellsFor(position: SimPosition, p1Choice: string, p2Choice: string, ply: number): EndgameChildren {
-    const drawBudget = ply === 0 ? PROVER_DRAW_BUDGET : PROVER_INNER_DRAW_BUDGET;
-    const key = `${endgameKey(positionBattle(position))}|${p1Choice}|${p2Choice}|${drawBudget}`;
-    const hit = this.cellCache.get(key);
-    if (hit) return hit;
-    this.cells += 1;
+  private settled(hit: Memo, remaining: number): boolean {
+    return hit.reach <= hit.mass || (hit.remaining >= remaining && (!this.wide || hit.wide || hit.mass > 0));
+  }
+
+  private enter(key: string): boolean {
+    if (this.entered.has(key)) return true;
+    if (this.states >= this.budget.states) {
+      this.capped = true;
+      return false;
+    }
+    this.states += 1;
+    this.entered.add(key);
     this.work();
-    const drawn = endgameChildren(position, p1Choice, p2Choice, drawBudget);
-    this.cellCache.set(key, drawn);
-    return drawn;
-  }
-
-  private pair(ownChoice: string, replyChoice: string): [string, string] {
-    return this.side === 'p1' ? [ownChoice, replyChoice] : [replyChoice, ownChoice];
+    return true;
   }
 
   private strikeFor(position: SimPosition, own: ChoiceOption[]): ChoiceOption | null {
@@ -148,13 +154,28 @@ export class ForcedWinProver {
     const order = (options: ChoiceOption[]) => (rootOrder && rootOrder.length > 0 ? orderByRanking(options, rootOrder) : orderByOdds(battle, this.side, options));
     const candidates = this.candidatesOf(position, own, order, rootOrder ? ROOT_CANDIDATES : INNER_CANDIDATES);
     if (rootOrder) return this.rootLoop(position, ply, candidates, replies);
+    return this.innerLoop(position, ply, candidates, replies);
+  }
+
+  private innerLoop(position: SimPosition, ply: number, candidates: ChoiceOption[], replies: ChoiceOption[]): ReplyProof {
     let best: ReplyProof = { proven: NONE, cells: [] };
+    let reach = 0;
     for (const candidate of candidates) {
+      const key = `${this.drawn.keyOf(position)}|${candidate.choice}`;
+      const known = this.book.reach.get(key) ?? 1;
+      if (this.lost(known) || known <= best.proven.mass) continue;
       const attempt = this.replies(position, candidate.choice, replies, ply);
+      this.book.reach.set(key, Math.min(known, attempt.proven.reach));
+      reach = Math.max(reach, attempt.proven.reach);
       if (attempt.proven.mass > best.proven.mass) best = this.planned ? { ...attempt, plan: this.planOf(candidate, attempt) } : attempt;
       if (best.proven.mass >= 1) break;
+      if (this.holdsNext(attempt.proven)) break;
     }
-    return best;
+    return { ...best, proven: { ...best.proven, reach: Math.max(reach, best.proven.mass) } };
+  }
+
+  private holdsNext({ reach, mass }: Proven): boolean {
+    return !this.last && reach >= SURE && (!this.wide || mass > 0);
   }
 
   /** The reply of an AND node's proof with the minimum mass (the first in the node's order on a tie). */
@@ -170,7 +191,7 @@ export class ForcedWinProver {
 
   planAt(position: SimPosition, ply: number): { proven: Proven; plan: ProofPlan | null } {
     const proven = this.prove(position, ply);
-    return { proven, plan: this.plans.get(endgameKey(positionBattle(position))) ?? null };
+    return { proven, plan: this.plans.get(this.drawn.keyOf(position)) ?? null };
   }
 
   private replyChoices(position: SimPosition): ChoiceOption[] {
@@ -178,7 +199,6 @@ export class ForcedWinProver {
     return isCombined(legal) ? legal : searchOptions(position, other(this.side), this.opts);
   }
 
-  // Lazy pass first, full proof only for a candidate that clears MIN_FORCED_MASS (ADR 0020).
   private rootLoop(position: SimPosition, ply: number, candidates: ChoiceOption[], replies: ChoiceOption[]): ReplyProof {
     let best: ReplyProof = { proven: NONE, cells: [] };
     let passed = false;
@@ -192,7 +212,7 @@ export class ForcedWinProver {
     }
     if (passed) return best;
     for (const candidate of candidates) {
-      const attempt = this.replies(position, candidate.choice, replies, ply);
+      const attempt = this.deepen(position, candidate.choice, replies, ply);
       if (attempt.proven.mass > best.proven.mass) best = { ...attempt, choice: candidate.choice };
       if (best.proven.mass >= 1) break;
     }
@@ -215,35 +235,65 @@ export class ForcedWinProver {
   }
 
   private pass(position: SimPosition, ownChoice: string, replies: ChoiceOption[], ply: number, lazy: boolean): ReplyProof {
-    if (!lazy) return this.replies(position, ownChoice, replies, ply);
-    const fullMemo = this.memo;
-    this.memo = new Map();
+    if (!lazy) return this.deepen(position, ownChoice, replies, ply);
+    const full = this.book;
+    this.book = newBook();
     this.lazy = true;
     try {
-      return this.replies(position, ownChoice, replies, ply);
+      return this.deepen(position, ownChoice, replies, ply);
     } finally {
       this.lazy = false;
-      this.memo = fullMemo;
+      this.book = full;
     }
+  }
+
+  private deepen(position: SimPosition, ownChoice: string, replies: ChoiceOption[], ply: number): ReplyProof {
+    let best: ReplyProof = { proven: OPEN, cells: [] };
+    const starvable = replies.length > 1;
+    const passes: Pass[] = starvable ? PASSES.filter(pass => pass.depth < this.budget.depth) : [];
+    try {
+      for (const { depth, wide = false } of [...passes, { depth: this.budget.depth }]) {
+        if (wide && best.proven.mass > 0) continue;
+        this.depth = depth;
+        this.wide = wide;
+        const attempt = this.replies(position, ownChoice, replies, ply);
+        if (attempt.proven.mass > best.proven.mass || best.cells.length === 0) best = attempt;
+        if (this.last || this.lost(attempt.proven.reach) || attempt.proven.reach <= best.proven.mass) break;
+      }
+    } finally {
+      this.depth = this.budget.depth;
+      this.wide = false;
+    }
+    return best;
   }
 
   candidateMass(position: SimPosition, ownChoice: string, lazy: boolean): Proven {
     return this.pass(position, ownChoice, this.replyChoices(position), 0, lazy).proven;
   }
 
-  private replies(position: SimPosition, ownChoice: string, replies: ChoiceOption[], ply: number): ReplyProof {
-    const battle = positionBattle(position);
+  private draw(position: SimPosition, ownChoice: string, replies: ChoiceOption[], drawBudget: number): Cell[] | null {
     if (this.cells + replies.length > this.budget.cells) {
       this.capped = true;
-      return { proven: NONE, cells: [] };
+      return null;
     }
-    const cells: Cell[] = replies.map(reply => {
-      const [p1Choice, p2Choice] = this.pair(ownChoice, reply.choice);
-      return { reply, p1Choice, p2Choice, ...this.cellsFor(position, p1Choice, p2Choice, ply) };
+    const cells = replies.map((reply): Cell => {
+      const [p1Choice, p2Choice] = this.side === 'p1' ? [ownChoice, reply.choice] : [reply.choice, ownChoice];
+      this.cells += 1;
+      this.work();
+      return { reply, p1Choice, p2Choice, ...endgameChildren(position, p1Choice, p2Choice, drawBudget) };
     });
-    cells.sort((a, b) => this.ownStatic(a) - this.ownStatic(b));
+    const worth = new Map(cells.map(cell => [cell, this.ownStatic(cell)]));
+    return cells.sort((a, b) => worth.get(a)! - worth.get(b)!);
+  }
+
+  private replies(position: SimPosition, ownChoice: string, replies: ChoiceOption[], ply: number): ReplyProof {
+    const battle = positionBattle(position);
+    const drawBudget = ply === 0 ? PROVER_DRAW_BUDGET : PROVER_INNER_DRAW_BUDGET;
+    const cells = this.drawn.row(position, ownChoice, drawBudget, () => this.draw(position, ownChoice, replies, drawBudget));
+    if (!cells) return { proven: OPEN, cells: [] };
     const proofs: CellProof[] = [];
     let mass = 1;
+    let reach = 1;
     let turns = 0;
     let caveat: ForcedWinCaveat = 'none';
     let delay: string | undefined;
@@ -251,13 +301,16 @@ export class ForcedWinProver {
       const proof = this.cell(battle, cell, ply);
       proofs.push(proof);
       mass = Math.min(mass, proof.proven.mass);
-      if (mass < this.floor || mass <= 0) return { proven: NONE, cells: proofs };
+      reach = Math.min(reach, proof.proven.reach);
+      if (this.lost(reach)) return { proven: NONE, cells: proofs };
+      if (this.last && this.lost(mass)) break;
       turns = Math.max(turns, proof.proven.turns);
       caveat = worse(caveat, proof.proven.caveat);
       delay ??= proof.proven.delay;
     }
+    if (this.lost(mass)) return { proven: { ...NONE, reach }, cells: proofs };
     const within = minWithin(proofs.map(proof => proof.proven.within), turns);
-    return { proven: { mass, turns, caveat, within, ...(delay ? { delay } : {}) }, cells: proofs };
+    return { proven: { mass, reach, turns, caveat, within, ...(delay ? { delay } : {}) }, cells: proofs };
   }
 
   private ownStatic(cell: Cell): number {
@@ -266,15 +319,13 @@ export class ForcedWinProver {
   }
 
   private cell(root: Battle, cell: Cell, ply: number): CellProof {
-    // A repeated stall that leaves the board as it was is a delay (`delay-rule.ts`): priced by the other children.
-    const read = readDelay(root, this.side, cell);
+    const { read, view, sources } = this.drawn.viewOf(root, cell, this.side);
     // A plain cell whose draws disagree on a knock-out has no class to prove per.
     if (cell.unpriced && cell.plain && !read) return { cell, proofs: [], proven: NONE };
-    const view: Cell = read?.split ? { ...cell, children: read.children } : cell;
-    const sources = read?.split ? view.children.map(() => -1) : helpedSources(cell, this.side);
     const floor = !read && view.missing.length === 0 ? this.floor : 0;
     // A turned child that ended costs no cell and no state, so the lazy pass reads it.
-    const proofs = proveChildren(view.children, sources, floor, (child, index) => (!read?.delays[index] && !(this.lazy && child.turned && !child.ended) ? this.prove(child.position, ply + 1) : NONE));
+    const own = (child: EndgameChild, index: number): Proven => (!read?.delays[index] && !(this.lazy && child.turned && !child.ended) ? this.prove(child.position, ply + 1) : NONE);
+    const proofs = proveChildren(view.children, sources, floor, own, proof => (this.last ? proof.mass : proof.reach));
     return cellProof(root, cell, view, proofs, read, this.side);
   }
 }

@@ -34,6 +34,7 @@ function survivedHit(root: Battle, cell: Cell, proofs: Proven[]): boolean {
 
 export function cellProof(root: Battle, cell: Cell, view: Cell, proofs: Proven[], read: DelayRead | null, side: Side): CellProof {
   let mass = 0;
+  let reach = 0;
   let turns = 0;
   let delayShare = 0;
   let delay: string | undefined;
@@ -41,6 +42,7 @@ export function cellProof(root: Battle, cell: Cell, view: Cell, proofs: Proven[]
   const credited: Array<[number, number[]]> = [];
   const credit = (share: number, proof: Proven, child: EndgameChild) => {
     mass += share * proof.mass;
+    reach += share * proof.reach;
     credited.push([share, proof.within]);
     if (proof.mass > 0) {
       if (child.rolled && !child.ended) caveat = worse(caveat, 'middle-roll');
@@ -57,9 +59,11 @@ export function cellProof(root: Battle, cell: Cell, view: Cell, proofs: Proven[]
   const within = sumWithin(credited, delayShare, turns + 1);
   if (read) {
     mass = delayMass(mass, delayShare);
+    reach = delayMass(reach, delayShare);
     if (mass > 0) delay = read.move;
     // The delay children read as the cell itself (the parent with a weaker stall): the bar's open share is 1 - mass.
-    read.delays.forEach((isDelay, index) => { if (isDelay) proofs[index] = { mass, turns, caveat, within }; });
+    read.delays.forEach((isDelay, index) => { if (isDelay) proofs[index] = { mass, reach, turns, caveat, within }; });
   }
-  return { cell: view, proofs, proven: { mass, turns: turns + 1, caveat, within, ...(delay ? { delay } : {}) } };
+  reach = Math.min(1, Math.max(mass, reach));
+  return { cell: view, proofs, proven: { mass, reach, turns: turns + 1, caveat, within, ...(delay ? { delay } : {}) } };
 }
