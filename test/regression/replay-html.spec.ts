@@ -39,14 +39,14 @@ describe('Replay iframe HTML', () => {
     expect(html).toContain('battle.play()');
   });
 
-  describe('play seeks with an id', () => {
+  describe('seeks of the app\'s own requests', () => {
     const bridge = (replays: unknown = undefined) => {
       const html = generateReplayHtml({ log });
       const body = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]).find(text => text.includes('replayBridge'));
       const calls: string[] = [];
       const battle = {
-        paused: false, seeking: null as number | null, turn: 5, sound: {},
-        seekTurn(turn: number) { calls.push(`seek ${turn}`); battle.turn = turn; },
+        paused: false, seeking: null as number | null, turn: 5, ended: false, sound: {},
+        seekTurn(turn: number) { calls.push(`seek ${turn}`); battle.turn = turn; battle.ended = false; },
         play() { calls.push('play'); battle.paused = false; },
         pause() { calls.push('pause'); battle.paused = true; },
         setViewpoint() {},
@@ -92,6 +92,30 @@ describe('Replay iframe HTML', () => {
       const loaded = bridge();
       loaded.load();
       expect(loaded.messages).not.toContainEqual({ type: 'ps-replay-failed' });
+    });
+
+    test('a step back to the turn a finished game ended in goes to the start of that turn, once', () => {
+      const { battle, calls, send } = bridge();
+      battle.ended = true;
+      send({ turn: 5, autoPlay: false, id: 7 });
+      send({ turn: 5, autoPlay: false, id: 7 });
+      send({ turn: 5, autoPlay: false, id: 7 });
+      expect(calls).toEqual(['pause', 'seek 5']);
+    });
+
+    test('a step back to the turn that plays in stops it and goes to its start, once', () => {
+      const { calls, send } = bridge();
+      send({ turn: 5, autoPlay: false, id: 7 });
+      send({ turn: 5, autoPlay: false, id: 7 });
+      expect(calls).toEqual(['pause', 'seek 5']);
+    });
+
+    test('a frame paused at the start of the turn ignores the request', () => {
+      const { battle, calls, send } = bridge();
+      battle.paused = true;
+      send({ turn: 5, autoPlay: false, id: 7 });
+      send({ turn: 5, autoPlay: false });
+      expect(calls).toEqual([]);
     });
 
     test('seeks without an id keep the guards against the app\'s own retries', () => {
