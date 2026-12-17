@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { Battle } from '@pkmn/sim';
-import { setAskCheck, waitsOnFoeChoice } from '../src/sim-ask';
+import { setAskCheck, tryReading } from '../src/sim-ask';
 import { ALL_VIEWS, battleIn, known, mon, type SimView } from './sim-views';
 
 type Verdict = 'tried' | 'refused' | 'unoffered';
@@ -56,7 +56,7 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
     const askModule = (ids: string[], against: string[]): boolean => {
       const battle = slowUserBoard(view, ids[0], 'splash');
       const [user, foe] = [battle.sides[0].active[0]!, battle.sides[1].active[0]!];
-      return waitsOnFoeChoice(battle, user, foe, ids, against);
+      return tryReading(battle, user, foe, ids, against).reading === 'waits';
     };
 
     test('the sweep reaches priority moves, and Sucker Punch is a guess where the Dex has it', () => {

@@ -8,5 +8,6 @@ export { bodyInView, isolated } from './isolated.ts';
 export { protectorStops } from './protector.ts';
 export { twinBattle, twinFormat } from './twin.ts';
 export { categoryAtUse, picksItsCategory } from './category.ts';
-export { firstTurnOnly, refusedByBody, waitsOnFoeChoice } from './own-state.ts';
+export { firstTurnOnly, refusedByBody } from './own-state.ts';
+export { abilityShifts, tryReading, type TryReading } from './try-reading.ts';
 export { afterPivot, hitStaysOnVolatile } from './passed-pivot.ts';
