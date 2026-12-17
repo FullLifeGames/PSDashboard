@@ -102,3 +102,8 @@ export function priorityEdge(battle: Battle, a: Pokemon, b: Pokemon, threatA: Pa
   if (reading === 'waits') return GUESS;
   return threatA.priority ? A_FIRST : B_FIRST;
 }
+
+export function edgeOnce(battle: Battle, a: Pokemon, b: Pokemon, threatA: PairThreat, threatB: PairThreat): () => PriorityEdge {
+  let edge: PriorityEdge | undefined;
+  return () => (edge ??= priorityEdge(battle, a, b, threatA, threatB));
+}
