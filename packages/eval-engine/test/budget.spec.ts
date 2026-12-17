@@ -183,7 +183,8 @@ describe('the turn search of a replacement plays its matrix and nothing else', (
   });
   afterEach(() => { State.deserializeBattle = original; resetSimFastForTests(); });
 
-  test.each([['singles', small, false], ['doubles', smallPair, true]] as const)('%s: no cell beyond the matrix, fewer where both guaranteed values meet, the same value to the bit', async (_name, scene, named) => {
+  test.each([['singles: fewer cells where both guaranteed values meet', small, false],
+    ['doubles: every cell, for the moves its rows name', smallPair, true]] as const)('%s, the same value to the bit', async (_name, scene, named) => {
     const settings = settingsOf(scene, 3);
     const root = createRootPosition(scene.serialized, scene.settings.ruleset);
     const [p1Choice, p2Choice] = [legalChoices(root, 'p1'), legalChoices(root, 'p2')[0].choice];
@@ -206,7 +207,7 @@ describe('the turn search of a replacement plays its matrix and nothing else', (
       expect([turn.perSide.p1[0]?.label, turn.perSide.p2[0]?.label], label)
         .toEqual(named ? [whole.perSide.p1[0].label, whole.perSide.p2[0].label] : [undefined, undefined]);
     }
-    expect(counted.turn).toBeLessThan(counted.matrix);
+    expect(counted.turn < counted.matrix, `${counted.turn} of ${counted.matrix}`).toBe(!named);
   }, 240_000);
 });
 

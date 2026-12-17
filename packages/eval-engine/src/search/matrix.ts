@@ -151,11 +151,10 @@ export function minimaxColumns(
 
 function bestFloor(
   value: (own: number, other: number) => number, owns: number[], others: number[],
-): { floor: number; best: number; floors: number[]; order: number[] } {
+): { floor: number; floors: number[]; order: number[] } {
   const order = [...others];
   const floors: number[] = [];
   let floor = -Infinity;
-  let best = owns[0];
   for (const own of owns) {
     let low = Infinity;
     let refuting = 0;
@@ -165,18 +164,18 @@ function bestFloor(
     }
     order.unshift(...order.splice(refuting, 1));
     floors[own] = low;
-    if (low > floor) { floor = low; best = own; }
+    floor = Math.max(floor, low);
   }
-  return { floor, best, floors, order };
+  return { floor, floors, order };
 }
 
-/** Both sides' guaranteed values, v1 <= v2, the last refuting answer asked first; a tie names no fixed row. */
+/** Both sides' guaranteed values, v1 <= v2, the last refuting answer asked first. */
 export function guaranteedValues(
   cellValue: (i: number, j: number) => number, rows: number, cols: number,
-): { v1: number; v2: number; row: number; column: number } {
+): { v1: number; v2: number } {
   const indices = (length: number) => Array.from({ length }, (_, index) => index);
   const p1 = bestFloor(cellValue, indices(rows), indices(cols));
   const strongest = indices(rows).sort((a, b) => p1.floors[b] - p1.floors[a]);
   const p2 = bestFloor((j, i) => -cellValue(i, j), p1.order, strongest);
-  return { v1: p1.floor, v2: -p2.floor, row: p1.best, column: p2.best };
+  return { v1: p1.floor, v2: -p2.floor };
 }
