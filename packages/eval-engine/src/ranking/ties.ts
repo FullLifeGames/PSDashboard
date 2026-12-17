@@ -1,6 +1,7 @@
 import type { GameRules } from '@fulllifegames/replay-core';
 import type { EvalResult, EvalSettings, RankedChoice } from '../types.ts';
-import { matchPlayedChoice, phantomStayIn } from '../turn-analysis/played-match.ts';
+import type { PlayedTurn } from '../played.ts';
+import { holdsStandIn, matchPlayedChoice, noChoiceSlots, phantomStayIn, referenceForSide } from '../turn-analysis/played-match.ts';
 import { cellKey, type ValueMatrix } from './matrix.ts';
 
 export const TIE_EPSILON = 0.02;
@@ -26,6 +27,20 @@ export function playedChoicesOf(
     if (match) played[side] = match.choice;
   }
   return played;
+}
+
+export function tiedReferenceRows(
+  result: EvalResult, side: 'p1' | 'p2', played: PlayedTurn | null, playedChoice: RankedChoice | null,
+): RankedChoice[] {
+  const reference = referenceForSide(result, side, played, playedChoice);
+  if (!reference) return [];
+  const options = result.perSide[side];
+  const noChoice = noChoiceSlots(played, side, options[0]?.choice.split(',').length ?? 0);
+  const eligible = playedChoice && noChoice.length > 0
+    ? options.filter(option => holdsStandIn(option.choice, playedChoice.choice, noChoice))
+    : options;
+  const best = Math.max(reference.ev, ...eligible.map(option => option.ev));
+  return [reference, ...eligible.filter(option => option !== reference && best - option.ev <= TIE_EPSILON)];
 }
 
 export interface TieGroup {

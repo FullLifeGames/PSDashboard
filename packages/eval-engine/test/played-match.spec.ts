@@ -14,6 +14,7 @@ import {
 import type { PlayedAction, PlayedTurn, SlotBound } from '../src/played';
 import type { EvalResult, RankedChoice, EvalSettings } from '../src/types';
 import { readFileSync } from 'node:fs';
+import { tiedReferenceRows, TIE_EPSILON } from '../src/ranking/ties';
 import { createRootPosition, legalChoices, positionBattle } from '../src/forward-model';
 import { makeNode } from '../src/search/mcts-node';
 import { searchOptions } from '../src/search/options';
@@ -416,5 +417,26 @@ describe('setup-move detection', () => {
   test('the record names the clicked setup move, and none without one', () => {
     expect(playedSetupMove(side({ setupMove: 'Swords Dance' }))).toBe('Swords Dance');
     expect(playedSetupMove(side({}))).toBeNull();
+  });
+});
+
+describe('the rows tied with the grading reference', () => {
+  const list = (...rows: [string, number][]): EvalResult => ({
+    score: 0, interval: 0, depthCompleted: 1,
+    perSide: { p1: rows.map(([choice, ev]) => option(choice, choice, ev)), p2: [option('move tackle', 'Tackle', 0)] },
+  });
+
+  test('singles: every row within the margin of the best joins, the reference first', () => {
+    const result = list(['move a', 0.6], ['move b', 0.6 - TIE_EPSILON / 2], ['move c', 0.6 - 2 * TIE_EPSILON], ['move d', 0.1]);
+    const rows = tiedReferenceRows(result, 'p1', null, result.perSide.p1[3]);
+    expect(rows.map(row => row.choice)).toEqual(['move a', 'move b']);
+  });
+
+  test('doubles: only rows that hold the stand-in slot are tied with the reference', () => {
+    const fell = { before: [], speedMoved: false, activations: [] };
+    const turn = { p1: null, p2: null, p1Slots: [null, move('Protect')], p2Slots: [move('Tackle'), move('Tackle')], fell: { p1: [fell, null] } } as unknown as PlayedTurn;
+    const result = list(['switch 3, move 1', 0.6], ['move 2, move 3', 0.5], ['move 2, move 4', 0.49], ['move 2, move 1', 0.1]);
+    const rows = tiedReferenceRows(result, 'p1', turn, result.perSide.p1[3]);
+    expect(rows.map(row => row.choice)).toEqual(['move 2, move 3', 'move 2, move 4']);
   });
 });
