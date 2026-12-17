@@ -78,6 +78,11 @@ const MATCHUP_FRAMES: Frame[] = [
   { name: 'the fast cell of a sweep', rates: { user: 0.3, foe: 0.34 }, stage: 2, read: (scene, threat) => sweepCells(scene.userSide, scene.battle, threat, new Set()) },
 ];
 
+const UNANSWERED_FRAMES: Frame[] = [
+  { name: 'the tie of an entry and of a sweep', rates: { user: 2, foe: 2 }, read: (scene, threat) => unansweredMons(scene.battle, cacheOf(scene, threat)) },
+  { name: 'the hits a sweeper takes', rates: { user: 0.5, foe: 0.3 }, read: (scene, threat) => unansweredMons(scene.battle, cacheOf(scene, threat)) },
+];
+
 describe('a priority move that waits on the foe\'s choice is a guess, held to the simulator', () => {
   beforeAll(() => setAskCheck(true));
   afterAll(() => setAskCheck(null));
@@ -152,6 +157,10 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
     describe('the terms, the leak check off: the rows above hold it', () => {
       beforeAll(() => setAskCheck(false));
       afterAll(() => setAskCheck(true));
+
+      test.each(UNANSWERED_FRAMES)('unanswered, $name: a guess is no first move', frame => {
+        expect(problemsOf(frame)).toEqual([]);
+      });
 
       test.each(MATCHUP_FRAMES)('matchup, $name: a guess is no first move', frame => {
         expect(problemsOf(frame)).toEqual([]);
