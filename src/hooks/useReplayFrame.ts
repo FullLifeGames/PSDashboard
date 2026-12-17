@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { generateReplayHtml, createBlobUrl, revokeBlobUrl } from '../lib/replay-html';
 import { localFontAwesomeUrl } from '../lib/replay-compat';
 import { subscribeTablePart, tablePartPending, teambuilderTablePartUrl } from '../lib/teambuilder-table';
@@ -58,6 +58,30 @@ export function useReplayBlobUrl(args: {
   }, [blobUrl]);
 
   return blobUrl;
+}
+
+const VIEWER_WAIT_MS = 20_000;
+
+/** True while the document of `blobUrl` has no viewer: its scripts failed, or nothing came in time. */
+export function useViewerFailed(iframeRef: FrameRef, blobUrl: string | null): boolean {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!blobUrl) return;
+    const timer = window.setTimeout(() => setFailedUrl(blobUrl), VIEWER_WAIT_MS);
+    const handler = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      const type = event.data?.type;
+      if (type !== 'ps-replay-failed' && type !== 'ps-replay-ready') return;
+      window.clearTimeout(timer);
+      setFailedUrl(type === 'ps-replay-failed' ? blobUrl : null);
+    };
+    window.addEventListener('message', handler);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('message', handler);
+    };
+  }, [blobUrl, iframeRef]);
+  return blobUrl !== null && failedUrl === blobUrl;
 }
 
 export function useTurnReports(onTurnChange: ((turn: number) => void) | undefined, blobUrl: string | null) {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import {
-  useLiveAppend, useReplayBlobUrl, useSeekRequests, useSeekTurn, useSideReports, useTurnReports, type SeekRequest,
+  useLiveAppend, useReplayBlobUrl, useSeekRequests, useSeekTurn, useSideReports, useTurnReports, useViewerFailed, type SeekRequest,
 } from '../../../src/hooks/useReplayFrame';
 
 type FrameRef = React.RefObject<HTMLIFrameElement | null>;
@@ -124,6 +124,50 @@ describe('useTurnReports', () => {
 
     rerender('blob:test/2');
     expect(result.current.current).toBeNull();
+  });
+});
+
+describe('useViewerFailed', () => {
+  test('a failure of its own frame counts, one of another window does not; ready and a new document clear it', () => {
+    const { iframeRef } = frame();
+    const { result, rerender } = renderHook((url: string | null) => useViewerFailed(iframeRef, url), { initialProps: 'blob:test/1' as string | null });
+    expect(result.current).toBe(false);
+
+    postFromFrame({}, { type: 'ps-replay-failed' });
+    expect(result.current).toBe(false);
+    postFromFrame(iframeRef.current?.contentWindow, { type: 'ps-replay-failed' });
+    expect(result.current).toBe(true);
+
+    postFromFrame(iframeRef.current?.contentWindow, { type: 'ps-replay-ready' });
+    expect(result.current).toBe(false);
+    postFromFrame(iframeRef.current?.contentWindow, { type: 'ps-replay-failed' });
+    expect(result.current).toBe(true);
+
+    rerender('blob:test/2');
+    expect(result.current).toBe(false);
+    rerender(null);
+    expect(result.current).toBe(false);
+  });
+
+  test('a frame that never answers counts as failed after 20 s, and a late ready message clears it', () => {
+    vi.useFakeTimers();
+    const { iframeRef } = frame();
+    const { result } = renderHook(() => useViewerFailed(iframeRef, 'blob:test/1'));
+    act(() => vi.advanceTimersByTime(19_900));
+    expect(result.current).toBe(false);
+    act(() => vi.advanceTimersByTime(200));
+    expect(result.current).toBe(true);
+    postFromFrame(iframeRef.current?.contentWindow, { type: 'ps-replay-ready' });
+    expect(result.current).toBe(false);
+  });
+
+  test('a ready frame never reaches the timer', () => {
+    vi.useFakeTimers();
+    const { iframeRef } = frame();
+    const { result } = renderHook(() => useViewerFailed(iframeRef, 'blob:test/1'));
+    postFromFrame(iframeRef.current?.contentWindow, { type: 'ps-replay-ready' });
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(result.current).toBe(false);
   });
 });
 

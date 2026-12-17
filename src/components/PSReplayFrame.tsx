@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  extendsLines, frameLines, useLiveAppend, useReplayBlobUrl, useSeekRequests, useSeekTurn, useSideReports, useTurnReports, type FrameSide, type SeekRequest,
+  extendsLines, frameLines, useLiveAppend, useReplayBlobUrl, useSeekRequests, useSeekTurn, useSideReports, useTurnReports, useViewerFailed, type FrameSide, type SeekRequest,
 } from '../hooks/useReplayFrame';
 import { followFrame } from '../lib/replay-frame-follow';
 
@@ -85,6 +85,23 @@ function EmptyFrame({ height }: { height: number }) {
   );
 }
 
+function ViewerFailedLine() {
+  return (
+    <div role="status" style={{
+      position: 'absolute',
+      inset: 0,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      pointerEvents: 'none',
+      fontSize: 13,
+      color: '#aebdd0',
+    }}>
+      Showdown&apos;s replay viewer did not load.
+    </div>
+  );
+}
+
 function onFrameLoad(frame: HTMLIFrameElement | null, followRef: { current: (() => void) | null }, seekTurn: number | undefined, autoPlay: boolean) {
   followRef.current?.();
   followRef.current = frame ? followFrame(frame) : null;
@@ -129,27 +146,29 @@ function PSReplayFrameDocument({
   useSideReports(iframeRef, onSideChange);
   useSeekTurn({ iframeRef, seekTurn: frameSeekTurn, autoPlay, blobUrl, liveUpdates, lastReportedTurnRef });
   useSeekRequests(iframeRef, seekRequest);
+  const viewerFailed = useViewerFailed(iframeRef, blobUrl);
   useLiveAppend({ iframeRef, liveUpdates, reloadKey, blobUrl, documentLog, log, seekTurn, liveAppendMode, liveAppendTurn });
 
-  if (!blobUrl) {
-    return <EmptyFrame height={height} />;
-  }
+  if (!blobUrl) return <EmptyFrame height={height} />;
 
+  // No sandbox: allow-scripts on a same-origin blob document strips itself (Firefox warns) and isolates nothing.
   return (
-    // No sandbox: allow-scripts on a same-origin blob document strips itself (Firefox warns) and isolates nothing.
-    <iframe
-      ref={iframeRef}
-      src={blobUrl}
-      onLoad={() => onFrameLoad(iframeRef.current, followRef, frameSeekTurn, !!autoPlay)}
-      style={{
-        width: '100%',
-        height: `var(--ps-frame-h, ${height}px)`,
-        border: 'none',
-        borderRadius: 5,
-        background: '#344b6c',
-        marginTop: 0,
-      }}
-      title={title || 'PS Replay'}
-    />
+    <div style={{ position: 'relative' }}>
+      <iframe
+        ref={iframeRef}
+        src={blobUrl}
+        onLoad={() => onFrameLoad(iframeRef.current, followRef, frameSeekTurn, !!autoPlay)}
+        style={{
+          width: '100%',
+          height: `var(--ps-frame-h, ${height}px)`,
+          border: 'none',
+          borderRadius: 5,
+          background: '#344b6c',
+          marginTop: 0,
+        }}
+        title={title || 'PS Replay'}
+      />
+      {viewerFailed && <ViewerFailedLine />}
+    </div>
   );
 }

@@ -192,6 +192,11 @@ const REPLAY_BRIDGE_BODY = `
 
   setInterval(silenceAudio, 500);
   applySeek();
+  window.addEventListener('load', function() {
+    setTimeout(function() {
+      if (typeof Replays === 'undefined' || !Replays.battle) parent.postMessage({ type: 'ps-replay-failed' }, '*');
+    }, 0);
+  });
   (function notifyReady() {
     silenceAudio();
     if (typeof Replays === 'undefined' || !Replays.battle) {
