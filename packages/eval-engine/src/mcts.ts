@@ -123,7 +123,7 @@ function runMcts(
     p2: koOddsForOptions(rootBattle, 'p2', root.p2Options.map(option => option.choice)),
   };
   const unanswered = unansweredMons(rootBattle, matchupCache);
-  const playedBounds = playedBoundsOf(rootBattle, settings.keepPlayed?.fell);
+  const playedBounds = playedBoundsOf(rootBattle, settings.keepPlayed);
   const ctx: ExpansionContext = {
     tera, matchupCache, sleepClause: settings.sleepClause,
   };

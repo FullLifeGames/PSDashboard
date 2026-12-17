@@ -34,6 +34,7 @@ export interface EvalSettings {
     p2Slots?: (PlayedAction | null)[];
     /** The marks of bodies that fell before they acted (`PlayedTurn.fell`), shipped as `EvalResult.playedBounds`. */
     fell?: PlayedTurn['fell'];
+    ended?: PlayedTurn['ended'];
     prevented?: PlayedTurn['prevented'];
   } | null;
   /** false skips the forced-win prover after the root search (the graph sweep's sketch pass). */

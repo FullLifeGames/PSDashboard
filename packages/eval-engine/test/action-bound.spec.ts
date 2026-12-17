@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { Battle } from '@pkmn/sim';
 import {
-  buildTeamsFromReplay, getBranchSimulatorFormat, logRules, parseReplayLog, parseReplayLogWithObservations, replayBringOnly, type ReplayData, inferReplayFormatId,
+  buildTeamsFromReplay, formatEnforcesSleepClause, getBranchSimulatorFormat, logRules, replayRuleset, parseReplayLog, parseReplayLogWithObservations, replayBringOnly, type ReplayData, inferReplayFormatId,
 } from '@fulllifegames/replay-core';
 import { buildChoiceLockContext } from '../src/choice-lock';
 import { reconstructBranchRuntime } from '../src/branch-engine';
@@ -12,6 +12,10 @@ import type { SimBattle } from '../src/branch/types';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { copyOf, FixedDice } from '../src/sim-ask/copy';
 import { parsePlayedActions, parsePlayedActionsDoubles, turnEvents, type FellMark } from '../src/played';
+import { analyzeTurn } from '../src/analysis';
+import { searchPosition } from '../src/search';
+import { serializeLiveBattle } from '../src/serialize';
+import { resolveTeraPreference } from '../src/tera';
 import { CHAMPIONS, mon, playClicks, RULES, type Rules } from './dice-fixtures';
 import { battleOf } from './power-oracle';
 
@@ -109,9 +113,9 @@ describe('doubles: replay 2710981835 turn 7', () => {
   test('the bounds of the turn: the fallen slot gets its bound, the others none, and a turn without a fall none at all', async () => {
     const scene = await sceneOf(REPORTED_SET);
     const turn = parsePlayedActionsDoubles(turnEvents(replay.log, 7));
-    expect(playedBoundsOf(scene.battle, turn.fell)).toEqual({ p1: [{ moves: ['extremespeed', 'protect'], switchOut: true }, null] });
+    expect(playedBoundsOf(scene.battle, turn)).toEqual({ p1: [{ moves: ['extremespeed', 'protect'], switchOut: true }, null] });
     expect(playedBoundsOf(scene.battle, undefined)).toBeUndefined();
-    expect(playedBoundsOf(scene.battle, parsePlayedActionsDoubles(['|move|p1a: Dragonite|Dragon Pulse|p2a: Floette']).fell)).toBeUndefined();
+    expect(playedBoundsOf(scene.battle, parsePlayedActionsDoubles(['|move|p1a: Dragonite|Dragon Pulse|p2a: Floette']))).toBeUndefined();
   }, 240_000);
 
   test('a speed proof stands only while no line before the fall moved a speed', async () => {
@@ -184,7 +188,7 @@ describe('singles: the bounds of the turn', () => {
     const row = ROWS[0];
     const board = boardOfRow(row);
     const lines = [`|move|p2a: ${row.foe.species}|Psyshock|p1a: ${row.body.species}`, `|faint|p1a: ${row.body.species}`];
-    expect(playedBoundsOf(board as unknown as SimBattle, parsePlayedActions(lines, rules).fell)).toEqual({ p1: [{ moves: ['partingshot'], switchOut: true }] });
+    expect(playedBoundsOf(board as unknown as SimBattle, parsePlayedActions(lines, rules))).toEqual({ p1: [{ moves: ['partingshot'], switchOut: true }] });
   });
 });
 
@@ -220,4 +224,101 @@ describe('the bound abstains when the log\'s own order contradicts the queue', (
     expect(ruledOutMoves(board as unknown as SimBattle, board.sides[0].active[0]!, { before: [], speedMoved: false, activations: [] }))
       .toEqual({ moves: [], switchOut: false });
   });
+});
+
+const DOUBLES_GEN9 = GEN9.doubles!;
+const CUT_CHOICES = ['move 1 1', 'move 2 1', 'move 3', 'move 4', 'switch 3'];
+const CUT_MOVES = ['extremespeed', 'machpunch', 'dragondance', 'protect'];
+
+function cutBoard(trickRoom: boolean): Battle {
+  const board = battleOf(DOUBLES_GEN9, [
+    mon(GEN9, { species: 'Dragonite', moves: CUT_MOVES, gender: 'M' }),
+    mon(GEN9, { species: 'Azumarill', moves: ['aquajet', 'splash'] }),
+    mon(GEN9, { species: 'Snorlax', moves: ['splash'], gender: 'M' }),
+  ], [mon(GEN9, { species: 'Pikachu', moves: ['splash'] }), mon(GEN9, { species: 'Chansey', moves: ['splash'] })]);
+  const foe = board.sides[1];
+  foe.active[0]!.hp = 1;
+  const lost = foe.active[1]!;
+  Object.assign(lost, { hp: 0, fainted: true, status: 'fnt' });
+  foe.pokemonLeft = 1;
+  if (trickRoom) board.field.addPseudoWeather('trickroom', board.sides[0].active[0]!);
+  return board;
+}
+
+function turnOf(board: Battle, first: string): string[] {
+  const copy = copyOf(board);
+  copy.prng = new FixedDice({ chance: true });
+  const start = copy.log.length;
+  playClicks(copy, { p1: `${first}, move 1 1`, p2: 'move 1, pass' });
+  return copy.log.slice(start);
+}
+
+describe.each([['plain', false], ['Trick Room', true]] as const)('doubles: the game ends before the slower slot acts, %s (synthetic Doubles OU board)', (_name, trickRoom) => {
+  test('the bound of the cut-off slot is the set of choices the simulator plays ahead of the end', () => {
+    const board = cutBoard(trickRoom);
+    const logs = CUT_CHOICES.map(choice => turnOf(board, choice));
+    const acted = logs.map(lines => lines.some(line => /^\|(move|switch)\|p1a:/.test(line)));
+    const played = parsePlayedActionsDoubles(logs[2]);
+    expect(played.ended?.p1?.map(mark => mark !== null)).toEqual([true, false]);
+    const before = JSON.stringify(board.toJSON());
+    const bound = playedBoundsOf(board as unknown as SimBattle, played);
+    expect(JSON.stringify(board.toJSON())).toBe(before);
+    expect(bound?.p1?.[1]).toBeNull();
+    expect(bound?.p1?.[0]?.switchOut).toBe(acted[4]);
+    expect([...(bound?.p1?.[0]?.moves ?? [])].sort()).toEqual(CUT_MOVES.filter((_, index) => acted[index]).sort());
+    expect(acted[1]).toBe(!trickRoom);
+    expect(bound?.p2?.[1]).toBeNull();
+  });
+});
+
+describe('doubles: a switch that the log shows no sign of is ruled out only while a move can have run ahead of it', () => {
+  const GEN7 = RULES.find(entry => entry.generation === 7)!;
+  const board = (foeMove: string) => battleOf(GEN7.doubles!, [
+    mon(GEN7, { species: 'Dragonite', moves: ['dragondance'], gender: 'M' }),
+    mon(GEN7, { species: 'Azumarill', moves: ['splash'] }),
+    mon(GEN7, { species: 'Snorlax', moves: ['splash'], gender: 'M' }),
+  ], [mon(GEN7, { species: 'Tyranitar', moves: [foeMove], gender: 'M' }), mon(GEN7, { species: 'Pikachu', moves: ['splash'] })]);
+
+  test.each([['pursuit', 'switch 3', false], ['machpunch', 'move 1', true]] as const)('%s on the slot that falls first: its switch stays possible only under Pursuit', (foeMove, own, ruledOut) => {
+    const start = board(foeMove);
+    start.sides[0].active[0]!.hp = 1;
+    const copy = copyOf(start);
+    copy.prng = new FixedDice({ chance: true });
+    const mark = copy.log.length;
+    playClicks(copy, { p1: `${own}, move 1`, p2: `move 1 1, move 1` });
+    const lines = copy.log.slice(mark);
+    expect(lines.some(line => line.startsWith('|faint|p1a'))).toBe(true);
+    expect(lines.some(line => line.startsWith('|switch|p1a'))).toBe(false);
+    const bound = playedBoundsOf(start as unknown as SimBattle, parsePlayedActionsDoubles(lines));
+    expect(bound?.p1?.[0]?.switchOut).toBe(ruledOut);
+  });
+});
+
+describe('doubles: replay 2682637901 turn 6, the game ends before the first slot acts', () => {
+  const replay = JSON.parse(readFileSync(new URL('./fixtures/gen9championsvgc2026regmbbo3-2682637901.json', import.meta.url), 'utf-8')) as ReplayData;
+
+  test('the played row of the cut-off slot is no switch', async () => {
+    await loadSimMods(inferReplayFormatId(replay));
+    const { snapshots, observations, speedOrders } = parseReplayLogWithObservations(replay.log);
+    const { p1Team, p2Team } = buildTeamsFromReplay(replay.log, { observations, speedOrders });
+    const format = getBranchSimulatorFormat(replay);
+    const runtime = await reconstructBranchRuntime({
+      format, p1Team, p2Team, replayLog: replay.log, targetTurn: 6, snapshot: snapshots[5] ?? null,
+      playerNames: [replay.players[0], replay.players[1]],
+      choiceLocks: buildChoiceLockContext(replay.log, { p1Team, p2Team }, observations),
+      bringOnly: replayBringOnly(replay, parseReplayLog(replay.log)) ?? undefined,
+      deadlineMs: 120_000,
+    });
+    const played = parsePlayedActionsDoubles(turnEvents(replay.log, 6));
+    const result = searchPosition(serializeLiveBattle(runtime.battleStream.battle!), {
+      depth: 1, samples: 1, tera: resolveTeraPreference('auto', inferReplayFormatId(replay), replay.log),
+      sleepClause: formatEnforcesSleepClause(format), keepPlayed: played, ruleset: replayRuleset(replay),
+    });
+    expect(result.playedBounds?.p1?.[0]?.switchOut).toBe(true);
+    const analysis = analyzeTurn({
+      turn: 6, result, played, playedOutcome: null, scoreBefore: result.score, scoreAfter: null, playedTracking: true,
+      actives: { p1: null, p2: null, gen: 9 },
+    });
+    expect(analysis.p1.played?.choice.split(',')[0]).not.toMatch(/^\s*switch/);
+  }, 300_000);
 });
