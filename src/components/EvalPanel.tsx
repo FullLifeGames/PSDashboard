@@ -62,27 +62,37 @@ interface EvalPanelProps {
   gameId?: string;
 }
 
+function useSeenTurn(analysisTurn: number | null | undefined): { changed: boolean } {
+  const [seen, setSeen] = useState<number | null>(analysisTurn ?? null);
+  const changed = (analysisTurn ?? null) !== seen;
+  if (changed) setSeen(analysisTurn ?? null);
+  return { changed };
+}
+
 function useReportView(report: GameReport | null | undefined, analysisTurn: number | null | undefined) {
   const [view, setView] = useState<'report' | 'turn'>('report');
   const [hadReport, setHadReport] = useState(false);
   // A variation takes the report away; this remembers where the line started (the review or a turn card).
   const [startedFrom, setStartedFrom] = useState<{ view: 'report' | 'turn'; turn: number | null } | null>(null);
+  const [turnBeforeReport, setTurnBeforeReport] = useState(false);
   let returned = false;
   if (!!report !== hadReport) {
     setHadReport(!!report);
     if (report) {
-      setView(startedFrom?.view ?? 'report');
+      setView(startedFrom?.view ?? (turnBeforeReport ? 'turn' : 'report'));
+      setTurnBeforeReport(false);
       returned = startedFrom !== null;
       setStartedFrom(null);
     } else if (hadReport) {
       setStartedFrom({ view, turn: analysisTurn ?? null });
     }
   }
-  const [seenAnalysisTurn, setSeenAnalysisTurn] = useState<number | null>(analysisTurn ?? null);
-  if ((analysisTurn ?? null) !== seenAnalysisTurn) {
-    setSeenAnalysisTurn(analysisTurn ?? null);
+  const seenAnalysisTurn = useSeenTurn(analysisTurn);
+  if (seenAnalysisTurn.changed) {
     // the main line's turn that the way back lands on is no request to open its card
-    if (analysisTurn !== null && analysisTurn !== undefined && report && !returned) setView('turn');
+    const landed = typeof analysisTurn === 'number';
+    if (landed && report && !returned) setView('turn');
+    if (landed && !report && startedFrom === null) setTurnBeforeReport(true);
   }
   return { view, setView, startedFrom };
 }
