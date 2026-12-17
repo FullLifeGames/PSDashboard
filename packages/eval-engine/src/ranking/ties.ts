@@ -29,6 +29,7 @@ export function playedChoicesOf(
   return played;
 }
 
+/** The rows within `TIE_EPSILON` of the best row a side is graded against, the reference row first. */
 export function tiedReferenceRows(
   result: EvalResult, side: 'p1' | 'p2', played: PlayedTurn | null, playedChoice: RankedChoice | null,
 ): RankedChoice[] {
@@ -52,7 +53,6 @@ export interface TieGroup {
 export interface TieRow {
   side: 'p1' | 'p2';
   entry: RankedChoice;
-  /** This entry's position in the ranked list; reorders write back into these slots. */
   listIndex: number;
   cells: [number, number][];
 }
