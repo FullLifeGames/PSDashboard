@@ -1,4 +1,8 @@
-import type { EvalWorkerRequest, EvalWorkerResponse, StaticRuleset, WinPaths, WinPathsMeter, WinPathsRequest, WinStep } from '@fulllifegames/eval-engine';
+import {
+  bringRanking, type BringMeter, type BringRanking, type BringRankingRequest, type BringReading, type BringShare,
+  type EvalWorkerRequest, type EvalWorkerResponse, type StaticRuleset, type WinPaths, type WinPathsMeter, type WinPathsRequest, type WinStep,
+} from '@fulllifegames/eval-engine';
+import { evalPoolSize } from './pool-size';
 import { searchBudgetStamp } from './search-budget-setting';
 import { simFastLevers } from './sim-fast-setting';
 import { spawnWorker, type WorkerHandle } from './worker-handle';
@@ -9,7 +13,18 @@ export interface WinPathsHandlers {
   signal?: AbortSignal;
 }
 
+export interface BringHandlers {
+  onMeter?(meter: BringMeter): void;
+  signal?: AbortSignal;
+}
+
 const MEMO_SIZE = 16;
+const BRING_WORKERS = 4;
+
+function keep<T>(memo: Map<string, T>, key: string, value: T): void {
+  memo.set(key, value);
+  if (memo.size > MEMO_SIZE) memo.delete(memo.keys().next().value!);
+}
 
 /** The user's on-request jobs, each on a worker of its own outside the pool: a sweep's `cancel` never ends one. */
 // A finished answer is kept per question (position, rule set, request) and replays at once; a failed job keeps nothing.
@@ -17,6 +32,7 @@ export class OnRequestJobs {
   private nextId = 1;
   private running = new Set<WorkerHandle>();
   private memo = new Map<string, WinPaths>();
+  private bringMemo = new Map<string, BringRanking>();
 
   /** Steps arrive through `onStep`; the promise settles with the whole answer or rejects with "cancelled". */
   async winPaths(serializedBattle: string, request: WinPathsRequest, ruleset: StaticRuleset, handlers: WinPathsHandlers = {}): Promise<WinPaths> {
@@ -32,16 +48,62 @@ export class OnRequestJobs {
     }
     const paths = await this.run<WinPaths>(
       { type: 'job', serializedBattle, job: { kind: 'winPaths', request }, ruleset },
-      response => (response.type === 'jobResult' ? response.result.paths : null),
+      response => (response.type === 'jobResult' && response.result.kind === 'winPaths' ? response.result.paths : null),
       response => {
-        if (response.type === 'jobStep') onStep?.(response.step.step);
-        else if (response.type === 'jobMeter') onMeter?.(response.meter.meter);
+        if (response.type === 'jobStep' && response.step.kind === 'winPaths') onStep?.(response.step.step);
+        else if (response.type === 'jobMeter' && response.meter.kind === 'winPaths') onMeter?.(response.meter.meter);
       },
       signal,
     );
-    this.memo.set(key, paths);
-    if (this.memo.size > MEMO_SIZE) this.memo.delete(this.memo.keys().next().value!);
+    keep(this.memo, key, paths);
     return paths;
+  }
+
+  /** Ranks the sets a player could have brought; a pass splits over up to four workers, an abort ends them all. */
+  async bringRanking(request: BringRankingRequest, ruleset: StaticRuleset, handlers: BringHandlers = {}): Promise<BringRanking> {
+    const { onMeter, signal } = handlers;
+    if (signal?.aborted) throw new Error('cancelled');
+    const key = JSON.stringify([ruleset, request]);
+    const kept = this.bringMemo.get(key);
+    if (kept) {
+      await Promise.resolve();
+      if (signal?.aborted) throw new Error('cancelled');
+      return kept;
+    }
+    const group = new AbortController();
+    const stop = () => group.abort();
+    signal?.addEventListener('abort', stop);
+    try {
+      const ranking = await bringRanking(request, share => this.readShare(request, ruleset, share, group, onMeter));
+      keep(this.bringMemo, key, ranking);
+      return ranking;
+    } catch (error) {
+      stop();
+      throw error;
+    } finally {
+      signal?.removeEventListener('abort', stop);
+    }
+  }
+
+  private async readShare(
+    request: BringRankingRequest, ruleset: StaticRuleset, share: BringShare, group: AbortController, onMeter: BringHandlers['onMeter'],
+  ): Promise<BringReading[]> {
+    const count = Math.max(1, Math.min(BRING_WORKERS, evalPoolSize(), share.sets.length));
+    const parts = Array.from({ length: count }, (_, worker) => share.sets.filter((_, index) => index % count === worker));
+    const meters: (BringMeter | null)[] = parts.map(() => null);
+    const read = parts.map((sets, worker) => this.run<BringReading[]>(
+      { type: 'job', serializedBattle: '', job: { kind: 'bringRanking', request, share: { pass: share.pass, sets } }, ruleset },
+      response => (response.type === 'jobResult' && response.result.kind === 'bringRanking' ? response.result.readings : null),
+      response => {
+        if (response.type !== 'jobMeter' || response.meter.kind !== 'bringRanking') return;
+        meters[worker] = response.meter.meter;
+        if (meters.some(meter => meter === null)) return;
+        const held = meters as BringMeter[];
+        onMeter?.({ pass: share.pass, done: held.reduce((sum, meter) => sum + meter.done, 0), total: held.reduce((sum, meter) => sum + meter.total, 0) });
+      },
+      group.signal,
+    ));
+    return (await Promise.all(read)).flat();
   }
 
   private run<T>(
