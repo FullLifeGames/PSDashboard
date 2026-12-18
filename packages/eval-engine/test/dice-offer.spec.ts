@@ -7,7 +7,7 @@ import { RecordingPRNG } from '../src/dice/prng';
 import { dieKey, type DieResult, type ForcedDie } from '../src/dice/types';
 import { watchBattle } from '../src/dice/watch';
 import { copyOf } from '../src/sim-ask/copy';
-import { playClicks, seedOf, standing, type Mode, type Rules } from './dice-fixtures';
+import { playClicks, sampleCases, seedOf, standing, sweepSelection, type Mode, type Rules } from './dice-fixtures';
 import {
   clicksAccepted, dexOfRules, forcedOn, isCharge, newTally, outfitBoard, picksOne, SWEEP_CASES, sweepBoard, sweepClicks, sweepMoves, type DexMove, type Tally,
 } from './dice-sweep-support';
@@ -244,16 +244,17 @@ const BLOCKS_BY_HANDLER = (key: string): boolean => key.startsWith('on') && (key
 const hitCountsOf = (offers: DieOffer[]): number[] =>
   offers.filter(offer => offer.name.kind === 'hit-count').flatMap(offer => offer.results.map(result => ('hits' in result ? result.hits : -1)));
 
-describe.each(SWEEP_CASES)('an ability or item that stops a multi-hit move still leaves the Hits row: $name', ({ rules, mode }) => {
+describe.each(sampleCases(SWEEP_CASES.filter(({ rules }) => rules.generation >= 4)))('an ability or item that stops a multi-hit move still leaves the Hits row: $name', ({ rules, mode }) => {
   const dex = dexOfRules(rules);
   const types = new Map<string, string>();
   for (const move of dex.moves.all()) {
     const hits = (move as unknown as { multihit?: unknown }).multihit;
     if (move.exists && move.gen <= dex.gen && !move.isNonstandard && Array.isArray(hits) && hits[0] === 2 && hits[1] === 5 && !types.has(move.type)) types.set(move.type, move.id);
   }
-  const candidates = (['abilities', 'items'] as const).flatMap(kind => dex[kind].all()
-    .filter(entry => entry.exists && entry.gen <= dex.gen && !entry.isNonstandard && Object.keys(entry).some(kind === 'abilities' ? BLOCKS_BY_HANDLER : isHandler))
-    .map(entry => [`${kind === 'abilities' ? 'ability' : 'item'} ${entry.name}`, kind, entry.name] as const));
+  const stopsOrIsReadByName = (kind: 'abilities' | 'items', keys: string[]): boolean => kind === 'items' ? keys.some(isHandler) : keys.some(BLOCKS_BY_HANDLER) || !keys.some(isHandler);
+  const candidates = sweepSelection((['abilities', 'items'] as const).flatMap(kind => dex[kind].all()
+    .filter(entry => entry.exists && entry.gen <= dex.gen && !entry.isNonstandard && stopsOrIsReadByName(kind, Object.keys(entry)))
+    .map(entry => [`${kind === 'abilities' ? 'ability' : 'item'} ${entry.name}`, kind, entry.name] as const)), 'pool');
 
   const controlSeeds = new Map<string, number | undefined>();
   const landed = (moveId: string, foe: { ability?: string; item?: string }, seed: number): boolean => {
@@ -265,7 +266,6 @@ describe.each(SWEEP_CASES)('an ability or item that stops a multi-hit move still
   };
 
   test.each(candidates)('%s', { timeout: 120_000 }, (_label, kind, name) => {
-    if (rules.generation < 4) return;
     const foe = kind === 'abilities' ? { ability: name } : { item: name };
     for (const moveId of types.values()) {
       if (!controlSeeds.has(moveId)) controlSeeds.set(moveId, [1, 2, 3, 4, 5, 6].find(candidate => landed(moveId, {}, candidate)));
