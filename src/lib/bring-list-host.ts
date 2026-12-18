@@ -2,8 +2,7 @@ import type { BringMeter, BringRanking, BringRankingRequest } from '@fulllifegam
 
 export type BringSide = 'p1' | 'p2';
 
-/** A meter of the list; `outside` counts the sets the played pass reads beyond the best of the first. */
-export type BringProgressMeter = BringMeter & { outside?: number };
+export type BringProgressMeter = BringMeter & { beyondBest?: number };
 
 export interface BringListRun {
   status: 'running' | 'done' | 'failed';

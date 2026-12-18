@@ -117,14 +117,14 @@ describe('the bring list view', () => {
     expect(bringProgress({ pass: 'first', done: 90, total: 540 }, 15, [2])).toEqual({ text: 'Reading all 15 sets…', percent: 17 });
     expect(bringProgress({ pass: 'first', done: 540, total: 540 }, 15, [2]))
       .toEqual({ text: `Read all 15 sets. Playing turn 1 for the best ${BRING_CUT.best} and the brought one…`, percent: null });
-    expect(bringProgress({ pass: 'played', done: 36, total: 288, outside: 1 }, 15, [2]))
+    expect(bringProgress({ pass: 'played', done: 36, total: 288, beyondBest: 1 }, 15, [2]))
       .toEqual({ text: `Read all 15 sets. Playing turn 1 for the best ${BRING_CUT.best} and the brought one…`, percent: 13 });
-    expect(bringProgress({ pass: 'played', done: 288, total: 288, outside: 2 }, 20, [1, 2]).text).toBe(`Read all 20 sets. Playing turn 1 for the best ${BRING_CUT.best} and the possible ones…`);
+    expect(bringProgress({ pass: 'played', done: 288, total: 288, beyondBest: 2 }, 20, [1, 2]).text).toBe(`Read all 20 sets. Playing turn 1 for the best ${BRING_CUT.best} and the possible ones…`);
   });
 
   test('the sentence names only the sets that play: a brought or possible set inside the cut adds nothing', () => {
-    expect(bringProgress({ pass: 'played', done: 1, total: 288, outside: 0 }, 15, [2]).text).toBe(`Read all 15 sets. Playing turn 1 for the best ${BRING_CUT.best}…`);
-    expect(bringProgress({ pass: 'first', done: 540, total: 540, outside: 0 }, 15, [1, 2]).text).toBe(`Read all 15 sets. Playing turn 1 for the best ${BRING_CUT.best}…`);
+    expect(bringProgress({ pass: 'played', done: 1, total: 288, beyondBest: 0 }, 15, [2]).text).toBe(`Read all 15 sets. Playing turn 1 for the best ${BRING_CUT.best}…`);
+    expect(bringProgress({ pass: 'first', done: 540, total: 540, beyondBest: 0 }, 15, [1, 2]).text).toBe(`Read all 15 sets. Playing turn 1 for the best ${BRING_CUT.best}…`);
   });
 
   test('a lead pair the Turn 0 card names keeps the card\'s order in the headline and in "also close"; other pairs keep the list\'s', () => {

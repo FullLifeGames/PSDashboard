@@ -94,7 +94,7 @@ export function bringProgress(meter: BringProgressMeter | null, setCount: number
   if (!meter) return { text: `Reading all ${setCount} sets…`, percent: null };
   const percent = meter.total > 0 ? Math.round((100 * meter.done) / meter.total) : null;
   if (meter.pass === 'first' && meter.done < meter.total) return { text: `Reading all ${setCount} sets…`, percent };
-  const extra = meter.outside === 0 ? '' : ` and ${always.length === 1 ? 'the brought one' : 'the possible ones'}`;
+  const extra = meter.beyondBest === 0 ? '' : ` and ${always.length === 1 ? 'the brought one' : 'the possible ones'}`;
   const settled = meter.pass === 'first' ? null : percent;
   return { text: `Read all ${setCount} sets. Playing turn 1 for the best ${BRING_CUT.best}${extra}…`, percent: settled };
 }

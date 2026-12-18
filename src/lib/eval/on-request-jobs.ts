@@ -92,8 +92,8 @@ export class OnRequestJobs {
     const count = Math.max(1, Math.min(BRING_WORKERS, evalPoolSize(), share.sets.length));
     const parts = Array.from({ length: count }, (_, worker) => share.sets.filter((_, index) => index % count === worker));
     const meters: (BringMeter | null)[] = parts.map(() => null);
-    const outside = Math.max(0, share.sets.length - BRING_CUT.best);
-    if (share.pass === 'played') onMeter?.({ pass: 'played', done: 0, total: 0, outside });
+    const beyondBest = Math.max(0, share.sets.length - BRING_CUT.best);
+    if (share.pass === 'played') onMeter?.({ pass: 'played', done: 0, total: 0, beyondBest });
     const read = parts.map((sets, worker) => this.run<BringReading[]>(
       { type: 'job', serializedBattle: '', job: { kind: 'bringRanking', request, share: { pass: share.pass, sets } }, ruleset },
       response => (response.type === 'jobResult' && response.result.kind === 'bringRanking' ? response.result.readings : null),
@@ -104,7 +104,7 @@ export class OnRequestJobs {
         const held = meters as BringMeter[];
         onMeter?.({
           pass: share.pass, done: held.reduce((sum, meter) => sum + meter.done, 0), total: held.reduce((sum, meter) => sum + meter.total, 0),
-          ...(share.pass === 'played' ? { outside } : {}),
+          ...(share.pass === 'played' ? { beyondBest } : {}),
         });
       },
       group.signal,

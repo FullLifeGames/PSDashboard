@@ -402,7 +402,7 @@ describe('the bring-ranking job in the client', () => {
     const answered = new Set<FakeWorker>();
     await answerPass('first', answered);
     await vi.waitFor(() => expect(meters.at(-1)).toMatchObject({ pass: 'played', done: 0, total: 0 }));
-    expect(meters.at(-1)).toMatchObject({ outside: 1 });
+    expect(meters.at(-1)).toMatchObject({ beyondBest: 1 });
     run.catch(() => undefined);
     client.dispose();
   });
