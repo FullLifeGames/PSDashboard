@@ -37,6 +37,13 @@ describe('SharedBranchView', () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
+  test('Load Original Replay of a private replay hands over the full id with its password', async () => {
+    const onLoadOriginal = vi.fn();
+    render(<SharedBranchView branch={{ ...branch, replayPassword: 'abc123' }} onLoadOriginal={onLoadOriginal} onClear={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Load Original Replay' }));
+    expect(onLoadOriginal).toHaveBeenCalledWith('gen9ou-1-abc123pw');
+  });
+
   test('a version 1 branch of a new game offers no Load Original Replay (its id is no Showdown replay)', () => {
     render(<SharedBranchView branch={{ ...branch, replayId: 'newgame-m7nj3hx23e' }} onLoadOriginal={vi.fn()} onClear={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Load Original Replay' })).toBeNull();

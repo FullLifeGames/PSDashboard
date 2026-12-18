@@ -44,6 +44,10 @@ async function mountLoaded(kind: ReplayKind, link?: (id: string) => string) {
   return { app: () => latest.current!, replay };
 }
 
+const PASSWORD = 'abc123';
+const privateFixture = (kind: ReplayKind) => ({ ...replayData(kind), password: PASSWORD });
+const fullLink = (replay: { id: string; password?: string }) => `${replay.id}-${replay.password}pw`;
+
 const sideLabels = () => [...document.querySelectorAll('.ps-dock-label')].map(label => label.textContent);
 const chip = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}\\b`) });
 
@@ -244,4 +248,56 @@ describe("ReplayWorkspace: the dock follows the frame's near side", () => {
     expect(html).toContain('.soundchooser');
     expect(html).not.toContain('[data-action="ffto"]');
   }, 90_000);
+
+  describe('a private replay keeps its password in what points back at it', () => {
+    test.each(['singles', 'doubles'] as const)('%s: the address and the loader field carry the full id, the replay keeps its short id', async kind => {
+      const replay = privateFixture(kind);
+      stubReplayFetch([replay]);
+      const latest = { current: null as AppController | null };
+      render(<Workspace latestRef={latest} />);
+      await act(async () => { await latest.current!.ctx.replay.loadReplay(`https://replay.pokemonshowdown.com/${fullLink(replay)}?p2`); });
+      await waitFor(() => expect(latest.current!.ctx.replay.replayData).not.toBeNull());
+      expect(latest.current!.ctx.replay.replayData?.id).toBe(replay.id);
+      expect(new URLSearchParams(window.location.search).get('replay')).toBe(`${fullLink(replay)}?p2`);
+      expect(latest.current!.ctx.replay.loadedReplayUrl).toBe(`https://replay.pokemonshowdown.com/${fullLink(replay)}?p2`);
+    }, 90_000);
+
+    test.each(['singles', 'vgc'] as const)('%s: a ?replay=<full id>&turn=2 link lands on its turn', async kind => {
+      const replay = privateFixture(kind);
+      stubReplayFetch([replay]);
+      window.history.replaceState(null, '', `/?replay=${fullLink(replay)}&turn=2`);
+      const latest = { current: null as AppController | null };
+      render(<Workspace latestRef={latest} />);
+      await waitFor(() => expect(latest.current?.board.timeline.viewTurn).toBe(2), { timeout: 60_000 });
+      expect(window.location.search).toBe(`?replay=${fullLink(replay)}&turn=2`);
+    }, 90_000);
+
+    test('loading the open private link again, with a variation open, asks and then restarts the replay (the compare is by full id; one rule for both game types)', async () => {
+      const replay = privateFixture('singles');
+      stubReplayFetch([replay]);
+      const latest = { current: null as AppController | null };
+      render(<Workspace latestRef={latest} />);
+      await act(async () => { await latest.current!.ctx.replay.loadReplay(fullLink(replay)); });
+      await waitFor(() => expect(latest.current!.engine.smogonPending).toBe(false));
+      const app = () => latest.current!;
+      act(() => app().board.timeline.navigateTo({ turn: 2, line: 'main' }));
+      act(() => app().board.deviation.requestDeviation(null));
+      await waitFor(() => expect(app().analysis.showBranch).toBe(true), { timeout: 60_000 });
+      const sim = app().ctx.branch.simState!;
+      const firstLegal = (moves: typeof sim.p1MovesBySlot[0]) => {
+        const move = moves.find(candidate => !candidate.disabled)!;
+        return { kind: 'move' as const, moveId: toId(move.name), moveName: move.name };
+      };
+      act(() => app().board.deviation.handleSetChoice('p1', firstLegal(sim.p1MovesBySlot[0]), 0));
+      act(() => app().board.deviation.handleSetChoice('p2', firstLegal(sim.p2MovesBySlot[0]), 0));
+      await userEvent.click(screen.getByRole('button', { name: 'Execute Turn' }));
+      await waitFor(() => expect(app().ctx.branch.history).toHaveLength(1), { timeout: 30_000 });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Game' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Load' }));
+      await userEvent.click((await screen.findAllByRole('button', { name: 'Discard variation' }))[0]);
+      await waitFor(() => expect(app().ctx.branch.history).toHaveLength(0), { timeout: 30_000 });
+      await waitFor(() => expect(app().ctx.replay.replayData?.id).toBe(replay.id));
+    }, 120_000);
+  });
 });
