@@ -460,10 +460,10 @@ Starts the Vite dev server on `127.0.0.1` with `--strictPort`, waits until the d
 ### capture-eval-store.mjs
 
 ```sh
-npm run capture:eval-store -- [--dev-port <n>] [--only <replay id or file name>]
+npm run capture:eval-store -- [--dev-port <n>] [--only <replay id or file name>] [--bring]
 ```
 
-Captures the saved engine results the browser specs seed (`test/e2e/eval-store.ts`, `test/e2e-capture/`). It runs `run-e2e.mjs` with `playwright.capture.config.ts` and one worker: the analysis of every capture runs once in the browser on a dev server, and the IndexedDB records land in `test/e2e/fixtures/eval-store/`. Run it when a spec says "fixture stale", then commit the files. The port defaults to `PS_DEV_PORT`, else 5177; `--only` limits the run to one capture (it sets `EVAL_STORE_ONLY`). Exit 2 for an unknown argument.
+Captures the saved engine results the browser specs seed (`test/e2e/eval-store.ts`, `test/e2e-capture/`). It runs `run-e2e.mjs` with `playwright.capture.config.ts` and one worker: the analysis of every capture runs once in the browser on a dev server, and the IndexedDB records land in `test/e2e/fixtures/eval-store/`. Run it when a spec says "fixture stale", then commit the files. The port defaults to `PS_DEV_PORT`, else 5177; `--only` limits the run to one capture (it sets `EVAL_STORE_ONLY`); `--bring` limits the run to the captures that keep a Turn 0 bring list (`bring: true` in `test/e2e/eval-store.ts`). A game whose file exists is seeded from it and only its two lists are renewed; the first capture of a game plays its sweep too. The capture waits until each list is done and keeps only lists of the current bring version (`bringKeyMarker` in `src/lib/eval-cache-store.ts`). Exit 2 for an unknown argument.
 
 ### capture-showdown-client.mjs
 

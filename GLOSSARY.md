@@ -100,7 +100,14 @@ _Avoid_: placeholder
 The move the reconstruction gives a body that never acts in a logged turn: its slowest move at priority 0 or below, so the turn keeps the log's order (`slowestRequestMove`), or, for a body whose cant line stands before a logged action, the move that keeps its place in the turn (`cantStandIn`). It is not the fill that grades a doubles slot without a choice or a held slot: that fill is the best row whose part the order bound allows (see Stay-in and Held slot in EVALUATION.md), and the held bound reads the same order rules as `cantStandIn`.
 
 **Short side**:
-In a bring-limited game (VGC, Champions VGC, Battle Stadium Singles), a side whose log shows fewer bodies than the game's bring count, because the game ended before its last brought body entered. The engine plays the fielded bodies and one guess for each missing body, taken from the team preview and the format's usage statistics. It searches each set of guesses (the code calls one a world; at most three, the likeliest by usage) and blends the values by usage. The app marks the guess "Not fielded (guessed from usage)" and plays the likeliest set in the What-if, Let it play out and the stored positions (`packages/eval-engine/src/branch/bring-worlds.ts`).
+In a bring-limited game (VGC, Champions VGC, Battle Stadium Singles), a side whose log shows fewer bodies than the game's bring count, because the game ended before its last brought body entered. The engine plays the fielded bodies and one guess for each missing body, taken from the team preview and the format's usage statistics. It searches each set of guesses (the code calls one a world; at most three, the likeliest by usage) and blends the values by usage. The app marks the guess "Not fielded (guessed from usage)" and plays the likeliest set in the What-if, Let it play out and the stored positions (`packages/eval-engine/src/branch/bring-worlds.ts`). Its bring list holds guesses.
+
+**Bring set**:
+One choice of the bodies a player could bring from the team preview (four of six in VGC, three of six in Battle Stadium Singles). The engine ranks a player's bring sets against the opponent's bring list.
+_Avoid_: team selection, pick
+
+**Bring list**:
+The bodies a player brought to a bring-limited game, fielded ones first, guesses last (see Short side).
 
 ### Lines and games
 
