@@ -128,6 +128,13 @@ describe('the support state file', () => {
       expect(url.searchParams.get('body')).not.toContain('pokemonshowdown.com');
     }, 60_000);
 
+    test('a private replay keeps its password out of the state file and the issue link', () => {
+      const state = buildSupportState(inputs({ replay: { ...inputs().replay!, id: 'gen9ou-123', password: 'zq9pw7' } }));
+      expect(JSON.stringify(state)).not.toContain('zq9pw7');
+      expect(issueUrl(state, 'state.json')).not.toContain('zq9pw7');
+      expect(new URL(issueUrl(state, 'state.json')).searchParams.get('body')).toContain('replay.pokemonshowdown.com/gen9ou-123\n');
+    });
+
     test('a file of a newer version says so, a file of no kind says what a state file is', () => {
       expect(supportStateProblem(buildSupportState(inputs()))).toBeNull();
       expect(supportStateProblem({ kind: 'ps-dashboard-state', version: 2 })).toBe('This state file has version 2; this app reads version 1. Open it in a newer PS Dashboard.');

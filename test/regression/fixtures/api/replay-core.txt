@@ -139,6 +139,7 @@ value protectKind
 value registerChampionsDex
 value replayBringList
 value replayBringOnly
+value replayLinkId
 value replayRules
 value replayRuleset
 value resolveHiddenPowerType

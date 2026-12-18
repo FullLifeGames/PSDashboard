@@ -15,7 +15,7 @@ import { WorkspaceEvalColumn } from './WorkspaceEvalColumn';
 import type { AppController } from '../hooks/useAppController';
 import { useCallback, useMemo, useState } from 'react';
 import type { FrameSide } from '../hooks/useReplayFrame';
-import { inferReplayFormatId, logRules, type ReplayData } from '@fulllifegames/replay-core';
+import { inferReplayFormatId, logRules, replayLinkId, type ReplayData } from '@fulllifegames/replay-core';
 import { useFormatOffersTera } from '../hooks/useFormatOffersTera';
 import { ReplayRulesContext } from '../lib/replay-rules';
 import { GuessedBodiesContext, guessedBodies } from '../lib/stand-in-mark';
@@ -59,7 +59,7 @@ function WorkspaceTopBar({ app, replayData, onNewGame }: WorkspaceProps) {
       embed={embed}
       loader={embed ? undefined : {
         onLoad: url => {
-          if (parseReplayUrl(url) === replayData.id && variationOpen(app)) closeReplay();
+          if (parseReplayUrl(url) === replayLinkId(replayData).toLowerCase() && variationOpen(app)) closeReplay();
           void loadReplay(url);
         },
         onLoadFile: loadReplayFile,

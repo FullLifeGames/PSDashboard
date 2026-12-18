@@ -1,3 +1,4 @@
+import { replayLinkId } from '@fulllifegames/replay-core';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useTimeline } from '../useTimeline';
 import { useRequestedTurn } from '../useRequestedTurn';
@@ -51,7 +52,7 @@ function useDeviationLayer(ctx: ReplayContext, transients: Transients, timeline:
 
 function useRequestedTurnOf(ctx: ReplayContext, maxTurn: number, landOnTurn: (turn: number) => void) {
   const { requestedReplay, requestedTurn, replayData } = ctx.replay;
-  useRequestedTurn({ requestedReplay, requestedTurn, replayId: replayData?.id ?? null, maxTurn, landOnTurn });
+  useRequestedTurn({ requestedReplay, requestedTurn, replayId: replayData ? replayLinkId(replayData) : null, maxTurn, landOnTurn });
 }
 
 export function useTimelineController(ctx: ReplayContext, transients: Transients) {

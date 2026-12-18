@@ -20,6 +20,7 @@ interface BranchShareChoice {
 export interface BranchSharePayload {
   version: 1;
   replayId: string;
+  replayPassword?: string;
   format: string;
   formatid: string;
   players: string[];
@@ -55,6 +56,7 @@ export function makeBranchSharePayload(params: {
   return {
     version: 1,
     replayId: replay.id,
+    ...(replay.password ? { replayPassword: replay.password } : {}),
     format: replay.format,
     formatid: replay.formatid,
     players: replay.players,

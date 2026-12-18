@@ -1,3 +1,4 @@
+import { replayLinkId } from '@fulllifegames/replay-core';
 import { useLayoutHeight } from '../hooks/useLayoutHeight';
 import { MatchTitle } from './MatchTitle';
 import { PSReplayFrame } from './PSReplayFrame';
@@ -27,7 +28,7 @@ function SharedBranchTopbar({
           <button
             type="button"
             className="ps-btn"
-            onClick={() => onLoadOriginal(branch.replayId)}
+            onClick={() => onLoadOriginal(replayLinkId({ id: branch.replayId, password: branch.replayPassword }))}
             style={{ padding: '2px 8px', fontSize: 10 }}
           >
             Load Original Replay

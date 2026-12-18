@@ -3,6 +3,7 @@ import type { HpText } from './hp-display.ts';
 /** A loaded replay: its metadata, the protocol `log` and the optional `inputlog`. */
 export interface ReplayData {
   id: string;
+  password?: string;
   format: string;
   formatid: string;
   players: string[];

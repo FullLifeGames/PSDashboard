@@ -136,6 +136,19 @@ describe('branch save/share payloads', () => {
     }));
   });
 
+  test('a private replay carries its password in the payload; an old payload without it still reads', () => {
+    const privateReplay: ReplayData = { ...replay, id: 'gen9ou-123', password: 'abc123' };
+    const payload = makeBranchSharePayload({ replay: privateReplay, branchTurn: 3, history, finalLog: '|turn|3' });
+    expect(payload.replayId).toBe('gen9ou-123');
+    expect(payload.replayPassword).toBe('abc123');
+    expect(decodeBranchShare(encodeBranchShare(payload))).toMatchObject({ replayId: 'gen9ou-123', replayPassword: 'abc123' });
+    const open = makeBranchSharePayload({ replay, branchTurn: 3, history, finalLog: '|turn|3' });
+    expect(open).not.toHaveProperty('replayPassword');
+    const old = { ...payload } as Partial<typeof payload>;
+    delete old.replayPassword;
+    expect(decodeBranchShare(encodeBranchShare(old as typeof payload))).toMatchObject({ replayId: 'gen9ou-123' });
+  });
+
   test('uses a stable localStorage key', () => {
     expect(savedBranchKey('gen9ou-123')).toBe('ps-replay-interceptor:branches:gen9ou-123');
   });

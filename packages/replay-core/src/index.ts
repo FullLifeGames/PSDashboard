@@ -27,6 +27,7 @@ export {
   getReplayBringCount, speciesBaseId, broughtSpeciesFor, replayBringOnly, replayBringList, formatEnforcesSleepClause, replayRuleset,
   getBranchSimulatorFormat, replayRules, teamSizes,
 } from './replay-format.ts';
+export { replayLinkId } from './replay-link.ts';
 export type { ReplayRuleset, BringList, BringSide } from './replay-format.ts';
 export { finalPlayedTurn } from './replay-turns.ts';
 export { getSpeciesSetAssumption } from './smogon/sets-lookup.ts';

@@ -71,6 +71,11 @@ describe('useRequestedTurn', () => {
     expect(setup({ requestedReplay: 'gen9ou-123-abcpw', requestedTurn: 3, replayId: 'gen9ou-123-abcpw', maxTurn: 5 }).landOnTurn).toHaveBeenCalledExactlyOnceWith(3);
   });
 
+  test('a turn link of a private replay lands on the full id the loaded replay names', () => {
+    expect(setup({ requestedReplay: 'gen9ou-123-abc123pw?p2', requestedTurn: 2, replayId: 'gen9ou-123-abc123pw', maxTurn: 4 }).landOnTurn).toHaveBeenCalledExactlyOnceWith(2);
+    expect(setup({ requestedReplay: 'gen9ou-123-abc123pw', requestedTurn: 2, replayId: 'gen9ou-123', maxTurn: 4 }).landOnTurn).not.toHaveBeenCalled();
+  });
+
   test('another replay that opens first (a file, a host message) takes the turn with it: it belongs to the link only', () => {
     const { rerender, landOnTurn } = setup({ requestedReplay: 'gen9ou-123', requestedTurn: 3, replayId: 'gen9ou-999', maxTurn: 5 });
     rerender({ requestedReplay: 'gen9ou-123', requestedTurn: 3, replayId: 'gen9ou-123', maxTurn: 5 });

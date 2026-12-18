@@ -55,6 +55,16 @@ describe('what the address says while something is open', () => {
     }
   });
 
+  test('a private replay writes its full id, and an address that already holds it stays as written', () => {
+    const full = 'gen9ou-123-abc123pw';
+    const { rerender } = renderHook((props: Inputs) => useOpenAddress(props), { initialProps: inputs() });
+    rerender(inputs({ replayId: full, byLink: true, viewpoint: 'p2' }));
+    expect(new URLSearchParams(window.location.search).get('replay')).toBe(`${full}?p2`);
+    at(`/?replay=https%3A%2F%2Freplay.pokemonshowdown.com%2F${full}`);
+    renderHook(() => useOpenAddress(inputs({ replayId: full, byLink: true })));
+    expect(window.location.search).toBe(`?replay=https%3A%2F%2Freplay.pokemonshowdown.com%2F${full}`);
+  });
+
   test('nothing open leaves the address alone, an unloaded ?replay= link included', () => {
     at('/?replay=gen9ou-1&x=2');
     renderHook(() => useOpenAddress(inputs()));

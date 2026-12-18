@@ -1,3 +1,4 @@
+import { replayLinkId } from '@fulllifegames/replay-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReplay } from '../useReplay';
 import { useEmbedHost } from '../useEmbedHost';
@@ -40,7 +41,7 @@ function useReplaySurface() {
   } = useReplay();
   const { embed, requestedReplay, requestedTurn, requestedGame } = useEmbedHost({ loadReplay, loadReplayFile });
   const loadedReplayUrl = replayData
-    ? `https://replay.pokemonshowdown.com/${replayData.id}${replayData.viewpoint === 'p2' ? '?p2' : ''}`
+    ? `https://replay.pokemonshowdown.com/${replayLinkId(replayData)}${replayData.viewpoint === 'p2' ? '?p2' : ''}`
     : null;
   return {
     loading, error, replayData, snapshots, observations, speedOrders, hpEvidence,
@@ -222,7 +223,7 @@ export function useReplayContext() {
   const { newGame, landRef } = useNewGameAt({ state: gameState, replay, branch, positions, afterTurnRef });
   const { loadReplay, loadReplayFile } = useLoadsThatEndTheGame(replay, gameState.setRecord);
   const address = useOpenAddress({
-    embed: replay.embed, requestedGame: replay.requestedGame, replayId: replay.replayData?.id ?? null,
+    embed: replay.embed, requestedGame: replay.requestedGame, replayId: replay.replayData ? replayLinkId(replay.replayData) : null,
     viewpoint: replay.replayData?.viewpoint, byLink: replay.byLink, openRecord: newGame.openRecord,
   });
   const { handleLoadSharedOriginal, handleNewReplay } = useSharedExits({ clearSharedBranch, loadReplay, replay, setRecord: gameState.setRecord });
