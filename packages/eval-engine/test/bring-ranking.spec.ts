@@ -11,6 +11,8 @@ import {
   type BringMeter, type BringRankingRequest, type BringReading, type BringShare, type BringWorld, type EvalResult, type OnRequestMeter,
   type OnRequestStep, type StaticRuleset,
 } from '../src/index';
+import { solveMatrixGame } from '../src/rank';
+import { createLocalExecutor } from '../src/search/position';
 import { legalTeams, playableFormatIds } from './new-game-teams';
 
 interface Game { log: string; worlds: BringWorld[]; ruleset: StaticRuleset; of: Record<'p1' | 'p2', BringRankingRequest> }
@@ -177,6 +179,41 @@ describe('turn 1 played', () => {
     expect(other.value).toBe(one.value);
     expect([...other.lead!].sort()).toEqual([...one.lead!].sort());
   }, 120_000);
+});
+
+describe('turn 1 played with every action', () => {
+  const body = (base: PokemonSet, name: string, item: string, moves: string[], teraType?: string): PokemonSet =>
+    ({ ...base, name, species: name, item, ability: '', moves, gender: '', ...(teraType ? { teraType } : {}) });
+
+  async function cellsOf(request: BringRankingRequest, ruleset: StaticRuleset, every: boolean): Promise<number> {
+    const executor = createLocalExecutor(serializePreviewPosition(request.format, request.teams.p1, request.teams.p2)!, ruleset);
+    const { p1, p2 } = await executor.choices(request.tera, undefined, request.sleepClause);
+    const deepen = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, prove: false, tera: request.tera, sleepClause: request.sleepClause, ruleset };
+    const jobs = p1.flatMap((first, i) => p2.map((second, j) => ({
+      i, j, p1Choice: first.choice, p2Choice: second.choice, samples: 1, plain: true, deepen, ...(every ? { everyAction: true } : {}),
+    })));
+    const values = p1.map(() => p2.map(() => 0));
+    for (const cell of await executor.evalCells(jobs)) values[cell.i][cell.j] = cell.value;
+    return solveMatrixGame(values).value;
+  }
+
+  test.each([
+    ['Champions VGC, a Mega Evolution', 'champions', 'Charizardite Y', undefined],
+    ['VGC, Terastallization', 'vgc', 'Charcoal', 'Fire'],
+  ] as const)('%s: the list clicks it and reads higher than the short list of the verify round', async (_title, name, item, teraType) => {
+    const { of: { p1: given }, ruleset } = games[name];
+    const base = given.teams.p1[0];
+    const own = [body(base, 'Charizard', item, ['Heat Wave', 'Air Slash', 'Protect'], teraType), body(base, 'Incineroar', '', ['Flare Blitz', 'Protect'], 'Dark')];
+    const foe = [body(base, 'Kingambit', '', ['Iron Head', 'Kowtow Cleave'], 'Dark'), body(base, 'Sinistcha', '', ['Matcha Gotcha', 'Shadow Ball'], 'Grass')];
+    const request: BringRankingRequest = {
+      ...given, count: 2, teams: { p1: own, p2: foe }, foe: [{ list: foe.map(entry => entry.name), guessed: 0, weight: 1 }], always: [0],
+      ...(teraType ? { tera: true } : {}),
+    };
+    const [reading] = await readBringSets(request, ruleset, { pass: 'played', sets: [0] });
+    const [short, every] = [await cellsOf(request, ruleset, false), await cellsOf(request, ruleset, true)];
+    expect(reading.value).toBe(every);
+    expect(every).toBeGreaterThan(short);
+  }, 300_000);
 });
 
 describe('the cut and the order', () => {

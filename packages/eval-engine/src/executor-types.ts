@@ -35,6 +35,7 @@ export interface EvalCellJob {
   deepen?: EvalSettings;
   /** The cell over its dice tree, else its first seed's play (always, with `deepen`); no pair plan, no class blend. */
   plain?: boolean;
+  everyAction?: boolean;
 }
 
 /** The value of one matrix cell. */

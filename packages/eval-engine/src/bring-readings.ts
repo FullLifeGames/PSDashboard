@@ -70,7 +70,7 @@ async function solveSet(
   const { p1, p2 } = await executor.choices(tera, undefined, sleepClause);
   const deepen: EvalSettings = { depth: 1, samples: 1, mode: 'matrix', prove: false, tera, sleepClause, ruleset };
   const jobs = p1.flatMap((first, i) => p2.map((second, j): EvalCellJob => ({
-    i, j, p1Choice: first.choice, p2Choice: second.choice, samples: 1, ...(pass === 'played' ? { plain: true, deepen } : {}),
+    i, j, p1Choice: first.choice, p2Choice: second.choice, samples: 1, ...(pass === 'played' ? { plain: true, deepen, everyAction: true } : {}),
   })));
   onCells(0, jobs.length);
   const values = p1.map(() => p2.map(() => 0));
