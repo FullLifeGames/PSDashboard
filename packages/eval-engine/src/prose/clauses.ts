@@ -1,5 +1,6 @@
 import { TIER_THRESHOLDS, diffChoices, hiddenSlots, playedSetupMove, type SideAnalysis } from '../analysis.ts';
 import type { RankedChoice } from '../types.ts';
+import { actedLabel, splitCombinedLabel } from '../turn-analysis/played-match.ts';
 import { winDeltaText, winPctText } from '../winprob.ts';
 import { formatLine } from './line.ts';
 import { cameInstead, choiceNoun, conditionalNote, displayBest, nullNote, oddsNote, oddsPart, partnerWas, phrase, phraseReplies, playedLabel, playedVerb } from './phrases.ts';
@@ -137,13 +138,23 @@ export function inaccuracyClause(name: string, side: SideAnalysis): string | nul
     `${oddsNote(side)}${nullNote(side)}${conditionalNote(side)}${partialNote(side, 'graded')}`;
 }
 
+function standingMixLabel(side: SideAnalysis, label: string): string | null {
+  const parts = splitCombinedLabel(label);
+  const isSwitch = (part: string): boolean => part.startsWith('→ ');
+  const fallen = side.noChoiceSlots?.map(entry => entry.slot) ?? [];
+  if (fallen.some(slot => parts[slot] !== undefined && isSwitch(parts[slot]))) return null;
+  return fallen.length > 0 && parts.some(isSwitch) ? actedLabel(label, side.noChoiceSlots) : label;
+}
+
 export function forcedClause(name: string, side: SideAnalysis): string | null {
   if (!side.forcedMix) return null;
   if (side.conditional?.mixLabel === side.forcedMix.label) return null;
-  const base = `The equilibrium all but commits ${name} to ${phrase(side.forcedMix.label)} ` +
+  const label = standingMixLabel(side, side.forcedMix.label);
+  if (label === null) return null;
+  const base = `The equilibrium all but commits ${name} to ${phrase(label)} ` +
     `here (${Math.round(side.forcedMix.weight * 100)}%)`;
   if (!side.played) return `${base}.`;
-  return side.played.label === side.forcedMix.label
+  return side.played.label === label
     ? `${base}, which is what happened.`
     : `${base}, but ${cameInstead(name, side)}.`;
 }
