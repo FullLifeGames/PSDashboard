@@ -83,7 +83,7 @@ export function positionOf(battle: Battle): SimPosition {
 export function rootChoice(root: SimPosition, request: WinPathsRequest, side: 'p1' | 'p2'): ChoiceOption | undefined {
   const choice = request.first?.[side];
   if (!choice) return undefined;
-  const found = searchOptions(root, side, { tera: request.tera, sleepClause: request.sleepClause }).find(option => option.choice === choice);
+  const found = searchOptions(root, side, { tera: request.tera, sleepClause: request.sleepClause, root: true }).find(option => option.choice === choice);
   return found ?? { choice, label: choice };
 }
 

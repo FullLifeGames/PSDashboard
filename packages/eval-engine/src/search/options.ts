@@ -23,6 +23,7 @@ function restrictCombined(
   options: ChoiceOption[],
   keep?: (PlayedAction | null)[],
   bounds?: (SlotBound | null)[],
+  root = false,
 ): ChoiceOption[] {
   if (options.length <= RESTRICT_K_DOUBLES) return options;
   const hints = combinedOptionHints(position, side, options);
@@ -54,7 +55,38 @@ function restrictCombined(
     .map(entry => entry.option);
 
   keepPlayedCore(options, restricted, scored, keep, bounds);
+  if (root) coverEveryMove(restricted, scored, keep, bounds);
   return restricted;
+}
+
+const moveAt = (choice: string, slot: number): string | undefined => {
+  const [verb, id] = (choice.split(',')[slot] ?? '').trim().split(' ');
+  return verb === 'move' ? id : undefined;
+};
+
+const isPlain = (choice: string): boolean => !choice.split(/[ ,]+/).some(token => GIMMICK_TOKENS.has(token));
+
+function coverEveryMove(
+  restricted: ChoiceOption[],
+  scored: { option: ChoiceOption; index: number; value: number }[],
+  keep: (PlayedAction | null)[] | undefined,
+  bounds: (SlotBound | null)[] | undefined,
+): void {
+  const allowed = keep && bounds ? new Set(rowsWithinBounds(scored.map(entry => entry.option), keep, bounds)) : null;
+  const better = (a: (typeof scored)[number], b: (typeof scored)[number]): boolean =>
+    isPlain(a.option.choice) === isPlain(b.option.choice) ? a.value > b.value : isPlain(a.option.choice);
+  const slots = Math.max(...scored.map(entry => entry.option.choice.split(',').length));
+  for (let slot = 0; slot < slots; slot++) {
+    const standing = new Set(restricted.map(option => moveAt(option.choice, slot)));
+    const best = new Map<string, (typeof scored)[number]>();
+    for (const entry of scored) {
+      const id = moveAt(entry.option.choice, slot);
+      if (!id || standing.has(id) || (allowed && !allowed.has(entry.option))) continue;
+      const kept = best.get(id);
+      if (!kept || better(entry, kept)) best.set(id, entry);
+    }
+    for (const entry of best.values()) restricted.push(entry.option);
+  }
 }
 
 // The played combo stays rankable past the hints: a hidden slot keeps its best allowed combo, a held one all of them.
@@ -157,12 +189,14 @@ function dropRefusedParts(battle: ReturnType<typeof positionBattle>, side: 'p1' 
 export function searchOptions(
   position: SimPosition,
   side: 'p1' | 'p2',
-  opts?: { tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean; played?: Pick<PlayedTurn, 'fell' | 'ended' | 'held'> | null },
+  opts?: {
+    tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean; played?: Pick<PlayedTurn, 'fell' | 'ended' | 'held'> | null; root?: boolean;
+  },
 ): ChoiceOption[] {
   const options = legalChoices(position, side, { tera: opts?.tera, partner: opts?.keep });
   if (isCombined(options)) {
     const bounds = opts?.keep?.some(action => action === null) ? playedBoundsOf(positionBattle(position), opts.played)?.[side] : undefined;
-    return restrictCombined(position, side, dropRefusedParts(positionBattle(position), side, options, opts?.sleepClause), opts?.keep, bounds);
+    return restrictCombined(position, side, dropRefusedParts(positionBattle(position), side, options, opts?.sleepClause), opts?.keep, bounds, opts?.root);
   }
   return dropNoopMoves(positionBattle(position), side, options, opts?.sleepClause);
 }

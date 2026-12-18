@@ -106,7 +106,7 @@ function runMcts(
   const matchupCache = createMatchupCache(settings.ruleset);
   const tera = settings.tera ?? true;
   // keepPlayed applies to the root only — children have their own spaces.
-  const root = makeNode(createRootPosition(serializedBattle, settings.ruleset), tera, matchupCache, settings.keepPlayed, settings.sleepClause);
+  const root = makeNode(createRootPosition(serializedBattle, settings.ruleset), tera, matchupCache, settings.keepPlayed, settings.sleepClause, true, true);
   if (root.ended || root.p1Options.length === 0 || root.p2Options.length === 0) {
     return {
       root,

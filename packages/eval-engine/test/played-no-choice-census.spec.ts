@@ -2,13 +2,14 @@ import { describe, expect, test } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
   buildTeamsFromReplay, formatEnforcesSleepClause, getBranchSimulatorFormat, inferReplayFormatId, parseReplayLog,
-  parseReplayLogWithObservations, replayBringOnly, replayRuleset, toId, type ReplayData,
+  parseReplayLogWithObservations, replayBringOnly, replayRuleset, sideIndex, toId, type ReplayData,
 } from '@fulllifegames/replay-core';
 import { buildChoiceLockContext } from '../src/choice-lock';
 import { reconstructBranchRuntime } from '../src/branch-engine';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { serializeLiveBattle } from '../src/serialize';
-import { searchPosition } from '../src/search';
+import { createLocalExecutor, searchPosition } from '../src/search';
+import { createRootPosition, positionBattle } from '../src/forward-model';
 import { actedLabel, analyzeTurn } from '../src/analysis';
 import { allTurnEvents, parsePlayedActionsDoubles, turnEvents } from '../src/played';
 import { resolveTeraPreference } from '../src/tera';
@@ -95,7 +96,7 @@ const sceneOf = (file: URL, turn: number) => {
   return analysed.get(key)!;
 };
 
-async function analysedScene(file: URL, turn: number) {
+async function boardAt(file: URL, turn: number) {
   const replay = JSON.parse(readFileSync(file, 'utf-8')) as ReplayData;
   await loadSimMods(inferReplayFormatId(replay));
   const format = getBranchSimulatorFormat(replay);
@@ -109,8 +110,13 @@ async function analysedScene(file: URL, turn: number) {
     bringOnly: replayBringOnly(replay, parseReplayLog(replay.log)) ?? undefined,
     deadlineMs: 120_000,
   });
+  return { replay, format, serialized: serializeLiveBattle(runtime.battleStream.battle!) };
+}
+
+async function analysedScene(file: URL, turn: number) {
+  const { replay, format, serialized } = await boardAt(file, turn);
   const played = parsePlayedActionsDoubles(turnEvents(replay.log, turn));
-  const result = searchPosition(serializeLiveBattle(runtime.battleStream.battle!), {
+  const result = searchPosition(serialized, {
     depth: 1, samples: 1, tera: resolveTeraPreference('auto', inferReplayFormatId(replay), replay.log),
     sleepClause: formatEnforcesSleepClause(format), keepPlayed: played, ruleset: replayRuleset(replay),
   });
@@ -188,5 +194,31 @@ describe('the searched turn of a flinched slot fills it with a move the turn ord
     expect(fill[0]).toBe('move');
     expect(fill.filter(token => ['terastallize', 'mega', 'ultra'].includes(token))).toEqual([]);
     expect(record.played!.choice.split(',')[1 - slot].trim().split(' ')[1]).toBe(toId(record.playedSlots![1 - slot]!.name));
+  }, 300_000);
+});
+
+const FIRST_TURNS: { game: Game; file: URL }[] = [
+  { game: 'Doubles OU', file: new URL('gen9doublesou-2663093831.json', FEEDBACK) },
+  { game: 'VGC', file: new URL('gen9vgc2026regi-2630685175.json', FEEDBACK) },
+  { game: 'Champions VGC', file: new URL('gen9championsvgc2026regmbbo3-2682637901.json', ENGINE) },
+];
+
+const moveIn = (choice: string, slot: number): string | undefined => {
+  const [verb, id] = (choice.split(',')[slot] ?? '').trim().split(' ');
+  return verb === 'move' ? id : undefined;
+};
+
+describe('the turn 1 root of a doubles search lists every move of each active body', () => {
+  test.each(FIRST_TURNS)('$game', async ({ file }) => {
+    const { replay, format, serialized } = await boardAt(file, 1);
+    const info = await createLocalExecutor(serialized, replayRuleset(replay))
+      .choices(resolveTeraPreference('auto', inferReplayFormatId(replay), replay.log), undefined, formatEnforcesSleepClause(format));
+    const battle = positionBattle(createRootPosition(serialized, replayRuleset(replay)));
+    for (const side of ['p1', 'p2'] as const) {
+      battle.sides[sideIndex(side)].active.forEach((body, slot) => {
+        const standing = new Set(info[side].map(option => moveIn(option.choice, slot)));
+        expect(body.moveSlots.map(move => move.id).filter(id => !standing.has(id)), `${side} ${body.name}`).toEqual([]);
+      });
+    }
   }, 300_000);
 });

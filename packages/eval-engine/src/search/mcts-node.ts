@@ -53,11 +53,12 @@ export function makeNode(
   keepPlayed?: EvalSettings['keepPlayed'],
   sleepClause?: boolean,
   boundary = true,
+  root = false,
 ): Node {
   const battle = positionBattle(position);
   const ended = battle.ended;
-  const p1Options = ended ? [] : searchOptions(position, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause, played: keepPlayed });
-  const p2Options = ended ? [] : searchOptions(position, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause, played: keepPlayed });
+  const p1Options = ended ? [] : searchOptions(position, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause, played: keepPlayed, root });
+  const p2Options = ended ? [] : searchOptions(position, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause, played: keepPlayed, root });
   return {
     kind: 'decision',
     position,

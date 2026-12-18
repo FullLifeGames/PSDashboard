@@ -277,8 +277,8 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
     async choices(tera, keepPlayed, sleepClause) {
       const battle = positionBattle(root);
       // Pivot pairs expand here as in searchPosition, or the worker-pool matrix shows a bare "U-turn" row.
-      const p1 = expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause, played: keepPlayed }));
-      const p2 = expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause, played: keepPlayed }));
+      const p1 = expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause, played: keepPlayed, root: true }));
+      const p2 = expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause, played: keepPlayed, root: true }));
       const playedBounds = playedBoundsOf(battle, keepPlayed);
       return {
         p1, p2,
