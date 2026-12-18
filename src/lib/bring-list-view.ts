@@ -91,3 +91,8 @@ export function bringProgress(meter: BringMeter | null, setCount: number, always
   if (!meter || meter.pass === 'first') return { text: `Reading all ${setCount} sets…`, percent };
   return { text: `Read all ${setCount} sets. Playing turn 1 for the best ${BRING_CUT.best} and ${always.length === 1 ? 'the brought one' : 'the possible ones'}…`, percent };
 }
+
+/** Whether the Turn 0 card may offer the bring list: its lead numbers must be the built-in engine's own. */
+export function bringListAllowed(card: { turn: number | null; hasLeadResult: boolean; viewingVariation: boolean; externalEngine: boolean }): boolean {
+  return card.turn === 0 && card.hasLeadResult && !card.viewingVariation && !card.externalEngine;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { BRING_CUT, type BringRanking, type BringRankingRequest, type BringSetValue } from '@fulllifegames/eval-engine';
-import { BRING_FAILED, bringProgress, bringQuestion, bringView } from '../../../src/lib/bring-list-view';
+import { BRING_FAILED, bringListAllowed, bringProgress, bringQuestion, bringView } from '../../../src/lib/bring-list-view';
 
 const value = (percent: number): number => percent / 50 - 1;
 
@@ -122,5 +122,18 @@ describe('the bring list view', () => {
 
   test('the failure sentence', () => {
     expect(BRING_FAILED).toBe('The list could not be built.');
+  });
+});
+
+describe('where the bring list is offered', () => {
+  const base = { turn: 0, hasLeadResult: true, viewingVariation: false, externalEngine: false };
+
+  test('only on Turn 0 with a lead result, outside a variation, and with the built-in engine', () => {
+    expect(bringListAllowed(base)).toBe(true);
+    expect(bringListAllowed({ ...base, turn: 1 })).toBe(false);
+    expect(bringListAllowed({ ...base, turn: null })).toBe(false);
+    expect(bringListAllowed({ ...base, hasLeadResult: false })).toBe(false);
+    expect(bringListAllowed({ ...base, viewingVariation: true })).toBe(false);
+    expect(bringListAllowed({ ...base, externalEngine: true })).toBe(false);
   });
 });

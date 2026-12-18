@@ -1,28 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { bringRequestOf, type BringMeter, type BringRanking, type BringRankingRequest, type BringWorld, type StaticRuleset } from '@fulllifegames/eval-engine';
+import { bringRequestOf, type BringRankingRequest, type BringWorld, type StaticRuleset } from '@fulllifegames/eval-engine';
 import { getBranchSimulatorFormat, type ReplayData } from '@fulllifegames/replay-core';
 import type { AppController } from './useAppController';
+import type { BringListHost, BringListRun, BringSide } from '../lib/bring-list-host';
 import { EvalWorkerClient } from '../lib/eval/worker-client';
 import { buildReplayTeams } from '../lib/eval-acquire';
 import { bringStoreKey, loadStoredBringRanking, saveStoredBringRanking } from '../lib/eval-cache-store';
 import { turnCacheKey } from './useEvalView';
-
-export type BringSide = 'p1' | 'p2';
-
-export interface BringListRun {
-  status: 'running' | 'done' | 'failed';
-  request: BringRankingRequest;
-  meter: BringMeter | null;
-  ranking: BringRanking | null;
-}
-
-export interface BringListHost {
-  offered: Record<BringSide, boolean>;
-  unavailable: string | null;
-  runs: Record<BringSide, BringListRun | null>;
-  start(side: BringSide): void;
-  stop(side: BringSide): void;
-}
 
 interface Prepared { scope: string; requests: Record<BringSide, BringRankingRequest | null> }
 interface Held { scope: string; runs: Record<BringSide, BringListRun | null> }
@@ -158,5 +142,6 @@ export function useBringRanking(app: AppController, replayData: ReplayData, enab
     put(side, () => null);
   }, [put]);
 
-  return useMemo(() => ({ offered: { p1: requests?.p1 != null, p2: requests?.p2 != null }, unavailable, runs, start, stop }), [requests, unavailable, runs, start, stop]);
+  const count = app.ctx.meta.bringCount;
+  return useMemo(() => ({ count, offered: { p1: requests?.p1 != null, p2: requests?.p2 != null }, unavailable, runs, start, stop }), [count, requests, unavailable, runs, start, stop]);
 }

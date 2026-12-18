@@ -356,6 +356,16 @@ describe('GameGraphSection.review', () => {
       expect(screen.getByRole('button', { name: 'T4' })).toBeInTheDocument();
     });
 
+    test('the Turn 0 card carries the bring list folds below its lead rows when the host offers them', () => {
+      const bring = { count: 4, offered: { p1: true, p2: false }, unavailable: null, runs: { p1: null, p2: null }, start: vi.fn(), stop: vi.fn() };
+      const turnZero = (linesHost: GameGraphSectionProps['linesHost']) => props({ showReportView: false, currentTurn: 0, analysis: null, leadAnalysis: leadAnalysis(), linesHost });
+      const { rerender } = render(<GameGraphSection {...turnZero({ rules: { gen: 9, mod: undefined }, bring })} />);
+      expect(screen.getByRole('button', { name: 'Which four should Alice have brought?' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('button', { name: /should Bob have brought/ })).toBeNull();
+      rerender(<GameGraphSection {...turnZero({ rules: { gen: 9, mod: undefined } })} />);
+      expect(screen.queryByRole('button', { name: /have brought/ })).toBeNull();
+    });
+
     test('no analyses, no marks and no panel; no host, marks without the panel', () => {
       const { container, rerender } = render(<GameGraphSection {...props({ reviewAnalyses: null })} />);
       expect(container.querySelectorAll('[data-review-mark]')).toHaveLength(0);
