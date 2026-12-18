@@ -3,8 +3,6 @@ import type { EvalResult, EvalSettings } from '../types.ts';
 import { FORCED_ROOT_LEVEL, liveCells, recordTurnCell, turnSettings, type DeepeningState } from './deepening.ts';
 import type { Matrix, SearchCallbacks } from './matrix.ts';
 
-/** A forced root (an open replacement request): each cell is deepened once by the engine's search of its board. */
-
 /** Whether the root stands at an open replacement request of either side. */
 export function isForcedRoot(root: SimPosition): boolean {
   return positionBattle(root).sides.slice(0, 2).some(side => {
@@ -19,7 +17,6 @@ export interface ForcedRootState extends DeepeningState {
   callbacks: SearchCallbacks | undefined;
 }
 
-// A stop before the last cell leaves the arrival values untouched: rows on two scales would rank wrongly.
 /** Forced root level 2: each switch-in's child gets the engine's search of its turn, all or none; true if stopped. */
 export function deepenForcedRoot(state: ForcedRootState, search: (serialized: string, settings: EvalSettings) => EvalResult): boolean {
   const { matrix } = state;

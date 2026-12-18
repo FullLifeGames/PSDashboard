@@ -43,7 +43,7 @@ Each section carries the heading of the section it extends in ARCHITECTURE.md, i
 
 **The board key from the Dex: power handlers.** Moves that set their power when they land (by weight, HP, speed, status, the held item, happiness or the field) follow the same rule: the static asks the move's own handler in the simulator (`basePowerCallback`, the move's `onBasePower`, Endeavor's `damageCallback`) and keeps no rule of its own, only for handlers that are pure functions of the board. `test/power-handlers-census.spec.ts` names every other power handler of the Dex with the reason it stays out (it writes the battle, draws from the generator, writes the log, or reads the turn in progress) and checks each class against the simulator.
 
-- In the `memo` class the answer reads only what `pairKey` keys (item, forme, happiness).
+- In the `memo` class the answer reads only what `pairKey` keys (item, forme) or what stays fixed in one game (happiness).
 - In the `live` class it reads HP, status, the field, speed, weight or the history (fallen, hits taken), so `landedKey` keys the answer itself.
 - In the `stages` class it reads the boost stages, which stay outside the memo key, so the memo prices the move at the power of no boosts and `boostedFraction` asks the power on the stages of the moment (`stagedPower`).
 

@@ -118,7 +118,6 @@ async function deepenLevelAsync(state: Orchestration, depth: number): Promise<bo
 
     const subs = await Promise.all(wanted.map(([i, j]) => state.executor.subSearch({
       i, j, p1Choice: state.p1[i].choice, p2Choice: state.p2[j].choice,
-      // keepPlayed is a root-position hint — meaningless one turn deeper.
       settings: { ...state.settings, depth: (depth - 1) as 1 | 2, samples: 1, keepPlayed: undefined },
     })));
     subs.forEach((sub, index) => {
