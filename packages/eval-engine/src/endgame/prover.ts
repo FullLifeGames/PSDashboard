@@ -4,7 +4,7 @@ import { createRootPosition, legalChoices, positionBattle, type ChoiceOption, ty
 import { isCombined } from '../search/hints.ts';
 import { leafValue } from '../search/leaf.ts';
 import { searchOptions } from '../search/options.ts';
-import { MIN_FORCED_MASS, type ForcedWinCaveat, type ForcedWinProof, type TeraAllowance } from '../types.ts';
+import { MIN_FORCED_MASS, PROVER_ROOT_ROWS, type ForcedWinCaveat, type ForcedWinProof, type TeraAllowance } from '../types.ts';
 import { endgameChildren, type EndgameChild } from './children.ts';
 import { cellProof, worse } from './prover-cell.ts';
 import { CellBook } from './prover-cells.ts';
@@ -27,7 +27,6 @@ export const PROVER_BUDGET: ProverBudget = { states: 200, cells: 100, depth: 12 
 // Forced draws per class cell, retries included; a class beyond the cap stays open and its share leaves the mass.
 const PROVER_DRAW_BUDGET = 6;
 const PROVER_INNER_DRAW_BUDGET = 3;
-const ROOT_CANDIDATES = 3;
 const INNER_CANDIDATES = 2;
 interface Pass { depth: number; wide?: boolean }
 // A wide pass runs only while nothing is proved, and its inner nodes read on past a candidate that proves nothing.
@@ -141,7 +140,7 @@ export class ForcedWinProver {
   rootCandidates(root: SimPosition, rootOrder: string[]): string[] {
     const own = searchOptions(root, this.side, this.opts);
     const order = (options: ChoiceOption[]) => (rootOrder.length > 0 ? orderByRanking(options, rootOrder) : orderByOdds(positionBattle(root), this.side, options));
-    return this.candidatesOf(root, own, order, ROOT_CANDIDATES).map(candidate => candidate.choice);
+    return this.candidatesOf(root, own, order, PROVER_ROOT_ROWS).map(candidate => candidate.choice);
   }
 
   // Replies are every legal choice of the simulator, never the tree's doubles combo list: that list is a search budget,
@@ -152,7 +151,7 @@ export class ForcedWinProver {
     const replies = this.replyChoices(position);
     if (own.length === 0 || replies.length === 0) return { proven: NONE, cells: [] };
     const order = (options: ChoiceOption[]) => (rootOrder && rootOrder.length > 0 ? orderByRanking(options, rootOrder) : orderByOdds(battle, this.side, options));
-    const candidates = this.candidatesOf(position, own, order, rootOrder ? ROOT_CANDIDATES : INNER_CANDIDATES);
+    const candidates = this.candidatesOf(position, own, order, rootOrder ? PROVER_ROOT_ROWS : INNER_CANDIDATES);
     if (rootOrder) return this.rootLoop(position, ply, candidates, replies);
     return this.innerLoop(position, ply, candidates, replies);
   }

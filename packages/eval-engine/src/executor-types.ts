@@ -19,6 +19,7 @@ export interface EvalChoicesInfo {
   koOdds?: { p1: (KoOddsInfo | null)[]; p2: (KoOddsInfo | null)[] };
   unanswered?: UnansweredProfile;
   playedBounds?: PlayedBounds;
+  /** The game's rules for the stand-in's shift; an executor that omits it drops that shift. */
   rules?: GameRules;
   /** The root is an open replacement request: each cell gets its child's turn search (`EvalSubSearchJob.turn`). */
   forced?: boolean;

@@ -53,6 +53,7 @@ export interface TieGroup {
 export interface TieRow {
   side: 'p1' | 'p2';
   entry: RankedChoice;
+  /** Position in the ranked list; reorders write back into these slots. */
   listIndex: number;
   cells: [number, number][];
 }
