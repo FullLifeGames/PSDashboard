@@ -86,7 +86,6 @@ function decisionSentences(analysis: TurnAnalysis, playerNames: PlayerNames): st
 }
 
 // On a decided board a chance swing toward the decided side is the game resolving, not luck; against it, genuine luck.
-// A swing without a roll in its direction is an estimate that moved with no roll behind it.
 function chanceSentences(analysis: TurnAnalysis, playerNames: PlayerNames, decided: Decided): string[] {
   const delta = analysis.chanceDelta ?? analysis.swing ?? 0;
   const toward = decided !== null && (decided.key === 'p1' ? delta > 0 : delta < 0);
