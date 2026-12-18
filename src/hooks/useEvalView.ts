@@ -52,6 +52,7 @@ export interface EvalViewInputs {
   branchPreparing: boolean;
   playOutActive: boolean;
   replacementPending: boolean;
+  ended: boolean;
   smogonPending: boolean;
   acquire: Pick<Acquire, 'acquireBranchPosition' | 'acquireReplayPosition' | 'makeReplayAcquire' | 'makeSweepAcquireAll'>;
   sources: TeamBuildSources;
@@ -225,13 +226,13 @@ function onLoadCovers(inputs: EvalViewInputs, format: EvalFormat): boolean {
 const isUnevaluated = (inputs: EvalViewInputs): boolean =>
   inputs.liveEvalStatus === 'idle' && inputs.viewingVariation && !inputs.liveTip && !inputs.branchPreparing && !inputs.playOutActive;
 
-function housekeepingWants(inputs: EvalViewInputs, coveredByOnLoad: boolean): { wanted: boolean; positionKey: string | undefined } {
+function housekeepingWants(inputs: EvalViewInputs, heldBack: boolean): { wanted: boolean; positionKey: string | undefined } {
   const { evaluation, tip } = inputs;
   // Not while the game sweep runs (a single evaluation would stop it).
   const atTip = inputs.playOutActive && tip !== null;
   const positionKey = atTip ? tip?.key : inputs.evalViewKey;
   const asks = atTip ? inputs.tipEvalStatus === 'stale' : inputs.liveEvalStatus === 'stale' || isUnevaluated(inputs);
-  const blocked = inputs.executing || evaluation.graph.running || coveredByOnLoad || evaluation.stopped?.tag === positionKey;
+  const blocked = inputs.executing || evaluation.graph.running || heldBack || evaluation.stopped?.tag === positionKey;
   return { wanted: inputs.branching && (atTip || inputs.liveEvalView) && asks && !blocked, positionKey };
 }
 
@@ -257,19 +258,20 @@ function useEvalHousekeeping(inputs: EvalViewInputs, format: EvalFormat, handleE
   }, [gameId, snapshotCount, dropGraphFrom]);
   // Live positions only: without the liveEvalView gate a main-line turn fired a stray single-turn reconstruction.
   const coveredByOnLoad = onLoadCovers(inputs, format);
-  const { wanted, positionKey } = housekeepingWants(inputs, coveredByOnLoad);
+  const endedHere = inputs.ended && (inputs.liveTip || inputs.playOutActive);
+  const { wanted, positionKey } = housekeepingWants(inputs, coveredByOnLoad || endedHere);
   useEffect(() => {
     if (wanted) handleEvaluate();
   }, [wanted, positionKey, handleEvaluate]);
   useEffect(() => {
     if (!evaluation.prefs.autoAnalyze || !format.evalAvailable) return;
-    if (!inputs.liveTip || executing || branchPreparing || playOutActive) return;
+    if (!inputs.liveTip || inputs.ended || executing || branchPreparing || playOutActive) return;
     if (evaluation.graph.running) return;
     if (liveEvalStatus !== 'idle' && liveEvalStatus !== 'stale') return;
     if (evaluation.stopped?.tag === inputs.evalViewKey) return;
     handleEvaluate();
   }, [
-    evaluation.prefs.autoAnalyze, evaluation.stopped, inputs.evalViewKey, format.evalAvailable, inputs.liveTip, executing, branchPreparing,
+    evaluation.prefs.autoAnalyze, evaluation.stopped, inputs.evalViewKey, format.evalAvailable, inputs.liveTip, inputs.ended, executing, branchPreparing,
     playOutActive, evaluation.graph.running, liveEvalStatus, handleEvaluate,
   ]);
 }

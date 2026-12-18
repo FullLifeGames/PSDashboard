@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import { evalStoreFileName } from './eval-store';
 import { openReplayAnalysis } from './eval-store-seed';
-import { installReplayEmbedCache } from './helpers';
+import { expectFrameAtTurnStart, expectReplaySettled, installReplayEmbedCache, type ReplayWindow } from './helpers';
 import { openVariationHistory, variationPanel } from './dock-helpers';
 
 // The game's sweep and the job's finished answer read saved engine results (scripts/capture-eval-store.mjs;
@@ -98,6 +98,12 @@ for (const game of GAMES) {
     await openVariationHistory(page);
     const marked = (await page.getByRole('group', { name: 'Forced dice' }).allTextContents()).flatMap(text => text.replace(/^Forced dice/, '').split(/(?=P[12] )/)).map(text => bare(text.replace(/^P[12] /, '')));
     for (const mark of marked.filter(text => text !== '')) expect(named, `the tooltip lists ${mark}`).toContain(mark);
+
+    const frame = (await (await page.locator('iframe[title="Branch Simulation"]').elementHandle())!.contentFrame())!;
+    await expectReplaySettled(frame);
+    await expect.poll(() => frame.evaluate(() => !!(window as ReplayWindow).Replays?.battle?.ended)).toBe(true);
+    await page.locator('.ps-branch-bar button', { hasText: '◀' }).click();
+    await expectFrameAtTurnStart(page, frame);
   });
 }
 

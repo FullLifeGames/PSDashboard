@@ -181,6 +181,17 @@ describe('last-pair race on equal clocks with a priority move that waits on the 
       expect(lastPairRace(battle, createMatchupCache())).toEqual({ winner: 0, margin: 0 });
       expect(leafValue(battle, createMatchupCache())).toBeCloseTo(LAST_PAIR_BASE, 10);
     });
+
+    test('a Fake Out moves first on the first turn out only, then Speed decides, over one memo', () => {
+      const battle = scene(['Fake Out', 'Kowtow Cleave'], ['Heat Wave', 'Psychic'], format);
+      const cache = createMatchupCache();
+      const user = battle.sides[0].active[0]!;
+      user.activeMoveActions = 0;
+      expect(lastPairRace(battle, cache)).toEqual({ winner: 0, margin: 0 });
+      user.activeMoveActions = 1;
+      expect(lastPairRace(battle, cache)).toEqual({ winner: 1, margin: 0 });
+      expect(leafValue(battle, cache)).toBeCloseTo(-LAST_PAIR_BASE, 10);
+    });
   });
 
   test('a guess race has no winner to price: lastPairValue reads 0', () => {

@@ -16,7 +16,7 @@ import { statusApplied } from './status-factor.ts';
 
 export function stageValue(active: Pokemon, stat: string, stage: number): number {
   const discount = EVAL_WEIGHTS.boostStatusDiscount[active.status];
-  const statusDiscount = discount === undefined ? 1 : statusApplied(active, discount);
+  const statusDiscount = discount === undefined ? 1 : statusApplied(active, discount, EVAL_WEIGHTS.boostStatusDiscount['psn']);
   const statWeight = stat === 'atk' || stat === 'spa' || stat === 'spe' ? 1 : 0.5;
   const magnitude = EVAL_WEIGHTS.boostSchedule[Math.min(Math.abs(stage), 6)];
   return Math.sign(stage) * statWeight * magnitude * statusDiscount;

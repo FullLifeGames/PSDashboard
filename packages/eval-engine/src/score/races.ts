@@ -106,7 +106,7 @@ function playedRate(pokemon: Pokemon, battle: Battle, moveId: string): number {
 
 // Burn is 1/8 in gens 2 to 6, else 1/16; poison 1/16 in gen 1, else 1/8; toxic at its early ramp.
 // Magic Guard blanks residuals, Poison Heal turns poison into upkeep (none); races-residual.spec.ts holds gens 1 to 9.
-function residualFraction(status: string, gen: number): number {
+export function residualFraction(status: string, gen: number): number {
   if (status === 'brn') return gen >= 2 && gen <= 6 ? 1 / 8 : 1 / 16;
   if (status === 'psn') return gen === 1 ? 1 / 16 : 1 / 8;
   if (status === 'tox') return 1 / 8;

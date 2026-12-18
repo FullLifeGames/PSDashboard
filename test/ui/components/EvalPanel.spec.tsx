@@ -159,6 +159,16 @@ describe('EvalPanel', () => {
       expect(screen.getByRole('button', { name: '← Game report' })).toBeInTheDocument();
     });
 
+    test('a turn that lands before the saved report arrives opens its card, and the report stays one click away', async () => {
+      const { rerender } = render(<EvalPanel {...replay({ report: null, analysisTurn: null, currentTurn: 1, analysis: null })} />);
+      rerender(<EvalPanel {...replay({ report: null })} />);
+      rerender(<EvalPanel {...replay()} />);
+      expect(screen.getByText('Turn 3')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: '← Game report' }));
+      expect(screen.getByText('Game report', { selector: 'span' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '← Game report' })).toBeNull();
+    });
+
     test('a line started from a card returns to the card of its turn', async () => {
       const back = vi.fn();
       const { rerender } = render(<EvalPanel {...replay()} />);

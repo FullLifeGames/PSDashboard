@@ -82,6 +82,8 @@ export const strikeOf = (rules: Rules, mode: Mode, nonContact = true): Strike | 
 export const missOf = (rules: Rules, mode: Mode, ceiling: number): Strike | null =>
   strikeBy(rules, mode, true, move => typeof move.accuracy === 'number' && move.accuracy < ceiling, 8);
 
+export const missingOneInTen = (rules: Rules, mode: Mode): Strike | null => strikeBy(rules, mode, false, move => move.accuracy === 90, 8);
+
 export const PP_LISTS = Array.from({ length: 56 }, (_, index) => ({ own: 9 + (index % 8), foe: 2 + Math.floor(index / 8) }));
 
 export interface StalledCell { root: SimPosition; own: string; foe: string; splash: string }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { generateReplayHtml, createBlobUrl, revokeBlobUrl } from '../lib/replay-html';
 import { localFontAwesomeUrl } from '../lib/replay-compat';
 import { subscribeTablePart, tablePartPending, teambuilderTablePartUrl } from '../lib/teambuilder-table';
@@ -7,7 +7,6 @@ type FrameRef = React.RefObject<HTMLIFrameElement | null>;
 
 export type FrameSide = 'p1' | 'p2';
 
-// `id` names one request across its retries: the bridge runs a play seek with an id once.
 const postSeek = (iframeRef: FrameRef, turn: number, autoPlay: boolean, id?: number) =>
   iframeRef.current?.contentWindow?.postMessage(id === undefined ? { type: 'ps-seek-turn', turn, autoPlay } : { type: 'ps-seek-turn', turn, autoPlay, id }, '*');
 
@@ -60,6 +59,30 @@ export function useReplayBlobUrl(args: {
   return blobUrl;
 }
 
+const VIEWER_WAIT_MS = 20_000;
+
+/** True while the document of `blobUrl` has no viewer: its scripts failed, or nothing came in time. */
+export function useViewerFailed(iframeRef: FrameRef, blobUrl: string | null): boolean {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!blobUrl) return;
+    const timer = window.setTimeout(() => setFailedUrl(blobUrl), VIEWER_WAIT_MS);
+    const handler = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      const type = event.data?.type;
+      if (type !== 'ps-replay-failed' && type !== 'ps-replay-ready') return;
+      window.clearTimeout(timer);
+      setFailedUrl(type === 'ps-replay-failed' ? blobUrl : null);
+    };
+    window.addEventListener('message', handler);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('message', handler);
+    };
+  }, [blobUrl, iframeRef]);
+  return blobUrl !== null && failedUrl === blobUrl;
+}
+
 export function useTurnReports(onTurnChange: ((turn: number) => void) | undefined, blobUrl: string | null) {
   const lastReportedTurnRef = useRef<number | null>(null);
 
@@ -101,18 +124,22 @@ export function useSideReports(iframeRef: FrameRef, onSideChange: ((side: FrameS
 export function useSeekTurn(args: {
   iframeRef: FrameRef;
   seekTurn: number | undefined;
+  lastTurn: number;
   autoPlay: boolean | undefined;
   blobUrl: string | null;
   liveUpdates: boolean;
   lastReportedTurnRef: React.RefObject<number | null>;
 }) {
-  const { iframeRef, seekTurn, autoPlay, blobUrl, liveUpdates, lastReportedTurnRef } = args;
+  const { iframeRef, seekTurn, lastTurn, autoPlay, blobUrl, liveUpdates, lastReportedTurnRef } = args;
   const didInitialLiveSeekRef = useRef(false);
+  const previousSeekRef = useRef<number | null>(null);
   useEffect(() => {
     if (seekTurn == null) return;
+    const previous = previousSeekRef.current;
+    previousSeekRef.current = seekTurn;
     if (liveUpdates && didInitialLiveSeekRef.current) return;
     // seekTurn may only echo a turn the iframe reported (Play/Next inside the embed); re-seeking would pause playback.
-    if (!liveUpdates && lastReportedTurnRef.current === seekTurn) return;
+    if (!liveUpdates && lastReportedTurnRef.current === seekTurn && !(previous !== null && previous > lastTurn)) return;
     const sendSeek = () => postSeek(iframeRef, seekTurn, !!autoPlay);
     didInitialLiveSeekRef.current = true;
     sendSeek();
@@ -131,7 +158,7 @@ export function useSeekTurn(args: {
       window.clearTimeout(stopRetry);
       window.removeEventListener('message', handler);
     };
-  }, [seekTurn, autoPlay, blobUrl, liveUpdates, iframeRef, lastReportedTurnRef]);
+  }, [seekTurn, lastTurn, autoPlay, blobUrl, liveUpdates, iframeRef, lastReportedTurnRef]);
 }
 
 export interface SeekRequest {

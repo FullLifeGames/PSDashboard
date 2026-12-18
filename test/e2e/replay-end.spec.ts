@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { ReplayData } from '@fulllifegames/replay-core';
-import { dockReplays, fixturePath, installReplayEmbedCache, moveTimeline, routeOfflineFixtures } from './helpers';
+import {
+  dockReplays, expectFrameAtTurnStart, expectReplaySettled, fixturePath, installReplayEmbedCache, moveTimeline, routeOfflineFixtures,
+} from './helpers';
 import { lightEngine } from './dock-helpers';
 
 const winnerOf = (log: string) => log.match(/\|win\|(.+)/)![1].trim();
@@ -30,10 +32,13 @@ for (const { name, replay } of CASES) {
     const max = Number(await slider.getAttribute('max'));
     await moveTimeline(page, max);
     await expect(page.locator('.ps-dock')).toContainText(`${winnerOf(replay.log)} won the battle!`, { timeout: 60_000 });
+    const frame = (await (await page.locator('iframe[title="PS Replay"]').elementHandle())!.contentFrame())!;
+    await expectReplaySettled(frame);
     await expect(page.locator('.ps-dock-chip')).toHaveCount(0);
     await expect(page.locator('.ps-execute-btn')).toHaveCount(0);
     await moveTimeline(page, max - 1);
     await expect(page.locator('.ps-dock-chip').first()).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('.ps-dock')).not.toContainText('won the battle!');
+    await expectFrameAtTurnStart(page, frame);
   });
 }

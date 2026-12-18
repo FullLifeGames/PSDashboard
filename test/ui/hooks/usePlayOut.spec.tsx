@@ -508,6 +508,7 @@ function useRunHarness(kind: FormatKind, forcedAt: number[], endAfterTurns: numb
     viewTurn, viewLine: 'variation', viewingVariation: true, liveTip, liveEvalView: true, evalViewKey,
     serializedAtView: pointerBehind ? `{"turn":${viewTurn}}` : null,
     liveEvalStatus, tip, tipEvalStatus, analysisTurn: viewTurn, analyzableTurns: 6, branching: true, executing, branchPreparing: false,
+    ended: turns >= endAfterTurns,
     playOutActive: transients.playOut?.active ?? false, smogonPending: false,
     acquire: { acquireBranchPosition, acquireReplayPosition: vi.fn(), makeReplayAcquire: vi.fn(), makeSweepAcquireAll: vi.fn(() => vi.fn()) },
     sources, bringOnlyLists: null, setsFingerprint: 'fp', sensitivityTargetsFor: async () => [], editedP1Info: null, editedP2Info: null,
@@ -555,9 +556,9 @@ describe('a play-out evaluates every position once', () => {
     const done = await runToEnd(kind, [], 3);
     expect(done.transients.playOut).toBeNull();
     expect(done.turns).toBe(3);
-    // The start position, then the positions after turns 1, 2 and 3 (the last one only tells that the battle ended).
-    expect(done.counts.current.evaluate).toBe(4);
-    expect(done.counts.current.tags).toEqual(['variation:3', 'variation:4', 'variation:5', 'variation:6']);
+    // The start position and the positions after turns 1 and 2; the position after turn 3 is over and asks for none.
+    expect(done.counts.current.evaluate).toBe(3);
+    expect(done.counts.current.tags).toEqual(['variation:3', 'variation:4', 'variation:5']);
   });
 
   test.each(['singles', 'doubles'] as const)('%s: a forced replacement is a position of its own and is evaluated once', async kind => {
@@ -565,9 +566,9 @@ describe('a play-out evaluates every position once', () => {
     expect(done.transients.playOut).toBeNull();
     expect(done.turns).toBe(3);
     expect(done.entries).toBe(4);
-    // Start, after turn 1, after the forced entry, after turns 2 and 3.
-    expect(done.counts.current.evaluate).toBe(5);
-    expect(done.counts.current.tags).toEqual(['variation:3', 'variation:4', 'variation:4', 'variation:5', 'variation:6']);
+    // Start, after turn 1, after the forced entry and after turn 2; the position after turn 3 is over.
+    expect(done.counts.current.evaluate).toBe(4);
+    expect(done.counts.current.tags).toEqual(['variation:3', 'variation:4', 'variation:4', 'variation:5']);
   });
 
   test.each(['singles', 'doubles'] as const)('%s: a pointer behind the tip does not stop the run or send an evaluation of the clicked turn', async kind => {
@@ -575,8 +576,8 @@ describe('a play-out evaluates every position once', () => {
     expect(done.transients.playOut).toBeNull();
     expect(done.turns).toBe(3);
     const { tags, acquires } = done.counts.current;
-    expect(tags.slice(0, 4)).toEqual(['variation:3', 'variation:4', 'variation:5', 'variation:6']);
-    expect(acquires.slice(0, 4).every(acquire => acquire === done.acquireBranchPosition)).toBe(true);
-    expect(tags.slice(4)).toEqual(['variation:5']);
+    expect(tags.slice(0, 3)).toEqual(['variation:3', 'variation:4', 'variation:5']);
+    expect(acquires.slice(0, 3).every(acquire => acquire === done.acquireBranchPosition)).toBe(true);
+    expect(tags.slice(3)).toEqual(['variation:5']);
   });
 });
