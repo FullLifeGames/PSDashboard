@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { EvalLine, WinStep } from '@fulllifegames/eval-engine';
+import type { EvalLine, ForcedDie, WinStep } from '@fulllifegames/eval-engine';
 import { chanceText, rankWords, sequenceNote, winStepViews, type WinPathsViewContext } from '../../../src/lib/win-paths-view';
 import { doublesLine, DOUBLES_NAMES, singlesLine, SINGLES_NAMES } from '../fixtures/lines';
 
@@ -183,6 +183,44 @@ describe('the win-path words', () => {
 
 describe('the words of the winner\'s line', () => {
   const proof = (extra: Partial<WinPathsViewContext> = {}): WinPathsViewContext => ctx({ question: 'proof', turns: 2, ...extra });
+
+  describe('the sentence names the die the shown line rests on', () => {
+    const crit: ForcedDie = { name: { slot: 'p2a', moveId: 'bloodmoon', kind: 'crit', targetSlot: 'p1a' }, result: { happens: true } };
+    const onlyDie = (base: EvalLine, dice: boolean): EvalLine => ({
+      ...base, for: [],
+      steps: base.steps.map((entry, at) => {
+        const own = base.side === 'p1' ? 'p1' : 'p2';
+        const choice = entry[own];
+        const slots = choice.slots.map(slot => (slot?.kind === 'move' ? { ...slot, dice: at === 0 && dice ? [crit] : undefined } : slot));
+        return { ...entry, [own]: { ...choice, slots }, dice: at === 0 && dice ? [{ die: crit, chance: 0.04, shown: true }] : [] };
+      }),
+    });
+    const games = [
+      { game: 'singles', extra: {}, base: singlesLine, rival: 'Tzon' },
+      { game: 'doubles and VGC', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, base: doublesLine, rival: 'Mstr_Hawk' },
+    ];
+
+    test.each(games)('$game: a line that wins on a critical hit says so', ({ extra, base, rival }) => {
+      const [view] = winStepViews([step('stronger', 'found', { chance: 0.59, turns: 1, line: onlyDie(base, true) })], proof({ ...extra, turns: 1, mass: 0.59 }));
+      expect(view.headline).toContain(`The engine proved the win in 59 % of the dice whatever ${rival} plays`);
+      expect(view.headline).toContain('the line below wins within 1 turn on a 4 % critical hit.');
+    });
+
+    test('a line that rests on two critical hits names both, and a line with other shown dice names only the crit', () => {
+      const second: ForcedDie = { ...crit, name: { ...crit.name, slot: 'p2b', moveId: 'hydropump' } };
+      const base = onlyDie(singlesLine, true);
+      const steps = base.steps.map((entry, at) => (at === 0 ? { ...entry, dice: [...entry.dice, { die: second, chance: 0.1, shown: true }], p2: { ...entry.p2, slots: entry.p2.slots.map(slot => (slot?.kind === 'move' ? { ...slot, dice: [crit, second] } : slot)) } } : entry));
+      const [view] = winStepViews([step('stronger', 'found', { chance: 0.59, turns: 1, line: { ...base, steps } })], proof({ turns: 1, mass: 0.59 }));
+      expect(view.headline).toContain('wins within 1 turn on a 4 % critical hit and a 10 % critical hit.');
+      const [plain] = winStepViews([step('stronger', 'found', { chance: 0.59, turns: 1, line: { ...singlesLine, for: [] } })], proof({ turns: 1, mass: 0.59 }));
+      expect(plain.headline).not.toContain('critical');
+    });
+
+    test.each(games)('$game: a line without a shown die keeps the sentence', ({ extra, base }) => {
+      const [view] = winStepViews([step('stronger', 'found', { chance: 0.59, turns: 1, line: onlyDie(base, false) })], proof({ ...extra, turns: 1, mass: 0.59 }));
+      expect(view.headline).toContain('is one way to reach it; the line below wins within 1 turn.');
+    });
+  });
 
   test('the step is the proof\'s line, and the sentence counts the proof\'s turns: one, then four', () => {
     const [one] = winStepViews([step('stronger', 'found', { chance: 1, line: line() })], proof({ turns: 1 }));

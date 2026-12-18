@@ -132,16 +132,22 @@ function isBestChance(step: WinStep, ctx: WinPathsViewContext): boolean {
   return step.status === 'found' && step.chance !== undefined && step.played !== undefined && step.chance - step.played < BEST_CHANCE_GAP - 1e-9;
 }
 
+const shownDice = (block: LineBlockView | null): string[] => [...new Set(block?.rows.flatMap(row => row.sides.flatMap(side => side.chips)) ?? [])];
+
 function restsOn(block: LineBlockView | null): string {
-  const dice = [...new Set(block?.rows.flatMap(row => row.sides.flatMap(side => side.chips)) ?? [])];
+  const dice = shownDice(block);
   return dice.length > 0 ? `It rests on ${dice.join('; ')}.` : '';
 }
+
+const diceClause = (block: LineBlockView | null): string =>
+  shownDice(block).flatMap(chip => /^.+: crit \((\d+)%\)$/.exec(chip)?.[1] ?? []).map(percent => `a ${percent} % critical hit`).join(' and ');
 
 function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string, block: LineBlockView | null): string | null {
   const own = step.line?.label ?? 'This choice';
   const sampled = step.caveat === undefined ? (ctx.doubles ? CAVEAT_SUFFIX['sampled-rolls'] : '') : CAVEAT_SUFFIX[step.caveat] ?? '';
   const turns = turnWords(stepTurns(step, ctx));
-  const reach = lineNoteOf(step, ctx) === null ? `; the line below wins within ${turns}` : '';
+  const dice = diceClause(block);
+  const reach = lineNoteOf(step, ctx) === null ? `; the line below wins within ${turns}${dice ? ` on ${dice}` : ''}` : '';
   const wins = ctx.question === 'proof' && ctx.mass !== undefined
     ? `The engine proved the win in ${proofShare(ctx.mass)} of the dice whatever ${opponent} plays${sampled}. ${own} is one way to reach it${reach}.`
     : step.chance === undefined ? '' : `${own} wins within ${turns} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
