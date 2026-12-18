@@ -1,0 +1,93 @@
+import { BRING_CUT, type BringMeter, type BringRanking, type BringRankingRequest, type BringSetValue } from '@fulllifegames/eval-engine';
+
+export const BRING_FAILED = 'The list could not be built.';
+
+type BringAsk = Pick<BringRankingRequest, 'count' | 'always' | 'foe'>;
+
+export interface BringRowView {
+  rank: number;
+  label: string;
+  percent: number;
+  percentText: string;
+  gap: string | null;
+  badge: 'brought' | 'possible' | null;
+  back: string | null;
+  close: string | null;
+  note: string | null;
+}
+
+export interface BringListView {
+  intro: string;
+  note: string | null;
+  rows: BringRowView[];
+  rest: { title: string; reason: string; sets: string[] } | null;
+  foot: string;
+}
+
+const WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six'];
+const ORDINALS = ['', 'firsts', 'seconds', 'thirds', 'fourths', 'fifths', 'sixths'];
+const word = (count: number): string => WORDS[count] ?? String(count);
+
+export const bringQuestion = (player: string, count: number): string => `Which ${word(count)} should ${player} have brought?`;
+
+const percentOf = (value: number): number => Math.round((value + 1) * 50);
+const joined = (names: readonly string[]): string => names.join(' + ');
+
+function shortNotes(ranking: BringRanking, ask: BringAsk, names: { own: string; foe: string }): string | null {
+  const notes: string[] = [];
+  if (ask.always.length > 1) {
+    const held = ask.always.map(set => ranking.sets.find(row => row.set === set)?.bodies ?? []);
+    const fielded = held[0].filter(body => held.every(bodies => bodies.includes(body))).sort((a, b) => a.localeCompare(b));
+    notes.push(`The log shows ${word(fielded.length)} of ${names.own}'s ${word(ask.count)}: ${fielded.join(', ')}. The rows marked possible hold ${fielded.length === 2 ? 'both' : `all ${word(fielded.length)}`}.`);
+  }
+  const guessed = Math.max(0, ...ask.foe.map(foe => foe.guessed));
+  if (guessed > 0) {
+    const named = [...new Set(ask.foe.flatMap(foe => foe.list.slice(foe.list.length - foe.guessed)))];
+    const noun = guessed === 1 ? ORDINALS[ask.count] ?? 'guesses' : 'guesses';
+    notes.push(`The log shows ${word(ask.count - guessed)} of ${names.foe}'s ${word(ask.count)}. The list plays the likeliest ${noun} (${named.join(', ')}) and blends them by usage.`);
+  }
+  return notes.length > 0 ? notes.join(' ') : null;
+}
+
+/** The sentences and rows of one player's list, from the engine's ranking and the request that made it. */
+export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: string; foe: string }): BringListView {
+  const own = ask.always.length === 1 ? 'brought' : 'possible';
+  const played = ranking.sets.filter((row): row is BringSetValue & { value: number } => row.value !== undefined);
+  const top = played.length > 0 ? percentOf(played[0].value) : 0;
+  const rows = played.map((row, index): BringRowView => {
+    const percent = percentOf(row.value);
+    const flagged = ask.always.includes(row.set);
+    const lead = row.lead ?? [];
+    const bare = flagged && own === 'brought';
+    const back = row.bodies.filter(body => !lead.includes(body));
+    const close = row.close?.[0];
+    return {
+      rank: 1 + played.slice(0, index).filter(earlier => percentOf(earlier.value) !== percent).length,
+      label: bare ? row.bodies.join(', ') : `Lead ${joined(lead)}`,
+      percent,
+      percentText: `${percent}%`,
+      gap: top > percent ? `(−${top - percent}%)` : null,
+      badge: flagged ? own : null,
+      back: !bare && back.length > 0 ? `back: ${back.join(', ')}` : null,
+      close: !bare && close ? `also close: lead ${joined(close)}` : null,
+      note: bare ? 'the leads of this set stand above' : null,
+    };
+  });
+  const rest = ranking.sets.filter(row => row.value === undefined);
+  return {
+    intro: `Ranked against the ${word(ask.count)} ${names.foe} brought. ${names.own} could not see them at Team Preview.`,
+    note: shortNotes(ranking, ask, names),
+    rows,
+    rest: rest.length > 0
+      ? { title: `${rest.length} more sets`, reason: 'The first reading puts these sets lower, so the engine did not play turn 1 for them.', sets: rest.map(row => row.bodies.join(', ')) }
+      : null,
+    foot: `The list plays turn 1 before it reads a set. ${own === 'brought' ? 'The brought set' : 'A possible set'} can therefore read differently from the bar above.`,
+  };
+}
+
+/** The sentence and bar share of a running list; the meter counts cells of the pass it names. */
+export function bringProgress(meter: BringMeter | null, setCount: number, always: readonly number[]): { text: string; percent: number } {
+  const percent = meter && meter.total > 0 ? Math.round((100 * meter.done) / meter.total) : 0;
+  if (!meter || meter.pass === 'first') return { text: `Reading all ${setCount} sets…`, percent };
+  return { text: `Read all ${setCount} sets. Playing turn 1 for the best ${BRING_CUT.best} and ${always.length === 1 ? 'the brought one' : 'the possible ones'}…`, percent };
+}
