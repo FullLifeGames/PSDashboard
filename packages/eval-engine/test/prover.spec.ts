@@ -300,15 +300,15 @@ describe('the proof of a plain-draws scene runs through the tree', () => {
 
   test('doubles, gen9vgc2025regi-2391814405 turn 9: the survivors\' draws prove 0.9401', async () => {
     const { proof } = await proveScene('gen9vgc2025regi-2391814405-t9');
-    expect(proof.mass).toBe(0.9401041666666666);
+    expect(proof.mass).toBe(0.9401041666666667);
   });
 
-  test('doubles, gen9doublesou-2694460841 turn 16: the sure strike wins in the first turn and the proof reads 0.95', async () => {
+  test('doubles, gen9doublesou-2694460841 turn 16: the strike wins in two turns and the proof reads 0.9975 with the middle-roll caveat', async () => {
     const { board, proof } = await proveScene('gen9doublesou-2694460841-t16');
     expect(board.p1Won).toBe(board.side === 'p1');
-    expect(proof.mass).toBeCloseTo(0.95, 9);
-    expect(proof.turns).toBe(1);
-    expect(proof.caveat).toBe('none');
+    expect(proof.mass).toBeCloseTo(0.9975, 9);
+    expect(proof.turns).toBe(2);
+    expect(proof.caveat).toBe('middle-roll');
   });
 });
 

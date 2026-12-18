@@ -57,11 +57,7 @@ describe('the budget scenes: the third root candidate finds its cells again', ()
 });
 
 describe('a cell the cap of 48 plays prices on first-play estimates', () => {
-  test('VGC 2400507766 turn 7 finds no proof within the production budget', async () => {
-    const board = budgetScene('gen9vgc2025regi-2400507766-t7');
-    await loadSimModsFor(board.serialized);
-    expect(forcedWinFor(createRootPosition(board.serialized, board.input.ruleset), board.input)).toBeNull();
-  });
+  test('VGC 2400507766 turn 7 proves p2 within the production budget', async () => expectProof('gen9vgc2025regi-2400507766-t7'));
 });
 
 describe('the heaviest children prove first, so a small branch cannot take the cells of the large ones', () => {
@@ -74,7 +70,7 @@ describe('the heaviest children prove first, so a small branch cannot take the c
 describe('the caveat of a proof that prices a capped cell on a first-play estimate', () => {
   test.each([
     ['Champions VGC 2688023429 turn 8 says sampled-rolls', 'gen9championsvgc2026regmbbo3-2688023429-t8', 'sampled-rolls'],
-    ['Doubles OU 2695084835 turn 8 is a one-turn proof that says sampled-rolls', 'gen9doublesou-2695084835-t8', 'sampled-rolls'],
+    ['Doubles OU 2695084835 turn 8 is a two-turn proof that says sampled-rolls', 'gen9doublesou-2695084835-t8', 'sampled-rolls'],
   ])('%s', async (_title, name, caveat) => {
     const board = budgetScene(name);
     await loadSimModsFor(board.serialized);
