@@ -1,6 +1,7 @@
 import {
   diffChoices, formatLine, hiddenSlots, playedSetupMove, standsIn, type EvalResult, type SideAnalysis, type RankedChoice, winDeltaText, winPctText,
 } from '@fulllifegames/eval-engine';
+import type { GameRules } from '@fulllifegames/replay-core';
 import { gradedTier } from './game-review';
 import { rowLineTail } from '../../lib/row-line';
 import { ExplorableLabel, KoSuffix, MiniBar } from './analysis-bits';
@@ -16,14 +17,15 @@ interface RowProps {
   side: SideAnalysis;
   names?: readonly string[];
   foeNames?: readonly string[];
+  host?: { readonly rules: GameRules };
   onExplore?: (choice: RankedChoice) => void;
   lostGround?: boolean;
   opponentReads?: boolean;
   rowLines?: { result: EvalResult | null | undefined; side: 'p1' | 'p2' };
 }
 
-function PlayedCell({ name, side, names, foeNames }: Pick<RowProps, 'name' | 'side' | 'names' | 'foeNames'>) {
-  const { acted, playedText, noChoice } = playedTextFor(side, names, foeNames);
+function PlayedCell({ name, side, names, foeNames, host }: Pick<RowProps, 'name' | 'side' | 'names' | 'foeNames' | 'host'>) {
+  const { acted, playedText, noChoice } = playedTextFor(side, names, foeNames, host);
   const playedGamble = !standsIn(side) && side.played !== null && side.played.ev - side.played.worstCase >= RISK_DISPLAY_GAP;
   return (
     <>
@@ -250,7 +252,7 @@ function HindsightRow({ line }: { line: string }) {
   );
 }
 
-export function SideRow({ name, playerNames, side, names, foeNames, onExplore, lostGround, opponentReads, rowLines }: RowProps) {
+export function SideRow({ name, playerNames, side, names, foeNames, host, onExplore, lostGround, opponentReads, rowLines }: RowProps) {
   const regretful = side.tier === 'mistake' || side.tier === 'blunder';
   const setupMove = playedSetupMove(side);
   const difference = regretful && side.played && side.best && !side.noChoiceSlots?.length ? diffChoices(side.played, side.best) : null;
@@ -259,7 +261,7 @@ export function SideRow({ name, playerNames, side, names, foeNames, onExplore, l
     <div className="ps-eval-analysis-side">
       <div className="ps-eval-analysis-row">
         <span style={{ color: '#cde', fontWeight: 'bold' }}>{name}</span>
-        <PlayedCell name={name} side={side} names={names} foeNames={foeNames} />
+        <PlayedCell name={name} side={side} names={names} foeNames={foeNames} host={host} />
         <EngineCell name={name} side={side} regretful={regretful} onExplore={onExplore} opponentReads={opponentReads} rowLines={rowLines} />
         <VerdictCell name={name} side={side} regretful={regretful} setupMove={setupMove} lostGround={lostGround} />
       </div>

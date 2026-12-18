@@ -113,7 +113,7 @@ function playedLine(side: SideAnalysis, played: RankedChoice, args: ReviewArgs, 
   if (!side.noChoiceSlots?.length) return `played ${played.label} ${value}`;
   const actives = activeNamesAt(args.host.snapshotAt?.(analysis.turn) ?? args.host.snapshot);
   const names = actives?.[key];
-  return `played ${playedSlotsLabel(side, names, actives?.[key === 'p1' ? 'p2' : 'p1'])} ${value} · ${noChoiceText(side.noChoiceSlots, names)}`;
+  return `played ${playedSlotsLabel(side, names, actives?.[key === 'p1' ? 'p2' : 'p1'], args.host)} ${value} · ${noChoiceText(side.noChoiceSlots, names)}`;
 }
 
 function reviewRow(args: ReviewArgs, analysis: TurnAnalysis, side: Side, grade: ReviewGrade): ReviewRowView {

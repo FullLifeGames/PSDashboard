@@ -147,8 +147,8 @@ export function EvalTurnAnalysis({ analysis, playerNames, reads, onExplore, resu
         </>
       ) : (
         <>
-          <SideRow name={playerNames[0]} playerNames={playerNames} side={analysis.p1} names={slotNames?.p1} foeNames={slotNames?.p2} onExplore={exploreFor('p1')} lostGround={lostGround(analysis, 'p1')} opponentReads={opponentReads} rowLines={{ result, side: 'p1' }} />
-          <SideRow name={playerNames[1]} playerNames={playerNames} side={analysis.p2} names={slotNames?.p2} foeNames={slotNames?.p1} onExplore={exploreFor('p2')} lostGround={lostGround(analysis, 'p2')} opponentReads={opponentReads} rowLines={{ result, side: 'p2' }} />
+          <SideRow name={playerNames[0]} playerNames={playerNames} side={analysis.p1} names={slotNames?.p1} foeNames={slotNames?.p2} host={linesHost} onExplore={exploreFor('p1')} lostGround={lostGround(analysis, 'p1')} opponentReads={opponentReads} rowLines={{ result, side: 'p1' }} />
+          <SideRow name={playerNames[1]} playerNames={playerNames} side={analysis.p2} names={slotNames?.p2} foeNames={slotNames?.p1} host={linesHost} onExplore={exploreFor('p2')} lostGround={lostGround(analysis, 'p2')} opponentReads={opponentReads} rowLines={{ result, side: 'p2' }} />
         </>
       )}
       <ReadRows reads={reads} playerNames={playerNames} faintedFraction={analysis.faintedFraction} />

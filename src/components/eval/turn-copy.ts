@@ -1,4 +1,5 @@
 import { actedLabel, chanceGapText, REGRET_SPAN_MIN, regretText, TIER_THRESHOLDS, type EvalLine, type EvalResult, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
+import { rulesDex, type GameRules } from '@fulllifegames/replay-core';
 import type { LineNoChoice, RowValues } from '../../lib/line-view';
 import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
 
@@ -26,14 +27,22 @@ function playedRawLabel(side: SideAnalysis): string | undefined {
     : side.playedRaw?.name;
 }
 
-export function playedSlotsLabel(side: SideAnalysis, own?: readonly string[], foe?: readonly string[]): string | undefined {
+// The target types a player aims at: BattleActions#targetTypeChoices, which the sweep in SideRow.spec holds to the simulator.
+const AIMED_TARGETS: ReadonlySet<string> = new Set(['normal', 'any', 'adjacentAlly', 'adjacentAllyOrSelf', 'adjacentFoe']);
+
+/** Whether the player picks a target for this move, from the Dex entry of the game's own rules. */
+export function picksTarget(rules: GameRules, moveName: string): boolean {
+  return AIMED_TARGETS.has(rulesDex(rules.gen, rules.mod).moves.get(moveName).target);
+}
+
+export function playedSlotsLabel(side: SideAnalysis, own?: readonly string[], foe?: readonly string[], host?: { readonly rules: GameRules }): string | undefined {
   const targetOf = (loc: number | null | undefined): string | undefined =>
     loc ? (loc > 0 ? foe?.[loc - 1] : own?.[-loc - 1]) || undefined : undefined;
   return side.playedSlots
     ?.filter((action): action is NonNullable<typeof action> => action !== null)
     .map(action => {
       if (action.kind === 'switch') return `→ ${action.species ?? action.name}`;
-      const target = targetOf(action.targetLoc);
+      const target = action.targetLoc && (!host || picksTarget(host.rules, action.name)) ? targetOf(action.targetLoc) : undefined;
       return target ? `${action.name}→${target}` : action.name;
     })
     .join(' + ');
@@ -67,10 +76,10 @@ export function noChoiceOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | un
   return { ...of('p1'), ...of('p2') };
 }
 
-export function playedTextFor(side: SideAnalysis, names?: readonly string[], foeNames?: readonly string[]): { acted: boolean; playedText: string; noChoice?: string } {
+export function playedTextFor(side: SideAnalysis, names?: readonly string[], foeNames?: readonly string[], host?: { readonly rules: GameRules }): { acted: boolean; playedText: string; noChoice?: string } {
   if (side.neverActed) return { acted: false, playedText: neverActedText(side) };
   const playedRawName = playedRawLabel(side);
-  const slotText = playedSlotsLabel(side, names, foeNames);
+  const slotText = playedSlotsLabel(side, names, foeNames, host);
   if (side.noChoiceSlots?.length) {
     const noChoice = noChoiceText(side.noChoiceSlots, names);
     if (!slotText) return { acted: false, playedText: noChoice };

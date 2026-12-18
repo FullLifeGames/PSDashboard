@@ -2,6 +2,10 @@ import { describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { winDeltaText, winPctText, winPercent, type SideAnalysis } from '@fulllifegames/eval-engine';
+import { registerChampionsDex, rulesDex, toId as toID, type GameRules } from '@fulllifegames/replay-core';
+import { Battle, Dex, Teams } from '@pkmn/sim';
+import * as championsMod from '@pkmn/mods/champions';
+import { picksTarget } from '../../../../src/components/eval/turn-copy';
 import { SideRow } from '../../../../src/components/eval/SideRow';
 import { evalResult, rankedChoice } from '../../fixtures/eval-result';
 import { chanceGap, misplayedSide, sideAnalysis } from '../../fixtures/analysis';
@@ -319,6 +323,41 @@ describe('SideRow', () => {
     expect(screen.getByText(/^played /)).toHaveTextContent(`played Fake Out → Rillaboom + Protect (${winPctText(0.2)})`);
     expect(screen.getByText("✓ the engine's move")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/knocked out before it moved/);
+  });
+});
+
+if (!Dex.formats.get('gen9championscustomgame').exists) registerChampionsDex(championsMod as never, championsMod.Formats as never);
+
+describe('SideRow: the target of a played move', () => {
+  test.each([[1, undefined], [3, undefined], [5, undefined], [9, undefined], [9, 'champions']] as const)(
+    'picksTarget follows the simulator for every move of generation %s, mod %s', (gen, mod) => {
+      const team = Teams.pack([{ name: 'Pikachu', species: 'Pikachu', item: '', ability: 'Static', moves: ['splash'], nature: 'Hardy', evs: {}, ivs: {}, level: 100, gender: '' } as never]);
+      const battle = new Battle({ formatid: toID('gen9customgame'), seed: '1,2,3,4', p1: { name: 'A', team }, p2: { name: 'B', team } });
+      const moves = rulesDex(gen, mod).moves.all();
+      expect(moves.length).toBeGreaterThan(100);
+      for (const move of moves) expect(picksTarget({ gen, mod }, move.name), move.name).toBe(battle.actions.targetTypeChoices(move.target));
+    });
+
+  const pair = rankedChoice('move 1, move 2', 'Protect + Pollen Puff', -0.2);
+  const played = (name: string, targetLoc: number | null | undefined) => {
+    const action = { kind: 'move' as const, name, ...(targetLoc === undefined ? {} : { targetLoc }) };
+    return sideAnalysis({ playedRaw: null, playedSlots: [null, action], played: pair, best: pair, safe: pair, playedPartial: true, noChoiceSlots: [{ slot: 0, reason: 'fell' }] });
+  };
+  const text = (move: string, targetLoc: number | null | undefined, rules: GameRules) => {
+    render(<SideRow name="Alice" playerNames={['Alice', 'Bob']} side={played(move, targetLoc)} names={['Orthworm', 'Dragonite']} foeNames={['Ting-Lu', 'Incineroar']} host={{ rules }} />);
+    return screen.getByText(/^played /).textContent;
+  };
+
+  test.each([
+    ['Doubles OU, a self move logs its user as the target', 'Protect', -2, { gen: 9, mod: undefined }, 'Protect'],
+    ['Doubles OU, a side move names no target', 'Wide Guard', -2, { gen: 9, mod: undefined }, 'Wide Guard'],
+    ['Doubles OU, a spread move names no target', 'Earthquake', 1, { gen: 9, mod: undefined }, 'Earthquake'],
+    ['Doubles OU, a move at one foe keeps its target', 'Drain Punch', 2, { gen: 9, mod: undefined }, 'Drain Punch→Incineroar'],
+    ['VGC, a move at the partner keeps its target', 'Pollen Puff', -1, { gen: 9, mod: undefined }, 'Pollen Puff→Orthworm'],
+    ['Champions VGC, a self move names no target', 'Protect', -2, { gen: 9, mod: 'champions' }, 'Protect'],
+    ['singles has no target to name', 'Earthquake', undefined, { gen: 9, mod: undefined }, 'Earthquake'],
+  ] as const)('%s', (_scene, move, loc, rules, shown) => {
+    expect(text(move, loc, rules)).toBe(`played ${shown} (${winPctText(-0.2)})`);
   });
 });
 
