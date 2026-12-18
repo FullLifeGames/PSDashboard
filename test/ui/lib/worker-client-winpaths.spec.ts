@@ -392,6 +392,21 @@ describe('the bring-ranking job in the client', () => {
     client.dispose();
   });
 
+  test('the played pass opens with a meter that counts the sets it reads beyond the best of the first pass', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(12);
+    const client = new EvalWorkerClient();
+    const meters: BringMeter[] = [];
+    const six = Array.from({ length: 6 }, () => ({}) as PokemonSet);
+    const run = client.bringRanking(request({ teams: { p1: six, p2: six } }), 'vgc', { onMeter: meter => meters.push(meter) });
+    const answered = new Set<FakeWorker>();
+    await answerPass('first', answered);
+    await vi.waitFor(() => expect(meters.at(-1)).toMatchObject({ pass: 'played', done: 0, total: 0 }));
+    expect(meters.at(-1)).toMatchObject({ outside: 1 });
+    run.catch(() => undefined);
+    client.dispose();
+  });
+
   test('an abort ends every worker of the job and rejects; a sweep cancel leaves them', async () => {
     vi.stubGlobal('Worker', FakeWorker);
     cores(12);

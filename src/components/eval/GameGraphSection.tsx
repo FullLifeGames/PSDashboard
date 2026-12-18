@@ -138,7 +138,7 @@ function TurnCards({ leadAnalysis, analysis, playerNames, reads, onPickChoice, o
       <div ref={cardRef}>
         {leadAnalysis && (
           <EvalLeadAnalysis leads={leadAnalysis} playerNames={playerNames}>
-            {linesHost?.bring && <BringListEntry host={linesHost.bring} playerNames={playerNames} />}
+            {linesHost?.bring && <BringListEntry host={linesHost.bring} playerNames={playerNames} leads={leadAnalysis} />}
           </EvalLeadAnalysis>
         )}
         {!leadAnalysis && analysis && <ReplacementNote analysis={analysis} graph={graph} playerNames={playerNames} />}

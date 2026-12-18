@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { PokemonSet } from '@pkmn/sim';
 import type { BringMeter, BringRanking, BringRankingRequest } from '@fulllifegames/eval-engine';
@@ -57,8 +57,9 @@ function app(extra: Extra = {}): AppController {
 }
 
 const ranking: BringRanking = { side: 'p1', count: 4, sets: [{ set: 0, bodies: ['a0', 'a1', 'a2', 'a3'], first: 0.1, value: 0.2, lead: ['a0', 'a1'], close: [] }] };
-const flush = () => act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
+const flush = () => act(async () => { for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0)); });
 
+beforeAll(async () => { await import('../../../src/lib/lazy/branch-engine'); }, 60_000);
 beforeEach(() => {
   calls.length = 0; disposed.mockClear(); stored.clear(); saved.length = 0;
   built.teams = { p1Team: team('a', 6), p2Team: team('b', 6) };

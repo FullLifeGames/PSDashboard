@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import type { ComponentProps } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PokemonSet } from '@pkmn/sim';
@@ -83,10 +84,36 @@ describe('BringListEntry', () => {
     const { rerender } = render(<BringListEntry host={host({ runs: { p1: first, p2: null } })} playerNames={names} />);
     expect(screen.getByText('Reading all 15 sets…')).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
+    const full = { ...base, meter: { pass: 'first', done: 60, total: 60 } } as BringListRun;
+    rerender(<BringListEntry host={host({ runs: { p1: full, p2: null } })} playerNames={names} />);
+    expect(screen.getByText(/^Read all 15 sets\. Playing turn 1/)).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
     const second = { ...base, meter: { pass: 'played', done: 9, total: 36 } } as BringListRun;
     rerender(<BringListEntry host={host({ runs: { p1: second, p2: null } })} playerNames={names} />);
     expect(screen.getByText(/^Read all 15 sets\. Playing turn 1 for the best \d+ and the brought one…$/)).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
+  });
+
+  test('before the first meter the bar shows work without a number', () => {
+    const run = { status: 'running', request: request('p1', 4, 6, [1]), ranking: null, meter: null } as BringListRun;
+    render(<BringListEntry host={host({ runs: { p1: run, p2: null } })} playerNames={names} />);
+    const bar = screen.getByRole('progressbar');
+    expect(bar).not.toHaveAttribute('aria-valuenow');
+    expect(bar).toHaveClass('ps-eval-progress-wait');
+  });
+
+  test('the badge stays on the line of the last word of the label', () => {
+    render(<BringListEntry host={host({ runs: { p1: finished('p1', 4, 6), p2: null } })} playerNames={names} />);
+    const badge = within(screen.getAllByRole('listitem')[1]).getByText('brought');
+    expect(badge.parentElement).toHaveStyle({ whiteSpace: 'nowrap' });
+    expect(badge.parentElement).toHaveTextContent('H brought');
+  });
+
+  test('a pair the Turn 0 card names keeps the card\'s order in the list, on the own side only', () => {
+    const named = { played: { label: 'Lead B + A' }, best: { label: 'Lead C + D' } };
+    const leads = { p1: named, p2: named } as unknown as ComponentProps<typeof BringListEntry>['leads'];
+    render(<BringListEntry host={host({ runs: { p1: finished('p1', 4, 6), p2: null } })} playerNames={names} leads={leads} />);
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Lead B + A');
   });
 
   test('a finished VGC list shows the intro, ranked rows with bars, the brought badge, the rest fold and the foot', async () => {

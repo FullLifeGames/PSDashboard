@@ -1,4 +1,5 @@
-import { BRING_CUT, type BringMeter, type BringRanking, type BringRankingRequest, type BringSetValue } from '@fulllifegames/eval-engine';
+import { BRING_CUT, type BringRanking, type BringRankingRequest, type BringSetValue } from '@fulllifegames/eval-engine';
+import type { BringProgressMeter } from './bring-list-host';
 
 export const BRING_FAILED = 'The list could not be built.';
 
@@ -31,7 +32,10 @@ const word = (count: number): string => WORDS[count] ?? String(count);
 export const bringQuestion = (player: string, count: number): string => `Which ${word(count)} should ${player} have brought?`;
 
 const percentOf = (value: number): number => Math.round((value + 1) * 50);
-const joined = (names: readonly string[]): string => names.join(' + ');
+const joined = (names: readonly string[], cards: readonly (readonly string[])[] = []): string => {
+  const key = [...names].sort().join('|');
+  return (cards.find(card => [...card].sort().join('|') === key) ?? names).join(' + ');
+};
 
 function shortNotes(ranking: BringRanking, ask: BringAsk, names: { own: string; foe: string }): string | null {
   const notes: string[] = [];
@@ -50,7 +54,7 @@ function shortNotes(ranking: BringRanking, ask: BringAsk, names: { own: string; 
 }
 
 /** The sentences and rows of one player's list, from the engine's ranking and the request that made it. */
-export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: string; foe: string }): BringListView {
+export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: string; foe: string; cards?: readonly (readonly string[])[] }): BringListView {
   const own = ask.always.length === 1 ? 'brought' : 'possible';
   const played = ranking.sets.filter((row): row is BringSetValue & { value: number } => row.value !== undefined);
   const top = played.length > 0 ? percentOf(played[0].value) : 0;
@@ -63,14 +67,14 @@ export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: st
     const close = row.close?.[0];
     return {
       rank: 1 + played.slice(0, index).filter(earlier => percentOf(earlier.value) !== percent).length,
-      label: bare ? row.bodies.join(', ') : `Lead ${joined(lead)}`,
+      label: bare ? row.bodies.join(', ') : `Lead ${joined(lead, names.cards)}`,
       percent,
       percentText: `${percent}%`,
       gap: top > percent ? `(−${top - percent}%)` : null,
       badge: flagged ? own : null,
       back: !bare && back.length > 0 ? `back: ${back.join(', ')}` : null,
-      close: !bare && close ? `also close: lead ${joined(close)}` : null,
-      note: bare ? 'the leads of this set stand above' : null,
+      close: !bare && close ? `also close: lead ${joined(close, names.cards)}` : null,
+      note: bare ? 'the lead rows at the top of the card rank this set\'s leads' : null,
     };
   });
   const rest = ranking.sets.filter(row => row.value === undefined);
@@ -85,11 +89,14 @@ export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: st
   };
 }
 
-/** The sentence and bar share of a running list; the meter counts cells of the pass it names. */
-export function bringProgress(meter: BringMeter | null, setCount: number, always: readonly number[]): { text: string; percent: number } {
-  const percent = meter && meter.total > 0 ? Math.round((100 * meter.done) / meter.total) : 0;
-  if (!meter || meter.pass === 'first') return { text: `Reading all ${setCount} sets…`, percent };
-  return { text: `Read all ${setCount} sets. Playing turn 1 for the best ${BRING_CUT.best} and ${always.length === 1 ? 'the brought one' : 'the possible ones'}…`, percent };
+/** The sentence and bar share of a running list (`null`: no number yet); the meter counts cells of its pass. */
+export function bringProgress(meter: BringProgressMeter | null, setCount: number, always: readonly number[]): { text: string; percent: number | null } {
+  if (!meter) return { text: `Reading all ${setCount} sets…`, percent: null };
+  const percent = meter.total > 0 ? Math.round((100 * meter.done) / meter.total) : null;
+  if (meter.pass === 'first' && meter.done < meter.total) return { text: `Reading all ${setCount} sets…`, percent };
+  const extra = meter.outside === 0 ? '' : ` and ${always.length === 1 ? 'the brought one' : 'the possible ones'}`;
+  const settled = meter.pass === 'first' ? null : percent;
+  return { text: `Read all ${setCount} sets. Playing turn 1 for the best ${BRING_CUT.best}${extra}…`, percent: settled };
 }
 
 /** Whether the Turn 0 card may offer the bring list: its lead numbers must be the built-in engine's own. */

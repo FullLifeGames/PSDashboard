@@ -1,7 +1,8 @@
 import {
-  bringRanking, type BringMeter, type BringRanking, type BringRankingRequest, type BringReading, type BringShare,
+  BRING_CUT, bringRanking, type BringMeter, type BringRanking, type BringRankingRequest, type BringReading, type BringShare,
   type EvalWorkerRequest, type EvalWorkerResponse, type StaticRuleset, type WinPaths, type WinPathsMeter, type WinPathsRequest, type WinStep,
 } from '@fulllifegames/eval-engine';
+import type { BringProgressMeter } from '../bring-list-host';
 import { evalPoolSize } from './pool-size';
 import { searchBudgetStamp } from './search-budget-setting';
 import { simFastLevers } from './sim-fast-setting';
@@ -14,7 +15,7 @@ export interface WinPathsHandlers {
 }
 
 export interface BringHandlers {
-  onMeter?(meter: BringMeter): void;
+  onMeter?(meter: BringProgressMeter): void;
   signal?: AbortSignal;
 }
 
@@ -91,6 +92,8 @@ export class OnRequestJobs {
     const count = Math.max(1, Math.min(BRING_WORKERS, evalPoolSize(), share.sets.length));
     const parts = Array.from({ length: count }, (_, worker) => share.sets.filter((_, index) => index % count === worker));
     const meters: (BringMeter | null)[] = parts.map(() => null);
+    const outside = Math.max(0, share.sets.length - BRING_CUT.best);
+    if (share.pass === 'played') onMeter?.({ pass: 'played', done: 0, total: 0, outside });
     const read = parts.map((sets, worker) => this.run<BringReading[]>(
       { type: 'job', serializedBattle: '', job: { kind: 'bringRanking', request, share: { pass: share.pass, sets } }, ruleset },
       response => (response.type === 'jobResult' && response.result.kind === 'bringRanking' ? response.result.readings : null),
@@ -99,7 +102,10 @@ export class OnRequestJobs {
         meters[worker] = response.meter.meter;
         if (meters.some(meter => meter === null)) return;
         const held = meters as BringMeter[];
-        onMeter?.({ pass: share.pass, done: held.reduce((sum, meter) => sum + meter.done, 0), total: held.reduce((sum, meter) => sum + meter.total, 0) });
+        onMeter?.({
+          pass: share.pass, done: held.reduce((sum, meter) => sum + meter.done, 0), total: held.reduce((sum, meter) => sum + meter.total, 0),
+          ...(share.pass === 'played' ? { outside } : {}),
+        });
       },
       group.signal,
     ));

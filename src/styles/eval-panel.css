@@ -221,6 +221,17 @@ button.ps-eval-choice:hover,
   background: #8cf;
   transition: width 0.2s;
 }
+.ps-eval-progress-wait > div {
+  width: 30%;
+  animation: ps-progress-wait 1.2s ease-in-out infinite alternate;
+}
+@keyframes ps-progress-wait {
+  from { transform: translateX(0); }
+  to { transform: translateX(233%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-eval-progress-wait > div { animation: none; }
+}
 
 .ps-playout-progress {
   display: flex;
