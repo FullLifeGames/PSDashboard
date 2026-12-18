@@ -214,6 +214,21 @@ export async function loadStoredWinPathsByPrefix(prefix: string): Promise<Stored
   });
 }
 
+export async function loadStoredBringRankingsByPrefix(prefix: string): Promise<StoredBringRanking[] | null> {
+  const db = await openDb();
+  if (!db) return null;
+  return new Promise(resolve => {
+    try {
+      const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+      const request = db.transaction(STORE, 'readonly').objectStore(STORE).getAll(range);
+      request.onsuccess = () => resolve((request.result as (StoredEval | StoredWinPaths | StoredBringRanking)[]).filter((value): value is StoredBringRanking => 'kind' in value && value.kind === 'bringRanking'));
+      request.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 async function put(value: StoredEval | StoredWinPaths | StoredBringRanking): Promise<void> {
   const db = await openDb();
   if (!db) return;

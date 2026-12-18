@@ -153,5 +153,6 @@ describe('bring-ranking store keys and records', () => {
     await store.saveStoredBringRanking({ key: bringKey, kind: 'bringRanking', ranking, savedAt: 5 });
     expect((await store.loadStoredWinPathsByPrefix(store.evalStorePrefix('r')))!.map(record => record.key)).toEqual([pathsKey]);
     expect([...(await store.loadStoredEvalsByPrefix(store.evalStorePrefix('r')))!.keys()]).toEqual([evalKey]);
+    expect((await store.loadStoredBringRankingsByPrefix(store.evalStorePrefix('r')))!.map(record => record.key)).toEqual([bringKey]);
   });
 });

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  CAPTURE_COMMAND, EVAL_STORE_CAPTURES, EVAL_STORE_DIR, createSearchGuard, evalStoreFileName, isWinPathsRecord, parseEvalStoreFile, rewriteCacheVersion, seedRecords, serializeEvalStoreFile,
+  CAPTURE_COMMAND, EVAL_STORE_CAPTURES, EVAL_STORE_DIR, createSearchGuard, evalStoreFileName, isBringRecord, isWinPathsRecord, parseEvalStoreFile, rewriteCacheVersion, seedRecords, serializeEvalStoreFile,
   type EvalStoreFile,
 } from '../e2e/eval-store';
 
@@ -56,6 +56,14 @@ describe('seedRecords (the failure path: a record does not fit)', () => {
     expect(seeded[1]).toMatchObject({ key: 'v80|gen9ou-1:3:fp|winpaths1:00ff', kind: 'winPaths', savedAt: options.now });
     expect(() => seedRecords(file([answer({ paths: { steps: [] } }) as never]), options)).toThrow(CAPTURE_COMMAND);
     expect(() => seedRecords(file([answer({ key: 'v79|gen9ou-2:3:fp|winpaths1:00ff' }) as never]), options)).toThrow(CAPTURE_COMMAND);
+  });
+
+  it('rewrites the key of a bring list like a result and names the capture command when it holds no sets or belongs to another replay', () => {
+    const list = (extra: Record<string, unknown> = {}) => ({ key: 'v79|gen9ou-1:0:fp|bring1:00ff', kind: 'bringRanking', ranking: { side: 'p1', count: 4, sets: [{ set: 0, bodies: ['A'], first: 0 }] }, savedAt: 0, ...extra });
+    const seeded = seedRecords(file([record('v79|gen9ou-1:1:fp|d1'), list() as never]), options);
+    expect(seeded[1]).toMatchObject({ key: 'v80|gen9ou-1:0:fp|bring1:00ff', kind: 'bringRanking', savedAt: options.now });
+    expect(() => seedRecords(file([list({ ranking: { sets: [] } }) as never]), options)).toThrow(CAPTURE_COMMAND);
+    expect(() => seedRecords(file([list({ key: 'v79|gen9ou-2:0:fp|bring1:00ff' }) as never]), options)).toThrow(CAPTURE_COMMAND);
   });
 
   it('names the capture command for a file with no records or an unknown format', () => {
@@ -159,6 +167,15 @@ describe('the saved files in the repository', () => {
     }
   });
 
+  it('holds one bring list per player in each file whose capture asks for it, and none in the others', () => {
+    for (const capture of EVAL_STORE_CAPTURES) {
+      const name = evalStoreFileName(capture.replay, capture.settings, capture.turns);
+      const parsed = parseEvalStoreFile(readFileSync(join(dir, name), 'utf-8'), name);
+      const sides = parsed.records.filter(isBringRecord).map(record => (record.ranking as { side?: string }).side).sort();
+      expect(sides, name).toEqual(capture.bring ? ['p1', 'p2'] : []);
+    }
+  });
+
   it('lives where the capture writes', () => {
     expect(EVAL_STORE_DIR).toBe('test/e2e/fixtures/eval-store');
   });
@@ -179,4 +196,10 @@ describe('the saved files in the repository', () => {
       }
     });
   }
+});
+
+describe('the captures that keep a bring list', () => {
+  it('are the VGC game and the Battle Stadium Singles game, one capture each', () => {
+    expect(EVAL_STORE_CAPTURES.filter(entry => entry.bring).map(entry => entry.replay)).toEqual(['gen9vgc2026regi-2630452654', 'smogtours-gen9bssregi-986844']);
+  });
 });

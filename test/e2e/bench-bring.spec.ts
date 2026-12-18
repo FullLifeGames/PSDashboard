@@ -1,8 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'fs';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
 import {
   dockChip, dockReplays, fixturePath, installReplayEmbedCache, moveTimeline, openTray, pickMove, routeOfflineFixtures, type DockSlotKey, dockTray,
 } from './helpers';
+import { evalStoreFileName } from './eval-store';
+import { openReplayAnalysis } from './eval-store-seed';
 import { lightEngine, loadDockReplay, openVariationHistory, variationPanel } from './dock-helpers';
 
 test.beforeAll(installReplayEmbedCache);
@@ -159,3 +163,53 @@ test.describe('Champions VGC, P1 short by one body (2625939941)', () => {
     expect(history).not.toMatch(P2_HOME_BODIES);
   });
 });
+
+const here = dirname(fileURLToPath(import.meta.url));
+const engineFixture = (name: string) => JSON.parse(readFileSync(join(here, '../../packages/eval-engine/test/fixtures', `${name}.json`), 'utf-8')) as { id: string; players: [string, string] };
+const BRING_SETTINGS = { mode: 'auto', depth: 1, samples: 1 };
+const BRING_GAMES = [
+  { kind: 'VGC 2630452654 (four of six)', id: 'gen9vgc2026regi-2630452654', word: 'four' },
+  { kind: 'Battle Stadium Singles 986844 (three of six)', id: 'smogtours-gen9bssregi-986844', word: 'three' },
+];
+
+for (const game of BRING_GAMES) {
+  test(`${game.kind}: the Turn 0 card folds a bring list that opens with the brought row and fits 1366 and 390 px`, async ({ page }) => {
+    test.setTimeout(1_500_000);
+    const replay = engineFixture(game.id);
+    await page.setViewportSize({ width: 1366, height: 900 });
+    const { guard } = await openReplayAnalysis(page, replay, BRING_SETTINGS, { seed: evalStoreFileName(replay.id, BRING_SETTINGS) });
+    const panel = page.locator('.ps-main-right .ps-eval-panel');
+    await panel.getByRole('button', { name: 'Analyze game' }).click();
+    await guard.race(expect(panel.getByRole('button', { name: 'Re-analyze' })).toBeVisible({ timeout: 700_000 }));
+    await panel.locator('svg rect[data-turn="0"]').first().click({ force: true });
+    await expect(panel.locator('.ps-eval-analysis')).toContainText('Team preview', { timeout: 60_000 });
+
+    const [first, second] = replay.players;
+    const fold = (player: string) => panel.getByRole('button', { name: `Which ${game.word} should ${player} have brought?` });
+    await expect(fold(first)).toHaveAttribute('aria-expanded', 'false');
+    await expect(fold(second)).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel.locator('.bring-list')).toHaveCount(0);
+
+    await fold(first).click();
+    const list = panel.locator('.bring-list');
+    await guard.race(expect(list).toBeVisible({ timeout: 1_200_000 }));
+    await expect(fold(first)).toHaveAttribute('aria-expanded', 'true');
+    await expect(list.locator('.ps-played-badge')).toHaveText('brought');
+    await expect(list.locator('li').first()).toContainText(/^1\./);
+    await expect(panel).toContainText(`Ranked against the ${game.word} ${second} brought.`);
+    guard.assertClean();
+
+    for (const width of [1366, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const fits = await page.evaluate(() => {
+        const box = document.querySelector('.bring-list') as HTMLElement;
+        const rows = [...box.querySelectorAll('li')];
+        return { list: box.scrollWidth <= box.clientWidth, rows: rows.every(row => row.scrollWidth <= row.clientWidth), page: document.documentElement.scrollWidth <= window.innerWidth };
+      });
+      expect(fits, `at ${width} px`).toEqual({ list: true, rows: true, page: true });
+    }
+
+    await fold(first).click();
+    await expect(list).toHaveCount(0);
+  });
+}

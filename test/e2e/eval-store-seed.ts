@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import {
-  EVAL_STORE_DIR, createSearchGuard, parseEvalStoreFile, seedRecords, type EvalStoreFile, type EvalStoreRecord, type SearchGuard, type WinPathsRecord,
+  EVAL_STORE_DIR, createSearchGuard, parseEvalStoreFile, seedRecords, type EvalStoreFile, type BringRecord, type EvalStoreRecord, type SearchGuard, type WinPathsRecord,
 } from './eval-store';
 import { routeOfflineFixtures } from './helpers';
 
@@ -44,7 +44,11 @@ export async function seedEvalStore(page: Page, name: string): Promise<void> {
   const records = seedRecords(file, { tag: await currentTag(page), now: Date.now() });
   await page.evaluate(async ({ path, saved }) => {
     const store = await import(/* @vite-ignore */ path);
-    for (const record of saved) await (record.kind === 'winPaths' ? store.saveStoredWinPaths(record) : store.saveStoredEval(record));
+    for (const record of saved) {
+      if (record.kind === 'winPaths') await store.saveStoredWinPaths(record);
+      else if (record.kind === 'bringRanking') await store.saveStoredBringRanking(record);
+      else await store.saveStoredEval(record);
+    }
   }, { path: STORE_MODULE, saved: records });
 }
 
@@ -63,6 +67,15 @@ export async function readWinPathsRecords(page: Page, replayId: string): Promise
     const store = await import(/* @vite-ignore */ path);
     return await store.loadStoredWinPathsByPrefix(store.evalStorePrefix(id));
   }, { path: STORE_MODULE, id: replayId }) as WinPathsRecord[] | null;
+  if (!records) throw new Error('The browser has no IndexedDB store to read.');
+  return records;
+}
+
+export async function readBringRecords(page: Page, replayId: string): Promise<BringRecord[]> {
+  const records = await page.evaluate(async ({ path, id }) => {
+    const store = await import(/* @vite-ignore */ path);
+    return await store.loadStoredBringRankingsByPrefix(store.evalStorePrefix(id));
+  }, { path: STORE_MODULE, id: replayId }) as BringRecord[] | null;
   if (!records) throw new Error('The browser has no IndexedDB store to read.');
   return records;
 }

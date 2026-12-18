@@ -14,6 +14,8 @@ export interface EvalStoreCapture {
   /** The turns the spec analyzes with "Analyze this position" (a single turn's store key); absent: the game's sweep. */
   turns?: number[];
   winPaths?: true;
+  /** Also keeps the Turn 0 bring list of both players; a file that exists is seeded and only gets its lists renewed. */
+  bring?: true;
   proofTurns?: number[];
 }
 
@@ -23,7 +25,7 @@ const S_AUTO: EvalStoreSettings = { mode: 'auto', depth: 1, samples: 1, tera: 'a
 
 export const EVAL_STORE_CAPTURES: EvalStoreCapture[] = [
   { replay: 'gen9ou-2658662321', settings: S_MCTS },
-  { replay: 'gen9vgc2026regi-2630452654', settings: S_AUTO },
+  { replay: 'gen9vgc2026regi-2630452654', settings: S_AUTO, bring: true },
   { replay: 'gen9championsvgc2026regma-2625939941', settings: S_AUTO },
   { replay: 'smogtours-gen6ou-655336', settings: S_MCTS, turns: [8, 12] },
   { replay: 'smogtours-gen9doublesou-912884', settings: S_MCTS, turns: [5, 8, 11] },
@@ -38,6 +40,7 @@ export const EVAL_STORE_CAPTURES: EvalStoreCapture[] = [
   { replay: 'gen9championsvgc2026regmc-2695803506', settings: S_MATRIX, winPaths: true },
   { replay: 'gen9vgc2026regi-2629703929', settings: S_MATRIX, winPaths: true, proofTurns: [10] },
   { replay: 'smogtours-gen9doublesou-912045', settings: S_MATRIX, winPaths: true },
+  { replay: 'smogtours-gen9bssregi-986844', settings: S_AUTO, bring: true },
 ];
 
 export interface EvalStoreRecord {
@@ -58,6 +61,15 @@ export interface WinPathsRecord {
   savedAt: number;
 }
 
+export interface BringRecord {
+  key: string;
+  kind: 'bringRanking';
+  ranking: { sets: unknown[] };
+  savedAt: number;
+}
+
+export const isBringRecord = (record: { kind?: unknown }): record is BringRecord => record.kind === 'bringRanking';
+
 export const isWinPathsRecord = (record: { kind?: unknown }): record is WinPathsRecord => record.kind === 'winPaths';
 
 export interface EvalStoreFile {
@@ -67,7 +79,7 @@ export interface EvalStoreFile {
   cacheVersion: string;
   settings: EvalStoreSettings;
   turns?: number[];
-  records: (EvalStoreRecord | WinPathsRecord)[];
+  records: (EvalStoreRecord | WinPathsRecord | BringRecord)[];
 }
 
 export const evalStoreFileName = (replay: string, settings: Pick<EvalStoreSettings, 'depth' | 'samples' | 'mode'>, turns?: readonly number[]): string =>
@@ -83,26 +95,29 @@ export function rewriteCacheVersion(key: string, tag: string): string {
   return key.replace(VERSION_PREFIX, tag);
 }
 
-function checkRecord(record: unknown, replay: string, index: number): EvalStoreRecord | WinPathsRecord {
-  const entry = record as Partial<EvalStoreRecord> & { paths?: { steps?: unknown } } | null;
+function checkRecord(record: unknown, replay: string, index: number): EvalStoreRecord | WinPathsRecord | BringRecord {
+  const entry = record as Partial<EvalStoreRecord> & { paths?: { steps?: unknown }; ranking?: { sets?: unknown } } | null;
   const bad = (why: string) => fix(`Saved record ${index} of ${replay} ${why}`);
   if (!entry || typeof entry !== 'object') throw bad('is not an object');
   if (typeof entry.key !== 'string') throw bad('has no key');
+  if (!VERSION_PREFIX.test(entry.key) || !entry.key.includes(`|${replay}:`)) throw bad(`belongs to another replay (${entry.key.slice(0, 60)})`);
   if (isWinPathsRecord(entry)) {
     if (!Array.isArray(entry.paths?.steps) || entry.paths.steps.length === 0) throw bad('holds no win-paths steps');
-    if (!VERSION_PREFIX.test(entry.key) || !entry.key.includes(`|${replay}:`)) throw bad(`belongs to another replay (${entry.key.slice(0, 60)})`);
     return entry as WinPathsRecord;
+  }
+  if (isBringRecord(entry)) {
+    if (!Array.isArray(entry.ranking?.sets) || entry.ranking.sets.length === 0) throw bad('holds no bring sets');
+    return entry as BringRecord;
   }
   if (!entry.result || typeof entry.result !== 'object') throw bad('has no result');
   if (typeof entry.depth !== 'number' || typeof entry.samples !== 'number') throw bad('has no depth or samples');
   if (typeof entry.mode !== 'string') throw bad('has no mode');
   if (entry.tera === undefined) throw bad('has no tera allowance');
-  if (!VERSION_PREFIX.test(entry.key) || !entry.key.includes(`|${replay}:`)) throw bad(`belongs to another replay (${entry.key.slice(0, 60)})`);
   return entry as EvalStoreRecord;
 }
 
 /** Times fresh: the app prunes records older than 30 days. */
-export function seedRecords(file: EvalStoreFile, options: { tag: string; now: number }): (EvalStoreRecord | WinPathsRecord)[] {
+export function seedRecords(file: EvalStoreFile, options: { tag: string; now: number }): EvalStoreFile['records'] {
   if (file.format !== 1) throw fix(`The saved file of ${file.replay} has format ${String(file.format)}, this helper reads format 1`);
   if (!Array.isArray(file.records) || file.records.length === 0) throw fix(`The saved file of ${file.replay} holds no records`);
   return file.records.map((record, index) => {
