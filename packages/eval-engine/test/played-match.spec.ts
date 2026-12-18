@@ -10,8 +10,12 @@ import {
   findConsistentOptions,
   findPlayedOption,
   setupMoveClicked,
+  heldSlots,
 } from '../src/turn-analysis/played-match';
-import type { PlayedAction, PlayedTurn, SlotBound } from '../src/played';
+import { Battle, Teams, toID } from '@pkmn/sim';
+import { loadSimMods } from '../src/forward/sim-mods';
+import { toPosition } from '../src/forward/position';
+import { parsePlayedActionsDoubles, type PlayedAction, type PlayedTurn, type SlotBound } from '../src/played';
 import type { EvalResult, RankedChoice, EvalSettings } from '../src/types';
 import { readFileSync } from 'node:fs';
 import { tiedReferenceRows, TIE_EPSILON } from '../src/ranking/ties';
@@ -440,3 +444,72 @@ describe('the rows tied with the grading reference', () => {
     expect(rows.map(row => row.choice)).toEqual(['move 2, move 3', 'move 2, move 4']);
   });
 });
+
+describe('doubles: a slot that Fake Out held (the order bound of a held slot)', () => {
+  const options = [
+    option('switch 3, move protect', '→ Charizard + Protect', 0.6),
+    option('move protect, move protect', 'Protect + Protect', 0.58),
+    option('move moonblast 1 terastallize, move protect', 'Tera + Moonblast→Rillaboom + Protect', 0.55),
+    option('move moonblast 1, move protect', 'Moonblast→Rillaboom + Protect', 0.4),
+    option('move tailwind, move protect', 'Tailwind + Protect', 0.3),
+  ];
+  const slots = [null, move('Protect')];
+  const held: SlotBound = { moves: ['protect'], switchOut: true, gimmick: { tera: false, mega: false, ultra: false } };
+
+  test('the fill is never a switch nor a move ahead of Fake Out: Moonblast + Protect stands, though → Charizard + Protect is worth more', () => {
+    expect(matchPlayedSlots(options, slots, [held, null])).toMatchObject({ played: { label: 'Moonblast→Rillaboom + Protect' }, partial: true });
+  });
+
+  test('the fill carries exactly the gimmick the log showed', () => {
+    const tera: SlotBound = { ...held, gimmick: { tera: true, mega: false, ultra: false } };
+    expect(matchPlayedSlots(options, slots, [tera, null]).played?.label).toBe('Tera + Moonblast→Rillaboom + Protect');
+  });
+
+  test('the record names the held slot and its reason; a slot that fell or moved is no held slot', () => {
+    const mark = { before: [], after: [], speedMoved: false, activations: [], reason: 'flinch', tera: false, mega: false, ultra: false };
+    const turn: PlayedTurn = { p1: null, p2: null, p2Slots: slots, held: { p2: [mark, null] } };
+    expect(heldSlots(turn, 'p2')).toEqual([{ slot: 0, reason: 'flinch' }]);
+    expect(heldSlots(turn, 'p1')).toEqual([]);
+    expect(heldSlots({ ...turn, p2Slots: [move('Tailwind'), move('Protect')] }, 'p2')).toEqual([]);
+  });
+});
+
+describe.each([['VGC', 'gen9doublescustomgame', 100], ['Champions VGC', 'gen9championsdoublescustomgame', 50]] as const)(
+  'doubles: the root list of a slot that Fake Out held (%s, synthetic board)', (_game, format, level) => {
+    const set = (species: string, moves: string[], ability = 'No Ability') => ({
+      name: species, species, item: '', ability, moves, nature: 'Hardy', gender: '', level,
+      evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+    });
+    const board = () => {
+      const battle = new Battle({
+        formatid: toID(format), seed: [1, 2, 3, 4],
+        p1: { name: 'Alpha', team: Teams.pack([set('Rillaboom', ['fakeout', 'woodhammer', 'highhorsepower', 'grassyglide']),
+          set('Basculegion', ['wavecrash', 'flipturn', 'lastrespects', 'aquajet']), set('Excadrill', ['earthquake'])]) },
+        p2: { name: 'Beta', team: Teams.pack([set('Whimsicott', ['tailwind', 'moonblast', 'encore', 'protect'], 'Prankster'),
+          set('Sneasler', ['protect', 'direclaw', 'closecombat', 'fakeout']), set('Charizard', ['heatwave']), set('Gholdengo', ['makeitrain'])]) },
+      });
+      if (battle.sides.some(side => side.requestState === 'teampreview')) {
+        battle.choose('p1', 'team 123');
+        battle.choose('p2', 'team 1234');
+      }
+      return battle;
+    };
+
+    test('the root keeps every move fill the bound allows: each Whimsicott move but Protect, beside Sneasler\'s Protect', async () => {
+      await loadSimMods(format);
+      const start = board();
+      const turn = board();
+      const mark = turn.log.length;
+      turn.choose('p1', 'move 1 1, move 2 2');
+      turn.choose('p2', 'move 1, move 1');
+      const played = parsePlayedActionsDoubles(turn.log.slice(mark));
+      expect(played.held?.p2?.[0]?.reason).toBe('flinch');
+      const keep = played.p2Slots!;
+      const root = toPosition(start);
+      const rows = findConsistentOptions(searchOptions(root, 'p2', { tera: true, keep, played }), keep);
+      const fills = rows.filter(row => row.choice.startsWith('move ')).map(row => row.label).sort();
+      expect(fills).toEqual(['Encore→Basculegion + Protect', 'Encore→Rillaboom + Protect', 'Moonblast→Basculegion + Protect',
+        'Moonblast→Rillaboom + Protect', 'Tailwind + Protect']);
+    });
+  },
+);

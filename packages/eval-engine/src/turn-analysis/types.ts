@@ -77,6 +77,13 @@ export interface NoChoiceSlot {
   name?: string;
 }
 
+/** A doubles slot that chose a move the log never shows. */
+export interface HeldSlot {
+  slot: number;
+  /** The parse's `HeldMark.reason`: the `|cant|` reason ('flinch', 'move: Taunt'), 'forced' or 'drag'. */
+  reason: string;
+}
+
 /** One side's grading and narrative signals for one turn. */
 export interface SideAnalysis {
   /** The fainted share this record was read at (an echo of the param); percent texts print at it, no grade reads it. */
@@ -91,6 +98,8 @@ export interface SideAnalysis {
   playedSlots?: (PlayedAction | null)[];
   /** Doubles: the slots with no logged action and why; `played` fills them with a stand-in, never a play. */
   noChoiceSlots?: NoChoiceSlot[];
+  /** Doubles: the slots that chose a move the log never shows; `played` fills them with a row their bound allows. */
+  heldSlots?: HeldSlot[];
   played: RankedChoice | null;
   /** The top choice by equilibrium EV, the grading reference. */
   best: RankedChoice | null;

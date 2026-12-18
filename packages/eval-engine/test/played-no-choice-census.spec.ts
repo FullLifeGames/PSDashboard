@@ -26,14 +26,20 @@ const replays = [FEEDBACK, ENGINE].flatMap(dir => readdirSync(dir).filter(name =
   return game && /\|gametype\|doubles/.test(replay.log) ? [{ game, replay }] : [];
 }));
 
+// A `|cant|` line with `[of]` names the ability holder that blocked another body's move, not a slot that lost its own.
+const ownLine = (line: string, ref: string): boolean =>
+  new RegExp(`^\\|(move|switch|cant|faint)\\|${ref}:`).test(line) && !(line.startsWith('|cant|') && line.includes('|[of] '));
+
 function firstLineOf(events: string[], ref: string): string | null {
-  const own = events.find(line => new RegExp(`^\\|(move|switch|cant|faint)\\|${ref}:`).test(line));
+  const own = events.find(line => ownLine(line, ref));
   return own ? own.split('|')[1] : null;
 }
 
+const heldInLog = (events: string[], ref: string): boolean => events.find(line => ownLine(line, ref))?.startsWith('|cant|') === true;
+
 describe('the slots of Doubles OU, VGC and Champions VGC that show no choice, read from the logs of the corpus', () => {
-  test.each(['Doubles OU', 'VGC', 'Champions VGC'] as Game[])('%s: every slot that fell before it acted or never came is marked as the log shows it', game => {
-    const counts = { fell: 0, ended: 0 };
+  test.each(['Doubles OU', 'VGC', 'Champions VGC'] as Game[])('%s: every slot that fell before it acted, never came or was held is marked as the log shows it', game => {
+    const counts = { fell: 0, ended: 0, held: 0 };
     for (const { replay } of replays.filter(entry => entry.game === game)) {
       allTurnEvents(replay.log).forEach(events => {
         if (!events) return;
@@ -44,16 +50,20 @@ describe('the slots of Doubles OU, VGC and Champions VGC that show no choice, re
             const first = firstLineOf(events, `${side}${letter}`);
             const fell = first === 'faint';
             const ended = first === null && over;
+            const held = heldInLog(events, `${side}${letter}`);
             expect(played.fell?.[side]?.[slot] != null, `${replay.id} ${side}${letter} fell`).toBe(fell);
             expect(played.ended?.[side]?.[slot] != null, `${replay.id} ${side}${letter} ended`).toBe(ended);
+            expect(played.held?.[side]?.[slot] != null, `${replay.id} ${side}${letter} held`).toBe(held);
             counts.fell += fell ? 1 : 0;
             counts.ended += ended ? 1 : 0;
+            counts.held += held ? 1 : 0;
           });
         }
       });
     }
     expect(counts.fell).toBeGreaterThan(0);
     expect(counts.ended).toBeGreaterThan(0);
+    expect(counts.held).toBeGreaterThan(0);
   });
 });
 
@@ -153,5 +163,26 @@ describe('the played label of a slot that showed no choice leaves out the stand-
     expect(parts).toHaveLength(2);
     expect(acted).toBe(parts[1 - held]);
     expect(acted).toContain(record.playedSlots![1 - held]!.name);
+  }, 300_000);
+});
+
+const HELD: { game: Game; id: string; turn: number; file: URL; side: 'p1' | 'p2'; slot: number }[] = [
+  { game: 'Doubles OU', id: '2663093831 t10 p1: Ting-Lu flinched, Dragonite used Extreme Speed', turn: 10,
+    file: new URL('gen9doublesou-2663093831.json', FEEDBACK), side: 'p1', slot: 0 },
+  { game: 'VGC', id: '2630685175 t1 p2: Chien-Pao flinched, Dragonite used Extreme Speed', turn: 1,
+    file: new URL('gen9vgc2026regi-2630685175.json', FEEDBACK), side: 'p2', slot: 0 },
+  { game: 'Champions VGC', id: '2682637901 t3 p1: Corona flinched, Berry Weiss used Aqua Jet', turn: 3,
+    file: new URL('gen9championsvgc2026regmbbo3-2682637901.json', ENGINE), side: 'p1', slot: 0 },
+];
+
+describe('the searched turn of a flinched slot fills it with a move the turn order allows', () => {
+  test.each(HELD)('$game, $id', async ({ turn, file, side, slot }) => {
+    const record = (await sceneOf(file, turn))[side];
+    expect(record.heldSlots).toEqual([{ slot, reason: 'flinch' }]);
+    expect(record.noChoiceSlots).toBeUndefined();
+    const fill = record.played!.choice.split(',')[slot].trim().split(' ');
+    expect(fill[0]).toBe('move');
+    expect(fill.filter(token => ['terastallize', 'mega', 'ultra'].includes(token))).toEqual([]);
+    expect(record.played!.choice.split(',')[1 - slot].trim().split(' ')[1]).toBe(toId(record.playedSlots![1 - slot]!.name));
   }, 300_000);
 });

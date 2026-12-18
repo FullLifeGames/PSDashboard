@@ -1,4 +1,4 @@
-// The marks of a slot whose chosen action the log never shows: a fall or the game's end.
+// The marks of a slot whose chosen action the log never shows: a fall, the game's end or a hold.
 
 /** A move line of the turn: the acting slot ('p1a') and the move's name. */
 export interface LoggedMove { slot: string; move: string }
@@ -52,3 +52,31 @@ export const fellMark = (track: FellTrack, ref: string, activations: string[]): 
 
 /** The turn's `|-activate|` lines. */
 export const activationLines = (lines: string[]): string[] => lines.filter(line => line.startsWith('|-activate|'));
+
+/** A slot that chose a move the log never shows: its own `|cant|` line came first. */
+export interface HeldMark extends FellMark {
+  /** The moves logged after the `|cant|` line, the slot's own aside. */
+  after: LoggedMove[];
+  /** The `|cant|` reason ('flinch', 'slp', 'move: Taunt'). */
+  reason: string;
+  tera: boolean;
+  mega: boolean;
+  ultra: boolean;
+}
+
+/** The gimmicks a fill carries: exactly the ones the slot showed. */
+export interface GimmickPin { tera: boolean; mega: boolean; ultra: boolean }
+
+/** A held slot while the parse runs: its mark, and where in the turn's logged moves its hold stands. */
+export interface Hold { mark: HeldMark; from: number; slot: string }
+
+/** `base`: the slot's fall mark at the hold line; `from`: the count of moves logged before it. */
+export function holdOf(base: FellMark, from: number, ref: string, parts: string[], gimmick: GimmickPin): Hold {
+  return { mark: { ...base, after: [], reason: parts[3] ?? 'prevented', ...gimmick }, from, slot: ref.slice(0, 3) };
+}
+
+/** The finished mark, given every move the turn logged. */
+export function closeHold(hold: Hold, moves: readonly LoggedMove[]): HeldMark {
+  hold.mark.after = moves.slice(hold.from).filter(action => action.slot !== hold.slot);
+  return hold.mark;
+}

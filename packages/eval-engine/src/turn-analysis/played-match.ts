@@ -1,6 +1,6 @@
 import type { EvalResult, RankedChoice } from '../types.ts';
 import type { PlayedAction, PlayedBounds, PlayedTurn, SlotBound } from '../played.ts';
-import type { NoChoiceSlot, SideAnalysis } from './types.ts';
+import type { HeldSlot, NoChoiceSlot, SideAnalysis } from './types.ts';
 import { dexOf, toId, type GameRules, type RulesDex } from '@fulllifegames/replay-core';
 import { setupMoves } from '../dex-facts/setup.ts';
 
@@ -79,19 +79,28 @@ export function findConsistentOptions<T extends { choice: string; label: string 
 
 function ruledOut(choicePart: string, bound: SlotBound): boolean {
   const tokens = choicePart.split(' ');
-  return tokens[0] === 'switch' ? bound.switchOut : tokens[0] === 'move' && bound.moves.includes(tokens[1] ?? '');
+  if (tokens[0] === 'switch') return bound.switchOut;
+  if (tokens[0] !== 'move') return false;
+  const pin = bound.gimmick;
+  return bound.moves.includes(tokens[1] ?? '') ||
+    (!!pin && (tokens.includes('terastallize') !== pin.tera || tokens.includes('mega') !== pin.mega || tokens.includes('ultra') !== pin.ultra));
 }
 
-/** The rows whose fill in each slot without an action the order bound allows; a bound that leaves none is no proof. */
-export function withinBounds<T extends { choice: string }>(options: T[], slots: (PlayedAction | null)[], bounds: (SlotBound | null)[] | undefined): T[] {
-  if (!bounds) return options;
-  const kept = options.filter(option => {
+/** The rows whose fill in each slot without an action the order bound allows, none when the bound leaves none. */
+export function rowsWithinBounds<T extends { choice: string }>(options: T[], slots: (PlayedAction | null)[], bounds: (SlotBound | null)[]): T[] {
+  return options.filter(option => {
     const parts = option.choice.split(',').map(part => part.trim());
     return slots.every((action, index) => {
       const bound = bounds[index];
       return action !== null || !bound || !ruledOut(parts[index] ?? '', bound);
     });
   });
+}
+
+/** The rows whose fill in each slot without an action the order bound allows; a bound that leaves none is no proof. */
+export function withinBounds<T extends { choice: string }>(options: T[], slots: (PlayedAction | null)[], bounds: (SlotBound | null)[] | undefined): T[] {
+  if (!bounds) return options;
+  const kept = rowsWithinBounds(options, slots, bounds);
   return kept.length > 0 ? kept : options;
 }
 
@@ -121,6 +130,14 @@ export function noChoiceSlots(played: PlayedTurn | null | undefined, side: 'p1' 
     action === null && !played?.fell?.[side]?.[slot] && played?.ended?.[side]?.[slot] ? [{ slot, reason: 'ended' }] : []);
   const named = missing - fell.length >= ended.length ? [...fell, ...ended] : fell;
   return named.slice(0, Math.max(0, missing)).sort((a, b) => a.slot - b.slot);
+}
+
+export function heldSlots(played: PlayedTurn | null | undefined, side: 'p1' | 'p2'): HeldSlot[] {
+  const slots = side === 'p1' ? played?.p1Slots : played?.p2Slots;
+  return (slots ?? []).flatMap((action, slot): HeldSlot[] => {
+    const mark = played?.held?.[side]?.[slot];
+    return action === null && mark ? [{ slot, reason: mark.reason }] : [];
+  });
 }
 
 export function holdsStandIn(choice: string, standIn: string, noChoice: readonly Pick<NoChoiceSlot, 'slot'>[]): boolean {

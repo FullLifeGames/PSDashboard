@@ -1,7 +1,7 @@
 import type { SimBattle, SimPokemon } from './types.ts';
 import { isChampionsMod, sideIndex, toId, type GameRules } from '@fulllifegames/replay-core';
 import { queuePlace, activated } from '../sim-ask/index.ts';
-import type { FellMark, LoggedMove, PlayedBounds, PlayedTurn, SlotBound } from '../played.ts';
+import type { FellMark, HeldMark, LoggedMove, PlayedBounds, PlayedTurn, SlotBound } from '../played.ts';
 
 
 /** One action the log shows: its move's priority and its body's action speed (null: the body is off the field). */
@@ -46,6 +46,27 @@ export function ruledOutMoves(battle: SimBattle, body: SimPokemon, mark: FellMar
   return { moves: [...out], switchOut: mark.before.some(({ move }) => !runsAheadOfSwitch(battle, move)) };
 }
 
+/** The moves a held body cannot have chosen: ahead of a move logged before its hold, or behind one logged after it. */
+// Any hold proves a move was chosen, so the switch is out even with no logged action.
+export function heldBound(battle: SimBattle, body: SimPokemon, mark: HeldMark): SlotBound {
+  const gimmick = { tera: mark.tera, mega: mark.mega, ultra: mark.ultra };
+  const ids: string[] = body.moveSlots.map(({ id }) => id);
+  const before = loggedActions(battle, mark.before, mark.activations);
+  const after = loggedActions(battle, mark.after, mark.activations);
+  const bySpeed = !mark.speedMoved;
+  const logged = [...before, ...after];
+  if (logged.some((later, index) => logged.slice(0, index).some(earlier => precedes(later, earlier, bySpeed)))) {
+    return { moves: [], switchOut: true, gimmick };
+  }
+  const chance = activated(battle, body, mark.activations);
+  const moves = ids.filter(id => {
+    const { priority, speed } = queuePlace(battle, body, id, chance);
+    return before.some(action => certainlyFirst(priority, speed, action, bySpeed)) ||
+      after.some(action => certainlyBehind(priority, speed, action, bySpeed));
+  });
+  return { moves, switchOut: true, gimmick };
+}
+
 const runsAheadOfSwitch = (battle: SimBattle, move: string): boolean =>
   Object.keys(battle.dex.moves.get(move).condition ?? {}).some(key => key.endsWith('BeforeSwitchOut'));
 
@@ -55,20 +76,23 @@ export const rulesOfBattle = (battle: SimBattle): GameRules => ({
 
 type Marks = (FellMark | null)[] | undefined;
 
-function slotBound(battle: SimBattle, side: 'p1' | 'p2', slot: number, fell: Marks, ended: Marks): SlotBound | null {
+function slotBound(battle: SimBattle, side: 'p1' | 'p2', slot: number, fell: Marks, ended: Marks, held: (HeldMark | null)[] | undefined): SlotBound | null {
   const body = battle.sides[sideIndex(side)]?.active[slot];
+  const hold = held?.[slot];
+  if (hold && body && !body.fainted) return heldBound(battle, body, hold);
   const mark = fell?.[slot] ?? ended?.[slot];
   if (!mark || !body || body.fainted) return null;
   const bound = ruledOutMoves(battle, body, mark);
   return !fell?.[slot] && bound.moves.length === 0 && !bound.switchOut ? null : bound;
 }
 
-export function playedBoundsOf(battle: SimBattle, played: Pick<PlayedTurn, 'fell' | 'ended'> | null | undefined): PlayedBounds | undefined {
-  if (!played?.fell && !played?.ended) return undefined;
+export function playedBoundsOf(battle: SimBattle, played: Pick<PlayedTurn, 'fell' | 'ended' | 'held'> | null | undefined): PlayedBounds | undefined {
+  if (!played?.fell && !played?.ended && !played?.held) return undefined;
   const bounds: PlayedBounds = {};
   for (const side of ['p1', 'p2'] as const) {
-    const [fell, ended] = [played.fell?.[side], played.ended?.[side]];
-    const slots = Array.from({ length: Math.max(fell?.length ?? 0, ended?.length ?? 0) }, (_, slot) => slotBound(battle, side, slot, fell, ended));
+    const [fell, ended, held] = [played.fell?.[side], played.ended?.[side], played.held?.[side]];
+    const length = Math.max(fell?.length ?? 0, ended?.length ?? 0, held?.length ?? 0);
+    const slots = Array.from({ length }, (_, slot) => slotBound(battle, side, slot, fell, ended, held));
     if (slots.some(bound => bound !== null)) bounds[side] = slots;
   }
   return bounds.p1 || bounds.p2 ? bounds : undefined;

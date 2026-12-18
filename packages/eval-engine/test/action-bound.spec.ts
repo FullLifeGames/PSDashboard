@@ -322,3 +322,36 @@ describe('doubles: replay 2682637901 turn 6, the game ends before the first slot
     expect(analysis.p1.played?.choice.split(',')[0]).not.toMatch(/^\s*switch/);
   }, 300_000);
 });
+
+describe.each([['VGC', GEN9], ['Champions VGC', CHAMPIONS]] as const)('doubles: a slot that Fake Out held (%s, synthetic board)', (_game, game) => {
+  const WHIMSICOTT = ['tailwind', 'moonblast', 'encore', 'protect'];
+  const board = () => battleOf(game.doubles!, [
+    mon(game, { species: 'Rillaboom', moves: ['fakeout'], gender: 'M' }),
+    mon(game, { species: 'Basculegion', moves: ['flipturn'], gender: 'M' }),
+  ], [
+    { ...mon(game, { species: 'Whimsicott', moves: WHIMSICOTT }), ability: 'prankster' },
+    mon(game, { species: 'Sneasler', moves: ['protect'] }),
+    mon(game, { species: 'Charizard', moves: ['splash'], gender: 'M' }),
+  ]);
+  const turnAfter = (start: Battle, own: string): string[] => {
+    const copy = copyOf(start);
+    copy.prng = new FixedDice({ chance: true });
+    const mark = copy.log.length;
+    playClicks(copy, { p1: 'move 1 1, move 1 2', p2: `${own}, move 1` });
+    return copy.log.slice(mark);
+  };
+  const clickOf = (start: Battle, id: string, index: number) => `move ${index + 1}${start.dex.moves.get(id).target === 'normal' ? ' 1' : ''}`;
+
+  test('the bound rules out the switch and every move the simulator plays ahead of Fake Out', () => {
+    const start = board();
+    const held = WHIMSICOTT.filter((id, index) => turnAfter(start, clickOf(start, id, index)).some(line => line.startsWith('|cant|p2a')));
+    const lines = turnAfter(start, clickOf(start, 'tailwind', 0));
+    const before = JSON.stringify(start.toJSON());
+    const bound = playedBoundsOf(start as unknown as SimBattle, parsePlayedActionsDoubles(lines))?.p2?.[0];
+    expect(JSON.stringify(start.toJSON())).toBe(before);
+    expect(bound?.switchOut).toBe(true);
+    expect([...(bound?.moves ?? [])].sort()).toEqual(WHIMSICOTT.filter(id => !held.includes(id)).sort());
+    expect(bound?.moves).toEqual(['protect']);
+    expect(bound?.gimmick).toEqual({ tera: false, mega: false, ultra: false });
+  });
+});

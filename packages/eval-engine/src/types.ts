@@ -32,9 +32,10 @@ export interface EvalSettings {
     p2?: PlayedAction | null;
     p1Slots?: (PlayedAction | null)[];
     p2Slots?: (PlayedAction | null)[];
-    /** Fell and ended marks ship as `EvalResult.playedBounds`; `prevented` makes the executor ship `rules`. */
+    /** Fell, ended and held marks ship as `EvalResult.playedBounds`; `prevented` makes the executor ship `rules`. */
     fell?: PlayedTurn['fell'];
     ended?: PlayedTurn['ended'];
+    held?: PlayedTurn['held'];
     prevented?: PlayedTurn['prevented'];
   } | null;
   /** false skips the forced-win prover after the root search (the graph sweep's sketch pass). */
@@ -167,7 +168,7 @@ export interface EvalResult {
   koDiagnostics?: KoOddsMismatch[];
   /** Root-position mons the OTHER side has no live race answer to (per side, species); absent when empty. */
   unanswered?: UnansweredProfile;
-  /** Per side and slot, the moves a fallen or ended body cannot have chosen (`branch/action-bound.ts`). */
+  /** Per side and slot, the moves a fallen, ended or held body cannot have chosen (`branch/action-bound.ts`). */
   playedBounds?: PlayedBounds;
   /** The forced win proven from this root at or above MIN_FORCED_MASS; the score already carries its bar. */
   forcedWin?: ForcedWin;
