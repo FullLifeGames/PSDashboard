@@ -327,7 +327,7 @@ export interface RevealedPokemonInfo {
    * it is the species' own or another body's (a lookup by name would find the wrong one), or never given.
    */
   nickname?: string;
-  /** The shiny flag of the body's details lines or the sheet; unset when no line showed it (team preview strips it). */
+  /** The shiny flag of the details lines, the sheet or a Champions preview; unset when none showed it. */
   shiny?: boolean;
   /**
    * The log showed the body with no gender although its species has one: the game ran it as genderless (set `N`).

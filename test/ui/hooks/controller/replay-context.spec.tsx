@@ -7,6 +7,7 @@ import { doublesReplay, singlesReplay } from '../../fixtures/replay';
 import { stubReplayFetch } from '../../fixtures/network';
 import { realReplayWorkerClient } from '../../fixtures/worker';
 import { startedRecord } from '../../fixtures/new-game';
+import { encodeBranchShare } from '../../../../src/lib/branch-share';
 
 const worker = vi.hoisted(() => ({ current: null as null | ReturnType<typeof import('../../fixtures/worker').realReplayWorkerClient> }));
 vi.mock('../../../../src/hooks/useReplayWorker', () => ({ useReplayWorker: () => worker.current!.client }));
@@ -63,6 +64,28 @@ describe('useReplayContext', () => {
     await waitFor(() => expect(result.current.replay.replayData?.id).toBe(record.id));
     await act(async () => { await result.current.replay.loadReplay('no-such-replay-at-all'); });
     expect(result.current.newGame.record?.id).toBe(record.id);
+  });
+
+  test.each([['singles', singlesReplay], ['doubles', doublesReplay]] as const)('%s: New Replay in a shared branch link clears the link and the replay loaded before it, so the loader comes up', async (_kind, make) => {
+    const replay = make();
+    const { result } = renderHook(() => useReplayContext());
+    await act(async () => { await result.current.replay.loadReplay(replay.id); });
+    expect(result.current.replay.replayData?.id).toBe(replay.id);
+    const branch = {
+      version: 1 as const, replayId: replay.id, format: '[Gen 9] OU', formatid: 'gen9ou', players: ['Alice', 'Bob'] as [string, string], branchTurn: 2,
+      createdAt: '2026-04-29T08:00:00.000Z', choices: [{ turnNumber: 2, p1Choice: 'move 1', p2Choice: 'move 2' }],
+      finalLog: '|player|p1|Alice|\n|player|p2|Bob|\n|turn|1\n|turn|2',
+    };
+    act(() => {
+      window.location.hash = `#branch=${encodeBranchShare(branch)}`;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(result.current.shared.sharedBranch?.replayId).toBe(replay.id);
+    act(() => result.current.shared.handleNewReplay());
+    expect(result.current.shared.sharedBranch).toBeNull();
+    expect(result.current.replay.replayData).toBeNull();
+    expect(result.current.newGame.record).toBeNull();
+    expect(window.location.hash).toBe('');
   });
 
   test('a loaded replay fills the meta, the team knowledge, and the sources; the Smogon data settles as absent', async () => {

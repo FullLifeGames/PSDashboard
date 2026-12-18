@@ -1,6 +1,8 @@
 import { PRNG, toID, type Battle, type ID, type Pokemon, type PokemonSet } from '@pkmn/sim';
 import { customGameOf } from '@fulllifegames/replay-core';
-import { twinBattle } from '../sim-ask/index.ts';
+import { categoryAtUse, picksItsCategory, twinBattle } from '../sim-ask/index.ts';
+import { abilitySuppressed } from '../calc/body.ts';
+import { residualFraction } from './races.ts';
 import { usableSlots } from './threat.ts';
 
 const PLAYED = new Set(['brn', 'par', 'psn', 'tox']);
@@ -141,12 +143,12 @@ function verdictFor(format: string, ability: string, status: string): Verdict {
   return verdict;
 }
 
-/** The right multiplier under `status`: `applied` where the ability changes nothing, 1 where it is a gain. */
-export function statusRight(format: string, ability: string, status: string, applied: number): number {
+/** The right multiplier under `status`: 1 for a gain, else `applied` plus what the ability gives back unless `read`. */
+export function statusRight(format: string, ability: string, status: string, applied: number, read = false): number {
   const id = toID(ability);
   if (!id || id === 'noability' || applied === 1 || !PLAYED.has(status)) return applied;
   const { recovered } = verdictFor(format, id, status);
-  return recovered >= 1 ? 1 : applied + (1 - applied) * recovered;
+  return recovered >= 1 ? 1 : read ? applied : applied + (1 - applied) * recovered;
 }
 
 /** Whether the dice of the idle turn decide what the ability gives back (Shed Skin: a cure a third of the time). */
@@ -238,14 +240,43 @@ export function burnHalves(dex: Battle['dex'], ability: string, moveId: string, 
   return halves;
 }
 
-/** `applied` scaled to the share of the body's usable damaging moves that its burn halves; other statuses keep it. */
-export function statusApplied(pokemon: Pokemon, applied: number): number {
+function foesOf(pokemon: Pokemon): Pokemon[] {
+  const { battle } = pokemon;
+  return battle.sides[1 - pokemon.side.n].active.filter((foe): foe is Pokemon => !!foe && !foe.fainted);
+}
+
+function halvedBy(pokemon: Pokemon, ability: string, moveId: string, foes: readonly Pokemon[]): number {
+  const { battle } = pokemon;
+  const { dex } = battle;
+  if (!picksItsCategory(dex, moveId)) return burnHalves(dex, ability, moveId, true) ? 1 : 0;
+  const halves = burnHalves(dex, ability, PHYSICAL, true);
+  if (foes.length === 0) return halves && dex.moves.get(moveId).category === 'Physical' ? 1 : 0;
+  return halves ? foes.filter(foe => categoryAtUse(battle, pokemon, foe, moveId) === 'Physical').length / foes.length : 0;
+}
+
+function burnGivesBack(format: string, ability: string): number {
+  if (!ability || ability === 'noability') return 0;
+  const played = [memoReading(format, 'noability', null), memoReading(format, 'noability', 'brn'), memoReading(format, ability, null), memoReading(format, ability, 'brn')];
+  if (played.some(turn => !turn)) return 0;
+  const [baseHealthy, baseBurned, healthy, burned] = played as Played[];
+  const bySeed = SEEDS.map((_, seed) => {
+    const base: [number, number] = [baseHealthy.idle[seed], baseBurned.idle[seed]];
+    return base[1] < base[0] - RESIDUAL_NOISE ? givenBack('residual', base, [healthy.idle[seed], burned.idle[seed]]) : 0;
+  });
+  return bySeed.reduce((sum, value) => sum + value, 0) / bySeed.length;
+}
+
+const burnedAbility = (pokemon: Pokemon): ID => (abilitySuppressed(pokemon) ? toID('') : toID(pokemon.ability));
+
+/** A burned body's `applied`: poison's residual part less what its ability gives back, the rest by halved moves. */
+export function statusApplied(pokemon: Pokemon, applied: number, poisoned: number): number {
   if (pokemon.status !== 'brn') return applied;
-  const { dex } = pokemon.battle;
+  const { dex, gen } = pokemon.battle;
   const damaging = usableSlots(pokemon).filter(slot => dex.moves.get(slot.id).category !== 'Status');
-  if (damaging.length === 0) return applied;
-  const ability = pokemon.ignoringAbility() ? '' : pokemon.ability;
-  const higher = pokemon.storedStats.atk > pokemon.storedStats.spa;
-  const halved = damaging.filter(slot => burnHalves(dex, ability, slot.id, higher)).length;
-  return 1 - ((1 - applied) * halved) / damaging.length;
+  const ability = burnedAbility(pokemon);
+  const foes = foesOf(pokemon);
+  const halved = damaging.reduce((sum, slot) => sum + halvedBy(pokemon, ability, slot.id, foes), 0);
+  const typical = Math.min(1 - applied, ((1 - poisoned) * residualFraction('brn', gen)) / residualFraction('psn', gen));
+  const paid = typical * (1 - burnGivesBack(formatOf(dex), ability));
+  return 1 - paid - ((1 - applied - typical) * halved) / Math.max(1, damaging.length);
 }

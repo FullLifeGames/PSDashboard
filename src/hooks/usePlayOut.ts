@@ -160,9 +160,15 @@ function usePlayOutLoop(args: PlayOutInputs, finishPlayOut: ReturnType<typeof us
     const runTip = runTipOf(tip, liveTip || reachedTipRef.current);
     if (!playOut?.active || playOut.stopping || !runTip || executing || branchPreparing) return;
     // The housekeeping effect evaluates a stale position; asking here too would send two evaluations per position.
-    if (tipEvalStatus !== 'idle') return;
+    if (tipEvalStatus !== 'idle' || getBattle()?.ended) return;
     handleEvaluate();
-  }, [playOut?.active, playOut?.stopping, tip, liveTip, executing, branchPreparing, tipEvalStatus, handleEvaluate]);
+  }, [playOut?.active, playOut?.stopping, tip, liveTip, executing, branchPreparing, tipEvalStatus, handleEvaluate, getBattle]);
+
+  useEffect(() => {
+    const runTip = runTipOf(tip, liveTip || reachedTipRef.current);
+    if (!playOut?.active || playOut.stopping || !runTip || executing || branchPreparing || !getBattle()?.ended) return;
+    finishPlayOut(playOut, playOutDoneText('ended', playOut.turns));
+  }, [playOut, tip, liveTip, executing, branchPreparing, getBattle, finishPlayOut]);
 
   useEffect(() => {
     const runTip = runTipOf(tip, liveTip || reachedTipRef.current);

@@ -41,7 +41,7 @@ function inputs(evaluation: Evaluation, overrides: Partial<EvalViewInputs> = {})
     replayData, snapshots, evaluation, replayGameType: 'singles', evalIsDoubles: false, viewTurn: 3, viewLine: 'main',
     viewingVariation: false, liveTip: false, liveEvalView: false, evalViewKey: 'main:3', serializedAtView: null,
     liveEvalStatus: 'idle', tip: null, tipEvalStatus: 'idle', analysisTurn: 3, analyzableTurns: 6, branching: false, executing: false, branchPreparing: false,
-    playOutActive: false, replacementPending: false, smogonPending: false,
+    playOutActive: false, replacementPending: false, smogonPending: false, ended: false,
     acquire: { acquireBranchPosition: vi.fn(), acquireReplayPosition: vi.fn(), makeReplayAcquire: vi.fn(), makeSweepAcquireAll: vi.fn(() => vi.fn()) },
     sources, bringOnlyLists: null, setsFingerprint: 'fp1', sensitivityTargetsFor: vi.fn(async () => []), editedP1Info: null, editedP2Info: null,
     historyLength: 0, setVariationScores: vi.fn(),
@@ -504,5 +504,16 @@ describe('useEvalView analyze again', () => {
       expect([at(m(1), 1, extra), at(m(1), 4, extra), at(m(2), 2, extra), at(m(2, 'mcts'), 1, extra), at(m(2), 3, extra)])
         .toEqual([null, null, { ...m(2), again: true }, { ...m(2, 'mcts'), again: true }, { ...m(2), again: true }]);
     }
+  });
+});
+
+describe('useEvalView at an ended tip', () => {
+  test.each([['On load', { autoAnalyze: true }, 'idle'], ['a stale position', {}, 'stale']] as const)('%s starts no evaluation at an ended variation tip, and one at the position before it', (_name, prefs, liveEvalStatus) => {
+    const live = { branching: true, liveEvalView: true, liveTip: true, liveEvalStatus, evalViewKey: 'variation:3' };
+    const ended = evaluationOf({ prefs, status: liveEvalStatus });
+    const { rerender } = renderHook((props: EvalViewInputs) => useEvalView(props), { initialProps: inputs(ended.evaluation, { ...live, ended: true }) });
+    expect(ended.spies.evaluate).not.toHaveBeenCalled();
+    rerender(inputs(ended.evaluation, { ...live, evalViewKey: 'variation:2', ended: false }));
+    expect(ended.spies.evaluate).toHaveBeenCalledTimes(1);
   });
 });

@@ -89,9 +89,9 @@ describe('doubles: the slots that show no choice in the log', () => {
   });
 
   test('an empty slot is no body: a side of one body names the fallen slot alone, and an ambiguous one names none', () => {
-    expect(noChoiceSlots(turn([null, null], { fell: { p1: [null, mark] }, ended: { p1: [true, false] } }), 'p1', 1)).toEqual([{ slot: 1, reason: 'fell' }]);
+    expect(noChoiceSlots(turn([null, null], { fell: { p1: [null, mark] }, ended: { p1: [mark, null] } }), 'p1', 1)).toEqual([{ slot: 1, reason: 'fell' }]);
     expect(noChoiceSlots(turn([null, move('Protect')], { ended: { p1: [mark, null] } }), 'p1', 1)).toEqual([]);
-    expect(noChoiceSlots(turn([null, null], { ended: { p1: [true, true] } }), 'p1', 1)).toEqual([]);
+    expect(noChoiceSlots(turn([null, null], { ended: { p1: [mark, mark] } }), 'p1', 1)).toEqual([]);
   });
 
   test('a slot with a cant, a hidden action or no mark is not named, and a side without slots has none', () => {

@@ -133,7 +133,7 @@ function AppModals({ app }: { app: AppController }) {
 function App() {
   const app = useAppController();
   const { embed, replayData } = app.ctx.replay;
-  const { sharedBranch, sharedBranchError, clearSharedBranch, handleLoadSharedOriginal } = app.ctx.shared;
+  const { sharedBranch, sharedBranchError, handleNewReplay, handleLoadSharedOriginal } = app.ctx.shared;
   const [newGameOpen, setNewGameOpen] = useState(false);
   const openNewGame = () => setNewGameOpen(true);
 
@@ -160,7 +160,7 @@ function App() {
         <SharedBranchView
           branch={sharedBranch}
           onLoadOriginal={handleLoadSharedOriginal}
-          onClear={clearSharedBranch}
+          onClear={handleNewReplay}
         />
       )}
 

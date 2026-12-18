@@ -5,6 +5,7 @@ import {
 import { lightEngine, loadDockReplay } from './dock-helpers';
 
 const DOUBLES = 'gen9doublesou-2693620934';
+const VIEWER_FAILED = "Showdown's replay viewer did not load.";
 const SINGLES_TURN = 2;
 const DOUBLES_TURN = 5;
 
@@ -58,6 +59,7 @@ test.describe('the frame keeps Play, the turn buttons, Reset, Speed and Switch s
     test.setTimeout(120_000);
     await loadSingles(page);
     await expectFrameControls(await frameOf(page));
+    await expect(page.getByText(VIEWER_FAILED)).toHaveCount(0);
   });
 
   test('singles, branch frame: the same controls', async ({ page }) => {
@@ -123,6 +125,25 @@ async function expectRebuildStartsFromP1(page: Page, mainFrame: Frame, turn: num
   await expect(page.locator('iframe[title="PS Replay"]')).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => firstRowSides(page)).toEqual(home);
 }
+
+test.describe('the frame says when Showdown\'s viewer did not load', () => {
+  test('singles: the client answers 522 and the frame says the viewer did not load', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.route('**/play.pokemonshowdown.com/js/replay-embed.js*', route => route.fulfill({ status: 522, body: '' }));
+    await loadSingles(page);
+    await expect(page.getByText(VIEWER_FAILED)).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('iframe[title="PS Replay"]')).toBeVisible();
+  });
+
+  test('doubles: battle.js is blocked and the frame says it, the timeline still moves', async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.route('**/play.pokemonshowdown.com/js/battle.js*', route => route.abort());
+    await loadDockReplay(page, DOUBLES, DOUBLES_TURN);
+    await expect(page.getByText(VIEWER_FAILED)).toBeVisible({ timeout: 30_000 });
+    await moveTimeline(page, 2);
+    await expect(page.locator('.ps-branch-bar input[type="range"]')).toHaveValue('2');
+  });
+});
 
 test.describe('the dock puts the side the frame shows near first', () => {
   test('singles: Switch sides swaps the two chips; a rebuilt frame starts from P1 again', async ({ page }) => {
