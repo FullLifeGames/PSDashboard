@@ -14,7 +14,6 @@ export interface EvalStoreCapture {
   /** The turns the spec analyzes with "Analyze this position" (a single turn's store key); absent: the game's sweep. */
   turns?: number[];
   winPaths?: true;
-  /** Also keeps the Turn 0 bring list of both players; a file that exists is seeded and only gets its lists renewed. */
   bring?: true;
   proofTurns?: number[];
 }

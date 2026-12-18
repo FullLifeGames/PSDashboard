@@ -56,7 +56,6 @@ for (const capture of EVAL_STORE_CAPTURES.filter(entry => (!onlyBring || entry.b
     const replay = readReplay(capture.replay);
     const name = evalStoreFileName(replay.id, capture.settings, capture.turns);
     const target = join(process.cwd(), EVAL_STORE_DIR, name);
-    // A saved game is seeded, so renewing the lists never plays its turns again.
     await openReplayAnalysis(page, replay, capture.settings, capture.bring && existsSync(target) ? { seed: name } : {});
     const panel = page.locator('.ps-main-right .ps-eval-panel');
     let records: EvalStoreFile['records'];
