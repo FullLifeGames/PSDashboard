@@ -35,9 +35,8 @@ function Row({ row }: { row: BringRowView }) {
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', color: '#aab' }}>
           <MiniBar value={(row.percent - 50) / 50} />
-          {row.percentText}
-          {row.gap && <span style={{ color: '#778' }}>{row.gap}</span>}
-          {row.waiting && <span style={{ color: '#778' }}>{row.waiting}</span>}
+          <span className="bring-percent">{row.percentText}</span>
+          <span className="bring-slot">{row.gap ?? row.waiting}</span>
         </span>
       </span>
       {lines.length > 0 && <span className="ps-eval-line">{lines.join(' · ')}</span>}

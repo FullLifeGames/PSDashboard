@@ -112,6 +112,19 @@ describe('BringListEntry', () => {
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
+  test('the bars of one list stand in one column: every row ends in the same slot, filled only on a waiting row', () => {
+    const ranking: BringRanking = { side: 'p1', count: 4, playing: 2, sets: [
+      { set: 3, bodies: ['A', 'B', 'C', 'D'], first: value(64), value: value(70), lead: ['A', 'B'], close: [] },
+      { set: 1, bodies: ['E', 'F', 'G', 'H'], first: value(60) },
+    ] };
+    const run: BringListRun = { status: 'running', request: request('p1', 4, 6, [1]), meter: { pass: 'played', done: 9, total: 72 }, ranking };
+    const { container, rerender } = render(<BringListEntry host={host({ runs: { p1: run, p2: null } })} playerNames={names} />);
+    const slots = () => [...container.querySelectorAll('.bring-list > li')].map(row => [...row.querySelectorAll('.bring-slot')].map(slot => slot.textContent));
+    expect(slots()).toEqual([[''], ['quick look']]);
+    rerender(<BringListEntry host={host({ runs: { p1: finished('p1', 4, 6), p2: null } })} playerNames={names} />);
+    expect(slots()).toEqual([[''], ['(−12%)']]);
+  });
+
   test('before the first meter the bar shows work without a number', () => {
     const run = { status: 'running', request: request('p1', 4, 6, [1]), ranking: null, meter: null } as BringListRun;
     render(<BringListEntry host={host({ runs: { p1: run, p2: null } })} playerNames={names} />);
