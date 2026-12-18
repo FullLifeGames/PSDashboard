@@ -3,6 +3,7 @@ import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { evalFeatures } from '../src/eval-function';
 import { stageValue } from '../src/score/boost-bite';
 import { burnHalves, statusApplied } from '../src/score/status-factor';
+import { categoryAtUse, picksItsCategory } from '../src/sim-ask';
 import { sweepSelection } from './dice-fixtures';
 import { ALL_VIEWS, battleIn, known, mon, type SimView } from './sim-views';
 
@@ -143,11 +144,6 @@ describe.each(ALL_VIEWS.filter(view => view.dex.gen >= 4))('a burned Gardevoir, 
   });
 });
 
-const readsCategory = (view: SimView, id: string): boolean => {
-  const move = view.dex.moves.get(id) as unknown as Record<string, unknown>;
-  return ['onModifyMove', 'onModifyType'].some(key => typeof move[key] === 'function' && /\bcategory\s*=/.test(String(move[key])));
-};
-
 type Lean = 'physical' | 'special' | 'even';
 const LEANS: Lean[] = ['physical', 'special', 'even'];
 const BOOSTS = ['none', 'atk', 'spa'] as const;
@@ -168,9 +164,9 @@ function foeSet(foeLean: 'def' | 'spd'): PokemonSet {
 }
 
 function playedScene(view: SimView, moveId: string, scene: Scene, status: 'brn' | 'psn', seed: string): { battle: Battle; user: Pokemon; foes: Pokemon[] } | null {
-  const mine = [userSet(view, moveId, scene)];
+  const mine = [userSet(view, moveId, scene), mon('Snorlax', ['splash'])];
   const foes = [foeSet(scene.foeLean)];
-  if (view.doubles) { mine.push(mon('Snorlax', ['splash'])); foes.push(foeSet(scene.foeLean === 'def' ? 'spd' : 'def')); }
+  if (view.doubles) foes.push(foeSet(scene.foeLean === 'def' ? 'spd' : 'def'));
   const battle = battleIn(view, mine, foes, seed);
   const user = battle.sides[0].active[0]!;
   if (scene.tera) {
@@ -183,18 +179,19 @@ function playedScene(view: SimView, moveId: string, scene: Scene, status: 'brn' 
   return { battle, user, foes: battle.sides[1].active as Pokemon[] };
 }
 
-function damageTo(view: SimView, moveId: string, scene: Scene, status: 'brn' | 'psn', seed: string, at: number): { damage: number; crit: boolean } | null {
+function damageTo(view: SimView, moveId: string, scene: Scene, status: 'brn' | 'psn', seed: string, at: number): { damage: number; crit: boolean; category: string } | null {
   const played = playedScene(view, moveId, scene, status, seed);
   if (!played) return null;
   const { battle, user, foes } = played;
   let damage = 0;
-  battle.onEvent('Damage', battle.format, -100, function (this: Battle, amount: number, target: Pokemon, _source: Pokemon, effect: { id: string }) {
-    if (!damage && effect.id === moveId && target === foes[at]) damage = amount;
+  let category = '';
+  battle.onEvent('Damage', battle.format, -100, function (this: Battle, amount: number, target: Pokemon, _source: Pokemon, effect: { id: string; category?: string }) {
+    if (!damage && effect.id === moveId && target === foes[at]) [damage, category] = [amount, effect.category ?? ''];
   });
   const clicks = view.doubles ? [`move 1 ${at + 1}, move 1`, 'move 1, move 1'] : ['move 1'];
   if (!clicks.some(click => battle.choose('p1', click))) return null;
   if (!battle.choose('p2', view.doubles ? 'move 1, move 1' : 'move 1')) return null;
-  return damage && user ? { damage, crit: battle.log.some(line => line.startsWith('|-crit|')) } : null;
+  return damage && user ? { damage, crit: battle.log.some(line => line.startsWith('|-crit|')), category } : null;
 }
 
 function halvedAt(view: SimView, moveId: string, scene: Scene, at: number): boolean | null {
@@ -214,34 +211,81 @@ function engineShare(view: SimView, moveId: string, scene: Scene): number | null
   return played ? (1 - statusApplied(played.user, HALF_APPLIED, NO_RESIDUAL)) / (1 - HALF_APPLIED) : null;
 }
 
-const pickersOf = (view: SimView): string[] => [...new Set(view.dex.moves.all().filter(move => isReal(view, move.id) && move.category !== 'Status' && readsCategory(view, move.id)).map(move => move.id))].sort();
+const pickersOf = (view: SimView): string[] => [...new Set(view.dex.moves.all().filter(move => isReal(view, move.id) && move.category !== 'Status' && picksItsCategory(view.dex, move.id)).map(move => move.id))].sort();
+
+const scenesOf = (view: SimView): Scene[] => SCENE_SPECIES.filter(species => view.dex.species.get(species).exists).flatMap(species =>
+  LEANS.flatMap(lean => BOOSTS.flatMap(boost => [false, true].flatMap(tera => (['def', 'spd'] as const).map(foeLean => ({ species, lean, boost, tera, foeLean }))))));
+
+describe.each(ALL_VIEWS)('a move whose category at use differs from its Dex category is one the engine asks, $name', { timeout: 600_000 }, view => {
+  test('found by playing every scene', () => {
+    const scenes = scenesOf(view).filter(scene => scene.boost === 'none' && scene.lean !== 'even');
+    const changed = damagingMoves(view).filter(id => scenes.some(scene => {
+      const hit = damageTo(view, id, scene, 'psn', SEEDS[0], 0);
+      return !!hit && hit.category !== view.dex.moves.get(id).category;
+    }));
+    expect(changed.filter(id => !picksItsCategory(view.dex, id))).toEqual([]);
+  });
+});
 
 describe.each(ALL_VIEWS.filter(view => pickersOf(view).length > 0))('a burned body whose move picks its category, $name', { timeout: 600_000 }, view => {
   const pickers = pickersOf(view);
-  const seen = new Set<number>();
-  const scenes: Scene[] = SCENE_SPECIES.filter(species => view.dex.species.get(species).exists).flatMap(species =>
-    LEANS.flatMap(lean => BOOSTS.flatMap(boost => [false, true].flatMap(tera => (['def', 'spd'] as const).map(foeLean => ({ species, lean, boost, tera, foeLean }))))));
+  const scenes = scenesOf(view);
+  const reads = new Map<string, { scene: Scene; share: number }[]>();
+  const playedShares = (moveId: string) => {
+    let read = reads.get(moveId);
+    if (!read) {
+      read = [];
+      for (const scene of scenes) {
+        const truths = (view.doubles ? [0, 1] : [0]).map(at => halvedAt(view, moveId, scene, at));
+        if (truths.every(truth => truth !== null)) read.push({ scene, share: truths.filter(Boolean).length / truths.length });
+      }
+      reads.set(moveId, read);
+    }
+    return read;
+  };
 
   test('the sweep finds the moves that pick their category', () => {
     expect(pickers.length).toBeGreaterThan(0);
   });
 
   test.each(pickers)('the engine halves %s where the simulator does, for this user, Tera state and foe', moveId => {
-    const wrong: string[] = [];
-    for (const scene of scenes) {
-      const truths = (view.doubles ? [0, 1] : [0]).map(at => halvedAt(view, moveId, scene, at));
-      if (truths.some(truth => truth === null)) continue;
-      const share = (truths as boolean[]).filter(Boolean).length / truths.length;
-      seen.add(share);
-      const read = engineShare(view, moveId, scene);
-      if (read === null || Math.abs(read - share) > 1e-9) wrong.push(`${JSON.stringify(scene)} simulator ${share} engine ${read}`);
-    }
+    const read = playedShares(moveId);
+    expect(read.length).toBeGreaterThan(0);
+    const wrong = read.filter(({ scene, share }) => {
+      const engine = engineShare(view, moveId, scene);
+      return engine === null || Math.abs(engine - share) > 1e-9;
+    }).map(({ scene, share }) => `${JSON.stringify(scene)} simulator ${share} engine ${engineShare(view, moveId, scene)}`);
     expect(wrong).toEqual([]);
   });
 
   test.runIf(view.dex.gen >= 7)('the scenes include a halved and a whole move', () => {
+    const seen = new Set(pickers.flatMap(moveId => playedShares(moveId).map(entry => entry.share)));
     expect(seen).toContain(0);
     expect(seen).toContain(1);
+  });
+});
+
+const EVEN_STATS: Partial<PokemonSet> = { nature: 'Hardy', evs: { hp: 252, atk: 128, def: 128, spa: 128, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } };
+
+describe.each(ALL_VIEWS.filter(view => isReal(view, 'shellsidearm') && view.dex.species.get('Mew').exists))('a Shell Side Arm tie, $name', view => {
+  const tieBoard = (seed?: string) => battleIn(view,
+    [mon('Mew', ['shellsidearm'], EVEN_STATS), ...(view.doubles ? [mon('Snorlax', ['splash'])] : [])],
+    [mon('Mew', ['splash'], { ...EVEN_STATS, evs: { ...EVEN_STATS.evs!, spd: 128 } }), ...(view.doubles ? [mon('Snorlax', ['splash'])] : [])], seed);
+
+  test('the simulator settles it by dice, its handler fails in the view, and the engine keeps the Dex category', () => {
+    const played = new Set(SEEDS.map(seed => {
+      const battle = tieBoard(seed);
+      let category = '';
+      battle.onEvent('Damage', battle.format, -100, function (this: Battle, _amount: number, target: Pokemon, _source: Pokemon, effect: { id: string; category?: string }) {
+        if (!category && effect.id === 'shellsidearm' && target.side.n === 1) category = effect.category ?? '';
+      });
+      battle.choose('p1', view.doubles ? 'move 1 1, move 1' : 'move 1');
+      battle.choose('p2', view.doubles ? 'move 1, move 1' : 'move 1');
+      return category;
+    }));
+    expect(played).toEqual(new Set(['Physical', 'Special']));
+    const battle = tieBoard();
+    expect(categoryAtUse(battle, battle.sides[0].active[0]!, battle.sides[1].active[0]!, 'shellsidearm')).toBe(view.dex.moves.get('shellsidearm').category);
   });
 });
 

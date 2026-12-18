@@ -20,6 +20,14 @@ function handlersOf(dex: Battle['dex'], moveId: string): TypeAndMoveHandler[] {
   return handlers;
 }
 
+const refuseDice = (): never => {
+  throw new Error('a category the dice pick');
+};
+
+const withoutDice = (handler: TypeAndMoveHandler): TypeAndMoveHandler => function (this: never, ...args) {
+  return handler.apply(Object.create(this, { randomChance: { value: refuseDice }, random: { value: refuseDice } }) as never, args);
+};
+
 export function picksItsCategory(dex: Battle['dex'], moveId: string): boolean {
   return handlersOf(dex, moveId).length > 0;
 }
@@ -31,6 +39,6 @@ export function categoryAtUse(battle: Battle, user: Pokemon, foe: Pokemon, moveI
   if (handlers.length === 0) return move.category;
   const view = isolated(battle);
   const [body, target] = [bodyInView(view, user), bodyInView(view, foe)];
-  for (const handler of handlers) callHandler(handler, view, [move, body, target]);
+  for (const handler of handlers) callHandler(withoutDice(handler), view, [move, body, target]);
   return move.category;
 }
