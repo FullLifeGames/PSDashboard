@@ -156,6 +156,26 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   });
 }
 
+for (const [width, reducedMotion] of [[390, 'no-preference'], [1366, 'no-preference'], [390, 'reduce']] as const) {
+  test(`${width} px, ${reducedMotion}: a failed Smogon load shows on the line below the bar's row, then the bar gives the line back`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width, height: 844 });
+    await lightEngine(page);
+    await routeOfflineFixtures(page);
+    await routeSmogon(page, route => route.abort());
+    await page.goto('/?replay=gen9doublesou-2693620934');
+    await expect(page.locator('.ps-topbar-status')).toContainText('Smogon stats unavailable', { timeout: 60_000 });
+    const shown = await stripFacts(page);
+    const barShown = (await barFacts(page)).bar;
+    expect(shown.stripTop, `the line starts below the bar's row ${JSON.stringify(shown)}`).toBeGreaterThanOrEqual(shown.rowBottom - 0.5);
+    expect(shown.stripBottom, `the line ends above the frame ${JSON.stringify(shown)}`).toBeLessThanOrEqual(shown.frameTop + 0.5);
+    expect(shown.stripBottom, `the line ends inside the bar ${JSON.stringify(shown)}`).toBeLessThanOrEqual(shown.barBottom + 0.5);
+    await expect.poll(async () => (await barFacts(page)).bar, { timeout: 15_000 }).toBeLessThan(barShown - 10);
+    expect(barShown - (await barFacts(page)).bar, 'the bar gives back the height of the line').toBeLessThan(30);
+  });
+}
+
 test('390 px: the format, both names and the Smogon status each show whole on a bar that wraps', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
