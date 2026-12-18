@@ -34,7 +34,6 @@ export interface BringSetValue {
   first: number;
   value?: number;
   lead?: string[];
-  /** The other leads within one point of `lead`, best first. */
   close?: string[][];
 }
 
