@@ -339,6 +339,44 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
       test.each(MATCHUP_FRAMES)('matchup, $name: a guess is no first move', frame => {
         expect(problemsOf(frame)).toEqual([]);
       });
+
+      const waitingScenes = () => scenesOf.filter(({ id, against, acted }) => verdictOf(id, against, acted) === 'waits' && !against.some(reply => moves.includes(reply)));
+      const waits = waitingScenes().length > 0;
+      const pacedFrames = [...BOOST_FRAMES, ...UNANSWERED_FRAMES].flatMap(frame => paces.map(({ at, trickRoom }) => ({ frame, at, trickRoom, name: frame.name })));
+
+      test.skipIf(!waits).each(pacedFrames)('$name, the waiting user $at (Trick Room $trickRoom): the waiting move reads as Speed orders the pair', ({ frame, at, trickRoom }) => {
+        const scenes = waitingScenes().filter(({ acted }) => !acted || view.doubles || !frame.twoFoes);
+        expect(scenes.length).toBeGreaterThan(0);
+        const wrong = scenes.flatMap(({ id, against, userSide, acted }) => {
+          const scene = pairScene(view, id, against, userSide, ['splash'], frame.foeExtra ?? [], acted);
+          if (frame.stage) for (const body of scene.battle.sides[userSide].active) body!.boosts.atk = frame.stage;
+          pace(scene.battle, userSide, at, trickRoom);
+          const read = (flags: [Flags, Flags]): string => JSON.stringify(frame.read(scene, scene.threatWith(flags, frame.rates)));
+          const [plainRead, got] = [read([NONE, NONE]), read([{ priority: true, priorityMoves: [id] }, NONE])];
+          return got === plainRead ? [] : [`${id} of side ${userSide}${acted ? ' after its first turn' : ''} against ${against.join('+')}: ${got} instead of ${plainRead}`];
+        });
+        expect(wrong).toEqual([]);
+      });
+
+      test.runIf(waits)('a Speed stage that puts the waiting user in front reads Speed in the race without the stage too', () => {
+        const fresh = waitingScenes().filter(({ acted }) => !acted);
+        expect(fresh.length).toBeGreaterThan(0);
+        const wrong = fresh.flatMap(({ id, against, userSide }) => {
+          const scene = pairScene(view, id, against, userSide, ['splash'], [], false);
+          pace(scene.battle, userSide, 'slower', false);
+          for (const body of scene.battle.sides[userSide].active) body!.boosts.spe = 2;
+          const [user, foe] = [scene.battle.sides[userSide].active[0]!, scene.battle.sides[1 - userSide].active[0]!];
+          const raceOf = (flags: [Flags, Flags]) => {
+            const threat = scene.threatWith(flags, { user: 1, foe: 1 });
+            const race = pairRace(user, foe, scene.battle, threat, raceBodies(scene.battle, residualReader(scene.battle)), hitReader(scene.battle));
+            return { held: JSON.stringify(race.held), staged: JSON.stringify(race.without('spe')) };
+          };
+          const [plainRace, flagged] = [raceOf([NONE, NONE]), raceOf([{ priority: true, priorityMoves: [id] }, NONE])];
+          if (plainRace.held === plainRace.staged) return [`${id} of side ${userSide}: the stage does not move the race`];
+          return flagged.held === plainRace.held && flagged.staged === plainRace.staged ? [] : [`${id} of side ${userSide} against ${against.join('+')}`];
+        });
+        expect(wrong).toEqual([]);
+      });
     });
   });
 });
@@ -447,6 +485,8 @@ describe.each(ALL_VIEWS.filter(view => isReal(view, 'upperhand')))('the answers 
   });
 });
 
+const COUNT_NO_OTHER_ROW_ASKS = 1_000_000;
+
 test('the answers kept past a search have a bound: the first question is asked again in the end', () => {
   const view = ALL_VIEWS.find(({ name }) => name === 'Gen 9')!;
   const battle = loneScene(view, [['fakeout'], ['tackle']], 0, 'slower', false);
@@ -459,8 +499,7 @@ test('the answers kept past a search have a bound: the first question is asked a
     priorityEdge(battle, user, foe, threat(user, foe), threat(foe, user));
     return tries.mock.calls.length > before;
   };
-  // Counts no other row of this file asks, so the memo the file shares holds none of them yet.
-  const first = 1_000_000;
+  const first = COUNT_NO_OTHER_ROW_ASKS;
   expect([asksAt(first), asksAt(first)]).toEqual([true, false]);
   for (let turns = first + 1; turns <= first + 20_001; turns++) asksAt(turns);
   expect(asksAt(first)).toBe(true);
