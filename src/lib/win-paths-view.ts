@@ -122,7 +122,22 @@ function lineNoteOf(step: WinStep, ctx: WinPathsViewContext): string | null {
 
 const CAVEAT_SUFFIX: Partial<Record<ForcedWinCaveat, string>> = { 'middle-roll': ' (with the middle damage roll after a hit)', 'sampled-rolls': ' (over sampled rolls)' };
 
-function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string): string | null {
+const BEST_CHANCE_GAP = 0.05;
+
+const noChoiceInLog = (ctx: WinPathsViewContext): boolean => !!ctx.playedNeverActed || allSlotsFell(ctx);
+
+function isBestChance(step: WinStep, ctx: WinPathsViewContext): boolean {
+  if (step.kind !== 'stronger' || ctx.question === 'proof') return false;
+  if (noChoiceInLog(ctx)) return true;
+  return step.status === 'found' && step.chance !== undefined && step.played !== undefined && step.chance - step.played < BEST_CHANCE_GAP - 1e-9;
+}
+
+function restsOn(block: LineBlockView | null): string {
+  const dice = [...new Set(block?.rows.flatMap(row => row.sides.flatMap(side => side.chips)) ?? [])];
+  return dice.length > 0 ? `It rests on ${dice.join('; ')}.` : '';
+}
+
+function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string, block: LineBlockView | null): string | null {
   const own = step.line?.label ?? 'This choice';
   const sampled = step.caveat === undefined ? (ctx.doubles ? CAVEAT_SUFFIX['sampled-rolls'] : '') : CAVEAT_SUFFIX[step.caveat] ?? '';
   const turns = turnWords(stepTurns(step, ctx));
@@ -130,14 +145,14 @@ function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: str
   const wins = ctx.question === 'proof' && ctx.mass !== undefined
     ? `The engine proved the win in ${proofShare(ctx.mass)} of the dice whatever ${opponent} plays${sampled}. ${own} is one way to reach it${reach}.`
     : step.chance === undefined ? '' : `${own} wins within ${turns} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
-  return [wins, playedSentence(step, ctx)].filter(Boolean).join(' ') || null;
+  return [wins, isBestChance(step, ctx) ? restsOn(block) : '', playedSentence(step, ctx)].filter(Boolean).join(' ') || null;
 }
 
-function headlineOf(step: WinStep, ctx: WinPathsViewContext): string | null {
+function headlineOf(step: WinStep, ctx: WinPathsViewContext, block: LineBlockView | null): string | null {
   if (step.status !== 'found') return null;
   const opponent = ctx.playerNames[ctx.side === 'p1' ? 1 : 0];
   if (step.kind === 'luck') return sequenceOf(step) || null;
-  return step.kind === 'mistake' ? mistakeHeadline(step, opponent, ctx.playerNames[ctx.side === 'p1' ? 0 : 1]) : strongerHeadline(step, ctx, opponent);
+  return step.kind === 'mistake' ? mistakeHeadline(step, opponent, ctx.playerNames[ctx.side === 'p1' ? 0 : 1]) : strongerHeadline(step, ctx, opponent, block);
 }
 
 const PROOF_TITLE = 'The proof\'s line';
@@ -151,6 +166,7 @@ const STEP_ORDER: readonly WinStepKind[] = ['stronger', 'luck', 'mistake'];
 
 export const STEP_COUNT = 3;
 export const stepName = (kind: WinStepKind, opponent: string): string => NAMES[kind](opponent);
+const BEST_CHANCE = 'The best chance';
 
 export const stepAt = (index: number): WinStepKind => STEP_ORDER[Math.min(index, STEP_COUNT - 1)];
 
@@ -169,6 +185,6 @@ export function winStepViews(steps: readonly WinStep[], ctx: WinPathsViewContext
     const [block] = step.status === 'found' && step.line
       ? lineBlocks([step.line], { turn: ctx.turn, playerNames: ctx.playerNames, doubles: ctx.doubles, rules: ctx.host.rules, actives: activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot) })
       : [];
-    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : `${NUMBERS[step.kind]} · ${stepName(step.kind, opponent)}`, headline: headlineOf(step, ctx), lineNote: lineNoteOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
+    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : `${NUMBERS[step.kind]} · ${isBestChance(step, ctx) ? BEST_CHANCE : stepName(step.kind, opponent)}`, headline: headlineOf(step, ctx, block ?? null), lineNote: lineNoteOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
   });
 }
