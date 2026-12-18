@@ -54,6 +54,7 @@ function ReadRows({ reads, playerNames, faintedFraction }: Pick<EvalTurnAnalysis
 }
 
 function SplitRow({ analysis, name }: { analysis: TurnAnalysis; name: string }) {
+  if (analysis.decisionDelta === null || analysis.chanceDelta === null || swingStandsIn(analysis)) return null;
   const unrolled = chanceRolled(analysis) === false;
   return (
     <div
@@ -63,7 +64,7 @@ function SplitRow({ analysis, name }: { analysis: TurnAnalysis; name: string }) 
         ? `${name}'s estimate change split in two: what the chosen pair was expected to move, and the rest of the move, which no roll explains. No roll on this turn went that way.`
         : `${name}'s estimate change split in two: what the chosen pair was expected to move, and what the actual rolls added on top.`}
     >
-      {winDeltaText(analysis.decisionDelta ?? 0)} expected from the choices · {winDeltaText(analysis.chanceDelta ?? 0)} {unrolled ? 'not explained by a roll' : 'from how it rolled'}
+      {winDeltaText(analysis.decisionDelta)} expected from the choices · {winDeltaText(analysis.chanceDelta)} {unrolled ? 'not explained by a roll' : 'from how it rolled'}
     </div>
   );
 }
@@ -139,7 +140,7 @@ export function EvalTurnAnalysis({ analysis, playerNames, reads, onExplore, resu
         <MatrixDialogButton key={analysis.turn} result={result} analysis={analysis} playerNames={playerNames} onPickPair={onPickPair} />
       </div>
       <TurnSummary key={analysis.turn} text={summarizeTurn(analysis, playerNames, slotNames)} />
-      {analysis.decisionDelta !== null && analysis.chanceDelta !== null && !swingStandsIn(analysis) && <SplitRow analysis={analysis} name={playerNames[0]} />}
+      <SplitRow analysis={analysis} name={playerNames[0]} />
       {analysis.playedTracking === false ? (
         <>
           <EngineRow name={playerNames[0]} playerNames={playerNames} side={analysis.p1} onExplore={exploreFor('p1')} opponentReads={opponentReads} rowLines={{ result, side: 'p1' }} />

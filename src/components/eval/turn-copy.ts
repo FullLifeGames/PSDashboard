@@ -27,13 +27,10 @@ function playedRawLabel(side: SideAnalysis): string | undefined {
     : side.playedRaw?.name;
 }
 
-// The target types a player aims at: BattleActions#targetTypeChoices, which the sweep in SideRow.spec holds to the simulator.
-const AIMED_TARGETS: ReadonlySet<string> = new Set(['normal', 'any', 'adjacentAlly', 'adjacentAllyOrSelf', 'adjacentFoe']);
+const SIMULATOR_CHOOSABLE_TARGETS: ReadonlySet<string> = new Set(['normal', 'any', 'adjacentAlly', 'adjacentAllyOrSelf', 'adjacentFoe']);
 
-/** Whether the player picks a target for this move, from the Dex entry of the game's own rules. */
-export function picksTarget(rules: GameRules, moveName: string): boolean {
-  return AIMED_TARGETS.has(rulesDex(rules.gen, rules.mod).moves.get(moveName).target);
-}
+const picksTarget = (rules: GameRules, moveName: string): boolean =>
+  SIMULATOR_CHOOSABLE_TARGETS.has(rulesDex(rules.gen, rules.mod).moves.get(moveName).target);
 
 export function playedSlotsLabel(side: SideAnalysis, own?: readonly string[], foe?: readonly string[], host?: { readonly rules: GameRules }): string | undefined {
   const targetOf = (loc: number | null | undefined): string | undefined =>

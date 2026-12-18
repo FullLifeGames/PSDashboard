@@ -5,7 +5,7 @@ import { winDeltaText, winPctText, winPercent, type SideAnalysis } from '@fullli
 import { registerChampionsDex, rulesDex, toId as toID, type GameRules } from '@fulllifegames/replay-core';
 import { Battle, Dex, Teams } from '@pkmn/sim';
 import * as championsMod from '@pkmn/mods/champions';
-import { picksTarget } from '../../../../src/components/eval/turn-copy';
+import { playedSlotsLabel } from '../../../../src/components/eval/turn-copy';
 import { SideRow } from '../../../../src/components/eval/SideRow';
 import { evalResult, rankedChoice } from '../../fixtures/eval-result';
 import { chanceGap, misplayedSide, sideAnalysis } from '../../fixtures/analysis';
@@ -330,12 +330,13 @@ if (!Dex.formats.get('gen9championscustomgame').exists) registerChampionsDex(cha
 
 describe('SideRow: the target of a played move', () => {
   test.each([[1, undefined], [3, undefined], [5, undefined], [9, undefined], [9, 'champions']] as const)(
-    'picksTarget follows the simulator for every move of generation %s, mod %s', (gen, mod) => {
+    'the played target follows the simulator for every move of generation %s, mod %s', (gen, mod) => {
       const team = Teams.pack([{ name: 'Pikachu', species: 'Pikachu', item: '', ability: 'Static', moves: ['splash'], nature: 'Hardy', evs: {}, ivs: {}, level: 100, gender: '' } as never]);
       const battle = new Battle({ formatid: toID('gen9customgame'), seed: '1,2,3,4', p1: { name: 'A', team }, p2: { name: 'B', team } });
       const moves = rulesDex(gen, mod).moves.all();
       expect(moves.length).toBeGreaterThan(100);
-      for (const move of moves) expect(picksTarget({ gen, mod }, move.name), move.name).toBe(battle.actions.targetTypeChoices(move.target));
+      const aimed = (name: string) => playedSlotsLabel(sideAnalysis({ playedSlots: [{ kind: 'move', name, targetLoc: -1 }] }), ['Ally'], ['Foe'], { rules: { gen, mod } })?.includes('→');
+      for (const move of moves) expect(aimed(move.name), move.name).toBe(battle.actions.targetTypeChoices(move.target));
     });
 
   const pair = rankedChoice('move 1, move 2', 'Protect + Pollen Puff', -0.2);
