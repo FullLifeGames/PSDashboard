@@ -5,7 +5,7 @@ import { winDeltaText } from '@fulllifegames/eval-engine';
 import { EvalGameReport } from '../../../src/components/EvalGameReport';
 import type { TurnEvalSettings } from '../../../src/hooks/useEvaluation';
 import { gameReport, rankedChoice } from '../fixtures/eval-result';
-import { chanceGap, leadAnalysis, turnAnalysis } from '../fixtures/analysis';
+import { chanceGap, leadAnalysis, misplayedSide, turnAnalysis } from '../fixtures/analysis';
 
 const names: [string, string] = ['Alice', 'Bob'];
 
@@ -194,6 +194,20 @@ describe('EvalGameReport', () => {
     const moment = turnAnalysis(5, { attribution: 'both-read', p1: read(0.12), p2: read(0.08), swing: 0.04 });
     render(<EvalGameReport report={gameReport({ keyMoments: [moment] })} playerNames={names} />);
     expect(within(chip(5)).getByText(`Alice ${winDeltaText(0.12)} · Bob ${winDeltaText(0.08)}`)).toBeInTheDocument();
+  });
+
+  test.each([
+    ['singles, player 1 misplays', 'p1', 'mistake', 'Stone Edge', -0.2],
+    ['doubles, player 2 misplays', 'p2', 'mistake', 'Pollen Puff + Body Press', 0.4],
+    ['Champions VGC, player 1 blunders', 'p1', 'blunder', 'Throat Chop + Protect', 0.37],
+    ['VGC, player 2 blunders', 'p2', 'blunder', 'Fake Out + Protect', -0.3],
+  ] as const)('%s: the key moment prints the misplay\'s own cost, the number of the misplay chip, never the turn\'s swing', (_scene, key, tier, label, swing) => {
+    const side = misplayedSide(tier, { played: rankedChoice('move x', label, tier === 'blunder' ? -0.15 : 0.1) });
+    const moment = turnAnalysis(5, { attribution: `${key}-decision`, [key]: side, swing, decisionDelta: swing });
+    render(<EvalGameReport report={gameReport({ keyMoments: [moment] })} playerNames={names} />);
+    const cost = chanceGap(0.35, tier === 'blunder' ? -0.15 : 0.1);
+    expect(within(chip(5)).getByText(cost)).toBeInTheDocument();
+    expect(within(chip(5)).queryByText(winDeltaText(swing))).toBeNull();
   });
 
   test.each([

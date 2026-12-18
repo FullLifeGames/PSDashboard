@@ -1,9 +1,9 @@
 import {
-  chanceRolled, type GameReport, type LeadAnalysis, regretText, rollText, shownAttribution, type TurnAnalysis, winDeltaText,
+  chanceRolled, type GameReport, type LeadAnalysis, regretText, rollText, shownAttribution, type SideAnalysis, type TurnAnalysis, winDeltaText,
 } from '@fulllifegames/eval-engine';
 import type { TurnEvalSettings } from '../hooks/useEvaluation';
 import { attributionBadge, leadTier, momentMovesShown } from './eval-badges';
-import { leadGradeSize, neverActedText, noChoiceText } from './eval/turn-copy';
+import { leadGradeSize, neverActedText, noChoiceText, regretView } from './eval/turn-copy';
 import { sideIndex } from '@fulllifegames/replay-core';
 
 interface EvalGameReportProps {
@@ -186,8 +186,18 @@ function DeniedEndChip({ report, playerNames, onSelectTurn, settingsFor }: EvalG
   );
 }
 
+function misplayCost(side: SideAnalysis, name: string): string | null {
+  const graded = (side.tier === 'mistake' || side.tier === 'blunder') && !side.riskUnpunished;
+  return graded && side.regret !== null ? regretView(name, side, side.regret).text : null;
+}
+
 function momentDelta(moment: TurnAnalysis, swing: number, playerNames: [string, string]): string {
   const shown = shownAttribution(moment);
+  if (shown === 'p1-decision' || shown === 'p2-decision') {
+    const key = shown === 'p1-decision' ? 'p1' : 'p2';
+    const cost = misplayCost(moment[key], playerNames[key === 'p1' ? 0 : 1]);
+    if (cost) return cost;
+  }
   if (shown === 'p2-read') return winDeltaText(-swing);
   if (shown === 'both-read') {
     return `${playerNames[0]} ${winDeltaText(moment.p1.riskPayoff ?? swing)} · ${playerNames[1]} ${winDeltaText(moment.p2.riskPayoff ?? -swing)}`;
