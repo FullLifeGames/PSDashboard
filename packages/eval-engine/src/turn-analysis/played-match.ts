@@ -86,7 +86,6 @@ function ruledOut(choicePart: string, bound: SlotBound): boolean {
     (!!pin && (tokens.includes('terastallize') !== pin.tera || tokens.includes('mega') !== pin.mega || tokens.includes('ultra') !== pin.ultra));
 }
 
-/** The rows whose fill in each slot without an action the order bound allows, none when the bound leaves none. */
 export function rowsWithinBounds<T extends { choice: string }>(options: T[], slots: (PlayedAction | null)[], bounds: (SlotBound | null)[]): T[] {
   return options.filter(option => {
     const parts = option.choice.split(',').map(part => part.trim());

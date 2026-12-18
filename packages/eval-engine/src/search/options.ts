@@ -57,8 +57,7 @@ function restrictCombined(
   return restricted;
 }
 
-// The played combo stays rankable past the hints; a hidden slot takes the best-hint combo its order bound allows,
-// and a held slot (its bound pins the gimmick) keeps every combo its bound allows.
+// The played combo stays rankable past the hints: a hidden slot keeps its best allowed combo, a held one all of them.
 function keepPlayedCore(
   options: ChoiceOption[],
   restricted: ChoiceOption[],

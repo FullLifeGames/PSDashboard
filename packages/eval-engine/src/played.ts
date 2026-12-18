@@ -8,7 +8,7 @@ import {
 } from './played-marks.ts';
 
 export type { SackInfo } from './turn-analysis/sacks.ts';
-export type { FellMark, GimmickPin, HeldMark, LoggedMove } from './played-marks.ts';
+export type { FellMark, HeldMark, LoggedMove } from './played-marks.ts';
 
 /** The sack each side made this turn; it also passes the line-ending door, since a '\r' hid every faint pattern. */
 export function detectSacks(events: string[], snapshotBefore: TurnSnapshot | null, rules: GameRules): { p1?: SackInfo; p2?: SackInfo } {
@@ -34,7 +34,6 @@ export interface PlayedAction {
 export interface SlotBound {
   moves: string[];
   switchOut: boolean;
-  /** A held slot only: the fill carries exactly these gimmicks. */
   gimmick?: GimmickPin;
 }
 
@@ -54,7 +53,6 @@ export interface PlayedTurn {
   fell?: { p1?: (FellMark | null)[]; p2?: (FellMark | null)[] };
   /** Doubles: per side and slot, the mark of a slot with no action before `|win|` or `|tie|` (null: it had one). */
   ended?: { p1?: (FellMark | null)[]; p2?: (FellMark | null)[] };
-  /** Per side and slot, the mark of a slot that chose a move the log never shows (null: it showed its action). */
   held?: { p1?: (HeldMark | null)[]; p2?: (HeldMark | null)[] };
 }
 

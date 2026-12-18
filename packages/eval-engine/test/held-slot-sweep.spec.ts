@@ -44,16 +44,12 @@ type Outcome = 'held' | 'forced' | 'drag' | 'own move' | 'attacker keeps its mov
 
 interface Scene {
   sources: string[];
-  /** p1a, the side that acts on p2a; it always clicks its first move. */
   foe: { moves: string[]; ability?: string; item?: string };
-  /** p2a, the slot under the source; it clicks its first move. */
   body: { moves: string[]; ability?: string; item?: string; species?: string };
   outcome: Outcome;
-  /** The cant line names p2a as the ability holder, with `[of]` the user it blocked. */
   blocker?: boolean;
   setup?(battle: Battle, body: Pokemon): void;
   chance?: boolean;
-  /** The request leaves p2a no switch (a recharge turn). */
   locked?: boolean;
 }
 

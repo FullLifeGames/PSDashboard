@@ -10,8 +10,6 @@ import { rulesOfActives } from './rules.ts';
 import { turnRolledFor } from './luck.ts';
 import { praisedSack, sackGate, type SackGate, type SackGrade } from './sack-gates.ts';
 
-// Grading only: the narrative signals (`signals.ts`) never touch it.
-
 interface PlayedMatch {
   played: RankedChoice | null;
   /** A slot's choice stayed hidden: `played` is the charitable consistent combo. */
@@ -50,7 +48,6 @@ function matchPlayedForSide(
   return { played, playedPartial, neverActed, noChoice };
 }
 
-// Verification only ACQUITS: its deep pass prices the reference row (`referenceForSide`), so it clears the same regret.
 function verifiedRegret(
   params: AnalyzeTurnParams,
   key: Side,

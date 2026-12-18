@@ -46,9 +46,7 @@ export function ruledOutMoves(battle: SimBattle, body: SimPokemon, mark: FellMar
   return { moves: [...out], switchOut: mark.before.some(({ move }) => !runsAheadOfSwitch(battle, move)) };
 }
 
-/** The moves a held body cannot have chosen: ahead of a move logged before its hold, or behind one logged after it. */
-// Any hold proves a move was chosen, so the switch is out even with no logged action; a named move is the click.
-export function heldBound(battle: SimBattle, body: SimPokemon, mark: HeldMark): SlotBound {
+function heldBound(battle: SimBattle, body: SimPokemon, mark: HeldMark): SlotBound {
   const gimmick = { tera: mark.tera, mega: mark.mega, ultra: mark.ultra };
   const ids: string[] = body.moveSlots.map(({ id }) => id);
   const named = mark.named ? toId(mark.named) : null;
