@@ -95,7 +95,7 @@ export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: st
     note: shortNotes(ranking, ask, names),
     rows,
     rest: rest.length > 0
-      ? { title: `${rest.length} more sets`, reason: 'The first reading puts these sets lower, so the engine did not play turn 1 for them.', sets: rest.map(row => row.bodies.join(', ')) }
+      ? { title: `${rest.length} more sets`, reason: 'The quick look puts these sets lower, so the engine did not play turn 1 for them.', sets: rest.map(row => row.bodies.join(', ')) }
       : null,
     foot: `The list plays turn 1 before it reads a set. ${own === 'brought' ? 'The brought set' : 'A possible set'} can therefore read differently from the bar above.`,
   };

@@ -54,7 +54,7 @@ describe('the bring list view', () => {
     const view = bringView(VGC, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben' });
     expect(view.rest).toEqual({
       title: '2 more sets',
-      reason: 'The first reading puts these sets lower, so the engine did not play turn 1 for them.',
+      reason: 'The quick look puts these sets lower, so the engine did not play turn 1 for them.',
       sets: ['Incineroar, Tornadus, Urshifu-Rapid-Strike, Zamazenta-Crowned', 'Calyrex-Shadow, Rillaboom, Tornadus, Zamazenta-Crowned'],
     });
     expect(bringView({ ...VGC, sets: VGC.sets.slice(0, 4) }, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben' }).rest).toBeNull();
