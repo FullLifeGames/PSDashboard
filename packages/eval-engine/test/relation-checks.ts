@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Battle, Pokemon } from '@pkmn/sim';
 import { advancePosition, createRootPosition, legalChoices, positionBattle } from '../src/forward-model';
 import { createMatchupCache, evaluatePosition, type StaticRuleset } from '../src/eval-function';
+import { hasTry } from '../src/score/first-move';
 import { copyOf, FixedDice } from '../src/sim-ask/index';
 
 
@@ -213,9 +214,10 @@ function koesFirst(battle: Battle, foe: Pokemon, body: Pokemon): boolean {
     .filter(move => move.category !== 'Status' && (move.basePower > 0 || move.damage || move.damageCallback));
   const locked = (attacker.volatiles['choicelock'] as { move?: string } | undefined)?.move;
   const moves = damaging(attacker).filter(move => !locked || move.id === locked);
-  const priority = (mon: Pokemon) => Math.max(0, ...damaging(mon).map(move => move.priority));
-  const first = priority(attacker) > priority(target) ||
-    (priority(attacker) === priority(target) && attacker.getActionSpeed() > target.getActionSpeed());
+  const priority = (mon: Pokemon, sure: boolean) =>
+    Math.max(0, ...damaging(mon).filter(move => !sure || !hasTry(copy.dex, move.id)).map(move => move.priority));
+  const first = priority(attacker, true) > priority(target, false) ||
+    (priority(attacker, true) === priority(target, false) && attacker.getActionSpeed() > target.getActionSpeed());
   if (!first) return false;
   return moves.some(move => {
     if (move.accuracy !== true && move.accuracy < 100) return false;

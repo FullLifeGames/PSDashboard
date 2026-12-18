@@ -3,6 +3,8 @@ import { boundaryEvent } from '../ko-odds.ts';
 import { movesFirst } from '../speed.ts';
 import { stageMultiplier } from '../stat-stages.ts';
 import type { DecidedSweep, EntryUnanswered, NearDecidedSweep, UnansweredProfile } from '../types.ts';
+import { firstTurnOnly, refusedByBody } from '../sim-ask/index.ts';
+import { priorityEdge } from './first-move.ts';
 import { hazardEntryFraction } from './hazards.ts';
 import {
   expectedFraction, livingMons, singleMoveFraction, threatGetter, usableSlots,
@@ -37,15 +39,17 @@ function profileSide(ctx: ProfileContext, pokemon: Pokemon, threatOut: PairThrea
   };
 }
 
-function flinchChip(ctx: ProfileContext, standing: Pokemon, enemy: Pokemon): number {
-  const slot = usableSlots(standing).find(entry => FIRST_TURN_FLINCH_MOVES.has(entry.id));
-  if (!slot) return 0;
-  return singleMoveFraction(standing, enemy, slot.id, ctx.battle) *
-    stageMultiplier(standing.boosts.atk) / stageMultiplier(enemy.boosts.def);
+/** Damage fraction of the best first-turn move the body may still use on `enemy`; a benched body counts as entered. */
+export function flinchChip(battle: Battle, standing: Pokemon, enemy: Pokemon): number {
+  let best = 0;
+  for (const slot of usableSlots(standing)) {
+    if (!firstTurnOnly(battle.dex, slot.id) || refusedByBody(battle, standing, enemy, slot.id, false, !standing.isActive)) continue;
+    best = Math.max(best, singleMoveFraction(standing, enemy, slot.id, battle));
+  }
+  return best * stageMultiplier(standing.boosts.atk) / stageMultiplier(enemy.boosts.def);
 }
 
-// A first mover takes a finite tie only when its own hit finishes the last turn: a KO that needs the foe's burn or
-// poison tick leaves the slower foe its action first, because the tick comes after both moves.
+// A KO that needs the foe's burn or poison tick is no first hit: the tick comes after both moves.
 function firstTakesTie(sideA: RaceSide, sideB: RaceSide, clocks: RaceClocks, first: boolean): boolean {
   if (!first || clocks.turnsA === Infinity) return false;
   if (sideB.residual <= 0) return true;
@@ -55,17 +59,22 @@ function firstTakesTie(sideA: RaceSide, sideB: RaceSide, clocks: RaceClocks, fir
   return earlier + clocks.effFracA >= sideB.hp + absorb - 1e-9;
 }
 
+function actsFirst(ctx: ProfileContext, mine: Pokemon, enemy: Pokemon, threatS: PairThreat, threatE: PairThreat): boolean {
+  const edge = priorityEdge(ctx.battle, mine, enemy, threatS, threatE);
+  return movesFirst(mine, enemy, edge.a, edge.b, ctx.battle);
+}
+
 function beatsEntry(ctx: ProfileContext, standing: Pokemon, enemy: Pokemon): boolean {
   const threatS = ctx.threat(standing, enemy);
   const threatE = ctx.threat(enemy, standing);
   const sideS = profileSide(ctx, standing, threatS, enemy);
   const sideE = profileSide(ctx, enemy, threatE, standing);
   if (!enemy.isActive) sideE.hp = Math.max(0, sideE.hp - expectedRate(threatS, standing, enemy));
-  else sideE.hp = Math.max(0, sideE.hp - flinchChip(ctx, standing, enemy));
+  else sideE.hp = Math.max(0, sideE.hp - flinchChip(ctx.battle, standing, enemy));
   const clocks = raceClocks(sideS, sideE);
   if (clocks.turnsA < clocks.turnsB) return true;
   if (clocks.turnsB < clocks.turnsA) return false;
-  return firstTakesTie(sideS, sideE, clocks, movesFirst(standing, enemy, threatS, threatE, ctx.battle));
+  return firstTakesTie(sideS, sideE, clocks, actsFirst(ctx, standing, enemy, threatS, threatE));
 }
 
 function sideProfile(ctx: ProfileContext, mine: Pokemon[], theirs: Pokemon[]): { full: string[]; entry: EntryUnanswered[] } {
@@ -89,7 +98,7 @@ function sweepClocks(ctx: ProfileContext, mon: Pokemon, theirs: Pokemon[]): { tu
   for (const enemy of theirs) {
     const threatS = ctx.threat(mon, enemy);
     const threatE = ctx.threat(enemy, mon);
-    const first = movesFirst(mon, enemy, threatS, threatE, ctx.battle);
+    const first = actsFirst(ctx, mon, enemy, threatS, threatE);
     const sideS = profileSide(ctx, mon, threatS, enemy);
     const sideE = profileSide(ctx, enemy, threatE, mon);
     const clocks = raceClocks(sideS, sideE);
@@ -162,8 +171,6 @@ function nearStage(
   if (p1Near && p2Near) return undefined;
   return p1Near ?? p2Near;
 }
-
-const FIRST_TURN_FLINCH_MOVES = new Set(['fakeout']);
 
 const NEAR_DECIDED_ODDS = 0.9;
 

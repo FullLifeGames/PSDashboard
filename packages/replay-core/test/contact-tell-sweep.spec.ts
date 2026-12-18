@@ -4,6 +4,10 @@ import * as championsMod from '@pkmn/mods/champions';
 import { registerChampionsDex, type RulesDex } from '../src/rules-dex';
 import { inferOpponentTeam } from '../src/opponent-inferrer';
 import { contactBreakers, guardOf, mayHideGuard } from '../src/inference/contact-tell';
+import { newGuardWatch, watchGuards } from '../src/inference/guard-evidence';
+import { createInferrerState } from '../src/inference/inferrer-state';
+import { readLine } from '../src/inference/log-line';
+import { toId } from '../src/ids';
 
 if (!Dex.formats.get('gen9championscustomgame').exists) registerChampionsDex(championsMod as never, championsMod.Formats as never);
 
@@ -244,10 +248,11 @@ const GUARD_SCENES: GuardScene[] = [
   { label: 'an attacker behind Mist', attacker: attackerOf('Raticate', undefined, 'Guts'), before: [3, 3] },
   { label: 'an attacker that Traced Immunity', attacker: attackerOf('Ralts', undefined, 'Trace'), conservative: 'a copied ability is not read', when: /\[from\] ability: Trace/ },
   { label: 'a Magic Guard attacker', attacker: attackerOf('Clefable', ['playrough'], 'Magic Guard'), conservative: 'Magic Guard keeps its reading' },
+  { label: 'an attacker whose ability a Skill Swap changed', attacker: attackerOf('Raticate', undefined, 'Guts'), before: [5, 1], conservative: 'a swapped ability is not read' },
 ];
 
 function playGuard(rules: RuleSet, doubles: boolean, move: string, aimed: boolean, scene: GuardScene, item: string): string {
-  const holder = mk('Snorlax', { ability: 'Immunity', moves: [move, 'toxic', 'splash', 'mistyterrain'] });
+  const holder = mk('Snorlax', { ability: 'Immunity', moves: [move, 'toxic', 'splash', 'mistyterrain', 'skillswap'] });
   const attacker = { ...scene.attacker, item };
   const filler = () => mk('Chansey', { moves: ['splash'] });
   const format = `${rules.prefix}${doubles ? 'doubles' : ''}customgame`;
@@ -260,7 +265,7 @@ function playGuard(rules: RuleSet, doubles: boolean, move: string, aimed: boolea
   const turns: [string, string][] = [];
   if (scene.before) {
     const [first, second] = scene.before;
-    turns.push([pick(`move ${first}${doubles && first === 2 ? ' 1' : ''}`), pick(`move ${second}${doubles && second === 1 ? ' 1' : ''}`)]);
+    turns.push([pick(`move ${first}${doubles && (first === 2 || first === 5) ? ' 1' : ''}`), pick(`move ${second}${doubles && second === 1 ? ' 1' : ''}`)]);
   }
   turns.push([pick(`move 1${doubles && aimed ? ' 1' : ''}`), pick(`move 1${doubles ? ' 1' : ''}`)]);
   for (const [first, second] of turns) {
@@ -361,4 +366,84 @@ describe('the Dex lists what leaves an attacker untouched by a punishing move', 
     const silentItems = (move: { name: string; id: string }) => items.filter(item => silentWith(rules, move, attackerOf('Rattata', undefined, 'Guts', item.name))).map(item => item.id);
     for (const move of guardMovesOf(rules)) expect(silentItems(move)).toEqual(contactBreakers(dex, 'Tackle'));
   });
+});
+
+const handlerSource = (entry: object): string => Object.values(entry).map(value => {
+  if (typeof value === 'function') return value.toString();
+  return value && typeof value === 'object' && !Array.isArray(value) ? handlerSource(value) : '';
+}).join('\n');
+const swapsAbilities = (entry: object) => /\b(setAbility|skillSwap)\(/.test(handlerSource(entry));
+
+const TARGETED = ['normal', 'any', 'adjacentFoe', 'adjacentAlly', 'adjacentAllyOrSelf'];
+const PLAIN = 'Early Bird';
+const OTHER = 'Swift Swim';
+
+interface SwapScene { label: string; p1: PokemonSet[]; p2: PokemonSet[]; turn: [string, string] }
+
+function missedChanges(rules: RuleSet, doubles: boolean, scene: SwapScene): { missed: string[]; changed: number } {
+  const format = `${rules.prefix}${doubles ? 'doubles' : ''}customgame`;
+  const battle = new Battle({ formatid: format as never, seed: [1, 2, 3, 4], p1: { name: 'Alpha', team: scene.p1 as never }, p2: { name: 'Beta', team: scene.p2 as never } });
+  if (battle.requestState === 'teampreview') battle.makeChoices(`team ${orderOf(scene.p1)}`, `team ${orderOf(scene.p2)}`);
+  battle.makeChoices(...scene.turn);
+  const log = battle.log.filter((line, index) => !line.startsWith('|split|') && !battle.log[index - 1]?.startsWith('|split|'));
+  const state = createInferrerState(log.map(readLine), 'p2');
+  const watch = newGuardWatch();
+  for (const line of state.lines) watchGuards(state, watch, line);
+  const changed = (['p1', 'p2'] as const).flatMap(side => (side === 'p1' ? scene.p1 : scene.p2)
+    .filter(set => battle[side].pokemon.some(mon => mon.name === set.name && mon.ability !== toId(set.ability))).map(set => `${side}: ${set.name}`));
+  return { missed: changed.filter(key => !watch.changed.has(key)), changed: changed.length };
+}
+
+function swapScenes(doubles: boolean, kind: 'moves' | 'abilities', entry: { id: string; name: string; target?: string }): SwapScene[] {
+  const pick = (first: string, second = 'move 1') => (doubles ? `${first}, ${second}` : first);
+  const filler = (ability = PLAIN, moves = ['splash']) => mk('Chansey', { ability, moves });
+  const side = (lead: PokemonSet, ally?: PokemonSet) => (doubles ? [lead, ally ?? filler()] : [lead]);
+  const foe = () => mk('Snorlax', { ability: OTHER, moves: ['splash'] });
+  if (kind === 'moves') {
+    const aimed = TARGETED.includes(entry.target ?? '') && doubles ? 'move 1 1' : 'move 1';
+    return [{ label: `${entry.name} at the foe`, p1: side(mk('Rattata', { ability: PLAIN, moves: [entry.name] })), p2: side(foe()), turn: [pick(aimed), pick('move 1')] }];
+  }
+  const holder = mk('Raticate', { ability: entry.name, moves: ['splash'] });
+  const scenes: SwapScene[] = [
+    { label: `${entry.name} hit by a contact move`, p1: side(mk('Rattata', { ability: PLAIN, moves: ['bite'] })), p2: side(holder), turn: [pick(doubles ? 'move 1 1' : 'move 1'), pick('move 1')] },
+    { label: `${entry.name} leading into a foe`, p1: side(holder), p2: side(foe()), turn: [pick('move 1'), pick('move 1')] },
+  ];
+  if (doubles) {
+    const exploder = filler(OTHER, ['explosion']);
+    scenes.push({ label: `${entry.name} beside an ally that faints`, p1: side(holder, exploder), p2: side(foe()), turn: ['move 1, move 1', 'move 1, move 1'] });
+  }
+  return scenes;
+}
+
+describe('a move or ability that changes an ability is a changed ability for the contact tell', () => {
+  for (const rules of RULESETS) {
+    for (const doubles of [false, true]) {
+      test(`${rules.name}, ${doubles ? 'doubles' : 'singles'}: every body the simulator gave another ability is in the tell's changed set`, () => {
+        const dex = dexOfRules(rules);
+        const problems: string[] = [];
+        let found = 0;
+        let swapped = 0;
+        for (const kind of ['moves', 'abilities'] as const) {
+          for (const entry of dex[kind].all().filter(legal(rules)).filter(swapsAbilities)) {
+            found++;
+            let exercised = 0;
+            for (const scene of swapScenes(doubles, kind, entry as never)) {
+              try {
+                const { missed, changed } = missedChanges(rules, doubles, scene);
+                exercised += changed;
+                for (const key of missed) problems.push(`${scene.label}: the simulator changed ${key} and the tell does not know`);
+              } catch (error) {
+                problems.push(`${scene.label}: ${(error as Error).message}`);
+              }
+            }
+            if (exercised === 0 && doubles) problems.push(`${entry.name}: no scene changed an ability`);
+            if (exercised > 0) swapped++;
+          }
+        }
+        expect(problems).toEqual([]);
+        expect(found).toBeGreaterThan(0);
+        expect(swapped).toBeGreaterThan(found / 2);
+      });
+    }
+  }
 });
