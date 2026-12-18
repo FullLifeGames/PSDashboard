@@ -18,6 +18,13 @@ type BranchSlotChoice
 type BranchSlotModifiers
 type BranchSwitchOption
 type BranchTargetOption
+type BringMeter
+type BringPass
+type BringRanking
+type BringRankingRequest
+type BringReading
+type BringSetValue
+type BringShare
 type BringWorld
 type CellBlend
 type CellBlendClass
@@ -95,6 +102,7 @@ type NewGameStart
 type NoChoiceSlot
 type OnRequestJob
 type OnRequestMeter
+type OnRequestOf
 type OnRequestResult
 type OnRequestStep
 type OrchestratorCallbacks
@@ -163,6 +171,7 @@ type WinStep
 type WorstAnswer
 value AUTO_MCTS_FAINTED_FRACTION
 value BLUNDER_SWING
+value BRING_CUT
 value BRING_WORLD_CAP
 value DASHBOARD_ORIGINS
 value DEFAULT_GAME_SEED
@@ -197,6 +206,9 @@ value blendValues
 value blendWorlds
 value branchChoiceActive
 value branchSideChoicesReady
+value bringRanking
+value bringRequestOf
+value bringSets
 value bringWorlds
 value buildChoiceLockContext
 value buildEngineRequest
@@ -281,6 +293,7 @@ value phantomStayIn
 value playedSetupMove
 value proveForcedWin
 value quietVoice
+value readBringSets
 value readGameSeed
 value reconstructBranchRuntime
 value reconstructionReached

@@ -221,6 +221,17 @@ button.ps-eval-choice:hover,
   background: #8cf;
   transition: width 0.2s;
 }
+.ps-eval-progress-wait > div {
+  width: 30%;
+  animation: ps-progress-wait 1.2s ease-in-out infinite alternate;
+}
+@keyframes ps-progress-wait {
+  from { transform: translateX(0); }
+  to { transform: translateX(233%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-eval-progress-wait > div { animation: none; }
+}
 
 .ps-playout-progress {
   display: flex;
@@ -295,3 +306,7 @@ button.ps-eval-choice:hover,
 .ps-winpaths-headline { color: #bcd; overflow-wrap: anywhere; }
 .ps-winpaths-empty, .ps-winpaths-status { color: #778; }
 .ps-winpaths-entry .ps-btn { align-self: flex-start; }
+.bring-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.bring-list .ps-eval-choice { box-sizing: border-box; }
+.bring-percent { display: inline-block; min-width: 3.2ch; text-align: right; }
+.bring-slot { display: inline-block; min-width: 7em; color: #778; }

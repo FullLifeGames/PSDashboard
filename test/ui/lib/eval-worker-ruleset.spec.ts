@@ -70,4 +70,11 @@ describe('eval worker rule set', () => {
   test('a message that names its rule set is answered', async () => {
     expect(await answer({ type: 'cells', id: 7, serializedBattle, jobs: [{ ...job, samples: 1 }], ruleset: 'vgc' })).toMatchObject({ type: 'cellsResult' });
   });
+
+  test('a bring-ranking job is awaited: the message that closes it carries the readings, not a promise', async () => {
+    const request = { side: 'p1', count: 1, format: 'gen9customgame', teams: { p1: [mon('Garchomp', ['earthquake']), mon('Heatran', ['magmastorm'])], p2: [mon('Heatran', ['magmastorm'])] }, foe: [{ list: ['Heatran'], guessed: 0, weight: 1 }], always: [0], tera: false, sleepClause: false };
+    await answer({ type: 'job', id: 8, serializedBattle: '', ruleset: 'standard', job: { kind: 'bringRanking', request, share: { pass: 'first', sets: [0, 1] } } });
+    const closing = posted.find(message => message.type === 'jobResult' || message.type === 'error');
+    expect(closing).toMatchObject({ type: 'jobResult', id: 8, result: { kind: 'bringRanking', readings: [{ set: 0, pass: 'first' }, { set: 1, pass: 'first' }] } });
+  });
 });

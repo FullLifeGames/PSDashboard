@@ -1,6 +1,6 @@
 import { test, expect, describe, vi, afterEach } from 'vitest';
-import type { WinPaths, WinPathsRequest } from '@fulllifegames/eval-engine';
-import { evalStoreKey, evalStorePrefix, loadStoredEvalsByPrefix, loadStoredWinPaths, saveStoredWinPaths, winPathsStoreKey } from '../../src/lib/eval-cache-store';
+import type { BringRanking, BringRankingRequest, WinPaths, WinPathsRequest } from '@fulllifegames/eval-engine';
+import { bringStoreKey, evalStoreKey, evalStorePrefix, loadStoredBringRanking, loadStoredEvalsByPrefix, loadStoredWinPaths, saveStoredBringRanking, saveStoredWinPaths, winPathsStoreKey } from '../../src/lib/eval-cache-store';
 
 const request = (turn: number, extra: Partial<WinPathsRequest> = {}): WinPathsRequest =>
   ({ side: 'p1', turn, tera: true, sleepClause: true, ruleset: 'standard', ...extra });
@@ -99,5 +99,60 @@ describe('win-paths store keys and records', () => {
     const map = await store.loadStoredEvalsByPrefix(store.evalStorePrefix('r'));
     expect([...map!.keys()]).toEqual([evalKey]);
     expect((await store.loadStoredWinPathsByPrefix(store.evalStorePrefix('r')))!.map(record => record.key)).toEqual([key]);
+  });
+});
+
+describe('bring-ranking store keys and records', () => {
+  const bring = (extra: Partial<BringRankingRequest> = {}): BringRankingRequest => ({
+    side: 'p1', count: 4, format: 'gen9vgc2025regg', teams: { p1: [], p2: [] }, foe: [{ list: ['A', 'B', 'C', 'D'], guessed: 0, weight: 1 }],
+    always: [3], tera: true, sleepClause: false, ...extra,
+  });
+  const ranking: BringRanking = { side: 'p1', count: 4, sets: [{ set: 3, bodies: ['A', 'B', 'C', 'D'], first: 0.1, value: 0.2, lead: ['A', 'B'], close: [] }] };
+
+  test('the key reads cache version, turn key, bring version and a digest of the rule set and the request', () => {
+    const key = bringStoreKey('r:0:abc', 'vgc', bring());
+    expect(key).toMatch(/^v\d+\|r:0:abc\|bring\d+:[0-9a-f]{16}$/);
+    expect(key.startsWith(evalStorePrefix('r'))).toBe(true);
+  });
+
+  test('another rule set, side, team or list gives another key, and the same question the same key', () => {
+    const base = bringStoreKey('r:0:abc', 'vgc', bring());
+    expect(bringStoreKey('r:0:abc', 'vgc', bring())).toBe(base);
+    expect(bringStoreKey('r:0:abc', 'champions', bring())).not.toBe(base);
+    expect(bringStoreKey('r:0:abc', 'vgc', bring({ side: 'p2' }))).not.toBe(base);
+    expect(bringStoreKey('r:0:abc', 'vgc', bring({ foe: [{ list: ['A', 'B', 'C', 'E'], guessed: 0, weight: 1 }] }))).not.toBe(base);
+    expect(bringStoreKey('r:0:abc', 'vgc', bring({ teams: { p1: [{ species: 'Garchomp' } as never], p2: [] } }))).not.toBe(base);
+    expect(bringStoreKey('r:0:abc', 'vgc', bring())).not.toBe(winPathsStoreKey('r:0:abc', 'standard', request(0)));
+  });
+
+  test('reading and writing degrade to nothing without IndexedDB', async () => {
+    expect(await loadStoredBringRanking('v1|r:0:abc|bring1:0')).toBeNull();
+    await expect(saveStoredBringRanking({ key: 'v1|r:0:abc|bring1:0', kind: 'bringRanking', ranking, savedAt: 1 })).resolves.toBeUndefined();
+  });
+
+  test('a saved list reads back under its key and under no other; the win-paths read never returns it', async () => {
+    const rows = stubIndexedDb();
+    const store = await import('../../src/lib/eval-cache-store');
+    const key = store.bringStoreKey('r:0:abc', 'vgc', bring());
+    await store.saveStoredBringRanking({ key, kind: 'bringRanking', ranking, savedAt: 5 });
+    expect(rows.size).toBe(1);
+    expect(await store.loadStoredBringRanking(key)).toMatchObject({ key, kind: 'bringRanking', ranking });
+    expect(await store.loadStoredBringRanking(store.bringStoreKey('r:0:abc', 'vgc', bring({ side: 'p2' })))).toBeNull();
+    expect(await store.loadStoredWinPaths(key)).toBeNull();
+    expect(await store.loadStoredBringRanking(key.replace(/\|bring\d+:/, '|bring999:'))).toBeNull();
+  });
+
+  test('the prefix read of win paths leaves a bring record out, and the eval prefix read leaves both out', async () => {
+    const rows = stubIndexedDb();
+    const store = await import('../../src/lib/eval-cache-store');
+    const evalKey = store.evalStoreKey('r:0:abc', 1, 1, 'matrix', true);
+    rows.set(evalKey, { key: evalKey });
+    const pathsKey = store.winPathsStoreKey('r:0:abc', 'standard', request(0));
+    await store.saveStoredWinPaths({ key: pathsKey, kind: 'winPaths', paths, savedAt: 5 });
+    const bringKey = store.bringStoreKey('r:0:abc', 'vgc', bring());
+    await store.saveStoredBringRanking({ key: bringKey, kind: 'bringRanking', ranking, savedAt: 5 });
+    expect((await store.loadStoredWinPathsByPrefix(store.evalStorePrefix('r')))!.map(record => record.key)).toEqual([pathsKey]);
+    expect([...(await store.loadStoredEvalsByPrefix(store.evalStorePrefix('r')))!.keys()]).toEqual([evalKey]);
+    expect((await store.loadStoredBringRankingsByPrefix(store.evalStorePrefix('r')))!.map(record => record.key)).toEqual([bringKey]);
   });
 });

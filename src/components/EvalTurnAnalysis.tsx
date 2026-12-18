@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   type TurnAnalysis, type LeadAnalysis, type EvalResult, type LeadSideAnalysis, type RankedChoice, type ReadRecommendation,
   chanceRolled, formatRead, lostGround, summarizeTurn, winDeltaText, winPctText,
@@ -213,7 +213,7 @@ function LeadRow({ name, side }: { name: string; side: LeadSideAnalysis }) {
   );
 }
 
-export function EvalLeadAnalysis({ leads, playerNames }: { leads: LeadAnalysis; playerNames: [string, string] }) {
+export function EvalLeadAnalysis({ leads, playerNames, children }: { leads: LeadAnalysis; playerNames: [string, string]; children?: ReactNode }) {
   return (
     <div className="ps-eval-analysis">
       <div className="ps-eval-analysis-row">
@@ -222,6 +222,7 @@ export function EvalLeadAnalysis({ leads, playerNames }: { leads: LeadAnalysis; 
       </div>
       <LeadRow name={playerNames[0]} side={leads.p1} />
       <LeadRow name={playerNames[1]} side={leads.p2} />
+      {children}
     </div>
   );
 }

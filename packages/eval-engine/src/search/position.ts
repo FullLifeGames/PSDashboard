@@ -267,7 +267,7 @@ function plainValue(root: SimPosition, job: EvalCellJob, matchupCache: MatchupCa
   if (tree) return { value: tree.value, ended: tree.ended };
   if (job.deepen === undefined || battle.ended) return { value: leafValue(battle, matchupCache), ended: battle.ended };
   perfCount('answer-sub-light');
-  return { value: subSearchDepth1(child.serialized, job.deepen, matchupCache, true).score, ended: false };
+  return { value: subSearchDepth1(child.serialized, job.deepen, matchupCache, !job.everyAction).score, ended: false };
 }
 
 function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): SearchExecutor {

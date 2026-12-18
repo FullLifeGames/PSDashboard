@@ -2,7 +2,8 @@ import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { Battle, Teams } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
 import {
-  serializeLiveBattle, type EvalWorkerRequest, type EvalWorkerResponse, type WinPaths, type WinPathsMeter, type WinPathsRequest, type WinStep,
+  serializeLiveBattle, type BringMeter, type BringPass, type BringRanking, type BringRankingRequest, type BringReading,
+  type EvalWorkerRequest, type EvalWorkerResponse, type WinPaths, type WinPathsMeter, type WinPathsRequest, type WinStep,
 } from '@fulllifegames/eval-engine';
 import { EvalWorkerClient } from '../../../src/lib/eval/worker-client';
 
@@ -30,6 +31,7 @@ const REQUEST: WinPathsRequest = { side: 'p2', turn: 23, first: { p1: 'move scal
 afterEach(() => {
   workers.length = 0;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('the win-paths job in the client', () => {
@@ -292,5 +294,229 @@ describe('the win-paths job through the worker module', () => {
     } finally {
       client.dispose();
     }
+  });
+});
+
+describe('the bring-ranking job in the client', () => {
+  const SETS = 6;
+  const request = (extra: Partial<BringRankingRequest> = {}): BringRankingRequest => ({
+    side: 'p1', count: 2, format: 'gen9vgc2025regg',
+    teams: { p1: Array.from({ length: 4 }, () => ({}) as PokemonSet), p2: Array.from({ length: 2 }, () => ({}) as PokemonSet) },
+    foe: [{ list: ['A', 'B'], guessed: 0, weight: 1 }], always: [2], tera: false, sleepClause: false, ...extra,
+  });
+  const bringReading = (set: number, pass: BringPass): BringReading =>
+    ({ set, pass, bodies: [`m${set}`], value: pass === 'first' ? set / 10 : (set % 3) / 10, ...(pass === 'played' ? { lead: [`m${set}`], close: [] } : {}) });
+  const shareOf = (worker: FakeWorker) => (worker.posted.find(message => message.type === 'job') as Extract<EvalWorkerRequest, { type: 'job' }>);
+  const bringWorkers = () => jobWorkers().filter(worker => shareOf(worker).job.kind === 'bringRanking');
+
+  async function answerPass(pass: BringPass, answered: Set<FakeWorker>, expectCount?: number): Promise<number[][]> {
+    await vi.waitFor(() => expect(bringWorkers().filter(worker => !answered.has(worker)).length).toBeGreaterThan(0));
+    const fresh = bringWorkers().filter(worker => !answered.has(worker));
+    if (expectCount !== undefined) expect(fresh).toHaveLength(expectCount);
+    const shares: number[][] = [];
+    for (const worker of fresh) {
+      const { id, job } = shareOf(worker);
+      if (job.kind !== 'bringRanking') throw new Error('not a bring job');
+      expect(job.share.pass).toBe(pass);
+      shares.push(job.share.sets);
+      answered.add(worker);
+      worker.say({ type: 'jobResult', id, result: { kind: 'bringRanking', readings: job.share.sets.map(set => bringReading(set, pass)) } });
+    }
+    return shares;
+  }
+
+  const cores = (count: number) => vi.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(count);
+
+  test('the sets of a pass are split over min(2, pool) workers of their own, each message names the share and sends no position', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(12);
+    const client = new EvalWorkerClient();
+    const run = client.bringRanking(request(), 'vgc');
+    const answered = new Set<FakeWorker>();
+    const first = await answerPass('first', answered, 2);
+    expect(first.flat().sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(shareOf(bringWorkers()[0])).toMatchObject({ serializedBattle: '', ruleset: 'vgc', job: { kind: 'bringRanking', request: request() } });
+    await answerPass('played', answered);
+    const ranking = await run;
+    expect(ranking.sets).toHaveLength(SETS);
+    expect(poolWorkers().filter(worker => worker.posted.length > 0)).toHaveLength(0);
+    client.dispose();
+  });
+
+  test('the result is the same for one worker and for two', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    const results: BringRanking[] = [];
+    for (const count of [2, 12]) {
+      vi.restoreAllMocks();
+      cores(count);
+      workers.length = 0;
+      const client = new EvalWorkerClient();
+      const run = client.bringRanking(request(), 'vgc');
+      const answered = new Set<FakeWorker>();
+      await answerPass('first', answered);
+      await answerPass('played', answered);
+      results.push(await run);
+      client.dispose();
+    }
+    expect(results[0]).toEqual(results[1]);
+  });
+
+  test('a one-core pool still reads: one worker holds every set', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(1);
+    const client = new EvalWorkerClient();
+    const run = client.bringRanking(request(), 'vgc');
+    const answered = new Set<FakeWorker>();
+    expect(await answerPass('first', answered, 1)).toEqual([[0, 1, 2, 3, 4, 5]]);
+    await answerPass('played', answered);
+    await run;
+    client.dispose();
+  });
+
+  test('the meter adds the cells of the shares of one pass', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(12);
+    const client = new EvalWorkerClient();
+    const meters: BringMeter[] = [];
+    const run = client.bringRanking(request(), 'vgc', { onMeter: meter => meters.push(meter) });
+    await vi.waitFor(() => expect(bringWorkers()).toHaveLength(2));
+    const [a, b] = bringWorkers();
+    a.say({ type: 'jobMeter', id: shareOf(a).id, meter: { kind: 'bringRanking', meter: { pass: 'first', done: 0, total: 100 } } });
+    expect(meters, 'nothing shows before every share reported its total').toEqual([]);
+    for (const worker of bringWorkers().slice(1)) worker.say({ type: 'jobMeter', id: shareOf(worker).id, meter: { kind: 'bringRanking', meter: { pass: 'first', done: 0, total: 50 } } });
+    expect(meters.at(-1)).toEqual({ pass: 'first', done: 0, total: 150 });
+    b.say({ type: 'jobMeter', id: shareOf(b).id, meter: { kind: 'bringRanking', meter: { pass: 'first', done: 30, total: 50 } } });
+    a.say({ type: 'jobMeter', id: shareOf(a).id, meter: { kind: 'bringRanking', meter: { pass: 'first', done: 10, total: 100 } } });
+    expect(meters.at(-1)).toEqual({ pass: 'first', done: 40, total: 150 });
+    run.catch(() => undefined);
+    client.dispose();
+  });
+
+  test('the played pass opens with a meter that counts the sets it reads beyond the best of the first pass', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(12);
+    const client = new EvalWorkerClient();
+    const meters: BringMeter[] = [];
+    const six = Array.from({ length: 6 }, () => ({}) as PokemonSet);
+    const run = client.bringRanking(request({ teams: { p1: six, p2: six } }), 'vgc', { onMeter: meter => meters.push(meter) });
+    const answered = new Set<FakeWorker>();
+    await answerPass('first', answered);
+    await vi.waitFor(() => expect(meters.at(-1)).toMatchObject({ pass: 'played', done: 0, total: 0 }));
+    expect(meters.at(-1)).toMatchObject({ beyondBest: 1 });
+    run.catch(() => undefined);
+    client.dispose();
+  });
+
+  test('turn 1 streams set by set: the rows stand in the first reading\'s order after the first pass, and each played set fills its row', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(12);
+    const client = new EvalWorkerClient();
+    const partials: BringRanking[] = [];
+    const run = client.bringRanking(request(), 'vgc', { onPartial: ranking => partials.push(ranking) });
+    const answered = new Set<FakeWorker>();
+    await answerPass('first', answered);
+    await vi.waitFor(() => expect(bringWorkers().length).toBeGreaterThan(2));
+    expect(partials).toHaveLength(1);
+    expect(partials[0]).toMatchObject({ playing: SETS, sets: [5, 4, 3, 2, 1, 0].map(set => ({ set, first: set / 10 })) });
+    expect(partials[0].sets.every(row => row.value === undefined)).toBe(true);
+    const played = bringWorkers().filter(worker => !answered.has(worker));
+    expect(played.map(worker => { const { job } = shareOf(worker); return job.kind === 'bringRanking' ? job.share.sets : []; })).toEqual([[5, 3, 1], [4, 2, 0]]);
+    const second = played[1];
+    second.say({ type: 'jobStep', id: shareOf(second).id, step: { kind: 'bringRanking', step: bringReading(4, 'played') } });
+    expect(partials).toHaveLength(2);
+    expect(partials[1].sets.map(row => row.set)).toEqual([5, 4, 3, 2, 1, 0]);
+    expect(partials[1].sets[1]).toMatchObject({ set: 4, first: 0.4, value: 0.1, lead: ['m4'] });
+    expect(partials[1].sets.filter(row => row.value !== undefined)).toHaveLength(1);
+    await answerPass('played', answered);
+    expect((await run).playing).toBeUndefined();
+    client.dispose();
+  });
+
+  test('a stopped list keeps the sets it finished: the next run of the same request reads only the missing ones and shows the played rows at once', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(12);
+    const client = new EvalWorkerClient();
+    const stopped = new AbortController();
+    const firstRun = client.bringRanking(request(), 'vgc', { signal: stopped.signal });
+    const lost = expect(firstRun).rejects.toThrow('cancelled');
+    const answered = new Set<FakeWorker>();
+    await answerPass('first', answered);
+    await vi.waitFor(() => expect(bringWorkers().length).toBeGreaterThan(2));
+    const [one, two] = bringWorkers().filter(worker => !answered.has(worker));
+    one.say({ type: 'jobStep', id: shareOf(one).id, step: { kind: 'bringRanking', step: bringReading(5, 'played') } });
+    two.say({ type: 'jobStep', id: shareOf(two).id, step: { kind: 'bringRanking', step: bringReading(4, 'played') } });
+    stopped.abort();
+    await lost;
+    const before = bringWorkers().length;
+    const partials: BringRanking[] = [];
+    const again = client.bringRanking(request(), 'vgc', { onPartial: ranking => partials.push(ranking) });
+    await vi.waitFor(() => expect(bringWorkers().length).toBeGreaterThan(before));
+    const fresh = bringWorkers().slice(before);
+    expect(fresh.map(worker => { const { job } = shareOf(worker); return job.kind === 'bringRanking' ? [job.share.pass, job.share.sets] : []; })).toEqual([['played', [3, 1]], ['played', [2, 0]]]);
+    expect(partials.at(-1)?.sets.filter(row => row.value !== undefined).map(row => row.set)).toEqual([5, 4]);
+    await answerPass('played', new Set(bringWorkers().slice(0, before)));
+    const ranking = await again;
+    expect(ranking.sets.map(row => row.set).sort()).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(ranking.sets.every(row => row.value !== undefined)).toBe(true);
+    client.dispose();
+  });
+
+  test('an abort ends every worker of the job and rejects; a sweep cancel leaves them', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(12);
+    const client = new EvalWorkerClient();
+    const pair = client.evalPair('{"position":1}', 'move a', 'move b', { depth: 1, samples: 1, tera: false, ruleset: 'standard' });
+    pair.catch(() => undefined);
+    const controller = new AbortController();
+    const run = client.bringRanking(request(), 'vgc', { signal: controller.signal });
+    const failed = expect(run).rejects.toThrow('cancelled');
+    await vi.waitFor(() => expect(bringWorkers()).toHaveLength(2));
+    client.cancel();
+    expect(bringWorkers().some(worker => worker.terminated)).toBe(false);
+    controller.abort();
+    await failed;
+    expect(bringWorkers().every(worker => worker.terminated)).toBe(true);
+    client.dispose();
+  });
+
+  test('a worker that fails ends the others and rejects with its message', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(12);
+    const client = new EvalWorkerClient();
+    const run = client.bringRanking(request(), 'vgc');
+    const failed = expect(run).rejects.toThrow('bring list: the opponent\'s list names no set of its team');
+    await vi.waitFor(() => expect(bringWorkers()).toHaveLength(2));
+    const [first] = bringWorkers();
+    first.say({ type: 'error', id: shareOf(first).id, message: 'bring list: the opponent\'s list names no set of its team' });
+    await failed;
+    expect(bringWorkers().every(worker => worker.terminated)).toBe(true);
+    client.dispose();
+  });
+
+  test('a signal that is aborted already starts no worker', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    const client = new EvalWorkerClient();
+    const controller = new AbortController();
+    controller.abort();
+    await expect(client.bringRanking(request(), 'vgc', { signal: controller.signal })).rejects.toThrow('cancelled');
+    expect(workers).toHaveLength(0);
+  });
+
+  test('a finished list is kept per request and rule set; another request starts workers again', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(2);
+    const client = new EvalWorkerClient();
+    const run = client.bringRanking(request(), 'vgc');
+    const answered = new Set<FakeWorker>();
+    await answerPass('first', answered);
+    await answerPass('played', answered);
+    const ranking = await run;
+    const count = workers.length;
+    await expect(client.bringRanking(request(), 'vgc')).resolves.toEqual(ranking);
+    expect(workers).toHaveLength(count);
+    client.bringRanking(request({ always: [3] }), 'vgc').catch(() => undefined);
+    client.bringRanking(request(), 'champions').catch(() => undefined);
+    await vi.waitFor(() => expect(workers.length).toBeGreaterThan(count));
+    client.dispose();
   });
 });

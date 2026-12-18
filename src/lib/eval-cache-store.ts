@@ -1,5 +1,5 @@
 import {
-  type EvalResult, type StaticRuleset, type TeraAllowance, type TurnSensitivity, type TurnVerification, type WinPaths, type WinPathsRequest,
+  type BringRanking, type BringRankingRequest, type EvalResult, type StaticRuleset, type TeraAllowance, type TurnSensitivity, type TurnVerification, type WinPaths, type WinPathsRequest,
   searchBudgetTag, teraKey,
 } from '@fulllifegames/eval-engine';
 
@@ -30,10 +30,19 @@ export interface StoredWinPaths {
   savedAt: number;
 }
 
+export interface StoredBringRanking {
+  key: string;
+  kind: 'bringRanking';
+  ranking: BringRanking;
+  savedAt: number;
+}
+
 // Bump when the engine's numbers change meaning: persisted results of another version never resurface.
 const EVAL_ENGINE_CACHE_VERSION = 84;
 
 const WIN_PATHS_STORE_VERSION = 1;
+
+const BRING_STORE_VERSION = 2;
 
 const versionTag = (): string => {
   const tag = searchBudgetTag();
@@ -62,6 +71,12 @@ function digest(text: string): string {
 
 export function winPathsStoreKey(cacheKey: string, ruleset: StaticRuleset, request: WinPathsRequest): string {
   return `${versionTag()}|${cacheKey}|winpaths${WIN_PATHS_STORE_VERSION}:${digest(JSON.stringify([ruleset, request]))}`;
+}
+
+export const bringKeyMarker = (): string => `|bring${BRING_STORE_VERSION}:`;
+
+export function bringStoreKey(cacheKey: string, ruleset: StaticRuleset, request: BringRankingRequest): string {
+  return `${versionTag()}|${cacheKey}${bringKeyMarker()}${digest(JSON.stringify([ruleset, request]))}`;
 }
 
 export function evalStorePrefix(replayId: string): string {
@@ -149,6 +164,23 @@ export async function loadStoredWinPaths(key: string): Promise<StoredWinPaths | 
   });
 }
 
+export async function loadStoredBringRanking(key: string): Promise<StoredBringRanking | null> {
+  const db = await openDb();
+  if (!db) return null;
+  return new Promise(resolve => {
+    try {
+      const request = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
+      request.onsuccess = () => {
+        const value = request.result as StoredBringRanking | undefined;
+        resolve(value && value.key === key && value.kind === 'bringRanking' ? value : null);
+      };
+      request.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 /** One transaction for every stored eval of a replay; null when the store is unavailable (callers read singly). */
 export async function loadStoredEvalsByPrefix(prefix: string): Promise<Map<string, StoredEval> | null> {
   const db = await openDb();
@@ -176,7 +208,7 @@ export async function loadStoredWinPathsByPrefix(prefix: string): Promise<Stored
     try {
       const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
       const request = db.transaction(STORE, 'readonly').objectStore(STORE).getAll(range);
-      request.onsuccess = () => resolve((request.result as (StoredEval | StoredWinPaths)[]).filter((value): value is StoredWinPaths => 'kind' in value));
+      request.onsuccess = () => resolve((request.result as (StoredEval | StoredWinPaths | StoredBringRanking)[]).filter((value): value is StoredWinPaths => 'kind' in value && value.kind === 'winPaths'));
       request.onerror = () => resolve(null);
     } catch {
       resolve(null);
@@ -184,7 +216,22 @@ export async function loadStoredWinPathsByPrefix(prefix: string): Promise<Stored
   });
 }
 
-async function put(value: StoredEval | StoredWinPaths): Promise<void> {
+export async function loadStoredBringRankingsByPrefix(prefix: string): Promise<StoredBringRanking[] | null> {
+  const db = await openDb();
+  if (!db) return null;
+  return new Promise(resolve => {
+    try {
+      const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+      const request = db.transaction(STORE, 'readonly').objectStore(STORE).getAll(range);
+      request.onsuccess = () => resolve((request.result as (StoredEval | StoredWinPaths | StoredBringRanking)[]).filter((value): value is StoredBringRanking => 'kind' in value && value.kind === 'bringRanking'));
+      request.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function put(value: StoredEval | StoredWinPaths | StoredBringRanking): Promise<void> {
   const db = await openDb();
   if (!db) return;
   await new Promise<void>(resolve => {
@@ -203,3 +250,5 @@ async function put(value: StoredEval | StoredWinPaths): Promise<void> {
 export const saveStoredEval = (value: StoredEval): Promise<void> => put(value);
 
 export const saveStoredWinPaths = (value: StoredWinPaths): Promise<void> => put(value);
+
+export const saveStoredBringRanking = (value: StoredBringRanking): Promise<void> => put(value);
