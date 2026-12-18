@@ -97,7 +97,7 @@ A body the log never showed, filled in for a side that never showed its whole te
 _Avoid_: placeholder
 
 **Stand-in move**:
-The move the reconstruction gives a body that never acts in a logged turn: its slowest move at priority 0 or below, so the turn keeps the log's order (`slowestRequestMove`), or, for a body whose cant line stands before a logged action, the move that keeps its place in the turn (`cantStandIn`). It is not the fill that grades a doubles slot without a choice: that fill is the best row whose part the order bound allows (see Stay-in in EVALUATION.md).
+The move the reconstruction gives a body that never acts in a logged turn: its slowest move at priority 0 or below, so the turn keeps the log's order (`slowestRequestMove`), or, for a body whose cant line stands before a logged action, the move that keeps its place in the turn (`cantStandIn`). It is not the fill that grades a doubles slot without a choice or a held slot: that fill is the best row whose part the order bound allows (see Stay-in and Held slot in EVALUATION.md), and the held bound reads the same order rules as `cantStandIn`.
 
 **Short side**:
 In a bring-limited game (VGC, Champions VGC, Battle Stadium Singles), a side whose log shows fewer bodies than the game's bring count, because the game ended before its last brought body entered. The engine plays the fielded bodies and one guess for each missing body, taken from the team preview and the format's usage statistics. It searches each set of guesses (the code calls one a world; at most three, the likeliest by usage) and blends the values by usage. The app marks the guess "Not fielded (guessed from usage)" and plays the likeliest set in the What-if, Let it play out and the stored positions (`packages/eval-engine/src/branch/bring-worlds.ts`).
@@ -131,6 +131,10 @@ A turn on which a side's card prints an inaccuracy, a mistake or a blunder. A si
 **Reference row**:
 The row a turn's grade is measured against: the engine's top row, or, when a slot of the played turn has no logged choice, the best row that keeps the played stand-in's part in that slot. EVALUATION.md uses it for the loss, the verdict tier and the doubles slot grading.
 _Avoid_: best row (when a slot without a choice moves the reference)
+
+**Held slot**:
+A slot that chose a move the log never shows: its own cant line came first (a flinch, sleep, Taunt), or it was forced out after the turn's first move (Eject Button) or dragged (Roar). A chosen switch always runs before every move, so a held slot's fill is never a switch; the engine fills it with the best move the turn order allows, and with the named move where the cant line names the click (`PlayedTurn.held`, `heldSlots`).
+_Avoid_: hidden slot (when the log proves a move)
 
 **Game review**:
 The fold under the game report and under each turn's card, closed at first and kept open or closed while the game stays loaded, that lists, per player, the graded turns (inaccuracy, mistake or blunder) with the played value, the engine's value, the loss, and the engine line and the played line with a ▶ Play button each. The graph marks the same turns, a circle for player 1 and a square for player 2, with a line under the graph that names each shape. The row of the shown turn is marked, and a click on a row's turn shows that turn's card above the review. A game that reached its endgame adds an Endgame row for the player who lost.
