@@ -41,8 +41,8 @@ export function MiniBar({ value }: { value: number }) {
 }
 
 /** Untracked (doubles): only the engine's preferred line, no played/blame. */
-export function EngineRow({ name, side, onExplore, opponentReads, rowLines }: {
-  name: string; side: SideAnalysis; onExplore?: (choice: RankedChoice) => void; opponentReads?: boolean;
+export function EngineRow({ name, playerNames, side, onExplore, opponentReads, rowLines }: {
+  name: string; playerNames: readonly [string, string]; side: SideAnalysis; onExplore?: (choice: RankedChoice) => void; opponentReads?: boolean;
   rowLines?: { result: EvalResult | null | undefined; side: 'p1' | 'p2' };
 }) {
   if (!side.best) return null;
@@ -57,7 +57,7 @@ export function EngineRow({ name, side, onExplore, opponentReads, rowLines }: {
           engine: <ExplorableLabel label={best.label} onClick={onExplore && (() => onExplore(best))} opponentReads={opponentReads} reply={reply} /> ({winPctText(best.ev, side.faintedFraction)})
         </span>
         {tail && tail.length > 0 && (
-          <span className="ps-eval-line">then {formatLine(tail)}</span>
+          <span className="ps-eval-line">then {formatLine(tail, playerNames)}</span>
         )}
       </div>
     </div>

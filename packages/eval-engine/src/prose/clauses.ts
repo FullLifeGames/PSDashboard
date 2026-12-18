@@ -5,6 +5,8 @@ import { winDeltaText, winPctText } from '../winprob.ts';
 import { formatLine } from './line.ts';
 import { cameInstead, choiceNoun, conditionalNote, displayBest, nullNote, oddsNote, oddsPart, partnerWas, phrase, phraseReplies, playedLabel, playedVerb } from './phrases.ts';
 
+type PlayerNames = readonly [string, string];
+
 function readClause(name: string, side: SideAnalysis, opponent: SideAnalysis, opponentName: string): string | null {
   if (!side.riskPaidOff || !side.played || !side.safe) return null;
   const came = opponent.played ? `; ${cameInstead(opponentName, opponent)}` : '';
@@ -41,14 +43,16 @@ function partialNote(side: SideAnalysis, verb: 'graded' | 'credited'): string {
 }
 
 /** `praised` false (the side lost ground) silences a paid-off read; no misplay clause takes its place. */
-export function sideClause(name: string, side: SideAnalysis, opponent: SideAnalysis, praised = true, opponentName = 'the opponent'): string | null {
+export function sideClause(
+  name: string, side: SideAnalysis, opponent: SideAnalysis, praised = true, opponentName = 'the opponent', playerNames: PlayerNames = ['Player 1', 'Player 2'],
+): string | null {
   if (side.riskPaidOff && !praised) return null;
-  const clause = readClause(name, side, opponent, opponentName) ?? mistakeClause(name, side, opponent, opponentName);
+  const clause = readClause(name, side, opponent, opponentName) ?? mistakeClause(name, side, opponent, opponentName, playerNames);
   return clause ? `${clause}${partialNote(side, 'graded')}` : null;
 }
 
-const lineOf = (choice: { line?: { p1: string; p2: string }[] }) =>
-  choice.line && choice.line.length > 0 ? `, then ${formatLine(choice.line)}` : '';
+const lineOf = (choice: { line?: { p1: string; p2: string }[] }, playerNames: PlayerNames) =>
+  choice.line && choice.line.length > 0 ? `, then ${formatLine(choice.line, playerNames)}` : '';
 
 // Neutral framing: "safe", not "better", because maximin's guarantee only holds the current assessment.
 function unpunishedReadClause(
@@ -60,6 +64,7 @@ function unpunishedReadClause(
   safe: RankedChoice,
   why: string,
   caveat: string,
+  playerNames: PlayerNames,
 ): string {
   const came = played.punishedBy && opponent.played
     ? `its floor risked ${phraseReplies(played.punishedBy)} (down to ${winPctText(played.worstCase, side.faintedFraction)}); ${cameInstead(opponentName, opponent)}`
@@ -68,7 +73,7 @@ function unpunishedReadClause(
     ? `a read against the opponent's tendencies: ${came}`
     : `a read: ${came}`;
   return `${name} ${playedVerb(playedLabel(side))} as ${framing}. ` +
-    `The engine's safe line was ${phrase(safe.label)} (${winPctText(safe.worstCase, side.faintedFraction)} guaranteed)${lineOf(safe)}.${why}${caveat}${oddsNote(side)}`;
+    `The engine's safe line was ${phrase(safe.label)} (${winPctText(safe.worstCase, side.faintedFraction)} guaranteed)${lineOf(safe, playerNames)}.${why}${caveat}${oddsNote(side)}`;
 }
 
 // A null-swapped recommendation drops the PV line and the why clause: both belong to the true best.
@@ -79,9 +84,10 @@ function punishedMisplayClause(
   best: RankedChoice,
   why: string,
   caveat: string,
+  playerNames: PlayerNames,
 ): string {
   const shown = displayBest(side);
-  const line = shown.swapped ? '' : lineOf(best);
+  const line = shown.swapped ? '' : lineOf(best, playerNames);
   const reasons = `${shown.swapped ? '' : why}${caveat}${nullNote(side)}${conditionalNote(side)}${oddsNote(side)}`;
   if (side.tier === 'blunder') {
     return `${name} ${playedVerb(playedLabel(side))} (${winPctText(played.ev, side.faintedFraction)}), ` +
@@ -91,7 +97,7 @@ function punishedMisplayClause(
     `safer was ${phrase(shown.label)} (${winPctText(shown.ev, side.faintedFraction)})${line}.${reasons}`;
 }
 
-function mistakeClause(name: string, side: SideAnalysis, opponent: SideAnalysis, opponentName: string): string | null {
+function mistakeClause(name: string, side: SideAnalysis, opponent: SideAnalysis, opponentName: string, playerNames: PlayerNames): string | null {
   if (side.sacrifice) return null;
   if ((side.tier !== 'mistake' && side.tier !== 'blunder') || !side.played || !side.best) return null;
   const difference = diffChoices(side.played, side.best);
@@ -102,9 +108,9 @@ function mistakeClause(name: string, side: SideAnalysis, opponent: SideAnalysis,
     : '';
   if (side.safeAgainstClick && !side.riskPaidOff) return heldRiskClause(name, side);
   if (side.riskUnpunished && side.safe) {
-    return unpunishedReadClause(name, side, opponent, opponentName, side.played, side.safe, why, caveat);
+    return unpunishedReadClause(name, side, opponent, opponentName, side.played, side.safe, why, caveat, playerNames);
   }
-  return punishedMisplayClause(name, side, side.played, side.best, why, caveat);
+  return punishedMisplayClause(name, side, side.played, side.best, why, caveat, playerNames);
 }
 
 /** Praise, never a verdict; `rolled` false words the rider's swing as one with no roll behind it. */

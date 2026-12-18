@@ -110,7 +110,7 @@ for (const [width, kind, replay] of [[390, 'singles', singlesReplay], [1366, 'Ch
 }
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-  test(`${reducedMotion}: a failed Smogon load shows its text, then fades out ${reducedMotion === 'reduce' ? 'without steps' : 'in steps'} and stays in the page`, async ({ page }) => {
+  test(`${reducedMotion}: a failed Smogon load shows its text, then goes ${reducedMotion === 'reduce' ? 'without a fade' : 'with a fade'} and stays in the page`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.emulateMedia({ reducedMotion });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -145,6 +145,26 @@ test('390 px: the format, both names and the Smogon status each show whole on a 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   release();
 });
+
+for (const [kind, replay] of [['singles', singlesReplay], ['Doubles OU', dockReplays[1]], ['Champions VGC', dockReplays[3]]] as const) {
+  test(`390 px, ${kind}: "vs" never ends a line, it shares one with the second name`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const release = await openHeld(page, { ...replay, format: FORMAT, players: ['PsychedelicDawgII', 'VillagerZz'] });
+    release();
+    const second = page.locator('.ps-topbar-match .ps-player').nth(1);
+    await expect(second).toHaveAttribute('title', 'VillagerZz');
+    const tops = await page.evaluate(() => {
+      const versus = [...document.querySelectorAll('.ps-topbar-match span')].find(element => element.textContent === 'vs')!;
+      const names = document.querySelectorAll('.ps-topbar-match .ps-player');
+      const rect = (element: Element) => element.getBoundingClientRect();
+      return { vsTop: rect(versus).top, vsBottom: rect(versus).bottom, secondTop: rect(names[1]).top, secondBottom: rect(names[1]).bottom };
+    });
+    const message = JSON.stringify(tops);
+    expect(tops.vsTop, message).toBeLessThan(tops.secondBottom);
+    expect(tops.secondTop, message).toBeLessThan(tops.vsBottom);
+  });
+}
 
 async function openSetupPanel(page: Page, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport);

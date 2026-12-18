@@ -26,10 +26,16 @@ function playedRawLabel(side: SideAnalysis): string | undefined {
     : side.playedRaw?.name;
 }
 
-export function playedSlotsLabel(side: SideAnalysis): string | undefined {
+export function playedSlotsLabel(side: SideAnalysis, own?: readonly string[], foe?: readonly string[]): string | undefined {
+  const targetOf = (loc: number | null | undefined): string | undefined =>
+    loc ? (loc > 0 ? foe?.[loc - 1] : own?.[-loc - 1]) || undefined : undefined;
   return side.playedSlots
     ?.filter((action): action is NonNullable<typeof action> => action !== null)
-    .map(action => (action.kind === 'switch' ? `→ ${action.species ?? action.name}` : action.name))
+    .map(action => {
+      if (action.kind === 'switch') return `→ ${action.species ?? action.name}`;
+      const target = targetOf(action.targetLoc);
+      return target ? `${action.name}→${target}` : action.name;
+    })
     .join(' + ');
 }
 
@@ -61,10 +67,10 @@ export function noChoiceOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | un
   return { ...of('p1'), ...of('p2') };
 }
 
-export function playedTextFor(side: SideAnalysis, names?: readonly string[]): { acted: boolean; playedText: string; noChoice?: string } {
+export function playedTextFor(side: SideAnalysis, names?: readonly string[], foeNames?: readonly string[]): { acted: boolean; playedText: string; noChoice?: string } {
   if (side.neverActed) return { acted: false, playedText: neverActedText(side) };
   const playedRawName = playedRawLabel(side);
-  const slotText = playedSlotsLabel(side);
+  const slotText = playedSlotsLabel(side, names, foeNames);
   if (side.noChoiceSlots?.length) {
     const noChoice = noChoiceText(side.noChoiceSlots, names);
     if (!slotText) return { acted: false, playedText: noChoice };

@@ -26,6 +26,13 @@ describe('turn copy', () => {
     expect(playedTextFor(side({}))).toEqual({ acted: false, playedText: 'choice never surfaced' });
   });
 
+  test('doubles: a played move names its target like the engine label does, a foe by its slot and an ally by its own', () => {
+    const slots = [{ kind: 'move', name: 'Fake Out', targetLoc: 1 }, { kind: 'move', name: 'Drain Punch', targetLoc: 2 }, { kind: 'move', name: 'Helping Hand', targetLoc: -1 }, { kind: 'move', name: 'Protect', targetLoc: null }] as SideAnalysis['playedSlots'];
+    expect(playedTextFor(side({ playedSlots: slots }), ['Rillaboom', 'Conkeldurr'], ['Incineroar', 'Ursaluna-Bloodmoon']).playedText)
+      .toBe("Fake Out→Incineroar + Drain Punch→Ursaluna-Bloodmoon + Helping Hand→Rillaboom + Protect (not among the engine's candidates)");
+    expect(playedTextFor(side({ playedSlots: slots })).playedText).toBe("Fake Out + Drain Punch + Helping Hand + Protect (not among the engine's candidates)");
+  });
+
   test('the comparison target is the best line, the safe line for a risk, or the null-move alternative', () => {
     const best = ranked('Earthquake', 0.4);
     const safe = ranked('Protect', 0.1, 0.05);

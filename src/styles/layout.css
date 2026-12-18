@@ -73,11 +73,21 @@
   flex: 0 1000000 auto;
   min-width: 56px;
 }
-.ps-topbar-match > .ps-player {
+.ps-topbar-match > .ps-player,
+.ps-versus > .ps-player {
   min-width: 44px;
 }
+.ps-topbar-match > .ps-versus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ps-versus > .ps-player {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-/* The Smogon lines hang under the bar's right end: a line that comes or goes never moves Game under a finger. */
 .ps-topbar-match > .ps-topbar-status {
   position: absolute;
   top: 100%;
@@ -103,12 +113,12 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ps-topbar-match > .ps-topbar-status:not(:has(.ps-topbar-status-loading)) {
-    animation-name: ps-status-hide;
+    animation: ps-status-hide 8s step-end forwards;
   }
 }
 @keyframes ps-status-hide {
-  0%, 99.99% { opacity: 1; }
-  100% { opacity: 0; }
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 .ps-format-tag {
