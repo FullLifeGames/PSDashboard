@@ -3,7 +3,10 @@ import { normalizeLineEndings, normalizeLines } from './line-endings.ts';
 import { isPivotMove } from './pivot-moves.ts';
 import { detectSacks as detectSacksOfLf, type SackInfo } from './turn-analysis/sacks.ts';
 
+import { activationLines, fellMark, trackLine, type FellMark, type FellTrack } from './played-marks.ts';
+
 export type { SackInfo } from './turn-analysis/sacks.ts';
+export type { FellMark, LoggedMove } from './played-marks.ts';
 
 /** The sack each side made this turn; it also passes the line-ending door, since a '\r' hid every faint pattern. */
 export function detectSacks(events: string[], snapshotBefore: TurnSnapshot | null, rules: GameRules): { p1?: SackInfo; p2?: SackInfo } {
@@ -23,15 +26,6 @@ export interface PlayedAction {
   /** Doubles sim target location: 1/2 foe slots, negative own side, null when the line names no slot target. */
   targetLoc?: number | null;
   pivotTarget?: string;
-}
-
-export interface LoggedMove { slot: string; move: string }
-
-/** A slot that did not act, with the moves the log shows ahead of that point (`branch/action-bound.ts`); plain data. */
-export interface FellMark {
-  before: LoggedMove[];
-  speedMoved: boolean;
-  activations: string[];
 }
 
 /** What the order rules exclude for a body that fell before acting: move ids it cannot have picked, and a switch. */
@@ -71,45 +65,6 @@ const slotOf = (pokemonRef: string): { side: SideId; slot: number } | null => {
 };
 
 const nickname = (pokemonRef: string): string => pokemonRef.replace(/^p[12][a-c]: /, '');
-
-/** `|move|` lines count unless a `[from]` tag says another effect ran them (Dancer, Magic Bounce, Sleep Talk). */
-export function loggedMoves(lines: readonly string[]): LoggedMove[] {
-  const out: LoggedMove[] = [];
-  for (const line of lines) {
-    const parts = line.split('|');
-    const mover = /^p[12][a-d](?=:)/.exec(parts[2] ?? '');
-    if (parts[1] !== 'move' || !mover) continue;
-    if (parts.slice(5).some(tag => tag.startsWith('[from]') && !tag.startsWith('[from]lockedmove'))) continue;
-    out.push({ slot: mover[0], move: parts[3] ?? '' });
-  }
-  return out;
-}
-
-const SPEED_MOVING = new Set([
-  '-sidestart', '-sideend', '-fieldstart', '-fieldend', '-weather', '-curestatus', '-item', '-enditem', '-ability', '-endability',
-  '-formechange', '-detailschange', '-transform', '-mega', '-burst', '-swapboost', '-copyboost', '-clearboost', '-clearallboost',
-  '-clearnegativeboost', '-clearpositiveboost', '-invertboost',
-]);
-
-const movesSpeed = (parts: string[]): boolean =>
-  SPEED_MOVING.has(parts[1] ?? '') ||
-  ((parts[1] === '-boost' || parts[1] === '-unboost' || parts[1] === '-setboost') && parts[3] === 'spe') ||
-  (parts[1] === '-status' && parts[3] === 'par');
-
-interface FellTrack { moves: LoggedMove[]; speedMoved: boolean }
-
-function trackLine(track: FellTrack, line: string, parts: string[]): void {
-  track.moves.push(...loggedMoves([line]));
-  if (movesSpeed(parts)) track.speedMoved = true;
-}
-
-const fellMark = (track: FellTrack, ref: string, activations: string[]): FellMark => ({
-  before: track.moves.filter(action => action.slot !== ref.slice(0, 3)),
-  speedMoved: track.speedMoved,
-  activations: [...activations],
-});
-
-const activationLines = (lines: string[]): string[] => lines.filter(line => line.startsWith('|-activate|'));
 
 interface PlayedScan {
   dex: RulesDex;
