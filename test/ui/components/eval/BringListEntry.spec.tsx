@@ -94,6 +94,24 @@ describe('BringListEntry', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
   });
 
+  test('after the first pass the rows show under the bar; a waiting row says "quick look" and loses it when its turn 1 is played', () => {
+    const sets = (done: boolean): BringRanking['sets'] => [
+      { set: 3, bodies: ['A', 'B', 'C', 'D'], first: value(64), ...(done ? { value: value(70), lead: ['A', 'B'], close: [] } : {}) },
+      { set: 1, bodies: ['E', 'F', 'G', 'H'], first: value(60) },
+      { set: 2, bodies: ['I', 'J', 'K', 'L'], first: value(50) },
+    ];
+    const run = (done: boolean): BringListRun => ({
+      status: 'running', request: request('p1', 4, 6, [1]), meter: { pass: 'played', done: 9, total: 72 }, ranking: { side: 'p1', count: 4, playing: 2, sets: sets(done) },
+    });
+    const { container, rerender } = render(<BringListEntry host={host({ runs: { p1: run(false), p2: null } })} playerNames={names} />);
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '13');
+    const rows = () => [...container.querySelectorAll('.bring-list > li')].map(row => row.textContent);
+    expect(rows()).toEqual(['1.A, B, C, D64%quick look', '2.E, F, G, H brought60%quick lookthe lead rows at the top of the card rank this set\'s leads']);
+    rerender(<BringListEntry host={host({ runs: { p1: run(true), p2: null } })} playerNames={names} />);
+    expect(rows()).toEqual(['1.Lead A + B70%back: C, D', '2.E, F, G, H brought60%quick lookthe lead rows at the top of the card rank this set\'s leads']);
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+  });
+
   test('before the first meter the bar shows work without a number', () => {
     const run = { status: 'running', request: request('p1', 4, 6, [1]), ranking: null, meter: null } as BringListRun;
     render(<BringListEntry host={host({ runs: { p1: run, p2: null } })} playerNames={names} />);

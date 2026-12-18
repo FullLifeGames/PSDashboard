@@ -137,6 +137,25 @@ describe('the bring list view', () => {
     expect(bringView(VGC, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben' }).rows[1].label).toBe('Lead Rillaboom + Zamazenta-Crowned');
   });
 
+  test('while turn 1 plays: the rows keep the first reading\'s order, a played row reads its value, a waiting row its quick look, marked', () => {
+    const brought = ['Calyrex-Shadow', 'Rillaboom', 'Urshifu-Rapid-Strike', 'Zamazenta-Crowned'];
+    const running: BringRanking = { side: 'p1', count: 4, playing: 3, sets: [
+      { set: 9, bodies: ['Calyrex-Shadow', 'Incineroar', 'Rillaboom', 'Zamazenta-Crowned'], first: value(66) },
+      { ...played(4, VGC.sets[0].bodies, ['Incineroar', 'Rillaboom'], 72, [['Rillaboom', 'Zamazenta-Crowned']]), first: value(64) },
+      { set: 2, bodies: brought, first: value(60) },
+      { set: 1, bodies: ['Incineroar', 'Tornadus', 'Urshifu-Rapid-Strike', 'Zamazenta-Crowned'], first: value(55) },
+    ] };
+    const view = bringView(running, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben' });
+    expect(view.rows.map(row => [row.rank, row.percentText, row.waiting, row.gap])).toEqual([
+      [1, '66%', 'quick look', null], [2, '72%', null, null], [3, '60%', 'quick look', null],
+    ]);
+    expect(view.rows[0]).toMatchObject({ label: 'Calyrex-Shadow, Incineroar, Rillaboom, Zamazenta-Crowned', badge: null, back: null, close: null, note: null });
+    expect(view.rows[1]).toMatchObject({ label: 'Lead Incineroar + Rillaboom', back: 'back: Urshifu-Rapid-Strike, Zamazenta-Crowned', close: 'also close: lead Rillaboom + Zamazenta-Crowned' });
+    expect(view.rows[2]).toMatchObject({ label: brought.join(', '), badge: 'brought' });
+    expect(view.rest?.sets).toEqual(['Incineroar, Tornadus, Urshifu-Rapid-Strike, Zamazenta-Crowned']);
+    expect(bringView(VGC, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben' }).rows.map(row => row.waiting)).toEqual([null, null, null, null]);
+  });
+
   test('the failure sentence', () => {
     expect(BRING_FAILED).toBe('The list could not be built.');
   });

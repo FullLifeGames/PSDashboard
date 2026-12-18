@@ -37,6 +37,7 @@ function Row({ row }: { row: BringRowView }) {
           <MiniBar value={(row.percent - 50) / 50} />
           {row.percentText}
           {row.gap && <span style={{ color: '#778' }}>{row.gap}</span>}
+          {row.waiting && <span style={{ color: '#778' }}>{row.waiting}</span>}
         </span>
       </span>
       {lines.length > 0 && <span className="ps-eval-line">{lines.join(' · ')}</span>}
@@ -44,7 +45,7 @@ function Row({ row }: { row: BringRowView }) {
   );
 }
 
-function Finished({ view }: { view: BringListView }) {
+function Ranked({ view }: { view: BringListView }) {
   return (
     <>
       <span className="ps-eval-line">{view.intro}</span>
@@ -82,9 +83,14 @@ function Running({ run }: { run: BringListRun }) {
 
 function Body({ run, players, side, cards }: { run: BringListRun; players: [string, string]; side: BringSide; cards: string[][] }) {
   if (run.status === 'failed') return <span className="ps-eval-line">{BRING_FAILED}</span>;
-  if (run.status === 'running' || !run.ranking) return <Running run={run} />;
   const [own, foe] = side === 'p1' ? players : [players[1], players[0]];
-  return <Finished view={bringView(run.ranking, run.request, { own, foe, cards })} />;
+  const view = run.ranking && bringView(run.ranking, run.request, { own, foe, cards });
+  return (
+    <>
+      {run.status === 'running' && <Running run={run} />}
+      {view && <Ranked view={view} />}
+    </>
+  );
 }
 
 /** One closed fold per offered player under the Turn 0 lead rows; a click runs or stops that player's list. */

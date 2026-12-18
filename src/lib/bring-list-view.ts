@@ -11,6 +11,7 @@ export interface BringRowView {
   percent: number;
   percentText: string;
   gap: string | null;
+  waiting: string | null;
   badge: 'brought' | 'possible' | null;
   back: string | null;
   close: string | null;
@@ -32,7 +33,9 @@ const word = (count: number): string => WORDS[count] ?? String(count);
 export const bringQuestion = (player: string, count: number): string => `Which ${word(count)} should ${player} have brought?`;
 
 const percentOf = (value: number): number => Math.round((value + 1) * 50);
-const joined = (names: readonly string[], cards: readonly (readonly string[])[] = []): string => {
+type Cards = readonly (readonly string[])[] | undefined;
+
+const joined = (names: readonly string[], cards: Cards = []): string => {
   const key = [...names].sort().join('|');
   return (cards.find(card => [...card].sort().join('|') === key) ?? names).join(' + ');
 };
@@ -53,31 +56,40 @@ function shortNotes(ranking: BringRanking, ask: BringAsk, names: { own: string; 
   return notes.length > 0 ? notes.join(' ') : null;
 }
 
+function leadLines(row: BringSetValue, bare: boolean, cards: Cards): Pick<BringRowView, 'label' | 'back' | 'close'> {
+  if (bare) return { label: row.bodies.join(', '), back: null, close: null };
+  const lead = row.lead ?? [];
+  const back = row.bodies.filter(body => !lead.includes(body));
+  const close = row.close?.[0];
+  return {
+    label: `Lead ${joined(lead, cards)}`,
+    back: back.length > 0 ? `back: ${back.join(', ')}` : null,
+    close: close ? `also close: lead ${joined(close, cards)}` : null,
+  };
+}
+
 /** The sentences and rows of one player's list, from the engine's ranking and the request that made it. */
-export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: string; foe: string; cards?: readonly (readonly string[])[] }): BringListView {
+export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: string; foe: string; cards?: Cards }): BringListView {
   const own = ask.always.length === 1 ? 'brought' : 'possible';
-  const played = ranking.sets.filter((row): row is BringSetValue & { value: number } => row.value !== undefined);
-  const top = played.length > 0 ? percentOf(played[0].value) : 0;
-  const rows = played.map((row, index): BringRowView => {
-    const percent = percentOf(row.value);
+  const running = ranking.playing !== undefined;
+  const head = ranking.playing ?? ranking.sets.filter(row => row.value !== undefined).length;
+  const shown = ranking.sets.slice(0, head).map(row => ({ row, percent: percentOf(row.value ?? row.first) }));
+  const top = shown.length > 0 ? shown[0].percent : 0;
+  const rows = shown.map(({ row, percent }, index): BringRowView => {
     const flagged = ask.always.includes(row.set);
-    const lead = row.lead ?? [];
-    const bare = flagged && own === 'brought';
-    const back = row.bodies.filter(body => !lead.includes(body));
-    const close = row.close?.[0];
+    const brought = flagged && own === 'brought';
     return {
-      rank: 1 + played.slice(0, index).filter(earlier => percentOf(earlier.value) !== percent).length,
-      label: bare ? row.bodies.join(', ') : `Lead ${joined(lead, names.cards)}`,
+      rank: running ? index + 1 : 1 + shown.slice(0, index).filter(earlier => earlier.percent !== percent).length,
+      ...leadLines(row, brought || row.value === undefined, names.cards),
       percent,
       percentText: `${percent}%`,
-      gap: top > percent ? `(−${top - percent}%)` : null,
+      gap: !running && top > percent ? `(−${top - percent}%)` : null,
+      waiting: row.value === undefined ? 'quick look' : null,
       badge: flagged ? own : null,
-      back: !bare && back.length > 0 ? `back: ${back.join(', ')}` : null,
-      close: !bare && close ? `also close: lead ${joined(close, names.cards)}` : null,
-      note: bare ? 'the lead rows at the top of the card rank this set\'s leads' : null,
+      note: brought ? 'the lead rows at the top of the card rank this set\'s leads' : null,
     };
   });
-  const rest = ranking.sets.filter(row => row.value === undefined);
+  const rest = ranking.sets.slice(head);
   return {
     intro: `Ranked against the ${word(ask.count)} ${names.foe} brought. ${names.own} could not see them at Team Preview.`,
     note: shortNotes(ranking, ask, names),
