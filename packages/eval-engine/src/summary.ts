@@ -1,7 +1,7 @@
 import { BREADTH_MIN_OPTIONS, CHANCE_THRESHOLD, type SideAnalysis, type TurnAnalysis } from './analysis.ts';
 import { winDeltaText, winPercent } from './winprob.ts';
 import { forcedWinSpeaks } from './turn-analysis/forced-speech.ts';
-import { splitCombinedLabel, standsIn } from './turn-analysis/played-match.ts';
+import { splitCombinedLabel, swingStandsIn } from './turn-analysis/played-match.ts';
 import { chanceRolled } from './turn-analysis/luck.ts';
 import { lostGround, shownAttribution, walkedInto } from './turn-analysis/risk.ts';
 import { caveatWords, choiceSentence, delayClause, forcedQualifier, percentBelowSure, phrase, phraseReplies, rollText } from './prose/phrases.ts';
@@ -139,11 +139,9 @@ function predictiveSentence(analysis: TurnAnalysis, playerNames: PlayerNames): s
     `${phrase(top.read.response)} is the move: ${winDeltaText(top.read.gain)} over ${phrase(top.read.over)} against it.`;
 }
 
-const standingIn = (analysis: TurnAnalysis): boolean => standsIn(analysis.p1) || standsIn(analysis.p2);
-
 function swingSplit(analysis: TurnAnalysis): { text: string; parts: string } {
   const { decisionDelta, chanceDelta } = analysis;
-  if (standingIn(analysis) || decisionDelta === null || chanceDelta === null) return { text: '', parts: 'pushed the same way' };
+  if (swingStandsIn(analysis) || decisionDelta === null || chanceDelta === null) return { text: '', parts: 'pushed the same way' };
   const unrolled = chanceRolled(analysis) === false;
   return {
     text: ` (${winDeltaText(decisionDelta)} expected, ${winDeltaText(chanceDelta)} ${unrolled ? 'with no roll behind it' : 'from the rolls'})`,

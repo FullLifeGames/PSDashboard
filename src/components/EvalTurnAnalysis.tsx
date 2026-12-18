@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   type TurnAnalysis, type LeadAnalysis, type EvalResult, type LeadSideAnalysis, type RankedChoice, type ReadRecommendation,
-  chanceRolled, formatRead, lostGround, summarizeTurn, winDeltaText, winPctText,
+  chanceRolled, formatRead, lostGround, summarizeTurn, swingStandsIn, winDeltaText, winPctText,
 } from '@fulllifegames/eval-engine';
 import { attributionBadge, isPairLead, leadTier } from './eval-badges';
 import { EngineRow } from './eval/analysis-bits';
@@ -139,7 +139,7 @@ export function EvalTurnAnalysis({ analysis, playerNames, reads, onExplore, resu
         <MatrixDialogButton key={analysis.turn} result={result} analysis={analysis} playerNames={playerNames} onPickPair={onPickPair} />
       </div>
       <TurnSummary key={analysis.turn} text={summarizeTurn(analysis, playerNames, slotNames)} />
-      {analysis.decisionDelta !== null && analysis.chanceDelta !== null && <SplitRow analysis={analysis} name={playerNames[0]} />}
+      {analysis.decisionDelta !== null && analysis.chanceDelta !== null && !swingStandsIn(analysis) && <SplitRow analysis={analysis} name={playerNames[0]} />}
       {analysis.playedTracking === false ? (
         <>
           <EngineRow name={playerNames[0]} playerNames={playerNames} side={analysis.p1} onExplore={exploreFor('p1')} opponentReads={opponentReads} rowLines={{ result, side: 'p1' }} />

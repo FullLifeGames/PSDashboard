@@ -323,6 +323,7 @@ value startGameLog
 value starvedSupportCells
 value summarizeAlignment
 value summarizeTurn
+value swingStandsIn
 value switchChoiceKey
 value switchOptionKey
 value takeSimFastReport

@@ -1,6 +1,6 @@
 import type { EvalResult, RankedChoice } from '../types.ts';
 import type { PlayedAction, PlayedBounds, PlayedTurn, SlotBound } from '../played.ts';
-import type { NoChoiceSlot, SideAnalysis } from './types.ts';
+import type { NoChoiceSlot, SideAnalysis, TurnAnalysis } from './types.ts';
 import { dexOf, toId, type GameRules, type RulesDex } from '@fulllifegames/replay-core';
 import { setupMoves } from '../dex-facts/setup.ts';
 
@@ -156,6 +156,9 @@ export const hiddenSlots = (side: Pick<SideAnalysis, 'playedSlots' | 'noChoiceSl
 /** The played line rests on a stand-in: a singles body KO'd before it acted, or a doubles slot with no action. */
 export const standsIn = (side: Pick<SideAnalysis, 'neverActed' | 'noChoiceSlots'>): boolean =>
   side.neverActed === true || (side.noChoiceSlots?.length ?? 0) > 0;
+
+/** Either side's played line rests on a stand-in, so the turn's swing is not split into choices and rolls. */
+export const swingStandsIn = (analysis: Pick<TurnAnalysis, 'p1' | 'p2'>): boolean => standsIn(analysis.p1) || standsIn(analysis.p2);
 
 /** The label of the slots that acted; the whole label when no slot or every slot lacks a choice. */
 export function actedLabel(label: string, noChoice: readonly Pick<NoChoiceSlot, 'slot'>[] | undefined): string {
