@@ -17,7 +17,7 @@ const B_FIRST: PriorityEdge = { a: OFF, b: ON, guess: false };
 type Dex = Battle['dex'];
 type Entry = Record<string, unknown>;
 
-const hasTry = (dex: Dex, id: string): boolean => typeof (dex.moves.getByID(id as ID) as unknown as Entry).onTry === 'function';
+export const hasTry = (dex: Dex, id: string): boolean => typeof (dex.moves.getByID(id as ID) as unknown as Entry).onTry === 'function';
 
 const joined = (record: object): string => {
   let names = '';
