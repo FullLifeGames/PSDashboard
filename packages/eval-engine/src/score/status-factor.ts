@@ -2,7 +2,7 @@ import { PRNG, toID, type Battle, type ID, type Pokemon, type PokemonSet } from 
 import { customGameOf } from '@fulllifegames/replay-core';
 import { categoryAtUse, picksItsCategory, twinBattle } from '../sim-ask/index.ts';
 import { abilitySuppressed } from '../calc/body.ts';
-import { residualFraction, statusResidual } from './races.ts';
+import { residualFraction } from './races.ts';
 import { usableSlots } from './threat.ts';
 
 const PLAYED = new Set(['brn', 'par', 'psn', 'tox']);
@@ -143,12 +143,12 @@ function verdictFor(format: string, ability: string, status: string): Verdict {
   return verdict;
 }
 
-/** The right multiplier under `status`: `applied` where the ability changes nothing, 1 where it is a gain. */
-export function statusRight(format: string, ability: string, status: string, applied: number): number {
+/** The right multiplier under `status`: 1 for a gain, else `applied` plus what the ability gives back unless `read`. */
+export function statusRight(format: string, ability: string, status: string, applied: number, read = false): number {
   const id = toID(ability);
   if (!id || id === 'noability' || applied === 1 || !PLAYED.has(status)) return applied;
   const { recovered } = verdictFor(format, id, status);
-  return recovered >= 1 ? 1 : applied + (1 - applied) * recovered;
+  return recovered >= 1 ? 1 : read ? applied : applied + (1 - applied) * recovered;
 }
 
 /** Whether the dice of the idle turn decide what the ability gives back (Shed Skin: a cure a third of the time). */
@@ -254,21 +254,29 @@ function halvedBy(pokemon: Pokemon, ability: string, moveId: string, foes: reado
   return halves ? foes.filter(foe => categoryAtUse(battle, pokemon, foe, moveId) === 'Physical').length / foes.length : 0;
 }
 
-function residualPart(pokemon: Pokemon, total: number, poisoned: number, blind: boolean): { typical: number; paid: number } {
-  const { gen } = pokemon.battle;
-  const perPoisonTurn = residualFraction('psn', gen);
-  const typical = Math.min(total, ((1 - poisoned) * residualFraction('brn', gen)) / perPoisonTurn);
-  return { typical, paid: blind ? typical : Math.min(typical, ((1 - poisoned) * statusResidual(pokemon)) / perPoisonTurn) };
+function burnGivesBack(format: string, ability: string): number {
+  if (!ability || ability === 'noability') return 0;
+  const played = [memoReading(format, 'noability', null), memoReading(format, 'noability', 'brn'), memoReading(format, ability, null), memoReading(format, ability, 'brn')];
+  if (played.some(turn => !turn)) return 0;
+  const [baseHealthy, baseBurned, healthy, burned] = played as Played[];
+  const bySeed = SEEDS.map((_, seed) => {
+    const base: [number, number] = [baseHealthy.idle[seed], baseBurned.idle[seed]];
+    return base[1] < base[0] - RESIDUAL_NOISE ? givenBack('residual', base, [healthy.idle[seed], burned.idle[seed]]) : 0;
+  });
+  return bySeed.reduce((sum, value) => sum + value, 0) / bySeed.length;
 }
 
-/** A burned body's `applied`: a residual part priced like `poisoned`, the rest by its share of halved moves. */
-export function statusApplied(pokemon: Pokemon, applied: number, poisoned: number, blind = false): number {
+const burnedAbility = (pokemon: Pokemon): ID => (abilitySuppressed(pokemon) ? toID('') : toID(pokemon.ability));
+
+/** A burned body's `applied`: poison's residual part less what its ability gives back, the rest by halved moves. */
+export function statusApplied(pokemon: Pokemon, applied: number, poisoned: number): number {
   if (pokemon.status !== 'brn') return applied;
-  const { dex } = pokemon.battle;
+  const { dex, gen } = pokemon.battle;
   const damaging = usableSlots(pokemon).filter(slot => dex.moves.get(slot.id).category !== 'Status');
-  const ability = abilitySuppressed(pokemon) ? '' : pokemon.ability;
+  const ability = burnedAbility(pokemon);
   const foes = foesOf(pokemon);
   const halved = damaging.reduce((sum, slot) => sum + halvedBy(pokemon, ability, slot.id, foes), 0);
-  const { typical, paid } = residualPart(pokemon, 1 - applied, poisoned, blind);
+  const typical = Math.min(1 - applied, ((1 - poisoned) * residualFraction('brn', gen)) / residualFraction('psn', gen));
+  const paid = typical * (1 - burnGivesBack(formatOf(dex), ability));
   return 1 - paid - ((1 - applied - typical) * halved) / Math.max(1, damaging.length);
 }

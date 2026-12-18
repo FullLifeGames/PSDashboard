@@ -203,6 +203,14 @@ function board(format: string, ability: string, status: string | null, mineFirst
   return battle;
 }
 
+function burnedBoard(format: string, ability: string, moves: string[], status: 'brn' | null): Battle {
+  const champions = isChampions(format);
+  const partner = isDoubles(format) ? [body('Snorlax', 'No Ability', ['splash'], champions)] : [];
+  const battle = battleOf(format, [body('Clefable', ability, moves, champions), ...partner], [body('Garchomp', 'No Ability', ['splash'], champions), ...partner]);
+  if (status) expect(battle.sides[0].active[0]!.setStatus(status, null, null, true)).toBe(true);
+  return battle;
+}
+
 describe.each([['singles', SINGLES], ['doubles', DOUBLES], ['Champions singles', CHAMPIONS], ['Champions doubles', CHAMPIONS_DOUBLES]])('statusFix, %s', (_name, format) => {
   const twin = removalFormat(board(format, 'No Ability', null));
   const right = (ability: string, status: string) => statusRight(twin, ability, status, appliedOf(status));
@@ -244,6 +252,31 @@ describe.each([['singles', SINGLES], ['doubles', DOUBLES], ['Champions singles',
     const value = right('magicguard', 'brn');
     expect(value).toBeGreaterThan(appliedOf('brn'));
     expect(value).toBeLessThan(1);
+  });
+
+  const residualPart = (1 - appliedOf('psn')) / 2;
+  const halvingPart = 1 - appliedOf('brn') - residualPart;
+
+  test.each([
+    ['Magic Guard', 'with special moves pays nothing', ['moonblast', 'psychic'], 0],
+    ['Magic Guard', 'with physical moves pays the halving part', ['playrough', 'meteormash'], halvingPart],
+    ['Magic Guard', 'with one move of each pays half the halving part', ['moonblast', 'meteormash'], halvingPart / 2],
+    ['Heatproof', 'with special moves pays half the residual part', ['moonblast', 'psychic'], residualPart / 2],
+  ] as const)('a burned Clefable with %s %s, bodies and statusFix together', (ability, _scene, moves, paid) => {
+    const statused = evalFeatures(burnedBoard(format, ability, [...moves], 'brn'));
+    const healthy = evalFeatures(burnedBoard(format, ability, [...moves], null));
+    expect(healthy.bodies - statused.bodies - statused.statusFix).toBeCloseTo(paid, 12);
+  });
+
+  test.each([
+    ['Magic Guard', ['moonblast', 'psychic'], residualPart],
+    ['Guts', ['playrough', 'meteormash'], 1 - appliedOf('brn')],
+  ] as const)('a burned Clefable with %s under Gastro Acid pays as a body without ability', (ability, moves, paid) => {
+    const healthy = evalFeatures(burnedBoard(format, ability, [...moves], null));
+    const battle = burnedBoard(format, ability, [...moves], 'brn');
+    battle.sides[0].active[0]!.addVolatile('gastroacid');
+    const statused = evalFeatures(battle);
+    expect(healthy.bodies - statused.bodies - statused.statusFix).toBeCloseTo(paid, 12);
   });
 
   afterEach(() => setStaticForm(null));
@@ -289,4 +322,10 @@ test('only the singles table carries the key (VGC singles reads it too), at the 
   for (const [doubles, ruleset] of [[false, 'champions'], [true, 'standard'], [true, 'vgc'], [true, 'champions']] as const) {
     expect(featureWeights(doubles, ruleset).statusFix).toBe(0);
   }
+});
+
+test.each(['gen4customgame', 'gen6customgame'])('a burned Clefable with Magic Guard and special moves pays nothing where the burn takes an eighth (%s)', format => {
+  const statused = evalFeatures(burnedBoard(format, 'Magic Guard', ['psychic', 'thunderbolt'], 'brn'));
+  const healthy = evalFeatures(burnedBoard(format, 'Magic Guard', ['psychic', 'thunderbolt'], null));
+  expect(healthy.bodies - statused.bodies - statused.statusFix).toBeCloseTo(0, 12);
 });

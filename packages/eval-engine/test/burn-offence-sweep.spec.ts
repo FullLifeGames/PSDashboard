@@ -270,14 +270,16 @@ describe.each(ALL_VIEWS.filter(view => view.dex.gen >= 5))('a burned body on the
   });
 });
 
+const MORE_SEEDS = ['17,18,19,20', '21,22,23,24', '25,26,27,28', '29,30,31,32'];
+
 const POISON_APPLIED = 0.9;
 const BURN_APPLIED = 0.85;
 
-function idleLoss(view: SimView, ability: string, status: 'brn' | 'psn', seed = SEEDS[0]): number | null {
+function idleLoss(view: SimView, ability: string, status: 'brn' | 'psn' | null, seed = SEEDS[0]): number | null {
   const set = mon('Snorlax', ['splash'], { ability });
   const battle = battleIn(view, [set, ...(view.doubles ? [mon('Snorlax', ['splash'])] : [])], [mon('Snorlax', ['splash']), ...(view.doubles ? [mon('Snorlax', ['splash'])] : [])], seed);
   const body = battle.sides[0].active[0]!;
-  if (!body.setStatus(status, null, null, true)) return null;
+  if (status && !body.setStatus(status, null, null, true)) return null;
   const hp = body.hp;
   battle.choose('p1', view.doubles ? 'move 1, move 1' : 'move 1');
   battle.choose('p2', view.doubles ? 'move 1, move 1' : 'move 1');
@@ -315,9 +317,32 @@ describe.each(ALL_VIEWS)('the burn pays a residual part like poison and a halvin
     expect(burnedPays(view, 'noability', ['tackle', 'psychic'])).toBeCloseTo((special + full) / 2, 10);
   });
 
-  test.runIf(view.dex.gen >= 4)('an ability that takes no burn damage pays no residual part, found by playing it', () => {
-    const free = view.dex.abilities.all().filter(ability => ability.exists && !ability.isNonstandard && SEEDS.every(seed => idleLoss(view, ability.name, 'brn', seed) === 0)).map(ability => ability.id);
-    expect(free.length).toBeGreaterThan(0);
-    expect(free.filter(id => burnedPays(view, id, ['psychic']) !== 0)).toEqual([]);
+  test.runIf(view.dex.gen >= 4)('every ability pays the share of the residual part its played burn keeps, found by playing it', () => {
+    const burnCost = (ability: string, seed: string) => {
+      const [burned, healthy] = [idleLoss(view, ability, 'brn', seed), idleLoss(view, ability, null, seed)];
+      return burned === null || healthy === null ? null : burned - healthy;
+    };
+    const kept = (ability: string): number | null => {
+      const shareOn = (seed: string) => {
+        const [cost, base] = [burnCost(ability, seed), burnCost('noability', seed)];
+        return cost === null || base === null ? null : Math.min(1, Math.max(0, cost / base));
+      };
+      const shares = SEEDS.map(shareOn);
+      return shares.some(share => share === null || Math.abs(share - shares[0]!) > 1e-9) ? null : shares[0];
+    };
+    const abilities = view.dex.abilities.all().filter(ability => ability.exists && !ability.isNonstandard && !ability.id.startsWith('noability'));
+    const byChance = (ability: string) => MORE_SEEDS.some(seed => burnCost(ability, seed) !== burnCost(ability, SEEDS[0]));
+    const wrong: string[] = [];
+    const shares = new Set<number>();
+    for (const ability of abilities) {
+      const share = kept(ability.name);
+      if (share === null) continue;
+      shares.add(Math.round(share * 100) / 100);
+      const paid = burnedPays(view, ability.id, ['psychic']);
+      const right = Math.abs(paid - typical * share) <= 0.003 || (byChance(ability.name) && paid >= 0 && paid <= typical + 1e-9);
+      if (!right) wrong.push(`${ability.id} played ${(typical * share).toFixed(4)} engine ${paid.toFixed(4)}`);
+    }
+    expect(wrong).toEqual([]);
+    expect([...shares]).toEqual(expect.arrayContaining([0, 1]));
   });
 });
