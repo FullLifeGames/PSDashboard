@@ -238,3 +238,45 @@ describe.each(SWEEP_CASES)('the hit counts offered are the hit counts rolled, ev
     else if (!(move as unknown as { multiaccuracy?: boolean }).multiaccuracy) expect(rolled.length, `${rules.name} ${mode} ${move.id} ${item}: no die, one count`).toBeLessThanOrEqual(1);
   });
 });
+
+const isHandler = (key: string): boolean => key.startsWith('on');
+const BLOCKS_BY_HANDLER = (key: string): boolean => key.startsWith('on') && (key.includes('Try') || key.endsWith('Immunity'));
+const hitCountsOf = (offers: DieOffer[]): number[] =>
+  offers.filter(offer => offer.name.kind === 'hit-count').flatMap(offer => offer.results.map(result => ('hits' in result ? result.hits : -1)));
+
+describe.each(SWEEP_CASES)('an ability or item that stops a multi-hit move still leaves the Hits row: $name', ({ rules, mode }) => {
+  const dex = dexOfRules(rules);
+  const types = new Map<string, string>();
+  for (const move of dex.moves.all()) {
+    const hits = (move as unknown as { multihit?: unknown }).multihit;
+    if (move.exists && move.gen <= dex.gen && !move.isNonstandard && Array.isArray(hits) && hits[0] === 2 && hits[1] === 5 && !types.has(move.type)) types.set(move.type, move.id);
+  }
+  const candidates = (['abilities', 'items'] as const).flatMap(kind => dex[kind].all()
+    .filter(entry => entry.exists && entry.gen <= dex.gen && !entry.isNonstandard && Object.keys(entry).some(kind === 'abilities' ? BLOCKS_BY_HANDLER : isHandler))
+    .map(entry => [`${kind === 'abilities' ? 'ability' : 'item'} ${entry.name}`, kind, entry.name] as const));
+
+  const controlSeeds = new Map<string, number | undefined>();
+  const landed = (moveId: string, foe: { ability?: string; item?: string }, seed: number): boolean => {
+    const board = outfitBoard(rules, mode, { species: FAST, moves: [moveId] }, { species: 'Blissey', ...foe });
+    const copy = copyOf(board);
+    copy.prng = new PRNG(seedOf(seed) as ConstructorParameters<typeof PRNG>[0]);
+    playClicks(copy, sweepClicks(mode, 'normal'));
+    return copy.log.some(line => line.startsWith('|-hitcount|'));
+  };
+
+  test.each(candidates)('%s', { timeout: 120_000 }, (_label, kind, name) => {
+    if (rules.generation < 4) return;
+    const foe = kind === 'abilities' ? { ability: name } : { item: name };
+    for (const moveId of types.values()) {
+      if (!controlSeeds.has(moveId)) controlSeeds.set(moveId, [1, 2, 3, 4, 5, 6].find(candidate => landed(moveId, {}, candidate)));
+      const seed = controlSeeds.get(moveId);
+      if (seed === undefined || landed(moveId, foe, seed)) continue;
+      const offerWith = (item?: string): number[] => hitCountsOf(offeredDice(
+        outfitBoard(rules, mode, { species: FAST, moves: [moveId], ...(item ? { item } : {}) }, { species: 'Blissey', ...foe }), 'p1a',
+        { kind: 'move', moveId, moveName: moveId, ...(mode === 'doubles' ? { targetLoc: 1 } : {}) },
+      ));
+      expect(offerWith(), `${name} against ${moveId}`).toEqual([2, 3, 4, 5]);
+      if (has(rules, 'items', 'loadeddice') && !(kind === 'items' && name === 'Loaded Dice')) expect(offerWith('Loaded Dice'), `${name} against ${moveId} with Loaded Dice`).toEqual([4, 5]);
+    }
+  });
+});

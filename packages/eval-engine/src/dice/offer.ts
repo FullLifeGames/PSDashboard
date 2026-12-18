@@ -160,6 +160,8 @@ function makeTargetHittable(battle: Battle, target: Pokemon): void {
     if (typeof (battle.dex.conditions.get(id) as unknown as { onInvulnerability?: unknown }).onInvulnerability === 'function') delete target.volatiles[id];
   }
   Object.assign(target, { types: ['???'], addedType: '', terastallized: undefined });
+  if (!target.clearAbility()) Object.assign(target, { ability: '', abilityState: { id: '', target } });
+  if (!target.clearItem()) Object.assign(target, { item: '', itemState: { id: '', target } });
 }
 
 function hitCountOffers(copy: Battle, user: Pokemon, move: ActiveMove, base: Base, targets: Pokemon[]): DieOffer[] {
