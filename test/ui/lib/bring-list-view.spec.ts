@@ -137,7 +137,7 @@ describe('the bring list view', () => {
     expect(bringView(VGC, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben' }).rows[1].label).toBe('Lead Rillaboom + Zamazenta-Crowned');
   });
 
-  test('while turn 1 plays: the rows keep the first reading\'s order, a played row reads its value, a waiting row its quick look, marked', () => {
+  test('while turn 1 plays: the rows keep the quick look\'s order and carry no rank, a played row reads its value, a waiting row its quick look, marked', () => {
     const brought = ['Calyrex-Shadow', 'Rillaboom', 'Urshifu-Rapid-Strike', 'Zamazenta-Crowned'];
     const running: BringRanking = { side: 'p1', count: 4, playing: 3, sets: [
       { set: 9, bodies: ['Calyrex-Shadow', 'Incineroar', 'Rillaboom', 'Zamazenta-Crowned'], first: value(66) },
@@ -147,7 +147,7 @@ describe('the bring list view', () => {
     ] };
     const view = bringView(running, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben' });
     expect(view.rows.map(row => [row.rank, row.percentText, row.waiting, row.gap])).toEqual([
-      [1, '66%', 'quick look', null], [2, '72%', null, null], [3, '60%', 'quick look', null],
+      [null, '66%', 'quick look', null], [null, '72%', null, null], [null, '60%', 'quick look', null],
     ]);
     expect(view.rows[0]).toMatchObject({ label: 'Calyrex-Shadow, Incineroar, Rillaboom, Zamazenta-Crowned', badge: null, back: null, close: null, note: null });
     expect(view.rows[1]).toMatchObject({ label: 'Lead Incineroar + Rillaboom', back: 'back: Urshifu-Rapid-Strike, Zamazenta-Crowned', close: 'also close: lead Rillaboom + Zamazenta-Crowned' });

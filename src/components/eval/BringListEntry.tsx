@@ -29,7 +29,7 @@ function Row({ row }: { row: BringRowView }) {
   return (
     <li className="ps-eval-choice">
       <span className="ps-eval-choice-main">
-        <span style={{ color: '#778' }}>{row.rank}.</span>
+        <span style={{ color: '#778' }}>{row.rank === null ? '•' : `${row.rank}.`}</span>
         <span style={{ color: '#cde', flex: '1 1 8em', minWidth: 0 }}>
           <Label row={row} />
         </span>

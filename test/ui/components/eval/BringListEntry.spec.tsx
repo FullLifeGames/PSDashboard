@@ -106,9 +106,9 @@ describe('BringListEntry', () => {
     const { container, rerender } = render(<BringListEntry host={host({ runs: { p1: run(false), p2: null } })} playerNames={names} />);
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '13');
     const rows = () => [...container.querySelectorAll('.bring-list > li')].map(row => row.textContent);
-    expect(rows()).toEqual(['1.A, B, C, D64%quick look', '2.E, F, G, H brought60%quick lookthe lead rows at the top of the card rank this set\'s leads']);
+    expect(rows()).toEqual(['•A, B, C, D64%quick look', '•E, F, G, H brought60%quick lookthe lead rows at the top of the card rank this set\'s leads']);
     rerender(<BringListEntry host={host({ runs: { p1: run(true), p2: null } })} playerNames={names} />);
-    expect(rows()).toEqual(['1.Lead A + B70%back: C, D', '2.E, F, G, H brought60%quick lookthe lead rows at the top of the card rank this set\'s leads']);
+    expect(rows()).toEqual(['•Lead A + B70%back: C, D', '•E, F, G, H brought60%quick lookthe lead rows at the top of the card rank this set\'s leads']);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 

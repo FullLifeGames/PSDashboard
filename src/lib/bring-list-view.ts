@@ -6,7 +6,7 @@ export const BRING_FAILED = 'The list could not be built.';
 type BringAsk = Pick<BringRankingRequest, 'count' | 'always' | 'foe'>;
 
 export interface BringRowView {
-  rank: number;
+  rank: number | null;
   label: string;
   percent: number;
   percentText: string;
@@ -79,7 +79,7 @@ export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: st
     const flagged = ask.always.includes(row.set);
     const brought = flagged && own === 'brought';
     return {
-      rank: running ? index + 1 : 1 + shown.slice(0, index).filter(earlier => earlier.percent !== percent).length,
+      rank: running ? null : 1 + shown.slice(0, index).filter(earlier => earlier.percent !== percent).length,
       ...leadLines(row, brought || row.value === undefined, names.cards),
       percent,
       percentText: `${percent}%`,
