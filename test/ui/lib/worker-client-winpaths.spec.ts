@@ -432,6 +432,35 @@ describe('the bring-ranking job in the client', () => {
     client.dispose();
   });
 
+  test('a stopped list keeps the sets it finished: the next run of the same request reads only the missing ones and shows the played rows at once', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(12);
+    const client = new EvalWorkerClient();
+    const stopped = new AbortController();
+    const firstRun = client.bringRanking(request(), 'vgc', { signal: stopped.signal });
+    const lost = expect(firstRun).rejects.toThrow('cancelled');
+    const answered = new Set<FakeWorker>();
+    await answerPass('first', answered);
+    await vi.waitFor(() => expect(bringWorkers().length).toBeGreaterThan(2));
+    const [one, two] = bringWorkers().filter(worker => !answered.has(worker));
+    one.say({ type: 'jobStep', id: shareOf(one).id, step: { kind: 'bringRanking', step: bringReading(5, 'played') } });
+    two.say({ type: 'jobStep', id: shareOf(two).id, step: { kind: 'bringRanking', step: bringReading(4, 'played') } });
+    stopped.abort();
+    await lost;
+    const before = bringWorkers().length;
+    const partials: BringRanking[] = [];
+    const again = client.bringRanking(request(), 'vgc', { onPartial: ranking => partials.push(ranking) });
+    await vi.waitFor(() => expect(bringWorkers().length).toBeGreaterThan(before));
+    const fresh = bringWorkers().slice(before);
+    expect(fresh.map(worker => { const { job } = shareOf(worker); return job.kind === 'bringRanking' ? [job.share.pass, job.share.sets] : []; })).toEqual([['played', [3, 1]], ['played', [2, 0]]]);
+    expect(partials.at(-1)?.sets.filter(row => row.value !== undefined).map(row => row.set)).toEqual([5, 4]);
+    await answerPass('played', new Set(bringWorkers().slice(0, before)));
+    const ranking = await again;
+    expect(ranking.sets.map(row => row.set).sort()).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(ranking.sets.every(row => row.value !== undefined)).toBe(true);
+    client.dispose();
+  });
+
   test('an abort ends every worker of the job and rejects; a sweep cancel leaves them', async () => {
     vi.stubGlobal('Worker', FakeWorker);
     cores(12);

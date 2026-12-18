@@ -35,6 +35,7 @@ export class OnRequestJobs {
   private running = new Set<WorkerHandle>();
   private memo = new Map<string, WinPaths>();
   private bringMemo = new Map<string, BringRanking>();
+  private bringReadings = new Map<string, Map<string, BringReading>>();
 
   /** Steps arrive through `onStep`; the promise settles with the whole answer or rejects with "cancelled". */
   async winPaths(serializedBattle: string, request: WinPathsRequest, ruleset: StaticRuleset, handlers: WinPathsHandlers = {}): Promise<WinPaths> {
@@ -66,17 +67,20 @@ export class OnRequestJobs {
     const { onMeter, onPartial, signal } = handlers;
     if (signal?.aborted) throw new Error('cancelled');
     const key = JSON.stringify([ruleset, request]);
-    const kept = this.bringMemo.get(key);
-    if (kept) {
+    const answered = this.bringMemo.get(key);
+    if (answered) {
       await Promise.resolve();
       if (signal?.aborted) throw new Error('cancelled');
-      return kept;
+      return answered;
     }
     const group = new AbortController();
     const stop = () => group.abort();
     signal?.addEventListener('abort', stop);
     try {
-      const ranking = await bringRanking(request, (share, onReading) => this.readShare(request, ruleset, share, group, onMeter, onReading), onPartial);
+      let held = this.bringReadings.get(key);
+      if (!held) keep(this.bringReadings, key, held = new Map());
+      const kept = held;
+      const ranking = await bringRanking(request, (share, onReading) => this.readKept(kept, share, onReading, (missing, onSeen) => this.readShare(request, ruleset, missing, group, onMeter, onSeen)), onPartial);
       keep(this.bringMemo, key, ranking);
       return ranking;
     } catch (error) {
@@ -85,6 +89,21 @@ export class OnRequestJobs {
     } finally {
       signal?.removeEventListener('abort', stop);
     }
+  }
+
+  private async readKept(
+    held: Map<string, BringReading>, share: BringShare, onReading: (reading: BringReading) => void,
+    read: (missing: BringShare, onSeen: (reading: BringReading) => void) => Promise<BringReading[]>,
+  ): Promise<BringReading[]> {
+    const slot = (set: number) => `${share.pass}:${set}`;
+    const have = share.sets.flatMap(set => held.get(slot(set)) ?? []);
+    if (share.pass === 'played') for (const reading of have) onReading(reading);
+    const missing = share.sets.filter(set => !held.has(slot(set)));
+    if (missing.length === 0) return have;
+    const remember = (reading: BringReading) => { held.set(slot(reading.set), reading); };
+    const fresh = await read({ pass: share.pass, sets: missing }, reading => { remember(reading); onReading(reading); });
+    fresh.forEach(remember);
+    return [...have, ...fresh];
   }
 
   private async readShare(
