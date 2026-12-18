@@ -101,6 +101,16 @@
   background: rgba(24,37,62,0.92);
   pointer-events: none;
 }
+.ps-topbar:has(.ps-topbar-status-loading) {
+  padding-bottom: 26px;
+}
+.ps-topbar-match > .ps-topbar-status:has(.ps-topbar-status-loading) {
+  top: auto;
+  bottom: 4px;
+  left: 10px;
+  right: auto;
+  background: none;
+}
 .ps-topbar-match > .ps-topbar-status:not(:has(.ps-topbar-status-loading)) {
   animation: ps-status-fade 8s forwards;
 }

@@ -73,6 +73,19 @@ const barFacts = (page: Page) => page.evaluate(() => {
   return { bar: box('.ps-topbar').height, gameTop: box('.ps-loader-toggle').top, tag: box('.ps-topbar-match .ps-format-tag').width };
 });
 
+const frameTop = (page: Page) => page.evaluate(() => document.querySelector('.ps-iframe-wrap')!.getBoundingClientRect().top);
+
+const stripFacts = (page: Page) => page.evaluate(() => {
+  const strip = document.querySelector('.ps-topbar-status')!;
+  const bar = document.querySelector('.ps-topbar')!;
+  const others = [...bar.querySelectorAll('*')].filter(element => !strip.contains(element) && !element.contains(strip) && element.getClientRects().length > 0);
+  return {
+    stripTop: strip.getBoundingClientRect().top, stripBottom: strip.getBoundingClientRect().bottom, barBottom: bar.getBoundingClientRect().bottom,
+    frameTop: document.querySelector('.ps-iframe-wrap')!.getBoundingClientRect().top,
+    rowBottom: Math.max(...others.map(element => element.getBoundingClientRect().bottom)),
+  };
+});
+
 const PRESS_SCENES: [string, ReplayData][] = [
   ['singles', singlesReplay],
   ['Doubles OU', dockReplays[1]],
@@ -102,10 +115,19 @@ for (const [width, kind, replay] of [[390, 'singles', singlesReplay], [1366, 'Ch
     await page.setViewportSize({ width, height: 844 });
     const release = await openHeld(page, width === 1366 ? { ...replay, format: FORMAT, players: PLAYERS } : replay);
     const held = await barFacts(page);
+    const strip = await stripFacts(page);
+    const frameHeld = strip.frameTop;
+    expect(strip.stripTop, `the lines start below the bar's row ${JSON.stringify(strip)}`).toBeGreaterThanOrEqual(strip.rowBottom - 0.5);
+    expect(strip.stripBottom, `the lines end inside the bar ${JSON.stringify(strip)}`).toBeLessThanOrEqual(strip.barBottom + 0.5);
+    expect(strip.stripBottom, `the lines cover nothing of the battle frame ${JSON.stringify(strip)}`).toBeLessThanOrEqual(strip.frameTop + 0.5);
     release();
     await expect(page.locator('.ps-topbar-match')).not.toContainText(LOADING, { timeout: 30_000 });
     const loaded = await barFacts(page);
-    expect(loaded, `held ${JSON.stringify(held)}`).toEqual(held);
+    expect(loaded.gameTop, 'the Game button keeps its place').toBe(held.gameTop);
+    expect(loaded.tag, 'the tag keeps its width').toBe(held.tag);
+    expect(held.bar - loaded.bar, 'the bar grows for the lines only while they load').toBeGreaterThan(10);
+    const frameLoaded = await frameTop(page);
+    expect(frameHeld - frameLoaded, 'the battle frame moves back up').toBeCloseTo(held.bar - loaded.bar, 0);
   });
 }
 
