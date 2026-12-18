@@ -162,10 +162,13 @@ function noteSwitch(scan: PlayedScan, side: SideId, ref: string, species: string
   scan.settled[side] = true;
 }
 
+// `[of]` names the user whose move the holder's ability blocked (Armor Tail, Queenly Majesty, Dazzling, Damp).
+const namesBlocker = (parts: string[]): boolean => parts.slice(4).some(field => field.startsWith('[of]'));
+
 function notePlayedLine(scan: PlayedScan, tag: string, side: SideId, parts: string[]): void {
   if (tag === '-terastallize' || tag === '-mega' || tag === '-burst') {
     noteGimmick(scan, tag, side);
-  } else if (tag === 'faint' || tag === 'cant') {
+  } else if (tag === 'faint' || (tag === 'cant' && !namesBlocker(parts))) {
     notePrevented(scan, tag, side, parts[3]);
   } else if (tag === 'move') {
     noteMove(scan, side, parts[3] ?? '');
@@ -270,7 +273,7 @@ function noteDoublesLine(scan: DoublesScan, tag: string, ref: SlotRef, parts: st
     scan.mega[ref.side][ref.slot] = true;
   } else if (tag === '-burst') {
     scan.ultra[ref.side][ref.slot] = true;
-  } else if (tag === 'faint' || tag === 'cant') {
+  } else if (tag === 'faint' || (tag === 'cant' && !namesBlocker(parts))) {
     scan.settled[ref.side][ref.slot] = true;
   } else if (tag === 'move') {
     noteDoublesMove(scan, ref, parts);
