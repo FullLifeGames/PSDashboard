@@ -49,7 +49,6 @@ export function ruledOutMoves(battle: SimBattle, body: SimPokemon, mark: FellMar
 const runsAheadOfSwitch = (battle: SimBattle, move: string): boolean =>
   Object.keys(battle.dex.moves.get(move).condition ?? {}).some(key => key.endsWith('BeforeSwitchOut'));
 
-/** The rules a battle plays by, as the stand-in's shift reads them. */
 export const rulesOfBattle = (battle: SimBattle): GameRules => ({
   gen: battle.gen, mod: isChampionsMod(battle.dex.currentMod) ? battle.dex.currentMod : undefined,
 });

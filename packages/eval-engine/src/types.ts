@@ -32,11 +32,9 @@ export interface EvalSettings {
     p2?: PlayedAction | null;
     p1Slots?: (PlayedAction | null)[];
     p2Slots?: (PlayedAction | null)[];
-    /** The marks of bodies that fell before they acted (`PlayedTurn.fell`), shipped as `EvalResult.playedBounds`. */
+    /** Fell and ended marks ship as `EvalResult.playedBounds`; `prevented` makes the executor ship `rules`. */
     fell?: PlayedTurn['fell'];
-    /** Slots with no action before the game ended (`PlayedTurn.ended`), shipped as `EvalResult.playedBounds`. */
     ended?: PlayedTurn['ended'];
-    /** Why a choice never surfaced (`PlayedTurn.prevented`); the executor ships `rules` for it. */
     prevented?: PlayedTurn['prevented'];
   } | null;
   /** false skips the forced-win prover after the root search (the graph sweep's sketch pass). */
@@ -169,10 +167,7 @@ export interface EvalResult {
   koDiagnostics?: KoOddsMismatch[];
   /** Root-position mons the OTHER side has no live race answer to (per side, species); absent when empty. */
   unanswered?: UnansweredProfile;
-  /**
-   * Per side and slot, the moves (and the switch) a body that fell before it acted cannot have chosen
-   * (`branch/action-bound.ts`), ended slots included; grading drops them before it matches a hidden slot. Absent when none.
-   */
+  /** Per side and slot, the moves a fallen or ended body cannot have chosen (`branch/action-bound.ts`). */
   playedBounds?: PlayedBounds;
   /** The forced win proven from this root at or above MIN_FORCED_MASS; the score already carries its bar. */
   forcedWin?: ForcedWin;
