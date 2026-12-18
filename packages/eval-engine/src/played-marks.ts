@@ -59,6 +59,8 @@ export interface HeldMark extends FellMark {
   after: LoggedMove[];
   /** The `|cant|` reason ('flinch', 'slp', 'move: Taunt'), 'forced' for a forced switch, 'drag' for a drag. */
   reason: string;
+  /** The move the `|cant|` line names as the one clicked (Taunt, Disable, Imprison, Heal Block, nopp). */
+  named?: string;
   tera: boolean;
   mega: boolean;
   ultra: boolean;
@@ -87,7 +89,8 @@ export interface Hold { mark: HeldMark; from: number; slot: string; keepsAfter: 
 /** `base`: the slot's fall mark at the hold line; `from`: the count of moves logged before it. */
 export function holdOf(base: FellMark, from: number, ref: string, parts: string[], gimmick: GimmickPin): Hold {
   const reason = parts[1] === 'cant' ? (parts[3] ?? 'prevented') : parts[1] === 'drag' ? 'drag' : 'forced';
-  return { mark: { ...base, after: [], reason, ...gimmick }, from, slot: ref.slice(0, 3), keepsAfter: parts[1] === 'cant' };
+  const named = parts[1] === 'cant' && parts[4] && !parts[4].startsWith('[') ? parts[4] : undefined;
+  return { mark: { ...base, after: [], reason, ...(named ? { named } : {}), ...gimmick }, from, slot: ref.slice(0, 3), keepsAfter: parts[1] === 'cant' };
 }
 
 /** The finished mark, given every move the turn logged. */

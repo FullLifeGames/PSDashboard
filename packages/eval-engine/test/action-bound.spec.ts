@@ -354,4 +354,12 @@ describe.each([['VGC', GEN9], ['Champions VGC', CHAMPIONS]] as const)('doubles: 
     expect(bound?.moves).toEqual(['protect']);
     expect(bound?.gimmick).toEqual({ tera: false, mega: false, ultra: false });
   });
+
+  test('a cant line that names the clicked move keeps only that move', () => {
+    const start = board();
+    const lines = ['|move|p1a: Rillaboom|Taunt|p2a: Whimsicott', '|cant|p2a: Whimsicott|move: Taunt|Encore', '|move|p2b: Sneasler|Protect|p2b: Sneasler'];
+    const bound = playedBoundsOf(start as unknown as SimBattle, parsePlayedActionsDoubles(lines))?.p2?.[0];
+    expect([...(bound?.moves ?? [])].sort()).toEqual(['moonblast', 'protect', 'tailwind']);
+    expect(bound?.switchOut).toBe(true);
+  });
 });

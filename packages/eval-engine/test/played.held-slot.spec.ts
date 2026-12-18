@@ -43,6 +43,27 @@ describe('a slot whose own line is a cant chose a move the log never shows', () 
     expect(played.prevented).toEqual({ p2: 'flinch' });
     expect(played.held).toEqual({ p2: [held({ reason: 'flinch', before: [{ slot: 'p1a', move: 'Fake Out' }] })] });
   });
+
+  test('doubles and singles: the cant line that names the clicked move keeps the name, and a gimmick shown before stays with the slot', () => {
+    const doubles = parsePlayedActionsDoubles([
+      '|-terastallize|p2a: Incineroar|Grass',
+      '|move|p1a: Grimmsnarl|Taunt|p2a: Incineroar',
+      '|cant|p2a: Incineroar|move: Taunt|Parting Shot',
+      '|move|p2b: Rillaboom|Grassy Glide|p1a: Grimmsnarl',
+    ]);
+    expect(doubles.held?.p2?.[0]).toEqual(held({
+      reason: 'move: Taunt', named: 'Parting Shot', tera: true,
+      before: [{ slot: 'p1a', move: 'Taunt' }], after: [{ slot: 'p2b', move: 'Grassy Glide' }],
+    }));
+    const singles = parsePlayedActions([
+      '|-mega|p2a: Gardevoir|Gardevoir|Gardevoirite',
+      '|move|p1a: Grimmsnarl|Taunt|p2a: Gardevoir',
+      '|cant|p2a: Gardevoir|move: Taunt|Calm Mind',
+    ], rules);
+    expect(singles.held?.p2?.[0]).toEqual(held({
+      reason: 'move: Taunt', named: 'Calm Mind', mega: true, speedMoved: true, before: [{ slot: 'p1a', move: 'Taunt' }],
+    }));
+  });
 });
 
 describe('a cant line with an [of] field names the blocker, never the slot that lost its move', () => {
