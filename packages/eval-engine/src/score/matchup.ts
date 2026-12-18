@@ -1,6 +1,7 @@
 import type { Battle, BoostsTable, Pokemon } from '@pkmn/sim';
 import { movesFirst } from '../speed.ts';
 import { EVAL_WEIGHTS } from './weights.ts';
+import { edgeOnce, type PriorityEdge } from './first-move.ts';
 import { hazardEntryFraction } from './hazards.ts';
 import { boostedFraction, livingMons, threatGetter, type MatchupCache, type PairThreat } from './threat.ts';
 import { idleHolders, withoutRaises } from './boost-race.ts';
@@ -12,6 +13,7 @@ function beatsPair(
   threatA: PairThreat,
   threatB: PairThreat,
   battle: Battle,
+  edge: () => PriorityEdge,
 ): boolean {
   const { turnsA, turnsB } = raceClocks(
     raceSide(a, a.hp / a.maxhp, boostedFraction(threatA, a, b), battle),
@@ -19,7 +21,7 @@ function beatsPair(
   );
   if (turnsA < turnsB) return true;
   if (turnsB < turnsA || turnsA === Infinity) return false;
-  return movesFirst(a, b, threatA, threatB, battle);
+  return movesFirst(a, b, edge().a, edge().b, battle);
 }
 
 interface SweepCells { fastKo: number; fastChip: number; slowKo: number; slowChip: number }
@@ -45,12 +47,13 @@ export function sweepCells(
     for (const b of theirs) {
       const threatA = threat(a, b);
       const threatB = threat(b, a);
-      if (!beatsPair(a, b, threatA, threatB, battle) ||
-        beatsPair(unboosted(a), b, threatA, threatB, battle)) {
+      const edge = edgeOnce(battle, a, b, threatA, threatB);
+      if (!beatsPair(a, b, threatA, threatB, battle, edge) ||
+        beatsPair(unboosted(a), b, threatA, threatB, battle, edge)) {
         continue;
       }
       const weight = (1 / theirs.length) * (a.hp / a.maxhp);
-      const fast = movesFirst(a, b, threatA, threatB, battle);
+      const fast = movesFirst(a, b, edge().a, edge().b, battle);
       const ko = boostedFraction(threatA, a, b) >= b.hp / b.maxhp;
       if (fast && ko) cells.fastKo += weight;
       else if (fast) cells.fastChip += weight;
@@ -68,7 +71,6 @@ interface RaceInputs {
 }
 
 function raceInputs(battle: Battle): RaceInputs {
-  // A benched mon is weighed by the HP it arrives with; one whose entry would kill it contributes nothing.
   const effHpMemo = new Map<Pokemon, number>();
   const effHp = (pokemon: Pokemon): number => {
     let value = effHpMemo.get(pokemon);
@@ -110,29 +112,26 @@ function raceInputs(battle: Battle): RaceInputs {
 function pairSign(
   a: Pokemon,
   b: Pokemon,
-  threatA: PairThreat,
-  threatB: PairThreat,
   clocks: RaceClocks,
   battle: Battle,
+  edge: () => PriorityEdge,
 ): number {
   const { turnsA, turnsB } = clocks;
   if (turnsA < turnsB) return 1;
   if (turnsB < turnsA) return -1;
-  if (turnsA !== Infinity) {
-    if (movesFirst(a, b, threatA, threatB, battle)) return 1;
-    if (movesFirst(b, a, threatB, threatA, battle)) return -1;
-  }
-  return 0;
+  if (turnsA === Infinity) return 0;
+  const order = edge();
+  if (order.guess) return 0;
+  if (movesFirst(a, b, order.a, order.b, battle)) return 1;
+  return movesFirst(b, a, order.b, order.a, battle) ? -1 : 0;
 }
 
-// A side the foe moves ahead of and takes down with its best hit never gets to heal: its heal PP are no wall.
 function unhealedIfBeaten(side: RaceSide, foeFrac: number, foeFirst: () => boolean): RaceSide {
   if (side.healRate <= 0 && side.healAbsorb <= 0) return side;
   if (foeFrac < side.hp || !foeFirst()) return side;
   return { ...side, healRate: 0, healAbsorb: 0 };
 }
 
-// The winner's HP share alone, signed: weighing both shares let a lost pair count less the lower the loser's HP.
 function pairValue(sign: number, hpA: number, hpB: number): number {
   return sign > 0 ? hpA : sign < 0 ? -hpB : 0;
 }
@@ -177,14 +176,14 @@ export function matchupTerms(
       const threatB = threat(b, a);
       const fracA = boostedFraction(threatA, offence(a), offence(b));
       const fracB = boostedFraction(threatB, offence(b), offence(a));
+      const edge = edgeOnce(battle, a, b, threatA, threatB);
       const clocks = raceClocks(
-        unhealedIfBeaten(inputs.raceSideOf(a, fracA), fracB, () => movesFirst(b, a, threatB, threatA, battle)),
-        unhealedIfBeaten(inputs.raceSideOf(b, fracB), fracA, () => movesFirst(a, b, threatA, threatB, battle)),
+        unhealedIfBeaten(inputs.raceSideOf(a, fracA), fracB, () => movesFirst(b, a, edge().b, edge().a, battle)),
+        unhealedIfBeaten(inputs.raceSideOf(b, fracB), fracA, () => movesFirst(a, b, edge().a, edge().b, battle)),
       );
-      // Answer margins read the race's effective offense: a pinned healer stops counting as one.
       bestAnswerToP2.set(b, Math.max(bestAnswerToP2.get(b) ?? -Infinity, clocks.effFracA - clocks.effFracB));
       bestAnswerToP1.set(a, Math.max(bestAnswerToP1.get(a) ?? -Infinity, clocks.effFracB - clocks.effFracA));
-      const sign = pairSign(a, b, threatA, threatB, clocks, battle);
+      const sign = pairSign(a, b, clocks, battle, edge);
       const weight = a.isActive && b.isActive ? EVAL_WEIGHTS.activePair : 1;
       sum += weight * pairValue(sign, inputs.effHp(a), inputs.effHp(b));
       totalWeight += weight;

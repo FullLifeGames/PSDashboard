@@ -3,6 +3,7 @@ import { boundaryEvent } from '../ko-odds.ts';
 import { movesFirst } from '../speed.ts';
 import { stageMultiplier } from '../stat-stages.ts';
 import type { DecidedSweep, EntryUnanswered, NearDecidedSweep, UnansweredProfile } from '../types.ts';
+import { priorityEdge } from './first-move.ts';
 import { hazardEntryFraction } from './hazards.ts';
 import {
   expectedFraction, livingMons, singleMoveFraction, threatGetter, usableSlots,
@@ -44,8 +45,7 @@ function flinchChip(ctx: ProfileContext, standing: Pokemon, enemy: Pokemon): num
     stageMultiplier(standing.boosts.atk) / stageMultiplier(enemy.boosts.def);
 }
 
-// A first mover takes a finite tie only when its own hit finishes the last turn: a KO that needs the foe's burn or
-// poison tick leaves the slower foe its action first, because the tick comes after both moves.
+// A KO that needs the foe's burn or poison tick is no first hit: the tick comes after both moves.
 function firstTakesTie(sideA: RaceSide, sideB: RaceSide, clocks: RaceClocks, first: boolean): boolean {
   if (!first || clocks.turnsA === Infinity) return false;
   if (sideB.residual <= 0) return true;
@@ -53,6 +53,11 @@ function firstTakesTie(sideA: RaceSide, sideB: RaceSide, clocks: RaceClocks, fir
   const absorb = sideB.healRate > 0 && incoming > sideB.healRate ? sideB.healAbsorb * (sideB.healRate / incoming) : sideB.healAbsorb;
   const earlier = (clocks.turnsA - 1) * (clocks.effFracA + sideB.residual);
   return earlier + clocks.effFracA >= sideB.hp + absorb - 1e-9;
+}
+
+function actsFirst(ctx: ProfileContext, mine: Pokemon, enemy: Pokemon, threatS: PairThreat, threatE: PairThreat): boolean {
+  const edge = priorityEdge(ctx.battle, mine, enemy, threatS, threatE);
+  return movesFirst(mine, enemy, edge.a, edge.b, ctx.battle);
 }
 
 function beatsEntry(ctx: ProfileContext, standing: Pokemon, enemy: Pokemon): boolean {
@@ -65,7 +70,7 @@ function beatsEntry(ctx: ProfileContext, standing: Pokemon, enemy: Pokemon): boo
   const clocks = raceClocks(sideS, sideE);
   if (clocks.turnsA < clocks.turnsB) return true;
   if (clocks.turnsB < clocks.turnsA) return false;
-  return firstTakesTie(sideS, sideE, clocks, movesFirst(standing, enemy, threatS, threatE, ctx.battle));
+  return firstTakesTie(sideS, sideE, clocks, actsFirst(ctx, standing, enemy, threatS, threatE));
 }
 
 function sideProfile(ctx: ProfileContext, mine: Pokemon[], theirs: Pokemon[]): { full: string[]; entry: EntryUnanswered[] } {
@@ -89,7 +94,7 @@ function sweepClocks(ctx: ProfileContext, mon: Pokemon, theirs: Pokemon[]): { tu
   for (const enemy of theirs) {
     const threatS = ctx.threat(mon, enemy);
     const threatE = ctx.threat(enemy, mon);
-    const first = movesFirst(mon, enemy, threatS, threatE, ctx.battle);
+    const first = actsFirst(ctx, mon, enemy, threatS, threatE);
     const sideS = profileSide(ctx, mon, threatS, enemy);
     const sideE = profileSide(ctx, enemy, threatE, mon);
     const clocks = raceClocks(sideS, sideE);

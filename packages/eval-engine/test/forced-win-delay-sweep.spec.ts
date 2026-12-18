@@ -6,10 +6,11 @@ import { mon, playClicks, sampleCases, seedOf, sweepSelection, type Mode, type R
 import { endgameChildren } from '../src/endgame/children';
 import { delayFacts, heldStall } from '../src/endgame/delay-facts';
 import { readDelay } from '../src/endgame/delay-rule';
+import { PROVER_BUDGET } from '../src/endgame/prover';
 import { positionBattle } from '../src/forward-model';
 import { dexOfRules, inGame, SWEEP_CASES, sweepMoves } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
-import { chancesOf, delayBoard, foeClick, missOf, ownClick, PP_LISTS, proofOf, stalledCell, strikeOf, WELL_UNDER_100 } from './forced-win-delay-support';
+import { chancesOf, delayBoard, foeClick, missingOneInTen, missOf, ownClick, PP_LISTS, proofOf, stalledCell, strikeOf, WELL_UNDER_100 } from './forced-win-delay-support';
 
 await loadSimMods('gen9championsou');
 
@@ -22,13 +23,14 @@ const has = (rules: Rules, ids: string[]): boolean => {
   return ids.every(id => inGame(dex, dex.moves.get(id)) || inGame(dex, dex.items.get(id)));
 };
 
-function winRate(build: (seed: string) => Battle, own: string, foe: string): number {
+function winRate(build: (seed: string) => Battle, own: string, foe: 1 | 2): number {
   let wins = 0;
   for (let index = 0; index < SEEDS; index++) {
     const battle = build(seedOf(index));
     for (let turn = 0; turn < TURNS && !battle.ended; turn++) {
       try {
-        playClicks(battle, { p1: own, p2: foe });
+        const spent = battle.sides[1].active[0]!.moveSlots[foe - 1].pp === 0;
+        playClicks(battle, { p1: own, p2: foeClick(spent ? 3 - foe : foe) });
       } catch {
         break;
       }
@@ -110,7 +112,7 @@ describe.each(WITH_STALL)('a repeated stall is a delay, $name', ({ rules, mode }
       expect(proof.delay, kind.delay ? 'the weather ends, the held turns repeat' : 'the held turn changes the board').toBe(kind.delay);
       if (proof.mass === 0) return;
       const own = ownClick(mode, true, 1);
-      const rates = [1, 2].map(slot => winRate(seed => kind.build(rules, mode, seed), own, foeClick(slot)));
+      const rates = ([1, 2] as const).map(slot => winRate(seed => kind.build(rules, mode, seed), own, slot));
       expect(proof.mass, `the rollouts win ${rates.join(' and ')}`).toBeLessThanOrEqual(Math.min(...rates) + 0.1);
     });
   });
@@ -154,8 +156,18 @@ describe.each(WITH_STALL.filter(({ rules }) => has(rules, ['protect'])))('a repe
       return battle;
     };
     const proof = proofOf(build('1,2,3,4'), rules);
-    const rates = [1, 2].map(slot => winRate(build, miss!.click, foeClick(slot)));
+    const rates = ([1, 2] as const).map(slot => winRate(build, miss!.click, slot));
     expect(proof.mass, `the rollouts win ${rates.join(' and ')}`).toBeLessThanOrEqual(Math.min(...rates) + 0.1);
+  });
+
+  const nearlySure = missingOneInTen(rules, mode);
+  test.skipIf(!nearlySure || rules.generation < 6)('a 90 % move with as many PP as the foe\'s Protect (a repeat holds one time in three): the proof reads the later tries too', () => {
+    const board = delayBoard(rules, mode, nearlySure!.id, { stall: 'protect' });
+    const [own, foe] = board.sides.map(side => side.active[0]!.moveSlots[0]);
+    own.pp = foe.pp;
+    const proof = proofOf(board, rules);
+    expect(proof.mass).toBeGreaterThan(0.98);
+    expect(proof.cells).toBeLessThanOrEqual(PROVER_BUDGET.cells);
   });
 });
 

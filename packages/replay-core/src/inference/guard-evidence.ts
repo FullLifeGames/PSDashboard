@@ -48,12 +48,19 @@ function watchMove(state: InferrerState, watch: GuardWatch, line: LogLine, key: 
 const changesTypeOrAbility = (line: LogLine) => CHANGES.has(line.cmd) || (line.cmd === '-ability' && hasKw(line, 'from')) ||
   (line.cmd === '-start' && /^type(change|add)$/.test(arg(line, 2)));
 
+function swappedAbilities(line: LogLine): string[] {
+  if (line.cmd !== '-activate') return [];
+  if (hasKw(line, 'ability2')) return [keyOf(arg(line, 1)), keyOf(arg(line, 3))];
+  return hasKw(line, 'ability') ? [keyOf(arg(line, 3))] : [];
+}
+
 export function watchGuards(state: InferrerState, watch: GuardWatch, line: LogLine) {
   const key = keyOf(arg(line, 1));
   if (line.cmd === 'upkeep') watch.up.clear();
   else if (line.cmd === 'faint') [watch.up, watch.statused].forEach(held => held.delete(key));
   else if (line.cmd === '-status' || line.cmd === '-curestatus' || line.cmd === '-cureteam') watchStatus(watch, line, key);
   else if (changesTypeOrAbility(line)) watch.changed.add(key);
+  else if (line.cmd === '-activate') swappedAbilities(line).forEach(changed => watch.changed.add(changed));
   else if (STANDING.has(line.cmd)) watchStanding(watch, line);
   else watchMove(state, watch, line, key);
 }

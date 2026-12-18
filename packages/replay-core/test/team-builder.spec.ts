@@ -1,3 +1,4 @@
+import './champions-mod';
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { buildTeamsFromReplay, inferOpponentTeam } from '../src/index';
@@ -26,6 +27,23 @@ describe('the inference books the replay\'s name and shiny flag', () => {
     expect(identity(infoOf(log, 'p1', 'Pikachu'))).toEqual({ nickname: 'Mouse', shiny: false });
     expect(identity(infoOf(log, 'p2', 'Clefable'))).toEqual({ nickname: undefined, shiny: undefined });
     expect(identity(infoOf(log, 'p1', 'Landorus-Therian'))).toEqual({ nickname: undefined, shiny: undefined });
+  });
+
+  test.each([['singles', '[Gen 9 Champions] OU'], ['doubles', '[Gen 9 Champions] VGC 2026 Reg M-B (Bo3)']] as const)(
+    'Champions %s: a preview line with shiny books a body that never switches in, and the log wins when both exist', (kind, tier) => {
+      const log = [`|gametype|${kind}`, '|player|p1|A|1|', '|player|p2|B|2|', '|gen|9', `|tier|${tier}`, '|clearpoke',
+        '|poke|p2|Garchomp, L50, F, shiny|', '|poke|p2|Clefable, L50, F, shiny|', '|poke|p2|Pikachu, L50, F|', '|poke|p1|Rattata, L50, F|', '|teampreview', '|start',
+        '|switch|p1a: Rat|Rattata, L50, F|50/50', '|switch|p2a: Bitey|Garchomp, L50, F|183/183'].join('\n');
+      expect(identity(infoOf(log, 'p2', 'Clefable'))).toEqual({ nickname: undefined, shiny: true });
+      expect(identity(infoOf(log, 'p2', 'Pikachu'))).toEqual({ nickname: undefined, shiny: undefined });
+      expect(identity(infoOf(log, 'p2', 'Garchomp'))).toEqual({ nickname: 'Bitey', shiny: false });
+    });
+
+  test.each(['singles', 'doubles'] as const)('Scarlet/Violet %s: a preview line with shiny books nothing', kind => {
+    const log = [...header(kind), '|clearpoke', '|poke|p2|Garchomp, L50, F, shiny|', '|poke|p2|Clefable, L50, F, shiny|', '|teampreview', '|start',
+      '|switch|p2a: Bitey|Garchomp, L50, F|183/183'].join('\n');
+    expect(identity(infoOf(log, 'p2', 'Clefable'))).toEqual({ nickname: undefined, shiny: undefined });
+    expect(identity(infoOf(log, 'p2', 'Garchomp'))).toEqual({ nickname: 'Bitey', shiny: false });
   });
 
   test('doubles: p1a and p1b book alike, from a switch and from a drag', () => {

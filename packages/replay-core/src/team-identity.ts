@@ -1,5 +1,5 @@
 import { Protocol } from '@pkmn/protocol';
-import type { RulesDex } from './rules-dex.ts';
+import { isChampionsMod, type RulesDex } from './rules-dex.ts';
 import type { PokemonSet } from '@pkmn/sim';
 import type { RevealedPokemonInfo } from './types.ts';
 import { toId } from './ids.ts';
@@ -28,8 +28,8 @@ function bookIdentity(info: RevealedPokemonInfo, name: string, shiny: boolean, n
   if (trimmed) info.nickname = trimmed;
 }
 
-// Team preview (`|poke|`) strips the shiny flag and names no nickname; an Illusion's disguise books to the disguised.
-/** The name and shiny flag the log shows per body, from its first `switch`, `drag` or `replace` line. */
+// A Scarlet/Violet preview strips the shiny flag, a Champions one keeps it; an Illusion books to the shown body.
+/** The name and shiny flag the log shows per body: its first switch-in line, else a Champions preview's flag. */
 export function noteLogIdentities(dex: RulesDex, lines: readonly LogLine[], side: string, pokemonMap: Map<string, RevealedPokemonInfo>): void {
   for (const line of lines) {
     if (!ENTRY_COMMANDS.has(line.cmd)) continue;
@@ -40,6 +40,16 @@ export function noteLogIdentities(dex: RulesDex, lines: readonly LogLine[], side
     // A line without a gender for a species that has one: the game ran the body as genderless.
     const noGender = details.gender === undefined && dex.species.get(details.speciesForme.trim()).gender !== 'N';
     if (info) bookIdentity(info, ident.name, details.shiny, noGender);
+  }
+  if (isChampionsMod(dex.currentMod)) notePreviewShine(dex, lines, side, pokemonMap);
+}
+
+function notePreviewShine(dex: RulesDex, lines: readonly LogLine[], side: string, pokemonMap: Map<string, RevealedPokemonInfo>): void {
+  for (const line of lines) {
+    if (line.cmd !== 'poke' || arg(line, 1) !== side) continue;
+    const details = Protocol.parseDetails('', '' as Protocol.PokemonIdent, arg(line, 2) as Protocol.PokemonDetails);
+    const info = pokemonMap.get(teamSpecies(dex, pokemonMap, details.speciesForme.trim()));
+    if (info && details.shiny && info.shiny === undefined) info.shiny = true;
   }
 }
 

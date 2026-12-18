@@ -1,12 +1,11 @@
 import type { Battle, BoostsTable, Pokemon } from '@pkmn/sim';
 import { movesFirst } from '../speed.ts';
+import { priorityEdge, type PriorityEdge } from './first-move.ts';
 import { bestMoveId, boostedFraction, type PairThreat } from './threat.ts';
 import { healProfile, ppBudget, raceClocks, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
 import type { Residuals } from './residuals.ts';
 import { NO_COST, type HitCost, type HitReader } from './contact.ts';
 import { priceHit, type HitPrice } from './contact-price.ts';
-
-// A stage bites when the side it helps wins the race, acts in it and made the difference (EVALUATION.md, race terms).
 
 /** The race horizon, in turns: beyond three hits to a KO the pair is a stall war, not a sweep. */
 export const BITE_TURNS = 3;
@@ -15,7 +14,6 @@ export interface PairStages { mineHitting: BoostsTable; foeDefending: BoostsTabl
 
 export type ThreatOf = (attacker: Pokemon, defender: Pokemon) => PairThreat;
 
-// The stages a hit sees go through the simulator's ModifyBoost event (Unaware, Simple).
 function stagesSeen(battle: Battle, mon: Pokemon, attacker: Pokemon, defender: Pokemon): BoostsTable {
   const { activePokemon, activeTarget } = battle;
   battle.activePokemon = attacker;
@@ -88,13 +86,15 @@ function viewsOn(mine: Pokemon, foe: Pokemon, stages: PairStages) {
   };
 }
 
-function inputsOn(mine: Pokemon, foe: Pokemon, mineThreat: PairThreat, foeThreat: PairThreat, battle: Battle, stages: PairStages): Inputs {
+function inputsOn(
+  mine: Pokemon, foe: Pokemon, mineThreat: PairThreat, foeThreat: PairThreat, edge: PriorityEdge, battle: Battle, stages: PairStages,
+): Inputs {
   const { mineHitting, foeHitting, foeDefending, mineDefending } = viewsOn(mine, foe, stages);
   return {
     mineFrac: boostedFraction(mineThreat, mineHitting, foeDefending),
     foeFrac: boostedFraction(foeThreat, foeHitting, mineDefending),
-    first: movesFirst(mineHitting, foeHitting, mineThreat, foeThreat, battle),
-    foeFirst: movesFirst(foeHitting, mineHitting, foeThreat, mineThreat, battle),
+    first: movesFirst(mineHitting, foeHitting, edge.a, edge.b, battle),
+    foeFirst: movesFirst(foeHitting, mineHitting, edge.b, edge.a, battle),
     mineMove: contactReads ? bestMoveId(mineThreat, mineHitting, foeDefending) : null,
     foeMove: contactReads && contactSides === 'both' ? bestMoveId(foeThreat, foeHitting, mineDefending) : null,
   };
@@ -109,7 +109,6 @@ const PRICING_PASSES = 2;
 const paying = (body: Body, frac: number, price: HitPrice): RaceSide =>
   ({ ...body, frac: frac * price.output, residual: body.residual + price.residual, hp: body.hp + price.buffer });
 
-// A chip does not depend on the clocks (one pass); a status chance does (two passes, the second on the first's clocks).
 function pricedClocks(inputs: Inputs, mine: Body, foe: Body, cost: PairCost): RaceClocks {
   let clocks = raceClocks({ ...mine, frac: inputs.mineFrac }, { ...foe, frac: inputs.foeFrac });
   if (isFree(cost.mine) && isFree(cost.foe)) return clocks;
@@ -169,6 +168,7 @@ export function pairRace(
   const stages = idleFoe ? withoutFoeRaises(pairStages(battle, mine, foe)) : pairStages(battle, mine, foe);
   const mineThreat = threat(mine, foe);
   const foeThreat = threat(foe, mine);
+  const edge = priorityEdge(battle, mine, foe, mineThreat, foeThreat);
   const [mineBody, foeBody] = [bodies(mine), bodies(foe)];
   let last: { mineMove: string | null; foeMove: string | null; cost: PairCost } | undefined;
   const costOf = (inputs: Inputs): PairCost => {
@@ -177,14 +177,14 @@ export function pairRace(
     last = { mineMove: inputs.mineMove, foeMove: inputs.foeMove, cost };
     return cost;
   };
-  const heldInputs = inputsOn(mine, foe, mineThreat, foeThreat, battle, stages);
+  const heldInputs = inputsOn(mine, foe, mineThreat, foeThreat, edge, battle, stages);
   const held = raceOf(heldInputs, mineBody, foeBody, costOf(heldInputs));
   const [mineFull, foeFull] = [{ ...mineBody, hp: 1 }, { ...foeBody, hp: 1 }];
   const full = mineBody.hp === 1 && foeBody.hp === 1 ? held : raceOf(heldInputs, mineFull, foeFull, costOf(heldInputs));
   return {
     stages, held, full,
     without: stat => {
-      const inputs = inputsOn(mine, foe, mineThreat, foeThreat, battle, withoutStat(stages, stat));
+      const inputs = inputsOn(mine, foe, mineThreat, foeThreat, edge, battle, withoutStat(stages, stat));
       return raceCut && sameInputs(inputs, heldInputs) ? full : raceOf(inputs, mineFull, foeFull, costOf(inputs));
     },
   };
@@ -208,8 +208,9 @@ export function holderActsInFront(mine: Pokemon, front: readonly Pokemon[], batt
   return front.every(foe => {
     const { mineHitting, foeHitting, mineDefending } = viewsOn(mine, foe, pairStages(battle, mine, foe));
     const [mineThreat, foeThreat] = [threat(mine, foe), threat(foe, mine)];
+    const edge = priorityEdge(battle, mine, foe, mineThreat, foeThreat);
     return holderActs({
-      first: movesFirst(mineHitting, foeHitting, mineThreat, foeThreat, battle),
+      first: movesFirst(mineHitting, foeHitting, edge.a, edge.b, battle),
       mineSurvives: livesThrough(boostedFraction(foeThreat, foeHitting, mineDefending), mine.hp / mine.maxhp),
     });
   });
