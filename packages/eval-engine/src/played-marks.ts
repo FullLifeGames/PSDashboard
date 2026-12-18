@@ -53,11 +53,11 @@ export const fellMark = (track: FellTrack, ref: string, activations: string[]): 
 /** The turn's `|-activate|` lines. */
 export const activationLines = (lines: string[]): string[] => lines.filter(line => line.startsWith('|-activate|'));
 
-/** A slot that chose a move the log never shows: its own `|cant|` line came first. */
+/** A slot that chose a move the log never shows: its own `|cant|` line, a forced switch or a drag came first. */
 export interface HeldMark extends FellMark {
-  /** The moves logged after the `|cant|` line, the slot's own aside. */
+  /** The moves logged after the `|cant|` line, the slot's own aside; empty for a forced switch or a drag. */
   after: LoggedMove[];
-  /** The `|cant|` reason ('flinch', 'slp', 'move: Taunt'). */
+  /** The `|cant|` reason ('flinch', 'slp', 'move: Taunt'), 'forced' for a forced switch, 'drag' for a drag. */
   reason: string;
   tera: boolean;
   mega: boolean;
@@ -67,16 +67,31 @@ export interface HeldMark extends FellMark {
 /** The gimmicks a fill carries: exactly the ones the slot showed. */
 export interface GimmickPin { tera: boolean; mega: boolean; ultra: boolean }
 
+// resolveAction orders a chosen switch (103) before every move (200), so a later switch of an unacted slot was forced.
+// Pursuit runs from its target's BeforeSwitchOut, announced by `|-activate|<switcher>|move: Pursuit`: no move ahead.
+/** Whether a move or cant line already ran this turn, and the moves an `|-activate|` announced ahead of a switch. */
+export interface OrderTrack { moveRan: boolean; aheadOfSwitch: string[] }
+
+/** A fresh order track for a turn. */
+export const orderTrack = (): OrderTrack => ({ moveRan: false, aheadOfSwitch: [] });
+
+/** `counted`: the line is a `|move|` line of the turn's own order (`loggedMoves` keeps it). */
+export function trackOrder(order: OrderTrack, parts: string[], counted: boolean): void {
+  if (parts[1] === '-activate' && parts[3]?.startsWith('move: ')) order.aheadOfSwitch.push(`${parts[2]?.slice(0, 3)}|${parts[3].slice(6)}`);
+  if (parts[1] === 'cant' || (counted && !order.aheadOfSwitch.includes(`${(parts[4] ?? '').slice(0, 3)}|${parts[3]}`))) order.moveRan = true;
+}
+
 /** A held slot while the parse runs: its mark, and where in the turn's logged moves its hold stands. */
-export interface Hold { mark: HeldMark; from: number; slot: string }
+export interface Hold { mark: HeldMark; from: number; slot: string; keepsAfter: boolean }
 
 /** `base`: the slot's fall mark at the hold line; `from`: the count of moves logged before it. */
 export function holdOf(base: FellMark, from: number, ref: string, parts: string[], gimmick: GimmickPin): Hold {
-  return { mark: { ...base, after: [], reason: parts[3] ?? 'prevented', ...gimmick }, from, slot: ref.slice(0, 3) };
+  const reason = parts[1] === 'cant' ? (parts[3] ?? 'prevented') : parts[1] === 'drag' ? 'drag' : 'forced';
+  return { mark: { ...base, after: [], reason, ...gimmick }, from, slot: ref.slice(0, 3), keepsAfter: parts[1] === 'cant' };
 }
 
 /** The finished mark, given every move the turn logged. */
 export function closeHold(hold: Hold, moves: readonly LoggedMove[]): HeldMark {
-  hold.mark.after = moves.slice(hold.from).filter(action => action.slot !== hold.slot);
+  if (hold.keepsAfter) hold.mark.after = moves.slice(hold.from).filter(action => action.slot !== hold.slot);
   return hold.mark;
 }

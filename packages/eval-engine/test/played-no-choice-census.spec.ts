@@ -28,14 +28,20 @@ const replays = [FEEDBACK, ENGINE].flatMap(dir => readdirSync(dir).filter(name =
 
 // A `|cant|` line with `[of]` names the ability holder that blocked another body's move, not a slot that lost its own.
 const ownLine = (line: string, ref: string): boolean =>
-  new RegExp(`^\\|(move|switch|cant|faint)\\|${ref}:`).test(line) && !(line.startsWith('|cant|') && line.includes('|[of] '));
+  new RegExp(`^\\|(move|switch|drag|cant|faint)\\|${ref}:`).test(line) && !(line.startsWith('|cant|') && line.includes('|[of] '));
 
 function firstLineOf(events: string[], ref: string): string | null {
   const own = events.find(line => ownLine(line, ref));
   return own ? own.split('|')[1] : null;
 }
 
-const heldInLog = (events: string[], ref: string): boolean => events.find(line => ownLine(line, ref))?.startsWith('|cant|') === true;
+// A chosen switch runs before every move (BattleQueue orders 103 and 200): a switch after a move line was forced.
+function heldInLog(events: string[], ref: string): boolean {
+  const at = events.findIndex(line => ownLine(line, ref));
+  const tag = at < 0 ? null : events[at].split('|')[1];
+  const acted = events.slice(0, Math.max(at, 0)).some(line => line.startsWith('|cant|') || (line.startsWith('|move|') && !/\|\[from\](?!lockedmove)/.test(line)));
+  return tag === 'cant' || tag === 'drag' || (tag === 'switch' && acted);
+}
 
 describe('the slots of Doubles OU, VGC and Champions VGC that show no choice, read from the logs of the corpus', () => {
   test.each(['Doubles OU', 'VGC', 'Champions VGC'] as Game[])('%s: every slot that fell before it acted, never came or was held is marked as the log shows it', game => {

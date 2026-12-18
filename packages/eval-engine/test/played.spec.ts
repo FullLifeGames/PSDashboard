@@ -131,11 +131,11 @@ describe('played-action parsing', () => {
 describe('doubles played-action parsing', () => {
   test('per-slot actions with foe/ally target locations', () => {
     const played = parsePlayedActionsDoubles([
-      '|move|p1a: Flutter Mane|Moonblast|p2b: Chien-Pao',
-      '|-damage|p2b: Chien-Pao|10/100',
+      '|switch|p2b: Urshifu|Urshifu, M|100/100',
+      '|move|p1a: Flutter Mane|Moonblast|p2b: Urshifu',
+      '|-damage|p2b: Urshifu|10/100',
       '|move|p2a: Incineroar|Fake Out|p1a: Flutter Mane',
       '|move|p1b: Rillaboom|Fake Out|p2a: Incineroar',
-      '|switch|p2b: Urshifu|Urshifu, M|100/100',
       '|turn|4',
     ]);
     expect(played.p1Slots?.[0]).toEqual({ kind: 'move', name: 'Moonblast', tera: false, targetLoc: 2 });

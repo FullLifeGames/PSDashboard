@@ -70,3 +70,53 @@ describe('a cant line with an [of] field names the blocker, never the slot that 
     expect(played.held).toBeUndefined();
   });
 });
+
+describe('a switch after the turn\'s first move is forced, and a drag is never chosen', () => {
+  test('doubles: the Eject Button switch leaves the slot held; the body that came in is no choice either', () => {
+    const played = parsePlayedActionsDoubles([
+      '|move|p1a: Kingambit|Sucker Punch|p2a: Amoonguss',
+      '|-enditem|p2a: Amoonguss|Eject Button',
+      '|switch|p2a: Gholdengo|Gholdengo|100/100',
+      '|move|p2b: Rillaboom|Wood Hammer|p1a: Kingambit',
+    ]);
+    expect(played.p2Slots).toEqual([null, expect.objectContaining({ name: 'Wood Hammer' })]);
+    expect(played.held?.p2?.[0]).toEqual(held({ reason: 'forced', speedMoved: true, before: [{ slot: 'p1a', move: 'Sucker Punch' }] }));
+  });
+
+  test('singles: the Emergency Exit switch is no choice', () => {
+    const played = parsePlayedActions([
+      '|move|p1a: Kingambit|Kowtow Cleave|p2a: Golisopod',
+      '|-activate|p2a: Golisopod|ability: Emergency Exit',
+      '|switch|p2a: Corviknight|Corviknight, M|100/100',
+    ], rules);
+    expect(played.p2).toBeNull();
+    expect(played.prevented).toEqual({ p2: 'forced' });
+    expect(played.held?.p2?.[0]).toEqual(held({
+      reason: 'forced', before: [{ slot: 'p1a', move: 'Kowtow Cleave' }], activations: ['|-activate|p2a: Golisopod|ability: Emergency Exit'],
+    }));
+  });
+
+  test('doubles and singles: a drag leaves the dragged slot held', () => {
+    const doubles = parsePlayedActionsDoubles([
+      '|move|p1a: Dragonite|Dragon Tail|p2b: Ursaluna',
+      '|drag|p2b: Amoonguss|Amoonguss|100/100',
+      '|move|p2a: Rillaboom|Fake Out|p1a: Dragonite',
+    ]);
+    expect(doubles.p2Slots).toEqual([expect.objectContaining({ name: 'Fake Out' }), null]);
+    expect(doubles.held?.p2?.[1]).toEqual(held({ reason: 'drag', before: [{ slot: 'p1a', move: 'Dragon Tail' }] }));
+    const singles = parsePlayedActions(['|move|p1a: Skarmory|Whirlwind|p2a: Dragonite', '|drag|p2a: Ferrothorn|Ferrothorn|100/100'], rules);
+    expect([singles.p2, singles.prevented, singles.held?.p2?.[0]?.reason]).toEqual([null, { p2: 'drag' }, 'drag']);
+  });
+
+  test('doubles and singles: the switch that Pursuit runs ahead of stays the chosen switch', () => {
+    const lines = [
+      '|-activate|p2a: Alakazam|move: Pursuit',
+      '|move|p1a: Tyranitar|Pursuit|p2a: Alakazam',
+      '|-damage|p2a: Alakazam|40/100',
+      '|switch|p2a: Snorlax|Snorlax, M|100/100',
+    ];
+    expect(parsePlayedActionsDoubles(lines).p2Slots?.[0]).toEqual({ kind: 'switch', name: 'Snorlax', species: 'Snorlax' });
+    const singles = parsePlayedActions(lines, logRules('|gen|4'));
+    expect([singles.p2, singles.held]).toEqual([{ kind: 'switch', name: 'Snorlax', species: 'Snorlax' }, undefined]);
+  });
+});
