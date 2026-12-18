@@ -6,6 +6,8 @@ import { lineHistory } from '../lib/line-history';
 import { snapshotAt } from '../lib/eval-acquire';
 import { lineAnchor, type LineConfirm, type LinePlace, type LinesHost } from '../lib/line-view';
 import { useWinPaths } from './useWinPaths';
+import { useBringRanking } from './useBringRanking';
+import { bringListAllowed } from '../lib/bring-list-view';
 
 const replaceMessage = (turn: number, span: { startTurn: number; length: number }) =>
   `Play this line from turn ${turn}: replace the existing variation from turn ${span.startTurn} ` +
@@ -49,7 +51,13 @@ export function useLinesHost(app: AppController, replayData: ReplayData): LinesH
   const { onPlay, confirm } = usePlayLine(app);
   const winPaths = useWinPaths(app, replayData);
   const { snapshots } = app.ctx.replay;
-  const { analysisTurn } = app.board.timeline;
+  const { analysisTurn, liveEvalView, viewingVariation, variationSpan } = app.board.timeline;
+  const bring = useBringRanking(app, replayData, bringListAllowed({
+    turn: analysisTurn,
+    hasLeadResult: !liveEvalView && app.analysis.leadAnalysisData !== null,
+    viewingVariation: viewingVariation || variationSpan !== null,
+    externalEngine: app.ctx.engines.selected.source !== 'builtin',
+  }));
   const earlyLines = app.analysis.earlyLines ?? null;
   const lineComing = app.analysis.lineComing;
   const hardMode = !!app.ctx.evaluation.prefs.hardMode;
@@ -60,8 +68,9 @@ export function useLinesHost(app: AppController, replayData: ReplayData): LinesH
     onPlay,
     confirm,
     winPaths,
+    bring,
     earlyLines,
     lineComing,
     ...(hardMode ? { hardMode } : {}),
-  }), [replayData, snapshots, analysisTurn, onPlay, confirm, winPaths, earlyLines, lineComing, hardMode]);
+  }), [replayData, snapshots, analysisTurn, onPlay, confirm, winPaths, bring, earlyLines, lineComing, hardMode]);
 }

@@ -17,16 +17,10 @@ export interface EvalSettings {
   samples: 1 | 3 | 5;
   /** Terastallize enumeration (default true = everyone). */
   tera?: TeraAllowance;
-  /**
-   * Sleep Clause applies to this replay (a custom-game reconstruction loses its @@@ rule suffix, so the simulator
-   * cannot say); redundant sleep moves drop from the candidate lists.
-   */
+  /** Sleep Clause holds (a Custom Game rebuild loses the rule); redundant sleep moves leave the lists. */
   sleepClause?: boolean;
   mode?: 'matrix' | 'mcts';
-  /**
-   * Sweep hint (root only): the actions played this turn; the doubles candidate restriction keeps the matching option.
-   * Singles carries them in p1 / p2 (option lists ignore them).
-   */
+  /** Sweep hint (root only): the actions played this turn; doubles lists keep their options, singles ignores them. */
   keepPlayed?: {
     p1?: PlayedAction | null;
     p2?: PlayedAction | null;
@@ -43,15 +37,9 @@ export interface EvalSettings {
   lineRows?: { p1?: string[]; p2?: string[] };
   /** The answers the host's card ranks first, by the side whose lines they are (`p1`: player 2's labels). */
   lineReplies?: { p1?: string[]; p2?: string[] };
-  /**
-   * Extra tree iterations per tree, run once result and ranking are final, aimed at the rows whose lines the card
-   * shows. They never write the root's statistics, so no score, rank or grade moves. Absent or 0: no pass.
-   */
+  /** Extra iterations per tree once the ranking is final, for the card's lines; no score moves. Absent or 0: none. */
   linePass?: number;
-  /**
-   * The rule set the replay runs under (Pokémon Champions or standard), named by the host from the format: the
-   * simulator reconstructs every doubles game as Doubles OU and knows no Champions format. Absent means standard.
-   */
+  /** The replay's rule set, named by the host: the simulator rebuilds VGC as Doubles OU. Absent means standard. */
   ruleset?: StaticRuleset;
 }
 

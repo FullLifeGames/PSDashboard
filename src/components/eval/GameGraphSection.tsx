@@ -10,6 +10,7 @@ import { reviewMarks } from './game-review';
 import { EvalGraph } from '../EvalGraph';
 import { REVIEW_COLORS } from '../../lib/eval-graph-view';
 import { EvalLeadAnalysis, EvalTurnAnalysis } from '../EvalTurnAnalysis';
+import { BringListEntry } from './BringListEntry';
 import { EvalReplacementAnalysis } from './EvalReplacementAnalysis';
 import { activeNamesAt, type LinesHost } from '../../lib/line-view';
 import type { VariationSeries } from '../../lib/eval-graph-view';
@@ -135,7 +136,11 @@ function TurnCards({ leadAnalysis, analysis, playerNames, reads, onPickChoice, o
   return (
     <>
       <div ref={cardRef}>
-        {leadAnalysis && <EvalLeadAnalysis leads={leadAnalysis} playerNames={playerNames} />}
+        {leadAnalysis && (
+          <EvalLeadAnalysis leads={leadAnalysis} playerNames={playerNames}>
+            {linesHost?.bring && <BringListEntry host={linesHost.bring} playerNames={playerNames} leads={leadAnalysis} />}
+          </EvalLeadAnalysis>
+        )}
         {!leadAnalysis && analysis && <ReplacementNote analysis={analysis} graph={graph} playerNames={playerNames} />}
         {!leadAnalysis && analysis && (
           <EvalTurnAnalysis

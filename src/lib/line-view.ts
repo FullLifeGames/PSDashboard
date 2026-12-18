@@ -2,6 +2,7 @@ import { actedLabel, dieKey, dieLabel, replacesText, winPctText, type DieWords, 
 import { rulesDex, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
 import { wordsOf } from './branch-dice';
 import type { WinPathsHost } from './win-paths-host';
+import type { BringListHost } from './bring-list-host';
 import { unforcedNote, unforcedParts } from './line-draws';
 import { sameAnswer, type WorstLookup } from './worst-reply';
 
@@ -59,6 +60,7 @@ export interface LinesHost {
   onPlay?: (line: EvalLine, turn: number, place?: LinePlace) => void;
   confirm?: LineConfirm | null;
   winPaths?: WinPathsHost;
+  bring?: BringListHost;
   earlyLines?: { done: number; total: number; stop: () => void } | null;
   hardMode?: boolean;
   /** What a turn without lines waits for: "stage" (the early-lines search) or "sweep" (the game analysis runs). */
