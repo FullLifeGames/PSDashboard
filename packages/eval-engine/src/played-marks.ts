@@ -69,8 +69,6 @@ export interface HeldMark extends FellMark {
 /** The gimmicks a fill carries: exactly the ones the slot showed. */
 export interface GimmickPin { tera: boolean; mega: boolean; ultra: boolean }
 
-// resolveAction orders a chosen switch (103) before every move (200), so a later switch of an unacted slot was forced.
-// Pursuit runs from its target's BeforeSwitchOut, announced by `|-activate|<switcher>|move: Pursuit`: no move ahead.
 /** Whether a move or cant line already ran this turn, and the moves an `|-activate|` announced ahead of a switch. */
 export interface OrderTrack { moveRan: boolean; aheadOfSwitch: string[] }
 
@@ -79,6 +77,8 @@ export const orderTrack = (): OrderTrack => ({ moveRan: false, aheadOfSwitch: []
 
 /** `counted`: the line is a `|move|` line of the turn's own order (`loggedMoves` keeps it). */
 export function trackOrder(order: OrderTrack, parts: string[], counted: boolean): void {
+  // resolveAction orders a chosen switch (103) before every move (200): a later switch of an unacted slot was forced.
+  // Pursuit runs from its target's BeforeSwitchOut, announced by `|-activate|<switcher>|move: Pursuit`: no move ahead.
   if (parts[1] === '-activate' && parts[3]?.startsWith('move: ')) order.aheadOfSwitch.push(`${parts[2]?.slice(0, 3)}|${parts[3].slice(6)}`);
   if (parts[1] === 'cant' || (counted && !order.aheadOfSwitch.includes(`${(parts[4] ?? '').slice(0, 3)}|${parts[3]}`))) order.moveRan = true;
 }

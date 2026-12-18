@@ -78,23 +78,27 @@ export const rulesOfBattle = (battle: SimBattle): GameRules => ({
 
 type Marks = (FellMark | null)[] | undefined;
 
-function slotBound(battle: SimBattle, side: 'p1' | 'p2', slot: number, fell: Marks, ended: Marks, held: (HeldMark | null)[] | undefined): SlotBound | null {
+interface SideMarks { fell: Marks; ended: Marks; held: (HeldMark | null)[] | undefined }
+const MARKS = ['fell', 'ended', 'held'] as const;
+
+function slotBound(battle: SimBattle, side: 'p1' | 'p2', slot: number, marks: SideMarks): SlotBound | null {
   const body = battle.sides[sideIndex(side)]?.active[slot];
-  const hold = held?.[slot];
-  if (hold && body && !body.fainted) return heldBound(battle, body, hold);
-  const mark = fell?.[slot] ?? ended?.[slot];
-  if (!mark || !body || body.fainted) return null;
+  if (!body || body.fainted) return null;
+  const hold = marks.held?.[slot];
+  if (hold) return heldBound(battle, body, hold);
+  const mark = marks.fell?.[slot] ?? marks.ended?.[slot];
+  if (!mark) return null;
   const bound = ruledOutMoves(battle, body, mark);
-  return !fell?.[slot] && bound.moves.length === 0 && !bound.switchOut ? null : bound;
+  return !marks.fell?.[slot] && bound.moves.length === 0 && !bound.switchOut ? null : bound;
 }
 
 export function playedBoundsOf(battle: SimBattle, played: Pick<PlayedTurn, 'fell' | 'ended' | 'held'> | null | undefined): PlayedBounds | undefined {
-  if (!played?.fell && !played?.ended && !played?.held) return undefined;
+  if (!played || MARKS.every(key => !played[key])) return undefined;
   const bounds: PlayedBounds = {};
   for (const side of ['p1', 'p2'] as const) {
-    const [fell, ended, held] = [played.fell?.[side], played.ended?.[side], played.held?.[side]];
-    const length = Math.max(fell?.length ?? 0, ended?.length ?? 0, held?.length ?? 0);
-    const slots = Array.from({ length }, (_, slot) => slotBound(battle, side, slot, fell, ended, held));
+    const marks: SideMarks = { fell: played.fell?.[side], ended: played.ended?.[side], held: played.held?.[side] };
+    const length = Math.max(...MARKS.map(key => marks[key]?.length ?? 0));
+    const slots = Array.from({ length }, (_, slot) => slotBound(battle, side, slot, marks));
     if (slots.some(bound => bound !== null)) bounds[side] = slots;
   }
   return bounds.p1 || bounds.p2 ? bounds : undefined;

@@ -134,10 +134,13 @@ function noteSwitch(scan: PlayedScan, side: SideId, ref: string, species: string
   scan.settled[side] = true;
 }
 
+const unsettled = (scan: PlayedScan, side: SideId): boolean =>
+  !scan.settled[side] && scan.actions[side] === null && scan.prevented[side] === undefined;
+
 function notePlayedLine(scan: PlayedScan, tag: string, side: SideId, parts: string[], hold: () => Hold): void {
   if (tag === '-terastallize' || tag === '-mega' || tag === '-burst') {
     noteGimmick(scan, tag, side);
-  } else if (holds(tag, parts, scan.order.moveRan) && !scan.settled[side] && scan.actions[side] === null && scan.prevented[side] === undefined) {
+  } else if (holds(tag, parts, scan.order.moveRan) && unsettled(scan, side)) {
     scan.holds[side] = hold();
     notePrevented(scan, tag, side, scan.holds[side].mark.reason);
   } else if (tag === 'faint' || (tag === 'cant' && !namesBlocker(parts))) {
@@ -148,6 +151,13 @@ function notePlayedLine(scan: PlayedScan, tag: string, side: SideId, parts: stri
     noteSwitch(scan, side, parts[2] ?? '', (parts[3] ?? '').split(',')[0].trim());
   }
 }
+
+const gimmickOf = (scan: PlayedScan, side: SideId): GimmickPin => ({ tera: scan.tera[side], mega: scan.mega[side], ultra: scan.ultra[side] });
+
+const heldOf = (scan: PlayedScan, track: FellTrack): NonNullable<PlayedTurn['held']> => Object.fromEntries((['p1', 'p2'] as const).flatMap(side => {
+  const hold = scan.holds[side];
+  return hold ? [[side, [closeHold(hold, track.moves)]]] : [];
+}));
 
 // The lines pass the line-ending door first, so a `|cant|` reason (its last field) reads "flinch", never "flinch\r".
 /** Per side, the first |move| or |switch| line, except pivot follow-ups, replacements, |drag| and |replace|. */
@@ -174,21 +184,15 @@ export function parsePlayedActions(lines: string[], rules: GameRules): PlayedTur
     const tag = parts[1];
     if (!tag) continue;
     const side = sideOf(parts[2] ?? '');
-    if (side && tag === 'faint' && !scan.settled[side] && scan.actions[side] === null && scan.prevented[side] === undefined) {
+    if (side && tag === 'faint' && unsettled(scan, side)) {
       fell[side] = [fellMark(track, parts[2] ?? '', activations)];
     }
     trackLine(track, line, parts);
-    if (side) {
-      const gimmick = { tera: scan.tera[side], mega: scan.mega[side], ultra: scan.ultra[side] };
-      notePlayedLine(scan, tag, side, parts, () => startHold(track, parts[2] ?? '', activations, parts, gimmick));
-    }
+    if (side) notePlayedLine(scan, tag, side, parts, () => startHold(track, parts[2] ?? '', activations, parts, gimmickOf(scan, side)));
     trackOrder(scan.order, parts, loggedMoves([line]).length > 0);
   }
 
-  const held = Object.fromEntries((['p1', 'p2'] as const).flatMap(side => {
-    const hold = scan.holds[side];
-    return hold ? [[side, [closeHold(hold, track.moves)]]] : [];
-  })) as NonNullable<PlayedTurn['held']>;
+  const held = heldOf(scan, track);
   return {
     ...scan.actions, ...(scan.prevented.p1 || scan.prevented.p2 ? { prevented: scan.prevented } : {}),
     ...(fell.p1 || fell.p2 ? { fell } : {}),
