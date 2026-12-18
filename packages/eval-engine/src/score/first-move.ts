@@ -34,7 +34,7 @@ const placedByHandler = (dex: Dex, body: Pokemon): boolean =>
 function orderKey(battle: Battle, user: Pokemon, foe: Pokemon, hp: boolean): string {
   const { field, sides } = battle;
   let key = `|${joined(user.volatiles)}|${field.weather}/${field.terrain}/${joined(field.pseudoWeather)}`;
-  for (const body of [user, foe]) key += `|${body.isActive ? body.position : '-'}:${body.storedStats.spe}:${body.boosts.spe}:${body.status}:${hp ? body.hp : ''}`;
+  for (const body of [user, foe]) key += `|${body.isActive ? body.position : '-'}:${body.storedStats.spe}:${body.boosts.spe}:${body.status}:${hp ? `${body.hp}/${body.maxhp}` : ''}`;
   for (const side of sides) {
     key += `|${joined(side.sideConditions)}`;
     for (const body of side.active) if (body && !body.fainted) key += `/${body.position}${body.ability}`;
@@ -43,23 +43,34 @@ function orderKey(battle: Battle, user: Pokemon, foe: Pokemon, hp: boolean): str
 }
 
 interface Asked {
-  replies: string[]; firstTurn: boolean; userShifts: boolean; foeShifts: boolean; hp: boolean;
-  readings: Map<string, TryReading | null>; ordered: Map<string, TryReading>;
+  name: string; replies: string[]; firstTurn: boolean; userShifts: boolean; foeShifts: boolean; hp: boolean;
+  readings: Map<string, TryReading | null>;
 }
-// Held per threat, whose memo key names both bodies' species, types, item, ability and the user's moves.
-const asked = new WeakMap<PairThreat, Map<string, Asked>>();
+// Only a plain answer may outlive its battle: its stand-ins throw on every field the key does not name.
+let plain = new WeakMap<Dex, Map<string, Asked>>();
+const placed = new WeakMap<Battle, Map<string, TryReading>>();
+const MAX_KEPT = 20_000;
+let kept = 0;
 
-function askedOf(dex: Dex, user: Pokemon, foe: Pokemon, threat: PairThreat, moves: readonly string[], replies: string): Asked {
-  let byReplies = asked.get(threat);
-  if (!byReplies) asked.set(threat, byReplies = new Map());
-  let held = byReplies.get(replies);
+function within<K extends object, V>(memo: WeakMap<K, Map<string, V>>, holder: K): Map<string, V> {
+  let held = memo.get(holder);
+  if (!held) memo.set(holder, held = new Map());
+  return held;
+}
+
+const bodyKey = ({ species, types, terastallized, item, ability }: Pokemon): string => `${species.id}:${types.join('/')}:${terastallized ?? ''}:${item}:${ability}`;
+
+function askedOf(dex: Dex, user: Pokemon, foe: Pokemon, moves: readonly string[], replies: string): Asked {
+  const byPair = within(plain, dex);
+  const key = `${bodyKey(user)}|${bodyKey(foe)}|${moves.join()}|${replies}`;
+  let held = byPair.get(key);
   if (!held) {
     held = {
-      replies: replies.split(',').slice(0, -1), firstTurn: moves.some(id => firstTurnOnly(dex, id)),
+      name: key, replies: replies.split(',').slice(0, -1), firstTurn: moves.some(id => firstTurnOnly(dex, id)),
       userShifts: abilityShifts(dex, user), foeShifts: abilityShifts(dex, foe), hp: [user, foe].some(body => placedByHandler(dex, body)),
-      readings: new Map(), ordered: new Map(),
+      readings: new Map(),
     };
-    byReplies.set(replies, held);
+    byPair.set(key, held);
   }
   return held;
 }
@@ -83,16 +94,17 @@ function readingOf(battle: Battle, user: Pokemon, foe: Pokemon, threat: PairThre
   if (!moves || moves.some(id => !hasTry(battle.dex, id))) return 'holds';
   const replies = repliesOf(foe);
   if (!replies) return 'holds';
-  const held = askedOf(battle.dex, user, foe, threat, moves, replies);
+  const held = askedOf(battle.dex, user, foe, moves, replies);
   const key = shortKey(held, user, foe);
   const known = held.readings.get(key);
   if (known) return known;
-  const placed = known === null ? key + orderKey(battle, user, foe, held.hp) : '';
-  const knownPlaced = held.ordered.get(placed);
+  const place = () => `${user.side.n}${user.position}${foe.side.n}${foe.position}|${held.name}|${key}${orderKey(battle, user, foe, held.hp)}`;
+  const knownPlaced = known === null && placed.get(battle)?.get(place());
   if (knownPlaced) return knownPlaced;
   const { reading, ordered } = tryReading(battle, user, foe, moves, held.replies);
+  if (ordered) within(placed, battle).set(place(), reading);
+  if (known === undefined && ++kept > MAX_KEPT) [plain, kept] = [new WeakMap(), 0];
   held.readings.set(key, ordered ? null : reading);
-  if (ordered) held.ordered.set(placed || key + orderKey(battle, user, foe, held.hp), reading);
   return reading;
 }
 

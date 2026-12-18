@@ -1,11 +1,12 @@
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import type { Battle, Pokemon } from '@pkmn/sim';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { holderActsInFront, pairRace, raceBodies } from '../src/score/boost-race';
 import { hitReader } from '../src/score/contact';
+import { priorityEdge } from '../src/score/first-move';
 import { lastPairRace } from '../src/score/last-pair';
 import { matchupTerms, sweepCells } from '../src/score/matchup';
 import { residualReader } from '../src/score/residuals';
-import { createMatchupCache, type MatchupCache, type PairThreat } from '../src/score/threat';
+import { createMatchupCache, threatGetter, type MatchupCache, type PairThreat } from '../src/score/threat';
 import { unansweredMons } from '../src/score/unanswered';
 import { setAskCheck, tryReading } from '../src/sim-ask';
 import { fingerprint } from './power-oracle';
@@ -340,4 +341,128 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
       });
     });
   });
+});
+
+type Step = (user: Pokemon, foe: Pokemon) => void;
+interface MemoPart { part: string; moves: [user: string[], foe: string[]]; at: Pace; steps: Step[] }
+
+const spend = (body: Pokemon, id: string): void => { body.moveSlots.find(slot => slot.id === id)!.pp = 0; };
+const hurt = (body: Pokemon): void => { body.hp = 1; };
+
+const MEMO_PARTS: MemoPart[] = [
+  { part: 'the moves of the user', moves: [['suckerpunch', 'upperhand'], ['tackle']], at: 'slower', steps: [user => spend(user, 'suckerpunch')] },
+  { part: 'the replies', moves: [['suckerpunch'], ['tackle', 'splash']], at: 'slower', steps: [(_user, foe) => spend(foe, 'splash')] },
+  { part: 'the ability of the foe', moves: [['upperhand'], ['drainpunch']], at: 'faster', steps: [(_user, foe) => { foe.setAbility('triage'); }] },
+  { part: 'the item of the user', moves: [['upperhand'], ['fakeout']], at: 'slower', steps: [user => { user.setItem('custapberry'); }, hurt] },
+  { part: 'the item of the foe', moves: [['upperhand'], ['fakeout']], at: 'faster', steps: [(_user, foe) => { foe.setItem('custapberry'); }, (_user, foe) => hurt(foe)] },
+];
+
+describe.each(ALL_VIEWS.filter(view => isReal(view, 'upperhand')))('the answers kept past a search: $name', view => {
+  const edge = (battle: Battle, userSide: 0 | 1, cache: MatchupCache) => {
+    const [user, foe] = [battle.sides[userSide].active[0]!, battle.sides[1 - userSide].active[0]!];
+    const threat = threatGetter(battle, cache);
+    return priorityEdge(battle, user, foe, threat(user, foe), threat(foe, user));
+  };
+
+  test.each(MEMO_PARTS)('a change of $part is asked again', ({ moves, at, steps }) => {
+    for (const userSide of [0, 1] as const) {
+      const battle = loneScene(view, moves, userSide, at, false);
+      const [user, foe] = [battle.sides[userSide].active[0]!, battle.sides[1 - userSide].active[0]!];
+      const cache = createMatchupCache('standard');
+      const before = edge(battle, userSide, cache);
+      for (const step of steps) {
+        step(user, foe);
+        edge(battle, userSide, cache);
+      }
+      const { reading } = tryReading(battle, user, foe, threatGetter(battle)(user, foe).priorityMoves!, foe.moveSlots.filter(slot => slot.pp > 0).map(slot => slot.id));
+      const after = edge(battle, userSide, cache);
+      expect(after).not.toEqual(before);
+      expect(after.a.priority || after.b.priority).toBe(foe.moveSlots[0].id === 'fakeout' ? reading === 'spent' : reading === 'holds');
+    }
+  });
+
+  interface Game { name: string; foeMove?: string; user?: Partial<PokemonSet>; foe?: Partial<PokemonSet>; hp?: number; speeds?: [user: number, foe: number]; terrain?: string; benched?: true }
+
+  const CUSTAP = { item: 'custapberry' };
+  const FULL: Partial<PokemonSet> = { ...CUSTAP, evs: { hp: 252, atk: 252, def: 0, spa: 252, spd: 4, spe: 0 } };
+  const SMALLER: Partial<PokemonSet> = { ...CUSTAP, evs: { hp: 0, atk: 252, def: 0, spa: 252, spd: 4, spe: 0 } };
+  const quarter = Math.floor(play({ name: '', user: FULL }, view)[1].maxhp / 4);
+  const GAMES: Game[] = [
+    { name: 'the foe faster' }, { name: 'the user faster', speeds: [200, 100] }, { name: 'another reply', foeMove: 'tackle' },
+    { name: 'the foe slowed by its item', foe: { item: 'laggingtail' } },
+    { name: 'Triage on the foe', foeMove: 'drainpunch', foe: { ability: 'Triage' }, speeds: [200, 100] }, { name: 'no Triage', foeMove: 'drainpunch', speeds: [200, 100] },
+    { name: 'a quarter of the full HP left', user: FULL, hp: quarter },
+    { name: 'the same HP of a smaller body', user: SMALLER, hp: quarter },
+    { name: 'the same HP at a higher level', user: { ...CUSTAP, level: 90 }, hp: quarter },
+    { name: 'Grassy Terrain', foeMove: 'grassyglide', terrain: 'grassyterrain' }, { name: 'no terrain', foeMove: 'grassyglide' },
+    { name: 'a benched user', foeMove: 'fakeout', speeds: [200, 100], benched: true },
+  ];
+
+  function play({ foeMove = 'fakeout', user = {}, foe = {}, hp, speeds = [100, 200], terrain, benched }: Game, at: SimView): [Battle, Pokemon, Pokemon] {
+    const filler = Array.from({ length: at.doubles ? 2 : 1 }, () => mon('Chansey', ['splash']));
+    const own = mon('Snorlax', ['upperhand'], user);
+    const battle = battleIn(at, benched ? [...filler, own] : [own, ...filler], [mon('Blissey', [foeMove], foe), ...filler]);
+    const [mine, other] = [battle.sides[0].pokemon.find(body => body.name === 'Snorlax')!, battle.sides[1].active[0]!];
+    [mine.storedStats.spe, other.storedStats.spe] = speeds;
+    if (hp) mine.hp = hp;
+    if (terrain) battle.field.setTerrain(terrain, other);
+    return [battle, mine, other];
+  }
+
+  test('two games in turn through one memo, of both game types, each read as the game alone', () => {
+    const views = ALL_VIEWS.filter(other => other.dex === view.dex);
+    const games = views.flatMap(at => GAMES.map(game => ({ at, game })));
+    const truths = games.map(({ at, game }) => {
+      const [battle, user, foe] = play(game, at);
+      const alone = (body: Pokemon, other: Pokemon) => {
+        const moves = threatGetter(battle)(body, other).priorityMoves;
+        return moves ? tryReading(battle, body, other, moves, other.moveSlots.map(slot => slot.id)).reading : 'spent';
+      };
+      return [alone(user, foe), alone(foe, user)];
+    });
+    expect(new Set(truths.map(String))).toEqual(new Set(['holds,holds', 'spent,holds', 'holds,spent', 'spent,spent']));
+    const wrong = games.flatMap((first, i) => games.flatMap((second, j) => {
+      const cache = createMatchupCache('standard');
+      return [first, second].flatMap(({ at, game }, turn) => {
+        const [battle, user, foe] = play(game, at);
+        const threat = threatGetter(battle, cache);
+        const { a, b, guess } = priorityEdge(battle, user, foe, threat(user, foe), threat(foe, user));
+        const [mine, other] = truths[turn === 0 ? i : j].map(reading => reading === 'holds');
+        return a.priority === (mine && !other) && b.priority === (other && !mine) && !guess ? [] : [`${at.name}, ${game.name}, after ${games[i].at.name}, ${games[i].game.name}`];
+      });
+    }));
+    expect(wrong).toEqual([]);
+  });
+
+  test('a second search asks no Try event the first one has asked', () => {
+    const battle = loneScene(view, [['suckerpunch'], ['tackle', view.doubles ? 'growl' : 'harden']], 0, 'slower', false);
+    const tries = vi.spyOn(view.dex.moves.get('suckerpunch') as unknown as { onTry: () => unknown }, 'onTry');
+    const asked = [1, 2].map(() => {
+      edge(battle, 0, createMatchupCache('standard'));
+      return tries.mock.calls.length;
+    });
+    tries.mockRestore();
+    expect(asked[0]).toBeGreaterThan(0);
+    expect(asked[1]).toBe(asked[0]);
+  });
+});
+
+test('the answers kept past a search have a bound: the first question is asked again in the end', () => {
+  const view = ALL_VIEWS.find(({ name }) => name === 'Gen 9')!;
+  const battle = loneScene(view, [['fakeout'], ['tackle']], 0, 'slower', false);
+  const [user, foe] = [battle.sides[0].active[0]!, battle.sides[1].active[0]!];
+  const threat = threatGetter(battle, createMatchupCache('standard'));
+  const tries = vi.spyOn(view.dex.moves.get('fakeout') as unknown as { onTry: () => unknown }, 'onTry');
+  const asksAt = (turns: number): boolean => {
+    user.activeMoveActions = turns;
+    const before = tries.mock.calls.length;
+    priorityEdge(battle, user, foe, threat(user, foe), threat(foe, user));
+    return tries.mock.calls.length > before;
+  };
+  // Counts no other row of this file asks, so the memo the file shares holds none of them yet.
+  const first = 1_000_000;
+  expect([asksAt(first), asksAt(first)]).toEqual([true, false]);
+  for (let turns = first + 1; turns <= first + 20_001; turns++) asksAt(turns);
+  expect(asksAt(first)).toBe(true);
+  tries.mockRestore();
 });

@@ -79,7 +79,7 @@ function triedAfterFoe([battle, user, foe]: Met, moveId: string, reply: string):
 const queued = (move: object, pokemon: unknown) => ({ willAct: () => true, willMove: () => ({ choice: 'move', move, pokemon }) });
 
 function bareBeforeFoe(dex: Dex, user: Pokemon, foe: Pokemon, moveId: string, reply: object, handler: Handler): boolean | null {
-  const target = only({ volatiles: { ...foe.volatiles } });
+  const target = only({ volatiles: Object.fromEntries(Object.keys(foe.volatiles).map(name => [name, only({})])) });
   const body = only({ activeMoveActions: (user.isActive ? user.activeMoveActions : 0) + 1 });
   const answer = callHandler(handler, only({ queue: only(queued(reply, target)) }), [body, target, overDex(dex, moveId)]);
   return answer.ok ? passed(answer.value) : null;
