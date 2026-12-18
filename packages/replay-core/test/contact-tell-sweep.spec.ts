@@ -422,6 +422,7 @@ describe('a move or ability that changes an ability is a changed ability for the
         const dex = dexOfRules(rules);
         const problems: string[] = [];
         let found = 0;
+        let swapped = 0;
         for (const kind of ['moves', 'abilities'] as const) {
           for (const entry of dex[kind].all().filter(legal(rules)).filter(swapsAbilities)) {
             found++;
@@ -436,10 +437,12 @@ describe('a move or ability that changes an ability is a changed ability for the
               }
             }
             if (exercised === 0 && doubles) problems.push(`${entry.name}: no scene changed an ability`);
+            if (exercised > 0) swapped++;
           }
         }
         expect(problems).toEqual([]);
         expect(found).toBeGreaterThan(0);
+        expect(swapped).toBeGreaterThan(found / 2);
       });
     }
   }
