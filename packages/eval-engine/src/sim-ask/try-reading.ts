@@ -5,7 +5,7 @@ import { copyOf, FixedDice, playOnCopy } from './copy.ts';
 import { guarded } from './guard.ts';
 import { callHandler } from './handler.ts';
 import { bodyInView, isolated } from './isolated.ts';
-import { movesFirst } from './own-state.ts';
+import { queuesAhead } from './own-state.ts';
 
 type Dex = Battle['dex'];
 type Handler = (this: never, ...args: never[]) => unknown;
@@ -138,7 +138,7 @@ function askOpen(ask: Ask, moveId: string, handler: Handler, own: Place | null, 
   if (first === behindAny && place?.fixed) return first;
   ask.ordered = true;
   const gap = own && place ? own.priority - place.priority : 0;
-  const foeFirst = gap === 0 ? movesFirst(ask.met()[0], ask.met()[2], reply, ask.met()[1], moveId) : gap < 0;
+  const foeFirst = gap === 0 ? queuesAhead(ask.met()[0], ask.met()[2], reply, ask.met()[1], moveId) : gap < 0;
   return foeFirst ? behindAny ?? triedAfterFoe(ask.met(), moveId, reply) : first;
 }
 

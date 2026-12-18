@@ -45,7 +45,7 @@ function putsToSleep(dex: Dex, moveId: string): boolean {
   return found;
 }
 
-export function movesFirst(battle: Battle, foe: Pokemon, foeMove: string, body: Pokemon, moveId: string): boolean {
+export function queuesAhead(battle: Battle, foe: Pokemon, foeMove: string, body: Pokemon, moveId: string): boolean {
   return [false, true].some(chance => {
     const [ahead, behind] = [queuePlace(battle, foe, foeMove, chance), queuePlace(battle, body, moveId, chance)];
     return ahead.priority > behind.priority || (ahead.priority === behind.priority && ahead.speed >= behind.speed);
@@ -72,7 +72,7 @@ function sleepsAfterMove(battle: Battle, foe: Pokemon, foeMove: string, body: Po
 function sleepsBeforeActing(battle: Battle, body: Pokemon, moveId: string, sleepClause: boolean): boolean {
   return guarded(battle, [], () =>
     body.foes().some(foe => foe.moveSlots.some(slot =>
-      !slot.disabled && slot.pp > 0 && putsToSleep(battle.dex, slot.id) && movesFirst(battle, foe, slot.id, body, moveId) &&
+      !slot.disabled && slot.pp > 0 && putsToSleep(battle.dex, slot.id) && queuesAhead(battle, foe, slot.id, body, moveId) &&
       sleepsAfterMove(battle, foe, slot.id, body, sleepClause))));
 }
 
