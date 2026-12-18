@@ -327,13 +327,13 @@ describe('the bring-ranking job in the client', () => {
 
   const cores = (count: number) => vi.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(count);
 
-  test('the sets of a pass are split over min(4, pool) workers of their own, each message names the share and sends no position', async () => {
+  test('the sets of a pass are split over min(2, pool) workers of their own, each message names the share and sends no position', async () => {
     vi.stubGlobal('Worker', FakeWorker);
     cores(12);
     const client = new EvalWorkerClient();
     const run = client.bringRanking(request(), 'vgc');
     const answered = new Set<FakeWorker>();
-    const first = await answerPass('first', answered, 4);
+    const first = await answerPass('first', answered, 2);
     expect(first.flat().sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(shareOf(bringWorkers()[0])).toMatchObject({ serializedBattle: '', ruleset: 'vgc', job: { kind: 'bringRanking', request: request() } });
     await answerPass('played', answered);
@@ -343,7 +343,7 @@ describe('the bring-ranking job in the client', () => {
     client.dispose();
   });
 
-  test('the result is the same for one worker and for four', async () => {
+  test('the result is the same for one worker and for two', async () => {
     vi.stubGlobal('Worker', FakeWorker);
     const results: BringRanking[] = [];
     for (const count of [2, 12]) {
@@ -379,15 +379,15 @@ describe('the bring-ranking job in the client', () => {
     const client = new EvalWorkerClient();
     const meters: BringMeter[] = [];
     const run = client.bringRanking(request(), 'vgc', { onMeter: meter => meters.push(meter) });
-    await vi.waitFor(() => expect(bringWorkers()).toHaveLength(4));
+    await vi.waitFor(() => expect(bringWorkers()).toHaveLength(2));
     const [a, b] = bringWorkers();
     a.say({ type: 'jobMeter', id: shareOf(a).id, meter: { kind: 'bringRanking', meter: { pass: 'first', done: 0, total: 100 } } });
     expect(meters, 'nothing shows before every share reported its total').toEqual([]);
     for (const worker of bringWorkers().slice(1)) worker.say({ type: 'jobMeter', id: shareOf(worker).id, meter: { kind: 'bringRanking', meter: { pass: 'first', done: 0, total: 50 } } });
-    expect(meters.at(-1)).toEqual({ pass: 'first', done: 0, total: 250 });
+    expect(meters.at(-1)).toEqual({ pass: 'first', done: 0, total: 150 });
     b.say({ type: 'jobMeter', id: shareOf(b).id, meter: { kind: 'bringRanking', meter: { pass: 'first', done: 30, total: 50 } } });
     a.say({ type: 'jobMeter', id: shareOf(a).id, meter: { kind: 'bringRanking', meter: { pass: 'first', done: 10, total: 100 } } });
-    expect(meters.at(-1)).toEqual({ pass: 'first', done: 40, total: 250 });
+    expect(meters.at(-1)).toEqual({ pass: 'first', done: 40, total: 150 });
     run.catch(() => undefined);
     client.dispose();
   });
@@ -401,7 +401,7 @@ describe('the bring-ranking job in the client', () => {
     const controller = new AbortController();
     const run = client.bringRanking(request(), 'vgc', { signal: controller.signal });
     const failed = expect(run).rejects.toThrow('cancelled');
-    await vi.waitFor(() => expect(bringWorkers()).toHaveLength(4));
+    await vi.waitFor(() => expect(bringWorkers()).toHaveLength(2));
     client.cancel();
     expect(bringWorkers().some(worker => worker.terminated)).toBe(false);
     controller.abort();
@@ -416,7 +416,7 @@ describe('the bring-ranking job in the client', () => {
     const client = new EvalWorkerClient();
     const run = client.bringRanking(request(), 'vgc');
     const failed = expect(run).rejects.toThrow('bring list: the opponent\'s list names no set of its team');
-    await vi.waitFor(() => expect(bringWorkers()).toHaveLength(4));
+    await vi.waitFor(() => expect(bringWorkers()).toHaveLength(2));
     const [first] = bringWorkers();
     first.say({ type: 'error', id: shareOf(first).id, message: 'bring list: the opponent\'s list names no set of its team' });
     await failed;

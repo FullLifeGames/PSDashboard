@@ -19,7 +19,7 @@ export interface BringHandlers {
 }
 
 const MEMO_SIZE = 16;
-const BRING_WORKERS = 4;
+const BRING_WORKERS = 2;
 
 function keep<T>(memo: Map<string, T>, key: string, value: T): void {
   memo.set(key, value);
@@ -59,7 +59,7 @@ export class OnRequestJobs {
     return paths;
   }
 
-  /** Ranks the sets a player could have brought; a pass splits over up to four workers, an abort ends them all. */
+  /** Ranks the sets a player could have brought; a pass splits over up to two workers, an abort ends them all. */
   async bringRanking(request: BringRankingRequest, ruleset: StaticRuleset, handlers: BringHandlers = {}): Promise<BringRanking> {
     const { onMeter, signal } = handlers;
     if (signal?.aborted) throw new Error('cancelled');
