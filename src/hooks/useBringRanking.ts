@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { bringRequestOf, type BringRankingRequest, type BringWorld, type StaticRuleset } from '@fulllifegames/eval-engine';
+import type { BringRankingRequest, BringWorld, StaticRuleset } from '@fulllifegames/eval-engine';
 import { getBranchSimulatorFormat, type ReplayData } from '@fulllifegames/replay-core';
 import type { AppController } from './useAppController';
 import type { BringListHost, BringListRun, BringSide } from '../lib/bring-list-host';
@@ -42,7 +42,7 @@ function usePreparedRequests(app: AppController, replayData: ReplayData, enabled
     if (!enabled || input.count === null || !input.worlds) return;
     const { count: bring, worlds: lists } = input;
     let live = true;
-    void buildReplayTeams(input.replayData, input.teamSources).then(({ p1Team, p2Team }) => {
+    void Promise.all([buildReplayTeams(input.replayData, input.teamSources), import('../lib/lazy/branch-engine')]).then(([{ p1Team, p2Team }, { bringRequestOf }]) => {
       if (!live) return;
       const game = { count: bring, format: input.format, teams: { p1: p1Team, p2: p2Team }, tera: input.effectiveTera, sleepClause: input.effectiveSleepClause };
       setPrepared({ scope, requests: { p1: bringRequestOf({ ...game, side: 'p1' }, lists), p2: bringRequestOf({ ...game, side: 'p2' }, lists) } });
