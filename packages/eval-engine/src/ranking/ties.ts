@@ -1,10 +1,11 @@
+import type { GameRules } from '@fulllifegames/replay-core';
 import type { EvalResult, EvalSettings, RankedChoice } from '../types.ts';
-import { matchPlayedChoice } from '../turn-analysis/played-match.ts';
+import type { PlayedTurn } from '../played.ts';
+import { holdsStandIn, matchPlayedChoice, noChoiceSlots, phantomStayIn, referenceForSide } from '../turn-analysis/played-match.ts';
 import { cellKey, type ValueMatrix } from './matrix.ts';
 
 export const TIE_EPSILON = 0.02;
 export const TREND_MARGIN = 0.02;
-const TIE_GROUP_CAP = 3;
 export const MIN_TREND_WEIGHT = 0.05;
 
 export const GIMMICK_TOKENS = new Set(['terastallize', 'mega', 'ultra']);
@@ -14,14 +15,33 @@ export const coreOf = (choice: string) => choice.split(',').map(part =>
 
 export interface PlayedChoices { p1?: string; p2?: string }
 
-/** The ranked rows the singles hint `keepPlayed` names; doubles slots carry no trend layer, so they are not read. */
-export function playedChoicesOf(result: EvalResult, keepPlayed: EvalSettings['keepPlayed']): PlayedChoices {
+/** The ranked rows the singles hint names; a side KO'd before acting gets its stand-in row. */
+export function playedChoicesOf(
+  result: EvalResult, keepPlayed: EvalSettings['keepPlayed'], rules?: GameRules,
+): PlayedChoices {
   const played: PlayedChoices = {};
+  const turn = keepPlayed && { p1: keepPlayed.p1 ?? null, p2: keepPlayed.p2 ?? null, ...keepPlayed };
   for (const side of ['p1', 'p2'] as const) {
-    const match = matchPlayedChoice(result, side, keepPlayed?.[side] ?? null);
+    const match = matchPlayedChoice(result, side, keepPlayed?.[side] ?? null) ??
+      phantomStayIn(result, side, turn, rules, result.playedBounds?.[side]?.[0]);
     if (match) played[side] = match.choice;
   }
   return played;
+}
+
+/** The rows within `TIE_EPSILON` of the best row a side is graded against, the reference row first. */
+export function tiedReferenceRows(
+  result: EvalResult, side: 'p1' | 'p2', played: PlayedTurn | null, playedChoice: RankedChoice | null,
+): RankedChoice[] {
+  const reference = referenceForSide(result, side, played, playedChoice);
+  if (!reference) return [];
+  const options = result.perSide[side];
+  const noChoice = noChoiceSlots(played, side, options[0]?.choice.split(',').length ?? 0);
+  const eligible = playedChoice && noChoice.length > 0
+    ? options.filter(option => holdsStandIn(option.choice, playedChoice.choice, noChoice))
+    : options;
+  const best = Math.max(reference.ev, ...eligible.map(option => option.ev));
+  return [reference, ...eligible.filter(option => option !== reference && best - option.ev <= TIE_EPSILON)];
 }
 
 export interface TieGroup {
@@ -33,16 +53,14 @@ export interface TieGroup {
 export interface TieRow {
   side: 'p1' | 'p2';
   entry: RankedChoice;
-  /** This entry's position in the ranked list; reorders write back into these slots. */
   listIndex: number;
   cells: [number, number][];
 }
 
-function tiedPrefix(list: RankedChoice[]): { entry: RankedChoice; listIndex: number }[] {
+function tiedPrefix(list: RankedChoice[], limit: number): { entry: RankedChoice; listIndex: number }[] {
   const cores = new Set<string>();
   const tied: { entry: RankedChoice; listIndex: number }[] = [];
-  for (let listIndex = 0; listIndex < Math.min(list.length, TIE_GROUP_CAP); listIndex++) {
-    const entry = list[listIndex];
+  for (const [listIndex, entry] of list.slice(0, limit).entries()) {
     if (list[0].ev - entry.ev > TIE_EPSILON) break;
     const core = coreOf(entry.choice);
     if (cores.has(core)) continue;
@@ -80,7 +98,9 @@ function playedRow(
 }
 
 /** A gimmick variant tied with its own core is a resource-spend question, so only the first row per core enters. */
-export function tieGroups(matrix: ValueMatrix, result: EvalResult, played: PlayedChoices = {}): TieGroup[] {
+export function tieGroups(
+  matrix: ValueMatrix, result: EvalResult, played: PlayedChoices = {}, limit = Infinity,
+): TieGroup[] {
   const mixes = result.matrix?.mixes;
   if (!mixes) return [];
   const byChoice = {
@@ -91,7 +111,7 @@ export function tieGroups(matrix: ValueMatrix, result: EvalResult, played: Playe
   for (const side of ['p1', 'p2'] as const) {
     const list = result.perSide[side];
     if (list.length < 2) continue;
-    const tied = tiedPrefix(list);
+    const tied = tiedPrefix(list, limit);
     if (tied.length < 2) continue;
     const modal = modalIndex(side === 'p1' ? mixes.p2 : mixes.p1);
     const group: TieRow[] = [];
@@ -112,10 +132,11 @@ export function selectTieProbeCells(
   result: EvalResult,
   trends: Map<number, number>,
   played?: PlayedChoices,
+  limit?: number,
 ): [number, number][] {
   const cells: [number, number][] = [];
   const seen = new Set<number>();
-  for (const group of tieGroups(matrix, result, played)) {
+  for (const group of tieGroups(matrix, result, played, limit)) {
     for (const row of group.outside ? [...group.rows, group.outside] : group.rows) {
       for (const [i, j] of row.cells) {
         const key = cellKey(i, j);

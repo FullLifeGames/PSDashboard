@@ -1,6 +1,6 @@
 import { PSReplayFrame } from './PSReplayFrame';
 import { isGameId } from '../lib/new-game/record';
-import { gameShareLink, idleTip, unsavedVariation } from './game-tip';
+import { gameShareLink, idleTip, unsavedVariation, variationOpen } from './game-tip';
 import { DockRegion } from './dock/DockRegion';
 import { LeadPanel } from './LeadPanel';
 import { BranchHistoryPanel } from './BranchHistoryPanel';
@@ -20,6 +20,7 @@ import { useFormatOffersTera } from '../hooks/useFormatOffersTera';
 import { ReplayRulesContext } from '../lib/replay-rules';
 import { GuessedBodiesContext, guessedBodies } from '../lib/stand-in-mark';
 import { REPLAY_FRAME_HEIGHT } from '../lib/replay-html';
+import { parseReplayUrl } from '../lib/replay-fetcher';
 
 interface WorkspaceProps {
   app: AppController;
@@ -30,7 +31,7 @@ interface WorkspaceProps {
 function WorkspaceTopBar({ app, replayData, onNewGame }: WorkspaceProps) {
   const { branchPreparing, branchProgress, cancelPreparation, branchDivergence } = app.board.deviation;
   const { setEditorSide, setSetsPanelOpen, handleTeamLoad, teamPasteStatus, teamPasteError } = app.ctx.knowledge;
-  const { loading, error, embed, loadReplay, loadReplayFile, loadedReplayUrl } = app.ctx.replay;
+  const { loading, error, embed, loadReplay, loadReplayFile, loadedReplayUrl, closeReplay } = app.ctx.replay;
   const { prefs, setPrefs } = app.ctx.evaluation;
   const teraProbe = useFormatOffersTera(inferReplayFormatId(replayData), true);
   const teraPending = teraProbe.pending && isGameId(replayData.id) && prefs.tera === 'auto';
@@ -57,7 +58,10 @@ function WorkspaceTopBar({ app, replayData, onNewGame }: WorkspaceProps) {
       }}
       embed={embed}
       loader={embed ? undefined : {
-        onLoad: loadReplay,
+        onLoad: url => {
+          if (parseReplayUrl(url) === replayData.id && variationOpen(app)) closeReplay();
+          void loadReplay(url);
+        },
         onLoadFile: loadReplayFile,
         onTeamLoad: handleTeamLoad,
         loading,
@@ -70,6 +74,7 @@ function WorkspaceTopBar({ app, replayData, onNewGame }: WorkspaceProps) {
         onOpenGame: app.ctx.newGame.openRecord,
         currentGameId: app.ctx.newGame.record?.id ?? null,
         unsavedVariation: () => unsavedVariation(app),
+        variationOpen: () => variationOpen(app),
       }}
       newGame={isGameId(replayData.id)}
       onReportIssue={app.support.reportIssue}

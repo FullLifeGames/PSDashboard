@@ -152,11 +152,11 @@ function dropRefusedParts(battle: ReturnType<typeof positionBattle>, side: 'p1' 
 export function searchOptions(
   position: SimPosition,
   side: 'p1' | 'p2',
-  opts?: { tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean; fell?: PlayedTurn['fell'] },
+  opts?: { tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean; played?: Pick<PlayedTurn, 'fell' | 'ended'> | null },
 ): ChoiceOption[] {
   const options = legalChoices(position, side, { tera: opts?.tera, partner: opts?.keep });
   if (isCombined(options)) {
-    const bounds = opts?.keep?.some(action => action === null) ? playedBoundsOf(positionBattle(position), opts.fell)?.[side] : undefined;
+    const bounds = opts?.keep?.some(action => action === null) ? playedBoundsOf(positionBattle(position), opts.played)?.[side] : undefined;
     return restrictCombined(position, side, dropRefusedParts(positionBattle(position), side, options, opts?.sleepClause), opts?.keep, bounds);
   }
   return dropNoopMoves(positionBattle(position), side, options, opts?.sleepClause);

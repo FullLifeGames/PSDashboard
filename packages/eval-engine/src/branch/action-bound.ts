@@ -1,5 +1,5 @@
 import type { SimBattle, SimPokemon } from './types.ts';
-import { sideIndex, toId } from '@fulllifegames/replay-core';
+import { isChampionsMod, sideIndex, toId, type GameRules } from '@fulllifegames/replay-core';
 import { queuePlace, activated } from '../sim-ask/index.ts';
 import type { FellMark, LoggedMove, PlayedBounds, PlayedTurn, SlotBound } from '../played.ts';
 
@@ -28,7 +28,7 @@ export function loggedActions(battle: SimBattle, moves: readonly LoggedMove[], t
   });
 }
 
-/** The moves a body cannot have chosen when the log shows it fell before it acted. */
+/** The moves a body cannot have chosen when the log shows it fell before it acted or the game ended before it did. */
 // Abstains when the log contradicts the queue (After You, Quash, a speed change); the speed proof needs !`speedMoved`.
 export function ruledOutMoves(battle: SimBattle, body: SimPokemon, mark: FellMark): SlotBound {
   const none: SlotBound = { moves: [], switchOut: false };
@@ -43,19 +43,32 @@ export function ruledOutMoves(battle: SimBattle, body: SimPokemon, mark: FellMar
     const { priority, speed } = queuePlace(battle, body, id, chance);
     if (actions.some(action => certainlyFirst(priority, speed, action, bySpeed))) out.add(id);
   }
-  return { moves: [...out], switchOut: true };
+  return { moves: [...out], switchOut: mark.before.some(({ move }) => !runsAheadOfSwitch(battle, move)) };
 }
 
-export function playedBoundsOf(battle: SimBattle, fell: PlayedTurn['fell']): PlayedBounds | undefined {
-  if (!fell) return undefined;
+const runsAheadOfSwitch = (battle: SimBattle, move: string): boolean =>
+  Object.keys(battle.dex.moves.get(move).condition ?? {}).some(key => key.endsWith('BeforeSwitchOut'));
+
+export const rulesOfBattle = (battle: SimBattle): GameRules => ({
+  gen: battle.gen, mod: isChampionsMod(battle.dex.currentMod) ? battle.dex.currentMod : undefined,
+});
+
+type Marks = (FellMark | null)[] | undefined;
+
+function slotBound(battle: SimBattle, side: 'p1' | 'p2', slot: number, fell: Marks, ended: Marks): SlotBound | null {
+  const body = battle.sides[sideIndex(side)]?.active[slot];
+  const mark = fell?.[slot] ?? ended?.[slot];
+  if (!mark || !body || body.fainted) return null;
+  const bound = ruledOutMoves(battle, body, mark);
+  return !fell?.[slot] && bound.moves.length === 0 && !bound.switchOut ? null : bound;
+}
+
+export function playedBoundsOf(battle: SimBattle, played: Pick<PlayedTurn, 'fell' | 'ended'> | null | undefined): PlayedBounds | undefined {
+  if (!played?.fell && !played?.ended) return undefined;
   const bounds: PlayedBounds = {};
   for (const side of ['p1', 'p2'] as const) {
-    const marks = fell[side];
-    if (!marks) continue;
-    const slots = marks.map((mark, slot) => {
-      const body = battle.sides[sideIndex(side)]?.active[slot];
-      return mark && body ? ruledOutMoves(battle, body, mark) : null;
-    });
+    const [fell, ended] = [played.fell?.[side], played.ended?.[side]];
+    const slots = Array.from({ length: Math.max(fell?.length ?? 0, ended?.length ?? 0) }, (_, slot) => slotBound(battle, side, slot, fell, ended));
     if (slots.some(bound => bound !== null)) bounds[side] = slots;
   }
   return bounds.p1 || bounds.p2 ? bounds : undefined;

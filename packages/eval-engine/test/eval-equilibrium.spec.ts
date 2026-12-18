@@ -4,9 +4,15 @@ import { Battle, State, Teams, toID } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
 import { searchOrchestrated, type SearchExecutor } from '../src/orchestrator';
 import { createLocalExecutor, searchPosition } from '../src/search';
-import type { EvalResult, EvalSettings } from '../src/types';
+import type { GameRules } from '@fulllifegames/replay-core';
+import { PROVER_ROOT_ROWS, type EvalResult, type EvalSettings } from '../src/types';
+import { ForcedWinProver, PROVER_BUDGET } from '../src/endgame/prover';
+import { forcedWinFor } from '../src/search/forced-win';
+import { createRootPosition } from '../src/forward-model';
+import { set } from './move-oracle';
+import { battleOf } from './power-oracle';
 import {
-  applyTrendExtrapolation, applyTrendTiebreak, cellKey, playedChoicesOf, rankFromMatrix, selectTieProbeCells,
+  applyTrendExtrapolation, applyTrendTiebreak, cellKey, foldTrends, playedChoicesOf, rankFromMatrix, selectTieProbeCells,
   solveMatrixGame, toResult, TIE_EPSILON, TREND_MARGIN, type ValueMatrix,
 } from '../src/rank';
 
@@ -194,6 +200,26 @@ describe('horizon-trend tiebreak', () => {
     expect(selectTieProbeCells(clear, resultOf(clear), new Map())).toEqual([]);
   });
 
+  test.each([0.0001, 0.002])('a fourth row %d behind the third is probed and shifted like the rows before it', gap => {
+    const third = 0.0875;
+    const matrix = matrixOf([[0.1], [0.0974], [third], [third - gap], [0.1 - TIE_EPSILON * 1.5]]);
+    const result = resultOf(matrix);
+    const trends = new Map<number, number>();
+    const probes = selectTieProbeCells(matrix, result, trends);
+    expect(probes).toEqual([[0, 0], [1, 0], [2, 0], [3, 0]]);
+    for (const [i, j] of probes) trends.set(cellKey(i, j), i === 3 ? 0.26 : 0);
+    expect(applyTrendExtrapolation(matrix, result, trends, 0.5)).toBe(true);
+    expect(result.perSide.p1[0].choice).toBe('p1c3');
+    expect(result.perSide.p1[0].ev).toBeCloseTo(third - gap + 0.5 * 0.26, 10);
+  });
+
+  test('a tie of five rows reorders whole, and the row outside the margin keeps its place', () => {
+    const matrix = matrixOf([[0.1], [0.1], [0.1], [0.1], [0.1], [0.1 - TIE_EPSILON * 2]]);
+    const result = resultOf(matrix);
+    applyTrendTiebreak(matrix, result, new Map([-0.02, 0.01, 0, 0.03, 0.05, 0.5].map((trend, i) => [cellKey(i, 0), trend])));
+    expect(result.perSide.p1.map(choice => choice.choice)).toEqual(['p1c4', 'p1c3', 'p1c1', 'p1c2', 'p1c0', 'p1c5']);
+  });
+
   test('the played row outside the tie gets its decisive cells probed after the tied rows, once', () => {
     const matrix = matrixOf([[0.1], [0.1], [-0.5]]);
     const result = resultOf(matrix);
@@ -372,6 +398,37 @@ describe('horizon-trend extrapolation (2b)', () => {
   });
 });
 
+describe('the stand-in row of a side the game prevented', () => {
+  const matrix: ValueMatrix = {
+    p1Options: [{ choice: 'move tackle', label: 'Tackle' }],
+    p2Options: [
+      { choice: 'switch 2', label: '→ Eevee' }, { choice: 'switch 3', label: '→ Snorlax' }, { choice: 'move tackle', label: 'Tackle' },
+    ],
+    values: [[-0.1, -0.1, 0.5]],
+    ended: [[false, false, false]],
+  };
+  const rules = { gen: 9, mod: undefined };
+  const fainted = { p1: null, p2: null, prevented: { p2: 'faint' } };
+
+  test('it is named as the played row, and shifts by its own trend like one', () => {
+    const result = toResult(rankFromMatrix(matrix, 0), 1);
+    const played = playedChoicesOf(result, fainted, rules);
+    expect(played).toEqual({ p2: 'move tackle' });
+    expect(selectTieProbeCells(matrix, result, new Map(), played)).toEqual([[0, 0], [0, 1], [0, 2]]);
+    const trends = new Map([[cellKey(0, 0), -0.06], [cellKey(0, 1), 0.06], [cellKey(0, 2), -0.2]]);
+    expect(applyTrendExtrapolation(matrix, result, trends, 0.5, played)).toBe(true);
+    expect(result.perSide.p2.find(row => row.choice === 'move tackle')!.ev).toBeCloseTo(-0.4, 10);
+  });
+
+  test('a cant, a side that acted and a doubles slot hint get no stand-in', () => {
+    const result = toResult(rankFromMatrix(matrix, 0), 1);
+    expect(playedChoicesOf(result, { p1: null, p2: null, prevented: { p2: 'slp' } }, rules)).toEqual({});
+    expect(playedChoicesOf(result, { p1: null, p2: { kind: 'move', name: 'Surf' }, prevented: { p2: 'faint' } }, rules)).toEqual({});
+    expect(playedChoicesOf(result, { ...fainted, p2Slots: [null, null] }, rules)).toEqual({});
+    expect(playedChoicesOf(result, fainted)).toEqual({});
+  });
+});
+
 describe('the floor of a trend-corrected row stays its lowest cell', () => {
   function expectFloorsInTable(result: EvalResult): number {
     const table = result.matrix!;
@@ -453,14 +510,14 @@ describe('the floor of a trend-corrected row stays its lowest cell', () => {
 });
 
 describe('the trend layer reads singles-shaped lists only', () => {
-  const orchestrate = async (p1: string[], p2: string[], keepPlayed: EvalSettings['keepPlayed']) => {
+  const orchestrate = async (p1: string[], p2: string[], keepPlayed: EvalSettings['keepPlayed'], rules?: GameRules, tied = 2) => {
     const probes: [number, number][] = [];
     const executor: SearchExecutor = {
       choices: async () => ({
         p1: p1.map(choice => ({ choice, label: choice })), p2: p2.map(choice => ({ choice, label: choice })),
-        rootValue: 0, rootEnded: false,
+        rootValue: 0, rootEnded: false, ...(rules ? { rules } : {}),
       }),
-      evalCells: async jobs => jobs.map(job => ({ i: job.i, j: job.j, value: job.i < 2 ? 0.1 : -0.5, ended: false })),
+      evalCells: async jobs => jobs.map(job => ({ i: job.i, j: job.j, value: job.i < tied ? 0.1 : -0.5, ended: false })),
       subSearch: async job => {
         probes.push([job.i, job.j]);
         return { score: 0.2, interval: 0, depthCompleted: 1, perSide: { p1: [], p2: [] } };
@@ -476,11 +533,120 @@ describe('the trend layer reads singles-shaped lists only', () => {
     expect(probes).toEqual([[0, 0], [1, 0], [2, 0]]);
   });
 
+  test('a tie of four rows is probed whole in singles-shaped lists and not at all in combined doubles lists', async () => {
+    const singles = await orchestrate(['move a', 'move b', 'move c', 'switch 2', 'switch 3'], ['move x'], undefined, undefined, 4);
+    expect(singles.probes).toEqual([[0, 0], [1, 0], [2, 0], [3, 0]]);
+    const doubles = await orchestrate(
+      ['move a 1, move b 2', 'move a 1, move c 2', 'move a 1, move d 2', 'move a 1, switch 3'], ['move x 1, move y 2'], undefined, undefined, 4);
+    expect(doubles.probes).toEqual([]);
+  });
+
+  test('a side that fell before acting probes its stand-in row like a played row', async () => {
+    const keepPlayed = { p1: null, p2: null, prevented: { p1: 'faint' } };
+    const rules = { gen: 9, mod: undefined };
+    expect((await orchestrate(['switch 2', 'switch 3', 'move c'], ['move x'], keepPlayed, rules)).probes).toEqual([[0, 0], [1, 0], [2, 0]]);
+    expect((await orchestrate(['switch 2', 'switch 3', 'move c'], ['move x'], keepPlayed)).probes).toEqual([[0, 0], [1, 0]]);
+  });
+
+  test('doubles lists with a prevented slot get no stand-in probe either', async () => {
+    const { probes } = await orchestrate(
+      ['move a 1, move b 2', 'move a 1, move c 2', 'move a 1, move d 2'], ['move x 1, move y 2'],
+      { p1: null, p2: null, p1Slots: [null, null], prevented: { p1: 'faint' } }, { gen: 9, mod: undefined });
+    expect(probes).toEqual([]);
+  });
+
   test('doubles lists carry combined choices and get no probe, played row or not', async () => {
     const { probes, result } = await orchestrate(
       ['move a 1, move b 2', 'move a 1, move c 2', 'move a 1, move d 2'], ['move x 1, move y 2'],
       { p1Slots: [{ kind: 'move', name: 'A', targetLoc: 1 }, { kind: 'move', name: 'D', targetLoc: 2 }] });
     expect(probes).toEqual([]);
     expect(result.perSide.p1.map(row => row.ev)).toEqual([0.1, 0.1, -0.5]);
+  });
+});
+
+describe('the prover reads the look-ahead shifts of its own root rows alone', () => {
+  const settings: EvalSettings = { depth: 1, samples: 1, mode: 'matrix', tera: false };
+  const even = { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 };
+  const body = (name: string, species: string, ability: string, moves: string[]) =>
+    set(species, moves, { name, ability, item: 'Leftovers', evs: even });
+  const board = (format: string, hp: [number, number]) => {
+    const doubles = format.includes('doubles');
+    const battle = battleOf(format, [
+      body('Zoroark0', 'Zoroark', 'Illusion', ['Leafage', 'Expanding Force', 'Sketch', 'Endure']),
+      ...(doubles ? [body('Minior1', 'Minior', 'Shields Down', ['Dive', 'Gust', 'Defend Order', 'String Shot'])] : []),
+    ], [
+      body('Staraptor0', 'Staraptor', 'Intimidate', ['Beak Blast', 'Psychic Noise', 'Follow Me', 'Light Screen']),
+      ...(doubles ? [body('Sandaconda1', 'Sandaconda', 'Sand Spit', ['Brick Break', 'Revelation Dance', 'Clangorous Soul', 'Take Heart'])] : []),
+    ]);
+    battle.sides.forEach((side, index) => { side.pokemon[0].hp = hp[index]; });
+    if (doubles) {
+      for (const side of battle.sides) {
+        Object.assign(side.pokemon[1], { hp: 0, fainted: true });
+        side.pokemonLeft = 1;
+      }
+      battle.makeRequest('move');
+    }
+    return JSON.stringify(State.serializeBattle(battle));
+  };
+
+  test.each([
+    ['gen9customgame', [80, 320]], ['gen9doublescustomgame', [47, 331]],
+  ] as [string, [number, number]][])('%s: the grades lift a fourth tied row over Beak Blast, and its proof stands in both paths', async (format, hp) => {
+    const serialized = board(format, hp);
+    for (const result of [searchPosition(serialized, settings), await searchOrchestrated(createLocalExecutor(serialized), settings)]) {
+      expect(result.perSide.p2[0].choice).not.toContain('beakblast');
+      expect(result.forcedWin).toMatchObject({ side: 'p2', rootChoice: expect.stringContaining('beakblast') });
+      expect(result.score).toBeLessThan(-0.9);
+    }
+  }, 120_000);
+
+  const pikachu = () => {
+    const battle = battleOf('gen9customgame',
+      [set('Pikachu', ['Growl', 'Harden', 'Seismic Toss', 'Splash'])], [set('Snorlax', ['Tackle']), { ...set('Snorlax', ['Tackle']), name: 'Second' }]);
+    battle.sides[0].pokemon[0].hp = 1;
+    for (const mon of battle.sides[1].pokemon) mon.hp = 30;
+    return createRootPosition(JSON.stringify(State.serializeBattle(battle)));
+  };
+  const growlFirst = ['move growl', 'move harden', 'move seismictoss', 'move splash'];
+
+  test.each([
+    ['the fourth, Splash, and the prover keeps its order', 3, growlFirst],
+    ['the second, Harden, and the prover follows', 1, ['move harden', 'move growl', 'move seismictoss', 'move splash']],
+  ])('singles: of four tied rows the look-ahead lifts %s', async (_, lifted, order) => {
+    const root = pikachu();
+    const orders: string[][] = [];
+    const executor: SearchExecutor = {
+      choices: async () => ({
+        p1: ['Growl', 'Harden', 'Seismic Toss', 'Splash'].map((label, i) => ({ choice: growlFirst[i], label })),
+        p2: [{ choice: 'move tackle', label: 'Tackle' }], rootValue: 0, rootEnded: false,
+      }),
+      evalCells: async jobs => jobs.map(({ i, j }) => ({ i, j, value: 0.1, ended: false })),
+      subSearch: async ({ i }) => ({ score: i === lifted ? 0.5 : 0.1, interval: 0, depthCompleted: 1, perSide: { p1: [], p2: [] } }),
+      prove: async input => { orders.push(input.rootOrder.p1); return forcedWinFor(root, input); },
+    };
+    const result = await searchOrchestrated(executor, settings);
+    expect(result.perSide.p1[0].choice).toBe(growlFirst[lifted]);
+    expect(orders).toEqual([order]);
+    expect(result.forcedWin).toMatchObject({ side: 'p1', mass: 1, rootChoice: 'move seismictoss' });
+  });
+
+  test('a fourth row that moves up to third place has no trend in the copy the prover reads, so nothing reorders there', () => {
+    const options = (names: string[]) => names.map(choice => ({ choice, label: choice }));
+    const matrix: ValueMatrix = {
+      p1Options: options(['a', 'b', 'c', 'd']), p2Options: options(['x']),
+      values: [[0.1], [0.099], [0.098], [0.097]], ended: [[false], [false], [false], [false]],
+    };
+    const result = toResult(rankFromMatrix(matrix, 0), 1);
+    const trends = new Map([[0, 0], [1, 0], [2, -0.015], [3, 0.3]].map(([row, trend]) => [cellKey(row, 0), trend]));
+    const copy = foldTrends(matrix, result, trends, [[0, 0], [1, 0], [2, 0], [3, 0]], {});
+    expect(copy.perSide.p1.map(row => row.choice)).toEqual(['a', 'b', 'd', 'c']);
+    expect(copy.perSide.p1[2].ev).toBeCloseTo(0.097, 10);
+    expect(result.perSide.p1.map(row => row.choice)).toEqual(['d', 'a', 'b', 'c']);
+    expect(matrix.values[3][0]).toBeCloseTo(0.097 + 0.5 * 0.3, 10);
+  });
+
+  test('the prover tries as many root rows as the limited tie group holds', () => {
+    const prover = new ForcedWinProver('p1', { tera: false }, PROVER_BUDGET, { states: 0, cells: 0 });
+    expect(prover.rootCandidates(pikachu(), growlFirst)).toHaveLength(PROVER_ROOT_ROWS);
   });
 });

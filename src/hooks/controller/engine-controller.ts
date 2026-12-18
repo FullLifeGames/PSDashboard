@@ -91,7 +91,7 @@ function useEvalViewLayer(
     replayData, snapshots, evaluation, replayGameType, evalIsDoubles,
     viewTurn, viewLine, viewingVariation, liveTip, liveEvalView, evalViewKey, serializedAtView,
     liveEvalStatus: board.liveEvalStatus, tip, tipEvalStatus: board.tipEvalStatus, analysisTurn, analyzableTurns, branching, executing, branchPreparing,
-    playOutActive: playOut?.active ?? false, replacementPending: !!simState && (simState.p1ForceSwitch || simState.p2ForceSwitch), smogonPending,
+    playOutActive: playOut?.active ?? false, replacementPending: !!simState && (simState.p1ForceSwitch || simState.p2ForceSwitch), ended: branching && (simState?.ended ?? false), smogonPending,
     acquire: {
       acquireBranchPosition: acquire.acquireBranchPosition,
       acquireReplayPosition: acquire.acquireReplayPosition,

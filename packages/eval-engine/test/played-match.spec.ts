@@ -14,6 +14,7 @@ import {
 import type { PlayedAction, PlayedTurn, SlotBound } from '../src/played';
 import type { EvalResult, RankedChoice, EvalSettings } from '../src/types';
 import { readFileSync } from 'node:fs';
+import { tiedReferenceRows, TIE_EPSILON } from '../src/ranking/ties';
 import { createRootPosition, legalChoices, positionBattle } from '../src/forward-model';
 import { makeNode } from '../src/search/mcts-node';
 import { searchOptions } from '../src/search/options';
@@ -82,14 +83,14 @@ describe('doubles: the slots that show no choice in the log', () => {
   });
 
   test('a body the game ended before it moved is named too, and a fall beside it keeps its own reason', () => {
-    expect(noChoiceSlots(turn([null, move('Aqua Jet')], { ended: { p1: [true, false] } }), 'p1', 2)).toEqual([{ slot: 0, reason: 'ended' }]);
-    expect(noChoiceSlots(turn([null, null], { fell: { p1: [mark, null] }, ended: { p1: [false, true] } }), 'p1', 2))
+    expect(noChoiceSlots(turn([null, move('Aqua Jet')], { ended: { p1: [mark, null] } }), 'p1', 2)).toEqual([{ slot: 0, reason: 'ended' }]);
+    expect(noChoiceSlots(turn([null, null], { fell: { p1: [mark, null] }, ended: { p1: [null, mark] } }), 'p1', 2))
       .toEqual([{ slot: 0, reason: 'fell' }, { slot: 1, reason: 'ended' }]);
   });
 
   test('an empty slot is no body: a side of one body names the fallen slot alone, and an ambiguous one names none', () => {
     expect(noChoiceSlots(turn([null, null], { fell: { p1: [null, mark] }, ended: { p1: [true, false] } }), 'p1', 1)).toEqual([{ slot: 1, reason: 'fell' }]);
-    expect(noChoiceSlots(turn([null, move('Protect')], { ended: { p1: [true, false] } }), 'p1', 1)).toEqual([]);
+    expect(noChoiceSlots(turn([null, move('Protect')], { ended: { p1: [mark, null] } }), 'p1', 1)).toEqual([]);
     expect(noChoiceSlots(turn([null, null], { ended: { p1: [true, true] } }), 'p1', 1)).toEqual([]);
   });
 
@@ -205,7 +206,7 @@ describe('doubles: the grade of a side with a slot that showed no choice', () =>
   });
 
   test('a slot cut off by the end of the game is held at the stand-in: the played row is its own reference', () => {
-    const ended = turnOf(log({ ended: { p1: [true, false] } }));
+    const ended = turnOf(log({ ended: { p1: [mark, null] } }));
     expect(ended.p1.noChoiceSlots).toEqual([{ slot: 0, reason: 'ended' }]);
     expect(ended.p1.best?.choice).toBe('move irondefense, move protect');
     expect(ended.p1.regret).toBe(0);
@@ -215,11 +216,11 @@ describe('doubles: the grade of a side with a slot that showed no choice', () =>
   test('a stand-in earns no risk framing: the unpunished risk of the plain turn is gone', () => {
     expect(turnOf(log({})).p1.riskUnpunished).toBe(true);
     expect(turnOf(log({ fell: { p1: [mark, null] } })).p1.riskUnpunished).toBeUndefined();
-    expect(turnOf(log({ ended: { p1: [true, false] } })).p1.riskUnpunished).toBeUndefined();
+    expect(turnOf(log({ ended: { p1: [mark, null] } })).p1.riskUnpunished).toBeUndefined();
   });
 
   test('both bodies without an action: no played line, both slots named', () => {
-    const none = turnOf({ p1: null, p2: null, p1Slots: [null, null], p2Slots: foe, fell: { p1: [mark, null] }, ended: { p1: [false, true] } });
+    const none = turnOf({ p1: null, p2: null, p1Slots: [null, null], p2Slots: foe, fell: { p1: [mark, null] }, ended: { p1: [null, mark] } });
     expect(none.p1.noChoiceSlots).toEqual([{ slot: 0, reason: 'fell' }, { slot: 1, reason: 'ended' }]);
     expect(none.p1.played).toBeNull();
     expect(none.p1.regret).toBeNull();
@@ -342,7 +343,7 @@ describe('doubles: the root list of a slot that fell before it moved (Doubles OU
     return tokens[0] === 'switch' ? !bound.switchOut : !bound.moves.includes(tokens[1] ?? '');
   };
   const boundOf = (position: Position, root: ReturnType<typeof createRootPosition>) => {
-    const bound = playedBoundsOf(positionBattle(root), position.keepPlayed.fell)?.p1?.[fellSlot(position)];
+    const bound = playedBoundsOf(positionBattle(root), position.keepPlayed)?.p1?.[fellSlot(position)];
     if (!bound) throw new Error('the board carries no order bound');
     return bound;
   };
@@ -358,9 +359,9 @@ describe('doubles: the root list of a slot that fell before it moved (Doubles OU
     const root = createRootPosition(position.serialized, position.ruleset);
     const bound = boundOf(position, root);
     const keep = slotsOf(position, 'p1');
-    const listed = (fell?: PlayedTurn['fell']) => findConsistentOptions(
-      searchOptions(root, 'p1', { tera: position.tera, keep, sleepClause: position.sleepClause, fell }), keep);
-    expect(listed(position.keepPlayed.fell).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(true);
+    const listed = (played?: Pick<PlayedTurn, 'fell' | 'ended'>) => findConsistentOptions(
+      searchOptions(root, 'p1', { tera: position.tera, keep, sleepClause: position.sleepClause, played }), keep);
+    expect(listed(position.keepPlayed).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(true);
     expect(listed(undefined).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(false);
   });
 
@@ -416,5 +417,26 @@ describe('setup-move detection', () => {
   test('the record names the clicked setup move, and none without one', () => {
     expect(playedSetupMove(side({ setupMove: 'Swords Dance' }))).toBe('Swords Dance');
     expect(playedSetupMove(side({}))).toBeNull();
+  });
+});
+
+describe('the rows tied with the grading reference', () => {
+  const list = (...rows: [string, number][]): EvalResult => ({
+    score: 0, interval: 0, depthCompleted: 1,
+    perSide: { p1: rows.map(([choice, ev]) => option(choice, choice, ev)), p2: [option('move tackle', 'Tackle', 0)] },
+  });
+
+  test('singles: every row within the margin of the best joins, the reference first', () => {
+    const result = list(['move a', 0.6], ['move b', 0.6 - TIE_EPSILON / 2], ['move c', 0.6 - 2 * TIE_EPSILON], ['move d', 0.1]);
+    const rows = tiedReferenceRows(result, 'p1', null, result.perSide.p1[3]);
+    expect(rows.map(row => row.choice)).toEqual(['move a', 'move b']);
+  });
+
+  test('doubles: only rows that hold the stand-in slot are tied with the reference', () => {
+    const fell = { before: [], speedMoved: false, activations: [] };
+    const turn = { p1: null, p2: null, p1Slots: [null, move('Protect')], p2Slots: [move('Tackle'), move('Tackle')], fell: { p1: [fell, null] } } as unknown as PlayedTurn;
+    const result = list(['switch 3, move 1', 0.6], ['move 2, move 3', 0.5], ['move 2, move 4', 0.49], ['move 2, move 1', 0.1]);
+    const rows = tiedReferenceRows(result, 'p1', turn, result.perSide.p1[3]);
+    expect(rows.map(row => row.choice)).toEqual(['move 2, move 3', 'move 2, move 4']);
   });
 });

@@ -1,4 +1,5 @@
 import type { CellBlend, CellDraw, EvalSettings, KoOddsInfo, KoOddsMismatch, UnansweredProfile } from './types.ts';
+import type { GameRules } from '@fulllifegames/replay-core';
 import type { PlayedBounds } from './played.ts';
 
 /** One choice string of a side with its display label. */
@@ -18,6 +19,7 @@ export interface EvalChoicesInfo {
   koOdds?: { p1: (KoOddsInfo | null)[]; p2: (KoOddsInfo | null)[] };
   unanswered?: UnansweredProfile;
   playedBounds?: PlayedBounds;
+  rules?: GameRules;
   /** The root is an open replacement request: each cell gets its child's turn search (`EvalSubSearchJob.turn`). */
   forced?: boolean;
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import {
-  useLiveAppend, useReplayBlobUrl, useSeekRequests, useSeekTurn, useSideReports, useTurnReports, type SeekRequest,
+  useLiveAppend, useReplayBlobUrl, useSeekRequests, useSeekTurn, useSideReports, useTurnReports, useViewerFailed, type SeekRequest,
 } from '../../../src/hooks/useReplayFrame';
 
 type FrameRef = React.RefObject<HTMLIFrameElement | null>;
@@ -127,12 +127,56 @@ describe('useTurnReports', () => {
   });
 });
 
+describe('useViewerFailed', () => {
+  test('a failure of its own frame counts, one of another window does not; ready and a new document clear it', () => {
+    const { iframeRef } = frame();
+    const { result, rerender } = renderHook((url: string | null) => useViewerFailed(iframeRef, url), { initialProps: 'blob:test/1' as string | null });
+    expect(result.current).toBe(false);
+
+    postFromFrame({}, { type: 'ps-replay-failed' });
+    expect(result.current).toBe(false);
+    postFromFrame(iframeRef.current?.contentWindow, { type: 'ps-replay-failed' });
+    expect(result.current).toBe(true);
+
+    postFromFrame(iframeRef.current?.contentWindow, { type: 'ps-replay-ready' });
+    expect(result.current).toBe(false);
+    postFromFrame(iframeRef.current?.contentWindow, { type: 'ps-replay-failed' });
+    expect(result.current).toBe(true);
+
+    rerender('blob:test/2');
+    expect(result.current).toBe(false);
+    rerender(null);
+    expect(result.current).toBe(false);
+  });
+
+  test('a frame that never answers counts as failed after 20 s, and a late ready message clears it', () => {
+    vi.useFakeTimers();
+    const { iframeRef } = frame();
+    const { result } = renderHook(() => useViewerFailed(iframeRef, 'blob:test/1'));
+    act(() => vi.advanceTimersByTime(19_900));
+    expect(result.current).toBe(false);
+    act(() => vi.advanceTimersByTime(200));
+    expect(result.current).toBe(true);
+    postFromFrame(iframeRef.current?.contentWindow, { type: 'ps-replay-ready' });
+    expect(result.current).toBe(false);
+  });
+
+  test('a ready frame never reaches the timer', () => {
+    vi.useFakeTimers();
+    const { iframeRef } = frame();
+    const { result } = renderHook(() => useViewerFailed(iframeRef, 'blob:test/1'));
+    postFromFrame(iframeRef.current?.contentWindow, { type: 'ps-replay-ready' });
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(result.current).toBe(false);
+  });
+});
+
 describe('useSeekTurn', () => {
   test('seeks once at mount, retries every 200 ms for 1.2 s, and again when the frame reports ready', () => {
     vi.useFakeTimers();
     const { iframeRef, postMessage } = frame();
     const lastReportedTurnRef = { current: null as number | null };
-    renderHook(() => useSeekTurn({ iframeRef, seekTurn: 5, autoPlay: false, blobUrl: 'blob:test/1', liveUpdates: false, lastReportedTurnRef }));
+    renderHook(() => useSeekTurn({ iframeRef, seekTurn: 5, lastTurn: 9, autoPlay: false, blobUrl: 'blob:test/1', liveUpdates: false, lastReportedTurnRef }));
     expect(postMessage).toHaveBeenCalledWith({ type: 'ps-seek-turn', turn: 5, autoPlay: false }, '*');
     expect(postMessage).toHaveBeenCalledTimes(1);
 
@@ -150,7 +194,7 @@ describe('useSeekTurn', () => {
     const { iframeRef, postMessage } = frame();
     const lastReportedTurnRef = { current: 3 as number | null };
     const { rerender } = renderHook(
-      (props: { seekTurn: number; liveUpdates: boolean }) => useSeekTurn({ iframeRef, seekTurn: props.seekTurn, autoPlay: true, blobUrl: 'blob:test/1', liveUpdates: props.liveUpdates, lastReportedTurnRef }),
+      (props: { seekTurn: number; liveUpdates: boolean }) => useSeekTurn({ iframeRef, seekTurn: props.seekTurn, lastTurn: 9, autoPlay: true, blobUrl: 'blob:test/1', liveUpdates: props.liveUpdates, lastReportedTurnRef }),
       { initialProps: { seekTurn: 3, liveUpdates: false } },
     );
     expect(postMessage).not.toHaveBeenCalled();
@@ -165,11 +209,32 @@ describe('useSeekTurn', () => {
     expect(postMessage).toHaveBeenCalledTimes(afterFirst);
   });
 
+  test('a step back from past the log\'s last turn is sent although the frame reported that turn; a turn the frame played to is not', () => {
+    vi.useFakeTimers();
+    const { iframeRef, postMessage } = frame();
+    const lastReportedTurnRef = { current: 3 as number | null };
+    const { rerender } = renderHook(
+      (turn: number) => useSeekTurn({ iframeRef, seekTurn: turn, lastTurn: 3, autoPlay: false, blobUrl: 'blob:test/1', liveUpdates: false, lastReportedTurnRef }),
+      { initialProps: 4 },
+    );
+    act(() => vi.advanceTimersByTime(1500));
+    postMessage.mockClear();
+
+    rerender(3);
+    expect(postMessage).toHaveBeenCalledWith({ type: 'ps-seek-turn', turn: 3, autoPlay: false }, '*');
+    act(() => vi.advanceTimersByTime(1500));
+    postMessage.mockClear();
+
+    lastReportedTurnRef.current = 2;
+    rerender(2);
+    expect(postMessage).not.toHaveBeenCalled();
+  });
+
   test('a live frame that reports ready stops its retries: a late retry would cut short a turn its appends play', () => {
     vi.useFakeTimers();
     const { iframeRef, postMessage } = frame();
     const lastReportedTurnRef = { current: null as number | null };
-    renderHook(() => useSeekTurn({ iframeRef, seekTurn: 4, autoPlay: false, blobUrl: 'blob:test/1', liveUpdates: true, lastReportedTurnRef }));
+    renderHook(() => useSeekTurn({ iframeRef, seekTurn: 4, lastTurn: 9, autoPlay: false, blobUrl: 'blob:test/1', liveUpdates: true, lastReportedTurnRef }));
     act(() => vi.advanceTimersByTime(200));
     expect(postMessage).toHaveBeenCalledTimes(2);
     reportReady(iframeRef);

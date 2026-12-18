@@ -174,6 +174,9 @@ describe('doubles played-action parsing', () => {
 });
 
 describe('doubles: a slot that logged no action', () => {
+  const cutMark = {
+    before: [{ slot: 'p1b', move: 'Aqua Jet' }], speedMoved: false, activations: [],
+  };
   test('the game ends before a slot moves: the slot is marked ended, beside the fell mark of the body that fell', () => {
     const played = parsePlayedActionsDoubles([
       '|move|p1b: Berry Weiss|Aqua Jet|p2a: Raichu',
@@ -182,14 +185,15 @@ describe('doubles: a slot that logged no action', () => {
       '|',
       '|win|PsychedelicDawgII',
     ]);
-    expect(played.ended).toEqual({ p1: [true, false], p2: [false, true] });
+    expect(played.ended).toEqual({ p1: [cutMark, null], p2: [null, cutMark] });
     expect(played.fell?.p2?.map(mark => mark !== null)).toEqual([true, false]);
     expect(played.p1Slots).toEqual([null, expect.objectContaining({ name: 'Aqua Jet' })]);
   });
 
   test('a tie ends the game the same way', () => {
     const played = parsePlayedActionsDoubles(['|move|p1a: A|Explosion|p2a: B', '|faint|p1a: A', '|faint|p2a: B', '|tie']);
-    expect(played.ended).toEqual({ p1: [false, true], p2: [false, true] });
+    expect(played.ended?.p1?.map(mark => mark !== null)).toEqual([false, true]);
+    expect(played.ended?.p2?.map(mark => mark !== null)).toEqual([false, true]);
   });
 
   test('a slot that moved, fainted or lost its action to a cant is never ended, and a game that goes on has no mark', () => {
@@ -423,7 +427,7 @@ describe('played-bounds-attach', () => {
   function expectedBounds(scene: Scene): PlayedBounds {
     const named = EXPECTED[scene.name];
     if (named) return named;
-    const bounds = playedBoundsOf(scene.battle!, scene.played.fell);
+    const bounds = playedBoundsOf(scene.battle!, scene.played);
     expect(bounds).toBeDefined();
     return bounds!;
   }
@@ -479,6 +483,7 @@ describe('played-bounds-attach', () => {
     test('a turn that did not fall before acting has none, and no keep has none', async () => {
       const quiet: PlayedTurn = { ...scene.played };
       delete quiet.fell;
+      delete quiet.ended;
       expect(mctsTreeSearch(scene.serialized, mcts({ keepPlayed: quiet }), 0).result.playedBounds).toBeUndefined();
       const info = await createLocalExecutor(scene.serialized, scene.ruleset).choices(false, undefined, false);
       expect(info.playedBounds).toBeUndefined();

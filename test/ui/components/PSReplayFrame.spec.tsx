@@ -28,6 +28,26 @@ describe('PSReplayFrame', () => {
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
   });
 
+  test('a failed viewer shows one line over the same iframe', () => {
+    render(<PSReplayFrame log={LOG} title="Failing" />);
+    const frame = screen.getByTitle('Failing') as HTMLIFrameElement;
+    const win = { postMessage: vi.fn() };
+    Object.defineProperty(frame, 'contentWindow', { configurable: true, value: win });
+    expect(screen.queryByRole('status')).toBeNull();
+
+    const event = new MessageEvent('message', { data: { type: 'ps-replay-failed' } });
+    Object.defineProperty(event, 'source', { value: win });
+    act(() => { window.dispatchEvent(event); });
+    expect(screen.getByRole('status')).toHaveTextContent("Showdown's replay viewer did not load.");
+    expect(screen.getByTitle('Failing')).toBe(frame);
+
+    const ready = new MessageEvent('message', { data: { type: 'ps-replay-ready' } });
+    Object.defineProperty(ready, 'source', { value: win });
+    act(() => { window.dispatchEvent(ready); });
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByTitle('Failing')).toBe(frame);
+  });
+
   test('each load starts the zoom follower of the frame: a document laid out wider than its frame (WebKit under the zoom of the root) is zoomed to fit', () => {
     render(<PSReplayFrame log={LOG} title="Zoomed" />);
     const frame = screen.getByTitle('Zoomed') as HTMLIFrameElement;

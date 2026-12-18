@@ -45,7 +45,7 @@ describe('the slots of Doubles OU, VGC and Champions VGC that show no choice, re
             const fell = first === 'faint';
             const ended = first === null && over;
             expect(played.fell?.[side]?.[slot] != null, `${replay.id} ${side}${letter} fell`).toBe(fell);
-            expect(played.ended?.[side]?.[slot] ?? false, `${replay.id} ${side}${letter} ended`).toBe(ended);
+            expect(played.ended?.[side]?.[slot] != null, `${replay.id} ${side}${letter} ended`).toBe(ended);
             counts.fell += fell ? 1 : 0;
             counts.ended += ended ? 1 : 0;
           });
