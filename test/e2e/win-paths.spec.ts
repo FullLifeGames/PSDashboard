@@ -55,8 +55,9 @@ for (const game of GAMES) {
 
     const steps = win.locator('[data-step]');
     await guard.race(expect(steps).toHaveCount(3, { timeout: 400_000 }));
-    const titles = ['1 · A stronger play', '2 · Luck', `3 · A mistake by ${winner}`];
-    expect(await steps.locator('.ps-winpaths-step-title').allTextContents()).toEqual(titles);
+    const titles = await steps.locator('.ps-winpaths-step-title').allTextContents();
+    expect(titles[0]).toMatch(/^1 · (A stronger play|The best chance)$/);
+    expect(titles.slice(1)).toEqual(['2 · Luck', `3 · A mistake by ${winner}`]);
     const sentences = /^(None within 3 turns\.|None within 3 turns at 1 in 1,000 or better\.|Stopped at the search limit; nothing found so far\.)$/;
     const summary: string[] = [];
     for (const kind of ['stronger', 'luck', 'mistake']) {

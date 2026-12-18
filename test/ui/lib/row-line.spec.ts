@@ -3,6 +3,7 @@ import { formatLine, type EvalLine, type LineChoice, type LineStep } from '@full
 import { rowLineTail } from '../../../src/lib/row-line';
 import { evalResult, rankedChoice } from '../fixtures/eval-result';
 
+const NAMES = ['Alpha', 'Beta'] as const;
 const pick = (label: string, slots = 1): LineChoice => ({ choice: label.toLowerCase(), label, slots: Array.from({ length: slots }, () => null) });
 const waiting = (slots = 1): LineChoice => ({ choice: 'wait', label: '(waiting)', slots: Array.from({ length: slots }, () => null) });
 const step = (p1: string, p2: string, extra: Partial<LineStep> = {}): LineStep => ({ p1: pick(p1), p2: pick(p2), dice: [], ...extra });
@@ -17,7 +18,7 @@ describe('rowLineTail', () => {
   test('singles: the row reads the later steps of its line, not the principal variation', () => {
     const result = evalResult('singles', { lines: [usual] });
     const tail = rowLineTail(result, 'p1', row);
-    expect(tail && formatLine(tail)).toBe('Roost · Encore → Roost · Encore');
+    expect(tail && formatLine(tail, NAMES)).toBe('Roost · Encore → Roost · Encore');
   });
 
   test('doubles: combined labels, a replacement step reads as the side that sends a body in', () => {
@@ -29,7 +30,7 @@ describe('rowLineTail', () => {
       step('Flare Blitz → Rillaboom + Rage Powder', 'Taunt → Amoonguss + Wood Hammer → Incineroar'),
     ]);
     const tail = rowLineTail(evalResult('doubles', { lines: [line] }), 'p1', best);
-    expect(tail && formatLine(tail)).toBe('replaces: → Zamazenta, Flare Blitz → Rillaboom + Rage Powder · Taunt → Amoonguss + Wood Hammer → Incineroar');
+    expect(tail && formatLine(tail, NAMES)).toBe('Beta replaces: → Zamazenta, Flare Blitz → Rillaboom + Rage Powder · Taunt → Amoonguss + Wood Hammer → Incineroar');
   });
 
   test('a pivot row (the move and the body it brings in) skips the line\'s replacement step: the label shows it already', () => {
@@ -38,13 +39,13 @@ describe('rowLineTail', () => {
       step('U-turn', 'Protect'), { p1: pick('→ Keldeo'), p2: waiting(), replacement: 'p1', dice: [] }, step('Hydro Pump', 'Scald'),
     ]);
     const tail = rowLineTail(evalResult('singles', { lines: [line] }), 'p1', pair);
-    expect(tail && formatLine(tail)).toBe('Hydro Pump · Scald');
+    expect(tail && formatLine(tail, NAMES)).toBe('Hydro Pump · Scald');
   });
 
   test('a worst line beside the usual one never reaches the tail, so the tail continues the line its percentage belongs to', () => {
     const worst = lineOf('p1', 'Dragon Dance', [step('Dragon Dance', 'Fake Out'), step('Dragon Claw', 'Protect')], { versus: 'worst' });
     const result = evalResult('singles', { lines: [worst, usual] });
-    expect(formatLine(rowLineTail(result, 'p1', row)!)).toBe('Roost · Encore → Roost · Encore');
+    expect(formatLine(rowLineTail(result, 'p1', row)!, NAMES)).toBe('Roost · Encore → Roost · Encore');
   });
 
   test('a result without lines (a matrix result, an old stored result): the principal variation as before', () => {
@@ -64,7 +65,7 @@ describe('rowLineTail', () => {
     const played = lineOf('p1', 'Roost', [step('Roost', 'Encore'), step('Roost', 'Encore')], { for: ['played'] });
     expect(rowLineTail(evalResult('singles', { lines: [played] }), 'p1', quiet)).toEqual([]);
     const both = { ...played, for: ['engine', 'played'] as EvalLine['for'] };
-    expect(formatLine(rowLineTail(evalResult('singles', { lines: [both] }), 'p1', quiet)!)).toBe('Roost · Encore');
+    expect(formatLine(rowLineTail(evalResult('singles', { lines: [both] }), 'p1', quiet)!, NAMES)).toBe('Roost · Encore');
   });
 
   test.each(['singles', 'doubles'] as const)('%s: both sides\' best rows carry a tail on a tree result, though only P1\'s row holds the line', game => {
@@ -75,8 +76,8 @@ describe('rowLineTail', () => {
       lineOf('p2', 'Encore', [step('Dragon Dance', 'Encore'), step('Dragon Claw', 'Protect')]),
     ];
     const result = evalResult(game, { lines });
-    expect(formatLine(rowLineTail(result, 'p1', p1)!)).toBe('Roost · Encore');
-    expect(formatLine(rowLineTail(result, 'p2', p2)!)).toBe('Dragon Claw · Protect');
+    expect(formatLine(rowLineTail(result, 'p1', p1)!, NAMES)).toBe('Roost · Encore');
+    expect(formatLine(rowLineTail(result, 'p2', p2)!, NAMES)).toBe('Dragon Claw · Protect');
   });
 
   test('doubles replacement card: the waiting row carries no tail, the choosing row the steps after its replacement', () => {
@@ -88,7 +89,7 @@ describe('rowLineTail', () => {
     ];
     const result = evalResult('doubles', { lines });
     expect(rowLineTail(result, 'p1', wait)).toEqual([]);
-    expect(formatLine(rowLineTail(result, 'p2', choosing)!)).toBe('Protect + Protect · Tailwind + Protect');
+    expect(formatLine(rowLineTail(result, 'p2', choosing)!, NAMES)).toBe('Protect + Protect · Tailwind + Protect');
   });
 
   test('a result without lines whose row line crosses a replacement: the matrix line reads it as the Lines section does', () => {
@@ -96,7 +97,7 @@ describe('rowLineTail', () => {
       line: [{ p1: '(waiting)', p2: '→ Dragonite', replacement: 'p2' }, { p1: 'Power Gem', p2: 'Dragon Dance' }],
     });
     const tail = rowLineTail(evalResult('singles'), 'p2', crossing);
-    expect(tail && formatLine(tail)).toBe('replaces: → Dragonite, Power Gem · Dragon Dance');
+    expect(tail && formatLine(tail, NAMES)).toBe('Beta replaces: → Dragonite, Power Gem · Dragon Dance');
   });
 
   test('a result without lines (singles at depth 2): the waiting row shows no tail, a normal row keeps its line', () => {
@@ -110,6 +111,6 @@ describe('rowLineTail', () => {
     const usual2 = lineOf('p2', 'Encore', [step('Dragon Dance', 'Encore'), step('Roost', 'Encore')]);
     const worst2 = lineOf('p2', 'Encore', [step('Dragon Dance', 'Encore'), step('Dragon Claw', 'Protect')], { versus: 'worst' });
     const result = evalResult('singles', { lines: [worst2, usual2] });
-    expect(formatLine(rowLineTail(result, 'p2', best)!)).toBe('Roost · Encore');
+    expect(formatLine(rowLineTail(result, 'p2', best)!, NAMES)).toBe('Roost · Encore');
   });
 });

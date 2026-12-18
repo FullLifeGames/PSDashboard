@@ -193,3 +193,21 @@ export function sameEffects(a: Battle, b: Battle): boolean {
   const bodies = (battle: Battle): string => JSON.stringify(battle.sides.map(side => side.pokemon.map(body => [body.hp, body.status, body.item, body.ability, Object.keys(body.volatiles), body.boosts])));
   return sorted(left) === sorted(right) && bodies(a) === bodies(b);
 }
+
+const isHandler = (key: string): boolean => key.startsWith('on');
+const blocksByHandler = (key: string): boolean => key.startsWith('on') && (key.includes('Try') || key.endsWith('Immunity'));
+const stopsOrIsReadByName = (kind: 'abilities' | 'items', keys: string[]): boolean =>
+  kind === 'items' ? keys.some(isHandler) : keys.some(blocksByHandler) || !keys.some(isHandler);
+
+export function blockedHitPool(rules: Rules): { types: Map<string, string>; pool: (readonly [string, 'abilities' | 'items', string])[] } {
+  const dex = dexOfRules(rules);
+  const types = new Map<string, string>();
+  for (const move of dex.moves.all()) {
+    const hits = (move as unknown as { multihit?: unknown }).multihit;
+    if (move.exists && move.gen <= dex.gen && !move.isNonstandard && Array.isArray(hits) && hits[0] === 2 && hits[1] === 5 && !types.has(move.type)) types.set(move.type, move.id);
+  }
+  const pool = (['abilities', 'items'] as const).flatMap(kind => dex[kind].all()
+    .filter(entry => entry.exists && entry.gen <= dex.gen && !entry.isNonstandard && stopsOrIsReadByName(kind, Object.keys(entry)))
+    .map(entry => [`${kind === 'abilities' ? 'ability' : 'item'} ${entry.name}`, kind, entry.name] as const));
+  return { types, pool };
+}

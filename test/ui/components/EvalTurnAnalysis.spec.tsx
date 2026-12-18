@@ -85,6 +85,22 @@ describe('EvalTurnAnalysis', () => {
     expect(screen.getByText(/expected from the choices/)).toHaveTextContent('from how it rolled');
   });
 
+  test.each([
+    ['singles, a side never acted (649664 t23 shape)', { neverActed: true, played: null, regret: null }],
+    ['doubles, a slot fell before it moved (2663093831 t7 shape)', { playedSlots: [null, { kind: 'move' as const, name: 'Protect' }], noChoiceSlots: [{ slot: 0, reason: 'fell' as const }], playedPartial: true }],
+  ])('%s: the card keeps the swing whole, so no split row follows the summary', (_scene, standing) => {
+    const analysis = turnAnalysis(7, { attribution: 'chance', swing: 0.2, decisionDelta: -0.1, chanceDelta: 0.3, p1: sideAnalysis(standing) });
+    render(<EvalTurnAnalysis analysis={analysis} playerNames={names} />);
+    expect(screen.getByText(summarizeTurn(analysis, names))).toBeInTheDocument();
+    expect(screen.queryByText(/expected from the choices/)).toBeNull();
+  });
+
+  test('doubles where every slot acted keeps its split row', () => {
+    const acted = sideAnalysis({ playedSlots: [{ kind: 'move', name: 'Protect' }, { kind: 'move', name: 'Fake Out' }] });
+    render(<EvalTurnAnalysis analysis={turnAnalysis(7, { attribution: 'chance', swing: 0.2, decisionDelta: -0.1, chanceDelta: 0.3, p1: acted })} playerNames={names} />);
+    expect(screen.getByText(/expected from the choices/)).toBeInTheDocument();
+  });
+
   test('a read whose side lost ground loses its badge, its chip and its sentence; the turn shows its movement', () => {
     const read = sideAnalysis({ riskPaidOff: true, riskPayoff: 0.2, safe: rankedChoice('move protect', 'Protect', 0.05) });
     render(<EvalTurnAnalysis analysis={turnAnalysis(9, { attribution: 'p1-read', p1: read, swing: -0.3, chanceDelta: -0.25 })} playerNames={names} />);
