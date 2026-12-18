@@ -186,7 +186,12 @@ function DeniedEndChip({ report, playerNames, onSelectTurn, settingsFor }: EvalG
   );
 }
 
-function momentDelta(moment: TurnAnalysis, swing: number): string {
+function momentDelta(moment: TurnAnalysis, swing: number, playerNames: [string, string]): string {
+  const shown = shownAttribution(moment);
+  if (shown === 'p2-read') return winDeltaText(-swing);
+  if (shown === 'both-read') {
+    return `${playerNames[0]} ${winDeltaText(moment.p1.riskPayoff ?? swing)} · ${playerNames[1]} ${winDeltaText(moment.p2.riskPayoff ?? -swing)}`;
+  }
   if (shownAttribution(moment) !== 'chance' || moment.chanceDelta === null) return winDeltaText(swing);
   return `${winDeltaText(moment.chanceDelta)}${chanceRolled(moment) ? ' from the roll' : ''} (net ${winDeltaText(swing)})`;
 }
@@ -209,7 +214,7 @@ function KeyMomentChips({ report, playerNames, onSelectTurn, settingsFor }: Eval
             <SettingsBadge turn={moment.turn} settingsFor={settingsFor} />
             <span style={{ color: badge.color }}>{badge.text}</span>
             {momentMovesShown(moment).map(shown => <span key={`${shown.kind}-${shown.side}`} style={{ color: '#aab' }}>{shown.label}</span>)}
-            {moment.swing !== null && <span style={{ color: '#aab' }}>{momentDelta(moment, moment.swing)}</span>}
+            {moment.swing !== null && <span style={{ color: '#aab' }}>{momentDelta(moment, moment.swing, playerNames)}</span>}
           </button>
         );
       })}

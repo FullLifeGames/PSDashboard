@@ -173,6 +173,30 @@ describe('EvalGameReport', () => {
   });
 
   test.each([
+    ['singles', 'Hyper Voice'],
+    ['doubles', 'Breaking Swipe + Make It Rain'],
+  ] as const)('%s: a key moment that praises player 2\'s read prints the number from Bob\'s side, player 1\'s keeps its sign', (_scene, label) => {
+    const read = { playedRaw: null, played: rankedChoice('move x', label, 0.3), best: null, safe: null, regret: 0, riskPaidOff: true };
+    const p2Moment = turnAnalysis(7, { attribution: 'p2-read', p2: read, swing: -0.58, chanceDelta: -0.1 });
+    const p1Moment = turnAnalysis(8, { attribution: 'p1-read', p1: read, swing: 0.12, chanceDelta: 0.02 });
+    render(<EvalGameReport report={gameReport({ keyMoments: [p2Moment, p1Moment] })} playerNames={names} />);
+    expect(within(chip(7)).getByText("Bob's read paid off")).toBeInTheDocument();
+    expect(within(chip(7)).getByText(winDeltaText(0.58))).toBeInTheDocument();
+    expect(within(chip(7)).queryByText(winDeltaText(-0.58))).toBeNull();
+    expect(within(chip(8)).getByText(winDeltaText(0.12))).toBeInTheDocument();
+  });
+
+  test.each([
+    ['singles', 'Hyper Voice'],
+    ['doubles', 'Breaking Swipe + Make It Rain'],
+  ] as const)('%s: a key moment where both sides read prints each player\'s own number', (_scene, label) => {
+    const read = (payoff: number) => ({ playedRaw: null, played: rankedChoice('move x', label, 0.3), best: null, safe: null, regret: 0, riskPaidOff: true, riskPayoff: payoff });
+    const moment = turnAnalysis(5, { attribution: 'both-read', p1: read(0.12), p2: read(0.08), swing: 0.04 });
+    render(<EvalGameReport report={gameReport({ keyMoments: [moment] })} playerNames={names} />);
+    expect(within(chip(5)).getByText(`Alice ${winDeltaText(0.12)} · Bob ${winDeltaText(0.08)}`)).toBeInTheDocument();
+  });
+
+  test.each([
     ['singles', 'Wood Hammer', 'Wood Hammer'],
     ['doubles', 'Wood Hammer + Protect', 'Wood Hammer + Protect'],
   ] as const)('%s: a turn that is an unpunished risk and a key moment shows one chip, the key moment, with the risk\'s move and its swing', (_scene, label, shown) => {
