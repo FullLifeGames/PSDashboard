@@ -75,7 +75,6 @@
 }
 
 @media (max-width: 640px) {
-  .ps-topbar { position: relative; }
   .ps-loader-menu { position: static; }
   .ps-loader-panel { left: 0; right: 0; width: auto; }
 }

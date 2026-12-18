@@ -52,6 +52,7 @@
   padding: 4px 10px;
   gap: 4px 8px;
   flex-wrap: wrap;
+  position: relative;
 }
 /* The bar stays on one line with a long format name: the match takes what the actions leave (zero basis), wraps below
    a floor; the format tag shrinks first, then the names. The floor's selector beats the stack's `.ps-topbar > div`. */
@@ -74,6 +75,40 @@
 }
 .ps-topbar-match > .ps-player {
   min-width: 44px;
+}
+
+/* The Smogon lines hang under the bar's right end: a line that comes or goes never moves Game under a finger. */
+.ps-topbar-match > .ps-topbar-status {
+  position: absolute;
+  top: 100%;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  padding: 1px 6px;
+  font-size: 10px;
+  color: #987;
+  background: rgba(24,37,62,0.92);
+  pointer-events: none;
+}
+.ps-topbar-match > .ps-topbar-status:not(:has(.ps-topbar-status-loading)) {
+  animation: ps-status-fade 8s forwards;
+}
+.ps-topbar-status-loading {
+  color: #b6a46a;
+}
+@keyframes ps-status-fade {
+  0%, 90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-topbar-match > .ps-topbar-status:not(:has(.ps-topbar-status-loading)) {
+    animation-name: ps-status-hide;
+  }
+}
+@keyframes ps-status-hide {
+  0%, 99.99% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .ps-format-tag {
@@ -271,7 +306,6 @@
     gap: 8px;
   }
   /* The Setup panel spans the bar like the Load panel: at its right edge it ran past the window's left edge. */
-  .ps-topbar { position: relative; }
   .ps-setup-menu { position: static; }
   .ps-setup-panel { left: 0; right: 0; }
   .ps-topbar .ps-support-name {

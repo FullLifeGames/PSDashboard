@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
-import { dockReplays, installReplayEmbedCache, routeOfflineFixtures } from './helpers';
+import { readFileSync } from 'node:fs';
+import type { ReplayData } from '@fulllifegames/replay-core';
+import { dockReplays, fixturePath, installReplayEmbedCache, routeOfflineFixtures } from './helpers';
+import { holdSmogon, routeSmogon } from './smogon-routes';
 import { failOnResizeLoops, lightEngine, loadDockReplay } from './dock-helpers';
 
 const ID = 'gen9championsvgc2026regma-2625939941';
@@ -49,20 +52,98 @@ for (const viewport of [{ width: 2560, height: 1290 }, { width: 1366, height: 76
   });
 }
 
+const singlesReplay = JSON.parse(readFileSync(fixturePath('interlude-singles-752301.json'), 'utf-8')) as ReplayData;
+const LOADING = /Smogon (stats|sets) loading/;
+
+async function openHeld(page: Page, replay: ReplayData): Promise<() => void> {
+  await lightEngine(page);
+  await routeOfflineFixtures(page);
+  await page.route('**/replay.pokemonshowdown.com/**', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify(replay),
+  }));
+  const release = await holdSmogon(page);
+  await page.goto(`/?replay=${replay.id}`);
+  await expect(page.locator('.ps-loader-toggle')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.ps-topbar-match')).toContainText('loading...');
+  return release;
+}
+
+const barFacts = (page: Page) => page.evaluate(() => {
+  const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+  return { bar: box('.ps-topbar').height, gameTop: box('.ps-loader-toggle').top, tag: box('.ps-topbar-match .ps-format-tag').width };
+});
+
+const PRESS_SCENES: [string, ReplayData][] = [
+  ['singles', singlesReplay],
+  ['Doubles OU', dockReplays[1]],
+  ['VGC', dockReplays[2]],
+];
+
+for (const [kind, replay] of PRESS_SCENES) {
+  test(`390 px, ${kind}: a tap on Game that outlasts the Smogon load opens the menu`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const release = await openHeld(page, replay);
+    const toggle = page.locator('.ps-loader-toggle');
+    const box = (await toggle.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    release();
+    await expect(page.locator('.ps-topbar-match')).not.toContainText(LOADING, { timeout: 30_000 });
+    await expect(page.locator('.ps-topbar-match')).not.toContainText(LOADING);
+    await page.mouse.up();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+}
+
+for (const [width, kind, replay] of [[390, 'singles', singlesReplay], [1366, 'Champions VGC', dockReplays[3]]] as const) {
+  test(`${width} px, ${kind}: the bar keeps its height and the tag its width while the Smogon lines load`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: 844 });
+    const release = await openHeld(page, width === 1366 ? { ...replay, format: FORMAT, players: PLAYERS } : replay);
+    const held = await barFacts(page);
+    release();
+    await expect(page.locator('.ps-topbar-match')).not.toContainText(LOADING, { timeout: 30_000 });
+    const loaded = await barFacts(page);
+    expect(loaded, `held ${JSON.stringify(held)}`).toEqual(held);
+  });
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`${reducedMotion}: a failed Smogon load shows its text, then fades out ${reducedMotion === 'reduce' ? 'without steps' : 'in steps'} and stays in the page`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await lightEngine(page);
+    await routeOfflineFixtures(page);
+    await routeSmogon(page, route => route.abort());
+    await page.goto('/?replay=gen9doublesou-2693620934');
+    const strip = page.locator('.ps-topbar-status');
+    await expect(strip).toContainText('Smogon stats unavailable', { timeout: 60_000 });
+    const seen = await page.evaluate(() => new Promise<number[]>(resolve => {
+      const element = document.querySelector('.ps-topbar-status')!;
+      const values = new Set<number>();
+      const timer = setInterval(() => values.add(Number(getComputedStyle(element).opacity)), 50);
+      setTimeout(() => { clearInterval(timer); resolve([...values]); }, 10_000);
+    }));
+    expect(seen).toContain(1);
+    expect(seen).toContain(0);
+    const inBetween = seen.some(value => value > 0 && value < 1);
+    expect(inBetween, `opacities seen ${JSON.stringify(seen)}`).toBe(reducedMotion === 'no-preference');
+    await expect(strip).toHaveText(/Smogon stats unavailable/);
+  });
+}
+
 test('390 px: the format, both names and the Smogon status each show whole on a bar that wraps', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
-  await loadLongNames(page);
-  await page.evaluate(() => {
-    const status = document.createElement('span');
-    status.textContent = 'Smogon stats loading...';
-    status.style.fontSize = '10px';
-    document.querySelector('.ps-topbar-match')!.append(status);
-  });
-  const clipped = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.ps-topbar-match > span')]
+  const release = await openHeld(page, { ...dockReplays[3], format: FORMAT, players: PLAYERS });
+  await expect(page.locator('.ps-topbar-match')).toContainText('Smogon stats loading...');
+  const clipped = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.ps-topbar-match span')]
     .filter(element => element.scrollWidth > element.clientWidth + 1).map(element => element.textContent));
   expect(clipped, 'the spans of the match line that clip their text').toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  release();
 });
 
 async function openSetupPanel(page: Page, viewport: { width: number; height: number }) {
