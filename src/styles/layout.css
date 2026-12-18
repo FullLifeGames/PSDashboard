@@ -73,8 +73,7 @@
   flex: 0 1000000 auto;
   min-width: 56px;
 }
-.ps-topbar-match > .ps-player,
-.ps-versus > .ps-player {
+.ps-topbar-match > .ps-player {
   min-width: 44px;
 }
 .ps-topbar-match > .ps-versus {
@@ -83,6 +82,7 @@
   gap: 8px;
 }
 .ps-versus > .ps-player {
+  min-width: 44px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
