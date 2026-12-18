@@ -66,6 +66,13 @@ describe('seedRecords (the failure path: a record does not fit)', () => {
     expect(() => seedRecords(file([list({ key: 'v79|gen9ou-2:0:fp|bring1:00ff' }) as never]), options)).toThrow(CAPTURE_COMMAND);
   });
 
+  it('seeds no bring list of another bring version', () => {
+    const list = { key: 'v79|gen9ou-1:0:fp|bring1:00ff', kind: 'bringRanking', ranking: { side: 'p1', count: 4, sets: [{ set: 0, bodies: ['A'], first: 0 }] }, savedAt: 0 };
+    const records = file([record('v79|gen9ou-1:1:fp|d1'), list as never]);
+    expect(seedRecords(records, { ...options, bringMarker: '|bring2:' })).toHaveLength(1);
+    expect(seedRecords(records, { ...options, bringMarker: '|bring1:' })).toHaveLength(2);
+  });
+
   it('names the capture command for a file with no records or an unknown format', () => {
     expect(() => seedRecords(file([]), options)).toThrow(CAPTURE_COMMAND);
     expect(() => seedRecords(file([record('v79|gen9ou-1:1:fp|d1')], { format: 2 as 1 }), options)).toThrow(CAPTURE_COMMAND);

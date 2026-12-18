@@ -41,7 +41,8 @@ async function watchWorkerRequests(page: Page, guard: SearchGuard): Promise<void
 /** Call on a loaded page, before the reload. */
 export async function seedEvalStore(page: Page, name: string): Promise<void> {
   const file = readEvalStoreFile(name);
-  const records = seedRecords(file, { tag: await currentTag(page), now: Date.now() });
+  const bringMarker = await page.evaluate(async path => (await import(/* @vite-ignore */ path)).bringKeyMarker() as string, STORE_MODULE);
+  const records = seedRecords(file, { tag: await currentTag(page), now: Date.now(), bringMarker });
   await page.evaluate(async ({ path, saved }) => {
     const store = await import(/* @vite-ignore */ path);
     for (const record of saved) {

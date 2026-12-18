@@ -106,6 +106,7 @@ for (const capture of EVAL_STORE_CAPTURES.filter(entry => (!onlyBring || entry.b
       for (const [index, player] of replay.players.entries()) {
         await panel.getByRole('button', { name: new RegExp(`^Which \\w+ should ${player.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} have brought\\?$`) }).click();
         await expect(lists).toHaveCount(index + 1, { timeout: 1_200_000 });
+        await expect(panel.getByRole('progressbar', { name: 'Bring list progress' })).toHaveCount(0, { timeout: 1_200_000 });
       }
       await expect.poll(async () => (await readBringRecords(page, replay.id)).length, { message: 'the bring records', timeout: 60_000 }).toBe(2);
       records = [...records, ...await readBringRecords(page, replay.id)];

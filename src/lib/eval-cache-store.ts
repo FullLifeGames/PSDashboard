@@ -42,7 +42,7 @@ const EVAL_ENGINE_CACHE_VERSION = 83;
 
 const WIN_PATHS_STORE_VERSION = 1;
 
-const BRING_STORE_VERSION = 1;
+const BRING_STORE_VERSION = 2;
 
 const versionTag = (): string => {
   const tag = searchBudgetTag();
@@ -73,8 +73,10 @@ export function winPathsStoreKey(cacheKey: string, ruleset: StaticRuleset, reque
   return `${versionTag()}|${cacheKey}|winpaths${WIN_PATHS_STORE_VERSION}:${digest(JSON.stringify([ruleset, request]))}`;
 }
 
+export const bringKeyMarker = (): string => `|bring${BRING_STORE_VERSION}:`;
+
 export function bringStoreKey(cacheKey: string, ruleset: StaticRuleset, request: BringRankingRequest): string {
-  return `${versionTag()}|${cacheKey}|bring${BRING_STORE_VERSION}:${digest(JSON.stringify([ruleset, request]))}`;
+  return `${versionTag()}|${cacheKey}${bringKeyMarker()}${digest(JSON.stringify([ruleset, request]))}`;
 }
 
 export function evalStorePrefix(replayId: string): string {

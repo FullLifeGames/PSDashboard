@@ -115,14 +115,14 @@ function checkRecord(record: unknown, replay: string, index: number): EvalStoreR
   return entry as EvalStoreRecord;
 }
 
-/** Times fresh: the app prunes records older than 30 days. */
-export function seedRecords(file: EvalStoreFile, options: { tag: string; now: number }): EvalStoreFile['records'] {
+/** Times fresh: the app prunes records older than 30 days; a bring list whose key lacks `bringMarker` is left out. */
+export function seedRecords(file: EvalStoreFile, options: { tag: string; now: number; bringMarker?: string }): EvalStoreFile['records'] {
   if (file.format !== 1) throw fix(`The saved file of ${file.replay} has format ${String(file.format)}, this helper reads format 1`);
   if (!Array.isArray(file.records) || file.records.length === 0) throw fix(`The saved file of ${file.replay} holds no records`);
   return file.records.map((record, index) => {
     const checked = checkRecord(record, file.replay, index);
     return { ...checked, key: rewriteCacheVersion(checked.key, options.tag), savedAt: options.now };
-  });
+  }).filter(record => record.kind !== 'bringRanking' || options.bringMarker === undefined || record.key.includes(options.bringMarker));
 }
 
 function sorted(value: unknown, top = false): unknown {
