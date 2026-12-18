@@ -8,7 +8,7 @@ import {
 import {
   BRING_WORLD_CAP, analyzeLeads, blendValues, bringRanking, bringRequestOf, bringSets, bringWorlds, loadSimMods, parseLeadSpecies,
   readBringSets, resolveTeraPreference, runOnRequestJob, searchPosition, serializePreviewPosition,
-  type BringMeter, type BringRankingRequest, type BringReading, type BringShare, type BringWorld, type EvalResult, type OnRequestMeter,
+  type BringMeter, type BringRanking, type BringRankingRequest, type BringReading, type BringShare, type BringWorld, type EvalResult, type OnRequestMeter,
   type OnRequestStep, type StaticRuleset,
 } from '../src/index';
 import { solveMatrixGame } from '../src/rank';
@@ -237,6 +237,30 @@ describe('the cut and the order', () => {
       const ceiling = (all + 10) * cells;
       expect(asked.reduce((sum, share) => sum + share.sets.length, 0) * cells).toBeLessThanOrEqual(ceiling);
     });
+
+  test('turn 1 streams: after the first pass the sets to play stand in its order, and each played set fills its row', async () => {
+    const request = { ...games.vgc.of.p1, always: [14] };
+    const read = async (share: BringShare, onReading: (reading: BringReading) => void = () => undefined) => share.sets.map(set => {
+      const reading: BringReading = share.pass === 'first'
+        ? { set, pass: 'first', bodies: [`body ${set}`], value: -set / 100 }
+        : { set, pass: 'played', bodies: [`body ${set}`], value: set / 100, lead: ['a'], close: [] };
+      onReading(reading);
+      return reading;
+    });
+    const partials: BringRanking[] = [];
+    const ranking = await bringRanking(request, read, partial => partials.push(partial));
+    const order = [0, 1, 2, 3, 4, 5, 6, 14];
+    expect(partials).toHaveLength(1 + order.length);
+    expect(partials[0]).toMatchObject({ playing: 8, sets: [...order, 7, 8, 9, 10, 11, 12, 13].map(set => ({ set, first: -set / 100 })) });
+    expect(partials[0].sets.every(row => row.value === undefined)).toBe(true);
+    for (const [index, partial] of partials.slice(1).entries()) {
+      expect(partial.sets.map(row => row.set)).toEqual(partials[0].sets.map(row => row.set));
+      expect(partial.sets.map(row => row.value)).toEqual(partials[0].sets.map(row => (order.indexOf(row.set) <= index && order.includes(row.set) ? row.set / 100 : undefined)));
+    }
+    expect(ranking).toEqual(await bringRanking(request, share => read(share)));
+    expect(ranking.playing).toBeUndefined();
+    expect(ranking.sets.map(row => row.set)).toEqual([14, 6, 5, 4, 3, 2, 1, 0, 7, 8, 9, 10, 11, 12, 13]);
+  });
 
   test('equal readings fall to the names, and more possible sets than the cut holds are not played', async () => {
     const asked: BringShare[] = [];

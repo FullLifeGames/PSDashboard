@@ -16,6 +16,7 @@ export interface WinPathsHandlers {
 
 export interface BringHandlers {
   onMeter?(meter: BringProgressMeter): void;
+  onPartial?(ranking: BringRanking): void;
   signal?: AbortSignal;
 }
 
@@ -62,7 +63,7 @@ export class OnRequestJobs {
 
   /** Ranks the sets a player could have brought; a pass splits over up to two workers, an abort ends them all. */
   async bringRanking(request: BringRankingRequest, ruleset: StaticRuleset, handlers: BringHandlers = {}): Promise<BringRanking> {
-    const { onMeter, signal } = handlers;
+    const { onMeter, onPartial, signal } = handlers;
     if (signal?.aborted) throw new Error('cancelled');
     const key = JSON.stringify([ruleset, request]);
     const kept = this.bringMemo.get(key);
@@ -75,7 +76,7 @@ export class OnRequestJobs {
     const stop = () => group.abort();
     signal?.addEventListener('abort', stop);
     try {
-      const ranking = await bringRanking(request, share => this.readShare(request, ruleset, share, group, onMeter));
+      const ranking = await bringRanking(request, (share, onReading) => this.readShare(request, ruleset, share, group, onMeter, onReading), onPartial);
       keep(this.bringMemo, key, ranking);
       return ranking;
     } catch (error) {
@@ -88,6 +89,7 @@ export class OnRequestJobs {
 
   private async readShare(
     request: BringRankingRequest, ruleset: StaticRuleset, share: BringShare, group: AbortController, onMeter: BringHandlers['onMeter'],
+    onReading: (reading: BringReading) => void,
   ): Promise<BringReading[]> {
     const count = Math.max(1, Math.min(BRING_WORKERS, evalPoolSize(), share.sets.length));
     const parts = Array.from({ length: count }, (_, worker) => share.sets.filter((_, index) => index % count === worker));
@@ -98,6 +100,7 @@ export class OnRequestJobs {
       { type: 'job', serializedBattle: '', job: { kind: 'bringRanking', request, share: { pass: share.pass, sets } }, ruleset },
       response => (response.type === 'jobResult' && response.result.kind === 'bringRanking' ? response.result.readings : null),
       response => {
+        if (response.type === 'jobStep' && response.step.kind === 'bringRanking') onReading(response.step.step);
         if (response.type !== 'jobMeter' || response.meter.kind !== 'bringRanking') return;
         meters[worker] = response.meter.meter;
         if (meters.some(meter => meter === null)) return;

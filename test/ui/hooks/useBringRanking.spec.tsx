@@ -8,15 +8,15 @@ import { useBringRanking } from '../../../src/hooks/useBringRanking';
 import { turnCacheKey } from '../../../src/hooks/useEvalView';
 import { bringStoreKey, type StoredBringRanking } from '../../../src/lib/eval-cache-store';
 
-interface Call { request: BringRankingRequest; ruleset: string; signal: AbortSignal; onMeter: (meter: BringMeter) => void; finish: (ranking: BringRanking) => void; fail: (error: Error) => void }
+interface Call { request: BringRankingRequest; ruleset: string; signal: AbortSignal; onMeter: (meter: BringMeter) => void; onPartial: (ranking: BringRanking) => void; finish: (ranking: BringRanking) => void; fail: (error: Error) => void }
 const calls: Call[] = [];
 const disposed = vi.fn();
 
 vi.mock('../../../src/lib/eval/worker-client', () => ({
   EvalWorkerClient: class {
-    bringRanking(request: BringRankingRequest, ruleset: string, handlers: { signal: AbortSignal; onMeter: (meter: BringMeter) => void }) {
+    bringRanking(request: BringRankingRequest, ruleset: string, handlers: Pick<Call, 'signal' | 'onMeter' | 'onPartial'>) {
       return new Promise<BringRanking>((resolve, reject) => {
-        calls.push({ request, ruleset, signal: handlers.signal, onMeter: handlers.onMeter, finish: resolve, fail: reject });
+        calls.push({ request, ruleset, ...handlers, finish: resolve, fail: reject });
       });
     }
     dispose() { disposed(); }
@@ -117,6 +117,20 @@ describe('useBringRanking', () => {
     expect(saved).toHaveLength(1);
     expect(saved[0].key).toBe(bringStoreKey(turnCacheKey('g4', 0, 2, 'fp'), 'vgc', calls[0].request));
     expect(saved[0]).toMatchObject({ kind: 'bringRanking', ranking });
+  });
+
+  test('the rows of a running list reach the run as each set finishes; only the whole list is saved', async () => {
+    const { result } = renderHook(() => useBringRanking(app(), REPLAY('g4'), true));
+    await flush();
+    act(() => result.current.start('p1'));
+    await flush();
+    const partial: BringRanking = { ...ranking, playing: ranking.sets.length, sets: ranking.sets.map(({ set, bodies, first }) => ({ set, bodies, first })) };
+    act(() => calls[0].onPartial(partial));
+    expect(result.current.runs.p1).toMatchObject({ status: 'running', ranking: partial });
+    expect(saved).toHaveLength(0);
+    await act(async () => { calls[0].finish(ranking); await Promise.resolve(); });
+    expect(result.current.runs.p1).toMatchObject({ status: 'done', ranking });
+    expect(saved.map(record => record.ranking)).toEqual([ranking]);
   });
 
   test('a kept list shows at once and starts no job', async () => {

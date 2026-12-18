@@ -38,7 +38,12 @@ export interface BringSetValue {
   close?: string[][];
 }
 
-export interface BringRanking { side: 'p1' | 'p2'; count: number; sets: BringSetValue[] }
+export interface BringRanking {
+  side: 'p1' | 'p2';
+  count: number;
+  sets: BringSetValue[];
+  playing?: number;
+}
 
 /** How many sets get turn 1 played: the best of the first reading and the ones the request always ranks. */
 export const BRING_CUT = { best: 7, always: 3 } as const;
@@ -71,21 +76,27 @@ function setsToPlay(request: BringRankingRequest, first: BringReading[]): number
   return [...new Set([...best, ...request.always.slice(0, BRING_CUT.always)])];
 }
 
-/** Ranks every set, the played ones first; `read` answers a share, here (`readBringSets`) or split over workers. */
+/** Ranks every set, played ones first; `onPartial` gets each step, `playing` rows first in first-pass order. */
 export async function bringRanking(
-  request: BringRankingRequest, read: (share: BringShare) => Promise<BringReading[]>,
+  request: BringRankingRequest,
+  read: (share: BringShare, onReading: (reading: BringReading) => void) => Promise<BringReading[]>,
+  onPartial?: (ranking: BringRanking) => void,
 ): Promise<BringRanking> {
-  const sets = bringSets(request.teams[request.side].length, request.count).map((_, set) => set);
-  const first = await read({ pass: 'first', sets });
-  const played = await read({ pass: 'played', sets: setsToPlay(request, first) });
+  const { side, count } = request;
+  const sets = bringSets(request.teams[side].length, count).map((_, set) => set);
+  const first = await read({ pass: 'first', sets }, () => undefined);
+  const toPlay = setsToPlay(request, first);
   const firstOf = new Map(first.map(reading => [reading.set, reading.value]));
-  const ranked = new Set(played.map(reading => reading.set));
-  return {
-    side: request.side,
-    count: request.count,
-    sets: [
-      ...[...played].sort(byValue).map(({ set, bodies, value, lead, close }) => ({ set, bodies, first: firstOf.get(set)!, value, lead, close })),
-      ...first.filter(reading => !ranked.has(reading.set)).sort(byValue).map(({ set, bodies, value }) => ({ set, bodies, first: value })),
-    ],
-  };
+  const rowOf = ({ set, bodies, value, lead, close }: BringReading): BringSetValue => ({ set, bodies, first: firstOf.get(set)!, value, lead, close });
+  const waiting = first.filter(reading => toPlay.includes(reading.set)).sort(byValue).map(({ set, bodies, value }) => ({ set, bodies, first: value }));
+  const rest = first.filter(reading => !toPlay.includes(reading.set)).sort(byValue).map(({ set, bodies, value }) => ({ set, bodies, first: value }));
+  const done = new Map<number, BringSetValue>();
+  const partial = (): BringRanking => ({ side, count, playing: waiting.length, sets: [...waiting.map(row => done.get(row.set) ?? row), ...rest] });
+  onPartial?.(partial());
+  const played = await read({ pass: 'played', sets: toPlay }, reading => {
+    if (!onPartial || reading.pass !== 'played') return;
+    done.set(reading.set, rowOf(reading));
+    onPartial(partial());
+  });
+  return { side, count, sets: [...[...played].sort(byValue).map(rowOf), ...rest] };
 }

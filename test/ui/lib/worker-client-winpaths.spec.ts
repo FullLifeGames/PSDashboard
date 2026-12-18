@@ -407,6 +407,31 @@ describe('the bring-ranking job in the client', () => {
     client.dispose();
   });
 
+  test('turn 1 streams set by set: the rows stand in the first reading\'s order after the first pass, and each played set fills its row', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(12);
+    const client = new EvalWorkerClient();
+    const partials: BringRanking[] = [];
+    const run = client.bringRanking(request(), 'vgc', { onPartial: ranking => partials.push(ranking) });
+    const answered = new Set<FakeWorker>();
+    await answerPass('first', answered);
+    await vi.waitFor(() => expect(bringWorkers().length).toBeGreaterThan(2));
+    expect(partials).toHaveLength(1);
+    expect(partials[0]).toMatchObject({ playing: SETS, sets: [5, 4, 3, 2, 1, 0].map(set => ({ set, first: set / 10 })) });
+    expect(partials[0].sets.every(row => row.value === undefined)).toBe(true);
+    const played = bringWorkers().filter(worker => !answered.has(worker));
+    expect(played.map(worker => { const { job } = shareOf(worker); return job.kind === 'bringRanking' ? job.share.sets : []; })).toEqual([[5, 3, 1], [4, 2, 0]]);
+    const second = played[1];
+    second.say({ type: 'jobStep', id: shareOf(second).id, step: { kind: 'bringRanking', step: bringReading(4, 'played') } });
+    expect(partials).toHaveLength(2);
+    expect(partials[1].sets.map(row => row.set)).toEqual([5, 4, 3, 2, 1, 0]);
+    expect(partials[1].sets[1]).toMatchObject({ set: 4, first: 0.4, value: 0.1, lead: ['m4'] });
+    expect(partials[1].sets.filter(row => row.value !== undefined)).toHaveLength(1);
+    await answerPass('played', answered);
+    expect((await run).playing).toBeUndefined();
+    client.dispose();
+  });
+
   test('an abort ends every worker of the job and rejects; a sweep cancel leaves them', async () => {
     vi.stubGlobal('Worker', FakeWorker);
     cores(12);

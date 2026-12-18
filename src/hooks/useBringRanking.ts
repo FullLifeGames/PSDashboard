@@ -73,6 +73,7 @@ async function answer({ request, key, ruleset, controller, client, update }: Ans
     }
     const ranking = await client().bringRanking(request, ruleset, {
       signal: controller.signal,
+      onPartial: partial => update(run => ({ ...run, ranking: partial })),
       onMeter: meter => {
         const mark = (meter.pass === 'first' ? 0 : 1000) + Math.round((100 * meter.done) / Math.max(1, meter.total));
         if (mark === shown) return;
