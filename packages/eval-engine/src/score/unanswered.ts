@@ -3,6 +3,7 @@ import { boundaryEvent } from '../ko-odds.ts';
 import { movesFirst } from '../speed.ts';
 import { stageMultiplier } from '../stat-stages.ts';
 import type { DecidedSweep, EntryUnanswered, NearDecidedSweep, UnansweredProfile } from '../types.ts';
+import { firstTurnOnly, refusedByBody } from '../sim-ask/index.ts';
 import { priorityEdge } from './first-move.ts';
 import { hazardEntryFraction } from './hazards.ts';
 import {
@@ -38,11 +39,14 @@ function profileSide(ctx: ProfileContext, pokemon: Pokemon, threatOut: PairThrea
   };
 }
 
-function flinchChip(ctx: ProfileContext, standing: Pokemon, enemy: Pokemon): number {
-  const slot = usableSlots(standing).find(entry => FIRST_TURN_FLINCH_MOVES.has(entry.id));
-  if (!slot) return 0;
-  return singleMoveFraction(standing, enemy, slot.id, ctx.battle) *
-    stageMultiplier(standing.boosts.atk) / stageMultiplier(enemy.boosts.def);
+/** Damage fraction of the best first-turn move the body may still use on `enemy`; a benched body counts as entered. */
+export function flinchChip(battle: Battle, standing: Pokemon, enemy: Pokemon): number {
+  let best = 0;
+  for (const slot of usableSlots(standing)) {
+    if (!firstTurnOnly(battle.dex, slot.id) || refusedByBody(battle, standing, enemy, slot.id, false, !standing.isActive)) continue;
+    best = Math.max(best, singleMoveFraction(standing, enemy, slot.id, battle));
+  }
+  return best * stageMultiplier(standing.boosts.atk) / stageMultiplier(enemy.boosts.def);
 }
 
 // A KO that needs the foe's burn or poison tick is no first hit: the tick comes after both moves.
@@ -66,7 +70,7 @@ function beatsEntry(ctx: ProfileContext, standing: Pokemon, enemy: Pokemon): boo
   const sideS = profileSide(ctx, standing, threatS, enemy);
   const sideE = profileSide(ctx, enemy, threatE, standing);
   if (!enemy.isActive) sideE.hp = Math.max(0, sideE.hp - expectedRate(threatS, standing, enemy));
-  else sideE.hp = Math.max(0, sideE.hp - flinchChip(ctx, standing, enemy));
+  else sideE.hp = Math.max(0, sideE.hp - flinchChip(ctx.battle, standing, enemy));
   const clocks = raceClocks(sideS, sideE);
   if (clocks.turnsA < clocks.turnsB) return true;
   if (clocks.turnsB < clocks.turnsA) return false;
@@ -167,8 +171,6 @@ function nearStage(
   if (p1Near && p2Near) return undefined;
   return p1Near ?? p2Near;
 }
-
-const FIRST_TURN_FLINCH_MOVES = new Set(['fakeout']);
 
 const NEAR_DECIDED_ODDS = 0.9;
 

@@ -76,15 +76,15 @@ function sleepsBeforeActing(battle: Battle, body: Pokemon, moveId: string, sleep
       sleepsAfterMove(battle, foe, slot.id, body, sleepClause))));
 }
 
-/** Whether the move's own Try handler refuses `source` now; an awake body keeps a sleep move a faster foe can earn. */
-export function refusedByBody(battle: Battle, source: Pokemon, target: Pokemon, moveId: string, sleepClause = false): boolean {
+/** Whether the move's own Try handler refuses `source` now (`entering`: just switched in); sleep may spare it. */
+export function refusedByBody(battle: Battle, source: Pokemon, target: Pokemon, moveId: string, sleepClause = false, entering = false): boolean {
   const { handler, sleepUsable } = bodyTry(battle.dex, moveId);
   if (!handler) return false;
   const view = isolated(battle);
   const refused = guarded(battle, [], () => {
     const body = bodyInView(view, source);
     // `runMove` raises the count before the Try event, and no action is queued yet when a choice is made.
-    body.activeMoveActions += 1;
+    body.activeMoveActions = entering ? 1 : body.activeMoveActions + 1;
     view.queue = { willAct: () => true } as never;
     const answer = callHandler(handler, view, [body, bodyInView(view, target), battle.dex.getActiveMove(moveId)]);
     return answer.ok && (answer.value === false || answer.value === null);
