@@ -3,7 +3,7 @@ import type { TeraAllowance } from './types.ts';
 
 // Free of simulator imports: the main chunk ranks the readings its workers send (`bring-readings.ts`).
 
-/** What a bring list asks: every set `side` could have brought against the bodies the opponent brought. */
+/** What a bring ranking asks: every set `side` could have brought against the bodies the opponent brought. */
 export interface BringRankingRequest {
   side: 'p1' | 'p2';
   count: number;

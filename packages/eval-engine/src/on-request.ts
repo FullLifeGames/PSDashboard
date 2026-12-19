@@ -17,7 +17,7 @@ export type OnRequestResult = { kind: 'winPaths'; paths: WinPaths } | { kind: 'b
 
 export type OnRequestOf<Union extends { kind: OnRequestJob['kind'] }, Kind extends OnRequestJob['kind']> = Extract<Union, { kind: Kind }>;
 
-/** Runs a job under the rule set the message names; a bring list builds its own positions and reads no `serialized`. */
+/** Runs a job under the rule set the message names; a bring ranking builds its positions and reads no `serialized`. */
 export function runOnRequestJob(
   serialized: string, ruleset: StaticRuleset, job: OnRequestOf<OnRequestJob, 'winPaths'>,
   onStep: (step: OnRequestOf<OnRequestStep, 'winPaths'>) => void, onMeter?: (meter: OnRequestOf<OnRequestMeter, 'winPaths'>) => void,
