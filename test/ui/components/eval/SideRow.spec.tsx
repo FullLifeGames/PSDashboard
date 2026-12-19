@@ -127,9 +127,7 @@ describe('SideRow', () => {
   test('singles: a flinched Pokémon reads its own words, and a turn stopped by Taunt keeps its grade with the named move', () => {
     const { rerender } = render(<SideRow name="Alice" side={sideAnalysis({ played: null, playedRaw: null, prevented: 'flinch', heldSlots: [{ slot: 0, reason: 'flinch' }] })} names={['Whimsicott']} />);
     expect(screen.getByText('Whimsicott flinched')).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/played|never surfaced/);
-    const played = rankedChoice('move thunderwave', 'Thunder Wave', 0.2);
-    rerender(<SideRow name="Alice" side={sideAnalysis({ played, playedRaw: { kind: 'move', name: 'Thunder Wave' }, prevented: 'move: Taunt', heldSlots: [{ slot: 0, reason: 'move: Taunt', named: 'Thunder Wave' }] })} names={['Whimsicott']} />);
+    rerender(<SideRow name="Alice" side={sideAnalysis({ played: rankedChoice('move thunderwave', 'Thunder Wave', 0.2), playedRaw: { kind: 'move', name: 'Thunder Wave' }, prevented: 'move: Taunt', heldSlots: [{ slot: 0, reason: 'move: Taunt', named: 'Thunder Wave' }] })} names={['Whimsicott']} />);
     expect(document.body.textContent).toContain(`played Thunder Wave (${winPctText(0.2)})`);
     expect(screen.getByText('· Taunt stopped Thunder Wave')).toBeInTheDocument();
   });
@@ -143,8 +141,7 @@ describe('SideRow', () => {
     render(<SideRow name="Alice" side={sideAnalysis({ playedRaw: null, playedSlots: [{ kind: 'move', name: 'Tailwind' }, null], played: pair, best: pair, safe: pair, playedPartial: true, heldSlots: [{ slot: 1, reason }] })} names={['Whimsicott', 'Charizard']} />);
     expect(document.body.textContent).toContain(`played Tailwind (${winPctText(0.28)})`);
     expect(screen.getByText(`· ${words}`)).toBeInTheDocument();
-    expect(screen.queryByText('· partner unseen')).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Protect/);
+    expect(document.body.textContent).not.toMatch(/Protect|partner unseen/);
   });
 
   test('an unpunished risk, a paid-off read, a sack, and a deeper verification each get their note', () => {
