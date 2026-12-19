@@ -50,7 +50,7 @@ function heldBound(battle: SimBattle, body: SimPokemon, mark: HeldMark): SlotBou
   const gimmick = { tera: mark.tera, mega: mark.mega, ultra: mark.ultra };
   const ids: string[] = body.moveSlots.map(({ id }) => id);
   const named = mark.named ? toId(mark.named) : null;
-  if (named && ids.includes(named)) return { moves: ids.filter(id => id !== named), switchOut: true, gimmick };
+  if (named) return { moves: ids.includes(named) ? ids.filter(id => id !== named) : [], switchOut: true, gimmick };
   const before = loggedActions(battle, mark.before, mark.activations);
   const after = loggedActions(battle, mark.after, mark.activations);
   const bySpeed = !mark.speedMoved;

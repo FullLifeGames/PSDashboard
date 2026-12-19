@@ -213,6 +213,22 @@ describe('a source played on a slot: the parse and the bound read what the simul
   });
 });
 
+describe('a cant line that names a move the body does not carry gives the turn no grade', () => {
+  test.each(GAMES.flatMap(game => MODES.map(mode => ({ game, mode, name: `${game.name} ${mode}: Dancer under Taunt, then paralysis` }))))('$name', ({ game, mode }) => {
+    const scene: Scene = {
+      sources: [], foe: { moves: ['swordsdance'] }, body: { moves: ['bodyslam', 'splash'], ability: 'dancer' }, outcome: 'held',
+      setup: (_, body) => { body.addVolatile('taunt'); body.setStatus('par'); },
+    };
+    const board = boardOf(game, mode, scene);
+    const lines = turnOf(board, mode, scene, `move 1${aimed(board, 'bodyslam', 1, mode)}`);
+    expect(lines).toEqual(expect.arrayContaining(['|cant|p2a: Snorlax|move: Taunt|Swords Dance', '|cant|p2a: Snorlax|par']));
+    const played = parse(game, mode, lines);
+    expect(played.held?.p2?.[0]?.named).toBe('Swords Dance');
+    if (mode === 'singles') expect(graded(board, played)).toBeNull();
+    else expect(playedBoundsOf(board as unknown as SimBattle, played)?.p2?.[0]?.moves).not.toContain('bodyslam');
+  });
+});
+
 describe('a held slot keeps the gimmick the log shows', () => {
   const GIMMICKS = [
     { game: GEN9, species: 'Snorlax', item: '', click: 'terastallize', flags: { ...NO_GIMMICK, tera: true } },
