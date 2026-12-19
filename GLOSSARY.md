@@ -140,7 +140,7 @@ The row a turn's grade is measured against: the engine's top row, or, when a slo
 _Avoid_: best row (when a slot without a choice moves the reference)
 
 **Held slot**:
-A slot that chose a move the log never shows: its own cant line came first (a flinch, sleep, Taunt), or it was forced out after the turn's first move (Eject Button) or dragged (Roar). A chosen switch always runs before every move, so a held slot's fill is never a switch; the engine fills it with the best move the turn order allows, and with the named move where the cant line names the click (`PlayedTurn.held`, `heldSlots`).
+A slot that chose a move the log never shows: its own cant line came first (a flinch, sleep, Taunt), or it was forced out after the turn's first move (Eject Button) or dragged (Roar). A chosen switch always runs before every move, so a held slot's fill is never a switch; the engine fills it with the best move the turn order allows, and with the named move where the cant line names the click. In singles that named move is the side's played choice, so the turn gets a grade (`PlayedTurn.held`, `heldSlots`).
 _Avoid_: hidden slot (when the log proves a move)
 
 **Game review**:
