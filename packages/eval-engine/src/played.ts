@@ -132,6 +132,9 @@ function noteSwitch(scan: PlayedScan, side: SideId, ref: string, species: string
   scan.settled[side] = true;
 }
 
+const namedClick = (name: string, pin: GimmickPin): PlayedAction =>
+  ({ kind: 'move', name, tera: pin.tera, ...(pin.mega ? { mega: true } : {}), ...(pin.ultra ? { ultra: true } : {}) });
+
 const unsettled = (scan: PlayedScan, side: SideId): boolean =>
   !scan.settled[side] && scan.actions[side] === null && scan.prevented[side] === undefined;
 
@@ -139,8 +142,9 @@ function notePlayedLine(scan: PlayedScan, tag: string, side: SideId, parts: stri
   if (tag === '-terastallize' || tag === '-mega' || tag === '-burst') {
     noteGimmick(scan, tag, side);
   } else if (holds(tag, parts, scan.order.moveRan) && unsettled(scan, side)) {
-    scan.holds[side] = hold();
-    notePrevented(scan, tag, side, scan.holds[side].mark.reason);
+    const { mark } = (scan.holds[side] = hold());
+    notePrevented(scan, tag, side, mark.reason);
+    if (mark.named) scan.actions[side] = namedClick(mark.named, mark);
   } else if (tag === 'faint' || (tag === 'cant' && !namesBlocker(parts))) {
     notePrevented(scan, tag, side, parts[3]);
   } else if (tag === 'move') {

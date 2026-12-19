@@ -4,7 +4,11 @@ import { formatRules, rulesDex } from '@fulllifegames/replay-core';
 import { playedBoundsOf } from '../src/branch/action-bound';
 import type { SimBattle } from '../src/branch/types';
 import { loadSimMods } from '../src/forward/sim-mods';
+import { createRootPosition } from '../src/forward-model';
+import { searchOptions } from '../src/search/options';
+import { serializeLiveBattle } from '../src/serialize';
 import { copyOf, FixedDice } from '../src/sim-ask/copy';
+import { findPlayedOption } from '../src/turn-analysis/played-match';
 import { parsePlayedActions, parsePlayedActionsDoubles, type PlayedTurn } from '../src/played';
 import { CHAMPIONS, mon, playClicks, RULES, type Mode, type Rules } from './dice-fixtures';
 import { battleOf } from './power-oracle';
@@ -134,7 +138,10 @@ const ownAction = (played: PlayedTurn, side: 'p1' | 'p2') => (side === 'p1' ? pl
 
 function expectKept(board: Battle, scene: Scene, lines: string[], played: PlayedTurn): void {
   if (scene.outcome === 'own move') {
-    if (scene.blocker) expect(lines.find(line => line.startsWith('|cant|p2a'))).toContain('[of] p1a');
+    if (scene.blocker) {
+      expect(lines.find(line => line.startsWith('|cant|p2a'))).toContain('[of] p1a');
+      expect(ownAction(played, 'p1')?.name).toBe(board.dex.moves.get(scene.foe.moves[0]).name);
+    }
     expect(ownAction(played, 'p2')?.name).toBe(board.dex.moves.get(scene.body.moves[0]).name);
   } else {
     expect(lines.some(line => line.startsWith('|drag|p1a'))).toBe(true);
@@ -143,14 +150,28 @@ function expectKept(board: Battle, scene: Scene, lines: string[], played: Played
   expect(played.held).toBeUndefined();
 }
 
-function expectHeld(board: Battle, scene: Scene, lines: string[], played: PlayedTurn): void {
+const graded = (board: Battle, played: PlayedTurn) =>
+  findPlayedOption(searchOptions(createRootPosition(serializeLiveBattle(board)), 'p2', { root: true }), [played.p2]);
+
+function expectClick(board: Battle, mode: Mode, played: PlayedTurn, named: string | undefined): void {
+  if (mode === 'singles' && named) {
+    expect(played.p2).toEqual({ kind: 'move', name: named, tera: false });
+    expect(graded(board, played)?.choice).toBe(`move ${board.dex.moves.get(named).id}`);
+  } else {
+    expect(ownAction(played, 'p2') ?? null).toBeNull();
+  }
+}
+
+const namedOf = (cant: string[] | undefined): string | undefined => (cant?.[4] && !cant[4].startsWith('[') ? cant[4] : undefined);
+
+function expectHeld(board: Battle, mode: Mode, scene: Scene, lines: string[], played: PlayedTurn): void {
   const cant = lines.find(line => line.startsWith('|cant|p2a'))?.split('|');
   const shown = scene.outcome === 'held' ? cant !== undefined : lines.some(line => line.startsWith(`|${scene.outcome === 'drag' ? 'drag' : 'switch'}|p2a`));
   expect(shown, lines.join('\n')).toBe(true);
-  expect(ownAction(played, 'p2') ?? null).toBeNull();
+  expectClick(board, mode, played, namedOf(cant));
   const mark = played.held?.p2?.[0];
   expect(mark?.reason).toBe(scene.outcome === 'held' ? cant?.[3] : scene.outcome);
-  expect(mark?.named).toBe(cant?.[4] && !cant[4].startsWith('[') ? cant[4] : undefined);
+  expect(mark?.named).toBe(namedOf(cant));
   const before = JSON.stringify(board.toJSON());
   const bound = playedBoundsOf(board as unknown as SimBattle, played)?.p2?.[0];
   expect(JSON.stringify(board.toJSON())).toBe(before);
@@ -177,7 +198,7 @@ describe('a source played on a slot: the parse and the bound read what the simul
     const lines = turnOf(board, mode, scene, click);
     const played = parse(game, mode, lines);
     if (scene.outcome === 'own move' || scene.outcome === 'attacker keeps its move') expectKept(board, scene, lines, played);
-    else expectHeld(board, scene, lines, played);
+    else expectHeld(board, mode, scene, lines, played);
   });
 
   test.each(CASES.filter(({ scene }) => !scene.locked))('$name: a switch click shows its switch ahead of every move and no cant', ({ game, mode, scene }) => {

@@ -64,6 +64,20 @@ describe('a slot whose own line is a cant chose a move the log never shows', () 
       reason: 'move: Taunt', named: 'Calm Mind', mega: true, speedMoved: true, before: [{ slot: 'p1a', move: 'Taunt' }],
     }));
   });
+
+  test('singles: the move the cant line names is the side\'s click, with its gimmick, and the record keeps that it never ran', () => {
+    const played = parsePlayedActions([
+      '|-terastallize|p2a: Clefable|Fairy',
+      '|move|p1a: Grimmsnarl|Taunt|p2a: Clefable',
+      '|cant|p2a: Clefable|move: Taunt|Calm Mind',
+      '|turn|2',
+    ], rules);
+    expect(played.p2).toEqual({ kind: 'move', name: 'Calm Mind', tera: true });
+    expect(played.prevented).toEqual({ p2: 'move: Taunt' });
+    expect(played.held?.p2?.[0]).toEqual(expect.objectContaining({ reason: 'move: Taunt', named: 'Calm Mind', tera: true }));
+    const chopped = parsePlayedActions(['|move|p1a: Kingambit|Throat Chop|p2a: Primarina', '|cant|p2a: Primarina|move: Throat Chop'], rules);
+    expect([chopped.p2, chopped.prevented]).toEqual([null, { p2: 'move: Throat Chop' }]);
+  });
 });
 
 describe('a cant line with an [of] field names the blocker, never the slot that lost its move', () => {
