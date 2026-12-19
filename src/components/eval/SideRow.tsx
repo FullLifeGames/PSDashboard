@@ -1,5 +1,5 @@
 import {
-  diffChoices, formatLine, hiddenSlots, playedSetupMove, standsIn, type EvalResult, type SideAnalysis, type RankedChoice, winDeltaText, winPctText,
+  diffChoices, formatLine, hiddenSlots, playedSetupMove, standInSlots, standsIn, type EvalResult, type SideAnalysis, type RankedChoice, winDeltaText, winPctText,
 } from '@fulllifegames/eval-engine';
 import type { GameRules } from '@fulllifegames/replay-core';
 import { gradedTier } from './game-review';
@@ -41,7 +41,9 @@ function PlayedCell({ name, side, names, foeNames, host }: Pick<RowProps, 'name'
       {noChoice && (
         <span
           style={{ color: '#778' }}
-          title="The engine priced the turn with the best stand-in for this slot; the chance above is that row's, not a choice the log shows."
+          title={side.playedSlots
+            ? "The engine priced the turn with the best stand-in for this slot; the chance above is that row's, not a choice the log shows."
+            : 'The clicked move never ran; the chance above is the one the engine gives that click.'}
         >
           · {noChoice}
         </span>
@@ -255,7 +257,7 @@ function HindsightRow({ line }: { line: string }) {
 export function SideRow({ name, playerNames, side, names, foeNames, host, onExplore, lostGround, opponentReads, rowLines }: RowProps) {
   const regretful = side.tier === 'mistake' || side.tier === 'blunder';
   const setupMove = playedSetupMove(side);
-  const difference = regretful && side.played && side.best && !side.noChoiceSlots?.length ? diffChoices(side.played, side.best) : null;
+  const difference = regretful && side.played && side.best && !standInSlots(side).length ? diffChoices(side.played, side.best) : null;
 
   return (
     <div className="ps-eval-analysis-side">

@@ -124,6 +124,29 @@ describe('SideRow', () => {
     expect(screen.getByText(`${chanceGap(0.35, 0.1)} regret · setup caveat`)).toBeInTheDocument();
   });
 
+  test('singles: a flinched Pokémon reads its own words, and a turn stopped by Taunt keeps its grade with the named move', () => {
+    const { rerender } = render(<SideRow name="Alice" side={sideAnalysis({ played: null, playedRaw: null, prevented: 'flinch', heldSlots: [{ slot: 0, reason: 'flinch' }] })} names={['Whimsicott']} />);
+    expect(screen.getByText('Whimsicott flinched')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/played|never surfaced/);
+    const played = rankedChoice('move thunderwave', 'Thunder Wave', 0.2);
+    rerender(<SideRow name="Alice" side={sideAnalysis({ played, playedRaw: { kind: 'move', name: 'Thunder Wave' }, prevented: 'move: Taunt', heldSlots: [{ slot: 0, reason: 'move: Taunt', named: 'Thunder Wave' }] })} names={['Whimsicott']} />);
+    expect(document.body.textContent).toContain(`played Thunder Wave (${winPctText(0.2)})`);
+    expect(screen.getByText('· Taunt stopped Thunder Wave')).toBeInTheDocument();
+  });
+
+  test.each([
+    ['flinch', 'Charizard flinched'],
+    ['forced', 'Charizard was forced out'],
+    ['drag', 'Charizard was dragged out'],
+  ])('doubles: the slot that held (%s) reads its words beside the slot that moved, and no fill (VGC and Champions VGC share the row)', (reason, words) => {
+    const pair = rankedChoice('move tailwind, move protect', 'Tailwind + Protect', 0.28);
+    render(<SideRow name="Alice" side={sideAnalysis({ playedRaw: null, playedSlots: [{ kind: 'move', name: 'Tailwind' }, null], played: pair, best: pair, safe: pair, playedPartial: true, heldSlots: [{ slot: 1, reason }] })} names={['Whimsicott', 'Charizard']} />);
+    expect(document.body.textContent).toContain(`played Tailwind (${winPctText(0.28)})`);
+    expect(screen.getByText(`· ${words}`)).toBeInTheDocument();
+    expect(screen.queryByText('· partner unseen')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Protect/);
+  });
+
   test('an unpunished risk, a paid-off read, a sack, and a deeper verification each get their note', () => {
     const { rerender } = render(<SideRow name="Alice" side={misplayedSide('mistake', { riskUnpunished: true })} />);
     expect(screen.getByText(`${chanceGap(0.35, 0.1)} regret · risk unpunished`)).toBeInTheDocument();
@@ -152,7 +175,7 @@ describe('SideRow', () => {
 
   test('a prevented action and an unseen partner are spelled out; the sensitivity note names the guessed item', () => {
     const { rerender } = render(<SideRow name="Alice" side={sideAnalysis({ played: null, playedRaw: null, prevented: 'flinch' })} />);
-    expect(screen.getByText('flinched: the chosen action never surfaced')).toBeInTheDocument();
+    expect(screen.getByText('Slot A flinched')).toBeInTheDocument();
     expect(screen.getByText(/engine:/)).toHaveTextContent(`engine: Earthquake (${winPctText(0.35)})`);
 
     const sensitivity = { species: 'Kingambit', alternatives: [{ item: 'Leftovers', tier: 'none' as const }, { item: 'Air Balloon', tier: 'mistake' as const }] };

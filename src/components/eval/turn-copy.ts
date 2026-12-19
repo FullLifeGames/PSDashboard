@@ -1,4 +1,4 @@
-import { actedLabel, chanceGapText, REGRET_SPAN_MIN, regretText, TIER_THRESHOLDS, type EvalLine, type EvalResult, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
+import { actedLabel, chanceGapText, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules } from '@fulllifegames/replay-core';
 import type { LineNoChoice, RowValues } from '../../lib/line-view';
 import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
@@ -9,17 +9,6 @@ export const evTitle = (name: string) =>
   `${name}'s win probability with this choice against balanced play; higher is better for ${name}.`;
 /** Played-vs-engine EV gaps under this are display noise: the picks are equivalent. */
 export const ENGINE_EQUIVALENT_EPSILON = 0.01;
-
-function preventedText(reason: string): string {
-  if (reason === 'faint') return 'fainted before its action came out';
-  if (reason === 'slp') return 'slept through the turn: the chosen action never surfaced';
-  if (reason === 'frz') return 'stayed frozen: the chosen action never surfaced';
-  if (reason === 'par') return 'was fully paralyzed: the chosen action never surfaced';
-  if (reason === 'flinch') return 'flinched: the chosen action never surfaced';
-  if (reason === 'recharge') return 'had to recharge';
-  if (reason.startsWith('move: ')) return `was blocked by ${reason.slice('move: '.length)}: the chosen action never surfaced`;
-  return `was prevented (${reason}): the chosen action never surfaced`;
-}
 
 function playedRawLabel(side: SideAnalysis): string | undefined {
   return side.playedRaw?.kind === 'switch'
@@ -53,10 +42,28 @@ export function neverActedText(side: { played: { ev: number } | null; faintedFra
   return `${NEVER_ACTED_WORDS}${side.played ? ` · staying in ${winPctText(side.played.ev, side.faintedFraction)}` : ''}`;
 }
 
-export function noChoiceText(slots: readonly NoChoiceSlot[], names?: readonly string[]): string {
-  return slots
-    .map(({ slot, reason }) => `${names?.[slot] || `Slot ${String.fromCharCode(65 + slot)}`} was ${reason === 'fell' ? NEVER_ACTED_WORDS : GAME_ENDED_WORDS}`)
-    .join(' · ');
+type StandIn = NoChoiceSlot | HeldSlot;
+
+const HELD_WORDS: Record<string, string> = {
+  flinch: 'flinched', slp: 'was asleep', frz: 'was frozen', par: 'was fully paralyzed', recharge: 'had to recharge',
+  forced: 'was forced out', drag: 'was dragged out',
+};
+
+function slotWords(entry: StandIn, name: string): string {
+  const { reason } = entry;
+  if (reason === 'fell') return `${name} was ${NEVER_ACTED_WORDS}`;
+  if (reason === 'ended') return `${name} was ${GAME_ENDED_WORDS}`;
+  if ('named' in entry && entry.named && reason.startsWith('move: ')) return `${reason.slice('move: '.length)} stopped ${entry.named}`;
+  return `${name} ${HELD_WORDS[reason] ?? 'could not move'}`;
+}
+
+export function standInsOf(side: Pick<SideAnalysis, 'noChoiceSlots' | 'heldSlots' | 'prevented' | 'playedSlots'>): StandIn[] {
+  const held = side.heldSlots ?? (side.prevented && side.prevented !== 'faint' && !side.playedSlots ? [{ slot: 0, reason: side.prevented }] : []);
+  return [...(side.noChoiceSlots ?? []), ...held].sort((a, b) => a.slot - b.slot);
+}
+
+export function noChoiceText(slots: readonly StandIn[], names?: readonly string[]): string {
+  return slots.map(entry => slotWords(entry, names?.[entry.slot] || `Slot ${String.fromCharCode(65 + entry.slot)}`)).join(' · ');
 }
 
 export function neverActedOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined): { p1: boolean; p2: boolean } | undefined {
@@ -67,8 +74,8 @@ export function neverActedOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | 
 export function noChoiceOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined, names?: { p1?: readonly string[]; p2?: readonly string[] }): { p1?: LineNoChoice; p2?: LineNoChoice } | undefined {
   if (!analysis) return undefined;
   const of = (key: 'p1' | 'p2'): { p1?: LineNoChoice; p2?: LineNoChoice } => {
-    const slots = analysis[key].noChoiceSlots;
-    return slots?.length ? { [key]: { slots, words: noChoiceText(slots, names?.[key]) } } : {};
+    const slots = standInsOf(analysis[key]);
+    return slots.length ? { [key]: { slots: standInSlots(analysis[key]), words: noChoiceText(slots, names?.[key]) } } : {};
   };
   return { ...of('p1'), ...of('p2') };
 }
@@ -77,10 +84,12 @@ export function playedTextFor(side: SideAnalysis, names?: readonly string[], foe
   if (side.neverActed) return { acted: false, playedText: neverActedText(side) };
   const playedRawName = playedRawLabel(side);
   const slotText = playedSlotsLabel(side, names, foeNames, host);
-  if (side.noChoiceSlots?.length) {
-    const noChoice = noChoiceText(side.noChoiceSlots, names);
-    if (!slotText) return { acted: false, playedText: noChoice };
-    return { acted: true, playedText: `${slotText}${side.played ? ` (${winPctText(side.played.ev, side.faintedFraction)})` : ''}`, noChoice };
+  const standIn = standInsOf(side);
+  if (standIn.length) {
+    const noChoice = noChoiceText(standIn, names);
+    const shown = slotText ?? (side.playedSlots ? '' : side.played?.label);
+    if (!shown) return { acted: false, playedText: noChoice };
+    return { acted: true, playedText: `${shown}${side.played ? ` (${winPctText(side.played.ev, side.faintedFraction)})` : ''}`, noChoice };
   }
   const acted = Boolean(side.played || slotText || side.playedRaw);
   const playedText = side.played
@@ -89,8 +98,8 @@ export function playedTextFor(side: SideAnalysis, names?: readonly string[], foe
       ? `${slotText} (not among the engine's candidates)`
       : side.playedRaw
         ? `${playedRawName} (not among the engine's options)`
-        : side.prevented
-          ? preventedText(side.prevented)
+        : side.prevented === 'faint'
+          ? 'fainted before its action came out'
           : 'choice never surfaced';
   return { acted, playedText };
 }
@@ -109,7 +118,7 @@ export function engineChoice(side: SideAnalysis): { label: string; shown: string
   const best = side.best;
   if (!best) return null;
   const named = (label: string, value: number, word: 'engine' | 'safe') =>
-    ({ label, shown: word === 'engine' ? actedLabel(label, side.noChoiceSlots) : label, value, word });
+    ({ label, shown: word === 'engine' ? actedLabel(label, standInSlots(side)) : label, value, word });
   if (side.tier !== 'mistake' && side.tier !== 'blunder') return named(best.label, best.ev, 'engine');
   const { asSafe, target, swapped, value } = comparisonTarget(side, best);
   return named(swapped ? swapped.label : target.label, value, asSafe ? 'safe' : 'engine');

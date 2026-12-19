@@ -139,6 +139,28 @@ describe('gameReview, singles', () => {
     expect(rows(slotted)[0].engine).toBe(`Spore → Tornadus ${winPctText(0.1)}`);
   });
 
+  test.each([
+    ['flinched', { slot: 0, reason: 'flinch' }, 'Volcarona flinched'],
+    ['dragged out', { slot: 0, reason: 'drag' }, 'Volcarona was dragged out'],
+  ])('a doubles row names the move that was played and gives a held slot its words, never its fill (%s)', (_scene, held, words) => {
+    const pair = rankedChoice('move 1, move 2', 'Quiver Dance + Aqua Jet', -0.24);
+    const best = rankedChoice('move 3, move 4', 'Fake Out → Rillaboom + Spore → Tornadus', 0.1);
+    const side: SideAnalysis = {
+      playedRaw: null, playedSlots: [null, { kind: 'move', name: 'Aqua Jet' }], played: pair, best, safe: best, regret: 0.34, tier: 'mistake',
+      playedPartial: true, heldSlots: [held],
+    };
+    const slotted = { rules: host.rules, snapshot: { p1: { pokemon: [{ name: 'Nick', speciesForme: 'Volcarona', isActive: true, slot: 0 }, { name: 'Pal', speciesForme: 'Partner', isActive: true, slot: 1 }] }, p2: { pokemon: [] } } } as unknown as LinesHost;
+    const [row] = gameReview({ analyses: [turnAnalysis(7, { p1: side })], results: [null], playerNames: DOUBLES_NAMES, doubles: true, host: slotted })[0].rows;
+    expect(row.playedText).toBe(`played Aqua Jet ${winPctText(-0.24)} · ${words}`);
+    expect(row.engine).toBe(`Spore → Tornadus ${winPctText(0.1)}`);
+  });
+
+  test('a singles row stopped by a named move keeps the clicked move and names what stopped it', () => {
+    const side = gradedP2('mistake', { prevented: 'move: Taunt', heldSlots: [{ slot: 0, reason: 'move: Taunt', named: 'Hyper Voice' }] });
+    const [, p2] = gameReview({ analyses: [turnAnalysis(2, { p2: side })], results: [null], playerNames: SINGLES_NAMES, doubles: false, host });
+    expect(p2.rows[0].playedText).toBe(`played Hyper Voice ${winPctText(-0.24)} · Taunt stopped Hyper Voice`);
+  });
+
   test('the played line of a doubles row with a slot that showed no choice reads the slot that moved in its role', () => {
     const filled = rankedChoice('move 1, move 2', 'Quiver Dance + Aqua Jet', -0.24);
     const best = rankedChoice('move 3, move 4', 'Fake Out → Rillaboom + Spore → Tornadus', 0.1);
