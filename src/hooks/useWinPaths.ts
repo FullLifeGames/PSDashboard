@@ -150,8 +150,7 @@ export function useWinPaths(app: AppController, replayData: ReplayData): WinPath
 
   const playedLabel = useCallback((turn: number, side: WinPathsSide) => analyses?.[turn - 1]?.[side].played?.label ?? null, [analyses]);
   const playedNeverActed = useCallback((turn: number, side: WinPathsSide) => analyses?.[turn - 1]?.[side].neverActed === true, [analyses]);
-  const playedNoChoice = useCallback((turn: number, side: WinPathsSide) => analyses?.[turn - 1]?.[side].noChoiceSlots ?? [], [analyses]);
-  const playedHeld = useCallback((turn: number, side: WinPathsSide) => analyses?.[turn - 1]?.[side].heldSlots ?? [], [analyses]);
+  const playedNoChoice = useCallback((turn: number, side: WinPathsSide) => analyses?.[turn - 1]?.[side].noChoiceSlots ?? [], [analyses]); const playedHeld = useCallback((turn: number, side: WinPathsSide) => analyses?.[turn - 1]?.[side].heldSlots ?? [], [analyses]);
   const run = held && held.replayId === replayId ? held.run : null;
   return useMemo(() => ({ endgame, offered, run, reading, unavailable, proofAt, playedLabel, playedNeverActed, playedNoChoice, playedHeld, show, hide }), [endgame, offered, run, reading, unavailable, proofAt, playedLabel, playedNeverActed, playedNoChoice, playedHeld, show, hide]);
 }
