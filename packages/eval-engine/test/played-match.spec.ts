@@ -11,6 +11,8 @@ import {
   findPlayedOption,
   setupMoveClicked,
   heldSlots,
+  standInSlots,
+  actedLabel,
 } from '../src/turn-analysis/played-match';
 import { Battle, Teams, toID } from '@pkmn/sim';
 import { loadSimMods } from '../src/forward/sim-mods';
@@ -471,6 +473,19 @@ describe('doubles: a slot that Fake Out held (the order bound of a held slot)', 
     expect(heldSlots(turn, 'p2')).toEqual([{ slot: 0, reason: 'flinch' }]);
     expect(heldSlots(turn, 'p1')).toEqual([]);
     expect(heldSlots({ ...turn, p2Slots: [move('Tailwind'), move('Protect')] }, 'p2')).toEqual([]);
+  });
+
+  test('the record keeps the move a cant line names, and a singles side holds slot 0', () => {
+    const named = { before: [], after: [], speedMoved: false, activations: [], reason: 'move: Taunt', named: 'Thunder Wave', tera: false, mega: false, ultra: false };
+    expect(heldSlots({ p1: null, p2: null, p2Slots: slots, held: { p2: [named, null] } }, 'p2')).toEqual([{ slot: 0, reason: 'move: Taunt', named: 'Thunder Wave' }]);
+    expect(heldSlots({ p1: null, p2: move('Thunder Wave'), held: { p2: [named] } }, 'p2')).toEqual([{ slot: 0, reason: 'move: Taunt', named: 'Thunder Wave' }]);
+    expect(heldSlots({ p1: null, p2: null }, 'p2')).toEqual([]);
+  });
+
+  test('the slots whose label part stands in are the fallen, the cut off and the held ones, in slot order', () => {
+    expect(standInSlots({ noChoiceSlots: [{ slot: 1, reason: 'fell' }], heldSlots: [{ slot: 0, reason: 'flinch' }] })).toEqual([{ slot: 0 }, { slot: 1 }]);
+    expect(standInSlots({})).toEqual([]);
+    expect(actedLabel('Tailwind + Protect', standInSlots({ heldSlots: [{ slot: 1, reason: 'flinch' }] }))).toBe('Tailwind');
   });
 });
 

@@ -13,12 +13,12 @@ export {
   decidedSeenKey, forcedWinSeenKey, unansweredSeenKey,
 } from './turn-analysis/types.ts';
 export type {
-  AnalyzeTurnParams, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
+  AnalyzeTurnParams, HeldSlot, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
   TurnVerification, VerdictTier,
 } from './turn-analysis/types.ts';
 export {
   actedLabel, diffChoices, findConsistentOptions, findPlayedOption, matchPlayedChoice, matchPlayedSide,
-  hiddenSlots, phantomStayIn, playedSetupMove, referenceForSide, splitCombinedLabel, standsIn, swingStandsIn,
+  hiddenSlots, phantomStayIn, playedSetupMove, referenceForSide, splitCombinedLabel, standInSlots, standsIn, swingStandsIn,
 } from './turn-analysis/played-match.ts';
 export { tiedReferenceRows } from './ranking/ties.ts';
 

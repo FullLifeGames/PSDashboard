@@ -133,11 +133,14 @@ export function noChoiceSlots(played: PlayedTurn | null | undefined, side: 'p1' 
 
 export function heldSlots(played: PlayedTurn | null | undefined, side: 'p1' | 'p2'): HeldSlot[] {
   const slots = side === 'p1' ? played?.p1Slots : played?.p2Slots;
-  return (slots ?? []).flatMap((action, slot): HeldSlot[] => {
+  return (slots ?? [null]).flatMap((action, slot): HeldSlot[] => {
     const mark = played?.held?.[side]?.[slot];
-    return action === null && mark ? [{ slot, reason: mark.reason }] : [];
+    return (action === null || !slots) && mark ? [{ slot, reason: mark.reason, ...(mark.named ? { named: mark.named } : {}) }] : [];
   });
 }
+
+export const standInSlots = (side: Pick<SideAnalysis, 'noChoiceSlots' | 'heldSlots'>): Pick<NoChoiceSlot, 'slot'>[] =>
+  [...(side.noChoiceSlots ?? []), ...(side.heldSlots ?? [])].map(({ slot }) => ({ slot })).sort((a, b) => a.slot - b.slot);
 
 export function holdsStandIn(choice: string, standIn: string, noChoice: readonly Pick<NoChoiceSlot, 'slot'>[]): boolean {
   const parts = choice.split(',').map(part => part.trim());
@@ -166,8 +169,8 @@ export function referenceForSide(
   return referenceRow(options, playedChoice, noChoiceSlots(played, side, options[0]?.choice.split(',').length ?? 0));
 }
 
-export const hiddenSlots = (side: Pick<SideAnalysis, 'playedSlots' | 'noChoiceSlots'>): number =>
-  Math.max(0, (side.playedSlots?.filter(action => action === null).length ?? 1) - (side.noChoiceSlots?.length ?? 0));
+export const hiddenSlots = (side: Pick<SideAnalysis, 'playedSlots' | 'noChoiceSlots' | 'heldSlots'>): number =>
+  Math.max(0, (side.playedSlots?.filter(action => action === null).length ?? 1) - standInSlots(side).length);
 
 /** The played line rests on a stand-in: a singles body KO'd before it acted, or a doubles slot with no action. */
 export const standsIn = (side: Pick<SideAnalysis, 'neverActed' | 'noChoiceSlots'>): boolean =>

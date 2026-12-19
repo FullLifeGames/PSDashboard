@@ -2,11 +2,11 @@
 // test/regression/fixtures/api/eval-engine.txt (UPDATE_API_SNAPSHOT=1).
 export {
   analyzeTurn, PAYOFF_WINDOW, REGRET_THRESHOLD, TIER_THRESHOLDS, decidedSeenKey, forcedWinSeenKey, unansweredSeenKey,
-  actedLabel, diffChoices, hiddenSlots, matchPlayedSide, phantomStayIn, playedSetupMove, referenceForSide, standsIn, swingStandsIn,
+  actedLabel, diffChoices, hiddenSlots, matchPlayedSide, phantomStayIn, playedSetupMove, referenceForSide, standInSlots, standsIn, swingStandsIn,
   tiedReferenceRows,
 } from './analysis.ts';
 export type {
-  AnalyzeTurnParams, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
+  AnalyzeTurnParams, HeldSlot, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
   TurnVerification, VerdictTier,
 } from './analysis.ts';
 export {

@@ -80,6 +80,7 @@ export interface NoChoiceSlot {
 export interface HeldSlot {
   slot: number;
   reason: string;
+  named?: string;
 }
 
 /** One side's grading and narrative signals for one turn. */

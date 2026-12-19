@@ -73,6 +73,7 @@ type ForcedWinProof
 type GameReport
 type GameSeedRead
 type GameTeamProblems
+type HeldSlot
 type HitResult
 type HpDisplayBody
 type HpSighting
@@ -331,6 +332,7 @@ value snapshotMoveTypes
 value snapshotSimFacts
 value solveEndgame
 value speciesAfterTeraClick
+value standInSlots
 value standsIn
 value startGameLog
 value starvedSupportCells
