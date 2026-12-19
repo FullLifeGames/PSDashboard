@@ -86,11 +86,25 @@ export function showdownWords(label: string): string {
 
 const stepTurns = (step: WinStep, ctx: WinPathsViewContext): number => (ctx.question === 'proof' ? step.turns : undefined) ?? ctx.turns ?? TURNS;
 
-const allSlotsFell = (ctx: WinPathsViewContext): boolean =>
-  !!ctx.playedNoChoice?.length && ctx.playedLabel !== null && actedLabel(ctx.playedLabel, ctx.playedNoChoice) === ctx.playedLabel;
+const standIns = (ctx: WinPathsViewContext): { slot: number; reason: string }[] =>
+  [...(ctx.playedNoChoice ?? []), ...(ctx.doubles ? ctx.playedHeld ?? [] : [])].sort((a, b) => a.slot - b.slot);
+
+const allSlotsStandIn = (ctx: WinPathsViewContext): boolean =>
+  standIns(ctx).length > 0 && ctx.playedLabel !== null && actedLabel(ctx.playedLabel, standIns(ctx)) === ctx.playedLabel;
 
 function fallenWords(ctx: WinPathsViewContext): string {
   const names = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side];
+  const entries = standIns(ctx);
+  const held = ctx.playedHeld ?? [];
+  if (ctx.doubles && held.length > 0) {
+    const words = entries.map(entry => {
+      const name = names?.[entry.slot] || 'Its partner';
+      const hold = held.find(candidate => candidate.slot === entry.slot);
+      if (hold) return heldWords(hold, name);
+      return `${name} was ${entry.reason === 'fell' ? 'knocked out before it moved' : 'cut off by the end of the game'}`;
+    });
+    return `${words.join(' and ')}, so the log shows no choice${words.length > 1 ? 's' : ''}`;
+  }
   const slots = ctx.playedNoChoice?.length ? ctx.playedNoChoice : undefined;
   const fallen = (slots ? slots.map(entry => names?.[entry.slot]) : [names?.[0]]).filter(Boolean);
   const body = fallen.length > 0 ? fallen.join(' and ') : slots ? 'Both Pokémon' : 'The Pokémon';
@@ -112,7 +126,7 @@ function neverActedSentence(step: WinStep, ctx: WinPathsViewContext, played: num
 
 function playedSentence(step: WinStep, ctx: WinPathsViewContext): string {
   if (step.played === undefined) return '';
-  if (ctx.playedNeverActed || allSlotsFell(ctx)) return neverActedSentence(step, ctx, step.played);
+  if (ctx.playedNeverActed || allSlotsStandIn(ctx)) return neverActedSentence(step, ctx, step.played);
   const player = ctx.playerNames[ctx.side === 'p1' ? 0 : 1];
   if (ctx.question === 'proof' && ctx.playedLabel !== null && ctx.playedLabel === step.line?.label) return `${player} played this choice.`;
   const choice = ctx.playedLabel ? `, ${showdownWords(actedLabel(ctx.playedLabel, [...(ctx.playedNoChoice ?? []), ...(ctx.playedHeld ?? [])]))}${heldNote(ctx)}` : '';
@@ -131,7 +145,7 @@ const CAVEAT_SUFFIX: Partial<Record<ForcedWinCaveat, string>> = { 'middle-roll':
 
 const BEST_CHANCE_GAP = 0.05;
 
-const noChoiceInLog = (ctx: WinPathsViewContext): boolean => !!ctx.playedNeverActed || allSlotsFell(ctx);
+const noChoiceInLog = (ctx: WinPathsViewContext): boolean => !!ctx.playedNeverActed || allSlotsStandIn(ctx);
 
 function isBestChance(step: WinStep, ctx: WinPathsViewContext): boolean {
   if (step.kind !== 'stronger' || ctx.question === 'proof') return false;

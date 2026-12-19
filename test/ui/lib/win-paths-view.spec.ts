@@ -110,6 +110,16 @@ describe('the win-path words', () => {
       expect(singles.headline).toContain('What Tzon played, Thunder Wave (Taunt stopped Thunder Wave), wins in 20 % of the dice.');
     });
 
+    test.each([
+      ['a fallen slot and a held one', [fell(0)], [{ slot: 1, reason: 'recharge' }], 'Rillaboom was knocked out before it moved and Zamazenta had to recharge, so the log shows no choice; staying in wins in 4 % of the dice.'],
+      ['both slots held', [], [{ slot: 0, reason: 'flinch' }, { slot: 1, reason: 'flinch' }], 'Rillaboom flinched and Zamazenta flinched, so the log shows no choice; staying in wins in 4 % of the dice.'],
+    ])('%s: step 1 reads "The best chance" and the sentence names no stand-in', (_name, noChoice, held, sentence) => {
+      const [view] = winStepViews([found(0.04)], doubles({ playedLabel: 'Protect + Protect', playedNoChoice: noChoice, playedHeld: held }));
+      expect(view.title).toBe('1 · The best chance');
+      expect(view.headline).toContain(sentence);
+      expect(view.headline).not.toContain('Protect');
+    });
+
     test('the played-this-choice sentence still compares the raw label', () => {
       const [view] = winStepViews([found(1)], doubles({ question: 'proof', turns: 2, playedLabel: doublesLine.label, playedNoChoice: [fell(1)] }));
       expect(view.headline).toContain('pixelfrost played this choice.');
