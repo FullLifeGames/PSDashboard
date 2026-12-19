@@ -226,6 +226,27 @@ describe('EvalTurnAnalysis, a doubles slot with no logged action', () => {
     });
 });
 
+describe('EvalTurnAnalysis, a held slot reads the Pokémon of the turn\'s snapshot', () => {
+  const host = (own: object[]) => ({ rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: own }, p2: { pokemon: [] } } }) as unknown as Parameters<typeof EvalTurnAnalysis>[0]['linesHost'];
+
+  test('singles: a flinched Pokémon reads "Whimsicott flinched", never "Slot A", on a snapshot whose bodies carry no slot', () => {
+    const side = sideAnalysis({ played: null, playedRaw: null, prevented: 'flinch', heldSlots: [{ slot: 0, reason: 'flinch' }] });
+    const linesHost = host([{ name: 'Whim', speciesForme: 'Whimsicott', isActive: true }, { name: 'Bench', speciesForme: 'Rillaboom', isActive: false }]);
+    render(<EvalTurnAnalysis analysis={turnAnalysis(7, { p1: side })} playerNames={names} linesHost={linesHost} />);
+    expect(screen.getByText('Whimsicott flinched')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('Slot A');
+  });
+
+  test('doubles, VGC and Champions VGC: the held slot is named by its slot, the moved slot keeps its play', () => {
+    const pair = rankedChoice('move 1, move 2', 'Tailwind + Protect', 0.2);
+    const side = sideAnalysis({ playedRaw: null, playedSlots: [{ kind: 'move', name: 'Tailwind' }, null], played: pair, best: pair, safe: pair, playedPartial: true, heldSlots: [{ slot: 1, reason: 'flinch' }] });
+    const linesHost = host([{ name: 'Whim', speciesForme: 'Whimsicott', isActive: true, slot: 0 }, { name: 'Zard', speciesForme: 'Charizard', isActive: true, slot: 1 }]);
+    render(<EvalTurnAnalysis analysis={turnAnalysis(7, { p1: side })} playerNames={names} linesHost={linesHost} doubles />);
+    expect(screen.getByText('· Charizard flinched')).toBeInTheDocument();
+    expect(screen.getAllByText(/^played /)[0]).toHaveTextContent(`played Tailwind (${winPctText(0.2)})`);
+  });
+});
+
 describe('EvalTurnAnalysis, the endgame entry', () => {
   const winPaths = (turns: number[], run: WinPathsRun | null = null) => ({ endgame: { loser: 'p2' as const, turns }, offered: { loser: 'p2' as const, turns }, run, unavailable: null, playedLabel: () => null, proofAt: () => null, show: vi.fn(), hide: vi.fn() });
 

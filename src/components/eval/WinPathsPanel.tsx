@@ -86,7 +86,7 @@ function viewsOf(run: WinPathsRun, question: WinPathsQuestion, winPaths: WinPath
   return winStepViews(run.steps, {
     ...props, turn, side, question, turns: question === 'proof' ? winPaths.proofAt(turn)?.turns : undefined, mass: question === 'proof' ? winPaths.proofAt(turn)?.mass : undefined,
     playedLabel: winPaths.playedLabel(turn, side), playedNeverActed: winPaths.playedNeverActed?.(turn, side),
-    playedNoChoice: winPaths.playedNoChoice?.(turn, side),
+    playedNoChoice: winPaths.playedNoChoice?.(turn, side), playedHeld: winPaths.playedHeld?.(turn, side),
   });
 }
 

@@ -1,4 +1,4 @@
-import { actedLabel, type ForcedWinCaveat, type NoChoiceSlot, type WinStep } from '@fulllifegames/eval-engine';
+import { actedLabel, heldWords, type ForcedWinCaveat, type HeldSlot, type NoChoiceSlot, type WinStep } from '@fulllifegames/eval-engine';
 import type { WinPathsRun } from './win-paths-host';
 import { activeNamesAt, lineBlocks, rankWords, type LineBlockView, type LinesHost } from './line-view';
 
@@ -30,6 +30,7 @@ export interface WinPathsViewContext {
   /** The loser was knocked out before it moved: `playedLabel` stands in for a choice the log does not show. */
   playedNeverActed?: boolean;
   playedNoChoice?: readonly NoChoiceSlot[];
+  playedHeld?: readonly HeldSlot[];
 }
 
 export { rankWords };
@@ -98,6 +99,12 @@ function fallenWords(ctx: WinPathsViewContext): string {
   return plural ? `${body} were knocked out before they moved, so the log shows no choices` : `${body} was knocked out before it moved, so the log shows no choice`;
 }
 
+function heldNote(ctx: WinPathsViewContext): string {
+  if (!ctx.playedHeld?.length) return '';
+  const names = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side];
+  return ` (${ctx.playedHeld.map(entry => heldWords(entry, names?.[entry.slot] || 'Its partner')).join(' and ')})`;
+}
+
 function neverActedSentence(step: WinStep, ctx: WinPathsViewContext, played: number): string {
   const staying = played > 0 ? `staying in wins in ${chanceText(played)} of the dice` : `the engine proves no win within ${turnWords(stepTurns(step, ctx))} for staying in`;
   return `${fallenWords(ctx)}; ${staying}.`;
@@ -108,7 +115,7 @@ function playedSentence(step: WinStep, ctx: WinPathsViewContext): string {
   if (ctx.playedNeverActed || allSlotsFell(ctx)) return neverActedSentence(step, ctx, step.played);
   const player = ctx.playerNames[ctx.side === 'p1' ? 0 : 1];
   if (ctx.question === 'proof' && ctx.playedLabel !== null && ctx.playedLabel === step.line?.label) return `${player} played this choice.`;
-  const choice = ctx.playedLabel ? `, ${showdownWords(actedLabel(ctx.playedLabel, ctx.playedNoChoice))}` : '';
+  const choice = ctx.playedLabel ? `, ${showdownWords(actedLabel(ctx.playedLabel, [...(ctx.playedNoChoice ?? []), ...(ctx.playedHeld ?? [])]))}${heldNote(ctx)}` : '';
   if (step.played === 0) return `The engine proves no win within ${turnWords(stepTurns(step, ctx))} for what ${player} played${choice}.`;
   return `What ${player} played${choice ? `${choice},` : ''} wins in ${chanceText(step.played)} of the dice.`;
 }

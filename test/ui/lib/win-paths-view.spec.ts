@@ -102,6 +102,14 @@ describe('the win-path words', () => {
       expect(view.headline).not.toContain('Protect');
     });
 
+    test('a held slot leaves the sentence and gets its words; singles keeps the clicked move with the named stop', () => {
+      const [view] = winStepViews([found(0.38)], doubles({ playedLabel: 'Fake Out→Rillaboom + Protect', playedHeld: [{ slot: 1, reason: 'flinch' }] }));
+      expect(view.headline).toContain('What pixelfrost played, Fake Out on Rillaboom (Zamazenta flinched), wins in 38 % of the dice.');
+      expect(view.headline).not.toContain('Protect');
+      const [singles] = winStepViews([step('stronger', 'found', { chance: 0.5, played: 0.2, line: { ...singlesLine, for: [] } })], ctx({ side: 'p1', playedLabel: 'Thunder Wave', playedHeld: [{ slot: 0, reason: 'move: Taunt', named: 'Thunder Wave' }] }));
+      expect(singles.headline).toContain('What Tzon played, Thunder Wave (Taunt stopped Thunder Wave), wins in 20 % of the dice.');
+    });
+
     test('the played-this-choice sentence still compares the raw label', () => {
       const [view] = winStepViews([found(1)], doubles({ question: 'proof', turns: 2, playedLabel: doublesLine.label, playedNoChoice: [fell(1)] }));
       expect(view.headline).toContain('pixelfrost played this choice.');

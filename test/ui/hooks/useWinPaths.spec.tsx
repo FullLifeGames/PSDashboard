@@ -45,8 +45,8 @@ const result: EvalResult = { ...evalResult('singles'), perSide: {
   p2: [rankedChoice('move bulletpunch', 'Bullet Punch', -0.2), rankedChoice('move highjumpkick', 'High Jump Kick', -0.4)],
 } };
 
-function app(extra: { neverActed?: boolean; noChoiceSlots?: { slot: number; reason: 'fell' | 'ended' }[]; smogonPending?: boolean; snapshots?: TurnSnapshot[]; acquire?: () => Promise<string>; ranking?: EvalResult; results?: (EvalResult | null)[]; fingerprint?: string } = {}): AppController {
-  const analyses = [null, null, turnAnalysis(3, { p2: { ...misplayedSide('mistake'), played: rankedChoice('move highjumpkick', 'High Jump Kick', -0.4), ...(extra.neverActed ? { neverActed: true } : {}), ...(extra.noChoiceSlots ? { noChoiceSlots: extra.noChoiceSlots } : {}) } }), null];
+function app(extra: { neverActed?: boolean; noChoiceSlots?: { slot: number; reason: 'fell' | 'ended' }[]; heldSlots?: { slot: number; reason: string }[]; smogonPending?: boolean; snapshots?: TurnSnapshot[]; acquire?: () => Promise<string>; ranking?: EvalResult; results?: (EvalResult | null)[]; fingerprint?: string } = {}): AppController {
+  const analyses = [null, null, turnAnalysis(3, { p2: { ...misplayedSide('mistake'), played: rankedChoice('move highjumpkick', 'High Jump Kick', -0.4), ...(extra.neverActed ? { neverActed: true } : {}), ...(extra.noChoiceSlots ? { noChoiceSlots: extra.noChoiceSlots } : {}), ...(extra.heldSlots ? { heldSlots: extra.heldSlots } : {}) } }), null];
   return {
     ctx: { replay: { snapshots: extra.snapshots ?? SNAPSHOTS }, knowledge: { setsFingerprint: extra.fingerprint ?? 'fp' }, evaluation: { graph: { results: extra.results ?? [null, null, extra.ranking ?? result, null] } } },
     board: { timeline: { analyzableTurns: 4 } },
@@ -108,6 +108,12 @@ describe('useWinPaths', () => {
     const { result: hook } = renderHook(() => useWinPaths(app({ noChoiceSlots: [{ slot: 1, reason: 'fell' }] }), REPLAY('g5b', 'BKC')));
     expect(hook.current.playedNoChoice?.(3, 'p2')).toEqual([{ slot: 1, reason: 'fell' }]);
     expect(hook.current.playedNoChoice?.(3, 'p1')).toEqual([]);
+  });
+
+  test('a held slot is named by turn and side like a fallen one', () => {
+    const { result: hook } = renderHook(() => useWinPaths(app({ heldSlots: [{ slot: 1, reason: 'flinch' }] }), REPLAY('g5c', 'BKC')));
+    expect(hook.current.playedHeld?.(3, 'p2')).toEqual([{ slot: 1, reason: 'flinch' }]);
+    expect(hook.current.playedHeld?.(3, 'p1')).toEqual([]);
   });
 
   test('a game with no winner, or one that never reached its endgame, has no endgame and show starts nothing', async () => {
