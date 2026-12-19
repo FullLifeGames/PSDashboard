@@ -203,8 +203,10 @@ export function quietVoice(analysis: TurnAnalysis, playerNames: PlayerNames): Qu
 
 function withSlotNames(analysis: TurnAnalysis, slotNames: SlotNames | undefined): TurnAnalysis {
   if (!slotNames) return analysis;
-  const named = (side: SideAnalysis, names: readonly string[] | undefined): SideAnalysis => (names && side.noChoiceSlots
-    ? { ...side, noChoiceSlots: side.noChoiceSlots.map(entry => (names[entry.slot] ? { ...entry, name: names[entry.slot] } : entry)) }
+  const withName = <T extends { slot: number }>(entries: T[], names: readonly string[]): T[] =>
+    entries.map(entry => (names[entry.slot] ? { ...entry, name: names[entry.slot] } : entry));
+  const named = (side: SideAnalysis, names: readonly string[] | undefined): SideAnalysis => (names
+    ? { ...side, ...(side.noChoiceSlots ? { noChoiceSlots: withName(side.noChoiceSlots, names) } : {}), ...(side.heldSlots ? { heldSlots: withName(side.heldSlots, names) } : {}) }
     : side);
   return { ...analysis, p1: named(analysis.p1, slotNames.p1), p2: named(analysis.p2, slotNames.p2) };
 }

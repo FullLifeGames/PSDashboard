@@ -1,4 +1,4 @@
-import { actedLabel, chanceGapText, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
+import { actedLabel, chanceGapText, heldWords, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules } from '@fulllifegames/replay-core';
 import type { LineNoChoice, RowValues } from '../../lib/line-view';
 import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
@@ -44,17 +44,11 @@ export function neverActedText(side: { played: { ev: number } | null; faintedFra
 
 type StandIn = NoChoiceSlot | HeldSlot;
 
-const HELD_WORDS: Record<string, string> = {
-  flinch: 'flinched', slp: 'was asleep', frz: 'was frozen', par: 'was fully paralyzed', recharge: 'had to recharge',
-  forced: 'was forced out', drag: 'was dragged out',
-};
-
 function slotWords(entry: StandIn, name: string): string {
   const { reason } = entry;
   if (reason === 'fell') return `${name} was ${NEVER_ACTED_WORDS}`;
   if (reason === 'ended') return `${name} was ${GAME_ENDED_WORDS}`;
-  if ('named' in entry && entry.named && reason.startsWith('move: ')) return `${reason.slice('move: '.length)} stopped ${entry.named}`;
-  return `${name} ${HELD_WORDS[reason] ?? 'could not move'}`;
+  return heldWords(entry as HeldSlot, name);
 }
 
 export function standInsOf(side: Pick<SideAnalysis, 'noChoiceSlots' | 'heldSlots' | 'prevented' | 'playedSlots'>): StandIn[] {

@@ -64,3 +64,16 @@ describe('a turn whose slot fell before it moved keeps its swing whole', () => {
     expect(text).toContain('The equilibrium all but commits komeiji5 to switching to Ting-Lu and playing Protect here (90%), but Protect + Protect came instead.');
   });
 });
+
+describe('a turn whose slot was held names the Pokémon from the slot names', () => {
+  test('the graded note reads "Orthworm flinched", and "Its partner flinched" without names', () => {
+    const held = side({
+      played: choice('move protect, move bodypress 1', 'Protect + Body Press→Calyrex-Ice', -0.4), best: choice('move astralbarrage, move bodypress 1', 'Astral Barrage + Body Press→Calyrex-Ice', -0.1),
+      safe: choice('x', 'x', -0.1), regret: 0.3, tier: 'mistake', playedPartial: true,
+      playedSlots: [null, { kind: 'move', name: 'Body Press' }], heldSlots: [{ slot: 0, reason: 'flinch' }],
+    });
+    const analysis = turn(held, side(), 'p1-decision');
+    expect(summarizeTurn(analysis, NAMES, { p1: ['Orthworm', 'Calyrex-Ice'], p2: [] })).toContain('(Orthworm flinched; graded on the visible slot.)');
+    expect(summarizeTurn(analysis, NAMES)).toContain('(Its partner flinched; graded on the visible slot.)');
+  });
+});

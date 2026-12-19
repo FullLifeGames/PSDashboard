@@ -3,6 +3,7 @@ import type { TurnSnapshot } from '@fulllifegames/replay-core';
 import { logRules } from '@fulllifegames/replay-core';
 import { detectSacks } from '../src/played';
 import { sackClause, inaccuracyClause, readCreditClause, sideClause, forcedClause } from '../src/prose/clauses';
+import { heldWords } from '../src/prose/held-words';
 import type { SideAnalysis } from '../src/analysis';
 import type { RankedChoice } from '../src/types';
 import { phrase } from '../src/prose/phrases';
@@ -122,6 +123,18 @@ describe('every clause on a partial side names the hidden slot', () => {
     const text = sideClause('Alpha', held, quiet)!;
     expect(text).toContain('Alpha played Body Press→Calyrex-Ice (');
     expect(text).not.toMatch(/played Protect|Protect and/);
+    expect(text).toContain('(Its partner flinched; graded on the visible slot.)');
+    expect(text).not.toContain('hidden');
+    const named = sideClause('Alpha', { ...held, heldSlots: [{ slot: 0, reason: 'flinch', name: 'Orthworm' }] }, quiet)!;
+    expect(named).toContain('(Orthworm flinched; graded on the visible slot.)');
+  });
+
+  test.each([
+    ['flinch', 'Orthworm flinched'], ['slp', 'Orthworm was asleep'], ['frz', 'Orthworm was frozen'], ['par', 'Orthworm was fully paralyzed'],
+    ['recharge', 'Orthworm had to recharge'], ['forced', 'Orthworm was forced out'], ['drag', 'Orthworm was dragged out'], ['Truant', 'Orthworm could not move'],
+  ])('the words of a held slot (%s)', (reason, words) => {
+    expect(heldWords({ slot: 0, reason }, 'Orthworm')).toBe(words);
+    expect(heldWords({ slot: 0, reason: 'move: Taunt', named: 'Spore' }, 'Orthworm')).toBe('Taunt stopped Spore');
   });
 
   describe.each([

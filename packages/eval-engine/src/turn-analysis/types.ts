@@ -81,6 +81,7 @@ export interface HeldSlot {
   slot: number;
   reason: string;
   named?: string;
+  name?: string;
 }
 
 /** One side's grading and narrative signals for one turn. */

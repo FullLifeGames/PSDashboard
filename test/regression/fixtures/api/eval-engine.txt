@@ -255,6 +255,7 @@ value forcedWinSpeaks
 value formatLine
 value formatRead
 value heldDecided
+value heldWords
 value hiddenPowerFacts
 value hiddenSlots
 value loadSimMods

@@ -1,3 +1,4 @@
+import { heldWords } from './held-words.ts';
 import { TIER_THRESHOLDS, diffChoices, hiddenSlots, playedSetupMove, type SideAnalysis } from '../analysis.ts';
 import type { RankedChoice } from '../types.ts';
 import { actedLabel, splitCombinedLabel } from '../turn-analysis/played-match.ts';
@@ -38,6 +39,10 @@ export function heldRiskClause(name: string, side: SideAnalysis): string | null 
 
 function partialNote(side: SideAnalysis, verb: 'graded' | 'credited'): string {
   if (!side.playedPartial) return '';
+  const held = side.heldSlots?.[0];
+  if (held && !side.noChoiceSlots?.length && hiddenSlots(side) <= side.heldSlots!.length) {
+    return ` (${side.heldSlots!.length === 1 ? heldWords(held, held.name ?? 'Its partner') : 'Its partner could not move'}; ${verb} on the visible slot.)`;
+  }
   if (hiddenSlots(side) > 0) return ` (Partner's action hidden; ${verb} on the visible slot.)`;
   return ` (${partnerWas('Its', side)}; ${verb} on the visible slot.)`;
 }
