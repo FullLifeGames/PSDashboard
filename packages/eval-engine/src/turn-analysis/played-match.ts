@@ -198,6 +198,15 @@ const moveDisplayName = (labelPart: string): string =>
 const partPhrase = (labelPart: string): string =>
   labelPart.startsWith('→ ') ? `switching to ${labelPart.slice(2)}` : labelPart;
 
+const slotDifference = (
+  bestLabels: string[], playedLabels: string[], bestWhole: string, playedWhole: string, held: readonly Pick<NoChoiceSlot, 'slot'>[], index: number,
+): string => {
+  const bestPart = bestLabels[index] ?? bestWhole;
+  const playedPart = playedLabels[index] ?? playedWhole;
+  if (!held.some(entry => entry.slot === index)) return `${partPhrase(bestPart)} instead of ${partPhrase(playedPart)}`;
+  return bestPart.startsWith('→ ') ? partPhrase(bestPart) : `playing ${bestPart}`;
+};
+
 /** The condensed "why" between played and recommended choice: the single structural difference, else null. */
 export function diffChoices(played: RankedChoice, best: RankedChoice, held: readonly Pick<NoChoiceSlot, 'slot'>[] = []): string | null {
   const playedParts = played.choice.split(',').map(part => part.trim().split(' '));
@@ -225,10 +234,7 @@ export function diffChoices(played: RankedChoice, best: RankedChoice, held: read
       continue;
     }
     if (playedParts.length === 1) return null;
-    const bestPart = bestLabels[index] ?? best.label;
-    diffs.push(held.some(entry => entry.slot === index)
-      ? (bestPart.startsWith('→ ') ? partPhrase(bestPart) : `playing ${bestPart}`)
-      : `${partPhrase(bestPart)} instead of ${partPhrase(playedLabels[index] ?? played.label)}`);
+    diffs.push(slotDifference(bestLabels, playedLabels, best.label, played.label, held, index));
   }
   return diffs.length === 1 ? diffs[0] : null;
 }

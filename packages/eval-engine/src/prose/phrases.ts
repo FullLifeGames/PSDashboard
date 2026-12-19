@@ -160,13 +160,15 @@ export function koPhrase(odds: { accuracy: number; killFraction: number }): stri
 export const oddsPart =(name: string, odds: KoOddsInfo, copula: 'was' | 'is') =>
   `${phrase(odds.label ?? name)} ${odds.killFraction < 1 && odds.accuracy === 1 ? koPhrase(odds) : `${copula} ${koPhrase(odds)}`}`;
 
+const standInFill = (side: SideAnalysis, odds: KoOddsInfo): boolean =>
+  playedLabel(side) !== side.played!.label && standInSlots(side).some(({ slot }) => slot === odds.attacker?.slot);
+
 export const oddsNote = (side: SideAnalysis): string => {
   const shown = displayBest(side);
   const shownOdds = side.bestNull?.alternative ? side.bestNull.alternative.koOdds : side.best?.koOdds;
   const parts: string[] = [];
   const odds = side.played?.koOdds;
-  const standInFill = !!odds && playedLabel(side) !== side.played!.label && standInSlots(side).some(({ slot }) => slot === odds.attacker?.slot);
-  if (odds && !standInFill && side.played!.choice !== side.best?.choice && !side.hitStopped?.played) parts.push(oddsPart(playedLabel(side), odds, 'was'));
+  if (odds && !standInFill(side, odds) && side.played!.choice !== side.best?.choice && !side.hitStopped?.played) parts.push(oddsPart(playedLabel(side), odds, 'was'));
   if (shownOdds && !side.hitStopped?.best) parts.push(oddsPart(shown.label, shownOdds, 'is'));
   return parts.length > 0 ? ` (True odds: ${parts.join('; ')}.)` : '';
 };
