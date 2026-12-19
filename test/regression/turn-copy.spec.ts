@@ -62,9 +62,10 @@ describe('turn copy', () => {
     expect(shown).toEqual({ acted: false, playedText: `Whimsicott flinched · Charizard was ${NEVER_ACTED_WORDS}` });
   });
 
-  test('the engine choice and the line note drop a held slot from the label like a fallen slot', () => {
+  test('the engine choice keeps a held slot and drops a fallen one; the line note drops both', () => {
     const held = side({ heldSlots: [{ slot: 1, reason: 'flinch' }], best: ranked('Tailwind + Protect', 0.4), tier: 'fine' as SideAnalysis['tier'] });
-    expect(engineChoice(held)?.shown).toBe('Tailwind');
+    expect(engineChoice(held)?.shown).toBe('Tailwind + Protect');
+    expect(engineChoice({ ...held, heldSlots: undefined, noChoiceSlots: [{ slot: 1, reason: 'fell' }] })?.shown).toBe('Tailwind');
     expect(noChoiceOf({ p1: held, p2: side({}) } as TurnAnalysis, { p1: ['Whimsicott', 'Charizard'] })?.p1).toEqual({ slots: [{ slot: 1 }], words: 'Charizard flinched' });
   });
 

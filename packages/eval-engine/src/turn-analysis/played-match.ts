@@ -199,7 +199,7 @@ const partPhrase = (labelPart: string): string =>
   labelPart.startsWith('→ ') ? `switching to ${labelPart.slice(2)}` : labelPart;
 
 /** The condensed "why" between played and recommended choice: the single structural difference, else null. */
-export function diffChoices(played: RankedChoice, best: RankedChoice): string | null {
+export function diffChoices(played: RankedChoice, best: RankedChoice, held: readonly Pick<NoChoiceSlot, 'slot'>[] = []): string | null {
   const playedParts = played.choice.split(',').map(part => part.trim().split(' '));
   const bestParts = best.choice.split(',').map(part => part.trim().split(' '));
   if (playedParts.length !== bestParts.length) return null;
@@ -225,7 +225,10 @@ export function diffChoices(played: RankedChoice, best: RankedChoice): string | 
       continue;
     }
     if (playedParts.length === 1) return null;
-    diffs.push(`${partPhrase(bestLabels[index] ?? best.label)} instead of ${partPhrase(playedLabels[index] ?? played.label)}`);
+    const bestPart = bestLabels[index] ?? best.label;
+    diffs.push(held.some(entry => entry.slot === index)
+      ? (bestPart.startsWith('→ ') ? partPhrase(bestPart) : `playing ${bestPart}`)
+      : `${partPhrase(bestPart)} instead of ${partPhrase(playedLabels[index] ?? played.label)}`);
   }
   return diffs.length === 1 ? diffs[0] : null;
 }

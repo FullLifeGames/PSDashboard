@@ -142,7 +142,7 @@ describe('gameReview, singles', () => {
   test.each([
     ['flinched', { slot: 0, reason: 'flinch' }, 'Volcarona flinched'],
     ['dragged out', { slot: 0, reason: 'drag' }, 'Volcarona was dragged out'],
-  ])('a doubles row names the move that was played and gives a held slot its words, never its fill (%s)', (_scene, held, words) => {
+  ])('a doubles row names the move that was played and gives a held slot its words, never its fill, and the engine keeps its full choice (%s)', (_scene, held, words) => {
     const pair = rankedChoice('move 1, move 2', 'Quiver Dance + Aqua Jet', -0.24);
     const best = rankedChoice('move 3, move 4', 'Fake Out → Rillaboom + Spore → Tornadus', 0.1);
     const side: SideAnalysis = {
@@ -152,7 +152,7 @@ describe('gameReview, singles', () => {
     const slotted = { rules: host.rules, snapshot: { p1: { pokemon: [{ name: 'Nick', speciesForme: 'Volcarona', isActive: true, slot: 0 }, { name: 'Pal', speciesForme: 'Partner', isActive: true, slot: 1 }] }, p2: { pokemon: [] } } } as unknown as LinesHost;
     const [row] = gameReview({ analyses: [turnAnalysis(7, { p1: side })], results: [null], playerNames: DOUBLES_NAMES, doubles: true, host: slotted })[0].rows;
     expect(row.playedText).toBe(`played Aqua Jet ${winPctText(-0.24)} · ${words}`);
-    expect(row.engine).toBe(`Spore → Tornadus ${winPctText(0.1)}`);
+    expect(row.engine).toBe(`Fake Out → Rillaboom + Spore → Tornadus ${winPctText(0.1)}`);
   });
 
   test('a singles row stopped by a named move keeps the clicked move and names what stopped it', () => {

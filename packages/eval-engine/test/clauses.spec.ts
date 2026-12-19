@@ -129,6 +129,33 @@ describe('every clause on a partial side names the hidden slot', () => {
     expect(named).toContain('(Orthworm flinched; graded on the visible slot.)');
   });
 
+  test('a held slot is cut from the played side only: the engine side keeps its switch, and no sentence names the fill', () => {
+    const played = choice('move protect, move bodypress 1', 'Protect + Body Press→Calyrex-Ice', 0.1);
+    const best = choice('switch 3, move bodypress 1', '→ Chien-Pao + Body Press→Calyrex-Ice', 0.3);
+    const held = side({
+      played, best, safe: best, regret: 0.2, tier: 'mistake', playedPartial: true,
+      playedSlots: [null, { kind: 'move', name: 'Body Press' }], heldSlots: [{ slot: 0, reason: 'flinch', name: 'Orthworm' }],
+    });
+    const text = sideClause('Alpha', held, quiet)!;
+    expect(text).toContain('safer was switching to Chien-Pao and playing Body Press→Calyrex-Ice');
+    expect(text).toContain('The difference: switching to Chien-Pao.');
+    expect(text).not.toContain('Protect');
+    const read = side({ ...held, riskUnpunished: true, safe: best, played: { ...played, punishedBy: 'Reply' } });
+    const came = sideClause('Alpha', read, side({ played: choice('move protect, move bodypress 1', 'Protect + Body Press→Calyrex-Ice', 0), heldSlots: [{ slot: 0, reason: 'flinch', name: 'Orthworm' }] }))!;
+    expect(came).toContain('Body Press→Calyrex-Ice came instead (Orthworm flinched)');
+    expect(came).not.toContain('Protect +');
+  });
+
+  test('the true odds of a held slot\'s stand-in move are dropped', () => {
+    const played = { ...choice('move protect, move bodypress 1', 'Protect + Body Press→Calyrex-Ice', 0.1), koOdds: { accuracy: 1, killFraction: 0.04, label: 'Protect→Rillaboom', attacker: { slot: 0, species: 'X' } } };
+    const best = choice('move astralbarrage, move bodypress 1', 'Astral Barrage + Body Press→Calyrex-Ice', 0.3);
+    const held = side({
+      played, best, safe: best, regret: 0.2, tier: 'mistake', playedPartial: true,
+      playedSlots: [null, { kind: 'move', name: 'Body Press' }], heldSlots: [{ slot: 0, reason: 'flinch' }],
+    });
+    expect(sideClause('Alpha', held, quiet)!).not.toContain('True odds: Protect');
+  });
+
   test.each([
     ['flinch', 'Orthworm flinched'], ['slp', 'Orthworm was asleep'], ['frz', 'Orthworm was frozen'], ['par', 'Orthworm was fully paralyzed'],
     ['recharge', 'Orthworm had to recharge'], ['forced', 'Orthworm was forced out'], ['drag', 'Orthworm was dragged out'], ['Truant', 'Orthworm could not move'],

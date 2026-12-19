@@ -29,7 +29,8 @@ export function playedSlotsLabel(side: SideAnalysis, own?: readonly string[], fo
     .map(action => {
       if (action.kind === 'switch') return `→ ${action.species ?? action.name}`;
       const target = action.targetLoc && (!host || picksTarget(host.rules, action.name)) ? targetOf(action.targetLoc) : undefined;
-      return target ? `${action.name}→${target}` : action.name;
+      const move = target ? `${action.name}→${target}` : action.name;
+      return move;
     })
     .join(' + ');
 }
@@ -112,7 +113,7 @@ export function engineChoice(side: SideAnalysis): { label: string; shown: string
   const best = side.best;
   if (!best) return null;
   const named = (label: string, value: number, word: 'engine' | 'safe') =>
-    ({ label, shown: word === 'engine' ? actedLabel(label, standInSlots(side)) : label, value, word });
+    ({ label, shown: word === 'engine' ? actedLabel(label, side.noChoiceSlots) : label, value, word });
   if (side.tier !== 'mistake' && side.tier !== 'blunder') return named(best.label, best.ev, 'engine');
   const { asSafe, target, swapped, value } = comparisonTarget(side, best);
   return named(swapped ? swapped.label : target.label, value, asSafe ? 'safe' : 'engine');

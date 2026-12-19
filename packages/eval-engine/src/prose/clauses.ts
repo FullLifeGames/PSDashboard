@@ -105,7 +105,7 @@ function punishedMisplayClause(
 function mistakeClause(name: string, side: SideAnalysis, opponent: SideAnalysis, opponentName: string, playerNames: PlayerNames): string | null {
   if (side.sacrifice) return null;
   if ((side.tier !== 'mistake' && side.tier !== 'blunder') || !side.played || !side.best) return null;
-  const difference = diffChoices(side.played, side.best);
+  const difference = diffChoices(side.played, side.best, side.heldSlots);
   const why = difference ? ` The difference: ${difference}.` : '';
   const setup = playedSetupMove(side);
   const caveat = setup

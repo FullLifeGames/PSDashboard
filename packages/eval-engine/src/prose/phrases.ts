@@ -1,6 +1,7 @@
 import type { HeldSlot, NoChoiceSlot, SideAnalysis } from '../analysis.ts';
 import type { KoOddsInfo } from '../types.ts';
 import { actedLabel, splitCombinedLabel, standInSlots } from '../turn-analysis/played-match.ts';
+import { heldWords } from './held-words.ts';
 import { chanceGapText, winDeltaText, winPctText } from '../winprob.ts';
 
 export const phrase = (label: string): string => {
@@ -88,10 +89,17 @@ export const partnerWas = (owner: string, side: SideAnalysis): string => {
   return `${subject} was ${slot.reason === 'fell' ? NEVER_ACTED_WORDS : GAME_ENDED_WORDS}`;
 };
 
+const standInWords = (owner: string, side: SideAnalysis): string => {
+  const held = side.heldSlots ?? [];
+  const heldText = held.length === 1 ? heldWords(held[0], held[0].name ?? 'Its partner') : 'its partner could not move';
+  if (!held.length) return partnerWas(owner, side);
+  return side.noChoiceSlots?.length ? `${partnerWas(owner, side)}; ${heldText}` : heldText;
+};
+
 export const cameInstead = (name: string, side: SideAnalysis): string => {
   if (side.neverActed) return `${name} was ${NEVER_ACTED_WORDS}`;
-  return side.noChoiceSlots?.length
-    ? `${phrase(playedLabel(side))} came instead (${partnerWas(`${name}'s`, side)})`
+  return standInSlots(side).length
+    ? `${phrase(playedLabel(side))} came instead (${standInWords(`${name}'s`, side)})`
     : `${phrase(side.played!.label)} came instead`;
 };
 
@@ -101,7 +109,7 @@ export const playedBest = (side: SideAnalysis) =>
 /** The true best, unless it is mechanically null and a co-optimal one exists; `swapped` says to drop the PV line. */
 export const displayBest = (side: SideAnalysis): { label: string; ev: number; swapped: boolean } => {
   const shown = side.bestNull?.alternative ?? side.best!;
-  return { label: actedLabel(shown.label, standInSlots(side)), ev: shown.ev, swapped: !!side.bestNull?.alternative };
+  return { label: actedLabel(shown.label, side.noChoiceSlots), ev: shown.ev, swapped: !!side.bestNull?.alternative };
 };
 
 /** Regret is best minus played ev on the [−1, 1] score scale, so it reaches 2; above this the card shows chances. */
@@ -156,7 +164,9 @@ export const oddsNote = (side: SideAnalysis): string => {
   const shown = displayBest(side);
   const shownOdds = side.bestNull?.alternative ? side.bestNull.alternative.koOdds : side.best?.koOdds;
   const parts: string[] = [];
-  if (side.played?.koOdds && side.played.choice !== side.best?.choice && !side.hitStopped?.played) parts.push(oddsPart(playedLabel(side), side.played.koOdds, 'was'));
+  const odds = side.played?.koOdds;
+  const standInFill = !!odds && playedLabel(side) !== side.played!.label && standInSlots(side).some(({ slot }) => slot === odds.attacker?.slot);
+  if (odds && !standInFill && side.played!.choice !== side.best?.choice && !side.hitStopped?.played) parts.push(oddsPart(playedLabel(side), odds, 'was'));
   if (shownOdds && !side.hitStopped?.best) parts.push(oddsPart(shown.label, shownOdds, 'is'));
   return parts.length > 0 ? ` (True odds: ${parts.join('; ')}.)` : '';
 };
