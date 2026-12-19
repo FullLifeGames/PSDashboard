@@ -92,25 +92,29 @@ const standIns = (ctx: WinPathsViewContext): { slot: number; reason: string }[] 
 const allSlotsStandIn = (ctx: WinPathsViewContext): boolean =>
   standIns(ctx).length > 0 && ctx.playedLabel !== null && actedLabel(ctx.playedLabel, standIns(ctx)) === ctx.playedLabel;
 
-function fallenWords(ctx: WinPathsViewContext): string {
-  const names = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side];
-  const entries = standIns(ctx);
+function standInWords(ctx: WinPathsViewContext, names: readonly string[] | undefined): string {
   const held = ctx.playedHeld ?? [];
-  if (ctx.doubles && held.length > 0) {
-    const words = entries.map(entry => {
-      const name = names?.[entry.slot] || 'Its partner';
-      const hold = held.find(candidate => candidate.slot === entry.slot);
-      if (hold) return heldWords(hold, name);
-      return `${name} was ${entry.reason === 'fell' ? 'knocked out before it moved' : 'cut off by the end of the game'}`;
-    });
-    return `${words.join(' and ')}, so the log shows no choice${words.length > 1 ? 's' : ''}`;
-  }
+  const words = standIns(ctx).map(entry => {
+    const name = names?.[entry.slot] || 'Its partner';
+    const hold = held.find(candidate => candidate.slot === entry.slot);
+    if (hold) return heldWords(hold, name);
+    return `${name} was ${entry.reason === 'fell' ? 'knocked out before it moved' : 'cut off by the end of the game'}`;
+  });
+  return `${words.join(' and ')}, so the log shows no choice${words.length > 1 ? 's' : ''}`;
+}
+
+function fellWords(ctx: WinPathsViewContext, names: readonly string[] | undefined): string {
   const slots = ctx.playedNoChoice?.length ? ctx.playedNoChoice : undefined;
   const fallen = (slots ? slots.map(entry => names?.[entry.slot]) : [names?.[0]]).filter(Boolean);
   const body = fallen.length > 0 ? fallen.join(' and ') : slots ? 'Both Pokémon' : 'The Pokémon';
   const plural = !!slots && slots.length > 1;
   if (slots?.some(entry => entry.reason !== 'fell')) return `${body} ${plural ? 'have' : 'has'} no choice in the log`;
   return plural ? `${body} were knocked out before they moved, so the log shows no choices` : `${body} was knocked out before it moved, so the log shows no choice`;
+}
+
+function fallenWords(ctx: WinPathsViewContext): string {
+  const names = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side];
+  return ctx.doubles && ctx.playedHeld?.length ? standInWords(ctx, names) : fellWords(ctx, names);
 }
 
 function heldNote(ctx: WinPathsViewContext): string {
