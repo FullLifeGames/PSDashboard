@@ -71,7 +71,7 @@ function Running({ run }: { run: BringListRun }) {
     <>
       <span className="ps-eval-line">{text}</span>
       <div
-        className={`ps-eval-progress ps-winpaths-meter${percent === null ? ' ps-eval-progress-wait' : ''}`} role="progressbar" aria-label="Bring list progress"
+        className={`ps-eval-progress ps-winpaths-meter${percent === null ? ' ps-eval-progress-wait' : ''}`} role="progressbar" aria-label="Bring ranking progress"
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}
       >
         <div style={percent === null ? undefined : { width: `${percent}%` }} />

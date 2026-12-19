@@ -89,7 +89,7 @@ async function answer({ request, key, ruleset, controller, client, update }: Ans
   }
 }
 
-/** The Turn 0 bring list: one job per player on workers of its own, kept in the evaluation store. */
+/** The Turn 0 bring ranking: one job per player on workers of its own, kept in the evaluation store. */
 export function useBringRanking(app: AppController, replayData: ReplayData, enabled: boolean): BringListHost {
   const { snapshots } = app.ctx.replay;
   const { setsFingerprint } = app.ctx.knowledge;
