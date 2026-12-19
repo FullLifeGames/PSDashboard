@@ -1,9 +1,9 @@
 import {
-  chanceRolled, type GameReport, type LeadAnalysis, regretText, rollText, shownAttribution, type TurnAnalysis, winDeltaText,
+  chanceRolled, type GameReport, type LeadAnalysis, regretText, rollText, shownAttribution, type SideAnalysis, type TurnAnalysis, winDeltaText,
 } from '@fulllifegames/eval-engine';
 import type { TurnEvalSettings } from '../hooks/useEvaluation';
 import { attributionBadge, leadTier, momentMovesShown } from './eval-badges';
-import { leadGradeSize, neverActedText, noChoiceText } from './eval/turn-copy';
+import { leadGradeSize, neverActedText, noChoiceText, regretView } from './eval/turn-copy';
 import { sideIndex } from '@fulllifegames/replay-core';
 
 interface EvalGameReportProps {
@@ -186,7 +186,22 @@ function DeniedEndChip({ report, playerNames, onSelectTurn, settingsFor }: EvalG
   );
 }
 
-function momentDelta(moment: TurnAnalysis, swing: number): string {
+function misplayCost(side: SideAnalysis, name: string): string | null {
+  const graded = (side.tier === 'mistake' || side.tier === 'blunder') && !side.riskUnpunished;
+  return graded && side.regret !== null ? regretView(name, side, side.regret).text : null;
+}
+
+function momentDelta(moment: TurnAnalysis, swing: number, playerNames: [string, string]): string {
+  const shown = shownAttribution(moment);
+  if (shown === 'p1-decision' || shown === 'p2-decision') {
+    const key = shown === 'p1-decision' ? 'p1' : 'p2';
+    const cost = misplayCost(moment[key], playerNames[key === 'p1' ? 0 : 1]);
+    if (cost) return cost;
+  }
+  if (shown === 'p2-read') return winDeltaText(-swing);
+  if (shown === 'both-read') {
+    return `${playerNames[0]} ${winDeltaText(moment.p1.riskPayoff ?? swing)} · ${playerNames[1]} ${winDeltaText(moment.p2.riskPayoff ?? -swing)}`;
+  }
   if (shownAttribution(moment) !== 'chance' || moment.chanceDelta === null) return winDeltaText(swing);
   return `${winDeltaText(moment.chanceDelta)}${chanceRolled(moment) ? ' from the roll' : ''} (net ${winDeltaText(swing)})`;
 }
@@ -209,7 +224,7 @@ function KeyMomentChips({ report, playerNames, onSelectTurn, settingsFor }: Eval
             <SettingsBadge turn={moment.turn} settingsFor={settingsFor} />
             <span style={{ color: badge.color }}>{badge.text}</span>
             {momentMovesShown(moment).map(shown => <span key={`${shown.kind}-${shown.side}`} style={{ color: '#aab' }}>{shown.label}</span>)}
-            {moment.swing !== null && <span style={{ color: '#aab' }}>{momentDelta(moment, moment.swing)}</span>}
+            {moment.swing !== null && <span style={{ color: '#aab' }}>{momentDelta(moment, moment.swing, playerNames)}</span>}
           </button>
         );
       })}

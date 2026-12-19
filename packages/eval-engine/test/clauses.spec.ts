@@ -312,3 +312,20 @@ describe('a doubles pair reads per slot in the gerund templates', () => {
     expect(seed).toContain('safer was switching to Ting-Lu and playing Scale Shot→Incineroar');
   });
 });
+
+describe('a replacement step in the engine line names the player who replaces', () => {
+  const names = ['Alpha', 'Beta'] as const;
+  test.each([
+    ['singles', 'Dragon Dance', 'Surf', 'p2', '→ Gyarados', 'Beta replaces: → Gyarados'],
+    ['Doubles OU', 'Fake Out→Rillaboom + Spore→Tornadus', 'Protect + Protect', 'p1', '→ Sinistcha + pass', 'Alpha replaces: → Sinistcha'],
+    ['VGC', 'Tailwind + Protect', 'Protect + Protect', 'p2', 'pass + → Zamazenta-Crowned', 'Beta replaces: → Zamazenta-Crowned'],
+  ] as const)('%s: the safer line ends "then <player> replaces: ..."', (_kind, played, best, replacing, label, words) => {
+    const worse = choice('move a', played, 0.1);
+    const better = {
+      ...choice('move b', best, 0.3),
+      line: [{ p1: replacing === 'p1' ? label : '(waiting)', p2: replacing === 'p2' ? label : '(waiting)', replacement: replacing }],
+    };
+    const clause = sideClause('Alpha', side({ played: worse, best: better, safe: better, regret: 0.2, tier: 'mistake' }), quiet, true, 'Beta', names)!;
+    expect(clause).toContain(`, then ${words}`);
+  });
+});

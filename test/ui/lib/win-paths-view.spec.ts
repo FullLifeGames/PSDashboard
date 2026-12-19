@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { EvalLine, WinStep } from '@fulllifegames/eval-engine';
+import type { EvalLine, ForcedDie, WinStep } from '@fulllifegames/eval-engine';
 import { chanceText, rankWords, sequenceNote, winStepViews, type WinPathsViewContext } from '../../../src/lib/win-paths-view';
 import { doublesLine, DOUBLES_NAMES, singlesLine, SINGLES_NAMES } from '../fixtures/lines';
 
@@ -43,8 +43,47 @@ describe('the win-path words', () => {
   test('step 1 on a body that was knocked out before it moved says so instead of naming a choice', () => {
     const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', speciesForme: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', speciesForme: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
     const [view] = winStepViews([step('stronger', 'found', { chance: 0.106, played: 0.04, line: line() })], ctx({ host, playedLabel: 'stayed in (KO’d before acting)', playedNeverActed: true }));
-    expect(view.headline).toBe('Hydro Pump wins within 3 turns in 10.6 % of the dice whatever Tzon plays. Rotom-Wash was knocked out before it moved, so the log shows no choice; staying in wins in 4 % of the dice.');
+    expect(view.headline).toBe('Hydro Pump wins within 3 turns in 10.6 % of the dice whatever Tzon plays. It rests on Hydro Pump: hits (80%); Brave Bird: KO (10 of 16 rolls). Rotom-Wash was knocked out before it moved, so the log shows no choice; staying in wins in 4 % of the dice.');
     expect(view.headline).not.toContain('Played');
+  });
+
+  describe('the best chance and the stronger play', () => {
+    const dice = (view: { block: { rows: { sides: { chips: string[] }[] }[] } | null }) => [...new Set(view.block!.rows.flatMap(row => row.sides.flatMap(side => side.chips)))];
+    const shown = (played: number | undefined, extra: Partial<WinPathsViewContext> = {}, doubles = false) =>
+      winStepViews([step('stronger', 'found', { chance: 0.5, ...(played === undefined ? {} : { played }), line: doubles ? { ...doublesLine, for: [] } : line() })], ctx({ ...(doubles ? { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const } : {}), playedLabel: 'Protect', ...extra }))[0];
+
+    test.each([
+      ['singles', false],
+      ['doubles and VGC', true],
+    ])('%s: a side with no choice in the log reads "The best chance" and names the dice the chance rests on', (_game, doubles) => {
+      const view = shown(0.2, { playedNeverActed: true, playedLabel: 'stayed in (KO’d before acting)' }, doubles);
+      expect(view.title).toBe('1 · The best chance');
+      expect(dice(view).length).toBeGreaterThan(0);
+      expect(view.headline).toContain(`It rests on ${dice(view).join('; ')}.`);
+    });
+
+    test('a side whose every slot fell reads "The best chance" as well', () => {
+      const view = shown(0.2, { playedLabel: 'Protect + Protect', playedNoChoice: [{ slot: 0, reason: 'fell' }, { slot: 1, reason: 'fell' }] }, true);
+      expect(view.title).toBe('1 · The best chance');
+    });
+
+    test.each([
+      ['singles', false],
+      ['doubles and VGC', true],
+    ])('%s: "A stronger play" stays only where the played choice wins at least 5 points less often', (_game, doubles) => {
+      expect(shown(0.45, {}, doubles).title).toBe('1 · A stronger play');
+      expect(shown(0.2, {}, doubles).title).toBe('1 · A stronger play');
+      expect(shown(0.46, {}, doubles).title).toBe('1 · The best chance');
+      expect(shown(0.5, {}, doubles).title).toBe('1 · The best chance');
+      expect(shown(0, {}, doubles).title).toBe('1 · A stronger play');
+      expect(shown(0.2, {}, doubles).headline).not.toContain('It rests on');
+    });
+
+    test('a played choice that is not known keeps the old title, and a proof keeps its own', () => {
+      expect(shown(undefined).title).toBe('1 · A stronger play');
+      expect(shown(0.2, { question: 'proof', turns: 2, playedNeverActed: true }).title).toBe('The proof\'s line');
+      expect(shown(0.2, { question: 'proof', turns: 2, playedNeverActed: true }).headline).not.toContain('It rests on');
+    });
   });
 
   describe('a doubles side with a slot that fell before it moved', () => {
@@ -145,6 +184,44 @@ describe('the win-path words', () => {
 describe('the words of the winner\'s line', () => {
   const proof = (extra: Partial<WinPathsViewContext> = {}): WinPathsViewContext => ctx({ question: 'proof', turns: 2, ...extra });
 
+  describe('the sentence names the die the shown line rests on', () => {
+    const crit: ForcedDie = { name: { slot: 'p2a', moveId: 'bloodmoon', kind: 'crit', targetSlot: 'p1a' }, result: { happens: true } };
+    const onlyDie = (base: EvalLine, dice: boolean): EvalLine => ({
+      ...base, for: [],
+      steps: base.steps.map((entry, at) => {
+        const own = base.side === 'p1' ? 'p1' : 'p2';
+        const choice = entry[own];
+        const slots = choice.slots.map(slot => (slot?.kind === 'move' ? { ...slot, dice: at === 0 && dice ? [crit] : undefined } : slot));
+        return { ...entry, [own]: { ...choice, slots }, dice: at === 0 && dice ? [{ die: crit, chance: 0.04, shown: true }] : [] };
+      }),
+    });
+    const games = [
+      { game: 'singles', extra: {}, base: singlesLine, rival: 'Tzon' },
+      { game: 'doubles and VGC', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, base: doublesLine, rival: 'Mstr_Hawk' },
+    ];
+
+    test.each(games)('$game: a line that wins on a critical hit says so', ({ extra, base, rival }) => {
+      const [view] = winStepViews([step('stronger', 'found', { chance: 0.59, turns: 1, line: onlyDie(base, true) })], proof({ ...extra, turns: 1, mass: 0.59 }));
+      expect(view.headline).toContain(`The engine proved the win in 59 % of the dice whatever ${rival} plays`);
+      expect(view.headline).toContain('the line below wins within 1 turn on a 4 % critical hit.');
+    });
+
+    test('a line that rests on two critical hits names both, and a line with other shown dice names only the crit', () => {
+      const second: ForcedDie = { ...crit, name: { ...crit.name, slot: 'p2b', moveId: 'hydropump' } };
+      const base = onlyDie(singlesLine, true);
+      const steps = base.steps.map((entry, at) => (at === 0 ? { ...entry, dice: [...entry.dice, { die: second, chance: 0.1, shown: true }], p2: { ...entry.p2, slots: entry.p2.slots.map(slot => (slot?.kind === 'move' ? { ...slot, dice: [crit, second] } : slot)) } } : entry));
+      const [view] = winStepViews([step('stronger', 'found', { chance: 0.59, turns: 1, line: { ...base, steps } })], proof({ turns: 1, mass: 0.59 }));
+      expect(view.headline).toContain('wins within 1 turn on a 4 % critical hit and a 10 % critical hit.');
+      const [plain] = winStepViews([step('stronger', 'found', { chance: 0.59, turns: 1, line: { ...singlesLine, for: [] } })], proof({ turns: 1, mass: 0.59 }));
+      expect(plain.headline).not.toContain('critical');
+    });
+
+    test.each(games)('$game: a line without a shown die keeps the sentence', ({ extra, base }) => {
+      const [view] = winStepViews([step('stronger', 'found', { chance: 0.59, turns: 1, line: onlyDie(base, false) })], proof({ ...extra, turns: 1, mass: 0.59 }));
+      expect(view.headline).toContain('is one way to reach it; the line below wins within 1 turn.');
+    });
+  });
+
   test('the step is the proof\'s line, and the sentence counts the proof\'s turns: one, then four', () => {
     const [one] = winStepViews([step('stronger', 'found', { chance: 1, line: line() })], proof({ turns: 1 }));
     expect(one.title).toBe('The proof\'s line');
@@ -173,7 +250,7 @@ describe('the words of the winner\'s line', () => {
   test('a body knocked out before it moved, with no proven win for staying in, says the engine proves none', () => {
     const host = { rules: { gen: 9, mod: undefined }, snapshot: { p1: { pokemon: [{ name: 'Tentacruel', speciesForme: 'Tentacruel', isActive: true }] }, p2: { pokemon: [{ name: 'Rotom-Wash', speciesForme: 'Rotom-Wash', isActive: true }] } } } as unknown as WinPathsViewContext['host'];
     const [view] = winStepViews([step('stronger', 'found', { chance: 0.106, played: 0, line: line() })], ctx({ host, playedLabel: 'stayed in (KO’d before acting)', playedNeverActed: true }));
-    expect(view.headline).toBe('Hydro Pump wins within 3 turns in 10.6 % of the dice whatever Tzon plays. Rotom-Wash was knocked out before it moved, so the log shows no choice; the engine proves no win within 3 turns for staying in.');
+    expect(view.headline).toBe('Hydro Pump wins within 3 turns in 10.6 % of the dice whatever Tzon plays. It rests on Hydro Pump: hits (80%); Brave Bird: KO (10 of 16 rolls). Rotom-Wash was knocked out before it moved, so the log shows no choice; the engine proves no win within 3 turns for staying in.');
   });
 
   test.each([

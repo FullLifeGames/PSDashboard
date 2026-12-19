@@ -152,3 +152,23 @@ export function reachableOptions(input: Omit<LearnInput, 'die'> & { name: Forced
   walk(0, top, at(0), at(top));
   return [...seen];
 }
+
+/** The hit counts the simulator rolls for a hit-count die, read on a copy by walking every answer of each draw. */
+export function reachableHits(input: Omit<LearnInput, 'die'> & { name: ForcedDie['name'] }): number[] {
+  const key = dieKey(input.name);
+  const forced = [...input.forced, { name: input.name, result: { hits: 0 } }];
+  const found = new Set<number>();
+  const walk = (prefix: number[], depth: number): void => {
+    const { note, log } = trialOf({ ...input, forced }, key, prefix);
+    if (note?.logIndex === undefined) return;
+    const shape = note.shapes[prefix.length];
+    if (!shape || depth >= MAX_DEPTH) {
+      const hits = hitCountOf(log, note.logIndex);
+      if (hits !== null) found.add(hits);
+      return;
+    }
+    for (const candidate of candidatesOf(shape, -1)) walk([...prefix, candidate], depth + 1);
+  };
+  walk([], 1);
+  return [...found].sort((a, b) => a - b);
+}

@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
-import { dockReplays, installReplayEmbedCache, routeOfflineFixtures } from './helpers';
+import { readFileSync } from 'node:fs';
+import type { ReplayData } from '@fulllifegames/replay-core';
+import { dockReplays, fixturePath, installReplayEmbedCache, routeOfflineFixtures } from './helpers';
+import { holdSmogon, routeSmogon } from './smogon-routes';
 import { failOnResizeLoops, lightEngine, loadDockReplay } from './dock-helpers';
 
 const ID = 'gen9championsvgc2026regma-2625939941';
@@ -49,21 +52,161 @@ for (const viewport of [{ width: 2560, height: 1290 }, { width: 1366, height: 76
   });
 }
 
+const singlesReplay = JSON.parse(readFileSync(fixturePath('interlude-singles-752301.json'), 'utf-8')) as ReplayData;
+const LOADING = /Smogon (stats|sets) loading/;
+
+async function openHeld(page: Page, replay: ReplayData): Promise<() => void> {
+  await lightEngine(page);
+  await routeOfflineFixtures(page);
+  await page.route('**/replay.pokemonshowdown.com/**', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify(replay),
+  }));
+  const release = await holdSmogon(page);
+  await page.goto(`/?replay=${replay.id}`);
+  await expect(page.locator('.ps-loader-toggle')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.ps-topbar-match')).toContainText('loading...');
+  return release;
+}
+
+const barFacts = (page: Page) => page.evaluate(() => {
+  const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+  return { bar: box('.ps-topbar').height, gameTop: box('.ps-loader-toggle').top, tag: box('.ps-topbar-match .ps-format-tag').width };
+});
+
+const frameTop = (page: Page) => page.evaluate(() => document.querySelector('.ps-iframe-wrap')!.getBoundingClientRect().top);
+
+const stripFacts = (page: Page) => page.evaluate(() => {
+  const strip = document.querySelector('.ps-topbar-status')!;
+  const bar = document.querySelector('.ps-topbar')!;
+  const others = [...bar.querySelectorAll('*')].filter(element => !strip.contains(element) && !element.contains(strip) && element.getClientRects().length > 0);
+  return {
+    stripTop: strip.getBoundingClientRect().top, stripBottom: strip.getBoundingClientRect().bottom, barBottom: bar.getBoundingClientRect().bottom,
+    frameTop: document.querySelector('.ps-iframe-wrap')!.getBoundingClientRect().top,
+    rowBottom: Math.max(...others.map(element => element.getBoundingClientRect().bottom)),
+  };
+});
+
+const PRESS_SCENES: [string, ReplayData][] = [
+  ['singles', singlesReplay],
+  ['Doubles OU', dockReplays[1]],
+  ['VGC', dockReplays[2]],
+];
+
+for (const [kind, replay] of PRESS_SCENES) {
+  test(`390 px, ${kind}: a tap on Game that outlasts the Smogon load opens the menu`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const release = await openHeld(page, replay);
+    const toggle = page.locator('.ps-loader-toggle');
+    const box = (await toggle.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    release();
+    await expect(page.locator('.ps-topbar-match')).not.toContainText(LOADING, { timeout: 30_000 });
+    await expect(page.locator('.ps-topbar-match')).not.toContainText(LOADING);
+    await page.mouse.up();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+}
+
+for (const [width, kind, replay] of [[390, 'singles', singlesReplay], [1366, 'Champions VGC', dockReplays[3]]] as const) {
+  test(`${width} px, ${kind}: the bar keeps its height and the tag its width while the Smogon lines load`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: 844 });
+    const release = await openHeld(page, width === 1366 ? { ...replay, format: FORMAT, players: PLAYERS } : replay);
+    const held = await barFacts(page);
+    const strip = await stripFacts(page);
+    const frameHeld = strip.frameTop;
+    expect(strip.stripTop, `the lines start below the bar's row ${JSON.stringify(strip)}`).toBeGreaterThanOrEqual(strip.rowBottom - 0.5);
+    expect(strip.stripBottom, `the lines end inside the bar ${JSON.stringify(strip)}`).toBeLessThanOrEqual(strip.barBottom + 0.5);
+    expect(strip.stripBottom, `the lines cover nothing of the battle frame ${JSON.stringify(strip)}`).toBeLessThanOrEqual(strip.frameTop + 0.5);
+    release();
+    await expect(page.locator('.ps-topbar-match')).not.toContainText(LOADING, { timeout: 30_000 });
+    const loaded = await barFacts(page);
+    expect(loaded.gameTop, 'the Game button keeps its place').toBe(held.gameTop);
+    expect(loaded.tag, 'the tag keeps its width').toBe(held.tag);
+    expect(held.bar - loaded.bar, 'the bar grows for the lines only while they load').toBeGreaterThan(10);
+    const frameLoaded = await frameTop(page);
+    expect(frameHeld - frameLoaded, 'the battle frame moves back up').toBeCloseTo(held.bar - loaded.bar, 0);
+  });
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`${reducedMotion}: a failed Smogon load shows its text, then goes ${reducedMotion === 'reduce' ? 'without a fade' : 'with a fade'} and stays in the page`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await lightEngine(page);
+    await routeOfflineFixtures(page);
+    await routeSmogon(page, route => route.abort());
+    await page.goto('/?replay=gen9doublesou-2693620934');
+    const strip = page.locator('.ps-topbar-status');
+    await expect(strip).toContainText('Smogon stats unavailable', { timeout: 60_000 });
+    const seen = await page.evaluate(() => new Promise<number[]>(resolve => {
+      const element = document.querySelector('.ps-topbar-status')!;
+      const values = new Set<number>();
+      const timer = setInterval(() => values.add(Number(getComputedStyle(element).opacity)), 50);
+      setTimeout(() => { clearInterval(timer); resolve([...values]); }, 10_000);
+    }));
+    expect(seen).toContain(1);
+    expect(seen).toContain(0);
+    const inBetween = seen.some(value => value > 0 && value < 1);
+    expect(inBetween, `opacities seen ${JSON.stringify(seen)}`).toBe(reducedMotion === 'no-preference');
+    await expect(strip).toHaveText(/Smogon stats unavailable/);
+  });
+}
+
+for (const [width, reducedMotion] of [[390, 'no-preference'], [1366, 'no-preference'], [390, 'reduce']] as const) {
+  test(`${width} px, ${reducedMotion}: a failed Smogon load shows on the line below the bar's row, then the bar gives the line back`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width, height: 844 });
+    await lightEngine(page);
+    await routeOfflineFixtures(page);
+    await routeSmogon(page, route => route.abort());
+    await page.goto('/?replay=gen9doublesou-2693620934');
+    await expect(page.locator('.ps-topbar-status')).toContainText('Smogon stats unavailable', { timeout: 60_000 });
+    const shown = await stripFacts(page);
+    const barShown = (await barFacts(page)).bar;
+    expect(shown.stripTop, `the line starts below the bar's row ${JSON.stringify(shown)}`).toBeGreaterThanOrEqual(shown.rowBottom - 0.5);
+    expect(shown.stripBottom, `the line ends above the frame ${JSON.stringify(shown)}`).toBeLessThanOrEqual(shown.frameTop + 0.5);
+    expect(shown.stripBottom, `the line ends inside the bar ${JSON.stringify(shown)}`).toBeLessThanOrEqual(shown.barBottom + 0.5);
+    await expect.poll(async () => (await barFacts(page)).bar, { timeout: 15_000 }).toBeLessThan(barShown - 10);
+    expect(barShown - (await barFacts(page)).bar, 'the bar gives back the height of the line').toBeLessThan(30);
+  });
+}
+
 test('390 px: the format, both names and the Smogon status each show whole on a bar that wraps', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
-  await loadLongNames(page);
-  await page.evaluate(() => {
-    const status = document.createElement('span');
-    status.textContent = 'Smogon stats loading...';
-    status.style.fontSize = '10px';
-    document.querySelector('.ps-topbar-match')!.append(status);
-  });
-  const clipped = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.ps-topbar-match > span')]
+  const release = await openHeld(page, { ...dockReplays[3], format: FORMAT, players: PLAYERS });
+  await expect(page.locator('.ps-topbar-match')).toContainText('Smogon stats loading...');
+  const clipped = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.ps-topbar-match span')]
     .filter(element => element.scrollWidth > element.clientWidth + 1).map(element => element.textContent));
   expect(clipped, 'the spans of the match line that clip their text').toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  release();
 });
+
+for (const [kind, replay] of [['singles', singlesReplay], ['Doubles OU', dockReplays[1]], ['Champions VGC', dockReplays[3]]] as const) {
+  test(`390 px, ${kind}: "vs" never ends a line, it shares one with the second name`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const release = await openHeld(page, { ...replay, format: FORMAT, players: ['PsychedelicDawgII', 'VillagerZz'] });
+    release();
+    const second = page.locator('.ps-topbar-match .ps-player').nth(1);
+    await expect(second).toHaveAttribute('title', 'VillagerZz');
+    const tops = await page.evaluate(() => {
+      const versus = [...document.querySelectorAll('.ps-topbar-match span')].find(element => element.textContent === 'vs')!;
+      const names = document.querySelectorAll('.ps-topbar-match .ps-player');
+      const rect = (element: Element) => element.getBoundingClientRect();
+      return { vsTop: rect(versus).top, vsBottom: rect(versus).bottom, secondTop: rect(names[1]).top, secondBottom: rect(names[1]).bottom };
+    });
+    const message = JSON.stringify(tops);
+    expect(tops.vsTop, message).toBeLessThan(tops.secondBottom);
+    expect(tops.secondTop, message).toBeLessThan(tops.vsBottom);
+  });
+}
 
 async function openSetupPanel(page: Page, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport);

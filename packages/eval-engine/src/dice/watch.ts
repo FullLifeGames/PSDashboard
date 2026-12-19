@@ -154,6 +154,7 @@ export function watchBattle(battle: Battle): BattleWatch {
     }
   };
   wrap(battle, 'randomizer', scoped('randomizer'));
+  wrap(battle, 'endTurn', scoped('endTurn'));
   const actions = (battle as unknown as { actions: object }).actions;
   for (const name of ACTION_SCOPES) wrap(actions, name, scoped(name));
   watchPicks(watch, wrap, scoped, actions);

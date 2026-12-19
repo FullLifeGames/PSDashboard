@@ -7,20 +7,22 @@ import { summarizeTurn } from '../src/summary';
 import { formatLine, replacementWords, replacesText } from '../src/prose/line';
 import type { EvalResult, RankedChoice } from '../src/types';
 
+const NAMES = ['Alpha', 'Beta'] as const;
+
 describe('main lines without the waiting placeholder', () => {
   test('singles: the waiting half of a step drops, both halves of a normal step stay', () => {
     expect(formatLine([
       { p1: '→ Keldeo', p2: '(waiting)' },
       { p1: 'Earthquake', p2: '→ Tornadus-Therian' },
-    ])).toBe('→ Keldeo → Earthquake · → Tornadus-Therian');
-    expect(formatLine([{ p1: '(waiting)', p2: '→ Muk-Alola' }])).toBe('→ Muk-Alola');
+    ], NAMES)).toBe('→ Keldeo → Earthquake · → Tornadus-Therian');
+    expect(formatLine([{ p1: '(waiting)', p2: '→ Muk-Alola' }], NAMES)).toBe('→ Muk-Alola');
   });
 
   test('doubles: a replacement pair at a forced-switch node reads alone too', () => {
     expect(formatLine([
       { p1: '(waiting)', p2: '→ Rillaboom + Protect' },
       { p1: 'Heat Wave + Protect', p2: 'Wood Hammer→Chi-Yu + Fake Out→Ursaluna' },
-    ])).toBe('→ Rillaboom + Protect → Heat Wave + Protect · Wood Hammer→Chi-Yu + Fake Out→Ursaluna');
+    ], NAMES)).toBe('→ Rillaboom + Protect → Heat Wave + Protect · Wood Hammer→Chi-Yu + Fake Out→Ursaluna');
   });
 
   test('checker: the placeholder the helper drops is the exact label the engine gives a waiting side', () => {
@@ -41,7 +43,7 @@ describe('main lines without the waiting placeholder', () => {
     battle.choose('p2', 'move 1');
     const waiting = legalChoices(createRootPosition(JSON.stringify(State.serializeBattle(battle))), 'p1');
     expect(waiting).toHaveLength(1);
-    expect(formatLine([{ p1: waiting[0].label, p2: '→ Eevee' }])).toBe('→ Eevee');
+    expect(formatLine([{ p1: waiting[0].label, p2: '→ Eevee' }], NAMES)).toBe('→ Eevee');
   });
 
   test('the prose line of a punished misplay drops the placeholder', () => {
@@ -73,7 +75,7 @@ describe('a replacement step', () => {
     expect(formatLine([
       { p1: '(waiting)', p2: '→ Dragonite', replacement: 'p2' },
       { p1: 'Power Gem', p2: 'Dragon Dance' },
-    ])).toBe('replaces: → Dragonite, Power Gem · Dragon Dance');
+    ], NAMES)).toBe('Beta replaces: → Dragonite, Power Gem · Dragon Dance');
   });
 
   test('a step before it joins with the arrow, a step without the flag keeps the arrow form', () => {
@@ -82,14 +84,14 @@ describe('a replacement step', () => {
       { p1: '→ Keldeo', p2: '(waiting)', replacement: 'p1' },
       { p1: 'Hydro Pump', p2: 'Scald' },
       { p1: '(waiting)', p2: '→ Muk-Alola' },
-    ])).toBe('Earthquake · Protect → replaces: → Keldeo, Hydro Pump · Scald → → Muk-Alola');
+    ], NAMES)).toBe('Earthquake · Protect → Alpha replaces: → Keldeo, Hydro Pump · Scald → → Muk-Alola');
   });
 
   test('doubles: the slot that passes drops, and both sides read side by side', () => {
-    expect(formatLine([{ p1: '(waiting)', p2: 'pass + → Zamazenta-Crowned', replacement: 'p2' }, { p1: 'Protect + Protect', p2: 'Tailwind + Protect' }]))
-      .toBe('replaces: → Zamazenta-Crowned, Protect + Protect · Tailwind + Protect');
-    expect(formatLine([{ p1: '→ Rillaboom + pass', p2: '→ Amoonguss + → Incineroar', replacement: 'both' }]))
-      .toBe('replaces: → Rillaboom · → Amoonguss + → Incineroar');
+    expect(formatLine([{ p1: '(waiting)', p2: 'pass + → Zamazenta-Crowned', replacement: 'p2' }, { p1: 'Protect + Protect', p2: 'Tailwind + Protect' }], NAMES))
+      .toBe('Beta replaces: → Zamazenta-Crowned, Protect + Protect · Tailwind + Protect');
+    expect(formatLine([{ p1: '→ Rillaboom + pass', p2: '→ Amoonguss + → Incineroar', replacement: 'both' }], NAMES))
+      .toBe('Alpha replaces: → Rillaboom and Beta replaces: → Amoonguss + → Incineroar');
   });
 
   test('both orders of a passing slot, and a label with no pass is unchanged', () => {

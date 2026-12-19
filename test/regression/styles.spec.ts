@@ -356,6 +356,9 @@ describe('layout-css', () => {
       const name = rule(base, '.ps-topbar-match > .ps-player');
       expect(name).toMatch(/min-width:\s*\d/);
       expect(name).not.toMatch(/flex-shrink:\s*0/);
+      const second = rule(base, '.ps-versus > .ps-player');
+      expect(second).toMatch(/min-width:\s*\d/);
+      expect(second).not.toMatch(/flex-shrink:\s*0/);
     });
   });
 

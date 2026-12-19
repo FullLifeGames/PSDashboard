@@ -1,14 +1,15 @@
 import { writeFileSync } from 'node:fs';
 import { afterAll, describe, expect, test } from 'vitest';
+import { PRNG, type Battle, type Pokemon } from '@pkmn/sim';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { offeredDice, type DieOffer } from '../src/dice/offer';
 import { RecordingPRNG } from '../src/dice/prng';
 import { dieKey, type DieResult, type ForcedDie } from '../src/dice/types';
 import { watchBattle } from '../src/dice/watch';
 import { copyOf } from '../src/sim-ask/copy';
-import { playClicks, standing, type Mode, type Rules } from './dice-fixtures';
+import { playClicks, sampleCases, seedOf, standing, sweepSelection, type Mode, type Rules } from './dice-fixtures';
 import {
-  clicksAccepted, dexOfRules, forcedOn, isCharge, newTally, outfitBoard, picksOne, SWEEP_CASES, sweepBoard, sweepClicks, sweepMoves, type DexMove, type Tally,
+  clicksAccepted, dexOfRules, forcedOn, isCharge, newTally, outfitBoard, picksOne, SWEEP_CASES, sweepBoard, sweepClicks, sweepMoves, blockedHitPool, type DexMove, type Tally,
 } from './dice-sweep-support';
 
 await loadSimMods('gen9championsou');
@@ -140,6 +141,50 @@ describe.each(SWEEP_CASES)('the offer follows the state: $name', ({ rules, mode 
     expect(fixed).toEqual([{ name: { slot: 'p1a', moveId: 'furyattack', kind: 'hit-count' }, results: [{ hits: 5 }], fixedBy: dexOfRules(rules).abilities.get('skilllink').name }]);
   });
 
+  test('Loaded Dice offers the counts it rolls: 4 and 5 for a 2-to-5-hit move, 4 to 10 for Population Bomb', () => {
+    if (!has(rules, 'items', 'loadeddice')) return;
+    play('loadeddice');
+    const hitsOf = (move: string, item?: string): number[] =>
+      offerOn(move, item ? { item } : {}).filter(offer => offer.name.kind === 'hit-count').flatMap(offer => offer.results.map(result => ('hits' in result ? result.hits : -1)));
+    expect(hitsOf('bulletseed')).toEqual([2, 3, 4, 5]);
+    expect(hitsOf('bulletseed', 'Loaded Dice')).toEqual([4, 5]);
+    if (dexOfRules(rules).moves.get('populationbomb').exists) {
+      expect(hitsOf('populationbomb')).toEqual([]);
+      expect(hitsOf('populationbomb', 'Loaded Dice')).toEqual([4, 5, 6, 7, 8, 9, 10]);
+    }
+  });
+
+  test('a user that a contact hit can faint still offers the counts the die rolls', () => {
+    const dex = dexOfRules(rules);
+    if (!has(rules, 'abilities', 'roughskin') || !dex.species.get('Cinccino').exists || !dex.moves.get('tailslap').exists) return;
+    play('lowhp');
+    const offerAt = (a: { item?: string; ability?: string }) => {
+      const board = outfitBoard(rules, mode, { species: 'Cinccino', moves: ['tailslap'], ...a }, { species: 'Garchomp', ability: 'Rough Skin' });
+      board.sides[0].active[0]!.hp = 1;
+      return offeredDice(board, 'p1a', choice('tailslap')).filter(offer => offer.name.kind === 'hit-count');
+    };
+    const hitsOf = (offers: DieOffer[]): number[] => offers.flatMap(offer => offer.results.map(result => ('hits' in result ? result.hits : -1)));
+    expect(hitsOf(offerAt({}))).toEqual([2, 3, 4, 5]);
+    if (has(rules, 'items', 'loadeddice')) expect(hitsOf(offerAt({ item: 'Loaded Dice' }))).toEqual([4, 5]);
+    if (has(rules, 'abilities', 'skilllink')) expect(hitsOf(offerAt({ ability: 'Skill Link' }))).toEqual([5]);
+  });
+
+  test.each([
+    ['a foe in the air or underground', 'Garchomp', (foe: Pokemon) => void foe.addVolatile('fly')],
+    ['a foe the move cannot hurt', 'Gengar', () => undefined],
+    ['a foe behind a Substitute', 'Garchomp', (foe: Pokemon) => void foe.addVolatile('substitute')],
+  ] as const)('the hit counts stay offered against %s', (_scene, species, setup) => {
+    if (rules.generation < 4 || !dexOfRules(rules).species.get(species).exists) return;
+    play('hitsagainst');
+    const hitsOf = (item?: string): number[] => {
+      const board = outfitBoard(rules, mode, { species: FAST, moves: ['furyattack'], ...(item ? { item } : {}) }, { species });
+      setup(board.sides[1].active[0]!);
+      return offeredDice(board, 'p1a', choice('furyattack')).filter(offer => offer.name.kind === 'hit-count').flatMap(offer => offer.results.map(result => ('hits' in result ? result.hits : -1)));
+    };
+    expect(hitsOf()).toEqual([2, 3, 4, 5]);
+    if (has(rules, 'items', 'loadeddice')) expect(hitsOf('Loaded Dice')).toEqual([4, 5]);
+  });
+
   test('a stalling die exists on the second use only', () => {
     const dex = dexOfRules(rules);
     const move = ['protect', 'detect'].find(id => dex.moves.get(id).exists && dex.moves.get(id).gen <= dex.gen);
@@ -160,7 +205,68 @@ describe.each(SWEEP_CASES)('the offer follows the state: $name', ({ rules, mode 
 });
 
 describe('the offer rows played', () => {
-  test.each(['kingsrock', 'abilities', 'skilllink', 'stalling', 'gen2'])('%s', row => {
+  test.each(['kingsrock', 'abilities', 'skilllink', 'loadeddice', 'lowhp', 'hitsagainst', 'stalling', 'gen2'])('%s', row => {
     expect(played.get(row) ?? 0, row).toBeGreaterThan(0);
+  });
+});
+
+const SEEDS_PER_ROW = 120;
+
+function rolledHits(board: Battle, clicks: { p1: string; p2: string }): Set<number> {
+  const seen = new Set<number>();
+  for (let index = 1; index <= SEEDS_PER_ROW; index++) {
+    const copy = copyOf(board);
+    copy.prng = new PRNG(seedOf(index) as ConstructorParameters<typeof PRNG>[0]);
+    playClicks(copy, clicks);
+    for (const line of copy.log) if (line.startsWith('|-hitcount|')) seen.add(Number(line.split('|')[3]));
+  }
+  return seen;
+}
+
+describe.each(SWEEP_CASES)('the hit counts offered are the hit counts rolled, every multi-hit move: $name', ({ rules, mode }) => {
+  const { moves } = sweepMoves(rules, move => !!move.multihit, true, true);
+  const rows = moves.flatMap(move => [undefined, ...(has(rules, 'items', 'loadeddice') ? ['Loaded Dice'] : [])].map(item => [`${move.id} ${item ?? 'no item'}`, move, item] as const));
+
+  test.each(rows)('%s', (_label, move, item) => {
+    const board = outfitBoard(rules, mode, { species: FAST, moves: [move.id], ...(item ? { item } : {}) }, { species: 'Blissey' });
+    const clicks = sweepClicks(mode, move.target);
+    if (!clicksAccepted(board, clicks)) return;
+    const offers = offeredDice(board, 'p1a', choiceOf(move, mode)).filter(offer => offer.name.kind === 'hit-count');
+    const offered = [...new Set(offers.flatMap(offer => offer.results.map(result => ('hits' in result ? result.hits : -1))))].sort((a, b) => a - b);
+    const rolled = [...rolledHits(board, clicks)].sort((a, b) => a - b);
+    if (offered.length > 0) expect(offered, `${rules.name} ${mode} ${move.id} ${item}`).toEqual(rolled);
+    else if (!(move as unknown as { multiaccuracy?: boolean }).multiaccuracy) expect(rolled.length, `${rules.name} ${mode} ${move.id} ${item}: no die, one count`).toBeLessThanOrEqual(1);
+  });
+});
+
+const hitCountsOf = (offers: DieOffer[]): number[] =>
+  offers.filter(offer => offer.name.kind === 'hit-count').flatMap(offer => offer.results.map(result => ('hits' in result ? result.hits : -1)));
+
+describe.each(sampleCases(SWEEP_CASES.filter(({ rules }) => rules.generation >= 4)))('an ability or item that stops a multi-hit move still leaves the Hits row: $name', ({ rules, mode }) => {
+  const { types, pool } = blockedHitPool(rules);
+  const candidates = sweepSelection(pool, 'pool');
+
+  const controlSeeds = new Map<string, number | undefined>();
+  const landed = (moveId: string, foe: { ability?: string; item?: string }, seed: number): boolean => {
+    const board = outfitBoard(rules, mode, { species: FAST, moves: [moveId] }, { species: 'Blissey', ...foe });
+    const copy = copyOf(board);
+    copy.prng = new PRNG(seedOf(seed) as ConstructorParameters<typeof PRNG>[0]);
+    playClicks(copy, sweepClicks(mode, 'normal'));
+    return copy.log.some(line => line.startsWith('|-hitcount|'));
+  };
+
+  test.each(candidates)('%s', { timeout: 120_000 }, (_label, kind, name) => {
+    const foe = kind === 'abilities' ? { ability: name } : { item: name };
+    for (const moveId of types.values()) {
+      if (!controlSeeds.has(moveId)) controlSeeds.set(moveId, [1, 2, 3, 4, 5, 6].find(candidate => landed(moveId, {}, candidate)));
+      const seed = controlSeeds.get(moveId);
+      if (seed === undefined || landed(moveId, foe, seed)) continue;
+      const offerWith = (item?: string): number[] => hitCountsOf(offeredDice(
+        outfitBoard(rules, mode, { species: FAST, moves: [moveId], ...(item ? { item } : {}) }, { species: 'Blissey', ...foe }), 'p1a',
+        { kind: 'move', moveId, moveName: moveId, ...(mode === 'doubles' ? { targetLoc: 1 } : {}) },
+      ));
+      expect(offerWith(), `${name} against ${moveId}`).toEqual([2, 3, 4, 5]);
+      if (has(rules, 'items', 'loadeddice') && !(kind === 'items' && name === 'Loaded Dice')) expect(offerWith('Loaded Dice'), `${name} against ${moveId} with Loaded Dice`).toEqual([4, 5]);
+    }
   });
 });
