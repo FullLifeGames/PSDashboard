@@ -1,6 +1,6 @@
-import type { NoChoiceSlot, SideAnalysis } from '../analysis.ts';
+import type { HeldSlot, NoChoiceSlot, SideAnalysis } from '../analysis.ts';
 import type { KoOddsInfo } from '../types.ts';
-import { actedLabel, splitCombinedLabel } from '../turn-analysis/played-match.ts';
+import { actedLabel, splitCombinedLabel, standInSlots } from '../turn-analysis/played-match.ts';
 import { chanceGapText, winDeltaText, winPctText } from '../winprob.ts';
 
 export const phrase = (label: string): string => {
@@ -79,7 +79,7 @@ export const NEVER_ACTED_WORDS = 'knocked out before it moved, so the log shows 
 export const GAME_ENDED_WORDS = 'cut off by the end of the game, so the log shows no choice';
 
 /** The played label without the slots that had no choice. */
-export const playedLabel = (side: SideAnalysis): string => actedLabel(side.played!.label, side.noChoiceSlots);
+export const playedLabel = (side: SideAnalysis): string => actedLabel(side.played!.label, standInSlots(side));
 
 /** "<Pokémon> was <reason>" when the one slot without a choice has a name, else "<owner> partner was <reason>". */
 export const partnerWas = (owner: string, side: SideAnalysis): string => {
@@ -101,7 +101,7 @@ export const playedBest = (side: SideAnalysis) =>
 /** The true best, unless it is mechanically null and a co-optimal one exists; `swapped` says to drop the PV line. */
 export const displayBest = (side: SideAnalysis): { label: string; ev: number; swapped: boolean } => {
   const shown = side.bestNull?.alternative ?? side.best!;
-  return { label: actedLabel(shown.label, side.noChoiceSlots), ev: shown.ev, swapped: !!side.bestNull?.alternative };
+  return { label: actedLabel(shown.label, standInSlots(side)), ev: shown.ev, swapped: !!side.bestNull?.alternative };
 };
 
 /** Regret is best minus played ev on the [−1, 1] score scale, so it reaches 2; above this the card shows chances. */
@@ -115,7 +115,7 @@ export const regretText = (regret: number, from: number, to: number, faintedFrac
 export interface MisplayExtras {
   /** The body fell before it moved; `played` is the engine's stand-in label, so the display gives its chance. */
   neverActed?: { ev: number; faintedFraction?: number };
-  noChoice?: NoChoiceSlot[];
+  noChoice?: (NoChoiceSlot | HeldSlot)[];
   /** The two values the grade reads (shown best, played) and the share they print at. */
   span?: { from: number; to: number; faintedFraction?: number };
 }
@@ -131,7 +131,7 @@ export const neverActedFor = (side: SideAnalysis): Pick<MisplayExtras, 'neverAct
     : {};
 
 const noChoiceFor = (side: SideAnalysis): Pick<MisplayExtras, 'noChoice'> =>
-  side.noChoiceSlots?.length ? { noChoice: side.noChoiceSlots } : {};
+  standInSlots(side).length > 0 ? { noChoice: [...(side.noChoiceSlots ?? []), ...(side.heldSlots ?? [])].sort((a, b) => a.slot - b.slot) } : {};
 
 export const misplayExtrasFor = (side: SideAnalysis) => ({ ...regretSpanFor(side), ...neverActedFor(side), ...noChoiceFor(side) });
 

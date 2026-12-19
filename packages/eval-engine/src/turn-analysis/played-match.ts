@@ -169,8 +169,8 @@ export function referenceForSide(
   return referenceRow(options, playedChoice, noChoiceSlots(played, side, options[0]?.choice.split(',').length ?? 0));
 }
 
-export const hiddenSlots = (side: Pick<SideAnalysis, 'playedSlots' | 'noChoiceSlots' | 'heldSlots'>): number =>
-  Math.max(0, (side.playedSlots?.filter(action => action === null).length ?? 1) - standInSlots(side).length);
+export const hiddenSlots = (side: Pick<SideAnalysis, 'playedSlots' | 'noChoiceSlots'>): number =>
+  Math.max(0, (side.playedSlots?.filter(action => action === null).length ?? 1) - (side.noChoiceSlots?.length ?? 0));
 
 /** The played line rests on a stand-in: a singles body KO'd before it acted, or a doubles slot with no action. */
 export const standsIn = (side: Pick<SideAnalysis, 'neverActed' | 'noChoiceSlots'>): boolean =>

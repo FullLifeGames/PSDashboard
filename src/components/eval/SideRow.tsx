@@ -48,7 +48,7 @@ function PlayedCell({ name, side, names, foeNames, host }: Pick<RowProps, 'name'
           · {noChoice}
         </span>
       )}
-      {side.playedPartial && hiddenSlots(side) > 0 && (
+      {side.playedPartial && hiddenSlots(side) > (side.heldSlots?.length ?? 0) && (
         <span
           style={{ color: '#778' }}
           title="One slot's choice was never visible (flinched or asleep); graded in the player's favor against the best combo the observed action allows."

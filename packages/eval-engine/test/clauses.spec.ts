@@ -112,6 +112,18 @@ describe('every clause on a partial side names the hidden slot', () => {
     expect(sideClause('Alpha', { ...named, noChoiceSlots: undefined }, quiet)).toContain("Partner's action hidden");
   });
 
+  test('a held slot leaves the played label like a fallen slot: the verdict names the slot that moved', () => {
+    const played = choice('move protect, move bodypress 1', 'Protect + Body Press→Calyrex-Ice', 0.1);
+    const best = choice('move astralbarrage, move bodypress 1', 'Astral Barrage + Body Press→Calyrex-Ice', 0.25);
+    const held = side({
+      played, best, safe: best, regret: 0.25, tier: 'mistake', playedPartial: true,
+      playedSlots: [null, { kind: 'move', name: 'Body Press' }], heldSlots: [{ slot: 0, reason: 'flinch' }],
+    });
+    const text = sideClause('Alpha', held, quiet)!;
+    expect(text).toContain('Alpha played Body Press→Calyrex-Ice (');
+    expect(text).not.toMatch(/played Protect|Protect and/);
+  });
+
   describe.each([
     ['fell', 'knocked out before it moved, so the log shows no choice'],
     ['ended', 'cut off by the end of the game, so the log shows no choice'],
