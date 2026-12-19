@@ -30,7 +30,7 @@ export function playedSlotsLabel(side: SideAnalysis, own?: readonly string[], fo
       if (action.kind === 'switch') return `→ ${action.species ?? action.name}`;
       const target = action.targetLoc && (!host || picksTarget(host.rules, action.name)) ? targetOf(action.targetLoc) : undefined;
       const move = target ? `${action.name}→${target}` : action.name;
-      return move;
+      return action.tera ? `Tera + ${move}` : action.mega ? `Mega + ${move}` : action.ultra ? `Ultra + ${move}` : move;
     })
     .join(' + ');
 }

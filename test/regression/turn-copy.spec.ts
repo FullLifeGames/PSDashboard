@@ -1,6 +1,6 @@
 import { test, expect, describe } from 'vitest';
 import { TIER_THRESHOLDS, winDeltaText, winPctText, winPercent, type RankedChoice, type SideAnalysis, type TurnAnalysis } from '@fulllifegames/eval-engine';
-import { comparisonTarget, ENGINE_EQUIVALENT_EPSILON, engineChoice, evTitle, inaccuracyView, leadGradeSize, NEVER_ACTED_WORDS, noChoiceOf, playedTextFor, regretView, RISK_DISPLAY_GAP } from '../../src/components/eval/turn-copy';
+import { comparisonTarget, ENGINE_EQUIVALENT_EPSILON, engineChoice, evTitle, inaccuracyView, leadGradeSize, NEVER_ACTED_WORDS, noChoiceOf, playedSlotsLabel, playedTextFor, regretView, RISK_DISPLAY_GAP } from '../../src/components/eval/turn-copy';
 
 const ranked = (label: string, ev: number, worstCase = ev - 0.2): RankedChoice =>
   ({ choice: label.toLowerCase(), label, ev, expected: ev, worstCase, punishedBy: null });
@@ -67,6 +67,13 @@ describe('turn copy', () => {
     expect(engineChoice(held)?.shown).toBe('Tailwind + Protect');
     expect(engineChoice({ ...held, heldSlots: undefined, noChoiceSlots: [{ slot: 1, reason: 'fell' }] })?.shown).toBe('Tailwind');
     expect(noChoiceOf({ p1: held, p2: side({}) } as TurnAnalysis, { p1: ['Whimsicott', 'Charizard'] })?.p1).toEqual({ slots: [{ slot: 1 }], words: 'Charizard flinched' });
+  });
+
+  test('the played label of a slot keeps its Tera, Mega or Ultra, on a held turn and a fallen one', () => {
+    const slots = [{ kind: 'move', name: 'Extreme Speed', targetLoc: 1, tera: true }, { kind: 'move', name: 'Protect', mega: true }, { kind: 'move', name: 'Hyper Voice', ultra: true }] as SideAnalysis['playedSlots'];
+    expect(playedSlotsLabel(side({ playedSlots: slots }), [], ['Rillaboom'])).toBe('Tera + Extreme Speed→Rillaboom + Mega + Protect + Ultra + Hyper Voice');
+    const held = playedTextFor(side({ playedSlots: [{ kind: 'move', name: 'Extreme Speed', targetLoc: 1, tera: true }, null] as SideAnalysis['playedSlots'], played: ranked('Tera + Extreme Speed→Rillaboom + Protect', 0.7), heldSlots: [{ slot: 1, reason: 'flinch' }] }), ['Dragonite', 'Chien-Pao'], ['Rillaboom']);
+    expect(held.playedText).toContain('Tera + Extreme Speed→Rillaboom');
   });
 
   test('doubles: a played move names its target like the engine label does, a foe by its slot and an ally by its own', () => {
