@@ -132,7 +132,7 @@ describe('MatrixDialogButton', () => {
   test.each([
     ['Doubles OU 2663093831 t7', 'fell'],
     ['Champions VGC 2682637901 t6', 'ended'],
-  ] as const)('%s: a doubles side with a slot that showed no choice outlines its reference row as played and tags the list head as engine, with no worst cell; the other side keeps both (%s)', async (_scene, reason) => {
+  ] as const)('%s: a doubles side with a slot that showed no choice outlines its reference row as fits and tags the list head as engine, with no worst cell; the other side keeps both (%s)', async (_scene, reason) => {
     const { result, analysis } = doubles();
     const patched: TurnAnalysis = { ...analysis, p1: { ...analysis.p1, noChoiceSlots: [{ slot: 0, reason }] } };
     renderButton({ result, analysis: patched });
@@ -140,15 +140,40 @@ describe('MatrixDialogButton', () => {
     const table = screen.getByRole('table');
     const reference = headerOf(table, 'Fake Out → Rillaboom 2 + Spore → Tornadus 2');
     const head = headerOf(table, 'Fake Out → Rillaboom 0 + Spore → Tornadus 0');
-    expect(headerOf(table, 'Fake Out → Rillaboom 5 + Spore → Tornadus 5')).not.toHaveTextContent(/played/);
-    expect(reference).toHaveTextContent(/played/);
-    expect(reference).not.toHaveTextContent(/engine/);
+    expect(headerOf(table, 'Fake Out → Rillaboom 5 + Spore → Tornadus 5')).not.toHaveTextContent(/played|fits/);
+    expect(reference).toHaveTextContent(/fits/);
+    expect(reference).not.toHaveTextContent(/played|engine/);
     expect(head).toHaveTextContent(/engine/);
-    expect(head).not.toHaveTextContent(/played/);
+    expect(head).not.toHaveTextContent(/played|fits/);
     expect(headerOf(table, 'Tailwind 9 + Grassy Glide → Incineroar 9')).toHaveTextContent(/played/);
-    expect(within(table).queryAllByText('played')).toHaveLength(2);
+    expect(within(table).queryAllByText('played')).toHaveLength(1);
+    expect(within(table).queryAllByText('fits')).toHaveLength(1);
     expect(within(table).getAllByText('engine')).toHaveLength(2);
     expect(within(table).getAllByText(/worst/)).toHaveLength(1);
+  });
+
+  test('doubles: a side whose slot was held keeps the row of its fill but tags it fits, with a title that says the slot\'s move never showed', async () => {
+    const { result, analysis } = doubles();
+    const patched: TurnAnalysis = { ...analysis, p1: { ...analysis.p1, playedSlots: [null, { kind: 'move', name: 'Grassy Glide' }], heldSlots: [{ slot: 0, reason: 'flinch' }] } };
+    renderButton({ result, analysis: patched });
+    await userEvent.click(screen.getByRole('button', { name: 'Open matrix' }));
+    const table = screen.getByRole('table');
+    const fill = headerOf(table, analysis.p1.played!.label);
+    expect(fill).toHaveTextContent(/fits/);
+    expect(fill).not.toHaveTextContent(/played/);
+    expect(within(fill).getByText('fits')).toHaveAttribute('title', expect.stringContaining("move never showed"));
+    expect(headerOf(table, 'Tailwind 9 + Grassy Glide → Incineroar 9')).toHaveTextContent(/played/);
+    expect(within(table).queryAllByText('fits')).toHaveLength(1);
+  });
+
+  test('singles: a turn stopped by a named move keeps its played mark, the player clicked that move', async () => {
+    const { result, analysis } = singles();
+    const patched: TurnAnalysis = { ...analysis, p1: { ...analysis.p1, prevented: 'move: Taunt', heldSlots: [{ slot: 0, reason: 'move: Taunt', named: 'Swords Dance' }] } };
+    renderButton({ result, analysis: patched });
+    await userEvent.click(screen.getByRole('button', { name: 'Open matrix' }));
+    const table = screen.getByRole('table');
+    expect(headerOf(table, 'Swords Dance')).toHaveTextContent(/played/);
+    expect(within(table).queryAllByText('fits')).toHaveLength(0);
   });
 
   test('a played pair that is also the engine pair, and a cell that is worst for both, mark once each', async () => {

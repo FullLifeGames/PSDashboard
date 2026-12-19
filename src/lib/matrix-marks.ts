@@ -1,4 +1,4 @@
-import { standsIn, type EvalMatrix, type EvalResult, type RankedChoice, type TurnAnalysis } from '@fulllifegames/eval-engine';
+import { standsIn, type EvalMatrix, type EvalResult, type RankedChoice, type SideAnalysis, type TurnAnalysis } from '@fulllifegames/eval-engine';
 import { worstReply } from './worst-reply';
 
 export type MatrixCellAt = readonly [row: number, column: number];
@@ -11,6 +11,7 @@ export interface MatrixMarks {
   bestColumn: number | null;
   worstP1: MatrixCellAt | null;
   worstP2: MatrixCellAt | null;
+  fits: { p1: boolean; p2: boolean };
 }
 
 function indexOnAxis(choices: readonly string[] | undefined, labels: readonly string[], entry: Pick<RankedChoice, 'choice' | 'label'> | null | undefined): number | null {
@@ -38,6 +39,8 @@ function playedMark(analysis: TurnAnalysis, side: Side): RankedChoice | null {
   return standsIn(own) ? null : own.played;
 }
 
+const fitsOnly = (own: SideAnalysis): boolean => (own.noChoiceSlots?.length ?? 0) > 0 || ((own.heldSlots?.length ?? 0) > 0 && own.playedSlots !== undefined);
+
 const engineMark = (result: EvalResult, analysis: TurnAnalysis, side: Side): RankedChoice | null | undefined =>
   standsIn(analysis[side]) ? result.perSide[side][0] : analysis[side].best;
 
@@ -53,5 +56,6 @@ export function matrixMarks(result: EvalResult, matrix: EvalMatrix, analysis: Tu
     bestColumn: indexOnAxis(matrix.p2Choices, matrix.p2Labels, engineMark(result, analysis, 'p2')),
     worstP1: worstCell(result, matrix, 'p1', p1Played),
     worstP2: worstCell(result, matrix, 'p2', p2Played),
+    fits: { p1: fitsOnly(analysis.p1), p2: fitsOnly(analysis.p2) },
   };
 }
