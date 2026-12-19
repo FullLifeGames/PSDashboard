@@ -39,7 +39,9 @@ function Row({ row }: { row: BringRowView }) {
           <span className="bring-slot">{row.gap ?? row.waiting}</span>
         </span>
       </span>
-      {lines.length > 0 && <span className="ps-eval-line">{lines.join(' · ')}</span>}
+      {lines.length > 0
+        ? <span className="ps-eval-line">{lines.join(' · ')}</span>
+        : row.waiting !== null && <span className="ps-eval-line" aria-hidden="true">{'\u00a0'}</span>}
     </li>
   );
 }
