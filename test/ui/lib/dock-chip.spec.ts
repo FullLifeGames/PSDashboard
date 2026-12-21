@@ -58,6 +58,15 @@ describe('chipPlaceholder', () => {
     expect(chipPlaceholder({ ...base, played: { kind: 'move', name: 'Rock Slide' } })).toBe('played: Rock Slide · choose');
     expect(chipPlaceholder({ ...base, played: { kind: 'switch', name: 'Kingambit' } })).toBe('played: → Kingambit · choose');
   });
+
+  test('a held slot names what held it; every other empty chip keeps its text', () => {
+    expect(chipPlaceholder({ ...base, held: { reason: 'flinch' } })).toBe('flinched · choose');
+    expect(chipPlaceholder({ ...base, held: { reason: 'slp' } })).toBe('was asleep · choose');
+    expect(chipPlaceholder({ ...base, held: { reason: 'move: Taunt', named: 'Tera Blast' } })).toBe('Taunt stopped Tera Blast · choose');
+    expect(chipPlaceholder({ ...base, held: null })).toBe('no logged move · choose');
+    expect(chipPlaceholder({ ...base, hasRecord: false, held: { reason: 'flinch' } })).toBe('choose');
+    expect(chipPlaceholder({ ...base, nobodyLeft: true, held: { reason: 'flinch' } })).toBe('fainted · no one left');
+  });
   test('without a played record the slot reads "choose"; a forced replacement and an empty bench say their own', () => {
     expect(chipPlaceholder({ ...base, hasRecord: false })).toBe('choose');
     expect(chipPlaceholder({ ...base, forceSwitch: true })).toBe('choose a replacement');

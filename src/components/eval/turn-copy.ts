@@ -39,8 +39,8 @@ export function playedSlotsLabel(side: SideAnalysis, own?: readonly string[], fo
 export const NEVER_ACTED_WORDS = 'knocked out before it moved, so the log shows no choice';
 export const GAME_ENDED_WORDS = 'cut off by the end of the game, so the log shows no choice';
 
-export function neverActedText(side: { played: { ev: number } | null; faintedFraction?: number }): string {
-  return `${NEVER_ACTED_WORDS}${side.played ? ` · staying in ${winPctText(side.played.ev, side.faintedFraction)}` : ''}`;
+export function neverActedText(side: { played: { ev: number } | null; faintedFraction?: number }, pokemon?: string): string {
+  return `${pokemon ? `${pokemon} was ` : ''}${NEVER_ACTED_WORDS}${side.played ? ` · staying in ${winPctText(side.played.ev, side.faintedFraction)}` : ''}`;
 }
 
 type StandIn = NoChoiceSlot | HeldSlot;
@@ -76,7 +76,7 @@ export function noChoiceOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | un
 }
 
 export function playedTextFor(side: SideAnalysis, names?: readonly string[], foeNames?: readonly string[], host?: { readonly rules: GameRules }): { acted: boolean; playedText: string; noChoice?: string } {
-  if (side.neverActed) return { acted: false, playedText: neverActedText(side) };
+  if (side.neverActed) return { acted: false, playedText: neverActedText(side, names?.[0]) };
   const playedRawName = playedRawLabel(side);
   const slotText = playedSlotsLabel(side, names, foeNames, host);
   const standIn = standInsOf(side);

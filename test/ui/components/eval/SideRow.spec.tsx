@@ -137,10 +137,10 @@ describe('SideRow', () => {
     ['forced', 'Charizard was forced out'],
     ['drag', 'Charizard was dragged out'],
   ])('doubles: the slot that held (%s) reads its words beside the slot that moved, and no fill (VGC and Champions VGC share the row)', (reason, words) => {
-    const pair = rankedChoice('move tailwind, move protect', 'Tailwind + Protect', 0.28);
+    const pair = rankedChoice('move tailwind, move protect', 'Tailwind + Protect', 0.28, { worstCase: -0.1 });
     render(<SideRow name="Alice" side={sideAnalysis({ playedRaw: null, playedSlots: [{ kind: 'move', name: 'Tailwind' }, null], played: pair, best: pair, safe: pair, playedPartial: true, heldSlots: [{ slot: 1, reason }] })} names={['Whimsicott', 'Charizard']} />);
     expect(document.body.textContent).toContain(`played Tailwind (${winPctText(0.28)})`);
-    expect(screen.getByText(`· ${words}`)).toBeInTheDocument();
+    expect(document.body.textContent).toMatch(new RegExp(`\\(\\d+%\\)· ${words}· risked`));
     expect(document.body.textContent).not.toMatch(/Protect|partner unseen/);
   });
 
@@ -271,9 +271,9 @@ describe('SideRow', () => {
   test('singles: a body knocked out before it moved says so, names the stand-in\'s chance and the engine\'s move, and earns no tick', () => {
     const standIn = rankedChoice('move painsplit', 'stayed in (KO’d before acting)', 0.11);
     const best = rankedChoice('move painsplit', 'Pain Split', 0.11);
-    render(<SideRow name="Alice" side={sideAnalysis({ playedRaw: null, played: standIn, best, safe: best, neverActed: true, prevented: 'faint' })} />);
+    render(<SideRow name="Alice" side={sideAnalysis({ playedRaw: null, played: standIn, best, safe: best, neverActed: true, prevented: 'faint' })} names={['Medicham']} />);
     expect(document.body.textContent).not.toMatch(/stayed in|KO’d|played /);
-    expect(screen.getByText(/knocked out before it moved/)).toHaveTextContent(`knocked out before it moved, so the log shows no choice · staying in ${winPctText(0.11)}`);
+    expect(screen.getByText(/knocked out before it moved/)).toHaveTextContent(`Medicham was knocked out before it moved, so the log shows no choice · staying in ${winPctText(0.11)}`);
     expect(screen.queryByText(/the engine's move/)).toBeNull();
     expect(screen.getByText(/engine:/)).toHaveTextContent(`engine: Pain Split (${winPctText(0.11)})`);
     expect(screen.queryByText(/risked/)).toBeNull();

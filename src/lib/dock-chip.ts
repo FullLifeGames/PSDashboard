@@ -1,5 +1,5 @@
 import { toId } from '@fulllifegames/replay-core';
-import type { BranchMoveModifier, BranchMoveOption, BranchSlotChoice, BranchSwitchOption } from '@fulllifegames/eval-engine';
+import { heldWords, type BranchMoveModifier, type BranchMoveOption, type BranchSlotChoice, type BranchSwitchOption, type HeldSlot } from '@fulllifegames/eval-engine';
 import { shownType } from './move-damage-text';
 import type { PlayedPick } from './played-pick';
 
@@ -35,7 +35,7 @@ export function chipOrigin(choice: BranchSlotChoice | null, seedChoice: BranchSl
 export type EngineWait = 'pending' | 'busy';
 
 /** The text of an empty chip; `hasRecord`: the position has a played record (a replay turn) to seed from. */
-export function chipPlaceholder({ forceSwitch, nobodyLeft, partnerSwitching, played, hasRecord, engine, deferred, commanding }: {
+export function chipPlaceholder({ forceSwitch, nobodyLeft, partnerSwitching, played, hasRecord, engine, deferred, commanding, held }: {
   forceSwitch: boolean; nobodyLeft: boolean; played: Pick<PlayedPick, 'kind' | 'name'> | null; hasRecord: boolean; engine?: EngineWait | null;
   /** The engine's pick for this slot, held back while its tray is open. */
   deferred?: Pick<PlayedPick, 'kind' | 'name'> | null;
@@ -43,6 +43,7 @@ export function chipPlaceholder({ forceSwitch, nobodyLeft, partnerSwitching, pla
   commanding?: boolean;
   /** Another slot of the side must switch (pivot move, Parting Shot): the fainted slot's replacement follows. */
   partnerSwitching?: boolean;
+  held?: Pick<HeldSlot, 'reason' | 'named'> | null;
 }): string {
   if (nobodyLeft) return partnerSwitching ? 'fainted · waits for the switch' : 'fainted · no one left';
   if (commanding) return 'commanding · no choice';
@@ -51,7 +52,8 @@ export function chipPlaceholder({ forceSwitch, nobodyLeft, partnerSwitching, pla
   if (forceSwitch) return 'choose a replacement';
   if (engine === 'busy') return 'engine busy with the game analysis';
   if (played) return `played: ${played.kind === 'move' ? played.name : `→ ${played.name}`} · choose`;
-  return hasRecord ? 'no logged move · choose' : 'choose';
+  if (!hasRecord) return 'choose';
+  return held ? `${heldWords({ slot: 0, ...held }, '').trim()} · choose` : 'no logged move · choose';
 }
 
 export type ChipAside = { kind: 'type'; type: string } | { kind: 'sprite'; species: string };

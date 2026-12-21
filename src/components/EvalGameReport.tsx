@@ -99,7 +99,7 @@ function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor, slotName
       <SettingsBadge turn={misplay.turn} settingsFor={settingsFor} />
       <span style={{ color: tone }}>{playerNames[sideIndex(misplay.side)]}</span>
       <span style={{ color: '#aab' }}>
-        {misplay.neverActed ? neverActedText({ played: { ev: misplay.neverActed.ev }, faintedFraction: misplay.neverActed.faintedFraction }) : misplay.noChoice ? `${misplay.played} · ${noChoiceText(misplay.noChoice, slotNames)}` : misplay.played}
+        {misplay.neverActed ? neverActedText({ played: { ev: misplay.neverActed.ev }, faintedFraction: misplay.neverActed.faintedFraction }, slotNames?.[0]) : misplay.noChoice ? `${misplay.played} · ${noChoiceText(misplay.noChoice, slotNames)}` : misplay.played}
       </span>
       {misplay.sacrifice
         ? <span style={{ color: tone }}>sack</span>

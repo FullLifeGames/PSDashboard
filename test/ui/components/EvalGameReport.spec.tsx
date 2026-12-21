@@ -31,6 +31,9 @@ describe('EvalGameReport', () => {
     render(<EvalGameReport report={report} playerNames={names} />);
     const idle = within(chip(4));
     expect(idle.getByText(/^knocked out before it moved, so the log shows no choice · staying in \d+%$/)).toBeInTheDocument();
+    cleanup();
+    render(<EvalGameReport report={report} playerNames={names} slotNamesAt={(turn, key) => (turn === 4 && key === 'p2' ? ['Medicham'] : undefined)} />);
+    expect(within(chip(4)).getByText(/^Medicham was knocked out before it moved, so the log shows no choice · staying in \d+%$/)).toBeInTheDocument();
     expect(chip(4)).not.toHaveTextContent('stayed in');
     expect(chip(4)).not.toHaveTextContent('KO’d before acting');
     expect(within(chip(6)).getByText('Stone Edge')).toBeInTheDocument();

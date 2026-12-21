@@ -17,6 +17,18 @@ describe('the win-path words', () => {
     expect(views.every(view => view.block === null && view.headline === null)).toBe(true);
   });
 
+  test.each([
+    { game: 'singles', extra: {} },
+    { game: 'doubles and VGC', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const } },
+  ])('$game: an empty best chance names the proof above it when that side wins in the proof', ({ extra }) => {
+    const never = { playedNeverActed: true, playedLabel: 'stayed in (KO’d before acting)', ...extra };
+    const [stopped] = winStepViews([step('stronger', 'stopped')], ctx({ ...never, proofMass: 0.56 }));
+    expect(stopped.title).toContain('The best chance');
+    expect(stopped.empty).toBe('Stopped at the search limit; the proof above wins in 56 % of the dice.');
+    const [alone] = winStepViews([step('stronger', 'stopped')], ctx(never));
+    expect(alone.empty).toBe('Stopped at the search limit; nothing found so far.');
+  });
+
   test('a stopped step and a failed one each have one sentence', () => {
     const [stopped, failed] = winStepViews([step('luck', 'stopped'), step('stronger', 'failed', { error: 'broke' })], ctx());
     expect(stopped.empty).toBe('Stopped at the search limit; nothing found so far.');
@@ -232,6 +244,20 @@ describe('the words of the winner\'s line', () => {
       expect(view.headline).toContain('wins within 1 turn on a 4 % critical hit and a 10 % critical hit.');
       const [plain] = winStepViews([step('stronger', 'found', { chance: 0.59, turns: 1, line: { ...singlesLine, for: [] } })], proof({ turns: 1, mass: 0.59 }));
       expect(plain.headline).not.toContain('critical');
+    });
+
+    test.each([
+      { game: 'singles', extra: {}, base: singlesLine, turns: 3, clause: 'wins within 3 turns if Brave Bird knocks out (10 of 16 rolls).' },
+      { game: 'doubles and VGC', extra: { playerNames: DOUBLES_NAMES, doubles: true, side: 'p1' as const }, base: doublesLine, turns: 2, clause: 'wins within 2 turns if Behemoth Bash knocks out (12 of 16 rolls).' },
+    ])('$game: a line that rests on a KO roll names it like the critical hit', ({ extra, base, turns, clause }) => {
+      const [view] = winStepViews([step('stronger', 'found', { chance: 0.59, turns, line: base })], proof({ ...extra, turns, mass: 0.59 }));
+      expect(view.headline).toContain(clause);
+    });
+
+    test('a KO roll that misses reads "does not KO", and a critical hit joins it with and', () => {
+      const missed = { ...singlesLine, steps: singlesLine.steps.map(entry => ({ ...entry, dice: entry.dice.map(die => ('ko' in die && die.ko ? { ...die, die: { ...die.die, result: { step: 3 } } } : die)) })) };
+      const [view] = winStepViews([step('stronger', 'found', { chance: 0.59, turns: 3, line: missed })], proof({ turns: 3, mass: 0.59 }));
+      expect(view.headline).toContain('wins within 3 turns if Brave Bird does not KO (6 of 16 rolls).');
     });
 
     test.each(games)('$game: a line without a shown die keeps the sentence', ({ extra, base }) => {

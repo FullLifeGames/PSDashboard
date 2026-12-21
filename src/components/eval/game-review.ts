@@ -108,12 +108,12 @@ function rowLines(args: ReviewArgs, analysis: TurnAnalysis, side: Side): ReviewL
 }
 
 function playedLine(side: SideAnalysis, played: RankedChoice, args: ReviewArgs, analysis: TurnAnalysis, key: Side): string {
-  if (side.neverActed) return neverActedText(side);
+  const actives = activeNamesAt(args.host.snapshotAt?.(analysis.turn) ?? args.host.snapshot);
+  const names = actives?.[key];
+  if (side.neverActed) return neverActedText(side, names?.[0]);
   const value = winPctText(played.ev, side.faintedFraction);
   const standIn = standInsOf(side);
   if (!standIn.length) return `played ${played.label} ${value}`;
-  const actives = activeNamesAt(args.host.snapshotAt?.(analysis.turn) ?? args.host.snapshot);
-  const names = actives?.[key];
   const moved = playedSlotsLabel(side, names, actives?.[key === 'p1' ? 'p2' : 'p1'], args.host) ?? played.label;
   return `played ${moved} ${value} · ${noChoiceText(standIn, names)}`;
 }

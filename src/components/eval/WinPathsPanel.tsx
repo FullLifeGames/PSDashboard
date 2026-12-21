@@ -83,8 +83,10 @@ const titleOf = (question: WinPathsQuestion, player: string): string => (questio
 
 function viewsOf(run: WinPathsRun, question: WinPathsQuestion, winPaths: WinPathsHost, props: Pick<WinPathsPanelProps, 'host' | 'playerNames' | 'doubles'>): WinStepView[] {
   const { turn, side } = run;
+  const proof = winPaths.proofAt(turn);
   return winStepViews(run.steps, {
-    ...props, turn, side, question, turns: question === 'proof' ? winPaths.proofAt(turn)?.turns : undefined, mass: question === 'proof' ? winPaths.proofAt(turn)?.mass : undefined,
+    ...props, turn, side, question, turns: question === 'proof' ? proof?.turns : undefined, mass: question === 'proof' ? proof?.mass : undefined,
+    proofMass: question === 'lost' && proof?.side === side ? proof.mass : undefined,
     playedLabel: winPaths.playedLabel(turn, side), playedNeverActed: winPaths.playedNeverActed?.(turn, side),
     playedNoChoice: winPaths.playedNoChoice?.(turn, side), playedHeld: winPaths.playedHeld?.(turn, side),
   });
