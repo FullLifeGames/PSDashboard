@@ -39,5 +39,8 @@
 }
 
 @media (max-width: 1050px) {
-  .ps-lead .ps-dock-bar { max-height: calc(60 * var(--ps-vh)); overflow-y: auto; }
+  .ps-lead { max-height: calc(33 * var(--ps-vh)); grid-template-rows: auto minmax(0, 1fr); }
+  .ps-lead .ps-dock-anchor { display: grid; min-height: 0; }
+  .ps-lead .ps-dock-bar { min-height: 0; overflow-y: auto; }
+  .ps-lead .ps-execute-btn { position: sticky; bottom: 0; }
 }
