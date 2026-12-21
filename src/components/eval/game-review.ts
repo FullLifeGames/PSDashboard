@@ -1,7 +1,7 @@
 import { actedLabel, lostGround, replacesText, winPctText, type EvalLine, type EvalResult, type RankedChoice, type SideAnalysis, type TurnAnalysis, type VerdictTier } from '@fulllifegames/eval-engine';
 import { linesForMode } from '../../lib/worst-reply';
 import { activeNamesAt, lineBlocks, ranksOf, type LineBlockView, type LineNoChoice, type LineReply, type LinesHost } from '../../lib/line-view';
-import { cardLines, engineChoice, neverActedOf, neverActedText, inaccuracyView, noChoiceOf, noChoiceText, playedSlotsLabel, regretView, rowValueTexts } from './turn-copy';
+import { cardLines, engineChoice, neverActedOf, neverActedText, inaccuracyView, noChoiceOf, noChoiceText, playedSlotsLabel, regretView, rowValueTexts, standInsOf } from './turn-copy';
 
 
 type Side = 'p1' | 'p2';
@@ -108,11 +108,14 @@ function rowLines(args: ReviewArgs, analysis: TurnAnalysis, side: Side): ReviewL
 }
 
 function playedLine(side: SideAnalysis, played: RankedChoice, args: ReviewArgs, analysis: TurnAnalysis, key: Side): string {
-  if (side.neverActed) return neverActedText(side);
+  const actives = activeNamesAt(args.host.snapshotAt?.(analysis.turn) ?? args.host.snapshot);
+  const names = actives?.[key];
+  if (side.neverActed) return neverActedText(side, names?.[0]);
   const value = winPctText(played.ev, side.faintedFraction);
-  if (!side.noChoiceSlots?.length) return `played ${played.label} ${value}`;
-  const names = activeNamesAt(args.host.snapshotAt?.(analysis.turn) ?? args.host.snapshot)?.[key];
-  return `played ${playedSlotsLabel(side)} ${value} · ${noChoiceText(side.noChoiceSlots, names)}`;
+  const standIn = standInsOf(side);
+  if (!standIn.length) return `played ${played.label} ${value}`;
+  const moved = playedSlotsLabel(side, names, actives?.[key === 'p1' ? 'p2' : 'p1'], args.host) ?? played.label;
+  return `played ${moved} ${value} · ${noChoiceText(standIn, names)}`;
 }
 
 function reviewRow(args: ReviewArgs, analysis: TurnAnalysis, side: Side, grade: ReviewGrade): ReviewRowView {

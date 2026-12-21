@@ -133,6 +133,19 @@ describe('LoaderMenu with an unsaved variation open', () => {
     expect(wired.onLoad).toHaveBeenCalledWith('gen9ou-2');
   });
 
+  test('the second click of a double click on Load never answers the banner it opened', async () => {
+    const wired = props({ unsavedVariation: () => true });
+    render(<LoaderMenu {...wired} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Game' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Load' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard variation' }), { detail: 2 });
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(wired.onLoad).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 1 });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   test('a file dropped on the page opens the menu with the question and loads only after Discard variation', async () => {
     const wired = props({ unsavedVariation: () => true });
     render(<LoaderMenu {...wired} />);
@@ -141,6 +154,25 @@ describe('LoaderMenu with an unsaved variation open', () => {
     expect(wired.onLoadFile).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Discard variation' }));
     await waitFor(() => expect(wired.onLoadFile).toHaveBeenCalledWith('<html>x</html>', 'mine.html'));
+  });
+
+  test('the id that is already open asks when a variation holds a played turn, a saved one included; another id and no variation ask nothing', async () => {
+    const loadedUrl = 'https://replay.pokemonshowdown.com/gen9ou-1';
+    const wired = props({ unsavedVariation: () => false, variationOpen: () => true, loadedUrl });
+    const { rerender } = render(<LoaderMenu {...wired} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Game' }));
+    const input = screen.getByRole('textbox', { name: 'Replay URL or ID' });
+    await userEvent.type(input, '{Control>}a{/Control}gen9ou-2{Enter}');
+    expect(wired.onLoad).toHaveBeenCalledTimes(1);
+    await userEvent.type(input, '{Control>}a{/Control}gen9ou-1{Enter}');
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Loading a replay closes the open variation.');
+    expect(wired.onLoad).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Discard variation' }));
+    expect(wired.onLoad).toHaveBeenLastCalledWith('gen9ou-1');
+    rerender(<LoaderMenu {...wired} variationOpen={() => false} />);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Replay URL or ID' }), '{Enter}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(wired.onLoad).toHaveBeenCalledTimes(3);
   });
 
   test('a variation that is saved (or none open) asks nothing', async () => {

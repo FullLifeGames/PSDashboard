@@ -17,23 +17,20 @@ export interface EvalSettings {
   samples: 1 | 3 | 5;
   /** Terastallize enumeration (default true = everyone). */
   tera?: TeraAllowance;
-  /**
-   * Sleep Clause applies to this replay (a custom-game reconstruction loses its @@@ rule suffix, so the simulator
-   * cannot say); redundant sleep moves drop from the candidate lists.
-   */
+  /** Sleep Clause holds (a Custom Game rebuild loses the rule); redundant sleep moves leave the lists. */
   sleepClause?: boolean;
   mode?: 'matrix' | 'mcts';
-  /**
-   * Sweep hint (root only): the actions played this turn; the doubles candidate restriction keeps the matching option.
-   * Singles carries them in p1 / p2 (option lists ignore them).
-   */
+  /** Sweep hint (root only): the actions played this turn; doubles lists keep their options, singles ignores them. */
   keepPlayed?: {
     p1?: PlayedAction | null;
     p2?: PlayedAction | null;
     p1Slots?: (PlayedAction | null)[];
     p2Slots?: (PlayedAction | null)[];
-    /** The marks of bodies that fell before they acted (`PlayedTurn.fell`), shipped as `EvalResult.playedBounds`. */
+    /** Fell, ended and held marks ship as `EvalResult.playedBounds`; `prevented` makes the executor ship `rules`. */
     fell?: PlayedTurn['fell'];
+    ended?: PlayedTurn['ended'];
+    held?: PlayedTurn['held'];
+    prevented?: PlayedTurn['prevented'];
   } | null;
   /** false skips the forced-win prover after the root search (the graph sweep's sketch pass). */
   prove?: boolean;
@@ -41,15 +38,9 @@ export interface EvalSettings {
   lineRows?: { p1?: string[]; p2?: string[] };
   /** The answers the host's card ranks first, by the side whose lines they are (`p1`: player 2's labels). */
   lineReplies?: { p1?: string[]; p2?: string[] };
-  /**
-   * Extra tree iterations per tree, run once result and ranking are final, aimed at the rows whose lines the card
-   * shows. They never write the root's statistics, so no score, rank or grade moves. Absent or 0: no pass.
-   */
+  /** Extra iterations per tree once the ranking is final, for the card's lines; no score moves. Absent or 0: none. */
   linePass?: number;
-  /**
-   * The rule set the replay runs under (Pokémon Champions or standard), named by the host from the format: the
-   * simulator reconstructs every doubles game as Doubles OU and knows no Champions format. Absent means standard.
-   */
+  /** The replay's rule set, named by the host: the simulator rebuilds VGC as Doubles OU. Absent means standard. */
   ruleset?: StaticRuleset;
 }
 
@@ -165,10 +156,7 @@ export interface EvalResult {
   koDiagnostics?: KoOddsMismatch[];
   /** Root-position mons the OTHER side has no live race answer to (per side, species); absent when empty. */
   unanswered?: UnansweredProfile;
-  /**
-   * Per side and slot, the moves (and the switch) a body that fell before it acted cannot have chosen
-   * (`branch/action-bound.ts`); grading drops them before it matches a hidden slot. Absent when no body fell.
-   */
+  /** Per side and slot, the moves a fallen, ended or held body cannot have chosen (`branch/action-bound.ts`). */
   playedBounds?: PlayedBounds;
   /** The forced win proven from this root at or above MIN_FORCED_MASS; the score already carries its bar. */
   forcedWin?: ForcedWin;
@@ -296,6 +284,8 @@ export const ENDGAME_MAX_BODIES = 3;
 export const MIN_FORCED_MASS = 0.5;
 /** Outside the small endgame the prover runs only when the search already reads the board at this score or beyond. */
 export const PROVER_SCORE_FLOOR = 0.6;
+/** The root rows the prover tries beside a sure strike; only their look-ahead shifts reach its root order. */
+export const PROVER_ROOT_ROWS = 3;
 /** Proofs at or above this mass are spoken. */
 export const SPOKEN_MASS = 0.9;
 

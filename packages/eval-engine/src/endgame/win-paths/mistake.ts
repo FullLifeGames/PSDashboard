@@ -116,7 +116,7 @@ class MistakeSearch {
     const taken = base[this.foe].choice;
     const given = base.atRoot ? this.request.foeRanking : undefined;
     if (given && given.length > 0) {
-      const legal = searchOptions(this.root, this.foe, { tera: this.request.tera, sleepClause: this.request.sleepClause });
+      const legal = searchOptions(this.root, this.foe, { tera: this.request.tera, sleepClause: this.request.sleepClause, root: true });
       const best = (given.find(row => row.choice === taken) ?? given[0]).ev;
       return given.flatMap((row, index) => {
         const option = legal.find(item => item.choice === row.choice);

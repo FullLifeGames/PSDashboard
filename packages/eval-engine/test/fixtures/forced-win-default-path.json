@@ -1,12 +1,12 @@
 {
  "budget gen9doublesou-2695084835-t8": {
-  "mass": 0.95,
-  "turns": 1,
+  "mass": 1,
+  "turns": 2,
   "caveat": "sampled-rolls",
-  "openValue": 0.8976019026893983,
+  "openValue": null,
   "rootChoice": "move diamondstorm, move followme",
-  "states": 59,
-  "cells": 100
+  "states": 5,
+  "cells": 18
  },
  "budget gen9vgc2026regf-2532857804-t7": {
   "mass": 1,
@@ -41,7 +41,7 @@
   "caveat": "middle-roll",
   "openValue": 0.5660828491161094,
   "rootChoice": "move protect",
-  "states": 71,
+  "states": 36,
   "cells": 68
  },
  "scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6": {
@@ -66,7 +66,7 @@
   "caveat": "middle-roll",
   "openValue": 0.7542923195400679,
   "rootChoice": "move dracometeor 1",
-  "states": 66,
+  "states": 68,
   "cells": 100
  },
  "scout-miss-gen9doublesou-2661746817-t8": {

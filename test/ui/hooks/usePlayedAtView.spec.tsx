@@ -25,9 +25,9 @@ function args(overrides: Partial<Args>): Args {
 describe('usePlayedAtView', () => {
   test('doubles, main line: every slot shows what it played', () => {
     const log = [
-      '|move|p1a: Incineroar|Fake Out|p2a: Rillaboom',
-      '|move|p2b: Urshifu|Surging Strikes|p1b: Flutter Mane',
       '|switch|p2a: Amoonguss|Amoonguss, L50|100/100',
+      '|move|p1a: Incineroar|Fake Out|p2a: Amoonguss',
+      '|move|p2b: Urshifu|Surging Strikes|p1b: Flutter Mane',
       '|move|p1b: Flutter Mane|Moonblast|p2b: Urshifu',
     ];
     const { result } = renderHook(() => usePlayedAtView(args({ doubles: true, snapshots: snapshotsWith(3, log) })));

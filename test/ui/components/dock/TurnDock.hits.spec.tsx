@@ -148,11 +148,13 @@ describe.each(CASES)('the dock Hits row of a holder that fixes the count: %s', (
     expect([...dice.querySelectorAll('.ps-dice-caption')].map(caption => caption.textContent).slice(0, 2)).toEqual(['Hit', 'Hits']);
   });
 
-  test('Loaded Dice reads "3 (Loaded Dice)" on Triple Axel and shows no fixed row on Population Bomb, whose count the game still draws', async () => {
+  test('Loaded Dice reads "3 (Loaded Dice)" on Triple Axel and offers the counts 4 to 10 on Population Bomb', async () => {
     const axe = await rowOf(holderBoard({ item: 'Loaded Dice' }), /Triple Axel/);
     await waitFor(() => expect(within(axe.dice).getByRole('group', { name: 'Hits' })).toHaveTextContent('3 (Loaded Dice)'));
     cleanup();
     const bomb = await rowOf(holderBoard({ item: 'Loaded Dice' }), /Population Bomb/);
-    expect(within(bomb.dice).queryAllByRole('group').map(group => group.getAttribute('aria-label'))).not.toContain('Hits');
+    const hits = await within(bomb.dice).findByRole('group', { name: 'Hits' });
+    expect(hits).not.toHaveTextContent('Loaded Dice');
+    expect(within(hits).getAllByRole('button').map(button => button.textContent)).toEqual([4, 5, 6, 7, 8, 9, 10].map(count => `${count} hits`));
   });
 });

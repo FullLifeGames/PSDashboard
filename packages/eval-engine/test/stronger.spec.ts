@@ -69,6 +69,13 @@ describe('a stronger play, singles', () => {
     expect(step.chance).toBe(1);
   }, 120_000);
 
+  test('a stand-in for a choice the log does not show is named with its line when it is the best', async () => {
+    const { serialized } = await serializedBoard(FOURTH);
+    const step = strongerStep(serialized, REQUEST('p1', { rootOrder: RANKING, played: 'move seismictoss', playedStandsIn: true }));
+    expect(step).toMatchObject({ status: 'found', chance: 1, played: 1 });
+    expect(step.line!.choice).toBe('move seismictoss');
+  }, 120_000);
+
   test('proof mode keeps the line when the played choice is the winner', async () => {
     const { serialized } = await serializedBoard(FOURTH);
     const step = strongerStep(serialized, REQUEST('p1', { rootOrder: RANKING, played: 'move seismictoss', proof: {} }));
@@ -127,7 +134,7 @@ describe('a stronger play, doubles', () => {
     prepare: battle => { battle.sides[1].pokemon[0].hp = 1; battle.sides[1].pokemon[1].hp = 1; },
   };
 
-  test('against every legal reply: the played pair already wins, so no stronger play is found', async () => {
+  test('against every legal reply: the played pair already wins, so no stronger play is found, and a stand-in pair is named', async () => {
     const { serialized } = await serializedBoard(DOUBLES);
     const order = ['move splash, move splash', 'move earthquake, move splash'];
     expect(proof(serialized, order).mass, 'the production prover sees the same win').toBe(1);
@@ -137,6 +144,8 @@ describe('a stronger play, doubles', () => {
     expect(step.played).toBe(1);
     expect(step.line).toBeUndefined();
     expect(step.spent.cells).toBeGreaterThanOrEqual(4);
+    const unseen = strongerStep(serialized, REQUEST('p1', { rootOrder: order, played: order[0], playedStandsIn: true }));
+    expect(unseen, 'a stand-in pair is named with its line').toMatchObject({ status: 'found', chance: 1, played: 1, line: { choice: order[0] } });
   }, 240_000);
 
   test('a played pair whose proof the budget cut reports no mass', async () => {

@@ -1,6 +1,6 @@
 import { test, expect, describe } from 'vitest';
 import { fetchReplay, parseReplayUrl, parseReplayViewpoint } from '../../src/lib/replay-fetcher';
-import { getBranchSimulatorFormat } from '@fulllifegames/replay-core';
+import { getBranchSimulatorFormat, replayLinkId } from '@fulllifegames/replay-core';
 import { loadSimMods } from '@fulllifegames/eval-engine';
 
 const vgcReplay = {
@@ -157,7 +157,9 @@ describe('replay fetcher', () => {
         `https://replay.pokemonshowdown.com/${privateId}.json`,
         `https://replay.pokemonshowdown.com/${privateId}.log`,
       ]);
-      expect(replay.id).toBe(privateId);
+      expect(replay.id).toBe('gen9ou-2632003305');
+      expect(replay.password).toBe('e10u50b7xrkmn0w7j5q2bac68relhlw');
+      expect(replayLinkId(replay)).toBe(privateId);
       expect(replay.formatid).toBe('gen9ou');
       expect(replay.format).toBe('[Gen 9] OU');
       expect(replay.players).toEqual(['Alpha', 'Beta']);
@@ -224,6 +226,47 @@ describe('replay fetcher', () => {
 
     try {
       await expect(fetchReplay('gen9ou-2632003305')).rejects.toThrow(/without a battle log/i);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('a private replay gives the same short id and password on the JSON route and on the log route', async () => {
+    const originalFetch = globalThis.fetch;
+    const shortId = 'gen9ou-2632003305';
+    const password = 'abc123';
+    const full = `${shortId}-${password}pw`;
+    const body = JSON.stringify({
+      id: shortId, password, private: 1, format: '[Gen 9] OU', players: ['Alpha', 'Beta'], log: privateLog, uploadtime: 5, views: 1,
+    });
+    try {
+      globalThis.fetch = (async (url: string) => (String(url).endsWith('.json')
+        ? new Response(body, { status: 200 }) : new Response('', { status: 404 }))) as unknown as typeof fetch;
+      const viaJson = await fetchReplay(full);
+      globalThis.fetch = (async (url: string) => {
+        if (String(url).endsWith('.json')) throw new TypeError('Failed to fetch');
+        return new Response(`|player|p1|Alpha|\n|player|p2|Beta|\n${privateLog}`, { status: 200 });
+      }) as unknown as typeof fetch;
+      const viaLog = await fetchReplay(full);
+      for (const replay of [viaJson, viaLog]) {
+        expect(replay.id).toBe(shortId);
+        expect(replay.password).toBe(password);
+        expect(replayLinkId(replay)).toBe(full);
+      }
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('a public replay has no password and its link id is its id', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify({
+      id: 'gen9ou-123', format: '[Gen 9] OU', players: ['A', 'B'], log: privateLog, uploadtime: 1, views: 1,
+    }), { status: 200 })) as unknown as typeof fetch;
+    try {
+      const replay = await fetchReplay('gen9ou-123');
+      expect(replay.password).toBeUndefined();
+      expect(replayLinkId(replay)).toBe('gen9ou-123');
     } finally {
       globalThis.fetch = originalFetch;
     }

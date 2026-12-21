@@ -2,7 +2,8 @@ import { test, expect, describe } from 'vitest';
 import type { TurnSnapshot } from '@fulllifegames/replay-core';
 import { logRules } from '@fulllifegames/replay-core';
 import { analyzeTurn } from '../src/analysis';
-import { detectSacks, type SackInfo, loggedMoves, parsePlayedActions, parsePlayedActionsDoubles } from '../src/played';
+import { detectSacks, type SackInfo, parsePlayedActions, parsePlayedActionsDoubles } from '../src/played';
+import { loggedMoves } from '../src/played-marks';
 import type { EvalResult, RankedChoice } from '../src/types';
 
 const mon = (name: string, speciesForme: string, hpPercent: number, isActive: boolean) => ({

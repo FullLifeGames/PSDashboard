@@ -2,6 +2,10 @@ import { describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { winDeltaText, winPctText, winPercent, type SideAnalysis } from '@fulllifegames/eval-engine';
+import { registerChampionsDex, rulesDex, toId as toID, type GameRules } from '@fulllifegames/replay-core';
+import { Battle, Dex, Teams } from '@pkmn/sim';
+import * as championsMod from '@pkmn/mods/champions';
+import { playedSlotsLabel } from '../../../../src/components/eval/turn-copy';
 import { SideRow } from '../../../../src/components/eval/SideRow';
 import { evalResult, rankedChoice } from '../../fixtures/eval-result';
 import { chanceGap, misplayedSide, sideAnalysis } from '../../fixtures/analysis';
@@ -120,6 +124,26 @@ describe('SideRow', () => {
     expect(screen.getByText(`${chanceGap(0.35, 0.1)} regret · setup caveat`)).toBeInTheDocument();
   });
 
+  test('singles: a flinched Pokémon reads its own words, and a turn stopped by Taunt keeps its grade with the named move', () => {
+    const { rerender } = render(<SideRow name="Alice" side={sideAnalysis({ played: null, playedRaw: null, prevented: 'flinch', heldSlots: [{ slot: 0, reason: 'flinch' }] })} names={['Whimsicott']} />);
+    expect(screen.getByText('Whimsicott flinched')).toBeInTheDocument();
+    rerender(<SideRow name="Alice" side={sideAnalysis({ played: rankedChoice('move thunderwave', 'Thunder Wave', 0.2), playedRaw: { kind: 'move', name: 'Thunder Wave' }, prevented: 'move: Taunt', heldSlots: [{ slot: 0, reason: 'move: Taunt', named: 'Thunder Wave' }] })} names={['Whimsicott']} />);
+    expect(document.body.textContent).toContain(`played Thunder Wave (${winPctText(0.2)})`);
+    expect(screen.getByText('· Taunt stopped Thunder Wave')).toBeInTheDocument();
+  });
+
+  test.each([
+    ['flinch', 'Charizard flinched'],
+    ['forced', 'Charizard was forced out'],
+    ['drag', 'Charizard was dragged out'],
+  ])('doubles: the slot that held (%s) reads its words beside the slot that moved, and no fill (VGC and Champions VGC share the row)', (reason, words) => {
+    const pair = rankedChoice('move tailwind, move protect', 'Tailwind + Protect', 0.28, { worstCase: -0.1 });
+    render(<SideRow name="Alice" side={sideAnalysis({ playedRaw: null, playedSlots: [{ kind: 'move', name: 'Tailwind' }, null], played: pair, best: pair, safe: pair, playedPartial: true, heldSlots: [{ slot: 1, reason }] })} names={['Whimsicott', 'Charizard']} />);
+    expect(document.body.textContent).toContain(`played Tailwind (${winPctText(0.28)})`);
+    expect(document.body.textContent).toMatch(new RegExp(`\\(\\d+%\\)· ${words}· risked`));
+    expect(document.body.textContent).not.toMatch(/Protect|partner unseen/);
+  });
+
   test('an unpunished risk, a paid-off read, a sack, and a deeper verification each get their note', () => {
     const { rerender } = render(<SideRow name="Alice" side={misplayedSide('mistake', { riskUnpunished: true })} />);
     expect(screen.getByText(`${chanceGap(0.35, 0.1)} regret · risk unpunished`)).toBeInTheDocument();
@@ -148,7 +172,7 @@ describe('SideRow', () => {
 
   test('a prevented action and an unseen partner are spelled out; the sensitivity note names the guessed item', () => {
     const { rerender } = render(<SideRow name="Alice" side={sideAnalysis({ played: null, playedRaw: null, prevented: 'flinch' })} />);
-    expect(screen.getByText('flinched: the chosen action never surfaced')).toBeInTheDocument();
+    expect(screen.getByText('Slot A flinched')).toBeInTheDocument();
     expect(screen.getByText(/engine:/)).toHaveTextContent(`engine: Earthquake (${winPctText(0.35)})`);
 
     const sensitivity = { species: 'Kingambit', alternatives: [{ item: 'Leftovers', tier: 'none' as const }, { item: 'Air Balloon', tier: 'mistake' as const }] };
@@ -247,9 +271,9 @@ describe('SideRow', () => {
   test('singles: a body knocked out before it moved says so, names the stand-in\'s chance and the engine\'s move, and earns no tick', () => {
     const standIn = rankedChoice('move painsplit', 'stayed in (KO’d before acting)', 0.11);
     const best = rankedChoice('move painsplit', 'Pain Split', 0.11);
-    render(<SideRow name="Alice" side={sideAnalysis({ playedRaw: null, played: standIn, best, safe: best, neverActed: true, prevented: 'faint' })} />);
+    render(<SideRow name="Alice" side={sideAnalysis({ playedRaw: null, played: standIn, best, safe: best, neverActed: true, prevented: 'faint' })} names={['Medicham']} />);
     expect(document.body.textContent).not.toMatch(/stayed in|KO’d|played /);
-    expect(screen.getByText(/knocked out before it moved/)).toHaveTextContent(`knocked out before it moved, so the log shows no choice · staying in ${winPctText(0.11)}`);
+    expect(screen.getByText(/knocked out before it moved/)).toHaveTextContent(`Medicham was knocked out before it moved, so the log shows no choice · staying in ${winPctText(0.11)}`);
     expect(screen.queryByText(/the engine's move/)).toBeNull();
     expect(screen.getByText(/engine:/)).toHaveTextContent(`engine: Pain Split (${winPctText(0.11)})`);
     expect(screen.queryByText(/risked/)).toBeNull();
@@ -319,6 +343,42 @@ describe('SideRow', () => {
     expect(screen.getByText(/^played /)).toHaveTextContent(`played Fake Out → Rillaboom + Protect (${winPctText(0.2)})`);
     expect(screen.getByText("✓ the engine's move")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/knocked out before it moved/);
+  });
+});
+
+if (!Dex.formats.get('gen9championscustomgame').exists) registerChampionsDex(championsMod as never, championsMod.Formats as never);
+
+describe('SideRow: the target of a played move', () => {
+  test.each([[1, undefined], [3, undefined], [5, undefined], [9, undefined], [9, 'champions']] as const)(
+    'the played target follows the simulator for every move of generation %s, mod %s', (gen, mod) => {
+      const team = Teams.pack([{ name: 'Pikachu', species: 'Pikachu', item: '', ability: 'Static', moves: ['splash'], nature: 'Hardy', evs: {}, ivs: {}, level: 100, gender: '' } as never]);
+      const battle = new Battle({ formatid: toID('gen9customgame'), seed: '1,2,3,4', p1: { name: 'A', team }, p2: { name: 'B', team } });
+      const moves = rulesDex(gen, mod).moves.all();
+      expect(moves.length).toBeGreaterThan(100);
+      const aimed = (name: string) => playedSlotsLabel(sideAnalysis({ playedSlots: [{ kind: 'move', name, targetLoc: -1 }] }), ['Ally'], ['Foe'], { rules: { gen, mod } })?.includes('→');
+      for (const move of moves) expect(aimed(move.name), move.name).toBe(battle.actions.targetTypeChoices(move.target));
+    });
+
+  const pair = rankedChoice('move 1, move 2', 'Protect + Pollen Puff', -0.2);
+  const played = (name: string, targetLoc: number | null | undefined) => {
+    const action = { kind: 'move' as const, name, ...(targetLoc === undefined ? {} : { targetLoc }) };
+    return sideAnalysis({ playedRaw: null, playedSlots: [null, action], played: pair, best: pair, safe: pair, playedPartial: true, noChoiceSlots: [{ slot: 0, reason: 'fell' }] });
+  };
+  const text = (move: string, targetLoc: number | null | undefined, rules: GameRules) => {
+    render(<SideRow name="Alice" playerNames={['Alice', 'Bob']} side={played(move, targetLoc)} names={['Orthworm', 'Dragonite']} foeNames={['Ting-Lu', 'Incineroar']} host={{ rules }} />);
+    return screen.getByText(/^played /).textContent;
+  };
+
+  test.each([
+    ['Doubles OU, a self move logs its user as the target', 'Protect', -2, { gen: 9, mod: undefined }, 'Protect'],
+    ['Doubles OU, a side move names no target', 'Wide Guard', -2, { gen: 9, mod: undefined }, 'Wide Guard'],
+    ['Doubles OU, a spread move names no target', 'Earthquake', 1, { gen: 9, mod: undefined }, 'Earthquake'],
+    ['Doubles OU, a move at one foe keeps its target', 'Drain Punch', 2, { gen: 9, mod: undefined }, 'Drain Punch→Incineroar'],
+    ['VGC, a move at the partner keeps its target', 'Pollen Puff', -1, { gen: 9, mod: undefined }, 'Pollen Puff→Orthworm'],
+    ['Champions VGC, a self move names no target', 'Protect', -2, { gen: 9, mod: 'champions' }, 'Protect'],
+    ['singles has no target to name', 'Earthquake', undefined, { gen: 9, mod: undefined }, 'Earthquake'],
+  ] as const)('%s', (_scene, move, loc, rules, shown) => {
+    expect(text(move, loc, rules)).toBe(`played ${shown} (${winPctText(-0.2)})`);
   });
 });
 

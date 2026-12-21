@@ -18,6 +18,13 @@ type BranchSlotChoice
 type BranchSlotModifiers
 type BranchSwitchOption
 type BranchTargetOption
+type BringMeter
+type BringPass
+type BringRanking
+type BringRankingRequest
+type BringReading
+type BringSetValue
+type BringShare
 type BringWorld
 type CellBlend
 type CellBlendClass
@@ -66,6 +73,7 @@ type ForcedWinProof
 type GameReport
 type GameSeedRead
 type GameTeamProblems
+type HeldSlot
 type HitResult
 type HpDisplayBody
 type HpSighting
@@ -95,6 +103,7 @@ type NewGameStart
 type NoChoiceSlot
 type OnRequestJob
 type OnRequestMeter
+type OnRequestOf
 type OnRequestResult
 type OnRequestStep
 type OrchestratorCallbacks
@@ -163,6 +172,7 @@ type WinStep
 type WorstAnswer
 value AUTO_MCTS_FAINTED_FRACTION
 value BLUNDER_SWING
+value BRING_CUT
 value BRING_WORLD_CAP
 value DASHBOARD_ORIGINS
 value DEFAULT_GAME_SEED
@@ -197,6 +207,9 @@ value blendValues
 value blendWorlds
 value branchChoiceActive
 value branchSideChoicesReady
+value bringRanking
+value bringRequestOf
+value bringSets
 value bringWorlds
 value buildChoiceLockContext
 value buildEngineRequest
@@ -242,6 +255,7 @@ value forcedWinSpeaks
 value formatLine
 value formatRead
 value heldDecided
+value heldWords
 value hiddenPowerFacts
 value hiddenSlots
 value loadSimMods
@@ -281,6 +295,7 @@ value phantomStayIn
 value playedSetupMove
 value proveForcedWin
 value quietVoice
+value readBringSets
 value readGameSeed
 value reconstructBranchRuntime
 value reconstructionReached
@@ -318,17 +333,20 @@ value snapshotMoveTypes
 value snapshotSimFacts
 value solveEndgame
 value speciesAfterTeraClick
+value standInSlots
 value standsIn
 value startGameLog
 value starvedSupportCells
 value summarizeAlignment
 value summarizeTurn
+value swingStandsIn
 value switchChoiceKey
 value switchOptionKey
 value takeSimFastReport
 value teraBanned
 value teraKey
 value tieName
+value tiedReferenceRows
 value unansweredSeenKey
 value validateBranchRuntime
 value validateEngineResponse

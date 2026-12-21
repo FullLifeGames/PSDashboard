@@ -324,9 +324,10 @@ describe('a round that changes the best row sends the new row through one more v
     expect(target).toBeGreaterThanOrEqual(0);
     const failed = await run(trees, merged, target, true);
     const regraded = await run(trees, merged, target);
+    const rowOf = ({ result }: typeof failed) => result.perSide.p1.find(row => row.choice === choices[target])!;
     expect(rechecks(regraded.log)).toHaveLength(1);
-    expect(regraded.result.perSide.p1[0].choice).toBe(choices[target]);
-    expect(regraded.result.perSide.p1[0].worstCase).toBeGreaterThan(failed.result.perSide.p1[0].worstCase);
+    expect(rowOf(regraded).worstCase).toBeGreaterThan(rowOf(failed).worstCase);
+    expect(rowOf(regraded).ev).not.toBeCloseTo(rowOf(failed).ev, 3);
     expect(rechecks(failed.log)).toHaveLength(1);
     expect(failed.log.subSearches).toBeGreaterThan(0);
     expect(failed.result.perSide.p1[0].choice).toBe(choices[target]);

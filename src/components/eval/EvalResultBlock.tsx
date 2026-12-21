@@ -12,7 +12,8 @@ const BAR_TITLE = "The bar shows the search's value for this position; the lines
 
 type PickChoice = (side: 'p1' | 'p2', choice: RankedChoice, reply?: RankedChoice | null, from?: EvalResult | null) => void;
 
-function ChoiceDetail({ choice, index, best, faintedFraction, tail }: {
+function ChoiceDetail({ choice, index, best, faintedFraction, tail, playerNames }: {
+  playerNames: readonly [string, string];
   choice: RankedChoice; index: number; best: RankedChoice | undefined; faintedFraction?: number | null;
   /** The later steps of the row's line (`rowLineTail`): the Lines section's line, not the principal variation. */
   tail?: { p1: string; p2: string }[];
@@ -32,7 +33,7 @@ function ChoiceDetail({ choice, index, best, faintedFraction, tail }: {
       </span>
       {tail && tail.length > 0 && (
         <span className="ps-eval-line">
-          then {formatLine(tail)}
+          then {formatLine(tail, playerNames)}
         </span>
       )}
     </>
@@ -50,8 +51,9 @@ function choiceTooltip(
 }
 
 function ChoiceList({
-  side, choices, reply, result, onPickChoice, faintedFraction, opponentReads,
+  side, choices, reply, result, onPickChoice, faintedFraction, opponentReads, playerNames,
 }: {
+  playerNames: readonly [string, string];
   side: 'p1' | 'p2';
   choices: RankedChoice[];
   reply: RankedChoice | null;
@@ -68,7 +70,7 @@ function ChoiceList({
         const read = readsReply(opponentReads, { result, side }, choice)?.reply.label;
         const unlisted = floorReplyUnlisted(result, side, choice);
         const tooltip = choiceTooltip(choice, !!onPickChoice, unlisted, faintedFraction, opponentReads, read);
-        const detail = <ChoiceDetail choice={choice} index={index} best={best} faintedFraction={faintedFraction} tail={rowLineTail(result, side, choice)} />;
+        const detail = <ChoiceDetail playerNames={playerNames} choice={choice} index={index} best={best} faintedFraction={faintedFraction} tail={rowLineTail(result, side, choice)} />;
         return onPickChoice ? (
           <button
             key={choice.choice}
@@ -141,8 +143,8 @@ export function EvalResultBlock({ result, status, playerNames, positionLabel, re
       <SettingsLine result={result} resultSettings={resultSettings} />
       <div className="ps-eval-columns">
         {/* Stale results describe the previous position: a click would map old choices onto the new state. */}
-        <ChoiceList side="p1" choices={result.perSide.p1} reply={result.perSide.p2[0] ?? null} result={result} onPickChoice={status === 'stale' ? undefined : onPickChoice} doubles={doubles} faintedFraction={faintedFraction} opponentReads={opponentReads} />
-        <ChoiceList side="p2" choices={result.perSide.p2} reply={result.perSide.p1[0] ?? null} result={result} onPickChoice={status === 'stale' ? undefined : onPickChoice} doubles={doubles} faintedFraction={faintedFraction} opponentReads={opponentReads} />
+        <ChoiceList playerNames={playerNames} side="p1" choices={result.perSide.p1} reply={result.perSide.p2[0] ?? null} result={result} onPickChoice={status === 'stale' ? undefined : onPickChoice} doubles={doubles} faintedFraction={faintedFraction} opponentReads={opponentReads} />
+        <ChoiceList playerNames={playerNames} side="p2" choices={result.perSide.p2} reply={result.perSide.p1[0] ?? null} result={result} onPickChoice={status === 'stale' ? undefined : onPickChoice} doubles={doubles} faintedFraction={faintedFraction} opponentReads={opponentReads} />
       </div>
       {result.matrix && (
         <EvalMatrixView

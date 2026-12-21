@@ -146,6 +146,14 @@ describe('the game report on a doubles side with a slot that showed no choice', 
     expect(seedPhrase(turn(1, idle), 'p2')).toContain('turn 1 (Body Press→Calyrex-Ice; its partner was');
   });
 
+  test('a slot that flinched: the misplay names the slot that moved and carries the held slot', () => {
+    const heldSlots = [{ slot: 0, reason: 'flinch' }];
+    const idle = side({ played: standIn, best, regret: 0.5, tier: 'blunder', heldSlots, playedPartial: true });
+    const [misplay] = buildGameReport([turn(1, idle)], ['Alpha', 'Beta'], 'p1').misplays;
+    expect(misplay.played).toBe('Body Press→Calyrex-Ice');
+    expect(misplay.noChoice).toEqual(heldSlots);
+  });
+
   test('a doubles side that acted keeps the full label and carries no slots', () => {
     const acted = side({ played: choice('move protect, move bodypress 1', 'Protect + Body Press→Calyrex-Ice', -0.4), best, regret: 0.5, tier: 'blunder' });
     const [misplay] = buildGameReport([turn(2, acted)], ['Alpha', 'Beta'], 'p1').misplays;

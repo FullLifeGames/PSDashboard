@@ -8,8 +8,7 @@ import type { ForcedDie } from '../dice/types.ts';
 import { buildForcedSwitchChoice, hasForceSwitch } from './corrections.ts';
 import type { ProtocolBench } from './team-order.ts';
 
-// Design: ADR 0022.
-// The stream advances on every call, answered or not, so a replaced answer moves no later draw.
+// Design: ADR 0022. The stream advances on every call, answered or not, so a replaced answer moves no later draw.
 
 interface Draw { from: number | undefined; to: number | undefined; value: number }
 

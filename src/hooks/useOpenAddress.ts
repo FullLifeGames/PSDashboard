@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadGame } from '../lib/new-game/store';
-import type { NewGameRecord } from '../lib/new-game/record';
+import { isGameId, type NewGameRecord } from '../lib/new-game/record';
 import { parseReplayUrl, parseReplayViewpoint } from '../lib/replay-fetcher';
 
 /** Read once at start, written with `replaceState` so Back leaves the app; embed and `#branch=` views are skipped. */
@@ -22,7 +22,7 @@ function namesReplay(written: string, id: string, viewpoint: 'p1' | 'p2'): boole
 
 function wanted({ replayId, viewpoint, byLink }: OpenAddressInputs, written: string | null): ['game' | 'replay', string] | null {
   if (!replayId) return null;
-  if (replayId.startsWith('newgame-')) return ['game', replayId];
+  if (isGameId(replayId)) return ['game', replayId];
   if (!byLink) return null;
   const side = viewpoint ?? 'p1';
   return ['replay', written !== null && namesReplay(written, replayId, side) ? written : `${replayId}${side === 'p2' ? '?p2' : ''}`];
@@ -53,4 +53,26 @@ export function useOpenAddress(inputs: OpenAddressInputs): { missingGame: string
   }, [embed, requestedGame, replayId, viewpoint, byLink, openRecord]);
 
   return { missingGame: start && !start.record ? start.id : null };
+}
+
+export interface TurnInAddressInputs {
+  embed: boolean;
+  replayId: string | null;
+  byLink: boolean;
+  turn: number | null;
+}
+
+export function useTurnInAddress({ embed, replayId, byLink, turn }: TurnInAddressInputs): void {
+  useEffect(() => {
+    if (embed || replayId === null || turn === null || sharedBranchInAddress()) return;
+    const pairs = window.location.search.slice(1).split('&');
+    const at = pairs.findIndex(pair => pair.split('=')[0] === 'turn');
+    if (at < 0) return;
+    const named = byLink || isGameId(replayId);
+    if (named) pairs[at] = `turn=${Math.max(1, turn)}`;
+    else pairs.splice(at, 1);
+    const query = pairs.join('&');
+    const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(window.history.state, '', next);
+  }, [embed, replayId, byLink, turn]);
 }

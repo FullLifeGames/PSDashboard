@@ -3,12 +3,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, type Page } from '@playwright/test';
 import type { ReplayData } from '@fulllifegames/replay-core';
-import { EVAL_STORE_CAPTURES, EVAL_STORE_DIR, evalStoreFileName, serializeEvalStoreFile, type EvalStoreFile, type EvalStoreRecord, type WinPathsRecord } from '../e2e/eval-store';
-import { currentTag, openReplayAnalysis, readEvalStore, readWinPathsRecords } from '../e2e/eval-store-seed';
+import { EVAL_STORE_CAPTURES, EVAL_STORE_DIR, evalStoreFileName, serializeEvalStoreFile, type EvalStoreFile, type EvalStoreRecord } from '../e2e/eval-store';
+import { currentTag, openReplayAnalysis, readBringRecords, readEvalStore, readWinPathsRecords } from '../e2e/eval-store-seed';
 import { installReplayEmbedCache } from '../e2e/helpers';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const only = process.env.EVAL_STORE_ONLY;
+const onlyBring = process.env.EVAL_STORE_BRING === '1';
 
 test.beforeAll(installReplayEmbedCache);
 test.use({ actionTimeout: 60_000 });
@@ -49,13 +50,15 @@ async function settledRecords(page: Page, replayId: string): Promise<EvalStoreRe
   return records;
 }
 
-for (const capture of EVAL_STORE_CAPTURES.filter(entry => !only || entry.replay === only || evalStoreFileName(entry.replay, entry.settings, entry.turns) === only)) {
+for (const capture of EVAL_STORE_CAPTURES.filter(entry => (!onlyBring || entry.bring) && (!only || entry.replay === only || evalStoreFileName(entry.replay, entry.settings, entry.turns) === only))) {
   test(`capture ${evalStoreFileName(capture.replay, capture.settings, capture.turns)}`, async ({ page }) => {
     test.setTimeout(1_800_000);
     const replay = readReplay(capture.replay);
-    await openReplayAnalysis(page, replay, capture.settings);
+    const name = evalStoreFileName(replay.id, capture.settings, capture.turns);
+    const target = join(process.cwd(), EVAL_STORE_DIR, name);
+    await openReplayAnalysis(page, replay, capture.settings, capture.bring && existsSync(target) ? { seed: name } : {});
     const panel = page.locator('.ps-main-right .ps-eval-panel');
-    let records: (EvalStoreRecord | WinPathsRecord)[];
+    let records: EvalStoreFile['records'];
     if (capture.turns) {
       // A doubles turn saves its second record seconds after its first: wait for the next position's record too.
       for (const turn of capture.turns) {
@@ -96,13 +99,24 @@ for (const capture of EVAL_STORE_CAPTURES.filter(entry => !only || entry.replay 
         records = [...records, ...await readWinPathsRecords(page, replay.id)];
       }
     }
+    if (capture.bring) {
+      await panel.locator('svg rect[data-turn="0"]').first().click({ force: true });
+      await expect(panel.locator('.ps-eval-analysis')).toContainText('Team preview', { timeout: 60_000 });
+      const lists = panel.locator('.bring-list');
+      for (const [index, player] of replay.players.entries()) {
+        await panel.getByRole('button', { name: new RegExp(`^Which \\w+ should ${player.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} have brought\\?$`) }).click();
+        await expect(lists).toHaveCount(index + 1, { timeout: 1_200_000 });
+        await expect(panel.getByRole('progressbar', { name: 'Bring ranking progress' })).toHaveCount(0, { timeout: 1_200_000 });
+      }
+      await expect.poll(async () => (await readBringRecords(page, replay.id)).length, { message: 'the bring records', timeout: 60_000 }).toBe(2);
+      records = [...records, ...await readBringRecords(page, replay.id)];
+    }
     expect(records.length, 'the analysis saved records').toBeGreaterThan(0);
     for (const record of records) expect(findNonFinite(record, record.key), 'a saved record that JSON cannot hold').toBeNull();
 
     const file: EvalStoreFile = {
       format: 1, replay: replay.id, cacheVersion: await currentTag(page), settings: capture.settings, ...(capture.turns ? { turns: capture.turns } : {}), records,
     };
-    const target = join(process.cwd(), EVAL_STORE_DIR, evalStoreFileName(replay.id, capture.settings, capture.turns));
     mkdirSync(dirname(target), { recursive: true });
     const text = serializeEvalStoreFile(file);
     writeFileSync(target, text);

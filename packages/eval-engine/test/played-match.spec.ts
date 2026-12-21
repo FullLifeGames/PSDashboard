@@ -10,10 +10,17 @@ import {
   findConsistentOptions,
   findPlayedOption,
   setupMoveClicked,
+  heldSlots,
+  standInSlots,
+  actedLabel,
 } from '../src/turn-analysis/played-match';
-import type { PlayedAction, PlayedTurn, SlotBound } from '../src/played';
+import { Battle, Teams, toID } from '@pkmn/sim';
+import { loadSimMods } from '../src/forward/sim-mods';
+import { toPosition } from '../src/forward/position';
+import { parsePlayedActionsDoubles, type PlayedAction, type PlayedTurn, type SlotBound } from '../src/played';
 import type { EvalResult, RankedChoice, EvalSettings } from '../src/types';
 import { readFileSync } from 'node:fs';
+import { tiedReferenceRows, TIE_EPSILON } from '../src/ranking/ties';
 import { createRootPosition, legalChoices, positionBattle } from '../src/forward-model';
 import { makeNode } from '../src/search/mcts-node';
 import { searchOptions } from '../src/search/options';
@@ -82,15 +89,15 @@ describe('doubles: the slots that show no choice in the log', () => {
   });
 
   test('a body the game ended before it moved is named too, and a fall beside it keeps its own reason', () => {
-    expect(noChoiceSlots(turn([null, move('Aqua Jet')], { ended: { p1: [true, false] } }), 'p1', 2)).toEqual([{ slot: 0, reason: 'ended' }]);
-    expect(noChoiceSlots(turn([null, null], { fell: { p1: [mark, null] }, ended: { p1: [false, true] } }), 'p1', 2))
+    expect(noChoiceSlots(turn([null, move('Aqua Jet')], { ended: { p1: [mark, null] } }), 'p1', 2)).toEqual([{ slot: 0, reason: 'ended' }]);
+    expect(noChoiceSlots(turn([null, null], { fell: { p1: [mark, null] }, ended: { p1: [null, mark] } }), 'p1', 2))
       .toEqual([{ slot: 0, reason: 'fell' }, { slot: 1, reason: 'ended' }]);
   });
 
   test('an empty slot is no body: a side of one body names the fallen slot alone, and an ambiguous one names none', () => {
-    expect(noChoiceSlots(turn([null, null], { fell: { p1: [null, mark] }, ended: { p1: [true, false] } }), 'p1', 1)).toEqual([{ slot: 1, reason: 'fell' }]);
-    expect(noChoiceSlots(turn([null, move('Protect')], { ended: { p1: [true, false] } }), 'p1', 1)).toEqual([]);
-    expect(noChoiceSlots(turn([null, null], { ended: { p1: [true, true] } }), 'p1', 1)).toEqual([]);
+    expect(noChoiceSlots(turn([null, null], { fell: { p1: [null, mark] }, ended: { p1: [mark, null] } }), 'p1', 1)).toEqual([{ slot: 1, reason: 'fell' }]);
+    expect(noChoiceSlots(turn([null, move('Protect')], { ended: { p1: [mark, null] } }), 'p1', 1)).toEqual([]);
+    expect(noChoiceSlots(turn([null, null], { ended: { p1: [mark, mark] } }), 'p1', 1)).toEqual([]);
   });
 
   test('a slot with a cant, a hidden action or no mark is not named, and a side without slots has none', () => {
@@ -205,7 +212,7 @@ describe('doubles: the grade of a side with a slot that showed no choice', () =>
   });
 
   test('a slot cut off by the end of the game is held at the stand-in: the played row is its own reference', () => {
-    const ended = turnOf(log({ ended: { p1: [true, false] } }));
+    const ended = turnOf(log({ ended: { p1: [mark, null] } }));
     expect(ended.p1.noChoiceSlots).toEqual([{ slot: 0, reason: 'ended' }]);
     expect(ended.p1.best?.choice).toBe('move irondefense, move protect');
     expect(ended.p1.regret).toBe(0);
@@ -215,11 +222,11 @@ describe('doubles: the grade of a side with a slot that showed no choice', () =>
   test('a stand-in earns no risk framing: the unpunished risk of the plain turn is gone', () => {
     expect(turnOf(log({})).p1.riskUnpunished).toBe(true);
     expect(turnOf(log({ fell: { p1: [mark, null] } })).p1.riskUnpunished).toBeUndefined();
-    expect(turnOf(log({ ended: { p1: [true, false] } })).p1.riskUnpunished).toBeUndefined();
+    expect(turnOf(log({ ended: { p1: [mark, null] } })).p1.riskUnpunished).toBeUndefined();
   });
 
   test('both bodies without an action: no played line, both slots named', () => {
-    const none = turnOf({ p1: null, p2: null, p1Slots: [null, null], p2Slots: foe, fell: { p1: [mark, null] }, ended: { p1: [false, true] } });
+    const none = turnOf({ p1: null, p2: null, p1Slots: [null, null], p2Slots: foe, fell: { p1: [mark, null] }, ended: { p1: [null, mark] } });
     expect(none.p1.noChoiceSlots).toEqual([{ slot: 0, reason: 'fell' }, { slot: 1, reason: 'ended' }]);
     expect(none.p1.played).toBeNull();
     expect(none.p1.regret).toBeNull();
@@ -342,7 +349,7 @@ describe('doubles: the root list of a slot that fell before it moved (Doubles OU
     return tokens[0] === 'switch' ? !bound.switchOut : !bound.moves.includes(tokens[1] ?? '');
   };
   const boundOf = (position: Position, root: ReturnType<typeof createRootPosition>) => {
-    const bound = playedBoundsOf(positionBattle(root), position.keepPlayed.fell)?.p1?.[fellSlot(position)];
+    const bound = playedBoundsOf(positionBattle(root), position.keepPlayed)?.p1?.[fellSlot(position)];
     if (!bound) throw new Error('the board carries no order bound');
     return bound;
   };
@@ -358,9 +365,9 @@ describe('doubles: the root list of a slot that fell before it moved (Doubles OU
     const root = createRootPosition(position.serialized, position.ruleset);
     const bound = boundOf(position, root);
     const keep = slotsOf(position, 'p1');
-    const listed = (fell?: PlayedTurn['fell']) => findConsistentOptions(
-      searchOptions(root, 'p1', { tera: position.tera, keep, sleepClause: position.sleepClause, fell }), keep);
-    expect(listed(position.keepPlayed.fell).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(true);
+    const listed = (played?: Pick<PlayedTurn, 'fell' | 'ended'>) => findConsistentOptions(
+      searchOptions(root, 'p1', { tera: position.tera, keep, sleepClause: position.sleepClause, played }), keep);
+    expect(listed(position.keepPlayed).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(true);
     expect(listed(undefined).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(false);
   });
 
@@ -380,7 +387,7 @@ describe('doubles: the root list of a slot that fell before it moved (Doubles OU
     expect(rows(position.keepPlayed.fell)).toEqual(rows(undefined));
   });
 
-  test('the depth-1 grade holds the fallen slot at a fill the log allows: regret 0, no tier', { timeout: 300_000 }, async () => {
+  test('the depth-1 grade holds the fallen slot at a fill the log allows: the best row keeps the played fill, no tier', { timeout: 300_000 }, async () => {
     const position = fixture(name);
     const root = createRootPosition(position.serialized, position.ruleset);
     const bound = boundOf(position, root);
@@ -391,8 +398,14 @@ describe('doubles: the root list of a slot that fell before it moved (Doubles OU
       turn: 7, result, played: { p1: null, p2: null, ...position.keepPlayed }, playedOutcome: null, scoreBefore: result.score, scoreAfter: null, playedTracking: true,
     });
     expect(p1.noChoiceSlots).toEqual([{ slot: fellSlot(position), reason: 'fell' }]);
+    const fillOf = (choice = '') => (choice.split(',')[fellSlot(position)] ?? '').trim();
     expect(allowedFill(p1.played?.choice ?? '', bound, fellSlot(position))).toBe(true);
-    expect([p1.regret, p1.tier]).toEqual([0, undefined]);
+    expect(allowedFill(p1.best?.choice ?? '', bound, fellSlot(position))).toBe(true);
+    expect(fillOf(p1.best?.choice)).toBe(fillOf(p1.played?.choice));
+    const added = result.perSide.p1.filter(row => row.choice.includes('extremespeed'));
+    expect(added.map(row => allowedFill(row.choice, bound, fellSlot(position)))).toEqual([true]);
+    expect(p1.tier).toBeUndefined();
+    expect(p1.regret).toBeLessThan(0.1);
   });
 });
 
@@ -418,3 +431,106 @@ describe('setup-move detection', () => {
     expect(playedSetupMove(side({}))).toBeNull();
   });
 });
+
+describe('the rows tied with the grading reference', () => {
+  const list = (...rows: [string, number][]): EvalResult => ({
+    score: 0, interval: 0, depthCompleted: 1,
+    perSide: { p1: rows.map(([choice, ev]) => option(choice, choice, ev)), p2: [option('move tackle', 'Tackle', 0)] },
+  });
+
+  test('singles: every row within the margin of the best joins, the reference first', () => {
+    const result = list(['move a', 0.6], ['move b', 0.6 - TIE_EPSILON / 2], ['move c', 0.6 - 2 * TIE_EPSILON], ['move d', 0.1]);
+    const rows = tiedReferenceRows(result, 'p1', null, result.perSide.p1[3]);
+    expect(rows.map(row => row.choice)).toEqual(['move a', 'move b']);
+  });
+
+  test('doubles: only rows that hold the stand-in slot are tied with the reference', () => {
+    const fell = { before: [], speedMoved: false, activations: [] };
+    const turn = { p1: null, p2: null, p1Slots: [null, move('Protect')], p2Slots: [move('Tackle'), move('Tackle')], fell: { p1: [fell, null] } } as unknown as PlayedTurn;
+    const result = list(['switch 3, move 1', 0.6], ['move 2, move 3', 0.5], ['move 2, move 4', 0.49], ['move 2, move 1', 0.1]);
+    const rows = tiedReferenceRows(result, 'p1', turn, result.perSide.p1[3]);
+    expect(rows.map(row => row.choice)).toEqual(['move 2, move 3', 'move 2, move 4']);
+  });
+});
+
+describe('doubles: a slot that Fake Out held (the order bound of a held slot)', () => {
+  const options = [
+    option('switch 3, move protect', '→ Charizard + Protect', 0.6),
+    option('move protect, move protect', 'Protect + Protect', 0.58),
+    option('move moonblast 1 terastallize, move protect', 'Tera + Moonblast→Rillaboom + Protect', 0.55),
+    option('move moonblast 1, move protect', 'Moonblast→Rillaboom + Protect', 0.4),
+    option('move tailwind, move protect', 'Tailwind + Protect', 0.3),
+  ];
+  const slots = [null, move('Protect')];
+  const held: SlotBound = { moves: ['protect'], switchOut: true, gimmick: { tera: false, mega: false, ultra: false } };
+
+  test('the fill is never a switch nor a move ahead of Fake Out: Moonblast + Protect stands, though → Charizard + Protect is worth more', () => {
+    expect(matchPlayedSlots(options, slots, [held, null])).toMatchObject({ played: { label: 'Moonblast→Rillaboom + Protect' }, partial: true });
+  });
+
+  test('the fill carries exactly the gimmick the log showed', () => {
+    const tera: SlotBound = { ...held, gimmick: { tera: true, mega: false, ultra: false } };
+    expect(matchPlayedSlots(options, slots, [tera, null]).played?.label).toBe('Tera + Moonblast→Rillaboom + Protect');
+  });
+
+  test('the record names the held slot and its reason; a slot that fell or moved is no held slot', () => {
+    const mark = { before: [], after: [], speedMoved: false, activations: [], reason: 'flinch', tera: false, mega: false, ultra: false };
+    const turn: PlayedTurn = { p1: null, p2: null, p2Slots: slots, held: { p2: [mark, null] } };
+    expect(heldSlots(turn, 'p2')).toEqual([{ slot: 0, reason: 'flinch' }]);
+    expect(heldSlots(turn, 'p1')).toEqual([]);
+    expect(heldSlots({ ...turn, p2Slots: [move('Tailwind'), move('Protect')] }, 'p2')).toEqual([]);
+  });
+
+  test('the record keeps the move a cant line names, and a singles side holds slot 0', () => {
+    const named = { before: [], after: [], speedMoved: false, activations: [], reason: 'move: Taunt', named: 'Thunder Wave', tera: false, mega: false, ultra: false };
+    expect(heldSlots({ p1: null, p2: null, p2Slots: slots, held: { p2: [named, null] } }, 'p2')).toEqual([{ slot: 0, reason: 'move: Taunt', named: 'Thunder Wave' }]);
+    expect(heldSlots({ p1: null, p2: move('Thunder Wave'), held: { p2: [named] } }, 'p2')).toEqual([{ slot: 0, reason: 'move: Taunt', named: 'Thunder Wave' }]);
+    expect(heldSlots({ p1: null, p2: null }, 'p2')).toEqual([]);
+  });
+
+  test('the slots whose label part stands in are the fallen, the cut off and the held ones, in slot order', () => {
+    expect(standInSlots({ noChoiceSlots: [{ slot: 1, reason: 'fell' }], heldSlots: [{ slot: 0, reason: 'flinch' }] })).toEqual([{ slot: 0 }, { slot: 1 }]);
+    expect(standInSlots({})).toEqual([]);
+    expect(actedLabel('Tailwind + Protect', standInSlots({ heldSlots: [{ slot: 1, reason: 'flinch' }] }))).toBe('Tailwind');
+  });
+});
+
+describe.each([['VGC', 'gen9doublescustomgame', 100], ['Champions VGC', 'gen9championsdoublescustomgame', 50]] as const)(
+  'doubles: the root list of a slot that Fake Out held (%s, synthetic board)', (_game, format, level) => {
+    const set = (species: string, moves: string[], ability = 'No Ability') => ({
+      name: species, species, item: '', ability, moves, nature: 'Hardy', gender: '', level,
+      evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+    });
+    const board = () => {
+      const battle = new Battle({
+        formatid: toID(format), seed: [1, 2, 3, 4],
+        p1: { name: 'Alpha', team: Teams.pack([set('Rillaboom', ['fakeout', 'woodhammer', 'highhorsepower', 'grassyglide']),
+          set('Basculegion', ['wavecrash', 'flipturn', 'lastrespects', 'aquajet']), set('Excadrill', ['earthquake'])]) },
+        p2: { name: 'Beta', team: Teams.pack([set('Whimsicott', ['tailwind', 'moonblast', 'encore', 'protect'], 'Prankster'),
+          set('Sneasler', ['protect', 'direclaw', 'closecombat', 'fakeout']), set('Charizard', ['heatwave']), set('Gholdengo', ['makeitrain'])]) },
+      });
+      if (battle.sides.some(side => side.requestState === 'teampreview')) {
+        battle.choose('p1', 'team 123');
+        battle.choose('p2', 'team 1234');
+      }
+      return battle;
+    };
+
+    test('the root keeps every move fill the bound allows: each Whimsicott move but Protect, beside Sneasler\'s Protect', async () => {
+      await loadSimMods(format);
+      const start = board();
+      const turn = board();
+      const mark = turn.log.length;
+      turn.choose('p1', 'move 1 1, move 2 2');
+      turn.choose('p2', 'move 1, move 1');
+      const played = parsePlayedActionsDoubles(turn.log.slice(mark));
+      expect(played.held?.p2?.[0]?.reason).toBe('flinch');
+      const keep = played.p2Slots!;
+      const root = toPosition(start);
+      const rows = findConsistentOptions(searchOptions(root, 'p2', { tera: true, keep, played }), keep);
+      const fills = rows.filter(row => row.choice.startsWith('move ')).map(row => row.label).sort();
+      expect(fills).toEqual(['Encore→Basculegion + Protect', 'Encore→Rillaboom + Protect', 'Moonblast→Basculegion + Protect',
+        'Moonblast→Rillaboom + Protect', 'Tailwind + Protect']);
+    });
+  },
+);

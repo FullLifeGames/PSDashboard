@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   type TurnAnalysis, type LeadAnalysis, type EvalResult, type LeadSideAnalysis, type RankedChoice, type ReadRecommendation,
-  chanceRolled, formatRead, lostGround, summarizeTurn, winDeltaText, winPctText,
+  chanceRolled, formatRead, lostGround, summarizeTurn, swingStandsIn, winDeltaText, winPctText,
 } from '@fulllifegames/eval-engine';
 import { attributionBadge, isPairLead, leadTier } from './eval-badges';
 import { EngineRow } from './eval/analysis-bits';
@@ -54,6 +54,7 @@ function ReadRows({ reads, playerNames, faintedFraction }: Pick<EvalTurnAnalysis
 }
 
 function SplitRow({ analysis, name }: { analysis: TurnAnalysis; name: string }) {
+  if (analysis.decisionDelta === null || analysis.chanceDelta === null || swingStandsIn(analysis)) return null;
   const unrolled = chanceRolled(analysis) === false;
   return (
     <div
@@ -63,7 +64,7 @@ function SplitRow({ analysis, name }: { analysis: TurnAnalysis; name: string }) 
         ? `${name}'s estimate change split in two: what the chosen pair was expected to move, and the rest of the move, which no roll explains. No roll on this turn went that way.`
         : `${name}'s estimate change split in two: what the chosen pair was expected to move, and what the actual rolls added on top.`}
     >
-      {winDeltaText(analysis.decisionDelta ?? 0)} expected from the choices · {winDeltaText(analysis.chanceDelta ?? 0)} {unrolled ? 'not explained by a roll' : 'from how it rolled'}
+      {winDeltaText(analysis.decisionDelta)} expected from the choices · {winDeltaText(analysis.chanceDelta)} {unrolled ? 'not explained by a roll' : 'from how it rolled'}
     </div>
   );
 }
@@ -82,8 +83,8 @@ function OpenTurnAnalysis({ analysis, playerNames, reads, onExplore, result, onP
         <span style={{ color: '#aab' }}>open position: nothing played yet</span>
         <MatrixDialogButton result={result} analysis={analysis} playerNames={playerNames} onPickPair={onPickPair} />
       </div>
-      <EngineRow name={playerNames[0]} side={analysis.p1} onExplore={exploreFor('p1')} opponentReads={opponentReads} rowLines={{ result, side: 'p1' }} />
-      <EngineRow name={playerNames[1]} side={analysis.p2} onExplore={exploreFor('p2')} opponentReads={opponentReads} rowLines={{ result, side: 'p2' }} />
+      <EngineRow name={playerNames[0]} playerNames={playerNames} side={analysis.p1} onExplore={exploreFor('p1')} opponentReads={opponentReads} rowLines={{ result, side: 'p1' }} />
+      <EngineRow name={playerNames[1]} playerNames={playerNames} side={analysis.p2} onExplore={exploreFor('p2')} opponentReads={opponentReads} rowLines={{ result, side: 'p2' }} />
       <ReadRows reads={reads} playerNames={playerNames} faintedFraction={analysis.faintedFraction} />
     </div>
   );
@@ -139,16 +140,16 @@ export function EvalTurnAnalysis({ analysis, playerNames, reads, onExplore, resu
         <MatrixDialogButton key={analysis.turn} result={result} analysis={analysis} playerNames={playerNames} onPickPair={onPickPair} />
       </div>
       <TurnSummary key={analysis.turn} text={summarizeTurn(analysis, playerNames, slotNames)} />
-      {analysis.decisionDelta !== null && analysis.chanceDelta !== null && <SplitRow analysis={analysis} name={playerNames[0]} />}
+      <SplitRow analysis={analysis} name={playerNames[0]} />
       {analysis.playedTracking === false ? (
         <>
-          <EngineRow name={playerNames[0]} side={analysis.p1} onExplore={exploreFor('p1')} opponentReads={opponentReads} rowLines={{ result, side: 'p1' }} />
-          <EngineRow name={playerNames[1]} side={analysis.p2} onExplore={exploreFor('p2')} opponentReads={opponentReads} rowLines={{ result, side: 'p2' }} />
+          <EngineRow name={playerNames[0]} playerNames={playerNames} side={analysis.p1} onExplore={exploreFor('p1')} opponentReads={opponentReads} rowLines={{ result, side: 'p1' }} />
+          <EngineRow name={playerNames[1]} playerNames={playerNames} side={analysis.p2} onExplore={exploreFor('p2')} opponentReads={opponentReads} rowLines={{ result, side: 'p2' }} />
         </>
       ) : (
         <>
-          <SideRow name={playerNames[0]} side={analysis.p1} names={slotNames?.p1} onExplore={exploreFor('p1')} lostGround={lostGround(analysis, 'p1')} opponentReads={opponentReads} rowLines={{ result, side: 'p1' }} />
-          <SideRow name={playerNames[1]} side={analysis.p2} names={slotNames?.p2} onExplore={exploreFor('p2')} lostGround={lostGround(analysis, 'p2')} opponentReads={opponentReads} rowLines={{ result, side: 'p2' }} />
+          <SideRow name={playerNames[0]} playerNames={playerNames} side={analysis.p1} names={slotNames?.p1} foeNames={slotNames?.p2} host={linesHost} onExplore={exploreFor('p1')} lostGround={lostGround(analysis, 'p1')} opponentReads={opponentReads} rowLines={{ result, side: 'p1' }} />
+          <SideRow name={playerNames[1]} playerNames={playerNames} side={analysis.p2} names={slotNames?.p2} foeNames={slotNames?.p1} host={linesHost} onExplore={exploreFor('p2')} lostGround={lostGround(analysis, 'p2')} opponentReads={opponentReads} rowLines={{ result, side: 'p2' }} />
         </>
       )}
       <ReadRows reads={reads} playerNames={playerNames} faintedFraction={analysis.faintedFraction} />
@@ -213,7 +214,7 @@ function LeadRow({ name, side }: { name: string; side: LeadSideAnalysis }) {
   );
 }
 
-export function EvalLeadAnalysis({ leads, playerNames }: { leads: LeadAnalysis; playerNames: [string, string] }) {
+export function EvalLeadAnalysis({ leads, playerNames, children }: { leads: LeadAnalysis; playerNames: [string, string]; children?: ReactNode }) {
   return (
     <div className="ps-eval-analysis">
       <div className="ps-eval-analysis-row">
@@ -222,6 +223,7 @@ export function EvalLeadAnalysis({ leads, playerNames }: { leads: LeadAnalysis; 
       </div>
       <LeadRow name={playerNames[0]} side={leads.p1} />
       <LeadRow name={playerNames[1]} side={leads.p2} />
+      {children}
     </div>
   );
 }

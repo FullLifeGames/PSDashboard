@@ -29,8 +29,13 @@ const inlineHeaderStyle: React.CSSProperties = {
 const DIALOG_BACKGROUND = '#2a3a5c';
 const dialogHeaderStyle: React.CSSProperties = {
   padding: '3px 6px', fontWeight: 'normal', color: '#cde', textAlign: 'left', verticalAlign: 'top',
-  background: DIALOG_BACKGROUND, position: 'sticky', overflowWrap: 'anywhere',
+  background: DIALOG_BACKGROUND, position: 'sticky', overflowWrap: 'normal',
 };
+
+function Label({ text }: { text: string }) {
+  const parts = text.split(/(?<=\S)→(?=\S)/);
+  return parts.length === 1 ? text : parts.map((part, index) => (index === 0 ? part : <span key={index}>→<wbr />{part}</span>));
+}
 
 const mixBadge = (mix: number | undefined) =>
   mix !== undefined && mix >= 0.005 ? ` ${Math.round(mix * 100)}%` : '';
@@ -56,11 +61,13 @@ const tagStyle = (color: string): React.CSSProperties => ({
   display: 'inline-block', border: `1px solid ${color}`, color, borderRadius: 3, padding: '0 3px', fontSize: 9, lineHeight: '13px',
 });
 
-function HeaderTags({ mix, played, best }: { mix: number | undefined; played: boolean; best: boolean }) {
+function HeaderTags({ mix, played, fits, best }: { mix: number | undefined; played: boolean; fits: boolean; best: boolean }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 2, alignItems: 'center' }}>
       <span style={{ color: '#9fb2cc', fontSize: 10 }} title="How often the engine expects this choice (its equilibrium weight)">{weightText(mix)}</span>
-      {played && <span style={tagStyle(ACCENT)}>played</span>}
+      {played && (fits
+        ? <span style={tagStyle(ACCENT)} title="A held slot's move never showed: this row fits what the log shows, it is not a clicked row.">fits</span>
+        : <span style={tagStyle(ACCENT)}>played</span>)}
       {best && <span style={tagStyle(WARM)}>engine</span>}
     </div>
   );
@@ -120,7 +127,7 @@ function ColumnHeader({ matrix, playerNames, j, marks, dialog }: Pick<MatrixTabl
   if (!dialog) {
     return (
       <th scope="col" style={inlineHeaderStyle} title={title}>
-        {label}
+        <Label text={label} />
         <span style={{ color: '#778' }}>{mixBadge(matrix.mixes.p2[j])}</span>
       </th>
     );
@@ -130,8 +137,8 @@ function ColumnHeader({ matrix, playerNames, j, marks, dialog }: Pick<MatrixTabl
       scope="col" title={title}
       style={{ ...dialogHeaderStyle, top: 0, zIndex: 2, minWidth: 96, maxWidth: 150, boxShadow: marks?.playedColumn === j ? `inset 0 -2px 0 ${ACCENT}` : undefined }}
     >
-      <div>{label}</div>
-      <HeaderTags mix={matrix.mixes.p2[j]} played={marks?.playedColumn === j} best={marks?.bestColumn === j} />
+      <div><Label text={label} /></div>
+      <HeaderTags mix={matrix.mixes.p2[j]} played={marks?.playedColumn === j} fits={!!marks?.fits.p2} best={marks?.bestColumn === j} />
     </th>
   );
 }
@@ -142,7 +149,7 @@ function RowHeader({ matrix, playerNames, i, marks, dialog }: Pick<MatrixTablePr
   if (!dialog) {
     return (
       <th scope="row" style={inlineHeaderStyle} title={title}>
-        {label}
+        <Label text={label} />
         <span style={{ color: '#778' }}>{mixBadge(matrix.mixes.p1[i])}</span>
       </th>
     );
@@ -152,8 +159,8 @@ function RowHeader({ matrix, playerNames, i, marks, dialog }: Pick<MatrixTablePr
       scope="row" title={title}
       style={{ ...dialogHeaderStyle, left: 0, zIndex: 1, minWidth: 150, maxWidth: 220, boxShadow: marks?.playedRow === i ? `inset -2px 0 0 ${ACCENT}` : undefined }}
     >
-      <div>{label}</div>
-      <HeaderTags mix={matrix.mixes.p1[i]} played={marks?.playedRow === i} best={marks?.bestRow === i} />
+      <div><Label text={label} /></div>
+      <HeaderTags mix={matrix.mixes.p1[i]} played={marks?.playedRow === i} fits={!!marks?.fits.p1} best={marks?.bestRow === i} />
     </th>
   );
 }

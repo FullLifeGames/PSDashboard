@@ -1,7 +1,7 @@
 import type { Battle, Pokemon } from '@pkmn/sim';
 import { movesFirst } from '../speed.ts';
-import { waitsOnFoeChoice } from '../sim-ask/index.ts';
-import { livingMons, lockedMoveId, threatGetter, usableSlots, type MatchupCache, type PairThreat } from './threat.ts';
+import { priorityEdge } from './first-move.ts';
+import { livingMons, threatGetter, type MatchupCache } from './threat.ts';
 import { raceClocks, raceSide } from './races.ts';
 import { expectedRate, unansweredMons } from './unanswered.ts';
 
@@ -25,14 +25,6 @@ export interface LastPairRace {
   guess?: true;
 }
 
-function guessedFirstMove(battle: Battle, a: Pokemon, b: Pokemon, threatA: PairThreat, threatB: PairThreat): boolean {
-  if (threatA.priority === threatB.priority) return false;
-  const [user, foe, threat] = threatA.priority ? [a, b, threatA] : [b, a, threatB];
-  const locked = lockedMoveId(foe);
-  const replies = usableSlots(foe).map(slot => slot.id).filter(id => !locked || id === locked);
-  return waitsOnFoeChoice(battle, user, foe, threat.priorityMoves ?? [], replies);
-}
-
 function pairRace(battle: Battle, a: Pokemon, b: Pokemon, cache?: MatchupCache): LastPairRace | null {
   const threat = threatGetter(battle, cache);
   const threatA = threat(a, b);
@@ -43,8 +35,9 @@ function pairRace(battle: Battle, a: Pokemon, b: Pokemon, cache?: MatchupCache):
   );
   if (clocks.turnsA === Infinity && clocks.turnsB === Infinity) return null;
   if (clocks.turnsA === clocks.turnsB) {
-    const winner = movesFirst(a, b, threatA, threatB, battle) ? 0 : 1;
-    return guessedFirstMove(battle, a, b, threatA, threatB) ? { winner, margin: 0, guess: true } : { winner, margin: 0 };
+    const edge = priorityEdge(battle, a, b, threatA, threatB);
+    if (edge.guess) return { winner: threatA.priority ? 0 : 1, margin: 0, guess: true };
+    return { winner: movesFirst(a, b, edge.a, edge.b, battle) ? 0 : 1, margin: 0 };
   }
   const aWins = clocks.turnsA < clocks.turnsB;
   const [winnerTurns, loserTurns] = aWins ? [clocks.turnsA, clocks.turnsB] : [clocks.turnsB, clocks.turnsA];

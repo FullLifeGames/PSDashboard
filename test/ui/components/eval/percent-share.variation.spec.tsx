@@ -107,6 +107,7 @@ describe('the workspace feeds the variation board shares from the branch history
         meta: { replayGen: 9, replayGameType: kind },
         smogon: { usageStats: { loading: false }, setAssumptions: { loading: false } },
         knowledge: { statsP1Info: null, statsP2Info: null },
+        engines: { selected: { source: 'builtin' } },
         branch: { history },
         replay: { snapshots: [] },
         newGame: { record: null },

@@ -1,4 +1,5 @@
 import type { CellBlend, CellDraw, EvalSettings, KoOddsInfo, KoOddsMismatch, UnansweredProfile } from './types.ts';
+import type { GameRules } from '@fulllifegames/replay-core';
 import type { PlayedBounds } from './played.ts';
 
 /** One choice string of a side with its display label. */
@@ -18,6 +19,8 @@ export interface EvalChoicesInfo {
   koOdds?: { p1: (KoOddsInfo | null)[]; p2: (KoOddsInfo | null)[] };
   unanswered?: UnansweredProfile;
   playedBounds?: PlayedBounds;
+  /** The game's rules for the stand-in's shift; an executor that omits it drops that shift. */
+  rules?: GameRules;
   /** The root is an open replacement request: each cell gets its child's turn search (`EvalSubSearchJob.turn`). */
   forced?: boolean;
 }
@@ -33,6 +36,7 @@ export interface EvalCellJob {
   deepen?: EvalSettings;
   /** The cell over its dice tree, else its first seed's play (always, with `deepen`); no pair plan, no class blend. */
   plain?: boolean;
+  everyAction?: boolean;
 }
 
 /** The value of one matrix cell. */

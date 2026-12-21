@@ -13,8 +13,8 @@ export function rootOptions(
   restrictCandidates: boolean,
 ): { p1Options: ChoiceOption[]; p2Options: ChoiceOption[] } {
   const tera = settings.tera ?? true;
-  let p1Options = searchOptions(root, 'p1', { tera, keep: settings.keepPlayed?.p1Slots, sleepClause: settings.sleepClause, fell: settings.keepPlayed?.fell });
-  let p2Options = searchOptions(root, 'p2', { tera, keep: settings.keepPlayed?.p2Slots, sleepClause: settings.sleepClause, fell: settings.keepPlayed?.fell });
+  let p1Options = searchOptions(root, 'p1', { tera, keep: settings.keepPlayed?.p1Slots, sleepClause: settings.sleepClause, played: settings.keepPlayed, root: !restrictCandidates });
+  let p2Options = searchOptions(root, 'p2', { tera, keep: settings.keepPlayed?.p2Slots, sleepClause: settings.sleepClause, played: settings.keepPlayed, root: !restrictCandidates });
   if (restrictCandidates) {
     p1Options = restrictOptions(root, 'p1', p1Options);
     p2Options = restrictOptions(root, 'p2', p2Options);
@@ -40,6 +40,6 @@ export function rootPayload(
     p2: koOddsForOptions(battle, 'p2', p2Options.map(option => option.choice)),
   });
   const unanswered = restrictCandidates ? null : unansweredMons(battle, matchupCache);
-  const playedBounds = restrictCandidates ? undefined : playedBoundsOf(battle, settings.keepPlayed?.fell);
+  const playedBounds = restrictCandidates ? undefined : playedBoundsOf(battle, settings.keepPlayed);
   return { diagnostics: matrix.diagnostics, koOddsMaps, unanswered, playedBounds };
 }

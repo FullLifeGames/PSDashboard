@@ -1,4 +1,4 @@
-import { type ReplayData, getReplayDisplayFormat, inferReplayFormatId } from '@fulllifegames/replay-core';
+import { type ReplayData, getReplayDisplayFormat, inferReplayFormatId, splitReplayPassword } from '@fulllifegames/replay-core';
 
 const LOG_DATA_PATTERN = /<script[^>]*class="battle-log-data"[^>]*>([\s\S]*?)<\/script>/i;
 const REPLAY_ID_PATTERN = /<input[^>]*name="replayid"[^>]*value="([a-z0-9-]+)"/i;
@@ -55,8 +55,10 @@ export function replayDataFromLog(log: string, id: string, inferenceId: string |
   const tier = normalized.match(/^\|tier\|([^|\n]+)/m)?.[1]?.trim() ?? '';
   const formatid = inferReplayFormatId({ id: inferenceId ?? undefined, log: normalized, format: tier });
 
+  const [shortId, password] = splitReplayPassword(id);
   return {
-    id,
+    id: shortId,
+    ...(password ? { password } : {}),
     format: getReplayDisplayFormat({ log: normalized, format: tier }, formatid),
     formatid,
     players: [playerName(normalized, 'p1'), playerName(normalized, 'p2')],

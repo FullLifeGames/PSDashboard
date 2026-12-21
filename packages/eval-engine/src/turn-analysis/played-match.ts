@@ -1,6 +1,6 @@
 import type { EvalResult, RankedChoice } from '../types.ts';
 import type { PlayedAction, PlayedBounds, PlayedTurn, SlotBound } from '../played.ts';
-import type { NoChoiceSlot, SideAnalysis } from './types.ts';
+import type { HeldSlot, NoChoiceSlot, SideAnalysis, TurnAnalysis } from './types.ts';
 import { dexOf, toId, type GameRules, type RulesDex } from '@fulllifegames/replay-core';
 import { setupMoves } from '../dex-facts/setup.ts';
 
@@ -79,19 +79,27 @@ export function findConsistentOptions<T extends { choice: string; label: string 
 
 function ruledOut(choicePart: string, bound: SlotBound): boolean {
   const tokens = choicePart.split(' ');
-  return tokens[0] === 'switch' ? bound.switchOut : tokens[0] === 'move' && bound.moves.includes(tokens[1] ?? '');
+  if (tokens[0] === 'switch') return bound.switchOut;
+  if (tokens[0] !== 'move') return false;
+  const pin = bound.gimmick;
+  return bound.moves.includes(tokens[1] ?? '') ||
+    (!!pin && (tokens.includes('terastallize') !== pin.tera || tokens.includes('mega') !== pin.mega || tokens.includes('ultra') !== pin.ultra));
 }
 
-/** The rows whose fill in each slot without an action the order bound allows; a bound that leaves none is no proof. */
-export function withinBounds<T extends { choice: string }>(options: T[], slots: (PlayedAction | null)[], bounds: (SlotBound | null)[] | undefined): T[] {
-  if (!bounds) return options;
-  const kept = options.filter(option => {
+export function rowsWithinBounds<T extends { choice: string }>(options: T[], slots: (PlayedAction | null)[], bounds: (SlotBound | null)[]): T[] {
+  return options.filter(option => {
     const parts = option.choice.split(',').map(part => part.trim());
     return slots.every((action, index) => {
       const bound = bounds[index];
       return action !== null || !bound || !ruledOut(parts[index] ?? '', bound);
     });
   });
+}
+
+/** The rows whose fill in each slot without an action the order bound allows; a bound that leaves none is no proof. */
+export function withinBounds<T extends { choice: string }>(options: T[], slots: (PlayedAction | null)[], bounds: (SlotBound | null)[] | undefined): T[] {
+  if (!bounds) return options;
+  const kept = rowsWithinBounds(options, slots, bounds);
   return kept.length > 0 ? kept : options;
 }
 
@@ -122,6 +130,17 @@ export function noChoiceSlots(played: PlayedTurn | null | undefined, side: 'p1' 
   const named = missing - fell.length >= ended.length ? [...fell, ...ended] : fell;
   return named.slice(0, Math.max(0, missing)).sort((a, b) => a.slot - b.slot);
 }
+
+export function heldSlots(played: PlayedTurn | null | undefined, side: 'p1' | 'p2'): HeldSlot[] {
+  const slots = side === 'p1' ? played?.p1Slots : played?.p2Slots;
+  return (slots ?? [null]).flatMap((action, slot): HeldSlot[] => {
+    const mark = played?.held?.[side]?.[slot];
+    return (action === null || !slots) && mark ? [{ slot, reason: mark.reason, ...(mark.named ? { named: mark.named } : {}) }] : [];
+  });
+}
+
+export const standInSlots = (side: Pick<SideAnalysis, 'noChoiceSlots' | 'heldSlots'>): Pick<NoChoiceSlot, 'slot'>[] =>
+  [...(side.noChoiceSlots ?? []), ...(side.heldSlots ?? [])].map(({ slot }) => ({ slot })).sort((a, b) => a.slot - b.slot);
 
 export function holdsStandIn(choice: string, standIn: string, noChoice: readonly Pick<NoChoiceSlot, 'slot'>[]): boolean {
   const parts = choice.split(',').map(part => part.trim());
@@ -157,6 +176,9 @@ export const hiddenSlots = (side: Pick<SideAnalysis, 'playedSlots' | 'noChoiceSl
 export const standsIn = (side: Pick<SideAnalysis, 'neverActed' | 'noChoiceSlots'>): boolean =>
   side.neverActed === true || (side.noChoiceSlots?.length ?? 0) > 0;
 
+/** Either side's played line rests on a stand-in, so the turn's swing is not split into choices and rolls. */
+export const swingStandsIn = (analysis: Pick<TurnAnalysis, 'p1' | 'p2'>): boolean => standsIn(analysis.p1) || standsIn(analysis.p2);
+
 /** The label of the slots that acted; the whole label when no slot or every slot lacks a choice. */
 export function actedLabel(label: string, noChoice: readonly Pick<NoChoiceSlot, 'slot'>[] | undefined): string {
   if (!noChoice?.length) return label;
@@ -176,8 +198,17 @@ const moveDisplayName = (labelPart: string): string =>
 const partPhrase = (labelPart: string): string =>
   labelPart.startsWith('→ ') ? `switching to ${labelPart.slice(2)}` : labelPart;
 
+const slotDifference = (
+  bestLabels: string[], playedLabels: string[], bestWhole: string, playedWhole: string, held: readonly Pick<NoChoiceSlot, 'slot'>[], index: number,
+): string => {
+  const bestPart = bestLabels[index] ?? bestWhole;
+  const playedPart = playedLabels[index] ?? playedWhole;
+  if (!held.some(entry => entry.slot === index)) return `${partPhrase(bestPart)} instead of ${partPhrase(playedPart)}`;
+  return bestPart.startsWith('→ ') ? partPhrase(bestPart) : `playing ${bestPart}`;
+};
+
 /** The condensed "why" between played and recommended choice: the single structural difference, else null. */
-export function diffChoices(played: RankedChoice, best: RankedChoice): string | null {
+export function diffChoices(played: RankedChoice, best: RankedChoice, held: readonly Pick<NoChoiceSlot, 'slot'>[] = []): string | null {
   const playedParts = played.choice.split(',').map(part => part.trim().split(' '));
   const bestParts = best.choice.split(',').map(part => part.trim().split(' '));
   if (playedParts.length !== bestParts.length) return null;
@@ -203,7 +234,7 @@ export function diffChoices(played: RankedChoice, best: RankedChoice): string | 
       continue;
     }
     if (playedParts.length === 1) return null;
-    diffs.push(`${partPhrase(bestLabels[index] ?? best.label)} instead of ${partPhrase(playedLabels[index] ?? played.label)}`);
+    diffs.push(slotDifference(bestLabels, playedLabels, best.label, played.label, held, index));
   }
   return diffs.length === 1 ? diffs[0] : null;
 }

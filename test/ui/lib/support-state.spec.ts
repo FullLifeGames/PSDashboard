@@ -53,6 +53,18 @@ describe('the support state file', () => {
     expect(JSON.stringify(state)).not.toContain('a huge');
   });
 
+  test('a private replay\'s password reaches no string of the state file', () => {
+    const state = buildSupportState(inputs({
+      app: { version: '0.7.1', commit: 'abc1234', url: 'https://example.org/?replay=gen9ou-123-s3cretpw&turn=4', embed: false },
+      replay: { id: 'gen9ou-123', password: 's3cretpw'.slice(0, -2), format: '[Gen 9] OU', formatid: 'gen9ou', players: ['a', 'b'], log: '|turn|1', uploadtime: 1, rating: undefined, viewpoint: 'p1' },
+      messages: { replayError: 'No replay at gen9ou-123-s3cretpw.' },
+    }));
+    expect(JSON.stringify(state)).not.toContain('s3cret');
+    expect(state.app.url).toBe('https://example.org/?replay=gen9ou-123&turn=4');
+    expect(state.replay).not.toHaveProperty('password');
+    expect(state.replay?.id).toBe('gen9ou-123');
+  });
+
   test('the position names the line once, and the first message on screen leads', () => {
     const state = buildSupportState(inputs());
     expect(positionLabel(state)).toBe('T28 on the main line (variation from turn 5, 1 turn)');
@@ -127,6 +139,13 @@ describe('the support state file', () => {
       expect(url.searchParams.get('body')).toContain(`**Replay:** ${named}`);
       expect(url.searchParams.get('body')).not.toContain('pokemonshowdown.com');
     }, 60_000);
+
+    test('a private replay keeps its password out of the state file and the issue link', () => {
+      const state = buildSupportState(inputs({ replay: { ...inputs().replay!, id: 'gen9ou-123', password: 'zq9pw7' } }));
+      expect(JSON.stringify(state)).not.toContain('zq9pw7');
+      expect(issueUrl(state, 'state.json')).not.toContain('zq9pw7');
+      expect(new URL(issueUrl(state, 'state.json')).searchParams.get('body')).toContain('replay.pokemonshowdown.com/gen9ou-123\n');
+    });
 
     test('a file of a newer version says so, a file of no kind says what a state file is', () => {
       expect(supportStateProblem(buildSupportState(inputs()))).toBeNull();

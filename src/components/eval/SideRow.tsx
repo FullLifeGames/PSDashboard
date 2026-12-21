@@ -1,6 +1,7 @@
 import {
-  diffChoices, formatLine, hiddenSlots, playedSetupMove, standsIn, type EvalResult, type SideAnalysis, type RankedChoice, winDeltaText, winPctText,
+  diffChoices, formatLine, hiddenSlots, playedSetupMove, standInSlots, standsIn, type EvalResult, type SideAnalysis, type RankedChoice, winDeltaText, winPctText,
 } from '@fulllifegames/eval-engine';
+import type { GameRules } from '@fulllifegames/replay-core';
 import { gradedTier } from './game-review';
 import { rowLineTail } from '../../lib/row-line';
 import { ExplorableLabel, KoSuffix, MiniBar } from './analysis-bits';
@@ -12,20 +13,33 @@ type Explore = ((choice: RankedChoice) => void) | undefined;
 
 interface RowProps {
   name: string;
+  playerNames: readonly [string, string];
   side: SideAnalysis;
   names?: readonly string[];
+  foeNames?: readonly string[];
+  host?: { readonly rules: GameRules };
   onExplore?: (choice: RankedChoice) => void;
   lostGround?: boolean;
   opponentReads?: boolean;
   rowLines?: { result: EvalResult | null | undefined; side: 'p1' | 'p2' };
 }
 
-function PlayedCell({ name, side, names }: Pick<RowProps, 'name' | 'side' | 'names'>) {
-  const { acted, playedText, noChoice } = playedTextFor(side, names);
+function PlayedCell({ name, side, names, foeNames, host }: Pick<RowProps, 'name' | 'side' | 'names' | 'foeNames' | 'host'>) {
+  const { acted, playedText, noChoice } = playedTextFor(side, names, foeNames, host);
   const playedGamble = !standsIn(side) && side.played !== null && side.played.ev - side.played.worstCase >= RISK_DISPLAY_GAP;
   return (
     <>
       <span style={{ color: '#aab' }} title={side.played ? evTitle(name) : undefined}>{acted ? 'played ' : ''}{playedText}</span>
+      {noChoice && (
+        <span
+          style={{ color: '#778' }}
+          title={side.playedSlots
+            ? "The engine priced the turn with the best stand-in for this slot; the chance above is that row's, not a choice the log shows."
+            : 'The clicked move never ran; the chance above is the one the engine gives that click.'}
+        >
+          · {noChoice}
+        </span>
+      )}
       {playedGamble && side.played && (
         <span
           style={{ color: '#778' }}
@@ -34,15 +48,7 @@ function PlayedCell({ name, side, names }: Pick<RowProps, 'name' | 'side' | 'nam
           · risked {winPctText(side.played.worstCase, side.faintedFraction)}{side.played.punishedBy ? ` vs ${side.played.punishedBy}` : ''}
         </span>
       )}
-      {noChoice && (
-        <span
-          style={{ color: '#778' }}
-          title="The engine priced the turn with the best stand-in for this slot; the chance above is that row's, not a choice the log shows."
-        >
-          · {noChoice}
-        </span>
-      )}
-      {side.playedPartial && hiddenSlots(side) > 0 && (
+      {side.playedPartial && hiddenSlots(side) > (side.heldSlots?.length ?? 0) && (
         <span
           style={{ color: '#778' }}
           title="One slot's choice was never visible (flinched or asleep); graded in the player's favor against the best combo the observed action allows."
@@ -54,7 +60,7 @@ function PlayedCell({ name, side, names }: Pick<RowProps, 'name' | 'side' | 'nam
   );
 }
 
-function EngineCell({ name, side, regretful, onExplore, opponentReads, rowLines }: RowProps & { regretful: boolean }) {
+function EngineCell({ name, side, regretful, onExplore, opponentReads, rowLines }: Omit<RowProps, 'playerNames'> & { regretful: boolean }) {
   const engine = engineChoice(side);
   if (!side.best || !engine) return null;
   const best = side.best;
@@ -186,7 +192,7 @@ function VerdictCell({ name, side, regretful, setupMove, lostGround }: Pick<RowP
   );
 }
 
-function ComparisonRows({ name, side, played, best, difference, onExplore, opponentReads, rowLines }: Pick<RowProps, 'name' | 'side' | 'opponentReads' | 'rowLines'> & {
+function ComparisonRows({ name, playerNames, side, played, best, difference, onExplore, opponentReads, rowLines }: Pick<RowProps, 'name' | 'playerNames' | 'side' | 'opponentReads' | 'rowLines'> & {
   played: RankedChoice;
   best: RankedChoice;
   difference: string | null;
@@ -221,7 +227,7 @@ function ComparisonRows({ name, side, played, best, difference, onExplore, oppon
         )}
         {!swapped && worstVs && <span style={{ color: '#778' }} title={worstVs.title}>· worst vs {worstVs.label}</span>}
         {!swapped && tail && tail.length > 0 && (
-          <span className="ps-eval-line">then {formatLine(tail)}</span>
+          <span className="ps-eval-line">then {formatLine(tail, playerNames)}</span>
         )}
         <KoSuffix odds={swapped ? swapped.koOdds : target.koOdds} />
       </div>
@@ -248,21 +254,21 @@ function HindsightRow({ line }: { line: string }) {
   );
 }
 
-export function SideRow({ name, side, names, onExplore, lostGround, opponentReads, rowLines }: RowProps) {
+export function SideRow({ name, playerNames, side, names, foeNames, host, onExplore, lostGround, opponentReads, rowLines }: RowProps) {
   const regretful = side.tier === 'mistake' || side.tier === 'blunder';
   const setupMove = playedSetupMove(side);
-  const difference = regretful && side.played && side.best && !side.noChoiceSlots?.length ? diffChoices(side.played, side.best) : null;
+  const difference = regretful && side.played && side.best && !standInSlots(side).length ? diffChoices(side.played, side.best) : null;
 
   return (
     <div className="ps-eval-analysis-side">
       <div className="ps-eval-analysis-row">
         <span style={{ color: '#cde', fontWeight: 'bold' }}>{name}</span>
-        <PlayedCell name={name} side={side} names={names} />
+        <PlayedCell name={name} side={side} names={names} foeNames={foeNames} host={host} />
         <EngineCell name={name} side={side} regretful={regretful} onExplore={onExplore} opponentReads={opponentReads} rowLines={rowLines} />
         <VerdictCell name={name} side={side} regretful={regretful} setupMove={setupMove} lostGround={lostGround} />
       </div>
       {regretful && side.played && side.best && (
-        <ComparisonRows name={name} side={side} played={side.played} best={side.best} difference={difference} onExplore={onExplore} opponentReads={opponentReads} rowLines={rowLines} />
+        <ComparisonRows name={name} playerNames={playerNames} side={side} played={side.played} best={side.best} difference={difference} onExplore={onExplore} opponentReads={opponentReads} rowLines={rowLines} />
       )}
       {side.hindsightRead?.shown && side.hindsightRead.line && <HindsightRow line={side.hindsightRead.line} />}
     </div>

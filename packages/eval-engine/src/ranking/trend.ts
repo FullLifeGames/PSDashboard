@@ -1,6 +1,6 @@
-import type { EvalResult } from '../types.ts';
+import { PROVER_ROOT_ROWS, type EvalResult } from '../types.ts';
 import { cellKey, type ValueMatrix } from './matrix.ts';
-import { MIN_TREND_WEIGHT, tieGroups, TREND_MARGIN, type PlayedChoices, type TieGroup, type TieRow } from './ties.ts';
+import { MIN_TREND_WEIGHT, selectTieProbeCells, tieGroups, TREND_MARGIN, type PlayedChoices, type TieGroup, type TieRow } from './ties.ts';
 
 /** The mean of a cell's trends in one shared sum order, so the sync search and the orchestrator book the same bits. */
 export function meanTrend(trends: number[]): number {
@@ -68,12 +68,13 @@ export function applyTrendExtrapolation(
   trends: Map<number, number>,
   lambda = TREND_LAMBDA,
   played?: PlayedChoices,
+  limit?: number,
 ): boolean {
   if (lambda === 0) return false;
   const mixes = result.matrix?.mixes;
   if (!mixes) return false;
   let applied = false;
-  for (const group of tieGroups(matrix, result, played)) {
+  for (const group of tieGroups(matrix, result, played, limit)) {
     const side = group.side;
     const oppMix = side === 'p1' ? mixes.p2 : mixes.p1;
     const shifts = groupShifts(group, matrix, trends, oppMix, lambda);
@@ -112,10 +113,11 @@ export function applyTrendTiebreak(
   matrix: ValueMatrix,
   result: EvalResult,
   trends: Map<number, number>,
+  limit?: number,
 ): void {
   const mixes = result.matrix?.mixes;
   if (!mixes) return;
-  for (const { rows: group, side } of tieGroups(matrix, result)) {
+  for (const { rows: group, side } of tieGroups(matrix, result, undefined, limit)) {
     const oppMix = side === 'p1' ? mixes.p2 : mixes.p1;
     const rowTrend = groupRowTrends(group, matrix, trends, oppMix);
     if (!rowTrend || rowTrend.size < group.length) continue;
@@ -128,4 +130,21 @@ export function applyTrendTiebreak(
     const list = result.perSide[side];
     slots.forEach((slot, index) => { list[slot] = reordered[index]; });
   }
+}
+
+/** Shifts and reorders the whole tie groups in place; returns a copy ranked with the prover's root rows alone. */
+export function foldTrends(
+  matrix: ValueMatrix, result: EvalResult, trends: Map<number, number>, probes: [number, number][], played: PlayedChoices,
+): EvalResult {
+  const rows = (side: 'p1' | 'p2') => result.perSide[side].map(entry => ({ ...entry }));
+  const proverMatrix = { ...matrix, values: matrix.values.map(row => [...row]) };
+  const proverResult = { ...result, perSide: { p1: rows('p1'), p2: rows('p2') } };
+  const own = new Set(selectTieProbeCells(matrix, result, new Map(), played, PROVER_ROOT_ROWS).map(([i, j]) => cellKey(i, j)));
+  const proverTrends = new Map(trends);
+  for (const [i, j] of probes) if (!own.has(cellKey(i, j))) proverTrends.delete(cellKey(i, j));
+  applyTrendExtrapolation(proverMatrix, proverResult, proverTrends, undefined, played, PROVER_ROOT_ROWS);
+  applyTrendTiebreak(proverMatrix, proverResult, proverTrends, PROVER_ROOT_ROWS);
+  applyTrendExtrapolation(matrix, result, trends, undefined, played);
+  applyTrendTiebreak(matrix, result, trends);
+  return proverResult;
 }

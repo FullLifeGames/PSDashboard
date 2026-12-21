@@ -47,7 +47,7 @@ export function buildEngineRequest(
 export function engineRequestFor(serialized: string, budgetMs = 5000, tera: TeraAllowance = true, format?: string): EngineRequest {
   const root = createRootPosition(serialized);
   return buildEngineRequest(serialized, {
-    p1: expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { tera })),
-    p2: expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { tera })),
+    p1: expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { tera, root: true })),
+    p2: expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { tera, root: true })),
   }, budgetMs, { format });
 }

@@ -7,11 +7,12 @@ export const replacementWords = (label: string): string => label.replace(/ \+ pa
 /** The "replaces: ..." text of a replacement step, one entry per label. */
 export const replacesText = (labels: readonly string[], separator = ' · '): string => `replaces: ${labels.map(replacementWords).join(separator)}`;
 
-const stepText = (step: Step): string => {
-  const labels = [step.p1, step.p2].filter(label => label !== WAITING_LABEL);
-  return step.replacement ? replacesText(labels) : labels.join(' · ');
+const stepText = (step: Step, playerNames: readonly [string, string]): string => {
+  if (!step.replacement) return [step.p1, step.p2].filter(label => label !== WAITING_LABEL).join(' · ');
+  const sides = (['p1', 'p2'] as const).filter(side => (step.replacement === 'both' || step.replacement === side) && step[side] !== WAITING_LABEL);
+  return sides.map(side => `${playerNames[side === 'p1' ? 0 : 1]} ${replacesText([step[side]])}`).join(' and ');
 };
 
-/** The line as text: a waiting side drops out, a replacement step reads "replaces: ...". */
-export const formatLine = (line: Step[]): string =>
-  line.map((step, index) => `${index === 0 ? '' : line[index - 1].replacement ? ', ' : ' → '}${stepText(step)}`).join('');
+/** The line as text: a waiting side drops out, a replacement step reads "<player> replaces: ...". */
+export const formatLine = (line: Step[], playerNames: readonly [string, string]): string =>
+  line.map((step, index) => `${index === 0 ? '' : line[index - 1].replacement ? ', ' : ' → '}${stepText(step, playerNames)}`).join('');

@@ -3,6 +3,7 @@ import { ReplayLoader, type ReplayLoaderProps } from './ReplayLoader';
 import { MenuGameParts, type GameEntryProps } from './GameEntry';
 import { ConfirmBanner } from './ConfirmBanner';
 import { useLeaveAsk } from '../hooks/useLeaveAsk';
+import { parseReplayUrl } from '../lib/replay-fetcher';
 
 function usePageFileDrop(onFile: (file: File) => void): boolean {
   const [active, setActive] = useState(false);
@@ -56,9 +57,14 @@ function useMenuDismiss(open: boolean, setOpen: (open: boolean) => void, rootRef
   }, [open, setOpen, rootRef]);
 }
 
+function namesOpenReplay(input: string, loadedUrl: string | null | undefined): boolean {
+  const id = parseReplayUrl(input);
+  return id !== null && !!loadedUrl && id === parseReplayUrl(loadedUrl);
+}
+
 /** While `unsavedVariation()` says a variation is open and not saved, a load or an open of a saved game asks first. */
-export function LoaderMenu(props: Omit<ReplayLoaderProps, 'variant' | 'showGuide'> & Partial<GameEntryProps> & { unsavedVariation?: () => boolean }) {
-  const { loading, error, onLoad, onLoadFile, onNewGame, onOpenGame, currentGameId = null, onShareGame, unsavedVariation, ...loader } = props;
+export function LoaderMenu(props: Omit<ReplayLoaderProps, 'variant' | 'showGuide'> & Partial<GameEntryProps> & { unsavedVariation?: () => boolean; variationOpen?: () => boolean }) {
+  const { loading, error, onLoad, onLoadFile, onNewGame, onOpenGame, currentGameId = null, onShareGame, unsavedVariation, variationOpen, ...loader } = props;
   const leave = useLeaveAsk(unsavedVariation);
   const { ask } = leave;
   const [open, setOpen] = useState(false);
@@ -93,7 +99,7 @@ export function LoaderMenu(props: Omit<ReplayLoaderProps, 'variant' | 'showGuide
             {...loader}
             loading={loading}
             error={error}
-            onLoad={url => { ask('Loading a replay', () => onLoad(url)); }}
+            onLoad={url => { ask('Loading a replay', () => onLoad(url), namesOpenReplay(url, loader.loadedUrl) && !!variationOpen?.()); }}
             onLoadFile={(content, fileName) => { ask('Loading a replay', () => onLoadFile(content, fileName)); }}
             variant="menu"
           />

@@ -23,11 +23,11 @@ const result: EvalResult = {
 
 const asked: string[] = [];
 const pairs: [string, string, string][] = [];
-const env = () => ({
+const env = (valueOf: (serialized: string, p1: string, p2: string) => number = () => 0.2) => ({
   params: { rules: { gen: 9 }, sensitivityTargetsFor: async () => [{ species: 'Heatran', items: ['Air Balloon'] }] },
   clientRef: {
     current: {
-      evalPair: vi.fn(async (serialized: string, p1: string, p2: string) => { asked.push(serialized); pairs.push([serialized, p1, p2]); return 0.2; }),
+      evalPair: vi.fn(async (serialized: string, p1: string, p2: string) => { asked.push(serialized); pairs.push([serialized, p1, p2]); return valueOf(serialized, p1, p2); }),
     },
   },
 }) as never;
@@ -122,5 +122,61 @@ describe('the deep pass and the probes price the grading reference', () => {
     const out = await probeSensitivity(env(), async () => position('Heatran'), singles, null, settings, null);
     expect(out?.p1?.length).toBe(1);
     expect(pairs.map(([, p1]) => p1)).toEqual(['move 2', 'move 1']);
+  });
+});
+
+describe('every tied best row is priced, the highest value per world kept', () => {
+  const settings = { depth: 1, samples: 1, tera: false, ruleset: 'vgc' } as const;
+  const act = { kind: 'move', name: 'Protect', tera: false, targetLoc: null } as const;
+  const fellMark = { before: [], speedMoved: false, activations: [] };
+  const standInTurn = { p1: null, p2: null, p1Slots: [null, act], p2Slots: [act, act], fell: { p1: [fellMark, null] } } as unknown as PlayedTurn;
+  const singles: EvalResult = {
+    score: 0, interval: 0, depthCompleted: 1,
+    perSide: {
+      p1: [row('move 1', 0.6), row('move 2', 0.59), row('move 3', 0.1)],
+      p2: [row('move 1', 0), row('move 2', -0.1), row('move 3', -0.2)],
+    },
+  };
+  const doubles: EvalResult = {
+    score: 0, interval: 0, depthCompleted: 1,
+    perSide: {
+      p1: [row('switch 3, move 1', 0.6), row('move 2, move 3', 0.5), row('move 2, move 4', 0.49), row('move 2, move 1', 0.1)],
+      p2: [row('move 1, move 2', 0.1), row('move 1, move 3', 0.05), row('move 1, move 4', 0.02), row('move 1, move 1', 0)],
+    },
+  };
+  const underBalloon = (values: Record<string, number>) => (serialized: string, p1: string) =>
+    itemOf(serialized, 'Heatran') === 'Air Balloon' ? values[p1] : 0.2;
+
+  test('singles: the probe keeps the tied row that holds under the probed item', async () => {
+    played.index = 2;
+    const out = await probeSensitivity(env(underBalloon({ 'move 1': -0.2, 'move 2': 0.5, 'move 3': 0.2 })), async () => position('Heatran'), singles, null, settings, null);
+    expect(out?.p1?.map(probe => probe.bestEv)).toEqual([0.5]);
+    expect(pairs.map(([, p1]) => p1).sort()).toEqual(['move 1', 'move 2', 'move 3']);
+  });
+
+  test('doubles: the probe keeps the tied row that holds when the stand-in slot is fixed', async () => {
+    played.index = 3;
+    const out = await probeSensitivity(env(underBalloon({ 'move 2, move 3': -0.2, 'move 2, move 4': 0.5, 'move 2, move 1': 0.2 })), async () => position('Heatran'), doubles, standInTurn, settings, null);
+    expect(out?.p1?.map(probe => probe.bestEv)).toEqual([0.5]);
+    expect(pairs.map(([, p1]) => p1)).not.toContain('switch 3, move 1');
+  });
+
+  test('singles: the verify round keeps the highest deep value of the tied rows', async () => {
+    played.index = 2;
+    const verification = await verifyFlagged(env((_, p1) => (p1 === 'move 1' ? -0.1 : p1 === 'move 2' ? 0.4 : 0)), async () => 'serialized', singles, null, settings);
+    expect(verification?.p1?.bestDeep).toBe(0.4);
+  });
+
+  test('doubles: the verify round keeps the highest deep value of the tied rows', async () => {
+    played.index = 3;
+    const verification = await verifyFlagged(env((_, p1) => (p1 === 'move 2, move 3' ? -0.1 : p1 === 'move 2, move 4' ? 0.4 : 0)), async () => 'serialized', doubles, standInTurn, settings);
+    expect(verification?.p1?.bestDeep).toBe(0.4);
+  });
+
+  test('singles: the best row of the second side is the lowest value', async () => {
+    played.index = 2;
+    const flipped: EvalResult = { ...singles, perSide: { p1: singles.perSide.p2, p2: singles.perSide.p1 } };
+    const verification = await verifyFlagged(env((_, __, p2) => (p2 === 'move 1' ? 0.1 : p2 === 'move 2' ? -0.4 : 0)), async () => 'serialized', flipped, null, settings);
+    expect(verification?.p2?.bestDeep).toBe(-0.4);
   });
 });

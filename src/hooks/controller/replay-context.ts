@@ -1,3 +1,4 @@
+import { replayLinkId } from '@fulllifegames/replay-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReplay } from '../useReplay';
 import { useEmbedHost } from '../useEmbedHost';
@@ -36,15 +37,15 @@ interface PendingBranchRefresh {
 function useReplaySurface() {
   const {
     loading, error, replayData, snapshots, observations, speedOrders, hpEvidence, opponentInfo, p1Info, itemJudge, loadReplay, loadReplayFile,
-    openGame, extendGame, byLink,
+    openGame, extendGame, byLink, closeReplay,
   } = useReplay();
   const { embed, requestedReplay, requestedTurn, requestedGame } = useEmbedHost({ loadReplay, loadReplayFile });
   const loadedReplayUrl = replayData
-    ? `https://replay.pokemonshowdown.com/${replayData.id}${replayData.viewpoint === 'p2' ? '?p2' : ''}`
+    ? `https://replay.pokemonshowdown.com/${replayLinkId(replayData)}${replayData.viewpoint === 'p2' ? '?p2' : ''}`
     : null;
   return {
     loading, error, replayData, snapshots, observations, speedOrders, hpEvidence,
-    opponentInfo, p1Info, itemJudge, loadReplay, loadReplayFile, openGame, extendGame, embed, requestedReplay, requestedTurn, requestedGame, loadedReplayUrl, byLink,
+    opponentInfo, p1Info, itemJudge, loadReplay, loadReplayFile, openGame, extendGame, closeReplay, embed, requestedReplay, requestedTurn, requestedGame, loadedReplayUrl, byLink,
   };
 }
 
@@ -160,6 +161,25 @@ function useLoadsThatEndTheGame(replay: ReturnType<typeof useReplaySurface>, set
   return { loadReplay, loadReplayFile };
 }
 
+function useSharedExits({ clearSharedBranch, loadReplay, replay, setRecord }: {
+  clearSharedBranch: () => void;
+  loadReplay: (urlOrId: string) => Promise<unknown>;
+  replay: { closeReplay: () => void };
+  setRecord: (record: null) => void;
+}) {
+  const { closeReplay } = replay;
+  const handleLoadSharedOriginal = useCallback((replayId: string) => {
+    clearSharedBranch();
+    void loadReplay(replayId);
+  }, [clearSharedBranch, loadReplay]);
+  const handleNewReplay = useCallback(() => {
+    clearSharedBranch();
+    closeReplay();
+    setRecord(null);
+  }, [clearSharedBranch, closeReplay, setRecord]);
+  return { handleLoadSharedOriginal, handleNewReplay };
+}
+
 export function useReplayContext() {
   const replayWorker = useReplayWorker();
   const replay = useReplaySurface();
@@ -203,18 +223,15 @@ export function useReplayContext() {
   const { newGame, landRef } = useNewGameAt({ state: gameState, replay, branch, positions, afterTurnRef });
   const { loadReplay, loadReplayFile } = useLoadsThatEndTheGame(replay, gameState.setRecord);
   const address = useOpenAddress({
-    embed: replay.embed, requestedGame: replay.requestedGame, replayId: replay.replayData?.id ?? null,
+    embed: replay.embed, requestedGame: replay.requestedGame, replayId: replay.replayData ? replayLinkId(replay.replayData) : null,
     viewpoint: replay.replayData?.viewpoint, byLink: replay.byLink, openRecord: newGame.openRecord,
   });
-  const handleLoadSharedOriginal = useCallback((replayId: string) => {
-    clearSharedBranch();
-    void loadReplay(replayId);
-  }, [clearSharedBranch, loadReplay]);
+  const { handleLoadSharedOriginal, handleNewReplay } = useSharedExits({ clearSharedBranch, loadReplay, replay, setRecord: gameState.setRecord });
   return {
     replay: { ...replay, loadReplay, loadReplayFile, ...(gameState.record ? { loadedReplayUrl: null } : {}) },
     newGame, landRef, address, branch, evaluation, engines, branchWindowOpenRef, smogon,
     animateBranchTurns, setAnimateBranchTurns,
-    shared: { sharedBranch, sharedGame, sharedBranchError, clearSharedBranch, handleLoadSharedOriginal },
+    shared: { sharedBranch, sharedGame, sharedBranchError, clearSharedBranch, handleLoadSharedOriginal, handleNewReplay },
     refreshQueue, knowledge, meta, teamSources, positions,
   };
 }

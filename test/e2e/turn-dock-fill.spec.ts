@@ -176,9 +176,9 @@ test('at a replay turn: the first click on the flinched slot\'s chip starts the 
   // Turn 2: Byeked (P2A) flinches and Coming4UrMum (P2B) faints before it moves, so both P2 slots start empty.
   await loadDockReplay(page, FLINCH_GAME, 2);
   await holdEval(page);
-  for (const slot of ['p2a', 'p2b'] as const) {
+  for (const [slot, words] of [['p2a', 'flinched · choose'], ['p2b', 'no logged move · choose']] as const) {
     await expect(dockChip(page, slot)).toHaveAttribute('data-empty', 'true');
-    await expect(dockChip(page, slot)).toContainText('no logged move · choose');
+    await expect(dockChip(page, slot)).toContainText(words);
   }
   for (const slot of ['p1a', 'p1b'] as const) await expect(dockChip(page, slot)).toHaveAttribute('data-origin', 'played');
   const before = await chipBoxes(page, DOUBLES_SLOTS);

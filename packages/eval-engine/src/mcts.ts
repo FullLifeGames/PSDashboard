@@ -105,8 +105,7 @@ function runMcts(
 ): { root: Node; maxDepth: number; result: EvalResult; koOdds?: RootKoOdds; rootClassKeys: Map<number, string>; rootClassWeights: Map<number, number>; ctx?: ExpansionContext } {
   const matchupCache = createMatchupCache(settings.ruleset);
   const tera = settings.tera ?? true;
-  // keepPlayed applies to the root only — children have their own spaces.
-  const root = makeNode(createRootPosition(serializedBattle, settings.ruleset), tera, matchupCache, settings.keepPlayed, settings.sleepClause);
+  const root = makeNode(createRootPosition(serializedBattle, settings.ruleset), tera, matchupCache, settings.keepPlayed, settings.sleepClause, true, true);
   if (root.ended || root.p1Options.length === 0 || root.p2Options.length === 0) {
     return {
       root,
@@ -123,7 +122,7 @@ function runMcts(
     p2: koOddsForOptions(rootBattle, 'p2', root.p2Options.map(option => option.choice)),
   };
   const unanswered = unansweredMons(rootBattle, matchupCache);
-  const playedBounds = playedBoundsOf(rootBattle, settings.keepPlayed?.fell);
+  const playedBounds = playedBoundsOf(rootBattle, settings.keepPlayed);
   const ctx: ExpansionContext = {
     tera, matchupCache, sleepClause: settings.sleepClause,
   };

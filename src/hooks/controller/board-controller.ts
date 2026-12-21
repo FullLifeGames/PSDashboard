@@ -1,6 +1,8 @@
+import { replayLinkId } from '@fulllifegames/replay-core';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useTimeline } from '../useTimeline';
 import { useRequestedTurn } from '../useRequestedTurn';
+import { useTurnInAddress } from '../useOpenAddress';
 import type { Timeline } from '../useTimeline';
 import { useDeviation } from '../useDeviation';
 import { useBranchRefresh } from '../useBranchRefresh';
@@ -51,7 +53,14 @@ function useDeviationLayer(ctx: ReplayContext, transients: Transients, timeline:
 
 function useRequestedTurnOf(ctx: ReplayContext, maxTurn: number, landOnTurn: (turn: number) => void) {
   const { requestedReplay, requestedTurn, replayData } = ctx.replay;
-  useRequestedTurn({ requestedReplay, requestedTurn, replayId: replayData?.id ?? null, maxTurn, landOnTurn });
+  useRequestedTurn({ requestedReplay, requestedTurn, replayId: replayData ? replayLinkId(replayData) : null, maxTurn, landOnTurn });
+}
+
+function useTurnInAddressOf(ctx: ReplayContext, viewTurn: number, viewT0: boolean) {
+  const { embed, replayData, byLink } = ctx.replay;
+  const { branching, variationStartTurn } = ctx.branch;
+  const shown = viewT0 ? 0 : branching ? variationStartTurn ?? viewTurn : viewTurn;
+  useTurnInAddress({ embed, replayId: replayData ? replayLinkId(replayData) : null, byLink, turn: replayData ? shown : null });
 }
 
 export function useTimelineController(ctx: ReplayContext, transients: Transients) {
@@ -108,6 +117,7 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
     if (tip !== null) landOnTurn(tip);
   }, [replayData?.id, stopBranch, resetPointer, setBranchDivergence, branchWindowOpenRef, takeLanding, landOnTurn]);
   useRequestedTurnOf(ctx, maxTurn, landOnTurn);
+  useTurnInAddressOf(ctx, timeline.viewTurn, timeline.viewT0);
 
   return { timeline, deviation, evalResultMatchesView, liveEvalStatus, tipEvalStatus, discardVariation };
 }

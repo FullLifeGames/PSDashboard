@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import { evalStoreFileName } from './eval-store';
 import { openReplayAnalysis } from './eval-store-seed';
-import { installReplayEmbedCache } from './helpers';
+import { expectFrameAtTurnStart, expectReplaySettled, installReplayEmbedCache, type ReplayWindow } from './helpers';
 import { openVariationHistory, variationPanel } from './dock-helpers';
 
 // The game's sweep and the job's finished answer read saved engine results (scripts/capture-eval-store.mjs;
@@ -55,9 +55,10 @@ for (const game of GAMES) {
 
     const steps = win.locator('[data-step]');
     await guard.race(expect(steps).toHaveCount(3, { timeout: 400_000 }));
-    const titles = ['1 · A stronger play', '2 · Luck', `3 · A mistake by ${winner}`];
-    expect(await steps.locator('.ps-winpaths-step-title').allTextContents()).toEqual(titles);
-    const sentences = /^(None within 3 turns\.|None within 3 turns at 1 in 1,000 or better\.|Stopped at the search limit; nothing found so far\.)$/;
+    const titles = await steps.locator('.ps-winpaths-step-title').allTextContents();
+    expect(titles[0]).toMatch(/^1 · (A stronger play|The best chance)$/);
+    expect(titles.slice(1)).toEqual(['2 · Luck', `3 · A mistake by ${winner}`]);
+    const sentences = /^(None within 3 turns\.|None within 3 turns at 1 in 1,000 or better\.|Stopped at the search limit; (nothing found so far|the engine proved that .+ wins in \d+ % of the dice \(turn \d+, "How does .+ win from here\?"\))\.)$/;
     const summary: string[] = [];
     for (const kind of ['stronger', 'luck', 'mistake']) {
       const step = win.locator(`[data-step="${kind}"]`);
@@ -98,6 +99,12 @@ for (const game of GAMES) {
     await openVariationHistory(page);
     const marked = (await page.getByRole('group', { name: 'Forced dice' }).allTextContents()).flatMap(text => text.replace(/^Forced dice/, '').split(/(?=P[12] )/)).map(text => bare(text.replace(/^P[12] /, '')));
     for (const mark of marked.filter(text => text !== '')) expect(named, `the tooltip lists ${mark}`).toContain(mark);
+
+    const frame = (await (await page.locator('iframe[title="Branch Simulation"]').elementHandle())!.contentFrame())!;
+    await expectReplaySettled(frame);
+    await expect.poll(() => frame.evaluate(() => !!(window as ReplayWindow).Replays?.battle?.ended)).toBe(true);
+    await page.locator('.ps-branch-bar button', { hasText: '◀' }).click();
+    await expectFrameAtTurnStart(page, frame);
   });
 }
 
@@ -124,7 +131,7 @@ for (const game of PROOF_GAMES) {
     const win = panel.getByRole('region', { name: `How does ${player} win?` });
     await guard.race(expect(win.locator('[data-step]')).toHaveCount(1, { timeout: 60_000 }));
     await expect(win.locator('.ps-winpaths-step-title')).toHaveText('The proof\'s line');
-    await expect(win.locator('.ps-winpaths-headline')).toContainText(/^The engine proved the win in \d+ % of the dice whatever .+ plays.*is one way to reach it(; the line below wins within \d+ turns?)?\./);
+    await expect(win.locator('.ps-winpaths-headline')).toContainText(/^The engine proved the win in \d+ % of the dice whatever .+ plays.*is one way to reach it(; the line below wins within \d+ turns?( if .+ rolls\))?)?\./);
     await expect(win.getByRole('group', { name: 'Endgame turn' })).toHaveCount(0);
     guard.assertClean();
     guard.pause();

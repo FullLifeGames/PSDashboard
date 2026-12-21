@@ -1,6 +1,7 @@
-import type { NoChoiceSlot, SideAnalysis } from '../analysis.ts';
+import type { HeldSlot, NoChoiceSlot, SideAnalysis } from '../analysis.ts';
 import type { KoOddsInfo } from '../types.ts';
-import { actedLabel, splitCombinedLabel } from '../turn-analysis/played-match.ts';
+import { actedLabel, splitCombinedLabel, standInSlots } from '../turn-analysis/played-match.ts';
+import { heldWords } from './held-words.ts';
 import { chanceGapText, winDeltaText, winPctText } from '../winprob.ts';
 
 export const phrase = (label: string): string => {
@@ -79,7 +80,7 @@ export const NEVER_ACTED_WORDS = 'knocked out before it moved, so the log shows 
 export const GAME_ENDED_WORDS = 'cut off by the end of the game, so the log shows no choice';
 
 /** The played label without the slots that had no choice. */
-export const playedLabel = (side: SideAnalysis): string => actedLabel(side.played!.label, side.noChoiceSlots);
+export const playedLabel = (side: SideAnalysis): string => actedLabel(side.played!.label, standInSlots(side));
 
 /** "<Pokémon> was <reason>" when the one slot without a choice has a name, else "<owner> partner was <reason>". */
 export const partnerWas = (owner: string, side: SideAnalysis): string => {
@@ -88,10 +89,17 @@ export const partnerWas = (owner: string, side: SideAnalysis): string => {
   return `${subject} was ${slot.reason === 'fell' ? NEVER_ACTED_WORDS : GAME_ENDED_WORDS}`;
 };
 
+const standInWords = (owner: string, side: SideAnalysis): string => {
+  const held = side.heldSlots ?? [];
+  const heldText = held.length === 1 ? heldWords(held[0], held[0].name ?? 'Its partner') : 'its partner could not move';
+  if (!held.length) return partnerWas(owner, side);
+  return side.noChoiceSlots?.length ? `${partnerWas(owner, side)}; ${heldText}` : heldText;
+};
+
 export const cameInstead = (name: string, side: SideAnalysis): string => {
   if (side.neverActed) return `${name} was ${NEVER_ACTED_WORDS}`;
-  return side.noChoiceSlots?.length
-    ? `${phrase(playedLabel(side))} came instead (${partnerWas(`${name}'s`, side)})`
+  return standInSlots(side).length
+    ? `${phrase(playedLabel(side))} came instead (${standInWords(`${name}'s`, side)})`
     : `${phrase(side.played!.label)} came instead`;
 };
 
@@ -115,7 +123,7 @@ export const regretText = (regret: number, from: number, to: number, faintedFrac
 export interface MisplayExtras {
   /** The body fell before it moved; `played` is the engine's stand-in label, so the display gives its chance. */
   neverActed?: { ev: number; faintedFraction?: number };
-  noChoice?: NoChoiceSlot[];
+  noChoice?: (NoChoiceSlot | HeldSlot)[];
   /** The two values the grade reads (shown best, played) and the share they print at. */
   span?: { from: number; to: number; faintedFraction?: number };
 }
@@ -131,7 +139,7 @@ export const neverActedFor = (side: SideAnalysis): Pick<MisplayExtras, 'neverAct
     : {};
 
 const noChoiceFor = (side: SideAnalysis): Pick<MisplayExtras, 'noChoice'> =>
-  side.noChoiceSlots?.length ? { noChoice: side.noChoiceSlots } : {};
+  standInSlots(side).length > 0 ? { noChoice: [...(side.noChoiceSlots ?? []), ...(side.heldSlots ?? [])].sort((a, b) => a.slot - b.slot) } : {};
 
 export const misplayExtrasFor = (side: SideAnalysis) => ({ ...regretSpanFor(side), ...neverActedFor(side), ...noChoiceFor(side) });
 
@@ -152,11 +160,15 @@ export function koPhrase(odds: { accuracy: number; killFraction: number }): stri
 export const oddsPart =(name: string, odds: KoOddsInfo, copula: 'was' | 'is') =>
   `${phrase(odds.label ?? name)} ${odds.killFraction < 1 && odds.accuracy === 1 ? koPhrase(odds) : `${copula} ${koPhrase(odds)}`}`;
 
+const standInFill = (side: SideAnalysis, odds: KoOddsInfo): boolean =>
+  playedLabel(side) !== side.played!.label && standInSlots(side).some(({ slot }) => slot === odds.attacker?.slot);
+
 export const oddsNote = (side: SideAnalysis): string => {
   const shown = displayBest(side);
   const shownOdds = side.bestNull?.alternative ? side.bestNull.alternative.koOdds : side.best?.koOdds;
   const parts: string[] = [];
-  if (side.played?.koOdds && side.played.choice !== side.best?.choice && !side.hitStopped?.played) parts.push(oddsPart(playedLabel(side), side.played.koOdds, 'was'));
+  const odds = side.played?.koOdds;
+  if (odds && !standInFill(side, odds) && side.played!.choice !== side.best?.choice && !side.hitStopped?.played) parts.push(oddsPart(playedLabel(side), odds, 'was'));
   if (shownOdds && !side.hitStopped?.best) parts.push(oddsPart(shown.label, shownOdds, 'is'));
   return parts.length > 0 ? ` (True odds: ${parts.join('; ')}.)` : '';
 };

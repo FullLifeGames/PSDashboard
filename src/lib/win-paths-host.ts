@@ -1,4 +1,4 @@
-import type { NoChoiceSlot, WinStep } from '@fulllifegames/eval-engine';
+import type { HeldSlot, NoChoiceSlot, WinStep } from '@fulllifegames/eval-engine';
 
 export type WinPathsSide = 'p1' | 'p2';
 
@@ -34,6 +34,7 @@ export interface WinPathsHost {
   /** The side was knocked out before it moved at a turn: its `playedLabel` is a stand-in, not a logged choice. */
   playedNeverActed?(turn: number, side: WinPathsSide): boolean;
   playedNoChoice?(turn: number, side: WinPathsSide): readonly NoChoiceSlot[];
+  playedHeld?(turn: number, side: WinPathsSide): readonly HeldSlot[];
   show(turn: number, from: WinPathsFrom, question?: WinPathsQuestion): void;
   hide(): void;
 }

@@ -13,8 +13,9 @@ export interface WinPathsRequest {
   turns?: number;
   /** The turn's ranking of the side, best first (choice strings). */
   rootOrder?: string[];
-  /** The choice the side played at the turn (a choice string), when the log shows it. */
+  /** The side's choice at the turn (a choice string); `playedStandsIn`: the log shows none, this one fills in. */
   played?: string;
+  playedStandsIn?: boolean;
   /** The engine's first choice at the root by side; a side without one takes the one-turn matrix's. */
   first?: { p1?: string; p2?: string };
   /** The opponent's ranking at the root, best first (choice, value from its own view); else the matrix. */

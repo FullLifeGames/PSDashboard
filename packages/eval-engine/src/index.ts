@@ -2,10 +2,11 @@
 // test/regression/fixtures/api/eval-engine.txt (UPDATE_API_SNAPSHOT=1).
 export {
   analyzeTurn, PAYOFF_WINDOW, REGRET_THRESHOLD, TIER_THRESHOLDS, decidedSeenKey, forcedWinSeenKey, unansweredSeenKey,
-  actedLabel, diffChoices, hiddenSlots, matchPlayedSide, phantomStayIn, playedSetupMove, referenceForSide, standsIn,
+  actedLabel, diffChoices, hiddenSlots, matchPlayedSide, phantomStayIn, playedSetupMove, referenceForSide, standInSlots, standsIn, swingStandsIn,
+  tiedReferenceRows, heldWords,
 } from './analysis.ts';
 export type {
-  AnalyzeTurnParams, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
+  AnalyzeTurnParams, HeldSlot, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
   TurnVerification, VerdictTier,
 } from './analysis.ts';
 export {
@@ -56,7 +57,10 @@ export type { ProveRequest, ProverBudget } from './endgame/prover.ts';
 export { WIN_BUDGET, winPaths } from './endgame/win-paths/index.ts';
 export type { WinBudget, WinPaths, WinPathsMeter, WinPathsRequest, WinStep } from './endgame/win-paths/index.ts';
 export { runOnRequestJob } from './on-request.ts';
-export type { OnRequestJob, OnRequestMeter, OnRequestResult, OnRequestStep } from './on-request.ts';
+export type { OnRequestJob, OnRequestMeter, OnRequestOf, OnRequestResult, OnRequestStep } from './on-request.ts';
+export { BRING_CUT, bringRanking, bringSets } from './bring-ranking.ts';
+export type { BringMeter, BringPass, BringRanking, BringRankingRequest, BringReading, BringSetValue, BringShare } from './bring-ranking.ts';
+export { bringRequestOf, readBringSets } from './bring-readings.ts';
 export { forcedWinFor } from './search/forced-win.ts';
 export { applyForcedWin, forcedWinInput, forcedWinPossible } from './search/forced-win-apply.ts';
 export { ENDGAME_MAX_BODIES, MIN_FORCED_MASS, SPOKEN_MASS } from './types.ts';

@@ -30,10 +30,15 @@ const SLOT = /^(p[12])([ab]): /;
 function expectedPick(lines: string[], side: 'p1' | 'p2', slot: number): Expected | null {
   const ref = `${side}${'ab'[slot]}`;
   let modifier: Expected['modifier'];
+  let aMoveRan = false;
   for (const line of lines) {
     const parts = line.split('|');
     const tag = parts[1];
-    if (!(parts[2] ?? '').startsWith(`${ref}: `)) continue;
+    const blockedAnotherSlot = tag === 'cant' && parts.some(part => part.startsWith('[of] '));
+    if (blockedAnotherSlot || !(parts[2] ?? '').startsWith(`${ref}: `)) {
+      aMoveRan ||= tag === 'move' || tag === 'cant';
+      continue;
+    }
     if (tag === '-terastallize') modifier = 'terastallize';
     else if (tag === '-mega') modifier = 'mega';
     else if (tag === '-burst') modifier = 'ultra';
@@ -42,7 +47,7 @@ function expectedPick(lines: string[], side: 'p1' | 'p2', slot: number): Expecte
       const target = SLOT.exec(parts[4] ?? '');
       const targetLoc = target ? (target[1] === side ? -(target[2].charCodeAt(0) - 97 + 1) : target[2].charCodeAt(0) - 97 + 1) : null;
       return { kind: 'move', name: parts[3], targetLoc, ...(modifier ? { modifier } : {}) };
-    } else if (tag === 'switch') return { kind: 'switch', name: parts[2].replace(SLOT, '') };
+    } else if (tag === 'switch') return aMoveRan ? null : { kind: 'switch', name: parts[2].replace(SLOT, '') };
   }
   return null;
 }
@@ -141,5 +146,22 @@ describe.skipIf(sampled.length === 0)(`a sample of .fit-corpus (${sampled.length
     const replay = JSON.parse(readFileSync(join(CORPUS, name), 'utf-8')) as Replay;
     const { turns } = expectSlotsToMatch(replay);
     expect(turns).toBeGreaterThan(0);
+  });
+});
+
+describe('the held marks of a logged turn', () => {
+  const singles = ['|move|p1a: Chien-Pao|Icicle Crash|p2a: Rillaboom', '|cant|p2a: Rillaboom|flinch'];
+  const doubles = ['|move|p1a: Chien-Pao|Icicle Crash|p2a: Rillaboom', '|move|p1b: Zamazenta|Protect|p1b: Zamazenta', '|cant|p2a: Rillaboom|flinch', '|move|p2b: Ogerpon|Spore|p1a: Chien-Pao'];
+  const rules = { gen: 9, mod: undefined } as const;
+
+  test('singles: the flinched side carries its mark and the mover none', () => {
+    const record = playedFromLines(singles, false, lines => parsePlayedActions(lines, rules), parsePlayedActionsDoubles);
+    expect(record?.held?.p2?.[0]).toMatchObject({ reason: 'flinch' });
+    expect(record?.held?.p1?.[0] ?? null).toBeNull();
+  });
+
+  test('doubles: the mark sits on the flinched slot', () => {
+    const record = playedFromLines(doubles, true, lines => parsePlayedActions(lines, rules), parsePlayedActionsDoubles);
+    expect(record?.held?.p2?.map(mark => mark?.reason ?? null)).toEqual(['flinch', null]);
   });
 });

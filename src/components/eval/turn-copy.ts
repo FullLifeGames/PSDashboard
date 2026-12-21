@@ -1,4 +1,5 @@
-import { actedLabel, chanceGapText, REGRET_SPAN_MIN, regretText, TIER_THRESHOLDS, type EvalLine, type EvalResult, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
+import { actedLabel, chanceGapText, heldWords, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
+import { rulesDex, type GameRules } from '@fulllifegames/replay-core';
 import type { LineNoChoice, RowValues } from '../../lib/line-view';
 import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
 
@@ -9,27 +10,28 @@ export const evTitle = (name: string) =>
 /** Played-vs-engine EV gaps under this are display noise: the picks are equivalent. */
 export const ENGINE_EQUIVALENT_EPSILON = 0.01;
 
-function preventedText(reason: string): string {
-  if (reason === 'faint') return 'fainted before its action came out';
-  if (reason === 'slp') return 'slept through the turn: the chosen action never surfaced';
-  if (reason === 'frz') return 'stayed frozen: the chosen action never surfaced';
-  if (reason === 'par') return 'was fully paralyzed: the chosen action never surfaced';
-  if (reason === 'flinch') return 'flinched: the chosen action never surfaced';
-  if (reason === 'recharge') return 'had to recharge';
-  if (reason.startsWith('move: ')) return `was blocked by ${reason.slice('move: '.length)}: the chosen action never surfaced`;
-  return `was prevented (${reason}): the chosen action never surfaced`;
-}
-
 function playedRawLabel(side: SideAnalysis): string | undefined {
   return side.playedRaw?.kind === 'switch'
     ? `→ ${side.playedRaw.species ?? side.playedRaw.name}`
     : side.playedRaw?.name;
 }
 
-export function playedSlotsLabel(side: SideAnalysis): string | undefined {
+const SIMULATOR_CHOOSABLE_TARGETS: ReadonlySet<string> = new Set(['normal', 'any', 'adjacentAlly', 'adjacentAllyOrSelf', 'adjacentFoe']);
+
+const picksTarget = (rules: GameRules, moveName: string): boolean =>
+  SIMULATOR_CHOOSABLE_TARGETS.has(rulesDex(rules.gen, rules.mod).moves.get(moveName).target);
+
+export function playedSlotsLabel(side: SideAnalysis, own?: readonly string[], foe?: readonly string[], host?: { readonly rules: GameRules }): string | undefined {
+  const targetOf = (loc: number | null | undefined): string | undefined =>
+    loc ? (loc > 0 ? foe?.[loc - 1] : own?.[-loc - 1]) || undefined : undefined;
   return side.playedSlots
     ?.filter((action): action is NonNullable<typeof action> => action !== null)
-    .map(action => (action.kind === 'switch' ? `→ ${action.species ?? action.name}` : action.name))
+    .map(action => {
+      if (action.kind === 'switch') return `→ ${action.species ?? action.name}`;
+      const target = action.targetLoc && (!host || picksTarget(host.rules, action.name)) ? targetOf(action.targetLoc) : undefined;
+      const move = target ? `${action.name}→${target}` : action.name;
+      return action.tera ? `Tera + ${move}` : action.mega ? `Mega + ${move}` : action.ultra ? `Ultra + ${move}` : move;
+    })
     .join(' + ');
 }
 
@@ -37,14 +39,26 @@ export function playedSlotsLabel(side: SideAnalysis): string | undefined {
 export const NEVER_ACTED_WORDS = 'knocked out before it moved, so the log shows no choice';
 export const GAME_ENDED_WORDS = 'cut off by the end of the game, so the log shows no choice';
 
-export function neverActedText(side: { played: { ev: number } | null; faintedFraction?: number }): string {
-  return `${NEVER_ACTED_WORDS}${side.played ? ` · staying in ${winPctText(side.played.ev, side.faintedFraction)}` : ''}`;
+export function neverActedText(side: { played: { ev: number } | null; faintedFraction?: number }, pokemon?: string): string {
+  return `${pokemon ? `${pokemon} was ` : ''}${NEVER_ACTED_WORDS}${side.played ? ` · staying in ${winPctText(side.played.ev, side.faintedFraction)}` : ''}`;
 }
 
-export function noChoiceText(slots: readonly NoChoiceSlot[], names?: readonly string[]): string {
-  return slots
-    .map(({ slot, reason }) => `${names?.[slot] || `Slot ${String.fromCharCode(65 + slot)}`} was ${reason === 'fell' ? NEVER_ACTED_WORDS : GAME_ENDED_WORDS}`)
-    .join(' · ');
+type StandIn = NoChoiceSlot | HeldSlot;
+
+function slotWords(entry: StandIn, name: string): string {
+  const { reason } = entry;
+  if (reason === 'fell') return `${name} was ${NEVER_ACTED_WORDS}`;
+  if (reason === 'ended') return `${name} was ${GAME_ENDED_WORDS}`;
+  return heldWords(entry as HeldSlot, name);
+}
+
+export function standInsOf(side: Pick<SideAnalysis, 'noChoiceSlots' | 'heldSlots' | 'prevented' | 'playedSlots'>): StandIn[] {
+  const held = side.heldSlots ?? (side.prevented && side.prevented !== 'faint' && !side.playedSlots ? [{ slot: 0, reason: side.prevented }] : []);
+  return [...(side.noChoiceSlots ?? []), ...held].sort((a, b) => a.slot - b.slot);
+}
+
+export function noChoiceText(slots: readonly StandIn[], names?: readonly string[]): string {
+  return slots.map(entry => slotWords(entry, names?.[entry.slot] || `Slot ${String.fromCharCode(65 + entry.slot)}`)).join(' · ');
 }
 
 export function neverActedOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined): { p1: boolean; p2: boolean } | undefined {
@@ -55,20 +69,22 @@ export function neverActedOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | 
 export function noChoiceOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | undefined, names?: { p1?: readonly string[]; p2?: readonly string[] }): { p1?: LineNoChoice; p2?: LineNoChoice } | undefined {
   if (!analysis) return undefined;
   const of = (key: 'p1' | 'p2'): { p1?: LineNoChoice; p2?: LineNoChoice } => {
-    const slots = analysis[key].noChoiceSlots;
-    return slots?.length ? { [key]: { slots, words: noChoiceText(slots, names?.[key]) } } : {};
+    const slots = standInsOf(analysis[key]);
+    return slots.length ? { [key]: { slots: standInSlots(analysis[key]), words: noChoiceText(slots, names?.[key]) } } : {};
   };
   return { ...of('p1'), ...of('p2') };
 }
 
-export function playedTextFor(side: SideAnalysis, names?: readonly string[]): { acted: boolean; playedText: string; noChoice?: string } {
-  if (side.neverActed) return { acted: false, playedText: neverActedText(side) };
+export function playedTextFor(side: SideAnalysis, names?: readonly string[], foeNames?: readonly string[], host?: { readonly rules: GameRules }): { acted: boolean; playedText: string; noChoice?: string } {
+  if (side.neverActed) return { acted: false, playedText: neverActedText(side, names?.[0]) };
   const playedRawName = playedRawLabel(side);
-  const slotText = playedSlotsLabel(side);
-  if (side.noChoiceSlots?.length) {
-    const noChoice = noChoiceText(side.noChoiceSlots, names);
-    if (!slotText) return { acted: false, playedText: noChoice };
-    return { acted: true, playedText: `${slotText}${side.played ? ` (${winPctText(side.played.ev, side.faintedFraction)})` : ''}`, noChoice };
+  const slotText = playedSlotsLabel(side, names, foeNames, host);
+  const standIn = standInsOf(side);
+  if (standIn.length) {
+    const noChoice = noChoiceText(standIn, names);
+    const shown = slotText ?? (side.playedSlots ? '' : side.played?.label);
+    if (!shown) return { acted: false, playedText: noChoice };
+    return { acted: true, playedText: `${shown}${side.played ? ` (${winPctText(side.played.ev, side.faintedFraction)})` : ''}`, noChoice };
   }
   const acted = Boolean(side.played || slotText || side.playedRaw);
   const playedText = side.played
@@ -77,8 +93,8 @@ export function playedTextFor(side: SideAnalysis, names?: readonly string[]): { 
       ? `${slotText} (not among the engine's candidates)`
       : side.playedRaw
         ? `${playedRawName} (not among the engine's options)`
-        : side.prevented
-          ? preventedText(side.prevented)
+        : side.prevented === 'faint'
+          ? 'fainted before its action came out'
           : 'choice never surfaced';
   return { acted, playedText };
 }

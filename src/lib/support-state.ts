@@ -39,12 +39,15 @@ export interface IssueReport {
   downloaded: boolean;
 }
 
-export type SupportStateInputs = Omit<SupportState, 'kind' | 'version' | 'variation' | 'game'> & {
+export type SupportStateInputs = Omit<SupportState, 'kind' | 'version' | 'variation' | 'game' | 'replay'> & {
+  replay: (NonNullable<SupportState['replay']> & { password?: string }) | null;
   variation: { startTurn: number | null; branching: boolean; history: BranchHistoryEntry[] };
   game?: NewGameRecord | null;
 };
 
 export function buildSupportState({ game, ...inputs }: SupportStateInputs): SupportState {
+  const secret = inputs.replay?.password ? `-${inputs.replay.password}pw` : null;
+  const scrub = <T extends string | null>(text: T): T => (secret && text ? (text.split(secret).join('') as T) : text);
   const history = inputs.variation.history.map(entry => {
     const kept: Partial<BranchHistoryEntry> = { ...entry };
     delete kept.serializedPosition;
@@ -54,6 +57,8 @@ export function buildSupportState({ game, ...inputs }: SupportStateInputs): Supp
     kind: SUPPORT_STATE_KIND,
     version: SUPPORT_STATE_VERSION,
     ...inputs,
+    app: { ...inputs.app, url: scrub(inputs.app.url) },
+    messages: Object.fromEntries(Object.entries(inputs.messages).map(([key, text]) => [key, scrub(text)])),
     replay: inputs.replay && {
       id: inputs.replay.id, format: inputs.replay.format, formatid: inputs.replay.formatid, players: inputs.replay.players,
       log: inputs.replay.log, uploadtime: inputs.replay.uploadtime, rating: inputs.replay.rating, viewpoint: inputs.replay.viewpoint,

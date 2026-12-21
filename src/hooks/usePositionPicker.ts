@@ -167,11 +167,12 @@ export function playedFromLines(
 ): PlayedAtPosition | null {
   if (!lines || lines.length === 0) return null;
   const turn = doubles ? parseDoubles(lines) : parseSingles(lines);
-  if (!doubles) return turn.p1 || turn.p2 ? { p1: fromAction(turn.p1), p2: fromAction(turn.p2) } : null;
+  const held = turn.held ? { held: turn.held } : {};
+  if (!doubles) return turn.p1 || turn.p2 ? { p1: fromAction(turn.p1), p2: fromAction(turn.p2), ...held } : null;
   const p1Slots = (turn.p1Slots ?? []).map(fromAction);
   const p2Slots = (turn.p2Slots ?? []).map(fromAction);
   if (![...p1Slots, ...p2Slots].some(Boolean)) return null;
-  return withSlots(p1Slots, p2Slots);
+  return { ...withSlots(p1Slots, p2Slots), ...held };
 }
 
 type PlayedAction = {
@@ -183,6 +184,7 @@ export type PlayedActions = {
   p2: PlayedAction | null;
   p1Slots?: (PlayedAction | null)[];
   p2Slots?: (PlayedAction | null)[];
+  held?: PlayedAtPosition['held'];
 };
 
 function fromAction(action: PlayedAction | null): PlayedPick | null {

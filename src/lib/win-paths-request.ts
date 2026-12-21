@@ -12,6 +12,7 @@ export interface WinPathsRequestArgs {
   sleepClause: boolean;
   ruleset: StaticRuleset;
   proof?: boolean;
+  playedStandsIn?: boolean;
 }
 
 function proofFields(result: EvalResult | null | undefined, side: Side, proof: boolean): Pick<WinPathsRequest, 'turns' | 'rootOrder' | 'proof'> | null {
@@ -21,9 +22,15 @@ function proofFields(result: EvalResult | null | undefined, side: Side, proof: b
   return { turns: forced.turns, rootOrder: forcedWinInput(result, { depth: 1, samples: 1 }).rootOrder[side], proof: choice ? { choice } : {} };
 }
 
-export function winPathsRequest({ side, turn, result, analysis, tera, sleepClause, ruleset, proof = false }: WinPathsRequestArgs): WinPathsRequest {
-  const foe: Side = side === 'p1' ? 'p2' : 'p1';
+function playedFields({ analysis, side, playedStandsIn, proof }: WinPathsRequestArgs): Pick<WinPathsRequest, 'played' | 'playedStandsIn'> {
   const played = analysis?.[side].played?.choice;
+  if (!played) return {};
+  return playedStandsIn && !proof ? { played, playedStandsIn } : { played };
+}
+
+export function winPathsRequest(args: WinPathsRequestArgs): WinPathsRequest {
+  const { side, turn, result, tera, sleepClause, ruleset, proof = false } = args;
+  const foe: Side = side === 'p1' ? 'p2' : 'p1';
   const ranking = result?.perSide;
   const forced = proofFields(result, side, proof);
   return {
@@ -35,7 +42,7 @@ export function winPathsRequest({ side, turn, result, analysis, tera, sleepClaus
       first: { ...(ranking.p1[0] ? { p1: ranking.p1[0].choice } : {}), ...(ranking.p2[0] ? { p2: ranking.p2[0].choice } : {}) },
       foeRanking: ranking[foe].map(row => ({ choice: row.choice, ev: row.ev })),
     } : {}),
-    ...(played ? { played } : {}),
+    ...playedFields(args),
     tera,
     sleepClause,
     ruleset,

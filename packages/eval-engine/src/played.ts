@@ -2,8 +2,13 @@ import { dexOf, toId, type GameRules, type RulesDex, type SideId, type TurnSnaps
 import { normalizeLineEndings, normalizeLines } from './line-endings.ts';
 import { isPivotMove } from './pivot-moves.ts';
 import { detectSacks as detectSacksOfLf, type SackInfo } from './turn-analysis/sacks.ts';
+import {
+  activationLines, closeHold, fellMark, holdOf, loggedMoves, orderTrack, trackLine, trackOrder,
+  type FellMark, type FellTrack, type GimmickPin, type Hold, type HeldMark, type OrderTrack,
+} from './played-marks.ts';
 
 export type { SackInfo } from './turn-analysis/sacks.ts';
+export type { FellMark, HeldMark, LoggedMove } from './played-marks.ts';
 
 /** The sack each side made this turn; it also passes the line-ending door, since a '\r' hid every faint pattern. */
 export function detectSacks(events: string[], snapshotBefore: TurnSnapshot | null, rules: GameRules): { p1?: SackInfo; p2?: SackInfo } {
@@ -25,22 +30,14 @@ export interface PlayedAction {
   pivotTarget?: string;
 }
 
-export interface LoggedMove { slot: string; move: string }
-
-/** A body that fell before it acted, with what the order bound reads (`branch/action-bound.ts`); plain data, cached. */
-export interface FellMark {
-  before: LoggedMove[];
-  speedMoved: boolean;
-  activations: string[];
-}
-
-/** What the order rules exclude for a body that fell before acting: move ids it cannot have picked, and a switch. */
+/** What the order rules exclude for a body that did not act: move ids it cannot have picked, and a switch. */
 export interface SlotBound {
   moves: string[];
   switchOut: boolean;
+  gimmick?: GimmickPin;
 }
 
-/** The bound per side and slot, as the parse's `fell` marks it; null when the slot has none. */
+/** The bound per side and slot from the parse's `fell`, `ended` and `held` marks; null when the slot has none. */
 export interface PlayedBounds { p1?: (SlotBound | null)[]; p2?: (SlotBound | null)[] }
 
 /** What each side chose in one turn: one action per side, or per slot in doubles. */
@@ -50,12 +47,13 @@ export interface PlayedTurn {
   /** Doubles: per-slot actions, index 0 = slot a; absent in singles. */
   p1Slots?: (PlayedAction | null)[];
   p2Slots?: (PlayedAction | null)[];
-  /** Why a choice never surfaced: the `|cant|` reason ('slp', 'move: Taunt') or 'faint'; the player did choose. */
+  /** Why a choice never surfaced: the `|cant|` reason ('slp', 'move: Taunt'), 'faint', 'forced' or 'drag'. */
   prevented?: { p1?: string; p2?: string };
   /** Per side and slot, the mark of a body that fell before acting (null: the slot did not); absent when none fell. */
   fell?: { p1?: (FellMark | null)[]; p2?: (FellMark | null)[] };
-  /** Doubles: per side and slot, true where the slot logged nothing before `|win|` or `|tie|`; absent when none. */
-  ended?: { p1?: boolean[]; p2?: boolean[] };
+  /** Doubles: per side and slot, the mark of a slot with no action before `|win|` or `|tie|` (null: it had one). */
+  ended?: { p1?: (FellMark | null)[]; p2?: (FellMark | null)[] };
+  held?: { p1?: (HeldMark | null)[]; p2?: (HeldMark | null)[] };
 }
 
 const sideOf = (pokemonRef: string): SideId | null => {
@@ -72,44 +70,14 @@ const slotOf = (pokemonRef: string): { side: SideId; slot: number } | null => {
 
 const nickname = (pokemonRef: string): string => pokemonRef.replace(/^p[12][a-c]: /, '');
 
-/** `|move|` lines count unless a `[from]` tag says another effect ran them (Dancer, Magic Bounce, Sleep Talk). */
-export function loggedMoves(lines: readonly string[]): LoggedMove[] {
-  const out: LoggedMove[] = [];
-  for (const line of lines) {
-    const parts = line.split('|');
-    const mover = /^p[12][a-d](?=:)/.exec(parts[2] ?? '');
-    if (parts[1] !== 'move' || !mover) continue;
-    if (parts.slice(5).some(tag => tag.startsWith('[from]') && !tag.startsWith('[from]lockedmove'))) continue;
-    out.push({ slot: mover[0], move: parts[3] ?? '' });
-  }
-  return out;
-}
+// `[of]` names the user whose move the holder's ability blocked (Armor Tail, Queenly Majesty, Dazzling, Damp).
+const namesBlocker = (parts: string[]): boolean => parts.slice(4).some(field => field.startsWith('[of]'));
 
-const SPEED_MOVING = new Set([
-  '-sidestart', '-sideend', '-fieldstart', '-fieldend', '-weather', '-curestatus', '-item', '-enditem', '-ability', '-endability',
-  '-formechange', '-detailschange', '-transform', '-mega', '-burst', '-swapboost', '-copyboost', '-clearboost', '-clearallboost',
-  '-clearnegativeboost', '-clearpositiveboost', '-invertboost',
-]);
+const holds = (tag: string, parts: string[], moveRan: boolean): boolean =>
+  (tag === 'cant' && !namesBlocker(parts)) || tag === 'drag' || (tag === 'switch' && moveRan);
 
-const movesSpeed = (parts: string[]): boolean =>
-  SPEED_MOVING.has(parts[1] ?? '') ||
-  ((parts[1] === '-boost' || parts[1] === '-unboost' || parts[1] === '-setboost') && parts[3] === 'spe') ||
-  (parts[1] === '-status' && parts[3] === 'par');
-
-interface FellTrack { moves: LoggedMove[]; speedMoved: boolean }
-
-function trackLine(track: FellTrack, line: string, parts: string[]): void {
-  track.moves.push(...loggedMoves([line]));
-  if (movesSpeed(parts)) track.speedMoved = true;
-}
-
-const fellMark = (track: FellTrack, ref: string, activations: string[]): FellMark => ({
-  before: track.moves.filter(action => action.slot !== ref.slice(0, 3)),
-  speedMoved: track.speedMoved,
-  activations: [...activations],
-});
-
-const activationLines = (lines: string[]): string[] => lines.filter(line => line.startsWith('|-activate|'));
+const startHold = (track: FellTrack, ref: string, activations: string[], parts: string[], gimmick: GimmickPin): Hold =>
+  holdOf(fellMark(track, ref, activations), track.moves.length, ref, parts, gimmick);
 
 interface PlayedScan {
   dex: RulesDex;
@@ -121,6 +89,8 @@ interface PlayedScan {
   mega: Record<SideId, boolean>;
   ultra: Record<SideId, boolean>;
   prevented: { p1?: string; p2?: string };
+  order: OrderTrack;
+  holds: { p1?: Hold; p2?: Hold };
 }
 
 function noteGimmick(scan: PlayedScan, tag: string, side: SideId): void {
@@ -162,10 +132,20 @@ function noteSwitch(scan: PlayedScan, side: SideId, ref: string, species: string
   scan.settled[side] = true;
 }
 
-function notePlayedLine(scan: PlayedScan, tag: string, side: SideId, parts: string[]): void {
+const namedClick = (name: string, pin: GimmickPin): PlayedAction =>
+  ({ kind: 'move', name, tera: pin.tera, ...(pin.mega ? { mega: true } : {}), ...(pin.ultra ? { ultra: true } : {}) });
+
+const unsettled = (scan: PlayedScan, side: SideId): boolean =>
+  !scan.settled[side] && scan.actions[side] === null && scan.prevented[side] === undefined;
+
+function notePlayedLine(scan: PlayedScan, tag: string, side: SideId, parts: string[], hold: () => Hold): void {
   if (tag === '-terastallize' || tag === '-mega' || tag === '-burst') {
     noteGimmick(scan, tag, side);
-  } else if (tag === 'faint' || tag === 'cant') {
+  } else if (holds(tag, parts, scan.order.moveRan) && unsettled(scan, side)) {
+    const { mark } = (scan.holds[side] = hold());
+    notePrevented(scan, tag, side, mark.reason);
+    if (mark.named) scan.actions[side] = namedClick(mark.named, mark);
+  } else if (tag === 'faint' || (tag === 'cant' && !namesBlocker(parts))) {
     notePrevented(scan, tag, side, parts[3]);
   } else if (tag === 'move') {
     noteMove(scan, side, parts[3] ?? '');
@@ -173,6 +153,13 @@ function notePlayedLine(scan: PlayedScan, tag: string, side: SideId, parts: stri
     noteSwitch(scan, side, parts[2] ?? '', (parts[3] ?? '').split(',')[0].trim());
   }
 }
+
+const gimmickOf = (scan: PlayedScan, side: SideId): GimmickPin => ({ tera: scan.tera[side], mega: scan.mega[side], ultra: scan.ultra[side] });
+
+const heldOf = (scan: PlayedScan, track: FellTrack): NonNullable<PlayedTurn['held']> => Object.fromEntries((['p1', 'p2'] as const).flatMap(side => {
+  const hold = scan.holds[side];
+  return hold ? [[side, [closeHold(hold, track.moves)]]] : [];
+}));
 
 // The lines pass the line-ending door first, so a `|cant|` reason (its last field) reads "flinch", never "flinch\r".
 /** Per side, the first |move| or |switch| line, except pivot follow-ups, replacements, |drag| and |replace|. */
@@ -186,6 +173,8 @@ export function parsePlayedActions(lines: string[], rules: GameRules): PlayedTur
     mega: { p1: false, p2: false },
     ultra: { p1: false, p2: false },
     prevented: {},
+    order: orderTrack(),
+    holds: {},
   };
 
   const turn = normalizeLines(lines);
@@ -197,16 +186,19 @@ export function parsePlayedActions(lines: string[], rules: GameRules): PlayedTur
     const tag = parts[1];
     if (!tag) continue;
     const side = sideOf(parts[2] ?? '');
-    if (side && tag === 'faint' && !scan.settled[side] && scan.actions[side] === null && scan.prevented[side] === undefined) {
+    if (side && tag === 'faint' && unsettled(scan, side)) {
       fell[side] = [fellMark(track, parts[2] ?? '', activations)];
     }
     trackLine(track, line, parts);
-    if (side) notePlayedLine(scan, tag, side, parts);
+    if (side) notePlayedLine(scan, tag, side, parts, () => startHold(track, parts[2] ?? '', activations, parts, gimmickOf(scan, side)));
+    trackOrder(scan.order, parts, loggedMoves([line]).length > 0);
   }
 
+  const held = heldOf(scan, track);
   return {
     ...scan.actions, ...(scan.prevented.p1 || scan.prevented.p2 ? { prevented: scan.prevented } : {}),
     ...(fell.p1 || fell.p2 ? { fell } : {}),
+    ...(held.p1 || held.p2 ? { held } : {}),
   };
 }
 
@@ -237,6 +229,8 @@ interface DoublesScan {
   tera: Record<SideId, boolean[]>;
   mega: Record<SideId, boolean[]>;
   ultra: Record<SideId, boolean[]>;
+  order: OrderTrack;
+  holds: Record<SideId, (Hold | null)[]>;
 }
 
 type SlotRef = { side: SideId; slot: number };
@@ -263,14 +257,17 @@ function noteDoublesSwitch(scan: DoublesScan, ref: SlotRef, parts: string[]): vo
   scan.settled[ref.side][ref.slot] = true;
 }
 
-function noteDoublesLine(scan: DoublesScan, tag: string, ref: SlotRef, parts: string[]): void {
+function noteDoublesLine(scan: DoublesScan, tag: string, ref: SlotRef, parts: string[], hold: () => Hold): void {
   if (tag === '-terastallize') {
     scan.tera[ref.side][ref.slot] = true;
   } else if (tag === '-mega') {
     scan.mega[ref.side][ref.slot] = true;
   } else if (tag === '-burst') {
     scan.ultra[ref.side][ref.slot] = true;
-  } else if (tag === 'faint' || tag === 'cant') {
+  } else if (holds(tag, parts, scan.order.moveRan)) {
+    if (!scan.settled[ref.side][ref.slot]) scan.holds[ref.side][ref.slot] = hold();
+    scan.settled[ref.side][ref.slot] = true;
+  } else if (tag === 'faint') {
     scan.settled[ref.side][ref.slot] = true;
   } else if (tag === 'move') {
     noteDoublesMove(scan, ref, parts);
@@ -287,6 +284,8 @@ export function parsePlayedActionsDoubles(lines: string[]): PlayedTurn {
     tera: { p1: [false, false], p2: [false, false] },
     mega: { p1: [false, false], p2: [false, false] },
     ultra: { p1: [false, false], p2: [false, false] },
+    order: orderTrack(),
+    holds: { p1: [null, null], p2: [null, null] },
   };
 
   const turn = normalizeLines(lines);
@@ -302,18 +301,27 @@ export function parsePlayedActionsDoubles(lines: string[]): PlayedTurn {
       fell[ref.side][ref.slot] = fellMark(track, parts[2] ?? '', activations);
     }
     trackLine(track, line, parts);
-    if (ref && ref.slot <= 1) noteDoublesLine(scan, tag, ref, parts);
+    if (ref && ref.slot <= 1) {
+      const { side, slot } = ref;
+      const gimmick = { tera: scan.tera[side][slot], mega: scan.mega[side][slot], ultra: scan.ultra[side][slot] };
+      noteDoublesLine(scan, tag, ref, parts, () => startHold(track, parts[2] ?? '', activations, parts, gimmick));
+    }
+    trackOrder(scan.order, parts, loggedMoves([line]).length > 0);
   }
 
   const marked = (['p1', 'p2'] as const).filter(side => fell[side].some(mark => mark !== null));
   const over = turn.some(line => line.startsWith('|win|') || line === '|tie' || line.startsWith('|tie|'));
+  const cutOff: FellMark = { before: [...track.moves], speedMoved: track.speedMoved, activations: [...activations] };
   const unsettled = over ? (['p1', 'p2'] as const).filter(side => scan.settled[side].some(done => !done)) : [];
+  const heldSides = (['p1', 'p2'] as const).filter(side => scan.holds[side].some(hold => hold !== null));
+  const held = Object.fromEntries(heldSides.map(side => [side, scan.holds[side].map(hold => (hold ? closeHold(hold, track.moves) : null))]));
   return {
     p1: null, p2: null, p1Slots: scan.slots.p1, p2Slots: scan.slots.p2,
     ...(marked.length > 0 ? { fell: Object.fromEntries(marked.map(side => [side, fell[side]])) as NonNullable<PlayedTurn['fell']> } : {}),
     ...(unsettled.length > 0
-      ? { ended: Object.fromEntries(unsettled.map(side => [side, scan.settled[side].map(done => !done)])) as NonNullable<PlayedTurn['ended']> }
+      ? { ended: Object.fromEntries(unsettled.map(side => [side, scan.settled[side].map(done => (done ? null : cutOff))])) as NonNullable<PlayedTurn['ended']> }
       : {}),
+    ...(heldSides.length > 0 ? { held: held as NonNullable<PlayedTurn['held']> } : {}),
   };
 }
 

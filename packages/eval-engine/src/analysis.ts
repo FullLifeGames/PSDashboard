@@ -13,13 +13,15 @@ export {
   decidedSeenKey, forcedWinSeenKey, unansweredSeenKey,
 } from './turn-analysis/types.ts';
 export type {
-  AnalyzeTurnParams, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
+  AnalyzeTurnParams, HeldSlot, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
   TurnVerification, VerdictTier,
 } from './turn-analysis/types.ts';
 export {
   actedLabel, diffChoices, findConsistentOptions, findPlayedOption, matchPlayedChoice, matchPlayedSide,
-  hiddenSlots, phantomStayIn, playedSetupMove, referenceForSide, splitCombinedLabel, standsIn,
+  hiddenSlots, phantomStayIn, playedSetupMove, referenceForSide, splitCombinedLabel, standInSlots, standsIn, swingStandsIn,
 } from './turn-analysis/played-match.ts';
+export { heldWords } from './prose/held-words.ts';
+export { tiedReferenceRows } from './ranking/ties.ts';
 
 function analyzeSide(params: AnalyzeTurnParams, key: Side): SideAnalysis {
   const grading = gradeSide(params, key);

@@ -1,6 +1,7 @@
 import type { PokemonSet } from '@pkmn/sim';
-import { isChampionsMod, logRules, speciesBaseId, toId, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
+import { logRules, speciesBaseId, toId, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
 import { restoreSideInvariants } from '../forward-model.ts';
+import { rulesOfBattle } from './action-bound.ts';
 import { hpOfSighting } from './pokemon-info.ts';
 import { normalizeLineEndings } from '../line-endings.ts';
 import type { PokemonIdent, SimBattle, SimPokemon } from './types.ts';
@@ -140,15 +141,13 @@ export function faintedSlots(blockLines: readonly string[], sideId: 'p1' | 'p2')
   return slots;
 }
 
-const rulesOf = (battle: SimBattle): GameRules => ({ gen: battle.gen, mod: isChampionsMod(battle.dex.currentMod) ? battle.dex.currentMod : undefined });
-
 export const wasShownBody = (body: SimPokemon, shown: ReadonlySet<string>) => {
-  const rules = rulesOf(body.battle);
+  const rules = rulesOfBattle(body.battle);
   return [body.name, body.species.name, body.baseSpecies.name].some(name => shown.has(toId(name)) || shown.has(speciesBaseId(name, rules)));
 };
 
 export function shownIdsOfSnapshot(battle: SimBattle, seen: readonly { name: string; speciesForme: string }[]): Set<string> {
-  const rules = rulesOf(battle);
+  const rules = rulesOfBattle(battle);
   const shown = new Set<string>();
   for (const entry of seen) for (const name of [entry.name, entry.speciesForme]) shown.add(toId(name)).add(speciesBaseId(name, rules));
   return shown;

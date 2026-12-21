@@ -5,12 +5,10 @@ import {
   DECIDED_SCORE, REGRET_THRESHOLD, RISK_PAYOFF_MARGIN,
   TIER_THRESHOLDS, type AnalyzeTurnParams, type NoChoiceSlot, type SensitivityProbe, type Side, type SideAnalysis, type VerdictTier,
 } from './types.ts';
-import { matchPlayedChoice, matchPlayedSlots, noChoiceSlots, phantomStayIn, referenceRow, setupMoveClicked } from './played-match.ts';
+import { heldSlots, matchPlayedChoice, matchPlayedSlots, noChoiceSlots, phantomStayIn, referenceRow, setupMoveClicked } from './played-match.ts';
 import { rulesOfActives } from './rules.ts';
 import { turnRolledFor } from './luck.ts';
 import { praisedSack, sackGate, type SackGate, type SackGrade } from './sack-gates.ts';
-
-// Grading only: the narrative signals (`signals.ts`) never touch it.
 
 interface PlayedMatch {
   played: RankedChoice | null;
@@ -50,7 +48,6 @@ function matchPlayedForSide(
   return { played, playedPartial, neverActed, noChoice };
 }
 
-// Verification only ACQUITS: its deep pass prices the reference row (`referenceForSide`), so it clears the same regret.
 function verifiedRegret(
   params: AnalyzeTurnParams,
   key: Side,
@@ -200,6 +197,11 @@ function setupField(params: AnalyzeTurnParams, g: SideGrading): { setupMove?: st
   return setup ? { setupMove: setup } : {};
 }
 
+function heldField(params: AnalyzeTurnParams, key: Side): { heldSlots?: SideAnalysis['heldSlots'] } {
+  const held = heldSlots(params.played, key);
+  return held.length > 0 ? { heldSlots: held } : {};
+}
+
 /** The grading half of the side record, keys in the report's order. */
 export function gradingFields(params: AnalyzeTurnParams, key: Side, g: SideGrading): SideAnalysis {
   return {
@@ -208,6 +210,7 @@ export function gradingFields(params: AnalyzeTurnParams, key: Side, g: SideGradi
     ...(params.played?.prevented?.[key] ? { prevented: params.played.prevented[key] } : {}),
     ...(g.playedSlots ? { playedSlots: g.playedSlots } : {}),
     ...(g.noChoice.length > 0 ? { noChoiceSlots: g.noChoice } : {}),
+    ...heldField(params, key),
     ...(g.neverActed ? { neverActed: g.neverActed } : {}),
     played: g.played,
     best: g.best,

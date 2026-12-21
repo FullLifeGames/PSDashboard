@@ -1,4 +1,4 @@
-import { actedLabel, type ForcedWinCaveat, type NoChoiceSlot, type WinStep } from '@fulllifegames/eval-engine';
+import { actedLabel, heldWords, type ForcedWinCaveat, type HeldSlot, type NoChoiceSlot, type WinStep } from '@fulllifegames/eval-engine';
 import type { WinPathsRun } from './win-paths-host';
 import { activeNamesAt, lineBlocks, rankWords, type LineBlockView, type LinesHost } from './line-view';
 
@@ -26,10 +26,12 @@ export interface WinPathsViewContext {
   question?: 'lost' | 'proof';
   turns?: number;
   mass?: number;
+  proofMass?: number;
   playedLabel: string | null;
   /** The loser was knocked out before it moved: `playedLabel` stands in for a choice the log does not show. */
   playedNeverActed?: boolean;
   playedNoChoice?: readonly NoChoiceSlot[];
+  playedHeld?: readonly HeldSlot[];
 }
 
 export { rankWords };
@@ -49,7 +51,11 @@ const FAILED = 'This step could not run.';
 
 function emptySentence(step: WinStep, ctx: WinPathsViewContext): string | null {
   if (step.status === 'found') return null;
-  if (step.status === 'stopped') return STOPPED;
+  if (step.status === 'stopped') {
+    if (ctx.proofMass === undefined || !isBestChance(step, ctx)) return STOPPED;
+    const player = ctx.playerNames[ctx.side === 'p1' ? 0 : 1];
+    return `Stopped at the search limit; the engine proved that ${player} wins in ${proofShare(ctx.proofMass)} of the dice (turn ${ctx.turn}, "How does ${player} win from here?").`;
+  }
   if (step.status === 'failed') return FAILED;
   if (ctx.question === 'proof') return noProof(ctx.turns ?? TURNS);
   return step.kind === 'luck' ? NONE_LUCK : NONE;
@@ -85,17 +91,45 @@ export function showdownWords(label: string): string {
 
 const stepTurns = (step: WinStep, ctx: WinPathsViewContext): number => (ctx.question === 'proof' ? step.turns : undefined) ?? ctx.turns ?? TURNS;
 
-const allSlotsFell = (ctx: WinPathsViewContext): boolean =>
-  !!ctx.playedNoChoice?.length && ctx.playedLabel !== null && actedLabel(ctx.playedLabel, ctx.playedNoChoice) === ctx.playedLabel;
+type PlayedChoice = Pick<WinPathsViewContext, 'doubles' | 'playedLabel' | 'playedNeverActed' | 'playedNoChoice' | 'playedHeld'>;
 
-function fallenWords(ctx: WinPathsViewContext): string {
-  const names = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side];
+const standIns = (ctx: PlayedChoice): { slot: number; reason: string }[] =>
+  [...(ctx.playedNoChoice ?? []), ...(ctx.doubles ? ctx.playedHeld ?? [] : [])].sort((a, b) => a.slot - b.slot);
+
+const allSlotsStandIn = (ctx: PlayedChoice): boolean =>
+  standIns(ctx).length > 0 && ctx.playedLabel !== null && actedLabel(ctx.playedLabel, standIns(ctx)) === ctx.playedLabel;
+
+export const noChoiceInLog = (ctx: PlayedChoice): boolean => !!ctx.playedNeverActed || allSlotsStandIn(ctx);
+
+function standInWords(ctx: WinPathsViewContext, names: readonly string[] | undefined): string {
+  const held = ctx.playedHeld ?? [];
+  const words = standIns(ctx).map(entry => {
+    const name = names?.[entry.slot] || 'Its partner';
+    const hold = held.find(candidate => candidate.slot === entry.slot);
+    if (hold) return heldWords(hold, name);
+    return `${name} was ${entry.reason === 'fell' ? 'knocked out before it moved' : 'cut off by the end of the game'}`;
+  });
+  return `${words.join(' and ')}, so the log shows no choice${words.length > 1 ? 's' : ''}`;
+}
+
+function fellWords(ctx: WinPathsViewContext, names: readonly string[] | undefined): string {
   const slots = ctx.playedNoChoice?.length ? ctx.playedNoChoice : undefined;
   const fallen = (slots ? slots.map(entry => names?.[entry.slot]) : [names?.[0]]).filter(Boolean);
   const body = fallen.length > 0 ? fallen.join(' and ') : slots ? 'Both Pokémon' : 'The Pokémon';
   const plural = !!slots && slots.length > 1;
   if (slots?.some(entry => entry.reason !== 'fell')) return `${body} ${plural ? 'have' : 'has'} no choice in the log`;
   return plural ? `${body} were knocked out before they moved, so the log shows no choices` : `${body} was knocked out before it moved, so the log shows no choice`;
+}
+
+function fallenWords(ctx: WinPathsViewContext): string {
+  const names = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side];
+  return ctx.doubles && ctx.playedHeld?.length ? standInWords(ctx, names) : fellWords(ctx, names);
+}
+
+function heldNote(ctx: WinPathsViewContext): string {
+  if (!ctx.playedHeld?.length) return '';
+  const names = activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot)?.[ctx.side];
+  return ` (${ctx.playedHeld.map(entry => heldWords(entry, names?.[entry.slot] || 'Its partner')).join(' and ')})`;
 }
 
 function neverActedSentence(step: WinStep, ctx: WinPathsViewContext, played: number): string {
@@ -105,10 +139,10 @@ function neverActedSentence(step: WinStep, ctx: WinPathsViewContext, played: num
 
 function playedSentence(step: WinStep, ctx: WinPathsViewContext): string {
   if (step.played === undefined) return '';
-  if (ctx.playedNeverActed || allSlotsFell(ctx)) return neverActedSentence(step, ctx, step.played);
+  if (noChoiceInLog(ctx)) return neverActedSentence(step, ctx, step.played);
   const player = ctx.playerNames[ctx.side === 'p1' ? 0 : 1];
   if (ctx.question === 'proof' && ctx.playedLabel !== null && ctx.playedLabel === step.line?.label) return `${player} played this choice.`;
-  const choice = ctx.playedLabel ? `, ${showdownWords(actedLabel(ctx.playedLabel, ctx.playedNoChoice))}` : '';
+  const choice = ctx.playedLabel ? `, ${showdownWords(actedLabel(ctx.playedLabel, [...(ctx.playedNoChoice ?? []), ...(ctx.playedHeld ?? [])]))}${heldNote(ctx)}` : '';
   if (step.played === 0) return `The engine proves no win within ${turnWords(stepTurns(step, ctx))} for what ${player} played${choice}.`;
   return `What ${player} played${choice ? `${choice},` : ''} wins in ${chanceText(step.played)} of the dice.`;
 }
@@ -122,22 +156,49 @@ function lineNoteOf(step: WinStep, ctx: WinPathsViewContext): string | null {
 
 const CAVEAT_SUFFIX: Partial<Record<ForcedWinCaveat, string>> = { 'middle-roll': ' (with the middle damage roll after a hit)', 'sampled-rolls': ' (over sampled rolls)' };
 
-function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string): string | null {
+const BEST_CHANCE_GAP = 0.05;
+
+function isBestChance(step: WinStep, ctx: WinPathsViewContext): boolean {
+  if (step.kind !== 'stronger' || ctx.question === 'proof') return false;
+  if (noChoiceInLog(ctx)) return true;
+  return step.status === 'found' && step.chance !== undefined && step.played !== undefined && step.chance - step.played < BEST_CHANCE_GAP - 1e-9;
+}
+
+const shownDice = (block: LineBlockView | null): string[] => [...new Set(block?.rows.flatMap(row => row.sides.flatMap(side => side.chips)) ?? [])];
+
+function restsOn(block: LineBlockView | null): string {
+  const dice = shownDice(block);
+  return dice.length > 0 ? `It rests on ${dice.join('; ')}.` : '';
+}
+
+const koClause = (chip: string): string[] => {
+  const match = /^(.+): (KO|no KO) \((\d+ of \d+ rolls)\)$/.exec(chip);
+  return match ? [`if ${match[1]} ${match[2] === 'KO' ? 'knocks out' : 'does not KO'} (${match[3]})`] : [];
+};
+
+function diceClause(block: LineBlockView | null): string {
+  const chips = shownDice(block);
+  const crits = chips.flatMap(chip => /^.+: crit \((\d+)%\)$/.exec(chip)?.[1] ?? []).map(percent => `a ${percent} % critical hit`);
+  return [...(crits.length > 0 ? [`on ${crits.join(' and ')}`] : []), ...chips.flatMap(koClause)].join(' and ');
+}
+
+function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string, block: LineBlockView | null): string | null {
   const own = step.line?.label ?? 'This choice';
   const sampled = step.caveat === undefined ? (ctx.doubles ? CAVEAT_SUFFIX['sampled-rolls'] : '') : CAVEAT_SUFFIX[step.caveat] ?? '';
   const turns = turnWords(stepTurns(step, ctx));
-  const reach = lineNoteOf(step, ctx) === null ? `; the line below wins within ${turns}` : '';
+  const dice = diceClause(block);
+  const reach = lineNoteOf(step, ctx) === null ? `; the line below wins within ${turns}${dice ? ` ${dice}` : ''}` : '';
   const wins = ctx.question === 'proof' && ctx.mass !== undefined
     ? `The engine proved the win in ${proofShare(ctx.mass)} of the dice whatever ${opponent} plays${sampled}. ${own} is one way to reach it${reach}.`
     : step.chance === undefined ? '' : `${own} wins within ${turns} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;
-  return [wins, playedSentence(step, ctx)].filter(Boolean).join(' ') || null;
+  return [wins, isBestChance(step, ctx) ? restsOn(block) : '', playedSentence(step, ctx)].filter(Boolean).join(' ') || null;
 }
 
-function headlineOf(step: WinStep, ctx: WinPathsViewContext): string | null {
+function headlineOf(step: WinStep, ctx: WinPathsViewContext, block: LineBlockView | null): string | null {
   if (step.status !== 'found') return null;
   const opponent = ctx.playerNames[ctx.side === 'p1' ? 1 : 0];
   if (step.kind === 'luck') return sequenceOf(step) || null;
-  return step.kind === 'mistake' ? mistakeHeadline(step, opponent, ctx.playerNames[ctx.side === 'p1' ? 0 : 1]) : strongerHeadline(step, ctx, opponent);
+  return step.kind === 'mistake' ? mistakeHeadline(step, opponent, ctx.playerNames[ctx.side === 'p1' ? 0 : 1]) : strongerHeadline(step, ctx, opponent, block);
 }
 
 const PROOF_TITLE = 'The proof\'s line';
@@ -151,6 +212,7 @@ const STEP_ORDER: readonly WinStepKind[] = ['stronger', 'luck', 'mistake'];
 
 export const STEP_COUNT = 3;
 export const stepName = (kind: WinStepKind, opponent: string): string => NAMES[kind](opponent);
+const BEST_CHANCE = 'The best chance';
 
 export const stepAt = (index: number): WinStepKind => STEP_ORDER[Math.min(index, STEP_COUNT - 1)];
 
@@ -169,6 +231,6 @@ export function winStepViews(steps: readonly WinStep[], ctx: WinPathsViewContext
     const [block] = step.status === 'found' && step.line
       ? lineBlocks([step.line], { turn: ctx.turn, playerNames: ctx.playerNames, doubles: ctx.doubles, rules: ctx.host.rules, actives: activeNamesAt(ctx.host.snapshotAt?.(ctx.turn) ?? ctx.host.snapshot) })
       : [];
-    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : `${NUMBERS[step.kind]} · ${stepName(step.kind, opponent)}`, headline: headlineOf(step, ctx), lineNote: lineNoteOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
+    return { kind: step.kind, title: ctx.question === 'proof' ? PROOF_TITLE : `${NUMBERS[step.kind]} · ${isBestChance(step, ctx) ? BEST_CHANCE : stepName(step.kind, opponent)}`, headline: headlineOf(step, ctx, block ?? null), lineNote: lineNoteOf(step, ctx), empty: emptySentence(step, ctx), block: block ?? null };
   });
 }

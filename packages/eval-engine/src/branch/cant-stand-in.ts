@@ -1,7 +1,7 @@
 import type { SimBattle, SimPokemon } from './types.ts';
 import { queuePlace, activated } from '../sim-ask/index.ts';
 import { certainlyBehind, certainlyFirst, loggedActions, type LoggedAction } from './action-bound.ts';
-import { loggedMoves } from '../played.ts';
+import { loggedMoves } from '../played-marks.ts';
 
 // `loggedMoves` skips a `[from]` line: another effect ran the move.
 const actionsIn = (battle: SimBattle, lines: string[], ownIdent: string, turn: string[]): LoggedAction[] =>

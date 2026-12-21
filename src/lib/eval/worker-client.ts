@@ -1,13 +1,13 @@
 import {
   blendValues, blendWorlds, searchOrchestrated, searchTreesOrchestrated, forcedWinPossible,
   type SearchExecutor, type TreeExecutor, type EvalCellValue, type EvalResult, type EvalSettings, type EvalWorkerRequest,
-  type EvalWorkerResponse, type MctsTreeStats, type SearchProgress, type StaticRuleset, type WinPaths, type WinPathsRequest,
+  type BringRanking, type BringRankingRequest, type EvalWorkerResponse, type MctsTreeStats, type SearchProgress, type StaticRuleset, type WinPaths, type WinPathsRequest,
 } from '@fulllifegames/eval-engine';
 import { evalPoolSize } from './pool-size';
 import { selectedEngine } from './engine-setting';
 import { searchBudgetStamp } from './search-budget-setting';
 import { simFastLevers } from './sim-fast-setting';
-import { OnRequestJobs, type WinPathsHandlers } from './on-request-jobs';
+import { OnRequestJobs, type BringHandlers, type WinPathsHandlers } from './on-request-jobs';
 import { spawnWorker, type WorkerHandle } from './worker-handle';
 import { worldPositionsOf, type WorldPosition } from './world-positions';
 
@@ -283,6 +283,10 @@ export class EvalWorkerClient {
 
   winPaths(serializedBattle: string, request: WinPathsRequest, ruleset: StaticRuleset, handlers?: WinPathsHandlers): Promise<WinPaths> {
     return this.jobs.winPaths(serializedBattle, request, ruleset, handlers);
+  }
+
+  bringRanking(request: BringRankingRequest, ruleset: StaticRuleset, handlers?: BringHandlers): Promise<BringRanking> {
+    return this.jobs.bringRanking(request, ruleset, handlers);
   }
 
   cancel(): void {

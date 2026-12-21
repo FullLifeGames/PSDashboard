@@ -39,5 +39,9 @@
 }
 
 @media (max-width: 1050px) {
-  .ps-lead .ps-dock-bar { max-height: calc(60 * var(--ps-vh)); overflow-y: auto; }
+  .ps-lead { max-height: max(calc(33 * var(--ps-vh)), 156px); grid-template-rows: auto minmax(0, 1fr); }
+  .ps-lead .ps-dock-anchor { display: grid; min-height: 0; }
+  .ps-lead .ps-dock-bar { min-height: 0; overflow-y: auto; scroll-padding-bottom: 52px; }
+  .ps-lead .ps-execute-btn { position: sticky; bottom: -8px; }
+  .ps-lead .ps-execute-btn:disabled { background: #33425e; color: #9fb0c8; opacity: 1; }
 }

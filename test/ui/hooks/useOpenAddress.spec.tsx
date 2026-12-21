@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
-import { useOpenAddress } from '../../../src/hooks/useOpenAddress';
+import { useOpenAddress, useTurnInAddress } from '../../../src/hooks/useOpenAddress';
 import { savedRecord } from '../fixtures/saved-game';
 
 type Inputs = Parameters<typeof useOpenAddress>[0];
@@ -55,6 +55,16 @@ describe('what the address says while something is open', () => {
     }
   });
 
+  test('a private replay writes its full id, and an address that already holds it stays as written', () => {
+    const full = 'gen9ou-123-abc123pw';
+    const { rerender } = renderHook((props: Inputs) => useOpenAddress(props), { initialProps: inputs() });
+    rerender(inputs({ replayId: full, byLink: true, viewpoint: 'p2' }));
+    expect(new URLSearchParams(window.location.search).get('replay')).toBe(`${full}?p2`);
+    at(`/?replay=https%3A%2F%2Freplay.pokemonshowdown.com%2F${full}`);
+    renderHook(() => useOpenAddress(inputs({ replayId: full, byLink: true })));
+    expect(window.location.search).toBe(`?replay=https%3A%2F%2Freplay.pokemonshowdown.com%2F${full}`);
+  });
+
   test('nothing open leaves the address alone, an unloaded ?replay= link included', () => {
     at('/?replay=gen9ou-1&x=2');
     renderHook(() => useOpenAddress(inputs()));
@@ -103,4 +113,57 @@ describe('what the address opens at start', () => {
     expect(shared.result.current.missingGame).toBeNull();
     expect(openRecord).not.toHaveBeenCalled();
   }, 60_000);
+});
+
+describe('the turn the address carries', () => {
+  const full = 'gen9ou-123-abc123pw';
+  const follow = (props: { turn: number | null; replayId?: string | null; embed?: boolean; byLink?: boolean }) => renderHook((p: typeof props) => useTurnInAddress({ embed: false, replayId: full, byLink: true, ...p }), { initialProps: props });
+
+  test('an address with &turn= follows the turn on screen without a new history entry; the rest stays byte for byte', () => {
+    at(`/app/?replay=https%3A%2F%2Freplay.pokemonshowdown.com%2F${full}&turn=5&keep=a%20b#top`);
+    const before = window.history.length;
+    const { rerender } = follow({ turn: 5 });
+    expect(window.location.search).toBe(`?replay=https%3A%2F%2Freplay.pokemonshowdown.com%2F${full}&turn=5&keep=a%20b`);
+    rerender({ turn: 6 });
+    rerender({ turn: 1 });
+    rerender({ turn: 9 });
+    expect(window.location.search).toBe(`?replay=https%3A%2F%2Freplay.pokemonshowdown.com%2F${full}&turn=9&keep=a%20b`);
+    expect(window.location.pathname + window.location.hash).toBe('/app/#top');
+    expect(window.history.length).toBe(before);
+  });
+
+  test('an address without &turn= stays without it, and so do embed, no replay and an unknown turn', () => {
+    at(`/?replay=${full}`);
+    const { rerender } = follow({ turn: 4 });
+    rerender({ turn: 7 });
+    expect(window.location.search).toBe(`?replay=${full}`);
+    at('/?replay=gen9ou-1&turn=3');
+    follow({ turn: 8, embed: true });
+    follow({ turn: 8, replayId: null });
+    follow({ turn: null });
+    expect(window.location.search).toBe('?replay=gen9ou-1&turn=3');
+  });
+
+  test('Turn 0 writes turn=1, because the link has no way to name Turn 0 and a reload opens turn 1', () => {
+    at(`/?replay=${full}&turn=8`);
+    const { rerender } = follow({ turn: 8 });
+    rerender({ turn: 0 });
+    expect(window.location.search).toBe(`?replay=${full}&turn=1`);
+  });
+
+  test('a loaded file names no replay, so its address loses the turn pair and keeps the rest', () => {
+    at(`/app/?turn=8&keep=1#top`);
+    follow({ turn: 3, byLink: false });
+    expect(window.location.search).toBe('?keep=1');
+    expect(window.location.pathname + window.location.hash).toBe('/app/#top');
+    at('/?turn=2');
+    follow({ turn: 4, byLink: false });
+    expect(window.location.search).toBe('');
+  });
+
+  test('a saved game keeps following the turn in its address', () => {
+    at('/?game=newgame-1&turn=2');
+    follow({ turn: 6, replayId: 'newgame-1', byLink: false });
+    expect(window.location.search).toBe('?game=newgame-1&turn=6');
+  });
 });

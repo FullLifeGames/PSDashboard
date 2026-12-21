@@ -17,8 +17,6 @@ import { clicksAccepted, dexOfRules, isCharge, SWEEP_CASES, sweepBoard, sweepCli
 
 await loadSimMods('gen9championsou');
 
-const quickClawRollAtEndOfTurn = (rules: Rules): number => (rules.generation === 2 || rules.generation === 3 ? 1 : 0);
-
 const RESIDUAL: Record<string, string[]> = {
   'Gen 1 singles': ['metronome', 'mimic', 'psywave'],
   'Gen 2 singles': ['conversion', 'magnitude', 'metronome', 'present', 'psywave', 'spite', 'triattack'],
@@ -50,16 +48,16 @@ const timers = (battle: Battle): string => JSON.stringify(battle.sides.slice(0, 
 
 interface Seen { unnamed: number; durations: string[]; rest: number }
 
-const seenOf = (turn: Pick<PinnedTurn, 'unnamed' | 'durations'>, rules: Rules): Seen => ({
-  unnamed: turn.unnamed, durations: turn.durations, rest: turn.unnamed - turn.durations.length - quickClawRollAtEndOfTurn(rules),
+const seenOf = (turn: Pick<PinnedTurn, 'unnamed' | 'durations'>): Seen => ({
+  unnamed: turn.unnamed, durations: turn.durations, rest: turn.unnamed - turn.durations.length,
 });
 
-function turnsOf(board: Battle, clicks: { p1: string; p2: string }, rules: Rules): { base: PinnedTurn; seen: Seen[] } {
+function turnsOf(board: Battle, clicks: { p1: string; p2: string }): { base: PinnedTurn; seen: Seen[] } {
   const play = (battle: Battle): void => playClicks(battle, clicks);
   const base = playTurnWith(board, play, []);
-  const seen = [seenOf(base, rules)];
+  const seen = [seenOf(base)];
   for (const entry of base.dice.filter(item => item.die.name.kind === 'secondary' || item.die.name.kind === 'self-effect')) {
-    for (const other of otherResults(entry, base.draws.get(dieKey(entry.die.name))).slice(0, PINS_PER_ROW)) seen.push(seenOf(playTurnWith(board, play, [other]), rules));
+    for (const other of otherResults(entry, base.draws.get(dieKey(entry.die.name))).slice(0, PINS_PER_ROW)) seen.push(seenOf(playTurnWith(board, play, [other])));
   }
   return { base, seen };
 }
@@ -83,7 +81,7 @@ function exercise(rules: Rules, mode: Mode, move: DexMove, name: string): void {
     clicks = sweepClicks(mode, move.target, true);
   }
   if (!clicksAccepted(board, clicks)) return;
-  const { seen } = turnsOf(board, clicks, rules);
+  const { seen } = turnsOf(board, clicks);
   const left = seen.map(one => one.rest);
   expect(left.some(rest => rest > 0), `${name} ${move.id}: unnamed draws beyond the end of the turn per turn played: ${left.join(' ')}`).toBe(RESIDUAL[name]?.includes(move.id) ?? false);
   for (const id of seen.flatMap(one => one.durations)) expect(dexOfRules(rules).conditions.get(id).exists, `${move.id}: ${id} is a Dex condition`).toBe(true);
@@ -110,21 +108,21 @@ describe.each(SWEEP_CASES)('the duration of a condition is named by the conditio
     const move = dex.moves.get(row.move);
     const board = sweepBoard(rules, move.id, mode, '1,2,3,4', false, 'Pikachu');
     const clicks = sweepClicks(mode, move.target);
-    const { base, seen } = turnsOf(board, clicks, rules);
+    const { base, seen } = turnsOf(board, clicks);
     const drawn = seen.flatMap(one => one.durations);
     expect(drawn.length, `${name} ${move.id}: some turn draws the duration`).toBeGreaterThan(0);
     expect(new Set(drawn), `${name} ${move.id}: the draw names its condition`).toEqual(new Set([row.condition]));
     for (const one of seen) {
       expect(one.rest, `${name} ${move.id}: nothing else stays unnamed`).toBe(0);
-      expect(seedWords(one)).toEqual([...new Set(one.durations)].map(durationWord).concat(quickClawRollAtEndOfTurn(rules) > 0 ? ['unnamed draw'] : []));
+      expect(seedWords(one)).toEqual([...new Set(one.durations)].map(durationWord));
     }
     if (base.durations.length > 0) expect(seedsMoveTimers(board, base, clicks), `${name} ${move.id}: the seed moves the condition's numbers`).toBeGreaterThan(0);
   });
 
   test('a plain hit draws no duration and nothing beyond the end of the turn', () => {
     const board = sweepBoard(rules, 'tackle', mode, '1,2,3,4', false, 'Pikachu');
-    const { base, seen } = turnsOf(board, sweepClicks(mode, 'normal'), rules);
-    expect([base.durations, base.unnamed]).toEqual([[], quickClawRollAtEndOfTurn(rules)]);
+    const { base, seen } = turnsOf(board, sweepClicks(mode, 'normal'));
+    expect([base.durations, base.unnamed]).toEqual([[], 0]);
     expect(seen.map(one => one.rest)).toEqual([0]);
   });
 });
@@ -140,7 +138,7 @@ describe.each(RULES.filter(rules => present(rules, 'abilities', EFFECT_SPORE.id)
     const pinned = playTurnWith(board, play, [{ die: { name: proc!.die.name, result: { happens: true } }, chance: 0.3 }]);
     const sleeps = pinned.battle.log.some(line => /\|-status\|[^|]*\|slp\|/.test(line));
     expect(pinned.durations.includes('slp'), 'a sleep that the log shows has its duration named').toBe(sleeps);
-    expect(seenOf(pinned, rules).rest).toBe(0);
+    expect(seenOf(pinned).rest).toBe(0);
   });
 });
 

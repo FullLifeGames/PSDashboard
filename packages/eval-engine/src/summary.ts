@@ -1,7 +1,7 @@
 import { BREADTH_MIN_OPTIONS, CHANCE_THRESHOLD, type SideAnalysis, type TurnAnalysis } from './analysis.ts';
 import { winDeltaText, winPercent } from './winprob.ts';
 import { forcedWinSpeaks } from './turn-analysis/forced-speech.ts';
-import { splitCombinedLabel } from './turn-analysis/played-match.ts';
+import { splitCombinedLabel, swingStandsIn } from './turn-analysis/played-match.ts';
 import { chanceRolled } from './turn-analysis/luck.ts';
 import { lostGround, shownAttribution, walkedInto } from './turn-analysis/risk.ts';
 import { caveatWords, choiceSentence, delayClause, forcedQualifier, percentBelowSure, phrase, phraseReplies, rollText } from './prose/phrases.ts';
@@ -73,8 +73,8 @@ function decidedSentences(analysis: TurnAnalysis, playerNames: PlayerNames, deci
 
 function decisionSentences(analysis: TurnAnalysis, playerNames: PlayerNames): string[] {
   const sentences: string[] = [];
-  const p1Clause = sideClause(playerNames[0], analysis.p1, analysis.p2, !lostGround(analysis, 'p1'), playerNames[1]);
-  const p2Clause = sideClause(playerNames[1], analysis.p2, analysis.p1, !lostGround(analysis, 'p2'), playerNames[0]);
+  const p1Clause = sideClause(playerNames[0], analysis.p1, analysis.p2, !lostGround(analysis, 'p1'), playerNames[1], playerNames);
+  const p2Clause = sideClause(playerNames[1], analysis.p2, analysis.p1, !lostGround(analysis, 'p2'), playerNames[0], playerNames);
   if (p1Clause) sentences.push(p1Clause);
   if (p2Clause) sentences.push(p2Clause);
   if (analysis.chanceDelta !== null && Math.abs(analysis.chanceDelta) >= CHANCE_THRESHOLD) {
@@ -86,7 +86,6 @@ function decisionSentences(analysis: TurnAnalysis, playerNames: PlayerNames): st
 }
 
 // On a decided board a chance swing toward the decided side is the game resolving, not luck; against it, genuine luck.
-// A swing without a roll in its direction is an estimate that moved with no roll behind it.
 function chanceSentences(analysis: TurnAnalysis, playerNames: PlayerNames, decided: Decided): string[] {
   const delta = analysis.chanceDelta ?? analysis.swing ?? 0;
   const toward = decided !== null && (decided.key === 'p1' ? delta > 0 : delta < 0);
@@ -139,18 +138,22 @@ function predictiveSentence(analysis: TurnAnalysis, playerNames: PlayerNames): s
     `${phrase(top.read.response)} is the move: ${winDeltaText(top.read.gain)} over ${phrase(top.read.over)} against it.`;
 }
 
+function swingSplit(analysis: TurnAnalysis): { text: string; parts: string } {
+  const { decisionDelta, chanceDelta } = analysis;
+  if (swingStandsIn(analysis) || decisionDelta === null || chanceDelta === null) return { text: '', parts: 'pushed the same way' };
+  const unrolled = chanceRolled(analysis) === false;
+  return {
+    text: ` (${winDeltaText(decisionDelta)} expected, ${winDeltaText(chanceDelta)} ${unrolled ? 'with no roll behind it' : 'from the rolls'})`,
+    parts: decisionDelta * chanceDelta < 0 ? 'pulled in opposite directions' : 'pushed the same way',
+  };
+}
+
 function shiftSentences(analysis: TurnAnalysis, playerNames: PlayerNames): string[] {
   const sentences: string[] = [];
   const unrolled = chanceRolled(analysis) === false;
-  const decomposition = analysis.decisionDelta !== null && analysis.chanceDelta !== null
-    ? ` (${winDeltaText(analysis.decisionDelta)} expected, ${winDeltaText(analysis.chanceDelta)} ` +
-      `${unrolled ? 'with no roll behind it' : 'from the rolls'})`
-    : '';
+  const { text: decomposition, parts } = swingSplit(analysis);
   const open = (analysis.p1.viableCount ?? 0) >= BREADTH_MIN_OPTIONS &&
     (analysis.p2.viableCount ?? 0) >= BREADTH_MIN_OPTIONS;
-  const parts = analysis.decisionDelta !== null && analysis.chanceDelta !== null && analysis.decisionDelta * analysis.chanceDelta < 0
-    ? 'pulled in opposite directions'
-    : 'pushed the same way';
   sentences.push(open
     ? `A genuinely open turn rather than a drift: ${analysis.p1.viableCount} of ` +
       `${analysis.p1.choiceCount} options for ${playerNames[0]} and ${analysis.p2.viableCount} of ` +
@@ -200,8 +203,10 @@ export function quietVoice(analysis: TurnAnalysis, playerNames: PlayerNames): Qu
 
 function withSlotNames(analysis: TurnAnalysis, slotNames: SlotNames | undefined): TurnAnalysis {
   if (!slotNames) return analysis;
-  const named = (side: SideAnalysis, names: readonly string[] | undefined): SideAnalysis => (names && side.noChoiceSlots
-    ? { ...side, noChoiceSlots: side.noChoiceSlots.map(entry => (names[entry.slot] ? { ...entry, name: names[entry.slot] } : entry)) }
+  const withName = <T extends { slot: number }>(entries: T[], names: readonly string[]): T[] =>
+    entries.map(entry => (names[entry.slot] ? { ...entry, name: names[entry.slot] } : entry));
+  const named = (side: SideAnalysis, names: readonly string[] | undefined): SideAnalysis => (names
+    ? { ...side, ...(side.noChoiceSlots ? { noChoiceSlots: withName(side.noChoiceSlots, names) } : {}), ...(side.heldSlots ? { heldSlots: withName(side.heldSlots, names) } : {}) }
     : side);
   return { ...analysis, p1: named(analysis.p1, slotNames.p1), p2: named(analysis.p2, slotNames.p2) };
 }

@@ -77,6 +77,13 @@ export interface NoChoiceSlot {
   name?: string;
 }
 
+export interface HeldSlot {
+  slot: number;
+  reason: string;
+  named?: string;
+  name?: string;
+}
+
 /** One side's grading and narrative signals for one turn. */
 export interface SideAnalysis {
   /** The fainted share this record was read at (an echo of the param); percent texts print at it, no grade reads it. */
@@ -91,6 +98,7 @@ export interface SideAnalysis {
   playedSlots?: (PlayedAction | null)[];
   /** Doubles: the slots with no logged action and why; `played` fills them with a stand-in, never a play. */
   noChoiceSlots?: NoChoiceSlot[];
+  heldSlots?: HeldSlot[];
   played: RankedChoice | null;
   /** The top choice by equilibrium EV, the grading reference. */
   best: RankedChoice | null;

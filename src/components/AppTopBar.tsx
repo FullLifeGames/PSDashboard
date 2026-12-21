@@ -31,17 +31,13 @@ function TopBarMatchInfo({ replayData, usageStats, setAssumptions, newGame }: Pi
   return (
     <div className="ps-topbar-match" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <MatchTitle format={replayData.format} players={replayData.players} newGame={newGame} />
-      {usageStats.loading && (
-        <span style={{ fontSize: 10, color: '#b6a46a' }}>Smogon stats loading...</span>
-      )}
-      {usageStats.error && (
-        <span style={{ fontSize: 10, color: '#987' }}>Smogon stats unavailable</span>
-      )}
-      {setAssumptions.loading && (
-        <span style={{ fontSize: 10, color: '#b6a46a' }}>Smogon sets loading...</span>
-      )}
-      {setAssumptions.error && (
-        <span style={{ fontSize: 10, color: '#987' }}>Smogon sets unavailable</span>
+      {(usageStats.loading || usageStats.error || setAssumptions.loading || setAssumptions.error) && (
+        <span className="ps-topbar-status">
+          {usageStats.loading && <span className="ps-topbar-status-loading">Smogon stats loading...</span>}
+          {usageStats.error && <span>Smogon stats unavailable</span>}
+          {setAssumptions.loading && <span className="ps-topbar-status-loading">Smogon sets loading...</span>}
+          {setAssumptions.error && <span>Smogon sets unavailable</span>}
+        </span>
       )}
     </div>
   );

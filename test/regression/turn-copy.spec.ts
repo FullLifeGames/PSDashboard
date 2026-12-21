@@ -1,6 +1,6 @@
 import { test, expect, describe } from 'vitest';
-import { TIER_THRESHOLDS, winDeltaText, winPctText, winPercent, type RankedChoice, type SideAnalysis } from '@fulllifegames/eval-engine';
-import { comparisonTarget, ENGINE_EQUIVALENT_EPSILON, evTitle, inaccuracyView, leadGradeSize, playedTextFor, regretView, RISK_DISPLAY_GAP } from '../../src/components/eval/turn-copy';
+import { TIER_THRESHOLDS, winDeltaText, winPctText, winPercent, type RankedChoice, type SideAnalysis, type TurnAnalysis } from '@fulllifegames/eval-engine';
+import { comparisonTarget, ENGINE_EQUIVALENT_EPSILON, engineChoice, evTitle, inaccuracyView, leadGradeSize, NEVER_ACTED_WORDS, noChoiceOf, playedSlotsLabel, playedTextFor, regretView, RISK_DISPLAY_GAP } from '../../src/components/eval/turn-copy';
 
 const ranked = (label: string, ev: number, worstCase = ev - 0.2): RankedChoice =>
   ({ choice: label.toLowerCase(), label, ev, expected: ev, worstCase, punishedBy: null });
@@ -19,11 +19,68 @@ describe('turn copy', () => {
       .toEqual({ acted: true, playedText: "→ Heatran (not among the engine's options)" });
     expect(playedTextFor(side({ playedSlots: [{ kind: 'move', name: 'Fake Out' }, null, { kind: 'switch', name: 'Rillaboom', species: 'Rillaboom' }] as SideAnalysis['playedSlots'] })))
       .toEqual({ acted: true, playedText: "Fake Out + → Rillaboom (not among the engine's candidates)" });
-    expect(playedTextFor(side({ prevented: 'flinch' }))).toEqual({ acted: false, playedText: 'flinched: the chosen action never surfaced' });
-    expect(playedTextFor(side({ prevented: 'move: Taunt' })).playedText).toBe('was blocked by Taunt: the chosen action never surfaced');
     expect(playedTextFor(side({ prevented: 'faint' })).playedText).toBe('fainted before its action came out');
-    expect(playedTextFor(side({ prevented: 'confusion' })).playedText).toBe('was prevented (confusion): the chosen action never surfaced');
     expect(playedTextFor(side({}))).toEqual({ acted: false, playedText: 'choice never surfaced' });
+  });
+
+  test.each([
+    ['flinch', 'Whimsicott flinched'],
+    ['slp', 'Whimsicott was asleep'],
+    ['frz', 'Whimsicott was frozen'],
+    ['par', 'Whimsicott was fully paralyzed'],
+    ['recharge', 'Whimsicott had to recharge'],
+    ['forced', 'Whimsicott was forced out'],
+    ['drag', 'Whimsicott was dragged out'],
+    ['confusion', 'Whimsicott could not move'],
+    ['move: Taunt', 'Whimsicott could not move'],
+  ])('singles: a held side with no grade reads its own words, never a stand-in (%s)', (reason, words) => {
+    expect(playedTextFor(side({ prevented: reason, heldSlots: [{ slot: 0, reason }] }), ['Whimsicott'])).toEqual({ acted: false, playedText: words });
+    expect(playedTextFor(side({ prevented: reason }), ['Whimsicott'])).toEqual({ acted: false, playedText: words });
+  });
+
+  test('singles: a turn stopped by Taunt reads the named move beside its grade, and the card keeps the clicked move', () => {
+    const shown = playedTextFor(side({ played: ranked('Thunder Wave', 0.3), prevented: 'move: Taunt', heldSlots: [{ slot: 0, reason: 'move: Taunt', named: 'Thunder Wave' }] }), ['Whimsicott']);
+    expect(shown).toEqual({ acted: true, playedText: expect.stringMatching(/^Thunder Wave \(.*%\)$/), noChoice: 'Taunt stopped Thunder Wave' });
+  });
+
+  test.each([
+    ['flinched', 'flinch', 'Charizard flinched'],
+    ['forced out', 'forced', 'Charizard was forced out'],
+    ['dragged out', 'drag', 'Charizard was dragged out'],
+    ['stopped by a named move', 'move: Disable', 'Disable stopped Heat Wave'],
+  ])('doubles, VGC and Champions VGC: a slot held (%s) names what moved and gives the slot its words, never the fill', (_scene, reason, words) => {
+    const slots = [{ kind: 'move', name: 'Tailwind' }, null] as SideAnalysis['playedSlots'];
+    const held = [{ slot: 1, reason, ...(reason.startsWith('move: ') ? { named: 'Heat Wave' } : {}) }];
+    const shown = playedTextFor(side({ playedSlots: slots, played: ranked('Tailwind + Protect', 0.28), heldSlots: held }), ['Whimsicott', 'Charizard']);
+    expect(shown).toEqual({ acted: true, playedText: `Tailwind (${winPctText(0.28)})`, noChoice: words });
+    expect(shown.playedText).not.toContain('Protect');
+  });
+
+  test('doubles: a fallen slot and a held slot of one side both read their words, in slot order', () => {
+    const slots = [null, null] as SideAnalysis['playedSlots'];
+    const shown = playedTextFor(side({ playedSlots: slots, noChoiceSlots: [{ slot: 1, reason: 'fell' }], heldSlots: [{ slot: 0, reason: 'flinch' }] }), ['Whimsicott', 'Charizard']);
+    expect(shown).toEqual({ acted: false, playedText: `Whimsicott flinched · Charizard was ${NEVER_ACTED_WORDS}` });
+  });
+
+  test('the engine choice keeps a held slot and drops a fallen one; the line note drops both', () => {
+    const held = side({ heldSlots: [{ slot: 1, reason: 'flinch' }], best: ranked('Tailwind + Protect', 0.4), tier: 'fine' as SideAnalysis['tier'] });
+    expect(engineChoice(held)?.shown).toBe('Tailwind + Protect');
+    expect(engineChoice({ ...held, heldSlots: undefined, noChoiceSlots: [{ slot: 1, reason: 'fell' }] })?.shown).toBe('Tailwind');
+    expect(noChoiceOf({ p1: held, p2: side({}) } as TurnAnalysis, { p1: ['Whimsicott', 'Charizard'] })?.p1).toEqual({ slots: [{ slot: 1 }], words: 'Charizard flinched' });
+  });
+
+  test('the played label of a slot keeps its Tera, Mega or Ultra, on a held turn and a fallen one', () => {
+    const slots = [{ kind: 'move', name: 'Extreme Speed', targetLoc: 1, tera: true }, { kind: 'move', name: 'Protect', mega: true }, { kind: 'move', name: 'Hyper Voice', ultra: true }] as SideAnalysis['playedSlots'];
+    expect(playedSlotsLabel(side({ playedSlots: slots }), [], ['Rillaboom'])).toBe('Tera + Extreme Speed→Rillaboom + Mega + Protect + Ultra + Hyper Voice');
+    const held = playedTextFor(side({ playedSlots: [{ kind: 'move', name: 'Extreme Speed', targetLoc: 1, tera: true }, null] as SideAnalysis['playedSlots'], played: ranked('Tera + Extreme Speed→Rillaboom + Protect', 0.7), heldSlots: [{ slot: 1, reason: 'flinch' }] }), ['Dragonite', 'Chien-Pao'], ['Rillaboom']);
+    expect(held.playedText).toContain('Tera + Extreme Speed→Rillaboom');
+  });
+
+  test('doubles: a played move names its target like the engine label does, a foe by its slot and an ally by its own', () => {
+    const slots = [{ kind: 'move', name: 'Fake Out', targetLoc: 1 }, { kind: 'move', name: 'Drain Punch', targetLoc: 2 }, { kind: 'move', name: 'Helping Hand', targetLoc: -1 }, { kind: 'move', name: 'Protect', targetLoc: null }] as SideAnalysis['playedSlots'];
+    expect(playedTextFor(side({ playedSlots: slots }), ['Rillaboom', 'Conkeldurr'], ['Incineroar', 'Ursaluna-Bloodmoon']).playedText)
+      .toBe("Fake Out→Incineroar + Drain Punch→Ursaluna-Bloodmoon + Helping Hand→Rillaboom + Protect (not among the engine's candidates)");
+    expect(playedTextFor(side({ playedSlots: slots })).playedText).toBe("Fake Out + Drain Punch + Helping Hand + Protect (not among the engine's candidates)");
   });
 
   test('the comparison target is the best line, the safe line for a risk, or the null-move alternative', () => {
