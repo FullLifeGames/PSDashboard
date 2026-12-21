@@ -43,4 +43,5 @@
   .ps-lead .ps-dock-anchor { display: grid; min-height: 0; }
   .ps-lead .ps-dock-bar { min-height: 0; overflow-y: auto; scroll-padding-bottom: 52px; }
   .ps-lead .ps-execute-btn { position: sticky; bottom: -8px; }
+  .ps-lead .ps-execute-btn:disabled { background: #33425e; color: #9fb0c8; opacity: 1; }
 }

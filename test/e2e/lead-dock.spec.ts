@@ -51,6 +51,13 @@ test('on a phone the fixed bar scrolls inside, the page does not scroll sideways
   });
   expect(facts.barHeight, 'the bar keeps to 60 % of the window').toBeLessThanOrEqual(facts.innerHeight * 0.6 + 1);
   expect(facts.scrollWidth, 'no horizontal scroll').toBeLessThanOrEqual(facts.clientWidth);
-  await page.locator('.ps-lead .ps-execute-btn', { hasText: 'Play from turn 0' }).click();
+  const start = page.locator('.ps-lead .ps-execute-btn');
+  const tiles = page.locator('.ps-lead-side').first().locator('.ps-switchbtn');
+  const picked = tiles.nth(await tiles.evaluateAll(list => list.findIndex(tile => tile.classList.contains('ps-switchbtn-selected'))));
+  await picked.click();
+  await expect(start).toBeDisabled();
+  await expect(start, 'the tiles under the waiting button do not show through it').toHaveCSS('opacity', '1');
+  await picked.click();
+  await start.filter({ hasText: 'Play from turn 0' }).click();
   await expect(page.locator('.ps-dock-chip').first()).toBeVisible({ timeout: 60_000 });
 });
