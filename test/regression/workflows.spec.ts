@@ -493,36 +493,43 @@ describe('the job names that branch protection reads', () => {
     expect(names.filter(name => name !== 'Browser flows, part ${{ matrix.part }} of 3')).toEqual([
       'Node suites',
       engineJobs,
+      'Engine suite',
       diceJobs,
+      'Dice sweeps, every move',
       sweepParts,
+      'Full sweeps, the other specs',
       'Browser flows',
       'Production build smoke',
       liveJob,
     ]);
   });
 
-  test('the seventeen contexts branch protection must list', () => {
-    const contexts = names.filter(name => !name.startsWith('Browser flows, part') && name !== liveJob).flatMap(name => {
-      const numbered = (parts: number, text: string): string[] => Array.from({ length: parts }, (_, index) => text.replace('${{ matrix.part }}', String(index + 1)));
-      if (name === sweepParts) return numbered(6, name);
-      if (name === diceJobs) return numbered(2, name);
-      if (name === engineJobs) return ['forced off', 'forced on'].flatMap(layer => numbered(3, name.replace('${{ matrix.speed-layer }}', layer)));
-      return [name];
-    });
-    expect(contexts).toEqual([
+  test('the six contexts branch protection must list: one gate per group of parts', () => {
+    const partNames = [engineJobs, diceJobs, sweepParts, 'Browser flows, part ${{ matrix.part }} of 3', liveJob];
+    expect(names.filter(name => !partNames.includes(name))).toEqual([
       'Node suites',
-      'Engine suite, speed layer forced off, part 1 of 3',
-      'Engine suite, speed layer forced off, part 2 of 3',
-      'Engine suite, speed layer forced off, part 3 of 3',
-      'Engine suite, speed layer forced on, part 1 of 3',
-      'Engine suite, speed layer forced on, part 2 of 3',
-      'Engine suite, speed layer forced on, part 3 of 3',
-      'Dice sweeps, every move, part 1 of 2',
-      'Dice sweeps, every move, part 2 of 2',
-      ...[1, 2, 3, 4, 5, 6].map(part => `Full sweeps, the other specs, part ${part} of 6`),
+      'Engine suite',
+      'Dice sweeps, every move',
+      'Full sweeps, the other specs',
       'Browser flows',
       'Production build smoke',
     ]);
+  });
+
+  test.each([
+    ['engine-suite', 'engine-speed-layer', 'Engine suite'],
+    ['dice-gate', 'dice-sweeps', 'Dice sweeps, every move'],
+    ['sweeps-gate', 'full-sweeps', 'Full sweeps, the other specs'],
+    ['browser-flows', 'browser', 'Browser flows'],
+  ])('the gate %s needs every part of %s and refuses every result but success, with no checkout', (key, needs, name) => {
+    const gate = jobLines(key).join('\n');
+    expect(gate).toMatch(new RegExp(`^ {4}name: ${name}$`, 'm'));
+    expect(gate).toMatch(new RegExp(`^ {4}needs: ${needs}$`, 'm'));
+    expect(gate).toMatch(/^ {4}if: always\(\)$/m);
+    expect(gate).toMatch(new RegExp(`PARTS: \\$\\{\\{ needs\\.${needs}\\.result \\}\\}`));
+    expect(gate).toMatch(/test "\$PARTS" = success/);
+    if (key !== 'browser-flows') expect(gate).not.toMatch(/checkout|npm ci|setup-node/);
+    expect(Number(/^ {4}timeout-minutes: (\d+)$/m.exec(gate)?.[1])).toBeLessThanOrEqual(10);
   });
 });
 

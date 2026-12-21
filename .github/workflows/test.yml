@@ -419,6 +419,20 @@ jobs:
           EVAL_SIM_FAST: ${{ matrix.sim-fast }}
           SPECS: ${{ matrix.files }}
 
+  engine-suite:
+    name: Engine suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: engine-speed-layer
+    if: always()
+    steps:
+      - name: Fail unless every part passed
+        env:
+          PARTS: ${{ needs.engine-speed-layer.result }}
+        run: |
+          echo "The parts' result: $PARTS"
+          test "$PARTS" = success
+
   # Plays every move of the Dex (DICE_SWEEPS=full); the other jobs play a fixed sample.
   dice-sweeps:
     name: Dice sweeps, every move, part ${{ matrix.part }} of 2
@@ -500,6 +514,20 @@ jobs:
         env:
           DICE_SWEEPS: full
           SPECS: ${{ matrix.files }}
+
+  dice-gate:
+    name: Dice sweeps, every move
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: dice-sweeps
+    if: always()
+    steps:
+      - name: Fail unless every part passed
+        env:
+          PARTS: ${{ needs.dice-sweeps.result }}
+        run: |
+          echo "The parts' result: $PARTS"
+          test "$PARTS" = success
 
   full-sweeps:
     name: Full sweeps, the other specs, part ${{ matrix.part }} of 6
@@ -585,6 +613,20 @@ jobs:
         env:
           DICE_SWEEPS: full
           SPECS: ${{ matrix.files }}
+
+  sweeps-gate:
+    name: Full sweeps, the other specs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: full-sweeps
+    if: always()
+    steps:
+      - name: Fail unless every part passed
+        env:
+          PARTS: ${{ needs.full-sweeps.result }}
+        run: |
+          echo "The parts' result: $PARTS"
+          test "$PARTS" = success
 
   browser:
     name: Browser flows, part ${{ matrix.part }} of 3
