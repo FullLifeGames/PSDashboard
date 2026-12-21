@@ -264,6 +264,7 @@ describe('the manifest', () => {
       { key: 'doublesou|c|d', family: 'doublesou', ids: ['gen9doublesou-2', 'gen9doublesou-3'] },
     ],
   };
+  const hashOf = (pair: string) => createHash('sha256').update(pair).digest('hex').slice(0, 12);
   const games = [
     { id: `${A}-10`, players: ['Eve', 'Zoe!'] },
     { id: `${B}-11`, players: ['Max', 'Ann'] },
@@ -274,9 +275,10 @@ describe('the manifest', () => {
     expect(JSON.stringify(next.sets.slice(0, 2))).toBe(JSON.stringify(old.sets));
     expect(next.note).toBe(old.note);
     expect(next.sets.slice(2)).toEqual([
-      { key: 'vgc2|eve|zoe', family: 'vgc2', ids: [`${A}-10`] },
-      { key: 'vgc2|ann|max', family: 'vgc2', ids: [`${B}-11`] },
+      { key: `vgc2|${hashOf('eve|zoe')}`, family: 'vgc2', ids: [`${A}-10`] },
+      { key: `vgc2|${hashOf('ann|max')}`, family: 'vgc2', ids: [`${B}-11`] },
     ]);
+    expect(JSON.stringify(next.sets)).not.toMatch(/eve|zoe|ann|max/);
     expect(next.drawn).toEqual({ vgc2: 'Round 86: test draw.' });
     expect(old.sets).toHaveLength(2);
   });

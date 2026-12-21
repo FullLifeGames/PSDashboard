@@ -27,7 +27,6 @@ export const FRESH_FORMATS = [
   { format: 'gen9vgc2025regj', quota: 165 },
 ];
 
-/** The families of a fresh draw: formats with a quota and the rating band that --read-band gives. */
 export const FAMILIES = {
   doublesou2: [{ format: 'gen9doublesou', quota: 325, min: 1276, max: 1609 }],
   championsou2: [{ format: 'gen9championsou', quota: 135, min: 1371, max: 1518 }],
@@ -123,7 +122,7 @@ export function appendFamily(manifest, family, games, description) {
   const held = new Set(manifest.sets.flatMap(set => set.ids));
   const added = games.map(game => {
     if (held.has(game.id)) throw new Error(`${game.id} is already in the manifest`);
-    return { key: `${family}|${game.players.map(playerId).sort().join('|')}`, family, ids: [game.id] };
+    return { key: `${family}|${createHash('sha256').update(pairKey(game.players)).digest('hex').slice(0, 12)}`, family, ids: [game.id] };
   });
   const keys = new Set(manifest.sets.map(set => set.key));
   for (const set of added) {
@@ -134,7 +133,6 @@ export function appendFamily(manifest, family, games, description) {
 }
 
 
-/** The band of a corpus: fifth to ninety-fifth percentile of its rated games, null without any. */
 export function bandFromRatings(ratings) {
   const rated = ratings.filter(rating => typeof rating === 'number' && rating > 0).sort((a, b) => a - b);
   if (rated.length === 0) return null;
@@ -142,7 +140,6 @@ export function bandFromRatings(ratings) {
   return { min: at(0.05), max: at(0.95) };
 }
 
-/** `format:quota[:min-max]` entries joined by commas, for a family the table does not name. */
 export function parseFormats(text) {
   return text.split(',').map(entry => {
     const match = entry.trim().match(/^([a-z0-9]+):(\d+)(?::(\d+)-(\d+))?$/);
@@ -151,7 +148,6 @@ export function parseFormats(text) {
   });
 }
 
-/** The manifest's note of a draw. */
 export function describeDraw({ round, date, count, formats, maxPerAccount, order = 'spread' }) {
   const bands = formats.map(({ format, min, max }) => (min === undefined ? `${format} rated ${MIN_RATING} or more` : `${format} rated ${min} to ${max}`)).join(', ');
   const cap = Number.isFinite(maxPerAccount) ? `, at most ${maxPerAccount} games per account` : '';
@@ -167,7 +163,6 @@ async function fetchJson(url) {
   return response.json();
 }
 
-/** The games of each format by upload time, newest first; the 51st row of a page starts the next. */
 export async function fetchListingByDate(formats, { pages = PAGES, delayMs = DELAY_MS, fetchJson: get = fetchJson, sleep: wait = sleep, before: start } = {}) {
   const rows = new Map();
   for (const { format } of formats) {
@@ -182,6 +177,25 @@ export async function fetchListingByDate(formats, { pages = PAGES, delayMs = DEL
     }
   }
   return [...rows.values()];
+}
+
+export function replayCheck(outDir, formats) {
+  return async game => {
+    const path = join(outDir, `${game.id}.json`);
+    try {
+      const data = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : await fetchJson(`https://replay.pokemonshowdown.com/${game.id}.json`);
+      const band = formats.find(entry => entry.format === game.format);
+      if (!checkReplay(data, { minRating: band?.min ?? MIN_RATING }) || (band?.max !== undefined && data.rating > band.max)) return false;
+      if (!existsSync(path)) writeFileSync(path, JSON.stringify(data));
+      return true;
+    } catch (error) {
+      console.warn(`download ${game.id} failed: ${error.message}`);
+      if (/stopped at the first refusal/.test(error.message)) throw error;
+      return false;
+    } finally {
+      await sleep(DELAY_MS);
+    }
+  };
 }
 
 function argValues(name) {
@@ -209,7 +223,6 @@ async function fetchListing(formats) {
   return rows;
 }
 
-/** Every id that a tracked file, a note, a cache folder or either manifest names, spent holdouts included. */
 export function knownIds(root = ROOT, { tracked = true, caches = [CACHE_DIR], notes = ['docs'], lists = [] } = {}) {
   const known = new Set();
   if (tracked) {
@@ -291,22 +304,7 @@ async function main() {
   if (!round) throw new Error('--round <number> is required to draw');
   const maxPerAccount = Number(argValue('max-per-account', family === 'vgc2' ? Infinity : MAX_PER_ACCOUNT));
   mkdirSync(outDir, { recursive: true });
-  const check = async game => {
-    const path = join(outDir, `${game.id}.json`);
-    try {
-      const data = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : await fetchJson(`https://replay.pokemonshowdown.com/${game.id}.json`);
-      const band = formats.find(entry => entry.format === game.format);
-      if (!checkReplay(data, { minRating: band?.min ?? MIN_RATING }) || (band?.max !== undefined && data.rating > band.max)) return false;
-      if (!existsSync(path)) writeFileSync(path, JSON.stringify(data));
-      return true;
-    } catch (error) {
-      console.warn(`download ${game.id} failed: ${error.message}`);
-      if (/stopped at the first refusal/.test(error.message)) throw error;
-      return false;
-    } finally {
-      await sleep(DELAY_MS);
-    }
-  };
+  const check = replayCheck(outDir, formats);
   const drawn = await takeChecked(lists.map(list => ({ ...list, candidates: list.candidates.map(game => ({ ...game, format: list.format })) })), check, { maxPerAccount });
   const games = drawn.flatMap(entry => entry.games);
   const description = describeDraw({ round, date, count: games.length, formats, maxPerAccount, order });
