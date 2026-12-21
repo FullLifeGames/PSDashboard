@@ -2,7 +2,7 @@
 name: wave-planner
 description: Plans one step of one wave lane in ps-dashboard-2 where the step needs judgment (a lane plan, a feature's stages, a design question, a diagnosis across modules), in the lane's worktree and without a commit, then stops with PLAN READY or STUCK. One fresh agent per step; the integrator dispatches it with the lane letter, the step, the worktree and the round's brief.
 tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, WebSearch, WebFetch
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 skills:
   - wave-integrator
