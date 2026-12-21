@@ -1088,6 +1088,11 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * picker keeps a row of tiles above its button on a low window; at Turn 0 the
  * address says turn=1, and a replay loaded from a file drops the pair; the
  * README's turn link asks for the full id.
+ * Release walk (dcdce8d0, b36c4891), the rest of #313: a turn analyzed alone
+ * knew no played choice, so 649664 t23 kept "A stronger play"; and the step
+ * answered "None within 3 turns" when the stand-in was the best choice. It
+ * reads the card's own turn now and names the best choice with its dice. The
+ * waiting button of the phone picker covers the tiles under it (e987cb5f).
  *
  * DELIVERED, harness and documents. #6 is a harness issue too (CI alone checks
  * a new simulator; ADR 0003). Guards: three Champions sweeps read the format's
@@ -1216,8 +1221,9 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * 31.2, 2f4f10b5), and two were time limits on the loaded machine that pass
  * alone (eval-search.deepening 59 s of 60, bring-worlds-corpus 508 s of 600).
  * Tests run 50773739463 on 2f4f10b5: all nine required checks green, and the
- * live Showdown client check passes. The source of the packages is unchanged
- * since the measured head 3eb30925, so the bank, the holdouts and the feedback
+ * live Showdown client check passes. Of the packages' source only the win-path
+ * step moved since the measured head 3eb30925 (b36c4891), and no sweep runs it
+ * (win-paths-never-in-sweep.spec), so the bank, the holdouts and the feedback
  * dumps were not run again.
  *
  * RE-PINS (all ruled; old to new). Ruling 4, #242: eight prover rows over
