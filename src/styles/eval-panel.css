@@ -187,6 +187,7 @@ button.ps-eval-choice:hover,
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  container-type: inline-size;
 }
 .ps-eval-report-moment {
   display: flex;
@@ -196,9 +197,8 @@ button.ps-eval-choice:hover,
   padding: 2px 6px;
   font-size: 10px;
 }
-@media (max-width: 640px) {
-  .ps-eval-report-moments { flex-direction: column; }
-  .ps-eval-report-moment { flex-wrap: wrap; text-align: left; }
+@container (max-width: 640px) {
+  .ps-eval-report-moment { flex: 1 1 100%; flex-wrap: wrap; text-align: left; }
   .ps-eval-report-moment-move { flex: 1 1 100%; min-width: 0; }
 }
 .ps-eval-analysis-side {

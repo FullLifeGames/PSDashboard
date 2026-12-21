@@ -434,6 +434,13 @@ describe('lead-css', () => {
       expect(block).toMatch(/\.ps-lead \.ps-execute-btn\s*\{[^}]*position:\s*sticky[^}]*bottom:\s*-8px/);
     });
 
+    test('the report chips stack by the width of their list, not of the window', () => {
+      const panel = read('eval-panel.css');
+      expect(rule(panel, '.ps-eval-report-moments')).toMatch(/container-type:\s*inline-size/);
+      expect(panel).toMatch(/@container \(max-width: 640px\) \{[^@]*\.ps-eval-report-moment \{[^}]*flex:\s*1 1 100%/);
+      expect(panel).not.toMatch(/@media \(max-width: 640px\) \{\s*\.ps-eval-report-moments/);
+    });
+
     test('the picker stays compact: Start is a normal button beside the rows, and a tile lets six fit one row', () => {
       expect(rule(lead, '.ps-lead .ps-execute-btn')).toMatch(/align-self:\s*center/);
       expect(rule(lead, '.ps-lead .ps-execute-btn')).toMatch(/min-height:\s*36px/);
