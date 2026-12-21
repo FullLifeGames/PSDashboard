@@ -215,24 +215,34 @@ describe.each(RULE_VIEWS.filter(view => view.dex.gen >= 4 && itemsOf(view, 'sunn
   const textOf = (move: DexMove): string => { try { return JSON.stringify(move, (_key, value) => (typeof value === 'function' ? String(value) : value)); } catch { return ''; } };
   const candidates = view.dex.moves.all().filter(legal.bind(null, view)).filter((move, index) => FULL || index % 10 === 0 || /eather|errain/.test(textOf(move)));
 
-  test('every candidate move leaves the verdict of its log right', () => {
-    let playedMoves = 0;
-    let cleanBoth = 0;
-    for (const move of candidates) {
+  const PARTS = 4;
+  const partOf = (part: number): DexMove[] => candidates.filter((_, index) => index % PARTS === part);
+  const tally = { played: 0, cleanBoth: 0 };
+
+  test('the parts hold every candidate move once', () => {
+    const ids = [...Array(PARTS).keys()].flatMap(part => partOf(part).map(move => move.id));
+    expect(ids.sort()).toEqual(candidates.map(move => move.id).sort());
+  });
+
+  test.each([...Array(PARTS).keys()])('every candidate move of part %i leaves the verdict of its log right', part => {
+    for (const move of partOf(part)) {
       const log = playField(view, {
         p1: { species: SNORLAX, item: rock.name }, moves1: { 1: 'sunnyday', 5: move.id },
         p2: { species: 'Vaporeon', item: extender?.name }, moves2: extender ? { 1: 'electricterrain' } : {},
         turns: 10, slot: 0,
       });
       if (!log) continue;
-      playedMoves++;
+      tally.played++;
       const shown = /\|-(?:item|enditem)\|/.test(log);
       const weather = expectVerdict(view, log, { kind: 'weather', condition: 'sunnyday', side: 'p1', species: SNORLAX, held: rock.name }, shown);
       const terrain = extender ? expectVerdict(view, log, { kind: 'terrain', condition: 'electricterrain', side: 'p2', species: 'Vaporeon', held: extender.name }, shown) : true;
-      if (weather && terrain) cleanBoth++;
+      if (weather && terrain) tally.cleanBoth++;
     }
-    expect(playedMoves).toBeGreaterThan(0);
-    expect(cleanBoth, 'plain moves leave both fields standing to their ends').toBeGreaterThan(0);
+  });
+
+  test('the parts played moves, and plain moves leave both fields standing to their ends', () => {
+    expect(tally.played).toBeGreaterThan(0);
+    expect(tally.cleanBoth).toBeGreaterThan(0);
   });
 });
 
