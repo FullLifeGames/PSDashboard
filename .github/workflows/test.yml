@@ -530,7 +530,7 @@ jobs:
           test "$PARTS" = success
 
   full-sweeps:
-    name: Full sweeps, the other specs, part ${{ matrix.part }} of 6
+    name: Full sweeps, the other specs, part ${{ matrix.part }} of 8
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -540,58 +540,62 @@ jobs:
           - part: 1
             files: >-
               packages/eval-engine/test/board-facts.spec.ts
-              packages/eval-engine/test/board-key-effects.spec.ts
-              packages/eval-engine/test/flip-turn-sweep.spec.ts
-              packages/eval-engine/test/noop-moves-oracle.spec.ts
+              packages/eval-engine/test/forced-answers.spec.ts
               packages/eval-engine/test/secondary-classes-paths.spec.ts
-              packages/eval-engine/test/status-fix.spec.ts
+              packages/eval-engine/test/secondary-classes.spec.ts
+              packages/eval-engine/test/secondary-records.spec.ts
               packages/eval-engine/test/stratified-root-sweep.spec.ts
           - part: 2
             files: >-
-              packages/eval-engine/test/board-key-readers.spec.ts
-              packages/eval-engine/test/flip-turn-recorder.spec.ts
-              packages/eval-engine/test/new-game-ability-fill.spec.ts
-              packages/eval-engine/test/new-game-blank-ability.spec.ts
-              packages/eval-engine/test/scripted-dice-parity.spec.ts
-              packages/eval-engine/test/secondary-classes.spec.ts
+              packages/eval-engine/test/cell-tree-sweep.spec.ts
+              packages/eval-engine/test/flip-turn-sweep.spec.ts
+              packages/eval-engine/test/plain-dice-sweep.spec.ts
+              packages/replay-core/test/screen-evidence.spec.ts
               test/regression/generated-games.spec.ts
           - part: 3
             files: >-
-              packages/eval-engine/test/forced-answers.spec.ts
-              packages/eval-engine/test/new-game-unknown-names.spec.ts
-              packages/eval-engine/test/plain-dice-sweep.spec.ts
+              packages/eval-engine/test/board-key-effects.spec.ts
+              packages/eval-engine/test/flip-turn-recorder.spec.ts
+              packages/eval-engine/test/forced-win-delay-sweep.spec.ts
+              packages/eval-engine/test/new-game-blank-ability.spec.ts
               packages/eval-engine/test/stand-in-priority-sweep.spec.ts
-              packages/replay-core/test/blocked-effects-sweep.spec.ts
-              packages/replay-core/test/field-evidence-sweep.spec.ts
-              packages/replay-core/test/landed-hit-sweep-2.spec.ts
           - part: 4
             files: >-
-              packages/eval-engine/test/forced-win-delay-sweep.spec.ts
-              packages/eval-engine/test/forced-win-strike-sweep.spec.ts
-              packages/eval-engine/test/hidden-aim.spec.ts
-              packages/eval-engine/test/relayed-move-choice.spec.ts
-              packages/eval-engine/test/secondary-records.spec.ts
-              packages/eval-engine/test/unlogged-choice-sweep.spec.ts
-              packages/replay-core/test/landed-hit-sweep.spec.ts
+              packages/eval-engine/test/board-key-census.spec.ts
+              packages/eval-engine/test/board-key-readers.spec.ts
+              packages/eval-engine/test/low-pp-sweep.spec.ts
+              packages/eval-engine/test/noop-moves-oracle.spec.ts
+              packages/replay-core/test/blocked-effects-sweep.spec.ts
           - part: 5
             files: >-
-              packages/eval-engine/test/board-key-predicate.spec.ts
               packages/eval-engine/test/burn-offence-sweep.spec.ts
-              packages/eval-engine/test/likeliest-dice-sweep.spec.ts
-              packages/eval-engine/test/new-game-formats.spec.ts
-              packages/eval-engine/test/prover-helping-secondary-sweep.spec.ts
+              packages/eval-engine/test/new-game-ability-fill.spec.ts
+              packages/eval-engine/test/protector-memo.spec.ts
               packages/eval-engine/test/switch-out-sweep.spec.ts
-              packages/replay-core/test/landed-hit-sweep-3.spec.ts
-              packages/replay-core/test/screen-evidence.spec.ts
+              packages/replay-core/test/landed-hit-sweep.spec.ts
           - part: 6
             files: >-
-              packages/eval-engine/test/board-key-census.spec.ts
-              packages/eval-engine/test/cell-tree-sweep.spec.ts
+              packages/eval-engine/test/board-key-predicate.spec.ts
+              packages/eval-engine/test/hidden-aim.spec.ts
+              packages/eval-engine/test/new-game-unknown-names.spec.ts
+              packages/eval-engine/test/relayed-move-choice.spec.ts
+              packages/eval-engine/test/unlogged-choice-sweep.spec.ts
+              packages/replay-core/test/landed-hit-sweep-3.spec.ts
+          - part: 7
+            files: >-
               packages/eval-engine/test/delay-facts-sweep.spec.ts
-              packages/eval-engine/test/low-pp-sweep.spec.ts
+              packages/eval-engine/test/forced-win-strike-sweep.spec.ts
+              packages/eval-engine/test/likeliest-dice-sweep.spec.ts
               packages/eval-engine/test/plain-repeated-die-sweep.spec.ts
-              packages/eval-engine/test/protector-memo.spec.ts
+              packages/eval-engine/test/prover-helping-secondary-sweep.spec.ts
               packages/replay-core/test/blocked-effects-sweep-2.spec.ts
+          - part: 8
+            files: >-
+              packages/eval-engine/test/new-game-formats.spec.ts
+              packages/eval-engine/test/scripted-dice-parity.spec.ts
+              packages/eval-engine/test/status-fix.spec.ts
+              packages/replay-core/test/field-evidence-sweep.spec.ts
+              packages/replay-core/test/landed-hit-sweep-2.spec.ts
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -629,7 +633,7 @@ jobs:
           test "$PARTS" = success
 
   browser:
-    name: Browser flows, part ${{ matrix.part }} of 3
+    name: Browser flows, part ${{ matrix.part }} of 4
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -638,54 +642,56 @@ jobs:
         include:
           - part: 1
             files: >-
-              test/e2e/bench-bring.spec.ts
-              test/e2e/branch-dice-flinch.spec.ts
-              test/e2e/branch-dice-hits.spec.ts
               test/e2e/branch-dice-lines.spec.ts
-              test/e2e/embed.spec.ts
+              test/e2e/branch.spec.ts
+              test/e2e/eval.spec.ts
+              test/e2e/frame-controls.spec.ts
               test/e2e/game-review.spec.ts
-              test/e2e/matrix-dialog.spec.ts
-              test/e2e/new-game-share.spec.ts
-              test/e2e/play-out-finish.spec.ts
-              test/e2e/replay-end.spec.ts
+              test/e2e/lead-dock.spec.ts
+              test/e2e/phone.spec.ts
+              test/e2e/replay-sprites.spec.ts
               test/e2e/repro-state.spec.ts
-              test/e2e/stand-ins.spec.ts
               test/e2e/sweet-spot.spec.ts
               test/e2e/timeline-bar.spec.ts
               test/e2e/timeline.spec.ts
-              test/e2e/turn-dock-vgc.spec.ts
+              test/e2e/turn-link.spec.ts
           - part: 2
             files: >-
-              test/e2e/branch-dice-pivot.spec.ts
-              test/e2e/dock-narrow.spec.ts
-              test/e2e/eval-graph.spec.ts
-              test/e2e/eval.spec.ts
-              test/e2e/frame-controls.spec.ts
-              test/e2e/lead-dock.spec.ts
-              test/e2e/loader.spec.ts
-              test/e2e/new-game.spec.ts
-              test/e2e/phone.spec.ts
-              test/e2e/replacement-note.spec.ts
-              test/e2e/scale.spec.ts
-              test/e2e/topbar.spec.ts
-              test/e2e/turn-dock-fill.spec.ts
-              test/e2e/win-paths.spec.ts
-          - part: 3
-            files: >-
-              test/e2e/branch.spec.ts
+              test/e2e/bench-bring.spec.ts
+              test/e2e/branch-dice-flinch.spec.ts
               test/e2e/dock-column.spec.ts
-              test/e2e/engines.spec.ts
               test/e2e/eval-header.spec.ts
               test/e2e/hard-mode.spec.ts
               test/e2e/lines-play.spec.ts
-              test/e2e/pickers.spec.ts
-              test/e2e/replay-sprites.spec.ts
+              test/e2e/play-out-finish.spec.ts
+              test/e2e/replay-end.spec.ts
               test/e2e/right-column.spec.ts
+              test/e2e/stand-ins.spec.ts
               test/e2e/support.spec.ts
-              test/e2e/turn-dock-forced.spec.ts
+          - part: 3
+            files: >-
+              test/e2e/branch-dice-hits.spec.ts
+              test/e2e/dock-narrow.spec.ts
+              test/e2e/engines.spec.ts
+              test/e2e/loader.spec.ts
+              test/e2e/new-game.spec.ts
+              test/e2e/scale.spec.ts
+              test/e2e/topbar.spec.ts
+              test/e2e/turn-dock-fill.spec.ts
+              test/e2e/turn-dock-vgc.spec.ts
               test/e2e/turn-dock.spec.ts
-              test/e2e/turn-link.spec.ts
+          - part: 4
+            files: >-
+              test/e2e/branch-dice-pivot.spec.ts
+              test/e2e/embed.spec.ts
+              test/e2e/eval-graph.spec.ts
+              test/e2e/matrix-dialog.spec.ts
+              test/e2e/new-game-share.spec.ts
+              test/e2e/pickers.spec.ts
+              test/e2e/replacement-note.spec.ts
+              test/e2e/turn-dock-forced.spec.ts
               test/e2e/variation-interlude.spec.ts
+              test/e2e/win-paths.spec.ts
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -749,7 +755,7 @@ jobs:
         with:
           node-version: 24
 
-      - name: Fetch the reports of the three parts
+      - name: Fetch the reports of the four parts
         uses: actions/download-artifact@v4
         if: always()
         with:
@@ -761,7 +767,7 @@ jobs:
         run: |
           shopt -s nullglob
           reports=(part-reports/playwright-report-part-*/playwright-report.json)
-          echo "${#reports[@]} of 3 part reports found"
+          echo "${#reports[@]} of 4 part reports found"
           if [ "${#reports[@]}" -gt 0 ]; then node scripts/merge-playwright-reports.mjs --out playwright-report.json "${reports[@]}"; fi
 
       - name: Keep the merged JSON report
@@ -773,7 +779,7 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      - name: Fail unless all three parts passed
+      - name: Fail unless all four parts passed
         env:
           PARTS: ${{ needs.browser.result }}
         run: |

@@ -1,4 +1,4 @@
-// The JSON reports of the three "Browser flows" parts, merged and read.
+// The JSON reports of the four "Browser flows" parts, merged and read.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 

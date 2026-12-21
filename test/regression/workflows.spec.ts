@@ -434,9 +434,9 @@ const exactlyOnce = (parts: string[][], expected: string[]): { missing: string[]
 };
 
 describe('the two CI jobs that run the specs with DICE_SWEEPS=full', () => {
-  test('the dice job lists its specs in two parts and the other job lists its own in six', () => {
+  test('the dice job lists its specs in two parts and the other job lists its own in eight', () => {
     expect(diceParts).toHaveLength(2);
-    expect(otherParts).toHaveLength(6);
+    expect(otherParts).toHaveLength(8);
     expect([...diceParts, ...otherParts].every(part => part.length > 0)).toBe(true);
   });
 
@@ -482,15 +482,15 @@ describe('the two CI jobs that run the specs with DICE_SWEEPS=full', () => {
 
 describe('the job names that branch protection reads', () => {
   const names = WORKFLOW.map(line => /^ {4}name:\s*(.+)$/.exec(line)?.[1]).filter((name): name is string => name !== undefined);
-  const sweepParts = 'Full sweeps, the other specs, part ${{ matrix.part }} of 6';
+  const sweepParts = 'Full sweeps, the other specs, part ${{ matrix.part }} of 8';
   const engineJobs = 'Engine suite, speed layer ${{ matrix.speed-layer }}, part ${{ matrix.part }} of 3';
   const diceJobs = 'Dice sweeps, every move, part ${{ matrix.part }} of 2';
   const liveJob = 'Live Showdown client, no required check';
 
   // GitHub matches a check by its whole name: a matrix job gives one context per entry, so the names stay.
   test('the jobs in parts and the required checks keep their names', () => {
-    expect(names.filter(name => name === 'Browser flows, part ${{ matrix.part }} of 3')).toHaveLength(1);
-    expect(names.filter(name => name !== 'Browser flows, part ${{ matrix.part }} of 3')).toEqual([
+    expect(names.filter(name => name === 'Browser flows, part ${{ matrix.part }} of 4')).toHaveLength(1);
+    expect(names.filter(name => name !== 'Browser flows, part ${{ matrix.part }} of 4')).toEqual([
       'Node suites',
       engineJobs,
       'Engine suite',
@@ -505,7 +505,7 @@ describe('the job names that branch protection reads', () => {
   });
 
   test('the six contexts branch protection must list: one gate per group of parts', () => {
-    const partNames = [engineJobs, diceJobs, sweepParts, 'Browser flows, part ${{ matrix.part }} of 3', liveJob];
+    const partNames = [engineJobs, diceJobs, sweepParts, 'Browser flows, part ${{ matrix.part }} of 4', liveJob];
     expect(names.filter(name => !partNames.includes(name))).toEqual([
       'Node suites',
       'Engine suite',
@@ -583,10 +583,10 @@ describe('browser-flows-parts', () => {
   const live = jobLines('showdown-client').join('\n');
   const liveFiles = live.match(/test\/e2e\/[\w./-]+/g) ?? [];
 
-  describe('the three parts of the browser flows', () => {
-    test('the job is a matrix of three parts with a name per part, each under 30 minutes', () => {
-      expect(browser).toMatch(/^ {4}name: Browser flows, part \$\{\{ matrix\.part \}\} of 3$/m);
-      expect([...browser.matchAll(/- part: (\d+)/g)].map(match => match[1])).toEqual(['1', '2', '3']);
+  describe('the four parts of the browser flows', () => {
+    test('the job is a matrix of four parts with a name per part, each under 30 minutes', () => {
+      expect(browser).toMatch(/^ {4}name: Browser flows, part \$\{\{ matrix\.part \}\} of 4$/m);
+      expect([...browser.matchAll(/- part: (\d+)/g)].map(match => match[1])).toEqual(['1', '2', '3', '4']);
       expect(parts.every(part => part.length > 0)).toBe(true);
       expect(Number(/^ {4}timeout-minutes: (\d+)$/m.exec(browser)?.[1])).toBeLessThanOrEqual(30);
       expect(browser).toMatch(/fail-fast: false/);
