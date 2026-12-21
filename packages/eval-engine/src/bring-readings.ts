@@ -79,9 +79,10 @@ async function solveSet(
   const ev = side === 'p1'
     ? values.map(row => row.reduce((sum, cell, j) => sum + cell * p2Mix[j], 0))
     : p2.map((_, j) => -values.reduce((sum, row, i) => sum + row[j] * p1Mix[i], 0));
-  const leads = (side === 'p1' ? p1 : p2).map((option, index) => ({
-    positions: [...option.choice.replace(/^team /, '')].map(digit => Number(digit) - 1), names: leadSpeciesOf(option.label), value: ev[index],
-  }));
+  const leads = (side === 'p1' ? p1 : p2).map((option, index) => {
+    const names = leadSpeciesOf(option.label);
+    return { positions: [...option.choice.replace(/^team /, '')].slice(0, names.length).map(digit => Number(digit) - 1), names, value: ev[index] };
+  });
   return { value: side === 'p1' ? value : -value, leads };
 }
 
