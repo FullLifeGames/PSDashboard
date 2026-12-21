@@ -2,6 +2,7 @@ import { replayLinkId } from '@fulllifegames/replay-core';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useTimeline } from '../useTimeline';
 import { useRequestedTurn } from '../useRequestedTurn';
+import { useTurnInAddress } from '../useOpenAddress';
 import type { Timeline } from '../useTimeline';
 import { useDeviation } from '../useDeviation';
 import { useBranchRefresh } from '../useBranchRefresh';
@@ -109,6 +110,10 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
     if (tip !== null) landOnTurn(tip);
   }, [replayData?.id, stopBranch, resetPointer, setBranchDivergence, branchWindowOpenRef, takeLanding, landOnTurn]);
   useRequestedTurnOf(ctx, maxTurn, landOnTurn);
+  useTurnInAddress({
+    embed: ctx.replay.embed, replayId: replayData ? replayLinkId(replayData) : null,
+    turn: replayData ? Math.max(1, branching ? variationStartTurn ?? timeline.viewTurn : timeline.viewTurn) : null,
+  });
 
   return { timeline, deviation, evalResultMatchesView, liveEvalStatus, tipEvalStatus, discardVariation };
 }

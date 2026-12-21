@@ -54,3 +54,23 @@ export function useOpenAddress(inputs: OpenAddressInputs): { missingGame: string
 
   return { missingGame: start && !start.record ? start.id : null };
 }
+
+export interface TurnInAddressInputs {
+  embed: boolean;
+  replayId: string | null;
+  /** The turn on screen, or the turn an open variation starts from; null while it is unknown. */
+  turn: number | null;
+}
+
+/** An address that carries `&turn=` follows the turn on screen; the rest of the query stays as written. */
+export function useTurnInAddress({ embed, replayId, turn }: TurnInAddressInputs): void {
+  useEffect(() => {
+    if (embed || replayId === null || turn === null || sharedBranchInAddress()) return;
+    const pairs = window.location.search.slice(1).split('&');
+    const at = pairs.findIndex(pair => pair.split('=')[0] === 'turn');
+    if (at < 0) return;
+    pairs[at] = `turn=${turn}`;
+    const next = `${window.location.pathname}?${pairs.join('&')}${window.location.hash}`;
+    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(window.history.state, '', next);
+  }, [embed, replayId, turn]);
+}
