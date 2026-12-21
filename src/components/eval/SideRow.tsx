@@ -30,14 +30,6 @@ function PlayedCell({ name, side, names, foeNames, host }: Pick<RowProps, 'name'
   return (
     <>
       <span style={{ color: '#aab' }} title={side.played ? evTitle(name) : undefined}>{acted ? 'played ' : ''}{playedText}</span>
-      {playedGamble && side.played && (
-        <span
-          style={{ color: '#778' }}
-          title={`If the opponent had picked the most punishing reply, ${name} would have fallen to this win probability: a worst case, not the expected outcome.`}
-        >
-          · risked {winPctText(side.played.worstCase, side.faintedFraction)}{side.played.punishedBy ? ` vs ${side.played.punishedBy}` : ''}
-        </span>
-      )}
       {noChoice && (
         <span
           style={{ color: '#778' }}
@@ -46,6 +38,14 @@ function PlayedCell({ name, side, names, foeNames, host }: Pick<RowProps, 'name'
             : 'The clicked move never ran; the chance above is the one the engine gives that click.'}
         >
           · {noChoice}
+        </span>
+      )}
+      {playedGamble && side.played && (
+        <span
+          style={{ color: '#778' }}
+          title={`If the opponent had picked the most punishing reply, ${name} would have fallen to this win probability: a worst case, not the expected outcome.`}
+        >
+          · risked {winPctText(side.played.worstCase, side.faintedFraction)}{side.played.punishedBy ? ` vs ${side.played.punishedBy}` : ''}
         </span>
       )}
       {side.playedPartial && hiddenSlots(side) > (side.heldSlots?.length ?? 0) && (
