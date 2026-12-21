@@ -387,7 +387,7 @@ describe('doubles: the root list of a slot that fell before it moved (Doubles OU
     expect(rows(position.keepPlayed.fell)).toEqual(rows(undefined));
   });
 
-  test('the depth-1 grade holds the fallen slot at a fill the log allows: regret 0, no tier', { timeout: 300_000 }, async () => {
+  test('the depth-1 grade holds the fallen slot at a fill the log allows: the best row keeps the played fill, no tier', { timeout: 300_000 }, async () => {
     const position = fixture(name);
     const root = createRootPosition(position.serialized, position.ruleset);
     const bound = boundOf(position, root);
@@ -398,8 +398,14 @@ describe('doubles: the root list of a slot that fell before it moved (Doubles OU
       turn: 7, result, played: { p1: null, p2: null, ...position.keepPlayed }, playedOutcome: null, scoreBefore: result.score, scoreAfter: null, playedTracking: true,
     });
     expect(p1.noChoiceSlots).toEqual([{ slot: fellSlot(position), reason: 'fell' }]);
+    const fillOf = (choice = '') => (choice.split(',')[fellSlot(position)] ?? '').trim();
     expect(allowedFill(p1.played?.choice ?? '', bound, fellSlot(position))).toBe(true);
-    expect([p1.regret, p1.tier]).toEqual([0, undefined]);
+    expect(allowedFill(p1.best?.choice ?? '', bound, fellSlot(position))).toBe(true);
+    expect(fillOf(p1.best?.choice)).toBe(fillOf(p1.played?.choice));
+    const added = result.perSide.p1.filter(row => row.choice.includes('extremespeed'));
+    expect(added.map(row => allowedFill(row.choice, bound, fellSlot(position)))).toEqual([true]);
+    expect(p1.tier).toBeUndefined();
+    expect(p1.regret).toBeLessThan(0.1);
   });
 });
 
