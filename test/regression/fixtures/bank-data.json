@@ -1,11 +1,11 @@
 {
   "format": 1,
-  "release": "bank-data-f34e4cefce9fc811",
-  "asset": "bank-data-f34e4cefce9fc811.tar.gz",
-  "sha256": "9b21cd8c5c99bcad6d50c8ac3df1e5e68b0205887278255364cc4738a131ea9f",
-  "bytes": 15664266,
-  "tarSha256": "f34e4cefce9fc81150eca5d9c1eced21c81af992a97b452507ca3ff6198fb718",
-  "files": 7100,
+  "release": "bank-data-4a75bb81804f5797",
+  "asset": "bank-data-4a75bb81804f5797.tar.gz",
+  "sha256": "f6146f16afb11bec9d0bb883b855631b5adb376232c73196c7b628944a515c6e",
+  "bytes": 16606061,
+  "tarSha256": "4a75bb81804f57977a160ef8489c529aa7aa11eaffd3ca818256aff107a6bfe6",
+  "files": 7860,
   "dirs": {
     ".smogon-cache": {
       "files": 68,
@@ -13,9 +13,9 @@
       "sha256": "db8f6d0d89753f4a95dc87f99b2a725c0c2733bb3ca714ba643850bd74251b7f"
     },
     ".fit-corpus": {
-      "files": 7032,
-      "bytes": 64408961,
-      "sha256": "b85ee255de192eb4298ff01d161a5c07584326e9f29d68dfa844247f8356f05e"
+      "files": 7792,
+      "bytes": 70980831,
+      "sha256": "90800466ec65cea7a8083eefc22031370dfe648e92942b828c5d560aee64c58f"
     }
   }
 }
