@@ -358,7 +358,7 @@ describe('the Vitest projects of test.yml', () => {
   });
 
   test('the engine job runs the engine project with the speed layer forced off and forced on', () => {
-    expect(engineJob).toContain('npx vitest run --project eval-engine');
+    expect(engineJob).toContain('npx vitest run --project eval-engine $SPECS');
     expect(engineJob).toMatch(/sim-fast: '0'/);
     expect(engineJob).toMatch(/sim-fast: '1'/);
     expect(engineJob).toContain('EVAL_SIM_FAST: ${{ matrix.sim-fast }}');
@@ -415,18 +415,34 @@ function namedImports(file: string): { from: string; names: string[] }[] {
 const readers = files.filter(file => isSpec(file) && (reads(file) ||
   namedImports(file).some(({ from, names }) => names.some(name => supportExports.get(from)?.has(name))))).sort();
 
-const dicePattern = /npx vitest run --project eval-engine (\S+)/.exec(jobLines('dice-sweeps').join('\n'))?.[1] ?? '';
-const diceSpecs = files.filter(file => isSpec(file) && file.startsWith('packages/eval-engine/test/') && dicePattern !== '' && file.includes(dicePattern));
+const partsOf = (key: string): string[][] => jobLines(key).join('\n').split(/- part:/).slice(1).map(part => part.match(/[\w./-]+\.spec\.ts/g) ?? []);
+const engineSpecs = files.filter(file => isSpec(file) && file.startsWith('packages/eval-engine/test/'));
+const diceSpecs = engineSpecs.filter(file => file.startsWith('packages/eval-engine/test/dice-'));
+const diceParts = partsOf('dice-sweeps');
+const engineParts = partsOf('engine-speed-layer');
 
 const otherLines = jobLines('full-sweeps');
-const otherParts = otherLines.join('\n').split(/- part:/).slice(1).map(part => part.match(/[\w./-]+\.spec\.ts/g) ?? []);
+const otherParts = partsOf('full-sweeps');
 const otherSpecs = otherParts.flat();
+const exactlyOnce = (parts: string[][], expected: string[]): { missing: string[]; twice: string[]; unknown: string[] } => {
+  const listed = parts.flat();
+  return {
+    missing: expected.filter(file => !listed.includes(file)),
+    twice: listed.filter((file, index) => listed.indexOf(file) !== index),
+    unknown: listed.filter(file => !expected.includes(file)),
+  };
+};
 
 describe('the two CI jobs that run the specs with DICE_SWEEPS=full', () => {
-  test('the dice job names a path pattern and the other job exists with three parts', () => {
-    expect(dicePattern).toBe('packages/eval-engine/test/dice-');
-    expect(otherParts).toHaveLength(3);
-    expect(otherParts.every(part => part.length > 0)).toBe(true);
+  test('the dice job lists its specs in two parts and the other job lists its own in eight', () => {
+    expect(diceParts).toHaveLength(2);
+    expect(otherParts).toHaveLength(8);
+    expect([...diceParts, ...otherParts].every(part => part.length > 0)).toBe(true);
+  });
+
+  test('the dice parts hold every dice-* spec of the engine project once', () => {
+    expect(diceSpecs.length).toBeGreaterThan(40);
+    expect(exactlyOnce(diceParts, diceSpecs), 'dice specs that no part lists, or lists twice, or that are no dice spec').toEqual({ missing: [], twice: [], unknown: [] });
   });
 
   test('both jobs set DICE_SWEEPS to full', () => {
@@ -435,7 +451,7 @@ describe('the two CI jobs that run the specs with DICE_SWEEPS=full', () => {
   });
 
   test('every spec that reads the switch runs in one of the two jobs', () => {
-    const missing = readers.filter(file => !diceSpecs.includes(file) && !otherSpecs.includes(file));
+    const missing = readers.filter(file => !diceParts.flat().includes(file) && !otherSpecs.includes(file));
     expect(missing, `these specs read the full-sweep switch and run in neither job; add them to a part of "Full sweeps, the other specs" in .github/workflows/test.yml`).toEqual([]);
   });
 
@@ -445,7 +461,7 @@ describe('the two CI jobs that run the specs with DICE_SWEEPS=full', () => {
   });
 
   test('no spec runs in both jobs or twice in the second one', () => {
-    expect(otherSpecs.filter(file => diceSpecs.includes(file)), 'in the dice job already').toEqual([]);
+    expect(otherSpecs.filter(file => diceParts.flat().includes(file)), 'in the dice job already').toEqual([]);
     expect(otherSpecs.filter((file, index) => otherSpecs.indexOf(file) !== index), 'listed twice').toEqual([]);
   });
 
@@ -466,41 +482,76 @@ describe('the two CI jobs that run the specs with DICE_SWEEPS=full', () => {
 
 describe('the job names that branch protection reads', () => {
   const names = WORKFLOW.map(line => /^ {4}name:\s*(.+)$/.exec(line)?.[1]).filter((name): name is string => name !== undefined);
-  const sweepParts = 'Full sweeps, the other specs, part ${{ matrix.part }} of 3';
-  const engineJobs = 'Engine suite, speed layer ${{ matrix.speed-layer }}';
+  const sweepParts = 'Full sweeps, the other specs, part ${{ matrix.part }} of 8';
+  const engineJobs = 'Engine suite, speed layer ${{ matrix.speed-layer }}, part ${{ matrix.part }} of 3';
+  const diceJobs = 'Dice sweeps, every move, part ${{ matrix.part }} of 2';
   const liveJob = 'Live Showdown client, no required check';
 
   // GitHub matches a check by its whole name: a matrix job gives one context per entry, so the names stay.
   test('the jobs in parts and the required checks keep their names', () => {
-    expect(names.filter(name => name === 'Browser flows, part ${{ matrix.part }} of 3')).toHaveLength(1);
-    expect(names.filter(name => name !== 'Browser flows, part ${{ matrix.part }} of 3')).toEqual([
+    expect(names.filter(name => name === 'Browser flows, part ${{ matrix.part }} of 4')).toHaveLength(1);
+    expect(names.filter(name => name !== 'Browser flows, part ${{ matrix.part }} of 4')).toEqual([
       'Node suites',
       engineJobs,
+      'Engine suite',
+      diceJobs,
       'Dice sweeps, every move',
       sweepParts,
+      'Full sweeps, the other specs',
       'Browser flows',
       'Production build smoke',
       liveJob,
     ]);
   });
 
-  test('the nine contexts branch protection must list', () => {
-    const contexts = names.filter(name => !name.startsWith('Browser flows, part') && name !== liveJob).flatMap(name => {
-      if (name === sweepParts) return [1, 2, 3].map(part => name.replace('${{ matrix.part }}', String(part)));
-      if (name === engineJobs) return ['forced off', 'forced on'].map(layer => name.replace('${{ matrix.speed-layer }}', layer));
-      return [name];
-    });
-    expect(contexts).toEqual([
+  test('the six contexts branch protection must list: one gate per group of parts', () => {
+    const partNames = [engineJobs, diceJobs, sweepParts, 'Browser flows, part ${{ matrix.part }} of 4', liveJob];
+    expect(names.filter(name => !partNames.includes(name))).toEqual([
       'Node suites',
-      'Engine suite, speed layer forced off',
-      'Engine suite, speed layer forced on',
+      'Engine suite',
       'Dice sweeps, every move',
-      'Full sweeps, the other specs, part 1 of 3',
-      'Full sweeps, the other specs, part 2 of 3',
-      'Full sweeps, the other specs, part 3 of 3',
+      'Full sweeps, the other specs',
       'Browser flows',
       'Production build smoke',
     ]);
+  });
+
+  test.each([
+    ['engine-suite', 'engine-speed-layer', 'Engine suite'],
+    ['dice-gate', 'dice-sweeps', 'Dice sweeps, every move'],
+    ['sweeps-gate', 'full-sweeps', 'Full sweeps, the other specs'],
+    ['browser-flows', 'browser', 'Browser flows'],
+  ])('the gate %s needs every part of %s and refuses every result but success, with no checkout', (key, needs, name) => {
+    const gate = jobLines(key).join('\n');
+    expect(gate).toMatch(new RegExp(`^ {4}name: ${name}$`, 'm'));
+    expect(gate).toMatch(new RegExp(`^ {4}needs: ${needs}$`, 'm'));
+    expect(gate).toMatch(/^ {4}if: always\(\)$/m);
+    expect(gate).toMatch(new RegExp(`PARTS: \\$\\{\\{ needs\\.${needs}\\.result \\}\\}`));
+    expect(gate).toMatch(/test "\$PARTS" = success/);
+    if (key !== 'browser-flows') expect(gate).not.toMatch(/checkout|npm ci|setup-node/);
+    expect(Number(/^ {4}timeout-minutes: (\d+)$/m.exec(gate)?.[1])).toBeLessThanOrEqual(10);
+  });
+});
+
+describe('the parts of the engine job', () => {
+  const engineJob = jobLines('engine-speed-layer').join('\n');
+
+  test('both modes run the same three parts, each a list of spec files with its own mode switch', () => {
+    expect(engineJob).toMatch(/speed-layer: \[forced off, forced on\]/);
+    expect(engineJob).toMatch(/part: \[1, 2, 3\]/);
+    expect(engineJob).toMatch(/SPECS: \$\{\{ matrix\.files \}\}/);
+    expect(engineParts).toHaveLength(3);
+    expect(engineParts.every(part => part.length > 0)).toBe(true);
+    expect(Number(/^ {4}timeout-minutes: (\d+)$/m.exec(engineJob)?.[1])).toBeLessThanOrEqual(30);
+  });
+
+  test('every spec file of the engine project sits in exactly one part', () => {
+    expect(engineSpecs.length).toBeGreaterThan(300);
+    expect(exactlyOnce(engineParts, engineSpecs), 'engine specs that no part lists (add one to the part with the least seconds in .github/workflows/test.yml), listed twice, or no engine spec').toEqual({ missing: [], twice: [], unknown: [] });
+  });
+
+  test('each entry is a path filter that matches its own file and no other engine spec', () => {
+    for (const entry of engineParts.flat()) expect(engineSpecs.filter(file => file.includes(entry)), entry).toEqual([entry]);
   });
 });
 
@@ -532,10 +583,10 @@ describe('browser-flows-parts', () => {
   const live = jobLines('showdown-client').join('\n');
   const liveFiles = live.match(/test\/e2e\/[\w./-]+/g) ?? [];
 
-  describe('the three parts of the browser flows', () => {
-    test('the job is a matrix of three parts with a name per part, each under 30 minutes', () => {
-      expect(browser).toMatch(/^ {4}name: Browser flows, part \$\{\{ matrix\.part \}\} of 3$/m);
-      expect([...browser.matchAll(/- part: (\d+)/g)].map(match => match[1])).toEqual(['1', '2', '3']);
+  describe('the four parts of the browser flows', () => {
+    test('the job is a matrix of four parts with a name per part, each under 30 minutes', () => {
+      expect(browser).toMatch(/^ {4}name: Browser flows, part \$\{\{ matrix\.part \}\} of 4$/m);
+      expect([...browser.matchAll(/- part: (\d+)/g)].map(match => match[1])).toEqual(['1', '2', '3', '4']);
       expect(parts.every(part => part.length > 0)).toBe(true);
       expect(Number(/^ {4}timeout-minutes: (\d+)$/m.exec(browser)?.[1])).toBeLessThanOrEqual(30);
       expect(browser).toMatch(/fail-fast: false/);
