@@ -424,13 +424,14 @@ describe('lead-css', () => {
       expect(contrastRatio(token('ps-badge-forced-fg'), token('ps-badge-forced-bg'))).toBeGreaterThanOrEqual(4.5);
     });
 
-    test('on a phone the fixed picker keeps to a third of the window, scrolls inside and holds its button in reach', () => {
+    test('on a phone the fixed picker keeps to a third of the window, scrolls inside and holds its button in reach with no strip of tiles, a row of tiles on a low window and a focus clear of the button', () => {
       const start = lead.indexOf('@media (max-width: 1050px) {');
       expect(start).toBeGreaterThanOrEqual(0);
       const block = lead.slice(start);
-      expect(block).toMatch(/\.ps-lead\s*\{[^}]*max-height:\s*calc\(33 \* var\(--ps-vh\)\)/);
+      expect(block).toMatch(/\.ps-lead\s*\{[^}]*max-height:\s*max\(calc\(33 \* var\(--ps-vh\)\),\s*156px\)/);
       expect(block).toMatch(/\.ps-lead \.ps-dock-bar\s*\{[^}]*overflow-y:\s*auto/);
-      expect(block).toMatch(/\.ps-lead \.ps-execute-btn\s*\{[^}]*position:\s*sticky[^}]*bottom:\s*0/);
+      expect(block).toMatch(/\.ps-lead \.ps-dock-bar\s*\{[^}]*scroll-padding-bottom:\s*52px/);
+      expect(block).toMatch(/\.ps-lead \.ps-execute-btn\s*\{[^}]*position:\s*sticky[^}]*bottom:\s*-8px/);
     });
 
     test('the picker stays compact: Start is a normal button beside the rows, and a tile lets six fit one row', () => {
@@ -508,7 +509,7 @@ describe('the root scale in the stylesheet', () => {
     expect(text('styles/base.css')).toContain('min-height: calc(100 * var(--ps-vh))');
     expect(text('styles/dock.css')).toContain('min(560px, calc(70 * var(--ps-vh)))');
     expect(text('styles/dock.css')).toContain('max-height: calc(70 * var(--ps-vh))');
-    expect(text('styles/lead.css')).toContain('max-height: calc(33 * var(--ps-vh))');
+    expect(text('styles/lead.css')).toContain('calc(33 * var(--ps-vh))');
     expect(text('styles/loader.css')).toContain('calc(100 * var(--ps-vw) - 14px)');
     expect(text('components/ModalDialog.tsx')).toContain('calc(80 * var(--ps-vh))');
   });
