@@ -2,7 +2,7 @@
 name: wave-tester
 description: Clicks through the running app of ps-dashboard-2 in a real browser after a UI plan is built or a wave is merged, tries the changed behaviour the way a user would, and reports what works, what breaks and what looks wrong, with screenshots. Read-only apart from its findings folder.
 tools: Read, Grep, Glob, Bash, Write
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 experimental:
   cacheTtl: 1h

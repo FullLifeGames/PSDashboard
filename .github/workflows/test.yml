@@ -38,19 +38,368 @@ jobs:
       - name: Run the Node suites
         run: npx vitest run --project app --project replay-core --project replay-scout --project ui
 
-  # The engine suite runs twice: speed layer forced off (the kill switch) and forced on (a break throws).
+  # The engine suite runs twice, speed layer forced off (the kill switch) and forced on (a break throws), in 3 parts.
   engine-speed-layer:
-    name: Engine suite, speed layer ${{ matrix.speed-layer }}
+    name: Engine suite, speed layer ${{ matrix.speed-layer }}, part ${{ matrix.part }} of 3
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        speed-layer: [forced off, forced on]
+        part: [1, 2, 3]
         include:
           - speed-layer: forced off
             sim-fast: '0'
           - speed-layer: forced on
             sim-fast: '1'
+          - part: 1
+            files: >-
+              packages/eval-engine/test/analysis.replays.spec.ts
+              packages/eval-engine/test/analysis.spec.ts
+              packages/eval-engine/test/bench-order.spec.ts
+              packages/eval-engine/test/biggest-roll.spec.ts
+              packages/eval-engine/test/board-key-noise.spec.ts
+              packages/eval-engine/test/body.spec.ts
+              packages/eval-engine/test/boost-bite.boost-bite-shield.spec.ts
+              packages/eval-engine/test/bring-limit.spec.ts
+              packages/eval-engine/test/budget.spec.ts
+              packages/eval-engine/test/burn-offence-sweep.spec.ts
+              packages/eval-engine/test/calc-0-12-consequences.spec.ts
+              packages/eval-engine/test/cell-blend.spec.ts
+              packages/eval-engine/test/cell-sampler.spec.ts
+              packages/eval-engine/test/cell-seed-paths.spec.ts
+              packages/eval-engine/test/cell-tree-sweep.spec.ts
+              packages/eval-engine/test/champions-format-rule.spec.ts
+              packages/eval-engine/test/champions-mod-isolation.spec.ts
+              packages/eval-engine/test/choices.spec.ts
+              packages/eval-engine/test/clauses.doubles-labels.spec.ts
+              packages/eval-engine/test/clauses.spec.ts
+              packages/eval-engine/test/contact-memo-scene.spec.ts
+              packages/eval-engine/test/contact-turns.spec.ts
+              packages/eval-engine/test/corrections.revived-volatiles.spec.ts
+              packages/eval-engine/test/corrections.spec.ts
+              packages/eval-engine/test/damage-calc-rolls.spec.ts
+              packages/eval-engine/test/damage-calc-shield.spec.ts
+              packages/eval-engine/test/dice-ability-sweep.spec.ts
+              packages/eval-engine/test/dice-charge-skip-sweep.spec.ts
+              packages/eval-engine/test/dice-crit-sweep.spec.ts
+              packages/eval-engine/test/dice-drag-sweep.spec.ts
+              packages/eval-engine/test/dice-duration-sweep.spec.ts
+              packages/eval-engine/test/dice-faint-step-sweep.spec.ts
+              packages/eval-engine/test/dice-logged-crit-doubles-b.spec.ts
+              packages/eval-engine/test/dice-logged-scenes.spec.ts
+              packages/eval-engine/test/dice-logged-sweep.spec.ts
+              packages/eval-engine/test/dice-offer-order.spec.ts
+              packages/eval-engine/test/dice-offer-turn.spec.ts
+              packages/eval-engine/test/dice-order-sweep.spec.ts
+              packages/eval-engine/test/dice-self-chance-sweep.spec.ts
+              packages/eval-engine/test/dice-stall-sweep.spec.ts
+              packages/eval-engine/test/doubles-branch.spec.ts
+              packages/eval-engine/test/endgame-verify.spec.ts
+              packages/eval-engine/test/engine-check.spec.ts
+              packages/eval-engine/test/entry-sweep.spec.ts
+              packages/eval-engine/test/eval-analysis.spec.ts
+              packages/eval-engine/test/eval-last-pair.spec.ts
+              packages/eval-engine/test/eval-mcts-merge.spec.ts
+              packages/eval-engine/test/eval-search.deepening.spec.ts
+              packages/eval-engine/test/eval-summary.spec.ts
+              packages/eval-engine/test/exit-corrections.spec.ts
+              packages/eval-engine/test/field-correction-oracle.spec.ts
+              packages/eval-engine/test/field-correction-sweep.spec.ts
+              packages/eval-engine/test/flip-turn-sweep.spec.ts
+              packages/eval-engine/test/flip-turn-ties.spec.ts
+              packages/eval-engine/test/forced-answers.spec.ts
+              packages/eval-engine/test/forced-request.spec.ts
+              packages/eval-engine/test/forced-win-delay-prose.spec.ts
+              packages/eval-engine/test/forced-win-strike-sweep.spec.ts
+              packages/eval-engine/test/held-slot-sweep.spec.ts
+              packages/eval-engine/test/hints.spec.ts
+              packages/eval-engine/test/leaf.spec.ts
+              packages/eval-engine/test/likeliest-of.spec.ts
+              packages/eval-engine/test/locked-disabled-choices.spec.ts
+              packages/eval-engine/test/low-pp-sweep.spec.ts
+              packages/eval-engine/test/matchup-pair-weight.spec.ts
+              packages/eval-engine/test/mcts.spec.ts
+              packages/eval-engine/test/named-games-support.spec.ts
+              packages/eval-engine/test/near-decided-acts.spec.ts
+              packages/eval-engine/test/new-game-ability-fill.spec.ts
+              packages/eval-engine/test/new-game-formats.spec.ts
+              packages/eval-engine/test/new-game-unknown-names.spec.ts
+              packages/eval-engine/test/outcome-children.spec.ts
+              packages/eval-engine/test/pair-kill-table.spec.ts
+              packages/eval-engine/test/pass-through-entries.spec.ts
+              packages/eval-engine/test/phase-form.spec.ts
+              packages/eval-engine/test/plain-dice-sweep.spec.ts
+              packages/eval-engine/test/played-match.spec.ts
+              packages/eval-engine/test/played.sacks-two-faints.spec.ts
+              packages/eval-engine/test/played.spec.ts
+              packages/eval-engine/test/pokemon-info.spec.ts
+              packages/eval-engine/test/power-handlers-census.spec.ts
+              packages/eval-engine/test/protector-memo.spec.ts
+              packages/eval-engine/test/prover-helping-readers.spec.ts
+              packages/eval-engine/test/pv-line.spec.ts
+              packages/eval-engine/test/refused-choice-stand-in.spec.ts
+              packages/eval-engine/test/relation-positions.spec.ts
+              packages/eval-engine/test/relayed-move-choice.spec.ts
+              packages/eval-engine/test/replacements.spec.ts
+              packages/eval-engine/test/runtime.z-move-branch.spec.ts
+              packages/eval-engine/test/sampler.spec.ts
+              packages/eval-engine/test/scripted-prng.spec.ts
+              packages/eval-engine/test/secondary-fold.spec.ts
+              packages/eval-engine/test/shiny-inert.spec.ts
+              packages/eval-engine/test/sim-fast-guard.spec.ts
+              packages/eval-engine/test/sim-fast-state.spec.ts
+              packages/eval-engine/test/speed-tie-prefilter.spec.ts
+              packages/eval-engine/test/speed.spec.ts
+              packages/eval-engine/test/stand-in-priority-corpus.spec.ts
+              packages/eval-engine/test/summary.quiet-card.spec.ts
+              packages/eval-engine/test/switch-forme-sweep.spec.ts
+              packages/eval-engine/test/switch-out-sweep.spec.ts
+              packages/eval-engine/test/team-order.spec.ts
+              packages/eval-engine/test/tera-click.spec.ts
+              packages/eval-engine/test/tera-forme-oracle.spec.ts
+              packages/eval-engine/test/tera-restore.spec.ts
+              packages/eval-engine/test/threat.spec.ts
+              packages/eval-engine/test/tree-orchestrator.spec.ts
+              packages/eval-engine/test/type-change-oracle.spec.ts
+              packages/eval-engine/test/verify-cell.spec.ts
+              packages/eval-engine/test/weights.spec.ts
+              packages/eval-engine/test/win-paths-double-faint.spec.ts
+              packages/eval-engine/test/win-reason.spec.ts
+              packages/eval-engine/test/worst-answer.spec.ts
+          - part: 2
+            files: >-
+              packages/eval-engine/test/action-bound.spec.ts
+              packages/eval-engine/test/board-facts.spec.ts
+              packages/eval-engine/test/board-key-census.spec.ts
+              packages/eval-engine/test/board-key-cost.spec.ts
+              packages/eval-engine/test/board-key-readers.spec.ts
+              packages/eval-engine/test/body-forme-sites.spec.ts
+              packages/eval-engine/test/body-out-sweep.spec.ts
+              packages/eval-engine/test/boost-bite.drops.spec.ts
+              packages/eval-engine/test/boost-shield-sweep.spec.ts
+              packages/eval-engine/test/branch-state.spec.ts
+              packages/eval-engine/test/bring-ranking.spec.ts
+              packages/eval-engine/test/calc-champions-species.spec.ts
+              packages/eval-engine/test/cell-protect-guard.spec.ts
+              packages/eval-engine/test/cell-seed-paths.answer-endgame.spec.ts
+              packages/eval-engine/test/champions-mod.spec.ts
+              packages/eval-engine/test/champions-regulations-sweep.spec.ts
+              packages/eval-engine/test/choice-lock-forme.spec.ts
+              packages/eval-engine/test/choice-lock.spec.ts
+              packages/eval-engine/test/commander-slots.spec.ts
+              packages/eval-engine/test/contact-prefilter.spec.ts
+              packages/eval-engine/test/contact-price.spec.ts
+              packages/eval-engine/test/contact.contact-race.spec.ts
+              packages/eval-engine/test/damage-calc.spec.ts
+              packages/eval-engine/test/delay-facts.spec.ts
+              packages/eval-engine/test/dex-facts-protect.spec.ts
+              packages/eval-engine/test/dex-readers-sweep.spec.ts
+              packages/eval-engine/test/dice-chain-sweep.spec.ts
+              packages/eval-engine/test/dice-end-sweep.spec.ts
+              packages/eval-engine/test/dice-events.spec.ts
+              packages/eval-engine/test/dice-faint-seed-sweep.spec.ts
+              packages/eval-engine/test/dice-fixed-hits.spec.ts
+              packages/eval-engine/test/dice-held-sweep.spec.ts
+              packages/eval-engine/test/dice-kinds.spec.ts
+              packages/eval-engine/test/dice-label.spec.ts
+              packages/eval-engine/test/dice-logged-order.spec.ts
+              packages/eval-engine/test/dice-logged-results.spec.ts
+              packages/eval-engine/test/dice-logged-roundtrip.spec.ts
+              packages/eval-engine/test/dice-logged-secondary.spec.ts
+              packages/eval-engine/test/dice-random-target-note.spec.ts
+              packages/eval-engine/test/dice-report.spec.ts
+              packages/eval-engine/test/dice-secondary-sweep.spec.ts
+              packages/eval-engine/test/dice-stall-redirect-sweep.spec.ts
+              packages/eval-engine/test/dice-status-sweep.spec.ts
+              packages/eval-engine/test/dice-stream.spec.ts
+              packages/eval-engine/test/dice-sweep-selection.spec.ts
+              packages/eval-engine/test/doubles-pair-hints.spec.ts
+              packages/eval-engine/test/endgame-solver.spec.ts
+              packages/eval-engine/test/eval-equilibrium.spec.ts
+              packages/eval-engine/test/eval-forward-model.spec.ts
+              packages/eval-engine/test/eval-leads.spec.ts
+              packages/eval-engine/test/eval-read.spec.ts
+              packages/eval-engine/test/eval-sensitivity.spec.ts
+              packages/eval-engine/test/eval-tera.spec.ts
+              packages/eval-engine/test/expert-sb5a.spec.ts
+              packages/eval-engine/test/fickle-beam.spec.ts
+              packages/eval-engine/test/forced-win-apply.spec.ts
+              packages/eval-engine/test/forced-win-budget.spec.ts
+              packages/eval-engine/test/forced-win-delay-sweep.spec.ts
+              packages/eval-engine/test/greedy-replacement-sweep.spec.ts
+              packages/eval-engine/test/halving-moves-oracle.spec.ts
+              packages/eval-engine/test/handler-source.spec.ts
+              packages/eval-engine/test/hax-alignment.spec.ts
+              packages/eval-engine/test/hazard-removal-oracle.spec.ts
+              packages/eval-engine/test/hidden-aim.spec.ts
+              packages/eval-engine/test/history-power-sweep.spec.ts
+              packages/eval-engine/test/identity-scenes.spec.ts
+              packages/eval-engine/test/last-pair-priority-sweep.spec.ts
+              packages/eval-engine/test/line-donors.spec.ts
+              packages/eval-engine/test/locked-moves.spec.ts
+              packages/eval-engine/test/logged-rolls.spec.ts
+              packages/eval-engine/test/luck.unpriced.spec.ts
+              packages/eval-engine/test/move-facts.spec.ts
+              packages/eval-engine/test/move-use.spec.ts
+              packages/eval-engine/test/pair-cant-reasons.spec.ts
+              packages/eval-engine/test/pair-stall-guard.spec.ts
+              packages/eval-engine/test/phantom-bodies.spec.ts
+              packages/eval-engine/test/pivot-moves.spec.ts
+              packages/eval-engine/test/plain-repeated-die-sweep.spec.ts
+              packages/eval-engine/test/played-no-choice-census.spec.ts
+              packages/eval-engine/test/protect-ask.spec.ts
+              packages/eval-engine/test/prover-helping-secondary-sweep.spec.ts
+              packages/eval-engine/test/prover-open-class.spec.ts
+              packages/eval-engine/test/prover.spec.ts
+              packages/eval-engine/test/races-heal.spec.ts
+              packages/eval-engine/test/replacement-capture-sweep.spec.ts
+              packages/eval-engine/test/replacement-rounds.spec.ts
+              packages/eval-engine/test/report.key-moments-dice.spec.ts
+              packages/eval-engine/test/residuals.spec.ts
+              packages/eval-engine/test/reviving-reader.spec.ts
+              packages/eval-engine/test/root-coverage-sweep.spec.ts
+              packages/eval-engine/test/runtime.active-correction.spec.ts
+              packages/eval-engine/test/runtime.identity-choices.spec.ts
+              packages/eval-engine/test/secondary-classes-paths.spec.ts
+              packages/eval-engine/test/secondary-classes.spec.ts
+              packages/eval-engine/test/secondary-records.spec.ts
+              packages/eval-engine/test/setup-equity.spec.ts
+              packages/eval-engine/test/setup-moves-oracle.spec.ts
+              packages/eval-engine/test/sim-fast-clone.spec.ts
+              packages/eval-engine/test/speed-tie-sim.spec.ts
+              packages/eval-engine/test/state-readers-battle-methods.spec.ts
+              packages/eval-engine/test/stronger.spec.ts
+              packages/eval-engine/test/struggle-choices-sweep.spec.ts
+              packages/eval-engine/test/summary.odds-note-stopped-hit.spec.ts
+              packages/eval-engine/test/summary.spec.ts
+              packages/eval-engine/test/sweep-reset.spec.ts
+              packages/eval-engine/test/target-at-use.spec.ts
+              packages/eval-engine/test/threat.stab-rules.spec.ts
+              packages/eval-engine/test/unlogged-choice-sweep.spec.ts
+              packages/eval-engine/test/unpriceable-oracle.spec.ts
+              packages/eval-engine/test/unshown-body-sweep.spec.ts
+              packages/eval-engine/test/verify-played.spec.ts
+              packages/eval-engine/test/win-paths-first-choice.spec.ts
+              packages/eval-engine/test/winprob.spec.ts
+          - part: 3
+            files: >-
+              packages/eval-engine/test/action-order.spec.ts
+              packages/eval-engine/test/adopt-runtime.spec.ts
+              packages/eval-engine/test/answers.spec.ts
+              packages/eval-engine/test/arrival-dice.spec.ts
+              packages/eval-engine/test/board-key-effects.spec.ts
+              packages/eval-engine/test/board-key-predicate.spec.ts
+              packages/eval-engine/test/board-key-shapes.spec.ts
+              packages/eval-engine/test/boost-bite.spec.ts
+              packages/eval-engine/test/boost-race.spec.ts
+              packages/eval-engine/test/branch-choices.spec.ts
+              packages/eval-engine/test/branch-dice-execute.spec.ts
+              packages/eval-engine/test/branch-dice-first-turn.spec.ts
+              packages/eval-engine/test/branch-recharge.spec.ts
+              packages/eval-engine/test/branch-trapped-switches.spec.ts
+              packages/eval-engine/test/bring-worlds-corpus.spec.ts
+              packages/eval-engine/test/bring-worlds.spec.ts
+              packages/eval-engine/test/calc-champions-moves.spec.ts
+              packages/eval-engine/test/calc-champions.spec.ts
+              packages/eval-engine/test/calc-forms.spec.ts
+              packages/eval-engine/test/calc-generation.spec.ts
+              packages/eval-engine/test/cell-blend.cell-plan-window.spec.ts
+              packages/eval-engine/test/cell-tree.spec.ts
+              packages/eval-engine/test/champions-revive.spec.ts
+              packages/eval-engine/test/choice-lock.doubles-guard.spec.ts
+              packages/eval-engine/test/contact.spec.ts
+              packages/eval-engine/test/crlf-door.spec.ts
+              packages/eval-engine/test/crlf-logs.spec.ts
+              packages/eval-engine/test/decided-held.spec.ts
+              packages/eval-engine/test/delay-facts-sweep.spec.ts
+              packages/eval-engine/test/denied-end.spec.ts
+              packages/eval-engine/test/dice-accuracy-sweep.spec.ts
+              packages/eval-engine/test/dice-answers.spec.ts
+              packages/eval-engine/test/dice-census.spec.ts
+              packages/eval-engine/test/dice-effect-spore.spec.ts
+              packages/eval-engine/test/dice-hits-sweep.spec.ts
+              packages/eval-engine/test/dice-logged-at.spec.ts
+              packages/eval-engine/test/dice-logged-crit-doubles-a.spec.ts
+              packages/eval-engine/test/dice-logged-crit-singles.spec.ts
+              packages/eval-engine/test/dice-namer.spec.ts
+              packages/eval-engine/test/dice-offer.spec.ts
+              packages/eval-engine/test/dice-phantom-proc-sweep.spec.ts
+              packages/eval-engine/test/dice-proof.spec.ts
+              packages/eval-engine/test/dice-random-target-sweep.spec.ts
+              packages/eval-engine/test/dice-recognize.spec.ts
+              packages/eval-engine/test/dice-roll-sweep.spec.ts
+              packages/eval-engine/test/dice-secondaries.spec.ts
+              packages/eval-engine/test/dice-watch.spec.ts
+              packages/eval-engine/test/draw.spec.ts
+              packages/eval-engine/test/endgame-children-shares.spec.ts
+              packages/eval-engine/test/engine-api.spec.ts
+              packages/eval-engine/test/entry-effects.spec.ts
+              packages/eval-engine/test/eval-function.mechanics.spec.ts
+              packages/eval-engine/test/eval-function.spec.ts
+              packages/eval-engine/test/eval-null-moves.spec.ts
+              packages/eval-engine/test/eval-search-forks.spec.ts
+              packages/eval-engine/test/eval-search.spec.ts
+              packages/eval-engine/test/eval-streaks.spec.ts
+              packages/eval-engine/test/execute.spec.ts
+              packages/eval-engine/test/field-correction.spec.ts
+              packages/eval-engine/test/field-item-branch.spec.ts
+              packages/eval-engine/test/field-pair.spec.ts
+              packages/eval-engine/test/first-turn-chip-sweep.spec.ts
+              packages/eval-engine/test/flip-turn-recorder.spec.ts
+              packages/eval-engine/test/forced-spread-kill-table.spec.ts
+              packages/eval-engine/test/hint-memo.spec.ts
+              packages/eval-engine/test/identity-blind.spec.ts
+              packages/eval-engine/test/identity-reconstruction.spec.ts
+              packages/eval-engine/test/ko-odds-guard-census.spec.ts
+              packages/eval-engine/test/ko-odds.spec.ts
+              packages/eval-engine/test/likeliest-dice-sweep.spec.ts
+              packages/eval-engine/test/line-pass.spec.ts
+              packages/eval-engine/test/luck.ledger.spec.ts
+              packages/eval-engine/test/luck.spec.ts
+              packages/eval-engine/test/mistake.spec.ts
+              packages/eval-engine/test/near-decided-own-click.spec.ts
+              packages/eval-engine/test/new-game-blank-ability.spec.ts
+              packages/eval-engine/test/new-game.spec.ts
+              packages/eval-engine/test/noop-moves-oracle.spec.ts
+              packages/eval-engine/test/offer.spec.ts
+              packages/eval-engine/test/pair-pattern.spec.ts
+              packages/eval-engine/test/perf-trace.spec.ts
+              packages/eval-engine/test/plain-draws.spec.ts
+              packages/eval-engine/test/played.held-slot.spec.ts
+              packages/eval-engine/test/protect-tempo-hints.spec.ts
+              packages/eval-engine/test/protocol-choices.spec.ts
+              packages/eval-engine/test/protocol-starts.spec.ts
+              packages/eval-engine/test/races-heal-sim.spec.ts
+              packages/eval-engine/test/races-residual.spec.ts
+              packages/eval-engine/test/random-call-oracle.spec.ts
+              packages/eval-engine/test/reconstruction.spec.ts
+              packages/eval-engine/test/report.spec.ts
+              packages/eval-engine/test/risk.spec.ts
+              packages/eval-engine/test/rooms-oracle.spec.ts
+              packages/eval-engine/test/root-quantile.spec.ts
+              packages/eval-engine/test/row-lines.spec.ts
+              packages/eval-engine/test/runtime.spec.ts
+              packages/eval-engine/test/scripted-dice-parity.spec.ts
+              packages/eval-engine/test/side-protector-hints.spec.ts
+              packages/eval-engine/test/sim-ask-callers.spec.ts
+              packages/eval-engine/test/sim-ask-collect.spec.ts
+              packages/eval-engine/test/sim-ask.spec.ts
+              packages/eval-engine/test/sim-fast-dispatch.spec.ts
+              packages/eval-engine/test/sim-mods.spec.ts
+              packages/eval-engine/test/sleep-counter.spec.ts
+              packages/eval-engine/test/stage-readers-sweep.spec.ts
+              packages/eval-engine/test/stand-in-priority-sweep.spec.ts
+              packages/eval-engine/test/standoff-report.spec.ts
+              packages/eval-engine/test/state-readers-built.spec.ts
+              packages/eval-engine/test/status-fix.spec.ts
+              packages/eval-engine/test/stratified-root-sweep.spec.ts
+              packages/eval-engine/test/summary.no-choice.spec.ts
+              packages/eval-engine/test/sweep-acquire-guard.spec.ts
+              packages/eval-engine/test/team-builder.spec.ts
+              packages/eval-engine/test/tree-orchestrator.verify-scenes.spec.ts
+              packages/eval-engine/test/trend-probe-draws.spec.ts
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -64,91 +413,189 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run the engine suite
-        run: npx vitest run --project eval-engine
+      - name: Run the engine specs of part ${{ matrix.part }}
+        run: npx vitest run --project eval-engine $SPECS
         env:
           EVAL_SIM_FAST: ${{ matrix.sim-fast }}
+          SPECS: ${{ matrix.files }}
+
+  engine-suite:
+    name: Engine suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: engine-speed-layer
+    if: always()
+    steps:
+      - name: Fail unless every part passed
+        env:
+          PARTS: ${{ needs.engine-speed-layer.result }}
+        run: |
+          echo "The parts' result: $PARTS"
+          test "$PARTS" = success
 
   # Plays every move of the Dex (DICE_SWEEPS=full); the other jobs play a fixed sample.
   dice-sweeps:
-    name: Dice sweeps, every move
+    name: Dice sweeps, every move, part ${{ matrix.part }} of 2
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run the dice sweeps
-        run: npx vitest run --project eval-engine packages/eval-engine/test/dice-
-        env:
-          DICE_SWEEPS: full
-
-  full-sweeps:
-    name: Full sweeps, the other specs, part ${{ matrix.part }} of 3
-    runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - part: 1
             files: >-
-              packages/eval-engine/test/board-key-effects.spec.ts
-              packages/eval-engine/test/board-key-predicate.spec.ts
-              packages/eval-engine/test/delay-facts-sweep.spec.ts
-              packages/eval-engine/test/flip-turn-recorder.spec.ts
-              packages/eval-engine/test/flip-turn-sweep.spec.ts
-              packages/eval-engine/test/forced-answers.spec.ts
-              packages/eval-engine/test/forced-win-strike-sweep.spec.ts
-              packages/eval-engine/test/new-game-unknown-names.spec.ts
-              packages/eval-engine/test/plain-dice-sweep.spec.ts
-              packages/eval-engine/test/plain-repeated-die-sweep.spec.ts
-              packages/eval-engine/test/scripted-dice-parity.spec.ts
-              packages/eval-engine/test/secondary-classes-paths.spec.ts
-              packages/eval-engine/test/stand-in-priority-sweep.spec.ts
-              packages/eval-engine/test/unlogged-choice-sweep.spec.ts
-              packages/replay-core/test/blocked-effects-sweep-2.spec.ts
-              packages/replay-core/test/landed-hit-sweep-2.spec.ts
-              packages/replay-core/test/landed-hit-sweep.spec.ts
-              packages/replay-core/test/screen-evidence.spec.ts
+              packages/eval-engine/test/dice-ability-sweep.spec.ts
+              packages/eval-engine/test/dice-accuracy-sweep.spec.ts
+              packages/eval-engine/test/dice-answers.spec.ts
+              packages/eval-engine/test/dice-charge-skip-sweep.spec.ts
+              packages/eval-engine/test/dice-crit-sweep.spec.ts
+              packages/eval-engine/test/dice-duration-sweep.spec.ts
+              packages/eval-engine/test/dice-kinds.spec.ts
+              packages/eval-engine/test/dice-logged-at.spec.ts
+              packages/eval-engine/test/dice-logged-crit-doubles-a.spec.ts
+              packages/eval-engine/test/dice-logged-roundtrip.spec.ts
+              packages/eval-engine/test/dice-logged-sweep.spec.ts
+              packages/eval-engine/test/dice-namer.spec.ts
+              packages/eval-engine/test/dice-offer-turn.spec.ts
+              packages/eval-engine/test/dice-offer.spec.ts
+              packages/eval-engine/test/dice-order-sweep.spec.ts
+              packages/eval-engine/test/dice-proof.spec.ts
+              packages/eval-engine/test/dice-random-target-sweep.spec.ts
+              packages/eval-engine/test/dice-recognize.spec.ts
+              packages/eval-engine/test/dice-report.spec.ts
+              packages/eval-engine/test/dice-secondaries.spec.ts
+              packages/eval-engine/test/dice-secondary-sweep.spec.ts
+              packages/eval-engine/test/dice-stall-redirect-sweep.spec.ts
+              packages/eval-engine/test/dice-status-sweep.spec.ts
           - part: 2
             files: >-
+              packages/eval-engine/test/dice-census.spec.ts
+              packages/eval-engine/test/dice-chain-sweep.spec.ts
+              packages/eval-engine/test/dice-drag-sweep.spec.ts
+              packages/eval-engine/test/dice-effect-spore.spec.ts
+              packages/eval-engine/test/dice-end-sweep.spec.ts
+              packages/eval-engine/test/dice-events.spec.ts
+              packages/eval-engine/test/dice-faint-seed-sweep.spec.ts
+              packages/eval-engine/test/dice-faint-step-sweep.spec.ts
+              packages/eval-engine/test/dice-fixed-hits.spec.ts
+              packages/eval-engine/test/dice-held-sweep.spec.ts
+              packages/eval-engine/test/dice-hits-sweep.spec.ts
+              packages/eval-engine/test/dice-label.spec.ts
+              packages/eval-engine/test/dice-logged-crit-doubles-b.spec.ts
+              packages/eval-engine/test/dice-logged-crit-singles.spec.ts
+              packages/eval-engine/test/dice-logged-order.spec.ts
+              packages/eval-engine/test/dice-logged-results.spec.ts
+              packages/eval-engine/test/dice-logged-scenes.spec.ts
+              packages/eval-engine/test/dice-logged-secondary.spec.ts
+              packages/eval-engine/test/dice-offer-order.spec.ts
+              packages/eval-engine/test/dice-phantom-proc-sweep.spec.ts
+              packages/eval-engine/test/dice-random-target-note.spec.ts
+              packages/eval-engine/test/dice-roll-sweep.spec.ts
+              packages/eval-engine/test/dice-self-chance-sweep.spec.ts
+              packages/eval-engine/test/dice-stall-sweep.spec.ts
+              packages/eval-engine/test/dice-stream.spec.ts
+              packages/eval-engine/test/dice-sweep-selection.spec.ts
+              packages/eval-engine/test/dice-watch.spec.ts
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run the dice sweeps of part ${{ matrix.part }}
+        run: npx vitest run --project eval-engine $SPECS
+        env:
+          DICE_SWEEPS: full
+          SPECS: ${{ matrix.files }}
+
+  dice-gate:
+    name: Dice sweeps, every move
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: dice-sweeps
+    if: always()
+    steps:
+      - name: Fail unless every part passed
+        env:
+          PARTS: ${{ needs.dice-sweeps.result }}
+        run: |
+          echo "The parts' result: $PARTS"
+          test "$PARTS" = success
+
+  full-sweeps:
+    name: Full sweeps, the other specs, part ${{ matrix.part }} of 8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            files: >-
               packages/eval-engine/test/board-facts.spec.ts
-              packages/eval-engine/test/board-key-readers.spec.ts
-              packages/eval-engine/test/forced-win-delay-sweep.spec.ts
-              packages/eval-engine/test/hidden-aim.spec.ts
-              packages/eval-engine/test/likeliest-dice-sweep.spec.ts
-              packages/eval-engine/test/low-pp-sweep.spec.ts
-              packages/eval-engine/test/new-game-ability-fill.spec.ts
-              packages/eval-engine/test/new-game-blank-ability.spec.ts
-              packages/eval-engine/test/new-game-formats.spec.ts
-              packages/eval-engine/test/prover-helping-secondary-sweep.spec.ts
-              packages/eval-engine/test/relayed-move-choice.spec.ts
+              packages/eval-engine/test/forced-answers.spec.ts
+              packages/eval-engine/test/secondary-classes-paths.spec.ts
               packages/eval-engine/test/secondary-classes.spec.ts
               packages/eval-engine/test/secondary-records.spec.ts
               packages/eval-engine/test/stratified-root-sweep.spec.ts
-              packages/replay-core/test/blocked-effects-sweep.spec.ts
-              packages/replay-core/test/field-evidence-sweep.spec.ts
-              packages/replay-core/test/landed-hit-sweep-3.spec.ts
+          - part: 2
+            files: >-
+              packages/eval-engine/test/cell-tree-sweep.spec.ts
+              packages/eval-engine/test/flip-turn-sweep.spec.ts
+              packages/eval-engine/test/plain-dice-sweep.spec.ts
+              packages/replay-core/test/screen-evidence.spec.ts
+              test/regression/generated-games.spec.ts
           - part: 3
             files: >-
+              packages/eval-engine/test/board-key-effects.spec.ts
+              packages/eval-engine/test/flip-turn-recorder.spec.ts
+              packages/eval-engine/test/forced-win-delay-sweep.spec.ts
+              packages/eval-engine/test/new-game-blank-ability.spec.ts
+              packages/eval-engine/test/stand-in-priority-sweep.spec.ts
+          - part: 4
+            files: >-
               packages/eval-engine/test/board-key-census.spec.ts
-              packages/eval-engine/test/burn-offence-sweep.spec.ts
-              packages/eval-engine/test/cell-tree-sweep.spec.ts
+              packages/eval-engine/test/board-key-readers.spec.ts
+              packages/eval-engine/test/low-pp-sweep.spec.ts
               packages/eval-engine/test/noop-moves-oracle.spec.ts
+              packages/replay-core/test/blocked-effects-sweep.spec.ts
+          - part: 5
+            files: >-
+              packages/eval-engine/test/burn-offence-sweep.spec.ts
+              packages/eval-engine/test/new-game-ability-fill.spec.ts
               packages/eval-engine/test/protector-memo.spec.ts
-              packages/eval-engine/test/status-fix.spec.ts
               packages/eval-engine/test/switch-out-sweep.spec.ts
-              test/regression/generated-games.spec.ts
+              packages/replay-core/test/landed-hit-sweep.spec.ts
+          - part: 6
+            files: >-
+              packages/eval-engine/test/board-key-predicate.spec.ts
+              packages/eval-engine/test/hidden-aim.spec.ts
+              packages/eval-engine/test/new-game-unknown-names.spec.ts
+              packages/eval-engine/test/relayed-move-choice.spec.ts
+              packages/eval-engine/test/unlogged-choice-sweep.spec.ts
+              packages/replay-core/test/landed-hit-sweep-3.spec.ts
+          - part: 7
+            files: >-
+              packages/eval-engine/test/delay-facts-sweep.spec.ts
+              packages/eval-engine/test/forced-win-strike-sweep.spec.ts
+              packages/eval-engine/test/likeliest-dice-sweep.spec.ts
+              packages/eval-engine/test/plain-repeated-die-sweep.spec.ts
+              packages/eval-engine/test/prover-helping-secondary-sweep.spec.ts
+              packages/replay-core/test/blocked-effects-sweep-2.spec.ts
+          - part: 8
+            files: >-
+              packages/eval-engine/test/new-game-formats.spec.ts
+              packages/eval-engine/test/scripted-dice-parity.spec.ts
+              packages/eval-engine/test/status-fix.spec.ts
+              packages/replay-core/test/field-evidence-sweep.spec.ts
+              packages/replay-core/test/landed-hit-sweep-2.spec.ts
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -171,8 +618,22 @@ jobs:
           DICE_SWEEPS: full
           SPECS: ${{ matrix.files }}
 
+  sweeps-gate:
+    name: Full sweeps, the other specs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: full-sweeps
+    if: always()
+    steps:
+      - name: Fail unless every part passed
+        env:
+          PARTS: ${{ needs.full-sweeps.result }}
+        run: |
+          echo "The parts' result: $PARTS"
+          test "$PARTS" = success
+
   browser:
-    name: Browser flows, part ${{ matrix.part }} of 3
+    name: Browser flows, part ${{ matrix.part }} of 4
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -181,54 +642,56 @@ jobs:
         include:
           - part: 1
             files: >-
-              test/e2e/bench-bring.spec.ts
-              test/e2e/branch-dice-flinch.spec.ts
-              test/e2e/branch-dice-hits.spec.ts
               test/e2e/branch-dice-lines.spec.ts
-              test/e2e/embed.spec.ts
+              test/e2e/branch.spec.ts
+              test/e2e/eval.spec.ts
+              test/e2e/frame-controls.spec.ts
               test/e2e/game-review.spec.ts
-              test/e2e/matrix-dialog.spec.ts
-              test/e2e/new-game-share.spec.ts
-              test/e2e/play-out-finish.spec.ts
-              test/e2e/replay-end.spec.ts
+              test/e2e/lead-dock.spec.ts
+              test/e2e/phone.spec.ts
+              test/e2e/replay-sprites.spec.ts
               test/e2e/repro-state.spec.ts
-              test/e2e/stand-ins.spec.ts
               test/e2e/sweet-spot.spec.ts
               test/e2e/timeline-bar.spec.ts
               test/e2e/timeline.spec.ts
-              test/e2e/turn-dock-vgc.spec.ts
+              test/e2e/turn-link.spec.ts
           - part: 2
             files: >-
-              test/e2e/branch-dice-pivot.spec.ts
-              test/e2e/dock-narrow.spec.ts
-              test/e2e/eval-graph.spec.ts
-              test/e2e/eval.spec.ts
-              test/e2e/frame-controls.spec.ts
-              test/e2e/lead-dock.spec.ts
-              test/e2e/loader.spec.ts
-              test/e2e/new-game.spec.ts
-              test/e2e/phone.spec.ts
-              test/e2e/replacement-note.spec.ts
-              test/e2e/scale.spec.ts
-              test/e2e/topbar.spec.ts
-              test/e2e/turn-dock-fill.spec.ts
-              test/e2e/win-paths.spec.ts
-          - part: 3
-            files: >-
-              test/e2e/branch.spec.ts
+              test/e2e/bench-bring.spec.ts
+              test/e2e/branch-dice-flinch.spec.ts
               test/e2e/dock-column.spec.ts
-              test/e2e/engines.spec.ts
               test/e2e/eval-header.spec.ts
               test/e2e/hard-mode.spec.ts
               test/e2e/lines-play.spec.ts
-              test/e2e/pickers.spec.ts
-              test/e2e/replay-sprites.spec.ts
+              test/e2e/play-out-finish.spec.ts
+              test/e2e/replay-end.spec.ts
               test/e2e/right-column.spec.ts
+              test/e2e/stand-ins.spec.ts
               test/e2e/support.spec.ts
-              test/e2e/turn-dock-forced.spec.ts
+          - part: 3
+            files: >-
+              test/e2e/branch-dice-hits.spec.ts
+              test/e2e/dock-narrow.spec.ts
+              test/e2e/engines.spec.ts
+              test/e2e/loader.spec.ts
+              test/e2e/new-game.spec.ts
+              test/e2e/scale.spec.ts
+              test/e2e/topbar.spec.ts
+              test/e2e/turn-dock-fill.spec.ts
+              test/e2e/turn-dock-vgc.spec.ts
               test/e2e/turn-dock.spec.ts
-              test/e2e/turn-link.spec.ts
+          - part: 4
+            files: >-
+              test/e2e/branch-dice-pivot.spec.ts
+              test/e2e/embed.spec.ts
+              test/e2e/eval-graph.spec.ts
+              test/e2e/matrix-dialog.spec.ts
+              test/e2e/new-game-share.spec.ts
+              test/e2e/pickers.spec.ts
+              test/e2e/replacement-note.spec.ts
+              test/e2e/turn-dock-forced.spec.ts
               test/e2e/variation-interlude.spec.ts
+              test/e2e/win-paths.spec.ts
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -292,7 +755,7 @@ jobs:
         with:
           node-version: 24
 
-      - name: Fetch the reports of the three parts
+      - name: Fetch the reports of the four parts
         uses: actions/download-artifact@v4
         if: always()
         with:
@@ -304,7 +767,7 @@ jobs:
         run: |
           shopt -s nullglob
           reports=(part-reports/playwright-report-part-*/playwright-report.json)
-          echo "${#reports[@]} of 3 part reports found"
+          echo "${#reports[@]} of 4 part reports found"
           if [ "${#reports[@]}" -gt 0 ]; then node scripts/merge-playwright-reports.mjs --out playwright-report.json "${reports[@]}"; fi
 
       - name: Keep the merged JSON report
@@ -316,7 +779,7 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      - name: Fail unless all three parts passed
+      - name: Fail unless all four parts passed
         env:
           PARTS: ${{ needs.browser.result }}
         run: |

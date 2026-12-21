@@ -2,7 +2,7 @@
 name: wave-builder-opus
 description: Builds one hard step of one wave lane in ps-dashboard-2 (a step a Sonnet builder ended STUCK, a change across modules of the engine or the search, or a step the planner marks hard) in the lane's worktree, then stops with PLAN READY, MEASURE, TODO DONE, LANE DONE or STUCK. Every other step goes to wave-builder. One fresh agent per step; the integrator dispatches it with the lane letter, the step, the worktree and the round's brief.
 tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 experimental:
   cacheTtl: 1h
