@@ -118,6 +118,11 @@ describe('gameReview, singles', () => {
     const row = knockedOut[1].rows[0];
     expect(row.playedText).toBe(`knocked out before it moved, so the log shows no choice · staying in ${winPctText(-0.24)}`);
     expect(row.playedText).not.toMatch(/stayed in|played/);
+    const named = { rules: host.rules, snapshot: { p1: { pokemon: [] }, p2: { pokemon: [{ name: 'Nick', speciesForme: 'Medicham', isActive: true, slot: 0 }] } } } as unknown as LinesHost;
+    const withName = gameReview({
+      analyses: [turnAnalysis(1, { p2: gradedP2('blunder', { played: standIn, playedRaw: null, neverActed: true, prevented: 'faint' }) })], results: [null], playerNames: SINGLES_NAMES, doubles: false, host: named,
+    });
+    expect(withName[1].rows[0].playedText).toBe(`Medicham was knocked out before it moved, so the log shows no choice · staying in ${winPctText(-0.24)}`);
     expect(row.engine).toBe(`Hydro Pump ${winPctText(0.1)}`);
   });
 
