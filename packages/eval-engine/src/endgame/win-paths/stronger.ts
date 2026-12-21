@@ -88,7 +88,8 @@ export function strongerStep(serialized: string, request: WinPathsRequest, meter
   const provers = new Map<number, ForcedWinProver>([[turns, prover]]);
   const { best, played } = proveCandidates(root, prover, request);
   const beside = played === undefined ? {} : { played };
-  if (!best || (!request.proof && best.mass <= (played ?? 0))) {
+  const toBeat = request.proof || request.playedStandsIn ? 0 : played ?? 0;
+  if (!best || best.mass <= toBeat) {
     meter.cells = prover.cells;
     return done({ status: prover.capped ? 'stopped' : 'none', ...(best ? { chance: best.mass } : {}), ...beside });
   }

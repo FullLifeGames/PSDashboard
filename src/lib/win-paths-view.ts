@@ -91,11 +91,15 @@ export function showdownWords(label: string): string {
 
 const stepTurns = (step: WinStep, ctx: WinPathsViewContext): number => (ctx.question === 'proof' ? step.turns : undefined) ?? ctx.turns ?? TURNS;
 
-const standIns = (ctx: WinPathsViewContext): { slot: number; reason: string }[] =>
+type PlayedChoice = Pick<WinPathsViewContext, 'doubles' | 'playedLabel' | 'playedNeverActed' | 'playedNoChoice' | 'playedHeld'>;
+
+const standIns = (ctx: PlayedChoice): { slot: number; reason: string }[] =>
   [...(ctx.playedNoChoice ?? []), ...(ctx.doubles ? ctx.playedHeld ?? [] : [])].sort((a, b) => a.slot - b.slot);
 
-const allSlotsStandIn = (ctx: WinPathsViewContext): boolean =>
+const allSlotsStandIn = (ctx: PlayedChoice): boolean =>
   standIns(ctx).length > 0 && ctx.playedLabel !== null && actedLabel(ctx.playedLabel, standIns(ctx)) === ctx.playedLabel;
+
+export const noChoiceInLog = (ctx: PlayedChoice): boolean => !!ctx.playedNeverActed || allSlotsStandIn(ctx);
 
 function standInWords(ctx: WinPathsViewContext, names: readonly string[] | undefined): string {
   const held = ctx.playedHeld ?? [];
@@ -135,7 +139,7 @@ function neverActedSentence(step: WinStep, ctx: WinPathsViewContext, played: num
 
 function playedSentence(step: WinStep, ctx: WinPathsViewContext): string {
   if (step.played === undefined) return '';
-  if (ctx.playedNeverActed || allSlotsStandIn(ctx)) return neverActedSentence(step, ctx, step.played);
+  if (noChoiceInLog(ctx)) return neverActedSentence(step, ctx, step.played);
   const player = ctx.playerNames[ctx.side === 'p1' ? 0 : 1];
   if (ctx.question === 'proof' && ctx.playedLabel !== null && ctx.playedLabel === step.line?.label) return `${player} played this choice.`;
   const choice = ctx.playedLabel ? `, ${showdownWords(actedLabel(ctx.playedLabel, [...(ctx.playedNoChoice ?? []), ...(ctx.playedHeld ?? [])]))}${heldNote(ctx)}` : '';
@@ -153,8 +157,6 @@ function lineNoteOf(step: WinStep, ctx: WinPathsViewContext): string | null {
 const CAVEAT_SUFFIX: Partial<Record<ForcedWinCaveat, string>> = { 'middle-roll': ' (with the middle damage roll after a hit)', 'sampled-rolls': ' (over sampled rolls)' };
 
 const BEST_CHANCE_GAP = 0.05;
-
-const noChoiceInLog = (ctx: WinPathsViewContext): boolean => !!ctx.playedNeverActed || allSlotsStandIn(ctx);
 
 function isBestChance(step: WinStep, ctx: WinPathsViewContext): boolean {
   if (step.kind !== 'stronger' || ctx.question === 'proof') return false;

@@ -45,10 +45,10 @@ const result: EvalResult = { ...evalResult('singles'), perSide: {
   p2: [rankedChoice('move bulletpunch', 'Bullet Punch', -0.2), rankedChoice('move highjumpkick', 'High Jump Kick', -0.4)],
 } };
 
-function app(extra: { oneTurn?: number; neverActed?: boolean; noChoiceSlots?: { slot: number; reason: 'fell' | 'ended' }[]; heldSlots?: { slot: number; reason: string }[]; smogonPending?: boolean; snapshots?: TurnSnapshot[]; acquire?: () => Promise<string>; ranking?: EvalResult; results?: (EvalResult | null)[]; fingerprint?: string } = {}): AppController {
-  const analyses = [null, null, turnAnalysis(3, { p2: { ...misplayedSide('mistake'), played: rankedChoice('move highjumpkick', 'High Jump Kick', -0.4), ...(extra.neverActed ? { neverActed: true } : {}), ...(extra.noChoiceSlots ? { noChoiceSlots: extra.noChoiceSlots } : {}), ...(extra.heldSlots ? { heldSlots: extra.heldSlots } : {}) } }), null];
+function app(extra: { oneTurn?: number; doubles?: boolean; played?: string; neverActed?: boolean; noChoiceSlots?: { slot: number; reason: 'fell' | 'ended' }[]; heldSlots?: { slot: number; reason: string }[]; smogonPending?: boolean; snapshots?: TurnSnapshot[]; acquire?: () => Promise<string>; ranking?: EvalResult; results?: (EvalResult | null)[]; fingerprint?: string } = {}): AppController {
+  const analyses = [null, null, turnAnalysis(3, { p2: { ...misplayedSide('mistake'), played: rankedChoice('move highjumpkick', extra.played ?? 'High Jump Kick', -0.4), ...(extra.neverActed ? { neverActed: true } : {}), ...(extra.noChoiceSlots ? { noChoiceSlots: extra.noChoiceSlots } : {}), ...(extra.heldSlots ? { heldSlots: extra.heldSlots } : {}) } }), null];
   return {
-    ctx: { replay: { snapshots: extra.snapshots ?? SNAPSHOTS }, knowledge: { setsFingerprint: extra.fingerprint ?? 'fp' }, evaluation: { graph: { results: extra.results ?? [null, null, extra.ranking ?? result, null] } } },
+    ctx: { meta: { evalIsDoubles: extra.doubles ?? false }, replay: { snapshots: extra.snapshots ?? SNAPSHOTS }, knowledge: { setsFingerprint: extra.fingerprint ?? 'fp' }, evaluation: { graph: { results: extra.results ?? [null, null, extra.ranking ?? result, null] } } },
     board: { timeline: { analyzableTurns: 4 } },
     analysis: extra.oneTurn === undefined ? { gameAnalyses: analyses, turnAnalysis: null } : { gameAnalyses: null, turnAnalysis: analyses[extra.oneTurn - 1] },
     engine: {
@@ -128,6 +128,21 @@ describe('useWinPaths', () => {
     const alone = await read({ oneTurn: 3 }, 'g5d');
     expect(alone).toMatchObject({ label: 'High Jump Kick', neverActed: true, noChoice: stand.noChoiceSlots, held: stand.heldSlots, other: null, request: { played: 'move highjumpkick' } });
     expect(alone).toEqual(await read({}, 'g5e'));
+  });
+
+  test.each([
+    { game: 'singles', name: 'the body fell before it moved', extra: { neverActed: true }, standsIn: true },
+    { game: 'singles', name: 'the move stands in the log', extra: {}, standsIn: undefined },
+    { game: 'doubles and VGC', name: 'one slot fell, the other was held', extra: { doubles: true, played: 'Protect + Protect', noChoiceSlots: [{ slot: 0, reason: 'fell' as const }], heldSlots: [{ slot: 1, reason: 'flinch' }] }, standsIn: true },
+    { game: 'doubles and VGC', name: 'one slot fell, the other moved', extra: { doubles: true, played: 'Protect + Protect', noChoiceSlots: [{ slot: 0, reason: 'fell' as const }] }, standsIn: undefined },
+  ])('$game: the request says whether the played choice is a stand-in: $name', async ({ extra, standsIn }) => {
+    const { result: hook } = renderHook(() => useWinPaths(app(extra), REPLAY('g5f', 'BKC')));
+    act(() => hook.current.show(3, 'card'));
+    await flush();
+    expect(calls[0].request.playedStandsIn).toBe(standsIn);
+    act(() => hook.current.show(3, 'card', 'proof'));
+    await flush();
+    expect(calls.slice(1).every(call => call.request.playedStandsIn === undefined)).toBe(true);
   });
 
   test('a game with no winner, or one that never reached its endgame, has no endgame and show starts nothing', async () => {

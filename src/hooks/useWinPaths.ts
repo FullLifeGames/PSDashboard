@@ -5,9 +5,10 @@ import type { AppController } from './useAppController';
 import { EvalWorkerClient } from '../lib/eval/worker-client';
 import { endgameTurns, loserOf, offeredTurns } from '../lib/endgame-scope';
 import { winPathsRequest } from '../lib/win-paths-request';
+import { noChoiceInLog } from '../lib/win-paths-view';
 import { loadStoredWinPaths, saveStoredWinPaths, winPathsStoreKey } from '../lib/eval-cache-store';
 import { turnCacheKey } from './useEvalView';
-import type { WinPathsFrom, WinPathsHost, WinPathsQuestion, WinPathsReading, WinPathsRun } from '../lib/win-paths-host';
+import type { WinPathsFrom, WinPathsHost, WinPathsQuestion, WinPathsReading, WinPathsRun, WinPathsSide } from '../lib/win-paths-host';
 
 interface Held { replayId: string; call: number; run: WinPathsRun }
 
@@ -89,6 +90,7 @@ async function answer(key: string, request: WinPathsRequest, ruleset: StaticRule
 
 function usePlayedChoices(app: AppController) {
   const { gameAnalyses, turnAnalysis } = app.analysis;
+  const doubles = app.ctx.meta.evalIsDoubles;
   return useMemo(() => {
     const analysisAt = (turn: number) => gameAnalyses?.[turn - 1] ?? (turnAnalysis?.turn === turn ? turnAnalysis : null);
     const played: Pick<WinPathsHost, 'playedLabel' | 'playedNeverActed' | 'playedNoChoice' | 'playedHeld'> = {
@@ -97,8 +99,12 @@ function usePlayedChoices(app: AppController) {
       playedNoChoice: (turn, side) => analysisAt(turn)?.[side].noChoiceSlots ?? [],
       playedHeld: (turn, side) => analysisAt(turn)?.[side].heldSlots ?? [],
     };
-    return { analysisAt, played };
-  }, [gameAnalyses, turnAnalysis]);
+    const standsInAt = (turn: number, side: WinPathsSide): boolean => noChoiceInLog({
+      doubles, playedLabel: played.playedLabel(turn, side), playedNeverActed: played.playedNeverActed?.(turn, side),
+      playedNoChoice: played.playedNoChoice?.(turn, side), playedHeld: played.playedHeld?.(turn, side),
+    });
+    return { analysisAt, standsInAt, played };
+  }, [gameAnalyses, turnAnalysis, doubles]);
 }
 
 /** The win-path job of the Game review and the turn card: one search at a time, on its own worker. */
@@ -107,7 +113,7 @@ export function useWinPaths(app: AppController, replayData: ReplayData): WinPath
   const { graph } = app.ctx.evaluation;
   const { snapshots } = app.ctx.replay;
   const { setsFingerprint } = app.ctx.knowledge;
-  const { analysisAt, played } = usePlayedChoices(app);
+  const { analysisAt, standsInAt, played } = usePlayedChoices(app);
   const { makeReplayAcquire } = app.engine.acquire;
   const { effectiveTera, effectiveSleepClause, effectiveRuleset } = app.engine.evalView;
   const unavailable = app.engine.smogonPending ? 'Waiting for Smogon data: the position would be built without the guessed sets.' : null;
@@ -156,11 +162,11 @@ export function useWinPaths(app: AppController, replayData: ReplayData): WinPath
     setHeld({ replayId, call, run: { turn, side, steps: [], status: 'positioning', from, question } });
     const request = winPathsRequest({
       side, turn, result: graph.results[turn - 1], analysis: analysisAt(turn),
-      tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, proof: question === 'proof',
+      tera: effectiveTera, sleepClause: effectiveSleepClause, ruleset: effectiveRuleset, proof: question === 'proof', playedStandsIn: standsInAt(turn, side),
     });
     const key = winPathsStoreKey(turnCacheKey(replayId, turn, snapshots.length, setsFingerprint), effectiveRuleset, request);
     void answer(key, request, effectiveRuleset, { reading, controller, update, client: () => (clientRef.current ??= new EvalWorkerClient()), position: makeReplayAcquire(turn) });
-  }, [reading, offered, proofAt, replayId, snapshots.length, setsFingerprint, graph.results, analysisAt, effectiveTera, effectiveSleepClause, effectiveRuleset, makeReplayAcquire]);
+  }, [reading, offered, proofAt, replayId, snapshots.length, setsFingerprint, graph.results, analysisAt, standsInAt, effectiveTera, effectiveSleepClause, effectiveRuleset, makeReplayAcquire]);
 
   const run = held && held.replayId === replayId ? held.run : null;
   return useMemo(() => ({ endgame, offered, run, reading, unavailable, proofAt, ...played, show, hide }), [endgame, offered, run, reading, unavailable, proofAt, played, show, hide]);
