@@ -1596,6 +1596,7 @@ exports.BattlePokemonSprites = {
 	ramnarokradiant:{num:-78},
 	scraptor:{num:-79},
 	obliteryx:{num:-80},
+	mysteria:{num:-81},
 	pokestarsmeargle:{num:-5000,front:{w:96,h:96},back:{w:96,h:96}},
 	pokestarufo:{num:-5001,front:{w:179,h:119},back:{w:179,h:119}},
 	pokestarufopropu1:{num:-5001},
