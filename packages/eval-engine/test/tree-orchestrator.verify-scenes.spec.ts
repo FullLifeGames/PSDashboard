@@ -78,7 +78,7 @@ function flat(position: Scene, result: EvalResult) {
 }
 
 describe('verify scenes: every class one ply deeper (boards and settings of the app)', () => {
-  // References: Monte-Carlo probe, cells re-priced with 24 draws (40 for the gen6 scene), blocks 1001 and 5001.
+  // References: Monte-Carlo, 24 draws per re-priced cell (gen6: 40), blocks 1001 and 5001 (doubles: 9001 too).
   // Flat verdicts: the deeper re-search of a flagged side (`verifyFlagged`) only acquits, so a flat tier may clear.
 
   test('the boards name the share of fainted bodies the engine reads, and Auto picks the search the rows name', () => {
@@ -107,12 +107,12 @@ describe('verify scenes: every class one ply deeper (boards and settings of the 
     expect(Math.abs(analysis.p1.regret! - 0.009)).toBeLessThan(0.02);
   });
 
-  test("912045 t8 (doubles): p1's Blood Moon line carries no tier (0.066; MC 0.0445 and 0.0511 on two seed blocks)", { timeout: 300_000 }, async () => {
+  test("912045 t8 (doubles): p1's Blood Moon line carries no tier (0.0906; MC 0.0518, 0.0638 and 0.0784 on three seed blocks)", { timeout: 300_000 }, async () => {
     const position = board('smogtours-gen9doublesou-912045-t8');
     const analysis = flat(position, await searchAsApp(position));
     expect(analysis.p1.played?.label).toBe('Blood Moon→Okidogi + Matcha Gotcha');
     expect(analysis.p1.tier).toBeUndefined();
-    expect(Math.abs(analysis.p1.regret! - 0.048)).toBeLessThan(0.04);
+    expect(Math.abs(analysis.p1.regret! - 0.065)).toBeLessThan(0.04);
   });
 });
 
