@@ -58,17 +58,22 @@ export function useOpenAddress(inputs: OpenAddressInputs): { missingGame: string
 export interface TurnInAddressInputs {
   embed: boolean;
   replayId: string | null;
+  byLink: boolean;
+  /** The turn on screen; 0 is Turn 0, which the address writes as turn 1. */
   turn: number | null;
 }
 
-export function useTurnInAddress({ embed, replayId, turn }: TurnInAddressInputs): void {
+export function useTurnInAddress({ embed, replayId, byLink, turn }: TurnInAddressInputs): void {
   useEffect(() => {
     if (embed || replayId === null || turn === null || sharedBranchInAddress()) return;
     const pairs = window.location.search.slice(1).split('&');
     const at = pairs.findIndex(pair => pair.split('=')[0] === 'turn');
     if (at < 0) return;
-    pairs[at] = `turn=${turn}`;
-    const next = `${window.location.pathname}?${pairs.join('&')}${window.location.hash}`;
+    const named = byLink || replayId.startsWith('newgame-');
+    if (named) pairs[at] = `turn=${Math.max(1, turn)}`;
+    else pairs.splice(at, 1);
+    const query = pairs.join('&');
+    const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(window.history.state, '', next);
-  }, [embed, replayId, turn]);
+  }, [embed, replayId, byLink, turn]);
 }

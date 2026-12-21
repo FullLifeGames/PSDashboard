@@ -117,7 +117,7 @@ describe('what the address opens at start', () => {
 
 describe('the turn the address carries', () => {
   const full = 'gen9ou-123-abc123pw';
-  const follow = (props: { turn: number | null; replayId?: string | null; embed?: boolean }) => renderHook((p: typeof props) => useTurnInAddress({ embed: false, replayId: full, ...p }), { initialProps: props });
+  const follow = (props: { turn: number | null; replayId?: string | null; embed?: boolean; byLink?: boolean }) => renderHook((p: typeof props) => useTurnInAddress({ embed: false, replayId: full, byLink: true, ...p }), { initialProps: props });
 
   test('an address with &turn= follows the turn on screen without a new history entry; the rest stays byte for byte', () => {
     at(`/app/?replay=https%3A%2F%2Freplay.pokemonshowdown.com%2F${full}&turn=5&keep=a%20b#top`);
@@ -142,5 +142,28 @@ describe('the turn the address carries', () => {
     follow({ turn: 8, replayId: null });
     follow({ turn: null });
     expect(window.location.search).toBe('?replay=gen9ou-1&turn=3');
+  });
+
+  test('Turn 0 writes turn=1, because the link has no way to name Turn 0 and a reload opens turn 1', () => {
+    at(`/?replay=${full}&turn=8`);
+    const { rerender } = follow({ turn: 8 });
+    rerender({ turn: 0 });
+    expect(window.location.search).toBe(`?replay=${full}&turn=1`);
+  });
+
+  test('a loaded file names no replay, so its address loses the turn pair and keeps the rest', () => {
+    at(`/app/?turn=8&keep=1#top`);
+    follow({ turn: 3, byLink: false });
+    expect(window.location.search).toBe('?keep=1');
+    expect(window.location.pathname + window.location.hash).toBe('/app/#top');
+    at('/?turn=2');
+    follow({ turn: 4, byLink: false });
+    expect(window.location.search).toBe('');
+  });
+
+  test('a saved game keeps following the turn in its address', () => {
+    at('/?game=newgame-1&turn=2');
+    follow({ turn: 6, replayId: 'newgame-1', byLink: false });
+    expect(window.location.search).toBe('?game=newgame-1&turn=6');
   });
 });
