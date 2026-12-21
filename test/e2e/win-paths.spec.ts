@@ -58,7 +58,7 @@ for (const game of GAMES) {
     const titles = await steps.locator('.ps-winpaths-step-title').allTextContents();
     expect(titles[0]).toMatch(/^1 · (A stronger play|The best chance)$/);
     expect(titles.slice(1)).toEqual(['2 · Luck', `3 · A mistake by ${winner}`]);
-    const sentences = /^(None within 3 turns\.|None within 3 turns at 1 in 1,000 or better\.|Stopped at the search limit; nothing found so far\.)$/;
+    const sentences = /^(None within 3 turns\.|None within 3 turns at 1 in 1,000 or better\.|Stopped at the search limit; (nothing found so far|the proof above wins in \d+ % of the dice)\.)$/;
     const summary: string[] = [];
     for (const kind of ['stronger', 'luck', 'mistake']) {
       const step = win.locator(`[data-step="${kind}"]`);
@@ -131,7 +131,7 @@ for (const game of PROOF_GAMES) {
     const win = panel.getByRole('region', { name: `How does ${player} win?` });
     await guard.race(expect(win.locator('[data-step]')).toHaveCount(1, { timeout: 60_000 }));
     await expect(win.locator('.ps-winpaths-step-title')).toHaveText('The proof\'s line');
-    await expect(win.locator('.ps-winpaths-headline')).toContainText(/^The engine proved the win in \d+ % of the dice whatever .+ plays.*is one way to reach it(; the line below wins within \d+ turns?)?\./);
+    await expect(win.locator('.ps-winpaths-headline')).toContainText(/^The engine proved the win in \d+ % of the dice whatever .+ plays.*is one way to reach it(; the line below wins within \d+ turns?( if .+ rolls\))?)?\./);
     await expect(win.getByRole('group', { name: 'Endgame turn' })).toHaveCount(0);
     guard.assertClean();
     guard.pause();

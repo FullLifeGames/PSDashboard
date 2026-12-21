@@ -26,6 +26,7 @@ export interface WinPathsViewContext {
   question?: 'lost' | 'proof';
   turns?: number;
   mass?: number;
+  proofMass?: number;
   playedLabel: string | null;
   /** The loser was knocked out before it moved: `playedLabel` stands in for a choice the log does not show. */
   playedNeverActed?: boolean;
@@ -50,7 +51,7 @@ const FAILED = 'This step could not run.';
 
 function emptySentence(step: WinStep, ctx: WinPathsViewContext): string | null {
   if (step.status === 'found') return null;
-  if (step.status === 'stopped') return STOPPED;
+  if (step.status === 'stopped') return ctx.proofMass !== undefined && isBestChance(step, ctx) ? `Stopped at the search limit; the proof above wins in ${proofShare(ctx.proofMass)} of the dice.` : STOPPED;
   if (step.status === 'failed') return FAILED;
   if (ctx.question === 'proof') return noProof(ctx.turns ?? TURNS);
   return step.kind === 'luck' ? NONE_LUCK : NONE;
@@ -164,15 +165,23 @@ function restsOn(block: LineBlockView | null): string {
   return dice.length > 0 ? `It rests on ${dice.join('; ')}.` : '';
 }
 
-const diceClause = (block: LineBlockView | null): string =>
-  shownDice(block).flatMap(chip => /^.+: crit \((\d+)%\)$/.exec(chip)?.[1] ?? []).map(percent => `a ${percent} % critical hit`).join(' and ');
+const koClause = (chip: string): string[] => {
+  const match = /^(.+): (KO|no KO) \((\d+ of \d+ rolls)\)$/.exec(chip);
+  return match ? [`if ${match[1]} ${match[2] === 'KO' ? 'knocks out' : 'does not KO'} (${match[3]})`] : [];
+};
+
+function diceClause(block: LineBlockView | null): string {
+  const chips = shownDice(block);
+  const crits = chips.flatMap(chip => /^.+: crit \((\d+)%\)$/.exec(chip)?.[1] ?? []).map(percent => `a ${percent} % critical hit`);
+  return [...(crits.length > 0 ? [`on ${crits.join(' and ')}`] : []), ...chips.flatMap(koClause)].join(' and ');
+}
 
 function strongerHeadline(step: WinStep, ctx: WinPathsViewContext, opponent: string, block: LineBlockView | null): string | null {
   const own = step.line?.label ?? 'This choice';
   const sampled = step.caveat === undefined ? (ctx.doubles ? CAVEAT_SUFFIX['sampled-rolls'] : '') : CAVEAT_SUFFIX[step.caveat] ?? '';
   const turns = turnWords(stepTurns(step, ctx));
   const dice = diceClause(block);
-  const reach = lineNoteOf(step, ctx) === null ? `; the line below wins within ${turns}${dice ? ` on ${dice}` : ''}` : '';
+  const reach = lineNoteOf(step, ctx) === null ? `; the line below wins within ${turns}${dice ? ` ${dice}` : ''}` : '';
   const wins = ctx.question === 'proof' && ctx.mass !== undefined
     ? `The engine proved the win in ${proofShare(ctx.mass)} of the dice whatever ${opponent} plays${sampled}. ${own} is one way to reach it${reach}.`
     : step.chance === undefined ? '' : `${own} wins within ${turns} in ${chanceText(step.chance)} of the dice whatever ${opponent} plays${sampled}.`;

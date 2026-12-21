@@ -257,7 +257,7 @@ describe('the winner\'s line on the turn card', () => {
     const panel = screen.getByRole('region', { name: 'How does Pepitopalotin win?' });
     expect(within(panel).getByText('The proof\'s line')).toBeInTheDocument();
     expect(panel.querySelectorAll('[data-step]')).toHaveLength(1);
-    expect(within(panel).getByText('The engine proved the win in 100 % of the dice whatever Tzon plays. Hydro Pump is one way to reach it; the line below wins within 1 turn. Pepitopalotin played this choice.')).toBeInTheDocument();
+    expect(within(panel).getByText('The engine proved the win in 100 % of the dice whatever Tzon plays. Hydro Pump is one way to reach it; the line below wins within 1 turn if Brave Bird knocks out (10 of 16 rolls). Pepitopalotin played this choice.')).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: '▶ Play' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Endgame turn' })).toBeNull();
     expect(screen.queryByText(/^A sequence/)).toBeNull();
@@ -316,7 +316,7 @@ describe('the winner\'s line on the turn card', () => {
     rerender(<WinPathsEntry turn={10} host={open} playerNames={names} doubles={doubles} />);
     const panel = screen.getByRole('region', { name: `How does ${winner} win?` });
     const headline = panel.querySelector('.ps-winpaths-headline') as HTMLElement;
-    expect(headline.textContent).toMatch(new RegExp(`^The engine proved the win in 59 % of the dice whatever ${loser} plays${sampled.replace(/[()]/g, '\\$&')}\\. .+ is one way to reach it; the line below wins within 1 turn\\.`));
+    expect(headline.textContent).toMatch(new RegExp(`^The engine proved the win in 59 % of the dice whatever ${loser} plays${sampled.replace(/[()]/g, '\\$&')}\\. .+ is one way to reach it; the line below wins within 1 turn if .+ knocks out \\(\\d+ of 16 rolls\\)\\.`));
     expect(headline.textContent).not.toContain('4.2');
     expect(headline.textContent?.match(/%/g)).toHaveLength(1);
   });
