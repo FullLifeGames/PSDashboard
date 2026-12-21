@@ -56,6 +56,13 @@ function useRequestedTurnOf(ctx: ReplayContext, maxTurn: number, landOnTurn: (tu
   useRequestedTurn({ requestedReplay, requestedTurn, replayId: replayData ? replayLinkId(replayData) : null, maxTurn, landOnTurn });
 }
 
+function useTurnInAddressOf(ctx: ReplayContext, viewTurn: number) {
+  const { embed, replayData } = ctx.replay;
+  const { branching, variationStartTurn } = ctx.branch;
+  const shown = branching ? variationStartTurn ?? viewTurn : viewTurn;
+  useTurnInAddress({ embed, replayId: replayData ? replayLinkId(replayData) : null, turn: replayData ? Math.max(1, shown) : null });
+}
+
 export function useTimelineController(ctx: ReplayContext, transients: Transients) {
   const { replayData, snapshots } = ctx.replay;
   const { branching, variationStartTurn, history, stopBranch } = ctx.branch;
@@ -110,10 +117,7 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
     if (tip !== null) landOnTurn(tip);
   }, [replayData?.id, stopBranch, resetPointer, setBranchDivergence, branchWindowOpenRef, takeLanding, landOnTurn]);
   useRequestedTurnOf(ctx, maxTurn, landOnTurn);
-  useTurnInAddress({
-    embed: ctx.replay.embed, replayId: replayData ? replayLinkId(replayData) : null,
-    turn: replayData ? Math.max(1, branching ? variationStartTurn ?? timeline.viewTurn : timeline.viewTurn) : null,
-  });
+  useTurnInAddressOf(ctx, timeline.viewTurn);
 
   return { timeline, deviation, evalResultMatchesView, liveEvalStatus, tipEvalStatus, discardVariation };
 }
