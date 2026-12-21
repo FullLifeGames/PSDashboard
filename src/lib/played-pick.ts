@@ -12,9 +12,12 @@ export interface PlayedPick {
 }
 
 /** Doubles carry one pick per slot (`p1Slots`, index 0 = slot A); singles the side's pick alone. */
+export interface HeldMark { reason: string; named?: string }
+
 export interface PlayedAtPosition {
   p1: PlayedPick | null;
   p2: PlayedPick | null;
   p1Slots?: (PlayedPick | null)[];
   p2Slots?: (PlayedPick | null)[];
+  held?: { p1?: (HeldMark | null)[]; p2?: (HeldMark | null)[] };
 }

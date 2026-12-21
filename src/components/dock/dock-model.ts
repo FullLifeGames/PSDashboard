@@ -3,7 +3,7 @@ import type {
 } from '@fulllifegames/eval-engine';
 import type { SideDamage, SpreadTargetDamage } from '../../lib/branch-damage';
 import type { Gimmick } from '../../hooks/useSideControlsState';
-import type { PlayedAtPosition, PlayedPick } from '../../lib/played-pick';
+import type { HeldMark, PlayedAtPosition, PlayedPick } from '../../lib/played-pick';
 import type { SeedChoices, SideChoices } from '../../lib/dock-seed';
 import { withDeferred } from '../../lib/dock-fill';
 import type { DockFillView } from '../../hooks/useDockFill';
@@ -129,13 +129,17 @@ function playedIn(side: Side, played: PlayedAtPosition | null | undefined, slot:
   return side === 'p1' ? playedOfSlot(played.p1Slots, played.p1, slot) : playedOfSlot(played.p2Slots, played.p2, slot);
 }
 
+function heldIn(side: Side, played: PlayedAtPosition | null | undefined, slot: number): HeldMark | null {
+  return played?.held?.[side]?.[slot] ?? null;
+}
+
 function damageOf(damage: SideDamage, slot: number) {
   return { dmg: damage.default[slot] ?? [], spread: damage.spread[slot] ?? {}, targets: damage.targets[slot] ?? {} };
 }
 
 function chipOf(
   side: Side, slot: number, view: SideView, args: DockModelArgs,
-  facts: { forceSwitch: boolean; nobodyLeft: boolean; partnerSwitching: boolean; commanding: boolean; played: PlayedPick | null },
+  facts: { forceSwitch: boolean; nobodyLeft: boolean; partnerSwitching: boolean; commanding: boolean; played: PlayedPick | null; held: HeldMark | null },
 ) {
   const { seed, fill } = args;
   const pending = view.choices[slot] ?? null;
@@ -167,7 +171,7 @@ function slotModel(side: Side, slot: number, view: SideView, args: DockModelArgs
     modifiers: view.modifiersBySlot[slot] ?? EMPTY_MODIFIERS, gimmick: gimmickFor(side, slot),
     ...damageOf(view.damage, slot),
     played: pick,
-    ...chipOf(side, slot, view, args, { forceSwitch, nobodyLeft, partnerSwitching: view.forceSwitches.some(Boolean), commanding, played: pick }),
+    ...chipOf(side, slot, view, args, { forceSwitch, nobodyLeft, partnerSwitching: view.forceSwitches.some(Boolean), commanding, played: pick, held: heldIn(side, played, slot) }),
     foeHp: view.foeHp,
   };
 }

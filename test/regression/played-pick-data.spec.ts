@@ -143,3 +143,20 @@ describe.skipIf(sampled.length === 0)(`a sample of .fit-corpus (${sampled.length
     expect(turns).toBeGreaterThan(0);
   });
 });
+
+describe('the held marks of a logged turn', () => {
+  const singles = ['|move|p1a: Chien-Pao|Icicle Crash|p2a: Rillaboom', '|cant|p2a: Rillaboom|flinch'];
+  const doubles = ['|move|p1a: Chien-Pao|Icicle Crash|p2a: Rillaboom', '|move|p1b: Zamazenta|Protect|p1b: Zamazenta', '|cant|p2a: Rillaboom|flinch', '|move|p2b: Ogerpon|Spore|p1a: Chien-Pao'];
+  const rules = { gen: 9, mod: undefined } as const;
+
+  test('singles: the flinched side carries its mark and the mover none', () => {
+    const record = playedFromLines(singles, false, lines => parsePlayedActions(lines, rules), parsePlayedActionsDoubles);
+    expect(record?.held?.p2?.[0]).toMatchObject({ reason: 'flinch' });
+    expect(record?.held?.p1?.[0] ?? null).toBeNull();
+  });
+
+  test('doubles: the mark sits on the flinched slot', () => {
+    const record = playedFromLines(doubles, true, lines => parsePlayedActions(lines, rules), parsePlayedActionsDoubles);
+    expect(record?.held?.p2?.map(mark => mark?.reason ?? null)).toEqual(['flinch', null]);
+  });
+});
