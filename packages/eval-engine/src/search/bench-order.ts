@@ -16,7 +16,6 @@ export interface BenchOrder {
   readonly toGiven: readonly [readonly number[], readonly number[]];
   /** Per side, the canonical slot index of each given slot index (0-based). */
   readonly toCanonical: readonly [readonly number[], readonly number[]];
-  /** At a Team Preview with more bodies than the pick size: leads per choice and bodies brought; else null. */
   readonly preview: { readonly leads: number; readonly pick: number } | null;
 }
 
@@ -90,7 +89,6 @@ export function benchOrder(serialized: string): BenchOrder | null {
   return last.order;
 }
 
-// Side.chooseTeam (@pkmn/sim side.js) fills the back of a short `team` choice with the lowest unused party slots.
 function toGivenTeam(choice: string, order: BenchOrder, side: 0 | 1): string {
   const { leads, pick } = order.preview!;
   const canonical = [...choice.slice(5)].slice(0, leads).map(Number);
