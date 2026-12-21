@@ -85,8 +85,8 @@ export function orderTeams(params: ReconstructParams): { orderedP1: PokemonSet[]
   const leadsFor = (replayLeads: PokemonIdent[], override: string[] | null | undefined): PokemonIdent[] =>
     override && override.length > 0 ? override.map(name => ({ name, species: name })) : replayLeads;
   const { p1: orderedP1, p2: orderedP2 } = trimTeamsToBring(
-    reorderForLeads(params.p1Team, leadsFor(p1Leads, params.leadOverride?.p1)),
-    reorderForLeads(params.p2Team, leadsFor(p2Leads, params.leadOverride?.p2)),
+    reorderForLeads(params.p1Team, leadsFor(p1Leads, params.leadOverride?.p1), rules),
+    reorderForLeads(params.p2Team, leadsFor(p2Leads, params.leadOverride?.p2), rules),
     params.bringOnly, rules,
   );
   return { orderedP1, orderedP2 };
