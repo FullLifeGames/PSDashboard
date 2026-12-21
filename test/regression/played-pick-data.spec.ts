@@ -30,10 +30,15 @@ const SLOT = /^(p[12])([ab]): /;
 function expectedPick(lines: string[], side: 'p1' | 'p2', slot: number): Expected | null {
   const ref = `${side}${'ab'[slot]}`;
   let modifier: Expected['modifier'];
+  let aMoveRan = false;
   for (const line of lines) {
     const parts = line.split('|');
     const tag = parts[1];
-    if (!(parts[2] ?? '').startsWith(`${ref}: `)) continue;
+    const blockedAnotherSlot = tag === 'cant' && parts.some(part => part.startsWith('[of] '));
+    if (blockedAnotherSlot || !(parts[2] ?? '').startsWith(`${ref}: `)) {
+      aMoveRan ||= tag === 'move' || tag === 'cant';
+      continue;
+    }
     if (tag === '-terastallize') modifier = 'terastallize';
     else if (tag === '-mega') modifier = 'mega';
     else if (tag === '-burst') modifier = 'ultra';
@@ -42,7 +47,7 @@ function expectedPick(lines: string[], side: 'p1' | 'p2', slot: number): Expecte
       const target = SLOT.exec(parts[4] ?? '');
       const targetLoc = target ? (target[1] === side ? -(target[2].charCodeAt(0) - 97 + 1) : target[2].charCodeAt(0) - 97 + 1) : null;
       return { kind: 'move', name: parts[3], targetLoc, ...(modifier ? { modifier } : {}) };
-    } else if (tag === 'switch') return { kind: 'switch', name: parts[2].replace(SLOT, '') };
+    } else if (tag === 'switch') return aMoveRan ? null : { kind: 'switch', name: parts[2].replace(SLOT, '') };
   }
   return null;
 }
