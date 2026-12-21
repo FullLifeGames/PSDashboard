@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { Battle, Dex, type PokemonSet } from '@pkmn/sim';
+import { Battle, Dex, TeamValidator, type PokemonSet } from '@pkmn/sim';
 import { deserializeBattleExact, serializeBattleStable } from '../src/forward/serialize';
 import { loadSimMods, simModsReady } from '../src/forward/sim-mods';
 
@@ -22,12 +22,22 @@ describe('the Champions mod is loaded before a Champions battle', () => {
     expect(() => deserializeBattleExact(JSON.stringify({ formatid: 'gen9championsdoublescustomgame' }))).toThrow(/needs the Champions mod/);
   });
 
+  test('the team validator of a Champions format throws before the mod loads', () => {
+    expect(() => new TeamValidator('gen9championsvgc2026regmd')).toThrow(/should be a 'Format'/);
+  });
+
   test('a Reg M-B position needs the mod too, and loading it registers every Champions regulation at once', async () => {
     expect(simModsReady('gen9championsvgc2026regmb')).toBe(false);
     expect(() => deserializeBattleExact(JSON.stringify({ formatid: 'gen9championsvgc2026regmb' }))).toThrow(/needs the Champions mod/);
     await loadSimMods('gen9championsvgc2026regmb');
     expect(simModsReady('gen9championsvgc2026regmb')).toBe(true);
     expect([Dex.dexes.champions?.currentMod, Dex.dexes.championsregmb?.currentMod]).toEqual(['champions', 'championsregmb']);
+  });
+
+  test('the team validator of a Champions format reads a team once the mod loads', () => {
+    const validator = new TeamValidator('gen9championsvgc2026regmd');
+    expect(validator.format.id).toBe('gen9championsvgc2026regmd');
+    expect(validator.validateTeam([set('Garchomp', ['Earthquake', 'Dragon Claw', 'Protect', 'Rock Slide'])])).toContain('You must bring at least 6 Pokémon (your team has 1).');
   });
 
   test('registering the Champions mod leaves a gen9ou battle as it was', async () => {
