@@ -29,8 +29,13 @@ const inlineHeaderStyle: React.CSSProperties = {
 const DIALOG_BACKGROUND = '#2a3a5c';
 const dialogHeaderStyle: React.CSSProperties = {
   padding: '3px 6px', fontWeight: 'normal', color: '#cde', textAlign: 'left', verticalAlign: 'top',
-  background: DIALOG_BACKGROUND, position: 'sticky', overflowWrap: 'anywhere',
+  background: DIALOG_BACKGROUND, position: 'sticky', overflowWrap: 'normal',
 };
+
+function Label({ text }: { text: string }) {
+  const parts = text.split(/(?<=\S)→(?=\S)/);
+  return parts.length === 1 ? text : parts.map((part, index) => (index === 0 ? part : <span key={index}>→<wbr />{part}</span>));
+}
 
 const mixBadge = (mix: number | undefined) =>
   mix !== undefined && mix >= 0.005 ? ` ${Math.round(mix * 100)}%` : '';
@@ -122,7 +127,7 @@ function ColumnHeader({ matrix, playerNames, j, marks, dialog }: Pick<MatrixTabl
   if (!dialog) {
     return (
       <th scope="col" style={inlineHeaderStyle} title={title}>
-        {label}
+        <Label text={label} />
         <span style={{ color: '#778' }}>{mixBadge(matrix.mixes.p2[j])}</span>
       </th>
     );
@@ -132,7 +137,7 @@ function ColumnHeader({ matrix, playerNames, j, marks, dialog }: Pick<MatrixTabl
       scope="col" title={title}
       style={{ ...dialogHeaderStyle, top: 0, zIndex: 2, minWidth: 96, maxWidth: 150, boxShadow: marks?.playedColumn === j ? `inset 0 -2px 0 ${ACCENT}` : undefined }}
     >
-      <div>{label}</div>
+      <div><Label text={label} /></div>
       <HeaderTags mix={matrix.mixes.p2[j]} played={marks?.playedColumn === j} fits={!!marks?.fits.p2} best={marks?.bestColumn === j} />
     </th>
   );
@@ -144,7 +149,7 @@ function RowHeader({ matrix, playerNames, i, marks, dialog }: Pick<MatrixTablePr
   if (!dialog) {
     return (
       <th scope="row" style={inlineHeaderStyle} title={title}>
-        {label}
+        <Label text={label} />
         <span style={{ color: '#778' }}>{mixBadge(matrix.mixes.p1[i])}</span>
       </th>
     );
@@ -154,7 +159,7 @@ function RowHeader({ matrix, playerNames, i, marks, dialog }: Pick<MatrixTablePr
       scope="row" title={title}
       style={{ ...dialogHeaderStyle, left: 0, zIndex: 1, minWidth: 150, maxWidth: 220, boxShadow: marks?.playedRow === i ? `inset -2px 0 0 ${ACCENT}` : undefined }}
     >
-      <div>{label}</div>
+      <div><Label text={label} /></div>
       <HeaderTags mix={matrix.mixes.p1[i]} played={marks?.playedRow === i} fits={!!marks?.fits.p1} best={marks?.bestRow === i} />
     </th>
   );
