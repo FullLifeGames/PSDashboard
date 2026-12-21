@@ -51,7 +51,11 @@ const FAILED = 'This step could not run.';
 
 function emptySentence(step: WinStep, ctx: WinPathsViewContext): string | null {
   if (step.status === 'found') return null;
-  if (step.status === 'stopped') return ctx.proofMass !== undefined && isBestChance(step, ctx) ? `Stopped at the search limit; the proof above wins in ${proofShare(ctx.proofMass)} of the dice.` : STOPPED;
+  if (step.status === 'stopped') {
+    if (ctx.proofMass === undefined || !isBestChance(step, ctx)) return STOPPED;
+    const player = ctx.playerNames[ctx.side === 'p1' ? 0 : 1];
+    return `Stopped at the search limit; the engine proved that ${player} wins in ${proofShare(ctx.proofMass)} of the dice (turn ${ctx.turn}, "How does ${player} win from here?").`;
+  }
   if (step.status === 'failed') return FAILED;
   if (ctx.question === 'proof') return noProof(ctx.turns ?? TURNS);
   return step.kind === 'luck' ? NONE_LUCK : NONE;

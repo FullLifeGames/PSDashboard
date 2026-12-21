@@ -24,7 +24,8 @@ describe('the win-path words', () => {
     const never = { playedNeverActed: true, playedLabel: 'stayed in (KO’d before acting)', ...extra };
     const [stopped] = winStepViews([step('stronger', 'stopped')], ctx({ ...never, proofMass: 0.56 }));
     expect(stopped.title).toContain('The best chance');
-    expect(stopped.empty).toBe('Stopped at the search limit; the proof above wins in 56 % of the dice.');
+    const who = (extra as { playerNames?: string[] }).playerNames ? DOUBLES_NAMES[0] : SINGLES_NAMES[1];
+    expect(stopped.empty).toBe(`Stopped at the search limit; the engine proved that ${who} wins in 56 % of the dice (turn 23, "How does ${who} win from here?").`);
     const [alone] = winStepViews([step('stronger', 'stopped')], ctx(never));
     expect(alone.empty).toBe('Stopped at the search limit; nothing found so far.');
   });

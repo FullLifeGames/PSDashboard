@@ -58,7 +58,7 @@ for (const game of GAMES) {
     const titles = await steps.locator('.ps-winpaths-step-title').allTextContents();
     expect(titles[0]).toMatch(/^1 · (A stronger play|The best chance)$/);
     expect(titles.slice(1)).toEqual(['2 · Luck', `3 · A mistake by ${winner}`]);
-    const sentences = /^(None within 3 turns\.|None within 3 turns at 1 in 1,000 or better\.|Stopped at the search limit; (nothing found so far|the proof above wins in \d+ % of the dice)\.)$/;
+    const sentences = /^(None within 3 turns\.|None within 3 turns at 1 in 1,000 or better\.|Stopped at the search limit; (nothing found so far|the engine proved that .+ wins in \d+ % of the dice \(turn \d+, "How does .+ win from here\?"\))\.)$/;
     const summary: string[] = [];
     for (const kind of ['stronger', 'luck', 'mistake']) {
       const step = win.locator(`[data-step="${kind}"]`);
