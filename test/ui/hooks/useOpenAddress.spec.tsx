@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
-import { useOpenAddress } from '../../../src/hooks/useOpenAddress';
+import { useOpenAddress, useTurnInAddress } from '../../../src/hooks/useOpenAddress';
 import { savedRecord } from '../fixtures/saved-game';
 
 type Inputs = Parameters<typeof useOpenAddress>[0];
@@ -113,4 +113,34 @@ describe('what the address opens at start', () => {
     expect(shared.result.current.missingGame).toBeNull();
     expect(openRecord).not.toHaveBeenCalled();
   }, 60_000);
+});
+
+describe('the turn the address carries', () => {
+  const full = 'gen9ou-123-abc123pw';
+  const follow = (props: { turn: number | null; replayId?: string | null; embed?: boolean }) => renderHook((p: typeof props) => useTurnInAddress({ embed: false, replayId: full, ...p }), { initialProps: props });
+
+  test('an address with &turn= follows the turn on screen without a new history entry; the rest stays byte for byte', () => {
+    at(`/app/?replay=https%3A%2F%2Freplay.pokemonshowdown.com%2F${full}&turn=5&keep=a%20b#top`);
+    const before = window.history.length;
+    const { rerender } = follow({ turn: 5 });
+    expect(window.location.search).toBe(`?replay=https%3A%2F%2Freplay.pokemonshowdown.com%2F${full}&turn=5&keep=a%20b`);
+    rerender({ turn: 6 });
+    rerender({ turn: 1 });
+    rerender({ turn: 9 });
+    expect(window.location.search).toBe(`?replay=https%3A%2F%2Freplay.pokemonshowdown.com%2F${full}&turn=9&keep=a%20b`);
+    expect(window.location.pathname + window.location.hash).toBe('/app/#top');
+    expect(window.history.length).toBe(before);
+  });
+
+  test('an address without &turn= stays without it, and so do embed, no replay and an unknown turn', () => {
+    at(`/?replay=${full}`);
+    const { rerender } = follow({ turn: 4 });
+    rerender({ turn: 7 });
+    expect(window.location.search).toBe(`?replay=${full}`);
+    at('/?replay=gen9ou-1&turn=3');
+    follow({ turn: 8, embed: true });
+    follow({ turn: 8, replayId: null });
+    follow({ turn: null });
+    expect(window.location.search).toBe('?replay=gen9ou-1&turn=3');
+  });
 });

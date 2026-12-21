@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 
 interface ConfirmBannerProps {
   message: string;
@@ -7,9 +7,13 @@ interface ConfirmBannerProps {
   proceedLabel?: string;
 }
 
+function answers(run: () => void) {
+  return (event: MouseEvent<HTMLButtonElement>) => { if (event.detail < 2) run(); };
+}
+
 const KEEP_WORDS = { whiteSpace: 'nowrap', flexShrink: 0 } as const;
 
-/** Inline confirm before an action that discards work. */
+/** Inline confirm before an action that discards work; the second click of a double click answers nothing. */
 export function ConfirmBanner({ message, onProceed, onCancel, proceedLabel = 'Replace' }: ConfirmBannerProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
@@ -25,14 +29,14 @@ export function ConfirmBanner({ message, onProceed, onCancel, proceedLabel = 'Re
     >
       <span style={{ flex: '1 1 12em' }}>{message}</span>
       <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-        <button type="button" className="ps-btn ps-btn-red" style={KEEP_WORDS} onClick={onProceed}>
+        <button type="button" className="ps-btn ps-btn-red" style={KEEP_WORDS} onClick={answers(onProceed)}>
           {proceedLabel}
         </button>
         <button
           type="button"
           className="ps-btn"
           style={KEEP_WORDS}
-          onClick={onCancel}
+          onClick={answers(onCancel)}
         >
           Cancel
         </button>

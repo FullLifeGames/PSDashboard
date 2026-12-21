@@ -175,7 +175,7 @@ A game record in the browser's storage (`ps-replay-interceptor:game:<id>`). The 
 The seed of the dice of a new game's simulator. Start draws a fresh one and shows it in the dialog, where "New seed" draws another and a typed or pasted seed is checked (four numbers or a sodium seed; an empty field means a fresh seed). The same seed, teams and choices roll the same dice. A variation of a game plays the game's own dice up to the change and what the seed gives after it. Saved rows and share links show the seed.
 
 **Turn link**:
-The address `?replay=<id>&turn=<n>`, which opens a replay on turn `n`. A `#branch=` share link or a saved game named in the same address takes precedence and brings its own turn.
+The address `?replay=<id>&turn=<n>`, which opens a replay on turn `n`. A `#branch=` share link or a saved game named in the same address takes precedence and brings its own turn. While the address carries `turn`, it follows the turn on screen.
 
 **Share link**:
 A URL with the sharer's branch in its hash. Version 1 holds a replay's branch (the replay id, the executed choices and the final log). Version 2 holds a game: the format, both teams, the seed, the played choices, the open variation and the turn on screen, and the reader plays it on its own simulator (ADR 0014). Opening a link of the open game opens its branch in that game; any other game link opens a copy.

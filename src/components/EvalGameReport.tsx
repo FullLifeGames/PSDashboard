@@ -98,7 +98,7 @@ function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor, slotName
       <span style={{ color: '#cde' }}>T{misplay.turn}</span>
       <SettingsBadge turn={misplay.turn} settingsFor={settingsFor} />
       <span style={{ color: tone }}>{playerNames[sideIndex(misplay.side)]}</span>
-      <span style={{ color: '#aab' }}>
+      <span className="ps-eval-report-moment-move" style={{ color: '#aab' }}>
         {misplay.neverActed ? neverActedText({ played: { ev: misplay.neverActed.ev }, faintedFraction: misplay.neverActed.faintedFraction }, slotNames?.[0]) : misplay.noChoice ? `${misplay.played} · ${noChoiceText(misplay.noChoice, slotNames)}` : misplay.played}
       </span>
       {misplay.sacrifice
@@ -106,7 +106,7 @@ function MisplayChip({ misplay, playerNames, onSelectTurn, settingsFor, slotName
         : misplay.riskUnpunished
           ? <span style={{ color: tone }}>risk (unpunished)</span>
           : (
-            <span style={{ color: '#778' }}>
+            <span className="ps-eval-report-moment-move" style={{ color: '#778' }}>
               {misplay.tier === 'blunder' ? 'blunder · better: ' : 'better: '}{misplay.better}
             </span>
           )}

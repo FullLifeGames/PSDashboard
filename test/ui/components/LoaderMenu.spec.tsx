@@ -133,6 +133,19 @@ describe('LoaderMenu with an unsaved variation open', () => {
     expect(wired.onLoad).toHaveBeenCalledWith('gen9ou-2');
   });
 
+  test('the second click of a double click on Load never answers the banner it opened', async () => {
+    const wired = props({ unsavedVariation: () => true });
+    render(<LoaderMenu {...wired} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Game' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Load' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard variation' }), { detail: 2 });
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(wired.onLoad).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 1 });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   test('a file dropped on the page opens the menu with the question and loads only after Discard variation', async () => {
     const wired = props({ unsavedVariation: () => true });
     render(<LoaderMenu {...wired} />);

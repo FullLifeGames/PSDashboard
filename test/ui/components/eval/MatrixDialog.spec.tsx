@@ -49,6 +49,16 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const headerOf = (table: HTMLElement, label: string) => within(table).getByText(label).closest('th')!;
 
 describe('MatrixDialogButton', () => {
+  test('a header label breaks after the arrow of a tight "Move→Target", never inside a name, and keeps its text', async () => {
+    const scene = doubles();
+    scene.result.matrix!.p2Labels[0] = 'Dire Claw→Rillaboom + Protect';
+    renderButton(scene);
+    await userEvent.click(screen.getByRole('button', { name: 'Open matrix' }));
+    const header = within(screen.getByRole('table')).getAllByRole('columnheader').find(th => th.textContent?.includes('Dire Claw→Rillaboom'))!;
+    expect(header.querySelectorAll('wbr')).toHaveLength(1);
+    expect(header.style.overflowWrap).toBe('normal');
+  });
+
   test('no matrix, no button', () => {
     renderButton({ result: evalResult('singles', { matrix: undefined }), analysis: singles().analysis });
     expect(screen.queryByRole('button', { name: 'Open matrix' })).toBeNull();
