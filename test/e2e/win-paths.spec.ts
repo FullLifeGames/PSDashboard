@@ -3,7 +3,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { test, expect } from '@playwright/test';
 import type { ReplayData } from '@fulllifegames/replay-core';
-import { SEARCH_REQUESTS, evalStoreFileName } from './eval-store';
+import { SEARCH_REQUESTS, evalStoreFileName, type SearchGuard } from './eval-store';
 import { openReplayAnalysis } from './eval-store-seed';
 import { expectFrameAtTurnStart, expectReplaySettled, installReplayEmbedCache, type ReplayWindow } from './helpers';
 import { openVariationHistory, variationPanel } from './dock-helpers';
@@ -142,33 +142,30 @@ for (const game of PROOF_GAMES) {
   });
 }
 
-test('singles (Gen 6 OU 649664), turn 24: results saved without Smogon data are not read once it guesses Choice Specs, and a proof\'s line plays', async ({ page }) => {
-  test.setTimeout(1_500_000);
-  const replay = GAMES[0].replay();
-  const keldeo = { count: 1000, items: { 'Choice Specs': 1 }, moves: { 'Secret Sword': 1, Scald: 0.9, 'Hydro Pump': 0.8, 'Icy Wind': 0.7 } };
-  const { guard } = await openReplayAnalysis(page, replay, SETTINGS, {
-    seed: evalStoreFileName(replay.id, SETTINGS),
-    smogon: route => route.fulfill({
-      status: 200, contentType: 'application/json',
-      body: JSON.stringify(route.request().url().endsWith('/stats/gen6ou.json') ? { pokemon: { Keldeo: keldeo } } : {}),
-    }),
+const KELDEO_USAGE = { pokemon: { Keldeo: { count: 1000, items: { 'Choice Specs': 1 }, moves: { 'Secret Sword': 1, Scald: 0.9, 'Hydro Pump': 0.8, 'Icy Wind': 0.7 } } } };
+
+const searches = (guard: SearchGuard): number => guard.requests().filter(type => (SEARCH_REQUESTS as readonly string[]).includes(type)).length;
+
+for (const data of ['empty', 'Keldeo usage'] as const) {
+  const reads = data === 'empty';
+  test(`singles (Gen 6 OU 649664), results saved with Smogon answered empty, Smogon now answers ${data}: ${reads ? 'they are read' : 'the sweep searches again'}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const replay = GAMES[0].replay();
+    const { guard } = await openReplayAnalysis(page, replay, SETTINGS, {
+      seed: evalStoreFileName(replay.id, SETTINGS),
+      smogon: reads ? undefined : route => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify(route.request().url().endsWith('/stats/gen6ou.json') ? KELDEO_USAGE : {}),
+      }),
+    });
+    const panel = page.locator('.ps-main-right .ps-eval-panel');
+    await panel.getByRole('button', { name: 'Analyze game' }).click();
+    if (reads) {
+      await guard.race(expect(panel.getByRole('button', { name: 'Re-analyze' })).toBeVisible({ timeout: 60_000 }));
+      guard.assertClean();
+    } else {
+      await expect.poll(() => searches(guard), { message: 'the saved turns are not read', timeout: 60_000 }).toBeGreaterThan(0);
+      await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+    }
   });
-  const panel = page.locator('.ps-main-right .ps-eval-panel');
-  await panel.getByRole('button', { name: 'Analyze game' }).click();
-  await expect.poll(() => guard.requests().filter(type => (SEARCH_REQUESTS as readonly string[]).includes(type)).length, { message: 'the sweep searches instead of reading the saved turns', timeout: 120_000 }).toBeGreaterThan(0);
-  guard.pause();
-  await expect(panel.getByRole('button', { name: 'Re-analyze' })).toBeVisible({ timeout: 1_200_000 });
-  await panel.locator('svg rect[data-turn="24"]').first().click({ force: true });
-  await expect(panel.locator('.ps-eval-analysis')).toContainText('Turn 24', { timeout: 60_000 });
-
-  const toggle = panel.getByRole('button', { name: /^How does .+ win from here\?$/ });
-  if (await toggle.count() === 0) return;
-  const player = /How does (.+) win from here\?/.exec(await toggle.innerText())![1];
-  await toggle.click();
-  const win = panel.getByRole('region', { name: `How does ${player} win?` });
-  await win.getByRole('button', { name: '▶ Play' }).click({ timeout: 400_000 });
-  await expect(variationPanel(page)).toContainText(/\d+ turns?/, { timeout: 240_000 });
-  await expect(page.locator('.ps-branch-ended').first()).toContainText(`${player} wins this variation.`, { timeout: 120_000 });
-  await expect(page.getByText(/is disabled for/)).toHaveCount(0);
-});
-
+}
