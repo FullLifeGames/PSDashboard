@@ -16,6 +16,7 @@ const RESTRICT_K = 8;
 const RESTRICT_K_DOUBLES = 16;
 const BASE_CORE_BUDGET = 12;
 const GIMMICK_CORE_BUDGET = 4;
+const EVOLVE_TOKENS = new Set(['mega', 'ultra']);
 
 function restrictCombined(
   position: SimPosition,
@@ -56,7 +57,25 @@ function restrictCombined(
 
   keepPlayedCore(options, restricted, scored, keep, bounds);
   if (root) coverEveryMove(restricted, scored, keep, bounds);
+  keepEvolved(restricted, scored, keep, bounds);
   return restricted;
+}
+
+const evolves = (choice: string): boolean => choice.split(/[ ,]+/).some(token => EVOLVE_TOKENS.has(token));
+
+// Without its Mega version a pair is misread: Aurora Veil needs the Snow that only Froslass-Mega's Snow Warning brings.
+function keepEvolved(
+  restricted: ChoiceOption[],
+  scored: { option: ChoiceOption; index: number; value: number }[],
+  keep: (PlayedAction | null)[] | undefined,
+  bounds: (SlotBound | null)[] | undefined,
+): void {
+  const evolved = scored.map(entry => entry.option).filter(option => evolves(option.choice));
+  if (evolved.length === 0) return;
+  const allowed = keep && bounds ? rowsWithinBounds(evolved, keep, bounds) : evolved;
+  const standing = new Set(restricted);
+  const cores = new Set(restricted.map(option => coreOf(option.choice)));
+  restricted.push(...allowed.filter(option => cores.has(coreOf(option.choice)) && !standing.has(option)));
 }
 
 const moveAt = (choice: string, slot: number): string | undefined => {

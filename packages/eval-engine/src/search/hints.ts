@@ -123,25 +123,30 @@ interface ClickedTwin {
   board: HintBoard | null;
 }
 
-// The position is never written: the click runs on a fork, kept per body; null where it keeps the forme.
-const clickedTwins = new WeakMap<Pokemon, ClickedTwin | null>();
+// A fork of the position whose body the simulator's own click ran on; null where the click keeps the forme.
+type Click = 'tera' | 'evolve';
+const clickedTwins: Record<Click, WeakMap<Pokemon, ClickedTwin | null>> = { tera: new WeakMap(), evolve: new WeakMap() };
 
-function clickedTwin(position: SimPosition, side: 'p1' | 'p2', mon: Pokemon): ClickedTwin | null {
-  let twin = clickedTwins.get(mon);
+const clickOf = (tokens: string[]): Click | null =>
+  tokens.includes('terastallize') ? 'tera' : tokens.includes('mega') || tokens.includes('ultra') ? 'evolve' : null;
+
+function clickedTwin(position: SimPosition, side: 'p1' | 'p2', mon: Pokemon, click: Click): ClickedTwin | null {
+  let twin = clickedTwins[click].get(mon);
   if (twin === undefined) {
-    twin = formeClick(position, side, mon);
-    clickedTwins.set(mon, twin);
+    twin = formeClick(position, side, mon, click);
+    clickedTwins[click].set(mon, twin);
   }
   return twin;
 }
 
-function formeClick(position: SimPosition, side: 'p1' | 'p2', mon: Pokemon): ClickedTwin | null {
-  if (mon.terastallized || !mon.teraType) return null;
+function formeClick(position: SimPosition, side: 'p1' | 'p2', mon: Pokemon, click: Click): ClickedTwin | null {
   const battle = positionBattle(position);
-  if (bodyAsClicked(battle, mon, true).species === mon.species.name) return null;
+  if (click === 'evolve' ? !mon.canMegaEvo && !mon.canUltraBurst : !!mon.terastallized || !mon.teraType) return null;
+  if (click === 'tera' && bodyAsClicked(battle, mon, true).species === mon.species.name) return null;
   const fork = forkBattle(position, '1,2,3,4');
   const twinMon = fork.sides[sideIndex(side)].pokemon[battle.sides[sideIndex(side)].pokemon.indexOf(mon)];
-  fork.actions.terastallize(twinMon);
+  if (click === 'tera') fork.actions.terastallize(twinMon);
+  else fork.actions.runMegaEvo(twinMon);
   return { battle: fork, mon: twinMon, board: null };
 }
 
@@ -200,10 +205,10 @@ function pairOnlyKo(board: HintBoard, mon: Pokemon): boolean {
 function moveHint(board: HintBoard, tokens: string[], partIndex: number): PartRead {
   const attacker = board.actors[partIndex];
   if (!attacker || board.foes.length === 0) return plainRead(0);
-  const clicks = tokens.includes('terastallize');
-  const twin = clicks ? clickedTwin(board.position, board.side, attacker) : null;
+  const click = clickOf(tokens);
+  const twin = click ? clickedTwin(board.position, board.side, attacker, click) : null;
   if (twin) return moveHintOf(twinBoard(twin, board.position, board.side), tokens, twin.mon);
-  return asClicked(attacker, clicks, () => moveHintOf(board, tokens, attacker));
+  return asClicked(attacker, click === 'tera', () => moveHintOf(board, tokens, attacker));
 }
 
 function moveHintOf(board: HintBoard, tokens: string[], attacker: Pokemon): PartRead {
@@ -311,11 +316,13 @@ export function singlesOptionHints(position: SimPosition, side: 'p1' | 'p2', opt
     if (!opponent || opponent.fainted) return 0;
     if (option.choice.startsWith('move ')) {
       if (!active || active.fainted) return 0;
-      const clicks = option.choice.endsWith(' terastallize');
-      const moveId = option.choice.split(' ')[1];
-      const twin = clicks ? clickedTwin(position, side, active) : null;
+      const tokens = option.choice.split(' ');
+      const moveId = tokens[1];
+      const listDropsMega = battle.gameType !== 'singles';
+      const click = listDropsMega || tokens.includes('terastallize') ? clickOf(tokens) : null;
+      const twin = click ? clickedTwin(position, side, active, click) : null;
       if (twin) return clickedDamage(new DamageContext(twin.battle), twin.mon, twin.battle.sides[side === 'p1' ? 1 : 0].active[0], moveId);
-      return asClicked(active, clicks, () => clickedDamage(damage, active, opponent, moveId));
+      return asClicked(active, click === 'tera', () => clickedDamage(damage, active, opponent, moveId));
     }
     const slot = parseInt(option.choice.split(' ')[1], 10);
     const candidate = sideState.pokemon[slot - 1];

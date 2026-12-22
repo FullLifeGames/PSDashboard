@@ -1,11 +1,16 @@
 import { test, expect, describe } from 'vitest';
-import { State } from '@pkmn/sim';
+import { Dex, State } from '@pkmn/sim';
 import type { Battle, PokemonSet } from '@pkmn/sim';
 import { createRootPosition } from '../src/forward-model';
+import { loadSimMods } from '../src/forward/sim-mods';
+import { coreOf } from '../src/rank';
 import { combinedOptionHints, redirectsFoes, shieldsFromHits, singlesOptionHints } from '../src/search/hints';
+import { searchOptions } from '../src/search/options';
 import { boostedFraction, pairThreat, singleMoveFraction } from '../src/score/threat';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
+
+await loadSimMods('gen9championsou');
 
 const FORMAT = 'gen9doublescustomgame';
 const splash = (species: string, extra: Partial<PokemonSet> = {}) => set(species, ['splash'], extra);
@@ -206,5 +211,130 @@ describe('singles hints stay what they were', () => {
         boostedFraction(pairThreat(candidate, foe, battle), candidate, foe) -
         boostedFraction(pairThreat(foe, candidate, battle), foe, candidate), 12);
     });
+  });
+});
+
+const CHAMPIONS_SINGLES = 'gen9championscustomgame';
+const CHAMPIONS_DOUBLES = 'gen9championsdoublescustomgame';
+const EVOLVES_WITHOUT_MOVING = 'slp';
+const champions = Dex.mod('champions' as never);
+const serialized = (battle: Battle) => JSON.stringify(State.serializeBattle(battle));
+const mon = (species: string, moves: string[], extra: Partial<PokemonSet> = {}) =>
+  set(species, moves, { level: 50, evs: { hp: 32, atk: 0, def: 0, spa: 32, spd: 0, spe: 2 }, ability: champions.species.get(species).abilities[0], ...extra });
+
+const CHARIZARD = () => mon('Charizard', ['Heat Wave', 'Weather Ball', 'Scorching Sands', 'Protect'], { item: 'Charizardite Y' });
+const FROSLASS = () => mon('Froslass', ['Blizzard', 'Shadow Ball', 'Aurora Veil', 'Protect'], { item: 'Froslassite' });
+const GHOLDENGO = () => mon('Gholdengo', ['Make It Rain', 'Shadow Ball', 'Thunderbolt', 'Trick']);
+const SNEASLER = () => mon('Sneasler', ['Close Combat', 'Dire Claw', 'Fake Out', 'Protect']);
+const GARCHOMP = () => mon('Garchomp', ['Dragon Claw', 'Earthquake', 'Rock Slide', 'Protect']);
+const hits = (battle: Battle, id: string, spread: boolean) => {
+  const [body, foes] = [battle.sides[0].active[0]!, battle.sides[1].active];
+  return spread
+    ? foes.reduce((sum, foe) => sum + singleMoveFraction(body, foe!, id, battle), 0)
+    : singleMoveFraction(body, foes[0]!, id, battle);
+};
+const board = () => battleOf(CHAMPIONS_DOUBLES,
+  [CHARIZARD(), GHOLDENGO(), SNEASLER(), GARCHOMP()],
+  [FROSLASS(), GARCHOMP(), SNEASLER(), GHOLDENGO()]);
+
+interface Stone { item: string; species: string; forme: string }
+
+const stones: Stone[] = champions.items.all().flatMap(item => {
+  if (!item.megaStone || item.isNonstandard) return [];
+  const pairs = typeof item.megaStone === 'string'
+    ? [[(item as { megaEvolves?: string }).megaEvolves ?? '', item.megaStone]]
+    : Object.entries(item.megaStone);
+  return pairs.filter(([species]) => champions.species.get(species).exists).map(([species, forme]) => ({ item: item.name, species, forme }));
+});
+
+describe('a Mega option is hinted on the evolved body', () => {
+  test('sweep: every Mega Stone of the Champions Dex reads as the simulator plays the click', () => {
+    expect(stones.length).toBeGreaterThan(50);
+    const wrong: string[] = [];
+    let moved = 0;
+    for (const { item, species, forme } of stones) {
+      for (const move of ['Body Slam', 'Hyper Voice', 'Dark Pulse']) {
+        const start = () => battleOf(CHAMPIONS_DOUBLES,
+          [mon(species, ['Splash', move], { item }), mon('Blissey', ['Splash'])],
+          [mon('Blissey', ['Splash']), mon('Blissey', ['Splash'])]);
+        const live = start();
+        const before = serialized(live);
+        const { id, target } = champions.moves.get(move);
+        const spread = target === 'allAdjacentFoes';
+        const click = `move ${id}${spread ? '' : ' 1'}`;
+        const [plain, mega] = combinedOptionHints(createRootPosition(before), 'p1', [option(`${click}, move splash`), option(`${click} mega, move splash`)]);
+        const clicked = start();
+        clicked.sides[0].active[0]!.setStatus(EVOLVES_WITHOUT_MOVING);
+        clicked.choose('p1', 'move 1 mega, move 1');
+        clicked.choose('p2', 'move 1, move 1');
+        const body = clicked.sides[0].active[0]!;
+        if (body.species.name !== forme) wrong.push(`${item}: the click made ${body.species.name}`);
+        const played = hits(clicked, id, spread) - hits(live, id, spread);
+        if (Math.abs(mega - plain - played) > 1e-9) wrong.push(`${item} ${move}: the click adds ${mega - plain}, played ${played}`);
+        if (Math.abs(played) > 1e-9) moved++;
+        if (serialized(live) !== before) wrong.push(`${item}: the live battle changed`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(moved).toBeGreaterThan(stones.length);
+  });
+
+  test('doubles: the Mega version of a spread move reads the evolved body, and the board it came from keeps its hints', () => {
+    const root = rootOf(board());
+    const options = [option('move heatwave, move trick 1'), option('move heatwave mega, move trick 1')];
+    const [plain, mega] = combinedOptionHints(root, 'p1', options);
+    const clicked = board();
+    clicked.choose('p1', 'move 4 mega, move 4 1');
+    clicked.choose('p2', 'move 4, move 4');
+    const body = clicked.sides[0].active[0]!;
+    expect(body.species.name).toBe('Charizard-Mega-Y');
+    expect(mega - SUPPORT_FLOOR).toBeCloseTo(hits(clicked, 'heatwave', true), 10);
+    expect(mega).toBeGreaterThan(plain);
+    expect(combinedOptionHints(rootOf(board()), 'p1', options)[0]).toBeCloseTo(plain, 10);
+  });
+
+  test.each([
+    ['doubles: a side with one body left reads the evolved body', CHAMPIONS_DOUBLES, true],
+    ['singles: the body before the click stays, its list never drops a Mega move', CHAMPIONS_SINGLES, false],
+  ] as const)('%s', (_, format, evolved) => {
+    const start = () => battleOf(format, [CHARIZARD(), GHOLDENGO()], [GARCHOMP(), GHOLDENGO()]);
+    const options = [option('move weatherball'), option('move weatherball mega')];
+    const [plain, mega] = singlesOptionHints(rootOf(start()), 'p1', options);
+    const clicked = start();
+    const body = clicked.sides[0].active[0]!;
+    clicked.actions.runMegaEvo(body);
+    const played = singleMoveFraction(body, clicked.sides[1].active[0]!, 'weatherball', clicked);
+    expect(played).toBeGreaterThan(plain);
+    expect(mega).toBeCloseTo(evolved ? played : plain, 10);
+  });
+});
+
+const isMega = (choice: string) => choice.split(/[ ,]+/).includes('mega');
+const listOf = (side: 'p1' | 'p2', root: boolean) =>
+  searchOptions(rootOf(board()), side, { tera: false, root }).map(entry => entry.choice);
+
+describe('a doubles list keeps the Mega version of what it lists', () => {
+  test.each([['p1', false], ['p2', false], ['p1', true], ['p2', true]] as const)('%s, root %s: every pair whose first slot moves stands with and without the click', (side, root) => {
+    const kept = listOf(side, root);
+    const evolved = new Set(kept.filter(isMega).map(coreOf));
+    const lone = kept.filter(choice => !isMega(choice) && choice.startsWith('move ') && !evolved.has(coreOf(choice)));
+    expect(lone).toEqual([]);
+    expect(kept.some(choice => !isMega(choice))).toBe(true);
+  });
+
+  test('turn 1 lists Aurora Veil on the Froslass that evolves', () => {
+    expect(listOf('p2', true).some(choice => /^move auroraveil mega,/.test(choice))).toBe(true);
+  });
+
+  test('two active bodies with a Mega Stone: Aurora Veil stands with the Froslass that evolves', () => {
+    const two = battleOf(CHAMPIONS_DOUBLES, [FROSLASS(), CHARIZARD(), SNEASLER()], [GHOLDENGO(), GARCHOMP(), SNEASLER()]);
+    const kept = searchOptions(rootOf(two), 'p1', { tera: false, root: true }).map(entry => entry.choice);
+    expect(kept.some(choice => /^move auroraveil mega,/.test(choice))).toBe(true);
+    expect(kept.some(choice => /, move heatwave mega$/.test(choice))).toBe(true);
+  });
+
+  test('a side without a Mega Stone keeps the list it had', () => {
+    const plain = battleOf(CHAMPIONS_DOUBLES, [GHOLDENGO(), SNEASLER(), GARCHOMP()], [FROSLASS(), GARCHOMP(), SNEASLER()]);
+    expect(searchOptions(rootOf(plain), 'p1', { tera: false }).length).toBeLessThanOrEqual(16);
   });
 });
