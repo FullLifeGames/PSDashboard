@@ -2,7 +2,7 @@
 
 import { calculate, Move, type Pokemon } from '@smogon/calc';
 import type { PokemonSet } from '@pkmn/sim';
-import { type DamageObservation, type OpponentTeamInfo, typedHiddenPowerId, undisguisedLog, inferOpponentTeam, itemSetValue, replayRules, toId, calcGenerationFor, dexOf, dexOfCalc, choiceItems, type RulesDex, type CalcGeneration, abilityStateAtHit, fieldOf, historyPower, poweredMove } from '@fulllifegames/replay-core';
+import { type DamageObservation, type OpponentTeamInfo, typedHiddenPowerId, undisguisedLog, isStruggle, inferOpponentTeam, itemSetValue, replayRules, toId, calcGenerationFor, dexOf, dexOfCalc, choiceItems, type RulesDex, type CalcGeneration, abilityStateAtHit, fieldOf, historyPower, poweredMove } from '@fulllifegames/replay-core';
 import { attackerAtUse, calcPokemon, type CalcBody } from './calc/body.ts';
 import { defenderAbilities, defenderItems, formeAbility, isBodyOf, pricedSpecies, type DefenderRead } from './choice-lock-defender.ts';
 import { calcMove } from './calc/move.ts';
@@ -64,7 +64,7 @@ export function buildChoiceLockTrails(replayLog: string): ChoiceLockTrails {
     if (move) {
       const state = current[move[1] as 'p1' | 'p2'];
       const moveId = toId(line.split('|')[3] ?? '');
-      if (state && moveId && !state.moves.includes(moveId)) state.moves.push(moveId);
+      if (state && moveId && !isStruggle(moveId) && !state.moves.includes(moveId)) state.moves.push(moveId);
       continue;
     }
     const item = line.match(/^\|-(?:item|enditem)\|(p[12])[a-d]?:/);
@@ -153,7 +153,7 @@ export function buildProtocolHeldItems(replayLog: string): Map<number, ProtocolH
     else if (parts[1] === 'move') {
       const body = heldBody(walk, parts[2]);
       const moveId = toId(parts[3] ?? '');
-      if (body && moveId && !body.moves.includes(moveId)) body.moves.push(moveId);
+      if (body && moveId && !isStruggle(moveId) && !body.moves.includes(moveId)) body.moves.push(moveId);
     } else if (parts[1] === 'turn') {
       out.set(parseInt(parts[2], 10), [...walk.bodies.values()].map(body => ({
         side: body.side, species: body.species, item: body.item, firstMove: body.moves[0] ?? null, touched: walk.touched.has(body),
