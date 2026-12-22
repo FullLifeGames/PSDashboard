@@ -209,7 +209,7 @@ function landedFraction(attacker: Pokemon, defender: Pokemon, move: DexMove, use
   const atk = (move.overrideOffensivePokemon === 'target' ? defender : attacker).storedStats[offenseStat(move, physical)];
   const def = (move.overrideDefensivePokemon === 'source' ? attacker : defender).storedStats[defense];
   const asked = damageModifiers(context, attacker, defender, move, use, defense, stellar > 1 ? typeMod + 1 : typeMod);
-  const step = damageStep(context, attacker, defender, move);
+  const step = damageStep(context, attacker, defender, move, use.category);
   const [before, after] = battle.gen < 5 ? [step, 1] : [1, step];
   const level = 2 * attacker.level / 5 + 2;
   const powered = teraFloor(attacker, move, use.type, use.basePower * (use.powerMult ?? 1) * asked.power)

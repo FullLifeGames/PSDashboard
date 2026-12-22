@@ -217,9 +217,7 @@ function sweepCase(sweep: Sweep, { entry, seat, scene, types, species, state }: 
     scene.set(board);
   };
   const name = `${species ? `${seat} ${species}` : ''} ${types.join('/')} | ${scene.name}`;
-  const { dex } = board.battle;
   const [user, foe] = [board.seats.user!, board.seats.foe!];
-  if (scene.name === 'burned') moves = moves.filter(id => dex.moves.get(id).category === 'Special');
   setUp();
   for (const id of moves) if (!bare.has(`${name} | ${id}`)) bare.set(`${name} | ${id}`, read(sweep, id));
   place(board, entry, seat, state);
@@ -302,7 +300,7 @@ describe('the damage handlers of the Dex, asked by the static as the simulator r
   });
 });
 
-interface Row { title: string; format: string; mine: PokemonSet[]; foes: PokemonSet[]; move: string; factor: number; against(battle: Battle): void }
+interface Row { title: string; format: string; mine: PokemonSet[]; foes: PokemonSet[]; move: string; factor: number; set?(battle: Battle): void; against(battle: Battle): void }
 
 const splash = (species: string, extra: Partial<PokemonSet> = {}): PokemonSet => set(species, ['splash'], { level: 50, evs: { hp: 32, atk: 32, def: 0, spa: 2, spd: 0, spe: 0 }, ...extra });
 const mega = (species: string, item: string, ability: string): PokemonSet => splash(species, { item, ability });
@@ -311,7 +309,20 @@ const noAbility = (battle: Battle): void => { for (const side of battle.sides) f
 const CHAMPIONS_VGC = 'gen9championsdoublescustomgame';
 const SUNNY = [mega('Charizard-Mega-Y', '', 'Drought'), splash('Blissey')];
 
+const burn = (battle: Battle): void => { battle.sides[0].active[0].status = 'brn' as never; };
+const cure = (battle: Battle): void => { battle.sides[0].active[0].status = ''; };
+const BURNED: Row[] = [
+  ...[['singles', 'gen9customgame'], ['Doubles OU', 'gen9doublesou'], ['VGC', 'gen9vgc2025regi'], ['Champions OU', 'gen9championscustomgame'], ['Champions VGC', CHAMPIONS_VGC]].flatMap(([name, format]) => [
+    { title: `${name}: Earthquake of a burned Garchomp`, format, mine: [splash('Garchomp'), splash('Blissey')], foes: [splash('Tyranitar'), splash('Blissey')], move: 'earthquake', factor: 0.5, set: burn, against: cure },
+    { title: `${name}: Moonblast of a burned Gardevoir`, format, mine: [splash('Gardevoir'), splash('Blissey')], foes: [splash('Garchomp'), splash('Blissey')], move: 'moonblast', factor: 1, set: burn, against: cure },
+    { title: `${name}: Close Combat of a burned Guts Heracross`, format, mine: [splash('Heracross', { ability: 'Guts' }), splash('Blissey')], foes: [splash('Tyranitar'), splash('Blissey')], move: 'closecombat', factor: 1.5, set: burn, against: cure },
+  ]),
+  ...([[5, 1], [6, 2]] as const).map(([gen, factor]) => (
+    { title: `Gen ${gen} singles: Facade of a burned Garchomp`, format: `gen${gen}customgame`, mine: [splash('Garchomp')], foes: [splash('Blissey')], move: 'facade', factor, set: burn, against: cure })),
+];
+
 const ROWS: Row[] = [
+  ...BURNED,
   { title: 'Champions VGC: Heat Wave of Charizard-Mega-Y under its Sun into Venusaur', format: CHAMPIONS_VGC, mine: SUNNY, foes: [splash('Venusaur'), splash('Blissey')], move: 'heatwave', factor: 1.5, against: clear },
   { title: 'Champions VGC: Heat Wave of Charizard-Mega-Y into Tyranitar-Mega under Sand', format: CHAMPIONS_VGC, mine: SUNNY, foes: [mega('Tyranitar-Mega', '', 'Sand Stream'), splash('Blissey')], move: 'heatwave', factor: 1 / 1.5, against: clear },
   { title: 'VGC: Icicle Crash beside a Sword of Ruin partner', format: 'gen9doublescustomgame', mine: [splash('Baxcalibur'), splash('Chien-Pao', { ability: 'Sword of Ruin' })], foes: [splash('Garchomp'), splash('Blissey')], move: 'iciclecrash', factor: 4 / 3, against: noAbility },
@@ -322,10 +333,11 @@ const ROWS: Row[] = [
 ];
 
 describe('reported scenes, against the simulator\'s own damage', () => {
-  test.each(ROWS)('$title', ({ format, mine, foes, move, factor, against }) => {
+  test.each(ROWS)('$title', ({ format, mine, foes, move, factor, set: setUp, against }) => {
     const battle = battleOf(format, mine, foes);
     topRolls(battle);
     const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
+    setUp?.(battle);
     const hits = () => [singleMoveFraction(user, foe, move, battle) * foe.maxhp, simDamage(battle, user, foe, move)];
     const [own, game] = hits();
     expect(Math.abs(own - game) / game, `static ${own.toFixed(1)}, game ${game}`).toBeLessThan(0.05);

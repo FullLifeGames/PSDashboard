@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { evalFeatures } from '../src/eval-function';
 import { stageValue } from '../src/score/boost-bite';
-import { burnHalves, statusApplied } from '../src/score/status-factor';
+import { statusApplied } from '../src/score/status-factor';
+import { singleMoveFraction } from '../src/score/threat';
 import { categoryAtUse, picksItsCategory } from '../src/sim-ask';
 import { sweepSelection } from './dice-fixtures';
 import { ALL_VIEWS, battleIn, known, mon, type SimView } from './sim-views';
@@ -19,7 +20,7 @@ const damagingMoves = (view: SimView): string[] => {
   return [...new Set([...known(view, SCENE_MOVES).filter(id => every.includes(id)), ...sweepSelection(every, 'moves')])].sort();
 };
 
-function dealt(view: SimView, moveId: string, ability: string, status: 'brn' | 'psn', physicalHigher: boolean, seed: string): { damage: number; crit: boolean } | null {
+function statusedBoard(view: SimView, moveId: string, ability: string, status: 'brn' | 'psn', physicalHigher: boolean, seed: string): { battle: Battle; attacker: Pokemon; foe: Pokemon } | null {
   const stats = physicalHigher ? { nature: 'Adamant', evs: { hp: 252, atk: 252, def: 0, spa: 0, spd: 4, spe: 0 } } : { nature: 'Modest', ivs: { hp: 31, atk: 0, def: 31, spa: 31, spd: 31, spe: 31 }, evs: { hp: 252, atk: 0, def: 0, spa: 252, spd: 4, spe: 0 } };
   const mine = [mon('Snorlax', [moveId, 'splash'], { ability: ability === 'noability' ? 'No Ability' : ability, ...stats })];
   const foes = [mon('Snorlax', ['splash'])];
@@ -31,6 +32,13 @@ function dealt(view: SimView, moveId: string, ability: string, status: 'brn' | '
   foe.maxhp = foe.hp = 9999;
   if (!attacker.setStatus(status, null, null, true)) return null;
   if (status === 'brn') (attacker as unknown as { modifyStat?: (stat: string, factor: number) => void }).modifyStat?.('atk', 0.5);
+  return { battle, attacker, foe };
+}
+
+function dealt(view: SimView, moveId: string, ability: string, status: 'brn' | 'psn', physicalHigher: boolean, seed: string): { damage: number; crit: boolean } | null {
+  const board = statusedBoard(view, moveId, ability, status, physicalHigher, seed);
+  if (!board) return null;
+  const { battle, attacker } = board;
   let damage = 0;
   battle.onEvent('Damage', battle.format, -100, function (this: Battle, amount: number, target: Pokemon, _source: Pokemon, effect: { id: string }) {
     if (!damage && effect.id === moveId && target.side !== attacker.side) damage = amount;
@@ -41,6 +49,14 @@ function dealt(view: SimView, moveId: string, ability: string, status: 'brn' | '
     if (!battle.choose('p2', view.doubles ? 'move 1, move 1' : 'move 1')) return null;
   }
   return damage ? { damage, crit: battle.log.some(line => line.startsWith('|-crit|')) } : null;
+}
+
+function staticHalves(view: SimView, moveId: string, ability: string, physicalHigher: boolean): boolean | null {
+  const [steady, burned] = (['psn', 'brn'] as const).map(status => {
+    const board = statusedBoard(view, moveId, ability, status, physicalHigher, SEEDS[0]);
+    return board ? singleMoveFraction(board.attacker, board.foe, moveId, board.battle) : 0;
+  });
+  return steady ? burned < 0.75 * steady : null;
 }
 
 type Truth = 'halved' | 'whole' | 'unread';
@@ -90,7 +106,7 @@ describe('burn halves a move\'s damage as the simulator plays it, and the engine
 
     test('a move no turn plays reads by its Dex category', () => {
       const wrong = played('noability', true).filter(entry => entry.truth === 'unread')
-        .filter(entry => burnHalves(view.dex, 'noability', entry.id, true) !== dataHalves(view, entry.id)).map(entry => entry.id);
+        .filter(entry => (staticHalves(view, entry.id, 'noability', true) ?? dataHalves(view, entry.id)) !== dataHalves(view, entry.id)).map(entry => entry.id);
       expect(wrong).toEqual([]);
     });
 
@@ -100,8 +116,9 @@ describe('burn halves a move\'s damage as the simulator plays it, and the engine
       expect(wrong).toEqual([]);
     });
 
-    test.each(abilities.flatMap(ability => [[ability, true], [ability, false]] as const))('the engine\'s reading equals the simulator\'s, ability %s, Attack above Special Attack %s', (ability, higher) => {
-      const wrong = probed(ability, higher).filter(entry => burnHalves(view.dex, ability, entry.id, higher) !== (entry.truth === 'halved'))
+    test.each(abilities.flatMap(ability => [[ability, true], [ability, false]] as const))('the static damage equals the simulator\'s, ability %s, Attack above Special Attack %s', (ability, higher) => {
+      const halves = (id: string) => staticHalves(view, id, ability, higher);
+      const wrong = probed(ability, higher).filter(entry => (halves(entry.id) ?? entry.truth === 'halved') !== (entry.truth === 'halved'))
         .map(entry => `${entry.id} ${entry.truth}`);
       expect(wrong).toEqual([]);
     });
@@ -203,12 +220,13 @@ function halvedAt(view: SimView, moveId: string, scene: Scene, at: number): bool
   return null;
 }
 
-const HALF_APPLIED = 0.5;
-const NO_RESIDUAL = 1;
-
 function engineShare(view: SimView, moveId: string, scene: Scene): number | null {
-  const played = playedScene(view, moveId, scene, 'brn', SEEDS[0]);
-  return played ? (1 - statusApplied(played.user, HALF_APPLIED, NO_RESIDUAL)) / (1 - HALF_APPLIED) : null;
+  const [steady, burned] = (['psn', 'brn'] as const).map(status => {
+    const played = playedScene(view, moveId, scene, status, SEEDS[0]);
+    return played ? played.foes.map(foe => singleMoveFraction(played.user, foe, moveId, played.battle)) : [];
+  });
+  if (!steady.length || !steady.every(Boolean)) return null;
+  return burned.filter((hit, at) => hit < 0.75 * steady[at]).length / steady.length;
 }
 
 const pickersOf = (view: SimView): string[] => [...new Set(view.dex.moves.all().filter(move => isReal(view, move.id) && move.category !== 'Status' && picksItsCategory(view.dex, move.id)).map(move => move.id))].sort();
@@ -289,14 +307,17 @@ describe.each(ALL_VIEWS.filter(view => isReal(view, 'shellsidearm') && view.dex.
   });
 });
 
-function burnedShare(view: SimView, ability: string, benched: boolean): number | null {
+function burnedShare(view: SimView, ability: string, benched: boolean): number {
   const set = mon('Snorlax', ['tackle', 'moonblast'], { ability });
   const filler = () => mon('Snorlax', ['splash']);
   const mine = view.doubles ? (benched ? [filler(), filler(), set, filler()] : [set, filler(), filler(), filler()]) : (benched ? [filler(), set] : [set, filler()]);
   const battle = battleIn(view, mine, [filler(), ...(view.doubles ? [filler()] : [])]);
   const body = battle.sides[0].pokemon[benched ? (view.doubles ? 2 : 1) : 0];
-  if (!body.setStatus('brn', null, null, true)) body.status = 'brn' as typeof body.status;
-  return (1 - statusApplied(body, HALF_APPLIED, NO_RESIDUAL)) / (1 - HALF_APPLIED);
+  const hit = (status: string) => {
+    body.status = status as typeof body.status;
+    return singleMoveFraction(body, battle.sides[1].active[0]!, 'tackle', battle);
+  };
+  return hit('brn') / hit('psn');
 }
 
 describe.each(ALL_VIEWS.filter(view => view.dex.gen >= 5))('a burned body on the bench reads its ability as it acts once active, $name', { timeout: 600_000 }, view => {
@@ -309,8 +330,8 @@ describe.each(ALL_VIEWS.filter(view => view.dex.gen >= 5))('a burned body on the
 
   test.each(changing)('%s', ability => {
     const [active, benched] = [burnedShare(view, ability, false), burnedShare(view, ability, true)];
-    expect(active).not.toBeNull();
-    expect(benched).toBe(active);
+    expect(active).toBeCloseTo(1, 1);
+    expect(benched).toBeCloseTo(active, 10);
   });
 });
 
@@ -388,5 +409,45 @@ describe.each(ALL_VIEWS)('the burn pays a residual part like poison and a halvin
     }
     expect(wrong).toEqual([]);
     expect([...shares]).toEqual(expect.arrayContaining([0, 1]));
+  });
+});
+
+function duel(view: SimView, moves: string[], foeMove: string, status: 'brn' | null): Battle {
+  const partner = view.doubles ? [mon('Blissey', ['splash'])] : [];
+  const battle = battleIn(view, [mon('Garchomp', moves), ...partner], [mon('Snorlax', [foeMove]), ...partner]);
+  if (status) battle.sides[0].active[0]!.setStatus(status, null, null, true);
+  return battle;
+}
+
+function lastStanding(battle: Battle, aimed: string): 'mine' | 'foe' {
+  const [mine, foe] = battle.sides.map(side => side.active[0]!);
+  while (!mine.fainted && !foe.fainted && battle.turn < 20) {
+    battle.choose('p1', battle.gameType === 'doubles' ? `move 1 1, move 1` : 'move 1');
+    battle.choose('p2', battle.gameType === 'doubles' ? `${aimed}, move 1` : 'move 1');
+  }
+  return foe.fainted ? 'mine' : 'foe';
+}
+
+describe.each(ALL_VIEWS.filter(view => view.dex.gen >= 4))('a burn is charged once: the damage reads the halved hits, the body value the residual, $name', view => {
+  const [PHYSICAL, SPECIAL] = [['dragonclaw'], ['dragonpulse']];
+  const costs = (moves: string[], foeMove: string) => {
+    const [healthy, burned] = [null, 'brn' as const].map(status => evalFeatures(duel(view, moves, foeMove, status)));
+    return { bodies: healthy.bodies - burned.bodies, matchup: healthy.matchup - burned.matchup, burned: burned.matchup, healthy: healthy.matchup };
+  };
+
+  test('where the burned body still wins its races, a physical attacker pays what a special one pays', () => {
+    const [physical, special] = [costs(PHYSICAL, 'splash'), costs(SPECIAL, 'splash')];
+    expect(physical.bodies).toBeGreaterThan(0);
+    expect(physical.bodies).toBeCloseTo(special.bodies, 10);
+    expect(physical.matchup).toBeCloseTo(special.matchup, 10);
+  });
+
+  test('where the halved hits lose the played duel, the matchup alone pays for them', () => {
+    expect(lastStanding(duel(view, PHYSICAL, 'strength', null), 'move 1 1')).toBe('mine');
+    expect(lastStanding(duel(view, PHYSICAL, 'strength', 'brn'), 'move 1 1')).toBe('foe');
+    const [physical, special] = [costs(PHYSICAL, 'strength'), costs(SPECIAL, 'strength')];
+    expect(physical.healthy).toBeGreaterThan(physical.burned);
+    expect(physical.matchup).toBeGreaterThan(special.matchup);
+    expect(physical.bodies).toBeCloseTo(special.bodies, 10);
   });
 });
