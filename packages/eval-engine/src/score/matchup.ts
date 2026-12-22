@@ -3,6 +3,7 @@ import { movesFirst } from '../speed.ts';
 import { EVAL_WEIGHTS } from './weights.ts';
 import { edgeOnce, type PriorityEdge } from './first-move.ts';
 import { hazardEntryFraction } from './hazards.ts';
+import { DamageContext } from './damage-context.ts';
 import { boostedFraction, livingMons, threatGetter, type MatchupCache, type PairThreat } from './threat.ts';
 import { idleHolders, withoutRaises } from './boost-race.ts';
 import { healProfile, ppBudget, raceClocks, raceSide, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
@@ -156,12 +157,12 @@ export function matchupTerms(
   battle: Battle,
   cache?: MatchupCache,
   idle: ReadonlySet<Pokemon> | undefined = undefined,
+  threat = threatGetter(battle, cache, new DamageContext(battle)),
 ): { matchup: number; coverage: number } {
   const p1Living = livingMons(battle, 0);
   const p2Living = livingMons(battle, 1);
   if (p1Living.length === 0 || p2Living.length === 0) return { matchup: 0, coverage: 0 };
 
-  const threat = threatGetter(battle, cache);
   const idleBodies = idle ?? idleHolders(battle, threat);
   // A body that never acts is read on its drops only: Foul Play would price the target's stage.
   const offence = (mon: Pokemon): Pokemon => (idleBodies.has(mon) ? withoutRaises(mon) : mon);

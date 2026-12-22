@@ -11,8 +11,8 @@ type Dex = Battle['dex'];
 type Handler = (this: never, ...args: never[]) => unknown;
 type Met = [Battle, Pokemon, Pokemon];
 
-// A stand-in that throws on every field it was not given: a handler that answers has read nothing else.
-function only(fields: object): object {
+/** A stand-in that throws on every field it was not given: a handler that answers has read nothing else. */
+export function only(fields: object): object {
   return new Proxy(fields, {
     get(target, key) {
       if (!Object.prototype.hasOwnProperty.call(target, key)) throw new Error(`the handler reads ${String(key)}`);

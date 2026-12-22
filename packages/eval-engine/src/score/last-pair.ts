@@ -1,6 +1,7 @@
 import type { Battle, Pokemon } from '@pkmn/sim';
 import { movesFirst } from '../speed.ts';
 import { priorityEdge } from './first-move.ts';
+import { DamageContext } from './damage-context.ts';
 import { livingMons, threatGetter, type MatchupCache } from './threat.ts';
 import { raceClocks, raceSide } from './races.ts';
 import { expectedRate, unansweredMons } from './unanswered.ts';
@@ -26,7 +27,7 @@ export interface LastPairRace {
 }
 
 function pairRace(battle: Battle, a: Pokemon, b: Pokemon, cache?: MatchupCache): LastPairRace | null {
-  const threat = threatGetter(battle, cache);
+  const threat = threatGetter(battle, cache, new DamageContext(battle));
   const threatA = threat(a, b);
   const threatB = threat(b, a);
   const clocks = raceClocks(

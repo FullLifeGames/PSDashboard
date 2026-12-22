@@ -4,8 +4,6 @@ import { playResiduals, slotsOf } from './residuals.ts';
 import { damageOf } from './status-factor.ts';
 import { MAX_PRICED_HITS, NO_COST, type HitCost, type StatusCost } from './contact-cost.ts';
 
-// Dice are quantiles: every draw of one hit answers the same u, on the grid u = (k + 1/2) / 20, so a chance fires in
-// exactly the share of the grid below its chance. Each hit is played at full HP: the chip is the effect, not a rest.
 
 const GRID = 20;
 const PROBES = [1, 18];

@@ -15,8 +15,8 @@ function staged(pokemon: Pokemon, stat: 'atk' | 'spa' | 'spe'): number {
   return boost >= 0 ? Math.floor(base * BOOST_TABLE[boost]) : Math.floor(base / BOOST_TABLE[-boost]);
 }
 
-// The types a body is hit and grounded by: the Tera type once clicked (a Stellar Tera keeps the old ones).
-function typesNow(pokemon: Pokemon): readonly string[] {
+/** The types a body is hit and grounded by: the Tera type once clicked (a Stellar Tera keeps the old ones). */
+export function typesNow(pokemon: Pokemon): readonly string[] {
   const tera = pokemon.terastallized;
   return tera && tera !== 'Stellar' ? [tera] : pokemon.types;
 }
@@ -172,7 +172,6 @@ function askPowerOnField(attacker: Pokemon, defender: Pokemon, move: ActiveMove,
 }
 
 // An event frame of the sim's shape: chainModify writes the frame's modifier, which becomes powerMult.
-// The frame is restored after the call (singleEvent does the same, too slow here).
 function ownBasePower(battle: Battle, attacker: Pokemon, defender: Pokemon, move: ActiveMove, basePower: number): PowerAtUse {
   const own = move.onBasePower as unknown as Handler;
   const frame = battle as unknown as { event: unknown };
@@ -188,7 +187,6 @@ function ownBasePower(battle: Battle, attacker: Pokemon, defender: Pokemon, move
   return { basePower: typeof relay === 'number' ? relay : basePower, powerMult: event.modifier };
 }
 
-// getDamage's order: fixed damage first, then the power callback, then the move's own BasePower handler.
 function askPower(attacker: Pokemon, defender: Pokemon, move: ActiveMove, battle: Battle): PowerAtUse {
   if (move.damageCallback) {
     const damage: unknown = move.damageCallback.call(battle, attacker, defender);
@@ -204,15 +202,13 @@ function askPower(attacker: Pokemon, defender: Pokemon, move: ActiveMove, battle
 const skillLink = (attacker: Pokemon) => String(attacker.ability) === 'skilllink';
 const loadedDice = (attacker: Pokemon) => attacker.item === 'loadeddice';
 
-// The mean of the sim's sampled hit array (calc/hit-draws.ts): 3.1 for 2 to 5 hits from gen 5 on, 3 before,
-// 4.5 and 7 under Loaded Dice; Skill Link takes the top count.
+// The mean of the sim's sampled hit array (calc/hit-draws.ts); Skill Link takes the top count.
 function expectedHits(attacker: Pokemon, multihit: number | number[], gen: number): number {
   const drawn = hitDraws(gen, Array.isArray(multihit) && skillLink(attacker) ? multihit[1] : multihit, loadedDice(attacker));
   return drawn.reduce((sum, hits) => sum + hits, 0) / drawn.length;
 }
 
-// A callback that reads the hit number (Triple Axel) is asked per hit; a per-hit accuracy roll (multiaccuracy) ends
-// it at the first miss, so hit k counts at accuracy^(k-1); Dragon Darts in doubles splits its two hits over two foes.
+// A per-hit accuracy roll ends the move at its first miss; Dragon Darts in doubles splits its hits over two foes.
 function hitsFactor(attacker: Pokemon, defender: Pokemon, move: DexMove, basePower: number, battle: Battle): number {
   const multihit = move.multihit;
   if (!multihit) return 1;
@@ -234,8 +230,7 @@ function chainedPower(hits: number, accuracy: number, powerOf: (hit: number) => 
   return total;
 }
 
-// A sure crit lands unless the target blocks it (CriticalHit event: Battle Armor, Shell Armor, Lucky Chant);
-// the multiplier is the move's critModifier, else 1.5 from gen 6 on and 2 before.
+// A sure crit lands unless the target blocks it (CriticalHit event: Battle Armor, Shell Armor, Lucky Chant).
 function critFactor(attacker: Pokemon, defender: Pokemon, move: DexMove, battle: Battle): number {
   if (!move.willCrit) return 1;
   const lands: unknown = onField(battle, attacker, defender, () => battle.runEvent('CriticalHit', defender, null, move as unknown as ActiveMove));

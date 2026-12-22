@@ -7,8 +7,7 @@ import { singleMoveFraction } from '../src/score/threat';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 
-// A Tera option is hinted on the body the click makes (Terapagos-Terastal becomes Terapagos-Stellar),
-// not on the body with a Tera type set.
+// A Tera option is hinted on the body the click makes (Terapagos-Terastal becomes Terapagos-Stellar).
 
 const splash = (species: string, extra: Partial<PokemonSet> = {}) => set(species, ['splash'], extra);
 const rootOf = (battle: Battle) => createRootPosition(JSON.stringify(State.serializeBattle(battle)));

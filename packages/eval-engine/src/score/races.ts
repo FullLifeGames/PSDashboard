@@ -183,13 +183,11 @@ function spare(side: RaceSide, incoming: number): number {
 
 const pinned = (side: RaceSide, incoming: number): boolean => side.healRate > 0 && incoming >= side.healRate;
 
-// A tie is not a loss: the caller breaks it by speed.
 function attackWins(side: RaceSide, other: RaceSide, otherEffFrac: number, incomingSide: number, incomingOther: number): boolean {
   const own = clock(side, side.frac, other, incomingOther, true);
   return own !== Infinity && own <= clock(other, otherEffFrac, side, incomingSide, false);
 }
 
-// `heals`: whether the defender spends turns on its heal moves (a defender that attacks instead heals none).
 function clock(attacker: RaceSide, effFrac: number, defender: RaceSide, incoming: number, heals: boolean): number {
   if (attacker.frac <= 0) return Infinity;
   const pressure = effFrac + defender.residual;

@@ -6,6 +6,7 @@ import type { DecidedSweep, EntryUnanswered, NearDecidedSweep, UnansweredProfile
 import { firstTurnOnly, refusedByBody } from '../sim-ask/index.ts';
 import { priorityEdge } from './first-move.ts';
 import { hazardEntryFraction } from './hazards.ts';
+import { DamageContext } from './damage-context.ts';
 import {
   expectedFraction, livingMons, singleMoveFraction, threatGetter, usableSlots,
   type MatchupCache, type PairThreat, type ThreatGetter,
@@ -182,7 +183,7 @@ export function unansweredMons(battle: Battle, cache?: MatchupCache): Unanswered
   const p2Living = livingMons(battle, 1);
   if (p1Living.length === 0 || p2Living.length === 0) return { p1: [], p2: [] };
 
-  const ctx: ProfileContext = { battle, threat: threatGetter(battle, cache), profiles: new Map(), budgets: new Map() };
+  const ctx: ProfileContext = { battle, threat: threatGetter(battle, cache, new DamageContext(battle)), profiles: new Map(), budgets: new Map() };
   const p1Profile = sideProfile(ctx, p1Living, p2Living);
   const p2Profile = sideProfile(ctx, p2Living, p1Living);
   const p1Sweep = sweepSurvivor(ctx, p1Living, p2Living);

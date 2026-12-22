@@ -70,7 +70,6 @@ describe('matchup memo', () => {
     expect(cached(attacker, defender).physical).not.toBe(grass.physical);
   });
 
-  // A Tera click leaves `types` at the old types in the sim and holds the new one in `terastallized`.
   test('a Tera click reaches the memo, as attacker and as defender', () => {
     const battle = makeBattle(
       { ...makeSet('Ceruledge', ['splash', 'bitterblade']), teraType: 'Fighting' },
@@ -555,7 +554,6 @@ describe('tera-statics', () => {
     });
   });
 
-  // STAB by the game's rules (1.5 old or Tera type, 2.0 both, Stellar 2.0 and 1.2): threat.stab-rules.spec.ts holds it.
   describe('STAB follows the Tera click', () => {
     test.each([['Ground', 'earthquake', 2 / 1.5], ['Fire', 'firefang', 1.5], ['Stellar', 'earthquake', 2 / 1.5]])(
       'Tera %s moves %s by x%f', (teraType, move, ratio) => {
