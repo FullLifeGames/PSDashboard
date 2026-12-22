@@ -142,8 +142,9 @@ export interface RaceSide {
   /** Total HP fraction the remaining heal PP can restore (Σ pp × rate). */
   healAbsorb: number;
   ppBudget: number;
-  /** What the first hit this side takes does, when it is no steady one. */
   first?: FirstHit;
+  met?: boolean;
+  acted?: boolean;
 }
 
 export interface RaceClocks {
@@ -152,7 +153,11 @@ export interface RaceClocks {
   turnsB: number;
   effFracA: number;
   effFracB: number;
+  attackA: boolean;
+  attackB: boolean;
 }
+
+export interface LastBlow { hp: number; unmet: boolean; opening: boolean; pace: number }
 
 /** KO-race clocks for one pair: heal PP absorb as survival, a pinned healer attacks or never, PP caps every clock. */
 export function raceClocks(a: RaceSide, b: RaceSide): RaceClocks {
@@ -169,7 +174,35 @@ export function raceClocks(a: RaceSide, b: RaceSide): RaceClocks {
     turnsB: clock(b, effFracB, a, incomingA, !attackA),
     effFracA,
     effFracB,
+    attackA,
+    attackB,
   };
+}
+
+const NEVER: LastBlow = { hp: Infinity, unmet: false, opening: false, pace: 1 };
+
+export const openingBlow = (user: Pick<RaceSide, 'acted'>, target: Pick<RaceSide, 'hp' | 'met'>): LastBlow => ({ hp: target.hp, unmet: !target.met, opening: !user.acted, pace: 1 });
+
+/** The last hit of each clock that ends the race; the tick of its turn comes after it. */
+export function lastBlows(a: RaceSide, b: RaceSide, clocks: RaceClocks): { byA: LastBlow; byB: LastBlow } {
+  const { turnsA, turnsB, effFracA, effFracB, attackA, attackB } = clocks;
+  return {
+    byA: turnsA <= turnsB ? lastBlow(a, effFracA, b, turnsA, !attackB) : NEVER,
+    byB: turnsB <= turnsA ? lastBlow(b, effFracB, a, turnsB, !attackA) : NEVER,
+  };
+}
+
+function lastBlow(attacker: RaceSide, effFrac: number, defender: RaceSide, turns: number, heals: boolean): LastBlow {
+  if (turns <= 1) return openingBlow(attacker, defender);
+  if (turns === Infinity) return NEVER;
+  const pressure = effFrac + defender.residual;
+  const incoming = attacker.frac + defender.residual;
+  const lost = lostToFirst(defender, attacker.frac);
+  const taken = (turns - 1) * pressure;
+  const held = defender.hp + lost + (heals ? absorbed(defender, incoming) : 0) - taken;
+  const healed = heals && healedSequence(defender, pressure, incoming, lost) === turns
+    ? healedStart(defender, pressure, lost) + (turns - 1) * defender.healRate - taken : held;
+  return { hp: Math.min(held, healed), unmet: false, opening: false, pace: effFrac / attacker.frac };
 }
 
 function spare(side: RaceSide, incoming: number): number {
@@ -185,17 +218,18 @@ function attackWins(side: RaceSide, other: RaceSide, otherEffFrac: number, incom
 
 export const lostToFirst = (side: RaceSide, frac: number): number => frac - firstBlow(frac, side.hp, side.first);
 
+// Held heal PP realize only at healRate/incoming past the heal rate, so healing now beats holding (Slack Off).
+export const absorbed = ({ healRate, healAbsorb }: RaceSide, incoming: number): number =>
+  (healRate > 0 && incoming > healRate ? healAbsorb * (healRate / incoming) : healAbsorb);
+
+// The heal after a weakened first hit stops at full HP.
+const healedStart = ({ hp, healRate }: RaceSide, pressure: number, lost: number): number => hp + Math.min(lost, 1 - hp + pressure - healRate);
+
 function clock(attacker: RaceSide, effFrac: number, defender: RaceSide, incoming: number, heals: boolean): number {
   if (attacker.frac <= 0) return Infinity;
   const pressure = effFrac + defender.residual;
   if (pressure <= 0) return Infinity;
-  // Held heal PP realize only at healRate/incoming past the heal rate, so healing now beats holding (Slack Off).
-  let absorb = 0;
-  if (heals) {
-    absorb = defender.healRate > 0 && incoming > defender.healRate
-      ? defender.healAbsorb * (defender.healRate / incoming)
-      : defender.healAbsorb;
-  }
+  const absorb = heals ? absorbed(defender, incoming) : 0;
   // The epsilon keeps float noise (0.1 - 0.45/0.5 is not exactly 0.02) from pushing a division over the next turn.
   const lost = lostToFirst(defender, attacker.frac);
   const hits = Math.ceil((defender.hp + lost + absorb) / pressure - 1e-9);
@@ -209,8 +243,7 @@ function clock(attacker: RaceSide, effFrac: number, defender: RaceSide, incoming
 function healedSequence(defender: RaceSide, pressure: number, incoming: number, lost: number): number {
   const rate = defender.healRate;
   if (rate <= 0 || incoming <= rate || pressure <= rate) return Infinity;
-  // The heal after a weakened first hit stops at full HP.
-  const start = defender.hp + Math.min(lost, 1 - defender.hp + pressure - rate);
+  const start = healedStart(defender, pressure, lost);
   const hits = Math.max(1, Math.ceil((start - rate) / (pressure - rate) - 1e-9));
   return (hits - 1) * rate <= defender.healAbsorb + 1e-9 ? hits : Infinity;
 }

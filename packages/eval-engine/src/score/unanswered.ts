@@ -12,7 +12,7 @@ import {
   bestMoveId, expectedFraction, livingMons, singleMoveFraction, threatGetter, usableSlots,
   type MatchupCache, type PairThreat, type ThreatGetter,
 } from './threat.ts';
-import { healProfile, lostToFirst, ppBudget, raceClocks, statusResidual, type HealProfile, type RaceClocks, type RaceSide } from './races.ts';
+import { absorbed, healProfile, lastBlows, lostToFirst, ppBudget, raceClocks, statusResidual, type HealProfile, type RaceClocks, type RaceSide } from './races.ts';
 
 
 interface ProfileContext {
@@ -63,28 +63,30 @@ export function flinchChip(battle: Battle, standing: Pokemon, enemy: Pokemon): n
 function firstTakesTie(sideA: RaceSide, sideB: RaceSide, clocks: RaceClocks, first: boolean): boolean {
   if (!first || clocks.turnsA === Infinity) return false;
   if (sideB.residual <= 0) return true;
-  const incoming = sideA.frac + sideB.residual;
-  const absorb = sideB.healRate > 0 && incoming > sideB.healRate ? sideB.healAbsorb * (sideB.healRate / incoming) : sideB.healAbsorb;
+  const absorb = absorbed(sideB, sideA.frac + sideB.residual);
   const earlier = (clocks.turnsA - 1) * (clocks.effFracA + sideB.residual);
   return earlier + clocks.effFracA >= sideB.hp + lostToFirst(sideB, sideA.frac) + absorb - 1e-9;
 }
 
-function actsFirst(ctx: ProfileContext, mine: Pokemon, enemy: Pokemon, threatS: PairThreat, threatE: PairThreat): boolean {
-  const edge = priorityEdge(ctx.battle, mine, enemy, threatS, threatE);
+function actsFirst(ctx: ProfileContext, mine: Pokemon, enemy: Pokemon, sideS: RaceSide, sideE: RaceSide, clocks: RaceClocks): boolean {
+  const edge = priorityEdge({ threat: ctx.threat, a: mine, b: enemy, expected: true }, lastBlows(sideS, sideE, clocks));
   return movesFirst(mine, enemy, edge.a, edge.b, ctx.battle);
 }
 
 function beatsEntry(ctx: ProfileContext, standing: Pokemon, enemy: Pokemon): boolean {
   const threatS = ctx.threat(standing, enemy);
   const threatE = ctx.threat(enemy, standing);
-  const sideS = untouched(ctx, enemy, standing, profileSide(ctx, standing, threatS, enemy));
+  let sideS = untouched(ctx, enemy, standing, profileSide(ctx, standing, threatS, enemy));
   let sideE = untouched(ctx, standing, enemy, profileSide(ctx, enemy, threatE, standing));
   const entryHit = enemy.isActive ? flinchChip(ctx.battle, standing, enemy) : firstBlow(sideS.frac, sideE.hp, sideE.first);
-  if (entryHit > 0) sideE = { ...sideE, hp: Math.max(0, sideE.hp - entryHit), first: undefined };
+  if (entryHit > 0) {
+    sideE = { ...sideE, hp: Math.max(0, sideE.hp - entryHit), first: undefined, met: true };
+    sideS = { ...sideS, acted: true };
+  }
   const clocks = raceClocks(sideS, sideE);
   if (clocks.turnsA < clocks.turnsB) return true;
   if (clocks.turnsB < clocks.turnsA) return false;
-  return firstTakesTie(sideS, sideE, clocks, actsFirst(ctx, standing, enemy, threatS, threatE));
+  return firstTakesTie(sideS, sideE, clocks, actsFirst(ctx, standing, enemy, sideS, sideE, clocks));
 }
 
 function sideProfile(ctx: ProfileContext, mine: Pokemon[], theirs: Pokemon[]): { full: string[]; entry: EntryUnanswered[] } {
@@ -108,11 +110,11 @@ function sweepClocks(ctx: ProfileContext, mon: Pokemon, theirs: Pokemon[], fresh
   for (const enemy of theirs) {
     const threatS = ctx.threat(mon, enemy);
     const threatE = ctx.threat(enemy, mon);
-    const first = actsFirst(ctx, mon, enemy, threatS, threatE);
-    const plainS = profileSide(ctx, mon, threatS, enemy);
+    const plainS = { ...profileSide(ctx, mon, threatS, enemy), met: !fresh, acted: turns > 0 };
     const sideS = fresh ? untouched(ctx, enemy, mon, plainS) : plainS;
     const sideE = untouched(ctx, mon, enemy, profileSide(ctx, enemy, threatE, mon));
     const clocks = raceClocks(sideS, sideE);
+    const first = actsFirst(ctx, mon, enemy, sideS, sideE, clocks);
     const wins = clocks.turnsA < clocks.turnsB ||
       (clocks.turnsA === clocks.turnsB && firstTakesTie(sideS, sideE, clocks, first));
     if (!wins) return { turns, chip, blocked: true };

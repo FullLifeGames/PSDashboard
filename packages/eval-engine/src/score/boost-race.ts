@@ -1,9 +1,9 @@
 import type { Battle, BoostsTable, Pokemon } from '@pkmn/sim';
 import { movesFirst } from '../speed.ts';
-import { priorityEdge, type PriorityEdge } from './first-move.ts';
+import { openingEdge, priorityEdge, type Duel, type PriorityEdge } from './first-move.ts';
 import { firstBlow, firstOf, type FirstHit } from './first-hit.ts';
-import { bestMoveId, boostedFraction, type ThreatGetter } from './threat.ts';
-import { healProfile, ppBudget, raceClocks, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
+import { axisFraction, bestMoveId, boostedFraction, type PairThreat, type ThreatGetter } from './threat.ts';
+import { healProfile, lastBlows, ppBudget, raceClocks, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
 import type { Residuals } from './residuals.ts';
 import { NO_COST, type HitCost, type HitReader } from './contact.ts';
 import { priceHit, type HitPrice } from './contact-price.ts';
@@ -75,10 +75,12 @@ export interface Race {
 }
 
 interface Inputs {
+  duel: Duel;
   mineFrac: number;
   foeFrac: number;
-  first: boolean;
-  foeFirst: boolean;
+  faster: boolean;
+  foeFaster: boolean;
+  priorityHits: readonly number[];
   mineMove: string | null;
   foeMove: string | null;
   /** The first hit each body takes at its live HP; a race at full HP brings no spent guard back. */
@@ -97,16 +99,22 @@ function viewsOn(mine: Pokemon, foe: Pokemon, stages: PairStages) {
   };
 }
 
-function inputsOn(
-  mine: Pokemon, foe: Pokemon, threat: ThreatOf, edge: PriorityEdge, battle: Battle, stages: PairStages,
-): Inputs {
+const liveHits = ({ priorityHits }: PairThreat, hitting: Pokemon, defending: Pokemon): number[] =>
+  (priorityHits ?? []).map(hit => axisFraction(hit, hitting, defending, undefined, false));
+
+const SPEED_ONLY = { priority: false };
+const ahead = (edge: PriorityEdge, side: 'a' | 'b', faster: boolean): boolean => (edge.a.priority === edge.b.priority ? faster : edge[side].priority);
+
+function inputsOn(mine: Pokemon, foe: Pokemon, threat: ThreatOf, battle: Battle, stages: PairStages): Inputs {
   const [mineThreat, foeThreat] = [threat(mine, foe), threat(foe, mine)];
   const { mineHitting, foeHitting, foeDefending, mineDefending } = viewsOn(mine, foe, stages);
   return {
+    duel: { threat, a: mine, b: foe, stages: { byA: [mineHitting, foeDefending], byB: [foeHitting, mineDefending] } },
+    priorityHits: [...liveHits(mineThreat, mineHitting, foeDefending), ...liveHits(foeThreat, foeHitting, mineDefending)],
     mineFrac: boostedFraction(mineThreat, mineHitting, foeDefending),
     foeFrac: boostedFraction(foeThreat, foeHitting, mineDefending),
-    first: movesFirst(mineHitting, foeHitting, edge.a, edge.b, battle),
-    foeFirst: movesFirst(foeHitting, mineHitting, edge.b, edge.a, battle),
+    faster: movesFirst(mineHitting, foeHitting, SPEED_ONLY, SPEED_ONLY, battle),
+    foeFaster: movesFirst(foeHitting, mineHitting, SPEED_ONLY, SPEED_ONLY, battle),
     mineMove: contactReads ? bestMoveId(mineThreat, mineHitting, foeDefending) : null,
     foeMove: contactReads && contactSides === 'both' ? bestMoveId(foeThreat, foeHitting, mineDefending) : null,
     onMine: firstOf(threat, foe, mine, mine.hp / mine.maxhp, () => bestMoveId(foeThreat, foeHitting, mineDefending)),
@@ -123,30 +131,37 @@ const PRICING_PASSES = 2;
 const paying = (body: Body, frac: number, price: HitPrice): RaceSide =>
   ({ ...body, frac: frac * price.output, residual: body.residual + price.residual, hp: body.hp + price.buffer });
 
-function pricedClocks(inputs: Inputs, mine: Body, foe: Body, cost: PairCost): RaceClocks {
-  let clocks = raceClocks({ ...mine, frac: inputs.mineFrac }, { ...foe, frac: inputs.foeFrac });
-  if (isFree(cost.mine) && isFree(cost.foe)) return clocks;
+interface Priced { clocks: RaceClocks; mine: RaceSide; foe: RaceSide }
+
+function pricedClocks(inputs: Inputs, mine: Body, foe: Body, cost: PairCost): Priced {
+  let sides: [RaceSide, RaceSide] = [{ ...mine, frac: inputs.mineFrac }, { ...foe, frac: inputs.foeFrac }];
+  let clocks = raceClocks(...sides);
+  if (isFree(cost.mine) && isFree(cost.foe)) return { clocks, mine: sides[0], foe: sides[1] };
   const passes = cost.mine.statuses.length > 0 || cost.foe.statuses.length > 0 ? PRICING_PASSES : 1;
   for (let pass = 0; pass < passes; pass++) {
-    const minePrice = priceHit(cost.mine, clocks.turnsA, clocks.turnsB, inputs.first);
-    const foePrice = priceHit(cost.foe, clocks.turnsB, clocks.turnsA, inputs.foeFirst);
-    clocks = raceClocks(paying(mine, inputs.mineFrac, minePrice), paying(foe, inputs.foeFrac, foePrice));
+    const minePrice = priceHit(cost.mine, clocks.turnsA, clocks.turnsB, inputs.faster);
+    const foePrice = priceHit(cost.foe, clocks.turnsB, clocks.turnsA, inputs.foeFaster);
+    sides = [paying(mine, inputs.mineFrac, minePrice), paying(foe, inputs.foeFrac, foePrice)];
+    clocks = raceClocks(...sides);
   }
-  return clocks;
+  // The buffer pays the last chip of the side that moves second; a finishing priority move comes before that chip.
+  return { clocks, mine: { ...sides[0], hp: mine.hp }, foe: { ...sides[1], hp: foe.hp } };
 }
 
 function raceOf(inputs: Inputs, mine: Body, foe: Body, cost: PairCost): Race {
-  const { onMine, onFoe } = inputs;
-  const clocks = pricedClocks(inputs, { ...mine, first: onMine }, { ...foe, first: onFoe }, cost);
+  const { onMine, onFoe, faster, foeFaster, duel } = inputs;
+  const priced = pricedClocks(inputs, { ...mine, first: onMine }, { ...foe, first: onFoe }, cost);
+  const { clocks } = priced;
+  const edge = priorityEdge(duel, lastBlows(priced.mine, priced.foe, clocks));
   return {
-    turnsMine: clocks.turnsA, turnsFoe: clocks.turnsB, first: inputs.first, foeFirst: inputs.foeFirst,
+    turnsMine: clocks.turnsA, turnsFoe: clocks.turnsB, first: ahead(edge, 'a', faster), foeFirst: ahead(edge, 'b', foeFaster),
     mineSurvives: livesThrough(inputs.foeFrac, mine.hp, onMine), foeSurvives: livesThrough(inputs.mineFrac, foe.hp, onFoe),
   };
 }
 
 const sameInputs = (a: Inputs, b: Inputs): boolean =>
-  a.mineFrac === b.mineFrac && a.foeFrac === b.foeFrac && a.first === b.first && a.foeFirst === b.foeFirst &&
-  a.mineMove === b.mineMove && a.foeMove === b.foeMove;
+  a.mineFrac === b.mineFrac && a.foeFrac === b.foeFrac && a.faster === b.faster && a.foeFaster === b.foeFaster &&
+  a.mineMove === b.mineMove && a.foeMove === b.foeMove && a.priorityHits.every((hit, index) => hit === b.priorityHits[index]);
 
 let contactReads = true;
 let contactSides: 'holder' | 'both' = 'both';
@@ -181,7 +196,6 @@ export function pairRace(
   mine: Pokemon, foe: Pokemon, battle: Battle, threat: ThreatOf, bodies: Bodies, hits: HitReader, idleFoe = false,
 ): PairRace {
   const stages = idleFoe ? withoutFoeRaises(pairStages(battle, mine, foe)) : pairStages(battle, mine, foe);
-  const edge = priorityEdge(battle, mine, foe, threat(mine, foe), threat(foe, mine));
   const [mineBody, foeBody] = [bodies(mine), bodies(foe)];
   let last: { mineMove: string | null; foeMove: string | null; cost: PairCost } | undefined;
   const costOf = (inputs: Inputs): PairCost => {
@@ -190,14 +204,14 @@ export function pairRace(
     last = { mineMove: inputs.mineMove, foeMove: inputs.foeMove, cost };
     return cost;
   };
-  const heldInputs = inputsOn(mine, foe, threat, edge, battle, stages);
+  const heldInputs = inputsOn(mine, foe, threat, battle, stages);
   const held = raceOf(heldInputs, mineBody, foeBody, costOf(heldInputs));
   const [mineFull, foeFull] = [{ ...mineBody, hp: 1 }, { ...foeBody, hp: 1 }];
   const full = mineBody.hp === 1 && foeBody.hp === 1 ? held : raceOf(heldInputs, mineFull, foeFull, costOf(heldInputs));
   return {
     stages, held, full,
     without: stat => {
-      const inputs = inputsOn(mine, foe, threat, edge, battle, withoutStat(stages, stat));
+      const inputs = inputsOn(mine, foe, threat, battle, withoutStat(stages, stat));
       return raceCut && sameInputs(inputs, heldInputs) ? full : raceOf(inputs, mineFull, foeFull, costOf(inputs));
     },
   };
@@ -219,9 +233,10 @@ export const holderActs = (race: Pick<Race, 'first' | 'mineSurvives'>): boolean 
 /** False when a foe in front moves first and takes the holder's HP with its best hit: the holder never acts. */
 export function holderActsInFront(mine: Pokemon, front: readonly Pokemon[], battle: Battle, threat: ThreatOf): boolean {
   return front.every(foe => {
-    const { mineHitting, foeHitting, mineDefending } = viewsOn(mine, foe, pairStages(battle, mine, foe));
-    const [mineThreat, foeThreat] = [threat(mine, foe), threat(foe, mine)];
-    const edge = priorityEdge(battle, mine, foe, mineThreat, foeThreat);
+    const { mineHitting, foeHitting, foeDefending, mineDefending } = viewsOn(mine, foe, pairStages(battle, mine, foe));
+    const foeThreat = threat(foe, mine);
+    const duel: Duel = { threat, a: mine, b: foe, stages: { byA: [mineHitting, foeDefending], byB: [foeHitting, mineDefending] } };
+    const edge = openingEdge(duel, mine.hp / mine.maxhp, foe.hp / foe.maxhp);
     const hp = mine.hp / mine.maxhp;
     const first = firstOf(threat, foe, mine, hp, () => bestMoveId(foeThreat, foeHitting, mineDefending));
     return holderActs({

@@ -4,7 +4,7 @@ import { priorityEdge } from './first-move.ts';
 import { DamageContext } from './damage-context.ts';
 import { firstOf } from './first-hit.ts';
 import { bestMoveId, livingMons, threatGetter, type MatchupCache } from './threat.ts';
-import { raceClocks, raceSide } from './races.ts';
+import { lastBlows, raceClocks, raceSide } from './races.ts';
 import { expectedRate, unansweredMons } from './unanswered.ts';
 
 /** The race winner's value: base plus a step per turn of clock margin, capped; mutual walls keep the static. */
@@ -32,14 +32,15 @@ function pairRace(battle: Battle, a: Pokemon, b: Pokemon, cache?: MatchupCache):
   const threatA = threat(a, b);
   const threatB = threat(b, a);
   const [hpA, hpB] = [a.hp / a.maxhp, b.hp / b.maxhp];
-  const clocks = raceClocks(
+  const [sideA, sideB] = [
     raceSide(a, hpA, expectedRate(threatA, a, b), battle, firstOf(threat, b, a, hpA, () => bestMoveId(threatB, b, a, undefined, true))),
     raceSide(b, hpB, expectedRate(threatB, b, a), battle, firstOf(threat, a, b, hpB, () => bestMoveId(threatA, a, b, undefined, true))),
-  );
+  ];
+  const clocks = raceClocks(sideA, sideB);
   if (clocks.turnsA === Infinity && clocks.turnsB === Infinity) return null;
   if (clocks.turnsA === clocks.turnsB) {
-    const edge = priorityEdge(battle, a, b, threatA, threatB);
-    if (edge.guess) return { winner: threatA.priority ? 0 : 1, margin: 0, guess: true };
+    const edge = priorityEdge({ threat, a, b, expected: true }, lastBlows(sideA, sideB, clocks));
+    if (edge.guess) return { winner: edge.guess === 'a' ? 0 : 1, margin: 0, guess: true };
     return { winner: movesFirst(a, b, edge.a, edge.b, battle) ? 0 : 1, margin: 0 };
   }
   const aWins = clocks.turnsA < clocks.turnsB;
