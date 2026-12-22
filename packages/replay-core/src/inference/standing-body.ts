@@ -164,3 +164,25 @@ export const undisguisedLog = (log: string): string =>
 /** `undisguisedLog` with a name of its own for each later body that shares a nickname. */
 export const standingLog = (log: string): string =>
   rewritten(log, (text, entries) => distinctNames(dexOf(logRules(text)), entries));
+
+/** One turn's bodies: the species that entered in it, and the slots whose body stood in a disguise at its end. */
+export interface FieldedTurn {
+  entered: { slot: string; species: string }[];
+  disguised: Set<string>;
+}
+
+/** The bodies each turn of a log brought in, by the body behind a disguise that broke, in that turn or a later one. */
+export function fieldedTurns(turns: readonly (readonly string[])[]): FieldedTurn[] {
+  const lines = turns.flat().map(partsOf);
+  const { entries } = readEntries(lines);
+  const fielded = turns.map((): FieldedTurn => ({ entered: [], disguised: new Set() }));
+  const turnAt = turns.flatMap((turn, at) => turn.map(() => at));
+  walk(lines, (_body, _side, index) => entries.get(index)!, (slots, parts, index) => {
+    const turn = fielded[turnAt[index]];
+    const entry = entries.get(index);
+    if (entry) turn.entered.push({ slot: parts[2].slice(0, 3), species: speciesOf(bodyOf(entry)) });
+    if (turnAt[index + 1] === turnAt[index]) return;
+    for (const [slot, standing] of slots) if (standing.holder) turn.disguised.add(slot);
+  });
+  return fielded;
+}

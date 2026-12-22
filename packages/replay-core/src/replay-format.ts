@@ -7,6 +7,7 @@ import type { SmogonUsageStats } from './smogon/stats-types.ts';
 import { toId } from './ids.ts';
 import { calcModOf, customGameOf, dexOf, simFormats, type GameRules } from './rules-dex.ts';
 import { normalizeLineEndings } from './line-endings.ts';
+import { fieldedTurns } from './inference/standing-body.ts';
 
 type ReplayFormatSource = Partial<Pick<ReplayData, 'id' | 'format' | 'formatid' | 'log'>>;
 
@@ -238,32 +239,18 @@ export function broughtSpeciesFor(snapshots: TurnSnapshot[], side: 'p1' | 'p2', 
     seenBases.add(base);
     ordered.push(own);
   };
-  for (const turn of snapshots) {
+  const fielded = fieldedTurns(snapshots.map(turn => turn.log ?? []));
+  snapshots.forEach((turn, at) => {
+    const { entered, disguised } = fielded[at];
     for (const pokemon of turn[side].pokemon) {
-      if (!pokemon.isActive) continue;
+      if (!pokemon.isActive || disguised.has(`${side}${'abcd'[pokemon.slot ?? 0]}`)) continue;
       // A body that wears a Transform copy (Imposter, the move) lists the species it entered with, never the copy.
       add(pokemon.baseSpeciesForme ?? pokemon.speciesForme);
     }
     // A snapshot shows the bodies on the field at the turn's end: one that entered and left in the turn is in the log.
-    for (const name of enteredInLog(turn.log, side)) add(name);
-  }
+    for (const { slot, species } of entered) if (slot.startsWith(side)) add(species);
+  });
   return ordered;
-}
-
-// `switch` (a switch, U-turn, a forced replacement) and `drag` (Roar, Red Card) bring a species on; a `replace`
-// (an Illusion that breaks) names the real body, so it drops the disguise's entry from the `switch` line.
-function enteredInLog(lines: readonly string[] | undefined, side: 'p1' | 'p2'): string[] {
-  const entries: { slot: string; species: string }[] = [];
-  for (const line of lines ?? []) {
-    const match = /^\|(switch|drag|replace)\|(p[1-4][a-d]): [^|]*\|([^|,]+)/.exec(line);
-    if (!match || !match[2].startsWith(side)) continue;
-    if (match[1] === 'replace') {
-      const disguised = entries.map(entry => entry.slot).lastIndexOf(match[2]);
-      if (disguised >= 0) entries.splice(disguised, 1);
-    }
-    entries.push({ slot: match[2], species: match[3] });
-  }
-  return entries.map(entry => entry.species);
 }
 
 /** The bring lists of a bring-limited replay, both sides or neither; null for bring-all formats or an unpinned side. */

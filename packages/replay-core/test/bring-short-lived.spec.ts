@@ -11,15 +11,15 @@ registerChampionsDex(championsMod as never, (championsMod as unknown as { Format
 
 // Snapshots show the turn's end: a Pokémon that enters and faints before never stood active, yet counts as brought.
 
-type Kind = 'switch' | 'switch after a U-turn' | 'switch after Volt Switch' | 'drag' | 'Illusion break';
-const KINDS: Kind[] = ['switch', 'switch after a U-turn', 'switch after Volt Switch', 'drag', 'Illusion break'];
+type Kind = 'switch' | 'switch after a U-turn' | 'switch after Volt Switch' | 'drag' | 'Illusion break' | 'Illusion break a turn later';
+const KINDS: Kind[] = ['switch', 'switch after a U-turn', 'switch after Volt Switch', 'drag', 'Illusion break', 'Illusion break a turn later'];
 
 const detail = (name: string) => `${name}, L50`;
 const hp = (value: string) => `|${value}`;
 
 function scene(kind: Kind, game: 'singles' | 'doubles') {
   const doubles = game === 'doubles';
-  const shortLived = kind === 'Illusion break' ? 'Zoroark' : 'Jolteon';
+  const shortLived = kind.startsWith('Illusion break') ? 'Zoroark' : 'Jolteon';
   const disguise = 'Flareon';
   const p1Preview = ['Pikachu', 'Eevee', 'Raichu', shortLived, disguise, 'Vaporeon'];
   const p2Preview = ['Bulbasaur', 'Charmander', 'Squirtle', 'Ivysaur', 'Charmeleon', 'Wartortle'];
@@ -33,7 +33,8 @@ function scene(kind: Kind, game: 'singles' | 'doubles') {
       case 'switch after a U-turn': return [`|move|${mover}: ${occupant}|U-turn|${foe}: ${foeName}`, `|switch|${mover}: ${shortLived}|${detail(shortLived)}${hp('100/100')}|[from] U-turn`];
       case 'switch after Volt Switch': return [`|move|${mover}: ${occupant}|Volt Switch|${foe}: ${foeName}`, `|switch|${mover}: ${shortLived}|${detail(shortLived)}${hp('100/100')}|[from] Volt Switch`];
       case 'drag': return [`|move|${foe}: ${foeName}|Roar|${mover}: ${occupant}`, `|drag|${mover}: ${shortLived}|${detail(shortLived)}${hp('100/100')}`];
-      case 'Illusion break': return [`|switch|${mover}: ${disguise}|${detail(disguise)}${hp('100/100')}`, `|move|${foe}: ${foeName}|Tackle|${mover}: ${disguise}`, `|replace|${mover}: ${shortLived}|${detail(shortLived)}`];
+      case 'Illusion break': return [`|switch|${mover}: ${disguise}|${detail(disguise)}${hp('100/100')}`, `|move|${foe}: ${foeName}|Tackle|${mover}: ${disguise}`, `|replace|${mover}: ${shortLived}|${detail(shortLived)}`];;
+      case 'Illusion break a turn later': return [`|switch|${mover}: ${disguise}|${detail(disguise)}${hp('100/100')}`, '|turn|3', `|move|${foe}: ${foeName}|Tackle|${mover}: ${disguise}`, `|replace|${mover}: ${shortLived}|${detail(shortLived)}`];;
     }
   })();
   const hitAndFaint = [`|move|${foe}: ${foeName}|Tackle|${mover}: ${shortLived}`, `|-damage|${mover}: ${shortLived}|0 fnt`, `|faint|${mover}: ${shortLived}`, '|upkeep'];
@@ -48,8 +49,8 @@ function scene(kind: Kind, game: 'singles' | 'doubles') {
     '|turn|1',
     `|switch|p1a: Raichu|${detail('Raichu')}${hp('100/100')}`, `|switch|${doubles ? 'p2b' : 'p2a'}: Squirtle|${detail('Squirtle')}${hp('100/100')}`, '|turn|2',
     ...entry, ...hitAndFaint, `|switch|${mover}: ${doubles ? 'Eevee' : 'Pikachu'}|${detail(doubles ? 'Eevee' : 'Pikachu')}${hp('100/100')}`,
-    `|switch|${doubles ? 'p2b' : 'p2a'}: Ivysaur|${detail('Ivysaur')}${hp('100/100')}`, '|turn|3',
-    '|turn|4',
+    `|switch|${doubles ? 'p2b' : 'p2a'}: Ivysaur|${detail('Ivysaur')}${hp('100/100')}`, `|turn|${kind === 'Illusion break a turn later' ? 4 : 3}`,
+    '|turn|5',
   ];
   const p1Brought = doubles ? ['Pikachu', 'Eevee', 'Raichu', shortLived] : ['Pikachu', 'Raichu', shortLived];
   const p2Brought = doubles ? ['Bulbasaur', 'Charmander', 'Squirtle', 'Ivysaur'] : ['Bulbasaur', 'Squirtle', 'Ivysaur'];
@@ -58,7 +59,7 @@ function scene(kind: Kind, game: 'singles' | 'doubles') {
   return { replay, p1Brought, p2Brought, shortLived, disguise };
 }
 
-describe('a body that enters and faints within one turn is fielded', () => {
+describe('a body no snapshot shows under its own name is fielded', () => {
   for (const game of ['singles', 'doubles'] as const) {
     for (const kind of KINDS) {
       test(`${game}: ${kind}`, () => {
@@ -70,7 +71,7 @@ describe('a body that enters and faints within one turn is fielded', () => {
         const bases = (names: string[]) => names.map(name => speciesBaseId(name, rules)).sort();
         expect(bases(broughtSpeciesFor(snapshots, 'p1', rules))).toEqual(bases(p1Brought));
         expect(bases(broughtSpeciesFor(snapshots, 'p2', rules))).toEqual(bases(p2Brought));
-        if (kind === 'Illusion break') expect(broughtSpeciesFor(snapshots, 'p1', rules)).not.toContain(disguise);
+        if (kind.startsWith('Illusion break')) expect(broughtSpeciesFor(snapshots, 'p1', rules)).not.toContain(disguise);
         const pinned = replayBringOnly(replay, snapshots);
         expect(pinned).not.toBeNull();
         expect(pinned!.p1).toContain(shortLived);
