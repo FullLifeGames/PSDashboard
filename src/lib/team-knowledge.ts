@@ -1,6 +1,10 @@
 import { alternativeItems } from './smogon-stats';
 import type { SensitivityTarget } from '@fulllifegames/eval-engine';
-import { isInferredItemDetail, isRuledOutItemDetail, type OpponentTeamInfo } from '@fulllifegames/replay-core';
+import {
+  getSpeciesSetAssumption, getSpeciesUsageStats, isInferredItemDetail, isRuledOutItemDetail, type OpponentTeamInfo,
+} from '@fulllifegames/replay-core';
+import { digest } from './eval-cache-store';
+import type { SmogonSetAssumptions } from './smogon-sets';
 
 /** An item the move order inferred is not probed (its alternatives contradict the evidence); a dropped Scarf stays. */
 export function buildSensitivityTargets(
@@ -17,4 +21,28 @@ export function buildSensitivityTargets(
         : mon.ruledOut),
     }))
     .filter(target => target.items.length > 0);
+}
+
+const sortedKeys = (_key: string, value: unknown): unknown => (value && typeof value === 'object' && !Array.isArray(value)
+  ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+  : value);
+
+/** Digest of the Smogon entries the team build reads for these teams; empty when the data names none of them. */
+export function guessedSetsDigest(
+  infos: (OpponentTeamInfo | null)[],
+  stats: Parameters<typeof alternativeItems>[0],
+  assumptions: SmogonSetAssumptions | null,
+): string {
+  const species = [...new Set(infos.flatMap(info => info?.pokemon.map(mon => mon.species) ?? []))].sort();
+  const read = species.flatMap(name => {
+    const entry = [getSpeciesUsageStats(name, stats), getSpeciesSetAssumption(assumptions, name), assumptions?.randomSets?.[name]];
+    return entry.some(part => part !== undefined) ? [[name, ...entry]] : [];
+  });
+  return read.length > 0 ? digest(JSON.stringify(read, sortedKeys)) : '';
+}
+
+/** The sets part of every saved key: a pinned team replaces the guesses, so its marker stands in for them. */
+export function fingerprintWithSets(edits: string, setsDigest: string, pinMarker: string | null): string {
+  if (pinMarker) return `${edits}|pin:${pinMarker}`;
+  return setsDigest ? `${edits}|sets:${setsDigest}` : edits;
 }

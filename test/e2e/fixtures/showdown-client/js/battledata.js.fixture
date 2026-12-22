@@ -2587,6 +2587,7 @@ return getTextEntry(effect,'gen9',9,lang);
 
 
 
+
 moves={
 get:function(nameOrMove){
 if(nameOrMove&&typeof nameOrMove!=='string'){

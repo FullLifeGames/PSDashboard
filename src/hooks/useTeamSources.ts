@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PokemonSet } from '@pkmn/sim';
 import {
   type DamageObservation, type HiddenPowerEvidence, type OpponentTeamInfo, type ReplayData,
-  type SpeedOrderObservation, logRules, parsePastedTeam, type PastedSet, parseTeamText, type SpreadCandidate,
+  type SpeedOrderObservation, logRules, parsePastedTeam, countMatchingSpecies, type PastedSet, parseTeamText, type SpreadCandidate,
 } from '@fulllifegames/replay-core';
 import type { useSmogonUsageStats } from './useSmogonUsageStats';
 import type { useSmogonSetAssumptions } from './useSmogonSetAssumptions';
 import type { TeamBuildOptions } from '../lib/eval-acquire';
 import type { ReplayWorkerClient } from '../lib/replay-jobs/client';
+import type { MissingMovesReader } from '../lib/logged-moves';
 
 const TEAM_PASTE_STORAGE_KEY = 'ps-replay-interceptor:team-paste';
 
@@ -167,4 +168,41 @@ export function useSheetTeams(replayData: ReplayData | null) {
     return () => { stale = true; };
   }, [replayData]);
   return sheetTeams;
+}
+
+function missingHint(teams: (OpponentTeamInfo | null)[], missingMoves: MissingMovesReader | null): string | null {
+  if (!missingMoves) return null;
+  const lacking = (['p1', 'p2'] as const).flatMap((side, index) => (teams[index]?.pokemon ?? []).flatMap(entry => {
+    const moves = missingMoves(side, entry);
+    return moves.length > 0 ? [`${side === 'p2' ? 'opponent\'s ' : ''}${entry.species} (${moves.join(', ')})`] : [];
+  }));
+  return lacking.length > 0 ? `Used in this replay, not in the set: ${lacking.join(', ')}` : null;
+}
+
+/** The paste's status line (with the used moves the sets lack) and its error. */
+export function useTeamStatus(args: {
+  paste: ReturnType<typeof useTeamPaste>;
+  p1Info: OpponentTeamInfo | null;
+  effectiveP1Info: OpponentTeamInfo | null;
+  effectiveP2Info: OpponentTeamInfo | null;
+  missingMoves: MissingMovesReader | null;
+}) {
+  const { paste, p1Info, effectiveP1Info, effectiveP2Info, missingMoves } = args;
+  const loadedStatus = useMemo(() => {
+    if (!paste.pastedSets || paste.pastedSets.length === 0) return null;
+    if (!p1Info) return `Team loaded (${paste.pastedSets.length} Pokémon)`;
+    const matched = countMatchingSpecies(p1Info, paste.pastedSets);
+    return `Team loaded (${paste.pastedSets.length} Pokémon, ${matched} match this replay)`;
+  }, [paste.pastedSets, p1Info]);
+  const teamPasteStatus = useMemo(
+    () => [loadedStatus, missingHint([effectiveP1Info, effectiveP2Info], missingMoves)].filter(Boolean).join('. ') || null,
+    [loadedStatus, effectiveP1Info, effectiveP2Info, missingMoves],
+  );
+  const teamPasteMismatch = useMemo(() => {
+    if (!paste.pastedSets || paste.pastedSets.length === 0 || !p1Info) return null;
+    return countMatchingSpecies(p1Info, paste.pastedSets) === 0
+      ? 'None of the pasted Pokémon appear in this replay; the paste will be ignored for branching.'
+      : null;
+  }, [paste.pastedSets, p1Info]);
+  return { teamPasteStatus, teamPasteError: paste.teamPasteParseError || teamPasteMismatch };
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { test, expect, type Route } from '@playwright/test';
 import { routeSmogon } from './smogon-routes';
-import { fixturePath, fromSetup, installReplayEmbedCache, routeOfflineFixtures } from './helpers';
+import { fixturePath, fromSetup, installReplayEmbedCache, openLoader, routeOfflineFixtures } from './helpers';
 
 test.beforeAll(installReplayEmbedCache);
 
@@ -72,6 +72,22 @@ test.describe('PS Dashboard', () => {
     await dialog.locator('button', { hasText: 'Import' }).click();
 
     await expect(page.locator('.ps-main-right')).toContainText('Choice Band');
+  });
+
+  test('a pasted set that lacks a used move says so in the paste status and the set editor', async ({ page }) => {
+    await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
+    await expect(page.getByText('TestPlayer1', { exact: true }).first()).toBeVisible({ timeout: 10000 });
+
+    const panel = await openLoader(page);
+    await panel.getByText('Paste your team').click();
+    await panel.getByPlaceholder(/Paste PS team export/).fill('Garchomp @ Choice Band\n- Earthquake\n- Swords Dance');
+    await panel.getByRole('button', { name: 'Save Team' }).click();
+    await expect(panel.locator('summary', { hasText: 'Paste your team' })).toContainText('Used in this replay, not in the set: Garchomp (Scale Shot)');
+    await page.keyboard.press('Escape');
+
+    await fromSetup(page, 'Edit Player');
+    const editor = page.getByRole('dialog', { name: 'Edit Player Team' });
+    await expect(editor.getByText('used in replay, not in set')).toBeVisible({ timeout: 30_000 });
   });
 
   test('imported sets persist per replay across reloads', async ({ page }) => {

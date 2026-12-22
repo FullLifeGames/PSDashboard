@@ -3,12 +3,13 @@ import type { EditorPools } from '../../lib/team-editor';
 import type { TeamDraft } from '../../hooks/useTeamDraft';
 import { AbilityField, EvGrid, ItemField, MovesField, NatureField, TeraField } from './fields';
 
-export function PokemonRow({ entry, index, gen, pools, draft }: {
+export function PokemonRow({ entry, index, gen, pools, draft, missing }: {
   entry: RevealedPokemonInfo;
   index: number;
   gen: number;
   pools: EditorPools | null;
   draft: TeamDraft;
+  missing?: string[];
 }) {
   const { itemWarning, limits } = draft;
   return (
@@ -31,7 +32,7 @@ export function PokemonRow({ entry, index, gen, pools, draft }: {
 
       <EvGrid entry={entry} index={index} draft={draft} />
 
-      <MovesField entry={entry} index={index} pools={pools} draft={draft} />
+      <MovesField entry={entry} index={index} pools={pools} draft={draft} missing={missing} />
     </div>
   );
 }
