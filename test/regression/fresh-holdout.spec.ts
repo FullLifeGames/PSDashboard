@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
-  FRESH_FORMATS, appendFamily, checkReplay, drawCandidates, eligibleRows, idsIn, pairKey, takeChecked,
+  FAMILIES, FRESH_FORMATS, appendFamily, bandFromRatings, checkReplay, describeDraw, drawCandidates, eligibleRows, fetchListingByDate,
+  idsIn, knownIds, pairKey, parseFormats, takeChecked,
 } from '../../scripts/fresh-holdout.mjs';
 
 
@@ -34,17 +36,68 @@ describe('the rows that can enter', () => {
     expect(ids(eligibleRows(listing, NO_KNOWN, { ...options, format: A }))).toEqual([`${A}-1`, `${A}-8`]);
   });
 
+  test('a private replay never enters', () => {
+    const listing = [{ ...row(A, 1, 1800, 'a', 'b'), private: 1 }, { ...row(A, 2, 1800, 'c', 'd'), password: 'x' }, { ...row(A, 3, 1800, 'e', 'f'), private: 0 }];
+    expect(ids(eligibleRows(listing, NO_KNOWN, { ...options, format: A }))).toEqual([`${A}-3`]);
+  });
+
   test('an id that a known set holds never enters, and a repeated row counts once', () => {
     const listing = [row(B, 10, 1700, 'a', 'b'), row(B, 11, 1650, 'c', 'd'), row(B, 11, 1650, 'c', 'd')];
     expect(ids(eligibleRows(listing, new Set([`${B}-10`]), { ...options, format: B }))).toEqual([`${B}-11`]);
   });
 
-  test('ids are read from text the way the known set needs them', () => {
-    const text = 'see gen9vgc2026regi-2630685175, smogtours-gen9vgc2025regh-123456 and gen9ou-1234567 plus dawn-gen9vgc2024regg-9999999.';
+  test('ids of every format are read from text the way the known set needs them', () => {
+    const text = 'see gen9vgc2026regi-2630685175, smogtours-gen9vgc2025regh-123456 and gen9ou-1234567 plus dawn-gen9vgc2024regg-9999999, gen9championsou-2693233309, gen4ou-12.';
     expect(idsIn(text).sort()).toEqual([
-      'dawn-gen9vgc2024regg-9999999', 'gen9vgc2024regg-9999999', 'gen9vgc2025regh-123456', 'gen9vgc2026regi-2630685175',
-      'smogtours-gen9vgc2025regh-123456',
+      'dawn-gen9vgc2024regg-9999999', 'gen9championsou-2693233309', 'gen9ou-1234567', 'gen9vgc2024regg-9999999', 'gen9vgc2025regh-123456',
+      'gen9vgc2026regi-2630685175', 'smogtours-gen9vgc2025regh-123456',
     ]);
+  });
+
+  test('a band keeps the games between its two ends, and the newest order follows the upload time', () => {
+    const listing = [
+      { ...row(A, 1, 1400, 'a', 'b'), uploadtime: 50 }, { ...row(A, 2, 1500, 'c', 'd'), uploadtime: 40 },
+      { ...row(A, 3, 1650, 'e', 'f'), uploadtime: 10 }, { ...row(A, 4, 1700, 'g', 'h'), uploadtime: 30 },
+      { ...row(A, 5, 1701, 'i', 'j'), uploadtime: 60 },
+    ];
+    expect(ids(eligibleRows(listing, NO_KNOWN, { format: A, minRating: 1500, maxRating: 1700 }))).toEqual([`${A}-4`, `${A}-3`, `${A}-2`]);
+    expect(ids(eligibleRows(listing, NO_KNOWN, { format: A, minRating: 1500, maxRating: 1700, order: 'newest' }))).toEqual([`${A}-2`, `${A}-4`, `${A}-3`]);
+  });
+
+  test('the spread order follows the hash of the id, whatever the listing order and the ratings', () => {
+    const listing = [1, 2, 3, 4, 5].map(n => ({ ...row(A, n, 1500 + n, 'a' + n, 'b' + n), uploadtime: n }));
+    const rank = (id: string) => createHash('sha256').update(id).digest('hex');
+    const expected = ids(listing).sort((a, b) => (rank(a) < rank(b) ? -1 : 1));
+    expect(ids(eligibleRows(listing, NO_KNOWN, { format: A, order: 'spread' }))).toEqual(expected);
+    expect(ids(eligibleRows([...listing].reverse(), NO_KNOWN, { format: A, order: 'spread' }))).toEqual(expected);
+  });
+
+  test('the band of a family is read from the rated games of its corpus: fifth to ninety-fifth percentile', () => {
+    const ratings = [null, 0, ...Array.from({ length: 101 }, (_, i) => 1400 + i)];
+    expect(bandFromRatings(ratings)).toEqual({ min: 1405, max: 1495 });
+    expect(bandFromRatings([0, null])).toBeNull();
+  });
+});
+
+describe('the known ids', () => {
+  test('the fit corpus, the corpus manifest, every holdout set (in service or spent) and the notes all count, whatever the format', () => {
+    const root = mkdtempSync(join(tmpdir(), 'known-ids-'));
+    try {
+      mkdirSync(join(root, '.fit-corpus'));
+      mkdirSync(join(root, 'docs'));
+      mkdirSync(join(root, 'test/regression/fixtures'), { recursive: true });
+      writeFileSync(join(root, '.fit-corpus', 'gen9doublesou-1000001.json'), '{}');
+      writeFileSync(join(root, 'test/regression/fixtures/fit-corpus-manifest.json'), JSON.stringify({ replays: [{ id: 'gen9championsou-1000002' }] }));
+      writeFileSync(join(root, 'test/regression/fixtures/fit-holdout-manifest.json'), JSON.stringify({ sets: [{ key: 'k', family: 'old', ids: ['gen9ou-1000003'] }] }));
+      writeFileSync(join(root, 'docs', 'note.md'), 'a bank row gen9championsvgc2026regmd-1000004 and dawn-gen9ou-1000005');
+      writeFileSync(join(root, 'saved-list.txt'), 'gen9ou-1000007\n\ngen9ou-1000008\n');
+      writeFileSync(join(root, 'docs', 'dump.json'), `${' '.repeat(2 << 20)} gen9ou-1000006`);
+      expect([...knownIds(root, { tracked: false, lists: [join(root, 'saved-list.txt')] })].sort()).toEqual([
+        'dawn-gen9ou-1000005', 'gen9championsou-1000002', 'gen9championsvgc2026regmd-1000004', 'gen9doublesou-1000001', 'gen9ou-1000003', 'gen9ou-1000005', 'gen9ou-1000007', 'gen9ou-1000008',
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
@@ -87,6 +140,19 @@ describe('the draw', () => {
     expect(ids(drawn[0].games)).toEqual([`${A}-2`]);
   });
 
+  test('an account takes part in at most the cap of games over the whole draw', async () => {
+    const listing = [
+      row(A, 1, 1900, 'bot', 'a'), row(A, 2, 1800, 'bot', 'b'), row(A, 3, 1700, 'bot', 'c'), row(A, 4, 1600, 'd', 'e'), row(B, 5, 1550, 'f', 'bot'),
+    ];
+    const drawn = await takeChecked(
+      drawCandidates(listing, NO_KNOWN, { ...options, formats: [{ format: A, quota: 9 }, { format: B, quota: 9 }] }),
+      () => true,
+      { maxPerAccount: 2 },
+    );
+    expect(drawn.map(entry => ids(entry.games))).toEqual([[`${A}-1`, `${A}-2`, `${A}-4`], []]);
+    expect(drawn[0]).toMatchObject({ skippedAccounts: 1 });
+  });
+
   test('the order of the listing never changes the draw', async () => {
     const listing: Row[] = [];
     for (let n = 1; n <= 24; n++) listing.push(row(n % 2 ? A : B, n, 1500 + ((n * 37) % 11) * 20, `p${n % 7}`, `q${n % 5}`));
@@ -127,6 +193,69 @@ describe('the format table', () => {
   });
 });
 
+describe('the families of a fresh draw', () => {
+  test('every family names its formats with a quota and a rating band, and Reg M-C and Reg M-D are two families', () => {
+    expect(Object.keys(FAMILIES).sort()).toEqual(['championsou2', 'championsvgcmc', 'championsvgcmd', 'doublesou2']);
+    const formats = Object.fromEntries(Object.entries(FAMILIES).map(([name, list]) => [name, (list as { format: string }[]).map(entry => entry.format)]));
+    expect(formats).toEqual({
+      doublesou2: ['gen9doublesou'], championsou2: ['gen9championsou'],
+      championsvgcmc: ['gen9championsvgc2026regmc'], championsvgcmd: ['gen9championsvgc2026regmd'],
+    });
+    const table = Object.fromEntries(Object.entries(FAMILIES).map(([name, list]) => [name, (list as { quota: number; min: number; max: number }[]).map(entry => [entry.quota, entry.min, entry.max])]));
+    expect(table).toEqual({
+      doublesou2: [[325, 1276, 1609]], championsou2: [[135, 1371, 1518]], championsvgcmc: [[100, 1606, 1886]], championsvgcmd: [[200, 1500, 1886]],
+    });
+  });
+
+  test('a family of any other game type is named on the command line, with no change to the code', () => {
+    expect(parseFormats('gen9ou:300:1500-1700,gen9uu:100')).toEqual([
+      { format: 'gen9ou', quota: 300, min: 1500, max: 1700 }, { format: 'gen9uu', quota: 100 },
+    ]);
+    expect(() => parseFormats('gen9ou')).toThrow(/format:quota/);
+    expect(() => parseFormats('gen9ou:0')).toThrow(/format:quota/);
+  });
+
+  test('the description names the round, the date, the band and the cap', () => {
+    const text = describeDraw({ round: 94, date: '2026-12-22', count: 3, formats: [{ format: A, quota: 3, min: 1500, max: 1700 }], maxPerAccount: 3, order: 'spread' });
+    expect(text).toBe(`Round 94: 3 rated games that no measurement read, drawn 2026-12-22 by scripts/fresh-holdout.mjs (spread by id, ${A} rated 1500 to 1700, one game per player pair, at most 3 games per account).`);
+  });
+});
+
+describe('the listing by date', () => {
+  const page = (from: number, count: number) => Array.from({ length: count }, (_, i) => ({ id: `${A}-${from - i}`, uploadtime: from - i, rating: 1600, players: ['a', 'b'] }));
+
+  test('it pages back with the upload time of the last row, waits between requests and stops at the page limit', async () => {
+    const urls: string[] = [];
+    const waits: number[] = [];
+    const answers = [page(1000, 51), page(949, 51), page(898, 51)];
+    const rows = await fetchListingByDate([{ format: A }], {
+      pages: 2, delayMs: 300,
+      fetchJson: async (url: string) => { urls.push(url); return answers[urls.length - 1]; },
+      sleep: async (ms: number) => { waits.push(ms); },
+    });
+    expect(urls).toEqual([
+      `https://replay.pokemonshowdown.com/search.json?format=${A}`,
+      `https://replay.pokemonshowdown.com/search.json?format=${A}&before=950`,
+    ]);
+    expect(waits).toEqual([300, 300]);
+    expect(rows).toHaveLength(102);
+  });
+
+  test('a short page ends the walk, and the first refusal stops everything', async () => {
+    const calls: string[] = [];
+    const rows = await fetchListingByDate([{ format: A }, { format: B }], {
+      pages: 5, delayMs: 0, sleep: async () => {},
+      fetchJson: async (url: string) => { calls.push(url); return page(calls.length * 100, 4); },
+    });
+    expect(calls).toHaveLength(2);
+    expect(rows).toHaveLength(8);
+    await expect(fetchListingByDate([{ format: A }], {
+      pages: 5, delayMs: 0, sleep: async () => {},
+      fetchJson: async () => { throw new Error('429 refused'); },
+    })).rejects.toThrow(/429 refused/);
+  });
+});
+
 describe('the manifest', () => {
   const old = {
     note: 'Round 65: one third.',
@@ -135,6 +264,7 @@ describe('the manifest', () => {
       { key: 'doublesou|c|d', family: 'doublesou', ids: ['gen9doublesou-2', 'gen9doublesou-3'] },
     ],
   };
+  const hashOf = (pair: string) => createHash('sha256').update(pair).digest('hex').slice(0, 12);
   const games = [
     { id: `${A}-10`, players: ['Eve', 'Zoe!'] },
     { id: `${B}-11`, players: ['Max', 'Ann'] },
@@ -145,11 +275,16 @@ describe('the manifest', () => {
     expect(JSON.stringify(next.sets.slice(0, 2))).toBe(JSON.stringify(old.sets));
     expect(next.note).toBe(old.note);
     expect(next.sets.slice(2)).toEqual([
-      { key: 'vgc2|eve|zoe', family: 'vgc2', ids: [`${A}-10`] },
-      { key: 'vgc2|ann|max', family: 'vgc2', ids: [`${B}-11`] },
+      { key: `vgc2|${hashOf('eve|zoe')}`, family: 'vgc2', ids: [`${A}-10`] },
+      { key: `vgc2|${hashOf('ann|max')}`, family: 'vgc2', ids: [`${B}-11`] },
     ]);
+    expect(JSON.stringify(next.sets)).not.toMatch(/eve|zoe|ann|max/);
     expect(next.drawn).toEqual({ vgc2: 'Round 86: test draw.' });
     expect(old.sets).toHaveLength(2);
+  });
+
+  test('a family of the corpus split is refused as well, and the round of the draw stays in the note', () => {
+    expect(() => appendFamily(old, 'doublesou', games, 'x')).toThrow(/doublesou is already drawn/);
   });
 
   test('a second draw of the same family throws, and so does a game the manifest holds', () => {

@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { State } from '@pkmn/sim';
+import { Battle, State, Teams, type ID, type PokemonSet } from '@pkmn/sim';
+import { createRootPosition, legalChoices } from '../src/forward-model';
+import { loadSimMods } from '../src/forward/sim-mods';
 import { deserializeBattleExact } from '../src/forward/serialize';
 import { createLocalTreeExecutor, searchTreesOrchestrated } from '../src/tree-orchestrator';
 import { searchPosition } from '../src/search';
@@ -140,5 +142,43 @@ describe('one board in two bench orders', () => {
     expectSlotsNameTheirSpecies(await matrix(reverseBench(singles.serialized), singles), reverseBench(singles.serialized));
     const doubles = fixture('gen9vgc2026regi-2629703929-t6');
     expectSlotsNameTheirSpecies(await tree(reverseBench(doubles.serialized), doubles), reverseBench(doubles.serialized));
+  });
+});
+
+describe('a six body preview that brings fewer', () => {
+  const team = (names: string[]): PokemonSet[] => names.map(name => ({
+    name, species: name, item: '', ability: 'No Ability', moves: ['tackle'], nature: 'Hardy', gender: '', evs: {}, ivs: {}, level: 50,
+  }));
+  const previewOf = (format: string, names: string[]): string => {
+    const battle = new Battle({
+      formatid: format as ID, seed: [1, 2, 3, 4],
+      p1: { name: 'p1', team: Teams.pack(team(names)) }, p2: { name: 'p2', team: Teams.pack(team(names)) },
+    });
+    return JSON.stringify(State.serializeBattle(battle));
+  };
+  const brought = (serialized: string, p1Choice: string): string[] => {
+    const battle = deserializeBattleExact(serialized);
+    battle.choose('p1', p1Choice);
+    battle.choose('p2', 'default');
+    return battle.sides[0].pokemon.map(pokemon => pokemon.species.name);
+  };
+  const names = ['Pikachu', 'Eevee', 'Raichu', 'Jolteon', 'Bulbasaur', 'Charmander'];
+
+  test.each([
+    { game: 'doubles, brings 4', format: 'gen9vgc2025regi', pick: 4 },
+    { game: 'singles, brings 3', format: 'gen9bssregi', pick: 3 },
+  ])('every returned choice brings the priced party on the given board, $game', async ({ format, pick }) => {
+    await loadSimMods(format);
+    const given = previewOf(format, names);
+    const order = benchOrder(given)!;
+    expect(order).not.toBeNull();
+    const canonical = legalChoices(createRootPosition(order.serialized), 'p1');
+    expect(canonical.length).toBeGreaterThan(5);
+    for (const option of canonical) {
+      const priced = brought(order.serialized, option.choice).slice(0, pick);
+      const named = brought(given, choiceToGiven(order, 'p1', option.choice)).slice(0, pick);
+      expect(named, option.choice).toEqual(priced);
+      expect(choiceToCanonical(order, 'p1', choiceToGiven(order, 'p1', option.choice)), option.choice).toBe(option.choice);
+    }
   });
 });

@@ -220,9 +220,9 @@ newrange=r;
 return[oldrange[0]-newrange[1],oldrange[1]-newrange[0]];
 };_proto.
 healthParse=function healthParse(hpstring,parsedamage,heal)
-{var _hpstring;
+{
 
-if(!((_hpstring=hpstring)!=null&&_hpstring.length))return null;
+if(!(hpstring!=null&&hpstring.length))return null;
 var parenIndex=hpstring.lastIndexOf('(');
 if(parenIndex>=0){
 
@@ -338,7 +338,10 @@ this.removeMovestatus(id);
 this.movestatuses={};
 };_proto.
 clearVolatiles=function clearVolatiles(){
-this.volatiles={};
+this.volatiles={};for(var _i2=0,_this$side$active2=
+this.side.active;_i2<_this$side$active2.length;_i2++){var _ally$volatiles$comma;var ally=_this$side$active2[_i2];
+if((ally==null||(_ally$volatiles$comma=ally.volatiles.commanding)==null?void 0:_ally$volatiles$comma[1])===this)ally.removeVolatile('commanding');
+}
 this.clearTurnstatuses();
 this.clearMovestatuses();
 this.side.battle.scene.clearEffects(this);
@@ -387,8 +390,8 @@ if(this.volatiles.transform){
 if(!recursionSource)recursionSource=this.ident;
 this.volatiles.transform[1].rememberMove(moveName,0,recursionSource);
 moveName='*'+moveName;
-}for(var _i2=0,_this$moveTrack2=
-this.moveTrack;_i2<_this$moveTrack2.length;_i2++){var entry=_this$moveTrack2[_i2];
+}for(var _i4=0,_this$moveTrack2=
+this.moveTrack;_i4<_this$moveTrack2.length;_i4++){var entry=_this$moveTrack2[_i4];
 if(moveName===entry[0]){
 entry[1]=this.mergePP(entry,pp);
 return;
@@ -477,13 +480,13 @@ this.volatiles=pokemon.volatiles;
 
 if(copySource==='batonpass'){
 var volatilesToRemove=[
-'airballoon','attract','autotomize','disable','encore','foresight','gmaxchistrike','imprison','laserfocus','mimic','miracleeye','nightmare','saltcure','smackdown','stockpile1','stockpile2','stockpile3','syrupbomb','torment','typeadd','typechange','yawn'];for(var _i4=0,_Dex$statNamesExceptH2=
+'airballoon','attract','autotomize','disable','encore','foresight','gmaxchistrike','imprison','laserfocus','mimic','miracleeye','nightmare','saltcure','smackdown','stockpile1','stockpile2','stockpile3','syrupbomb','torment','typeadd','typechange','yawn'];for(var _i6=0,_Dex$statNamesExceptH2=
 
-Dex.statNamesExceptHP;_i4<_Dex$statNamesExceptH2.length;_i4++){var statName=_Dex$statNamesExceptH2[_i4];
+Dex.statNamesExceptHP;_i6<_Dex$statNamesExceptH2.length;_i6++){var statName=_Dex$statNamesExceptH2[_i6];
 volatilesToRemove.push('protosynthesis'+statName);
 volatilesToRemove.push('quarkdrive'+statName);
-}for(var _i6=0;_i6<
-volatilesToRemove.length;_i6++){var volatile=volatilesToRemove[_i6];
+}for(var _i8=0;_i8<
+volatilesToRemove.length;_i8++){var volatile=volatilesToRemove[_i8];
 delete this.volatiles[volatile];
 }
 }else if(copySource==='illusion'&&(_this$volatiles$typec=this.volatiles.typechange)!=null&&_this$volatiles$typec[2]){
@@ -693,8 +696,8 @@ behind=function behind(offset){
 return this.z+(!this.isFar?-1:1)*offset;
 };_proto2.
 
-clearPokemon=function clearPokemon(){for(var _i8=0,_this$pokemon2=
-this.pokemon;_i8<_this$pokemon2.length;_i8++){var pokemon=_this$pokemon2[_i8];pokemon.destroy();}
+clearPokemon=function clearPokemon(){for(var _i0=0,_this$pokemon2=
+this.pokemon;_i0<_this$pokemon2.length;_i0++){var pokemon=_this$pokemon2[_i0];pokemon.destroy();}
 this.pokemon=[];
 for(var i=0;i<this.active.length;i++)this.active[i]=null;
 this.lastPokemon=null;
@@ -839,8 +842,8 @@ existingTable[poke1.searchid]=poke1i;
 if(toRemove>=0){
 if(this.pokemon[toRemove].fainted){
 
-var illusionFound=null;for(var _i0=0,_this$pokemon4=
-this.pokemon;_i0<_this$pokemon4.length;_i0++){var curPoke=_this$pokemon4[_i0];
+var illusionFound=null;for(var _i10=0,_this$pokemon4=
+this.pokemon;_i10<_this$pokemon4.length;_i10++){var curPoke=_this$pokemon4[_i10];
 if(curPoke===poke)continue;
 if(curPoke.fainted)continue;
 if(this.active.includes(curPoke))continue;
@@ -849,12 +852,12 @@ illusionFound=curPoke;
 break;
 }
 }
-if(!illusionFound){for(var _i10=0,_this$pokemon6=
+if(!illusionFound){for(var _i12=0,_this$pokemon6=
 
 
 
 
-this.pokemon;_i10<_this$pokemon6.length;_i10++){var _curPoke=_this$pokemon6[_i10];
+this.pokemon;_i12<_this$pokemon6.length;_i12++){var _curPoke=_this$pokemon6[_i12];
 if(_curPoke===poke)continue;
 if(_curPoke.fainted)continue;
 if(this.active.includes(_curPoke))continue;
@@ -1272,8 +1275,8 @@ addPseudoWeather=function addPseudoWeather(weather,minTimeLeft,timeLeft){
 this.pseudoWeather.push([weather,minTimeLeft,timeLeft]);
 this.scene.updateWeather();
 };_proto3.
-hasPseudoWeather=function hasPseudoWeather(weather){for(var _i12=0,_this$pseudoWeather2=
-this.pseudoWeather;_i12<_this$pseudoWeather2.length;_i12++){var _ref=_this$pseudoWeather2[_i12];var pseudoWeatherName=_ref[0];
+hasPseudoWeather=function hasPseudoWeather(weather){for(var _i14=0,_this$pseudoWeather2=
+this.pseudoWeather;_i14<_this$pseudoWeather2.length;_i14++){var _ref=_this$pseudoWeather2[_i14];var pseudoWeatherName=_ref[0];
 if(weather===pseudoWeatherName){
 return true;
 }
@@ -1284,8 +1287,8 @@ getAllActive=function getAllActive(){
 var pokemonList=[];
 
 for(var i=0;i<2;i++){
-var side=this.sides[i];for(var _i14=0,_side$active2=
-side.active;_i14<_side$active2.length;_i14++){var active=_side$active2[_i14];
+var side=this.sides[i];for(var _i16=0,_side$active2=
+side.active;_i16<_side$active2.length;_i16++){var active=_side$active2[_i16];
 if(active&&!active.fainted){
 pokemonList.push(active);
 }
@@ -1294,8 +1297,8 @@ pokemonList.push(active);
 return pokemonList;
 };_proto3.
 
-ngasActive=function ngasActive(){for(var _i16=0,_this$getAllActive2=
-this.getAllActive();_i16<_this$getAllActive2.length;_i16++){var active=_this$getAllActive2[_i16];
+ngasActive=function ngasActive(){for(var _i18=0,_this$getAllActive2=
+this.getAllActive();_i18<_this$getAllActive2.length;_i18++){var active=_this$getAllActive2[_i18];
 if(active.ability==='Neutralizing Gas'&&!active.volatiles['gastroacid']){
 return true;
 }
@@ -1304,8 +1307,8 @@ return false;
 };_proto3.
 abilityActive=function abilityActive(abilities){
 if(typeof abilities==='string')abilities=[abilities];
-abilities=abilities.map(toID);for(var _i18=0,_this$getAllActive4=
-this.getAllActive();_i18<_this$getAllActive4.length;_i18++){var active=_this$getAllActive4[_i18];
+abilities=abilities.map(toID);for(var _i20=0,_this$getAllActive4=
+this.getAllActive();_i20<_this$getAllActive4.length;_i20++){var active=_this$getAllActive4[_i20];
 if(abilities.includes(toID(active.effectiveAbility()))){
 return true;
 }
@@ -1328,9 +1331,9 @@ this.weather='';
 this.weatherTimeLeft=0;
 this.weatherMinTimeLeft=0;
 this.pseudoWeather=[];
-this.lastMove='';for(var _i20=0,_this$sides2=
+this.lastMove='';for(var _i22=0,_this$sides2=
 
-this.sides;_i20<_this$sides2.length;_i20++){var side=_this$sides2[_i20];
+this.sides;_i22<_this$sides2.length;_i22++){var side=_this$sides2[_i22];
 if(side)side.reset();
 }
 this.myPokemon=null;
@@ -1496,8 +1499,8 @@ if(this.gameType==='freeforall'){
 
 
 var sides=[this.sides[0],this.sides[3],this.sides[1],this.sides[2]];
-var temp={0:{},1:{},2:{},3:{}};for(var _i22=0;_i22<
-sides.length;_i22++){var side=sides[_i22];
+var temp={0:{},1:{},2:{},3:{}};for(var _i24=0;_i24<
+sides.length;_i24++){var side=sides[_i24];
 for(var id in side.sideConditions){
 if(!sideConditions.includes(id))continue;
 temp[side.n][id]=side.sideConditions[id];
@@ -1516,8 +1519,8 @@ this.scene.addSideCondition(targetSide.n,_id);
 return;
 }
 var side1=this.sides[0];
-var side2=this.sides[1];for(var _i24=0;_i24<
-sideConditions.length;_i24++){var _id2=sideConditions[_i24];
+var side2=this.sides[1];for(var _i26=0;_i26<
+sideConditions.length;_i26++){var _id2=sideConditions[_i26];
 if(side1.sideConditions[_id2]&&side2.sideConditions[_id2]){var _ref2=
 [
 side2.sideConditions[_id2],side1.sideConditions[_id2]];side1.sideConditions[_id2]=_ref2[0];side2.sideConditions[_id2]=_ref2[1];
@@ -1535,19 +1538,19 @@ side2.removeSideCondition(_id2);
 }
 }
 };_proto3.
-updateTurnCounters=function updateTurnCounters(){for(var _i26=0,_this$pseudoWeather4=
-this.pseudoWeather;_i26<_this$pseudoWeather4.length;_i26++){var pWeather=_this$pseudoWeather4[_i26];
+updateTurnCounters=function updateTurnCounters(){for(var _i28=0,_this$pseudoWeather4=
+this.pseudoWeather;_i28<_this$pseudoWeather4.length;_i28++){var pWeather=_this$pseudoWeather4[_i28];
 if(pWeather[1])pWeather[1]--;
 if(pWeather[2])pWeather[2]--;
-}for(var _i28=0,_this$sides4=
-this.sides;_i28<_this$sides4.length;_i28++){var side=_this$sides4[_i28];
+}for(var _i30=0,_this$sides4=
+this.sides;_i30<_this$sides4.length;_i30++){var side=_this$sides4[_i30];
 for(var id in side.sideConditions){
 var cond=side.sideConditions[id];
 if(cond[2])cond[2]--;
 if(cond[3])cond[3]--;
 }
-}for(var _i30=0,_ref4=[].concat(
-this.nearSide.active.slice(),this.farSide.active);_i30<_ref4.length;_i30++){var poke=_ref4[_i30];
+}for(var _i32=0,_ref4=[].concat(
+this.nearSide.active.slice(),this.farSide.active);_i32<_ref4.length;_i32++){var poke=_ref4[_i32];
 if(poke){
 if(poke.status==='tox')poke.statusData.toxicTurns++;
 poke.clearTurnstatuses();
@@ -1601,8 +1604,8 @@ if(
 {
 
 foeTargets.push(pokemon.side.foe.active[0]);
-}else if(['all','allAdjacent','allAdjacentFoes','foeSide'].includes(moveTarget)){for(var _i32=0,_this$getAllActive6=
-this.getAllActive();_i32<_this$getAllActive6.length;_i32++){var active=_this$getAllActive6[_i32];
+}else if(['all','allAdjacent','allAdjacentFoes','foeSide'].includes(moveTarget)){for(var _i34=0,_this$getAllActive6=
+this.getAllActive();_i34<_this$getAllActive6.length;_i34++){var active=_this$getAllActive6[_i34];
 if(active===pokemon)continue;
 
 if(this.gen<=4||active.side!==pokemon.side&&active.side.ally!==pokemon.side){
@@ -1622,8 +1625,8 @@ if(move.id==='wish'||move.id==='healingwish'){
 pokemon.side.wisher=pokemon;
 }
 };_proto3.
-getPressurePP=function getPressurePP(pp,foes){for(var _i34=0;_i34<
-foes.length;_i34++){var foe=foes[_i34];
+getPressurePP=function getPressurePP(pp,foes){for(var _i36=0;_i36<
+foes.length;_i36++){var foe=foes[_i36];
 var abilities=Object.values(this.dex.species.get(foe.speciesForme).abilities);
 var canHavePressure=this.gen===3&&abilities.includes('Pressure');
 if(foe.effectiveAbility()==='Pressure'||canHavePressure&&abilities.length===1){
@@ -1670,8 +1673,8 @@ var targets=[pokemon];
 if(kwArgs.spread==='.'){
 
 targets.push(target.side.missedPokemon);
-}else{for(var _i36=0,_kwArgs$spread$split2=
-kwArgs.spread.split(',');_i36<_kwArgs$spread$split2.length;_i36++){var hitTarget=_kwArgs$spread$split2[_i36];
+}else{for(var _i38=0,_kwArgs$spread$split2=
+kwArgs.spread.split(',');_i38<_kwArgs$spread$split2.length;_i38++){var hitTarget=_kwArgs$spread$split2[_i38];
 var curTarget=this.getPokemon(hitTarget+': ?');
 if(!curTarget){
 this.log(['error',"Invalid spread move target: \""+hitTarget+"\""]);
@@ -1858,8 +1861,8 @@ _poke.item=_effect.name;
 }
 }
 switch(_effect.id){
-case'lunardance':for(var _i38=0,_poke$moveTrack2=
-_poke.moveTrack;_i38<_poke$moveTrack2.length;_i38++){var trackedMove=_poke$moveTrack2[_i38];
+case'lunardance':for(var _i40=0,_poke$moveTrack2=
+_poke.moveTrack;_i40<_poke$moveTrack2.length;_i40++){var trackedMove=_poke$moveTrack2[_i40];
 trackedMove[1]=0;
 }
 
@@ -1970,8 +1973,8 @@ break;
 case'-swapboost':{
 var _poke5=this.getPokemon(args[1]);
 var poke2=this.getPokemon(args[2]);
-var stats=args[3]?args[3].split(', '):['atk','def','spa','spd','spe','accuracy','evasion'];for(var _i40=0;_i40<
-stats.length;_i40++){var _stat3=stats[_i40];
+var stats=args[3]?args[3].split(', '):['atk','def','spa','spd','spe','accuracy','evasion'];for(var _i42=0;_i42<
+stats.length;_i42++){var _stat3=stats[_i42];
 var tmp=_poke5.boosts[_stat3];
 _poke5.boosts[_stat3]=poke2.boosts[_stat3];
 if(!_poke5.boosts[_stat3])delete _poke5.boosts[_stat3];
@@ -2021,14 +2024,14 @@ if(!kwArgs.silent&&kwArgs.from){
 var _effect5=Dex.getEffect(kwArgs.from);
 this.activateAbility(_poke8,_effect5);
 }
-var _stats=args[3]?args[3].split(', '):['atk','def','spa','spd','spe','accuracy','evasion'];for(var _i42=0;_i42<
-_stats.length;_i42++){var _stat6=_stats[_i42];
+var _stats=args[3]?args[3].split(', '):['atk','def','spa','spd','spe','accuracy','evasion'];for(var _i44=0;_i44<
+_stats.length;_i44++){var _stat6=_stats[_i44];
 _poke8.boosts[_stat6]=frompoke.boosts[_stat6];
 if(!_poke8.boosts[_stat6])delete _poke8.boosts[_stat6];
 }
 if(this.gen>=6){
-var volatilesToCopy=['focusenergy','gmaxchistrike','laserfocus'];for(var _i44=0;_i44<
-volatilesToCopy.length;_i44++){var volatile=volatilesToCopy[_i44];
+var volatilesToCopy=['focusenergy','gmaxchistrike','laserfocus'];for(var _i46=0;_i46<
+volatilesToCopy.length;_i46++){var volatile=volatilesToCopy[_i46];
 if(frompoke.volatiles[volatile]){
 _poke8.addVolatile(volatile);
 }else{
@@ -2065,8 +2068,8 @@ this.log(args,kwArgs);
 break;
 }
 case'-clearallboost':{
-var timeOffset=this.scene.timeOffset;for(var _i46=0,_this$getAllActive8=
-this.getAllActive();_i46<_this$getAllActive8.length;_i46++){var active=_this$getAllActive8[_i46];
+var timeOffset=this.scene.timeOffset;for(var _i48=0,_this$getAllActive8=
+this.getAllActive();_i48<_this$getAllActive8.length;_i48++){var active=_this$getAllActive8[_i48];
 active.boosts={};
 this.scene.timeOffset=timeOffset;
 this.scene.resultAnim(active,'Stats reset','neutral');
@@ -2314,8 +2317,8 @@ this.log(args,kwArgs);
 break;
 }
 case'-cureteam':{
-var _poke20=this.getPokemon(args[1]);for(var _i48=0,_poke20$side$pokemon2=
-_poke20.side.pokemon;_i48<_poke20$side$pokemon2.length;_i48++){var _target2=_poke20$side$pokemon2[_i48];
+var _poke20=this.getPokemon(args[1]);for(var _i50=0,_poke20$side$pokemon2=
+_poke20.side.pokemon;_i50<_poke20$side$pokemon2.length;_i50++){var _target2=_poke20$side$pokemon2[_i50];
 _target2.status='';
 this.scene.updateStatbarIfExists(_target2);
 }
@@ -2585,8 +2588,8 @@ var shiny=tpoke.shiny;
 var gender=tpoke.gender;
 var _level=tpoke.level;
 _poke26.addVolatile('transform',pokemon,shiny,gender,_level);
-_poke26.addVolatile('formechange',speciesForme);for(var _i50=0,_tpoke$moveTrack2=
-tpoke.moveTrack;_i50<_tpoke$moveTrack2.length;_i50++){var _trackedMove=_tpoke$moveTrack2[_i50];
+_poke26.addVolatile('formechange',speciesForme);for(var _i52=0,_tpoke$moveTrack2=
+tpoke.moveTrack;_i52<_tpoke$moveTrack2.length;_i52++){var _trackedMove=_tpoke$moveTrack2[_i52];
 _poke26.rememberMove(_trackedMove[0],0);
 }
 this.scene.animTransform(_poke26);
@@ -3000,7 +3003,7 @@ break;
 case'-activate':{
 var _poke34=this.getPokemon(args[1]);
 var _effect17=Dex.getEffect(args[2]);
-var _target3=this.getPokemon(args[3]);
+var _target3=this.getPokemon(args[3])||this.getPokemon(kwArgs.of);
 this.activateAbility(_poke34,_effect17);
 switch(_effect17.id){
 case'poltergeist':
@@ -3049,8 +3052,8 @@ case'phantomforce':
 case'shadowforce':
 case'feint':
 this.scene.resultAnim(_poke34,'Protection broken','bad');
-_poke34.removeTurnstatus('protect');for(var _i52=0,_poke34$side$pokemon2=
-_poke34.side.pokemon;_i52<_poke34$side$pokemon2.length;_i52++){var curTarget=_poke34$side$pokemon2[_i52];
+_poke34.removeTurnstatus('protect');for(var _i54=0,_poke34$side$pokemon2=
+_poke34.side.pokemon;_i54<_poke34$side$pokemon2.length;_i54++){var curTarget=_poke34$side$pokemon2[_i54];
 curTarget.removeTurnstatus('wideguard');
 curTarget.removeTurnstatus('quickguard');
 curTarget.removeTurnstatus('craftyshield');
@@ -3098,8 +3101,8 @@ case'forewarn':
 if(_target3){
 _target3.rememberMove(kwArgs.move,0);
 }else{
-var foeActive=[];for(var _i54=0,_poke34$side$foe$acti2=
-_poke34.side.foe.active;_i54<_poke34$side$foe$acti2.length;_i54++){var maybeTarget=_poke34$side$foe$acti2[_i54];
+var foeActive=[];for(var _i56=0,_poke34$side$foe$acti2=
+_poke34.side.foe.active;_i56<_poke34$side$foe$acti2.length;_i56++){var maybeTarget=_poke34$side$foe$acti2[_i56];
 if(maybeTarget&&!maybeTarget.fainted)foeActive.push(maybeTarget);
 }
 if(foeActive.length===1){
@@ -3115,6 +3118,9 @@ this.activateAbility(_target3,_ability2.name);
 this.activateAbility(_poke34,_effect17.name);
 this.scene.wait(700);
 this.activateAbility(_target3,_effect17.name,true);
+break;
+case'commander':
+_poke34.addVolatile('commanding',_target3);
 break;
 
 
@@ -3214,8 +3220,8 @@ this.addPseudoWeather(_effect21.name,_minTimeLeft,_maxTimeLeft);
 
 switch(_effect21.id){
 case'gravity':
-if(this.seeking!==null)break;for(var _i56=0,_this$getAllActive0=
-this.getAllActive();_i56<_this$getAllActive0.length;_i56++){var _active=_this$getAllActive0[_i56];
+if(this.seeking!==null)break;for(var _i58=0,_this$getAllActive0=
+this.getAllActive();_i58<_this$getAllActive0.length;_i58++){var _active=_this$getAllActive0[_i58];
 this.scene.runOtherAnim('gravity',[_active]);
 }
 break;
@@ -3425,8 +3431,8 @@ return this.sides[siden].addPokemon('','',details);
 };_proto3.
 findCorrespondingPokemon=function findCorrespondingPokemon(serverPokemon){
 var _this$parsePokemonId4=this.parsePokemonId(serverPokemon.ident),siden=_this$parsePokemonId4.siden;
-var searchid=serverPokemon.ident+"|"+serverPokemon.details;for(var _i58=0,_this$sides$siden$pok2=
-this.sides[siden].pokemon;_i58<_this$sides$siden$pok2.length;_i58++){var pokemon=_this$sides$siden$pok2[_i58];
+var searchid=serverPokemon.ident+"|"+serverPokemon.details;for(var _i60=0,_this$sides$siden$pok2=
+this.sides[siden].pokemon;_i60<_this$sides$siden$pok2.length;_i60++){var pokemon=_this$sides$siden$pok2[_i60];
 if(pokemon.searchid===searchid){
 return pokemon;
 }
@@ -3441,9 +3447,9 @@ var _this$parsePokemonId5=this.parsePokemonId(pokemonid),siden=_this$parsePokemo
 pokemonid=parsedPokemonid;
 
 var side=this.sides[siden];
-if(slot>=0&&side.active[slot])return side.active[slot];for(var _i60=0,_side$pokemon2=
+if(slot>=0&&side.active[slot])return side.active[slot];for(var _i62=0,_side$pokemon2=
 
-side.pokemon;_i60<_side$pokemon2.length;_i60++){var pokemon=_side$pokemon2[_i60];
+side.pokemon;_i62<_side$pokemon2.length;_i62++){var pokemon=_side$pokemon2[_i62];
 if(!this.compatMode&&side.active.includes(pokemon))continue;
 if(faintedOnly&&pokemon.hp)continue;
 if(pokemon.ident===pokemonid){
@@ -3477,8 +3483,8 @@ this.atQueueEnd=false;
 this.nextStep();
 }
 };_proto3.
-addBatch=function addBatch(commands){for(var _i62=0;_i62<
-commands.length;_i62++){var command=commands[_i62];
+addBatch=function addBatch(commands){for(var _i64=0;_i64<
+commands.length;_i64++){var command=commands[_i64];
 switch(command.split('|',2)[1]){
 case'c':case'c:':case'chat':case'chatmsg':case'inactive':
 this.run(command,true);
@@ -3513,9 +3519,9 @@ break;
 }
 case'upkeep':{
 this.usesUpkeep=true;
-this.updateTurnCounters();for(var _i64=0,_this$sides6=
+this.updateTurnCounters();for(var _i66=0,_this$sides6=
 
-this.sides;_i64<_this$sides6.length;_i64++){var side=_this$sides6[_i64];
+this.sides;_i66<_this$sides6.length;_i66++){var side=_this$sides6[_i66];
 side.lastPokemon=null;
 }
 break;
@@ -3582,8 +3588,8 @@ case'rotation':
 this.nearSide.active=[null,null,null];
 this.farSide.active=[null,null,null];
 break;
-default:for(var _i66=0,_this$sides8=
-this.sides;_i66<_this$sides8.length;_i66++){var _side3=_this$sides8[_i66];_side3.active=[null];}
+default:for(var _i68=0,_this$sides8=
+this.sides;_i68<_this$sides8.length;_i68++){var _side3=_this$sides8[_i68];_side3.active=[null];}
 break;
 }
 if(!this.pokemonControlled)this.pokemonControlled=this.nearSide.active.length;
@@ -3760,14 +3766,14 @@ var team=Teams.unpack(args[2]);
 if(!team.length)return;
 var _side8=this.getSide(args[1]);
 _side8.openTeamSheet=true;
-_side8.clearPokemon();for(var _i68=0;_i68<
-team.length;_i68++){var set=team[_i68];
+_side8.clearPokemon();for(var _i70=0;_i70<
+team.length;_i70++){var set=team[_i70];
 var details=set.species+(!set.level||set.level===100?'':", L"+set.level)+(
 !set.gender||set.gender==='N'?'':", "+set.gender)+(set.shiny?', shiny':'');
 var _pokemon3=_side8.addPokemon('','',details);
 if(set.item)_pokemon3.item=set.item;
-if(set.ability)_pokemon3.rememberAbility(set.ability);for(var _i70=0,_set$moves2=
-set.moves;_i70<_set$moves2.length;_i70++){var move=_set$moves2[_i70];
+if(set.ability)_pokemon3.rememberAbility(set.ability);for(var _i72=0,_set$moves2=
+set.moves;_i72<_set$moves2.length;_i72++){var move=_set$moves2[_i72];
 _pokemon3.rememberMove(move,0);
 }
 _pokemon3.nature=set.nature;
@@ -3923,8 +3929,8 @@ this.runMajor(args,kwArgs,preempt);
 }catch(err){var _this$subscription6;
 this.log(['majorerror','Error parsing: '+str]);
 var stack=PSUtils.normalizeError(err);
-if(stack){for(var _i72=0,_stack$split2=
-stack.split('\n');_i72<_stack$split2.length;_i72++){var line=_stack$split2[_i72];
+if(stack){for(var _i74=0,_stack$split2=
+stack.split('\n');_i74<_stack$split2.length;_i74++){var line=_stack$split2[_i74];
 if(/\brun\b/.test(line)){
 break;
 }

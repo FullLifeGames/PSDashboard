@@ -16,6 +16,7 @@ export interface BenchOrder {
   readonly toGiven: readonly [readonly number[], readonly number[]];
   /** Per side, the canonical slot index of each given slot index (0-based). */
   readonly toCanonical: readonly [readonly number[], readonly number[]];
+  readonly preview: { readonly leads: number; readonly pick: number } | null;
 }
 
 const sideIndex = (side: SideId): 0 | 1 => (side === 'p1' ? 0 : 1);
@@ -50,6 +51,13 @@ const inverse = (order: readonly number[]): number[] => {
   return out;
 };
 
+function previewOf(battle: ReturnType<typeof deserializeBattleExact>): BenchOrder['preview'] {
+  const pick = battle.ruleTable.pickedTeamSize;
+  const bodies = Math.min(...battle.sides.map(side => side.pokemon.length));
+  if (battle.sides.some(side => side.requestState !== 'teampreview') || typeof pick !== 'number' || pick <= 0 || bodies <= pick) return null;
+  return { leads: battle.gameType === 'doubles' ? 2 : 1, pick };
+}
+
 function computeBenchOrder(serialized: string): BenchOrder | null {
   let battle;
   try {
@@ -69,6 +77,7 @@ function computeBenchOrder(serialized: string): BenchOrder | null {
     serialized: serializeBattleStable(battle),
     toGiven: [orders[0], orders[1]],
     toCanonical: [inverse(orders[0]), inverse(orders[1])],
+    preview: previewOf(battle),
   };
 }
 
@@ -80,15 +89,26 @@ export function benchOrder(serialized: string): BenchOrder | null {
   return last.order;
 }
 
+function toGivenTeam(choice: string, order: BenchOrder, side: 0 | 1): string {
+  const { leads, pick } = order.preview!;
+  const canonical = [...choice.slice(5)].slice(0, leads).map(Number);
+  const fill = Array.from({ length: order.toGiven[side].length }, (_, index) => index + 1).filter(slot => !canonical.includes(slot));
+  return `team ${[...canonical, ...fill.slice(0, pick - leads)].map(slot => order.toGiven[side][slot - 1] + 1).join('')}`;
+}
+
 function mapSlots(choice: string, map: readonly number[]): string {
   const slot = (digits: string) => String(map[Number(digits) - 1] + 1);
   if (choice.startsWith('team ')) return `team ${[...choice.slice(5)].map(slot).join('')}`;
   return choice.replace(/switch (\d+)/g, (_match, digits: string) => `switch ${slot(digits)}`);
 }
 
-export const choiceToGiven = (order: BenchOrder, side: SideId, choice: string): string => mapSlots(choice, order.toGiven[sideIndex(side)]);
+export const choiceToGiven = (order: BenchOrder, side: SideId, choice: string): string => (order.preview && choice.startsWith('team ')
+  ? toGivenTeam(choice, order, sideIndex(side))
+  : mapSlots(choice, order.toGiven[sideIndex(side)]));
 
-export const choiceToCanonical = (order: BenchOrder, side: SideId, choice: string): string => mapSlots(choice, order.toCanonical[sideIndex(side)]);
+export const choiceToCanonical = (order: BenchOrder, side: SideId, choice: string): string => (order.preview && choice.startsWith('team ')
+  ? mapSlots(choice.slice(0, 5 + order.preview.leads), order.toCanonical[sideIndex(side)])
+  : mapSlots(choice, order.toCanonical[sideIndex(side)]));
 
 const optionsToGiven = <T extends EvalChoiceOption>(order: BenchOrder, side: SideId, options: T[]): T[] =>
   options.map(option => ({ ...option, choice: choiceToGiven(order, side, option.choice) }));

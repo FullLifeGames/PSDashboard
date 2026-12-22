@@ -1,5 +1,5 @@
 import type { PokemonSet } from '@pkmn/sim';
-import { undisguisedLog } from '@fulllifegames/replay-core';
+import { undisguisedLog, type GameRules } from '@fulllifegames/replay-core';
 import { findSetOf } from './team-order.ts';
 
 type PartyEvent =
@@ -13,9 +13,9 @@ const MOST_BODIES = 6;
 const slotOf = (ident: string): number => ident.charCodeAt(2) - 97;
 const nameOf = (ident: string): string => ident.replace(/^p[12][a-d]?: /, '');
 
-function readEvents(team: readonly PokemonSet[], replayLog: string, side: 'p1' | 'p2'): PartyEvent[] {
+function readEvents(team: readonly PokemonSet[], replayLog: string, side: 'p1' | 'p2', rules: GameRules): PartyEvent[] {
   const bodyOf = (ident: string, details: string) => {
-    const set = findSetOf(team, { name: nameOf(ident), species: details.split(',')[0].trim() });
+    const set = findSetOf(team, { name: nameOf(ident), species: details.split(',')[0].trim() }, rules);
     return set ? team.indexOf(set) : -1;
   };
   const shown = replayLog.split('\n').filter(line => !line.startsWith('|replace|'));
@@ -57,9 +57,9 @@ function* ordersOf(head: readonly number[], rest: readonly number[]): Generator<
 }
 
 /** The team in the first party order that dresses every disguise as the log shows it; null: no proof, or none fits. */
-export function partyOfDisguises(team: PokemonSet[], replayLog: string, side: 'p1' | 'p2', leads: number): PokemonSet[] | null {
+export function partyOfDisguises(team: PokemonSet[], replayLog: string, side: 'p1' | 'p2', leads: number, rules: GameRules): PokemonSet[] | null {
   if (team.length > MOST_BODIES) return null;
-  const events = readEvents(team, replayLog, side);
+  const events = readEvents(team, replayLog, side, rules);
   if (!events.some(event => event.kind === 'enter' && event.wears !== null)) return null;
   if (events.some(event => ('body' in event && event.body < 0) || (event.kind === 'enter' && event.wears === -1))) return null;
   const places = team.map((_, at) => at);

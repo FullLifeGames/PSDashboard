@@ -13,6 +13,12 @@ export function trimTeamToBring(team: PokemonSet[], keep: string[] | undefined, 
   return claimed && claimed.length > 0 ? team.filter(set => claimed.includes(set)) : team;
 }
 
+function soleOfBase(sets: readonly PokemonSet[], name: string, rules: GameRules): PokemonSet | null {
+  const base = speciesBaseId(name, rules);
+  const same = sets.filter(set => speciesBaseId(set.species, rules) === base);
+  return same.length === 1 ? same[0] : null;
+}
+
 // A list as long as the team or longer claims nothing: it names no set, so its guesses cannot move either.
 function claimBring(team: PokemonSet[], keep: string[] | undefined, rules: GameRules): PokemonSet[] | null {
   if (!keep || keep.length === 0) return null;
@@ -27,10 +33,9 @@ function claimBring(team: PokemonSet[], keep: string[] | undefined, rules: GameR
       claimed.push(exact);
       continue;
     }
-    const base = speciesBaseId(name, rules);
-    const byBase = free.filter(set => speciesBaseId(set.species, rules) === base);
-    if (byBase.length !== 1) return null;
-    claimed.push(byBase[0]);
+    const byBase = soleOfBase(free, name, rules);
+    if (!byBase) return null;
+    claimed.push(byBase);
   }
   return claimed;
 }
@@ -82,22 +87,22 @@ export function formatTargetLoc(targetLoc: number): string {
   return targetLoc > 0 ? `+${targetLoc}` : `${targetLoc}`;
 }
 
-export function findSetOf(team: readonly PokemonSet[], { name, species }: PokemonIdent): PokemonSet | undefined {
+export function findSetOf(team: readonly PokemonSet[], { name, species }: PokemonIdent, rules: GameRules): PokemonSet | null {
   const speciesId = toId(species);
   const named = name ? team.filter(set => set.name === name) : [];
   const sameId = named.length > 0 ? named : team.filter(set => sameBodyName(set.name, name));
   // One name on two bodies: the species tells them apart.
   const byName = sameId.find(set => toId(set.species) === speciesId) ?? sameId[0];
-  return byName ?? team.find(set => toId(set.species) === speciesId || toId(set.name || '') === speciesId);
+  return byName ?? team.find(set => toId(set.species) === speciesId || toId(set.name || '') === speciesId) ?? soleOfBase(team, species, rules);
 }
 
-export function reorderForLeads(team: PokemonSet[], leads: PokemonIdent[]): PokemonSet[] {
+export function reorderForLeads(team: PokemonSet[], leads: PokemonIdent[], rules: GameRules): PokemonSet[] {
   if (leads.length === 0) return [...team];
 
   const remaining = [...team];
   const orderedLeads: PokemonSet[] = [];
   for (const lead of leads) {
-    const pokemon = findSetOf(remaining, lead);
+    const pokemon = findSetOf(remaining, lead, rules);
     if (pokemon) {
       remaining.splice(remaining.indexOf(pokemon), 1);
       orderedLeads.push(pokemon);
