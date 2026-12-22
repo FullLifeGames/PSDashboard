@@ -244,6 +244,7 @@ jobs:
               packages/eval-engine/test/locked-moves.spec.ts
               packages/eval-engine/test/logged-rolls.spec.ts
               packages/eval-engine/test/luck.unpriced.spec.ts
+              packages/eval-engine/test/move-accuracy.spec.ts
               packages/eval-engine/test/move-facts.spec.ts
               packages/eval-engine/test/move-use.spec.ts
               packages/eval-engine/test/pair-cant-reasons.spec.ts

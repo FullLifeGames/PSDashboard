@@ -5,6 +5,7 @@ import { movesFirst } from '../speed.ts';
 import { DamageContext, isGrounded } from './damage-context.ts';
 import { Question } from './damage-modifiers.ts';
 import { firstBlow, firstHit } from './first-hit.ts';
+import { landingChance } from './move-accuracy.ts';
 import { openingBlow, type LastBlow } from './races.ts';
 import { axisFraction, lockedMoveId, usableSlots, type AxisThreat, type ThreatGetter } from './threat.ts';
 
@@ -133,7 +134,7 @@ const ROUNDING = 1e-9;
 
 function finishes(context: DamageContext, { user, foe, views, blow, expected }: Strike, hit: AxisThreat): boolean {
   if (!blow.opening && firstTurnOnly(context.battle.dex, hit.id)) return false;
-  const frac = axisFraction(hit, views[0], views[1], undefined, expected) * blow.pace;
+  const frac = axisFraction(hit, ...views) * blow.pace * (expected ? landingChance(context, user, foe, user.battle.dex.moves.getByID(hit.id as ID)) : 1);
   const first = blow.unmet ? firstHit(context, user, foe, hit.id, Math.min(blow.hp, foe.hp / foe.maxhp)) : undefined;
   return firstBlow(frac, blow.hp, first) >= blow.hp - ROUNDING;
 }

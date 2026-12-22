@@ -100,7 +100,7 @@ function viewsOn(mine: Pokemon, foe: Pokemon, stages: PairStages) {
 }
 
 const liveHits = ({ priorityHits }: PairThreat, hitting: Pokemon, defending: Pokemon): number[] =>
-  (priorityHits ?? []).map(hit => axisFraction(hit, hitting, defending, undefined, false));
+  (priorityHits ?? []).map(hit => axisFraction(hit, hitting, defending));
 
 const SPEED_ONLY = { priority: false };
 const ahead = (edge: PriorityEdge, side: 'a' | 'b', faster: boolean): boolean => (edge.a.priority === edge.b.priority ? faster : edge[side].priority);

@@ -3,9 +3,9 @@ import { movesFirst } from '../speed.ts';
 import { priorityEdge } from './first-move.ts';
 import { DamageContext } from './damage-context.ts';
 import { firstOf } from './first-hit.ts';
-import { bestMoveId, livingMons, threatGetter, type MatchupCache } from './threat.ts';
+import { expectedHit, livingMons, threatGetter, type MatchupCache } from './threat.ts';
 import { lastBlows, raceClocks, raceSide } from './races.ts';
-import { expectedRate, unansweredMons } from './unanswered.ts';
+import { unansweredMons } from './unanswered.ts';
 
 /** The race winner's value: base plus a step per turn of clock margin, capped; mutual walls keep the static. */
 export const LAST_PAIR_BASE = 0.6;
@@ -29,12 +29,11 @@ export interface LastPairRace {
 
 function pairRace(battle: Battle, a: Pokemon, b: Pokemon, cache?: MatchupCache): LastPairRace | null {
   const threat = threatGetter(battle, cache, new DamageContext(battle));
-  const threatA = threat(a, b);
-  const threatB = threat(b, a);
+  const [hitA, hitB] = [expectedHit(threat, a, b), expectedHit(threat, b, a)];
   const [hpA, hpB] = [a.hp / a.maxhp, b.hp / b.maxhp];
   const [sideA, sideB] = [
-    raceSide(a, hpA, expectedRate(threatA, a, b), battle, firstOf(threat, b, a, hpA, () => bestMoveId(threatB, b, a, undefined, true))),
-    raceSide(b, hpB, expectedRate(threatB, b, a), battle, firstOf(threat, a, b, hpB, () => bestMoveId(threatA, a, b, undefined, true))),
+    raceSide(a, hpA, hitA.rate, battle, firstOf(threat, b, a, hpA, () => hitB.move)),
+    raceSide(b, hpB, hitB.rate, battle, firstOf(threat, a, b, hpB, () => hitA.move)),
   ];
   const clocks = raceClocks(sideA, sideB);
   if (clocks.turnsA === Infinity && clocks.turnsB === Infinity) return null;

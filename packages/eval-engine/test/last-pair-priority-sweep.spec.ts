@@ -6,7 +6,7 @@ import { openingEdge } from '../src/score/first-move';
 import { lastPairRace } from '../src/score/last-pair';
 import { matchupTerms, sweepCells } from '../src/score/matchup';
 import { residualReader } from '../src/score/residuals';
-import { createMatchupCache, threatGetter, type MatchupCache, type PairThreat } from '../src/score/threat';
+import { createMatchupCache, threatGetter, type AxisThreat, type MatchupCache, type PairThreat } from '../src/score/threat';
 import { unansweredMons } from '../src/score/unanswered';
 import { firstTurnOnly, priorityAtUse, setAskCheck, tryReading } from '../src/sim-ask';
 import { fingerprint } from './power-oracle';
@@ -74,8 +74,10 @@ interface Scene { battle: Battle; userSide: 0 | 1; threatWith: (flags: [user: Fl
 const NONE: Flags = [];
 const FIRM: Flags = ['quickattack'];
 
+const hitOf = (fraction: number, id: string): AxisThreat => ({ id, fraction, holder: 'attacker', offense: 'atk', defense: 'def' });
+
 const threatOf = (fraction: number, flags: Flags): PairThreat =>
-  ({ physical: fraction, special: 0, priorityHits: flags.map(id => ({ id, fraction, acc: 1, holder: 'attacker', offense: 'atk', defense: 'def' })) });
+  ({ physical: fraction, special: 0, hits: [hitOf(fraction, 'bodyslam')], priorityHits: flags.map(id => hitOf(fraction, id)) });
 
 function pairScene(view: SimView, moveId: string, replies: string[], userSide: 0 | 1, userExtra: string[], foeExtra: string[], acted: boolean): Scene {
   const size = (view.doubles ? 2 : 1) + (acted ? 0 : 1);

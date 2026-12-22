@@ -2,7 +2,7 @@ import type { Battle, ID, Pokemon } from '@pkmn/sim';
 import { toId } from '@fulllifegames/replay-core';
 import { damageHooks, FACT, type DamageHooks, type DamageModifiers, type Hook, type Seat, type Speaker } from './damage-hooks.ts';
 import { typesNow } from './move-facts.ts';
-import type { PairThreat } from './threat.ts';
+import type { ExpectedHit, PairThreat } from './threat.ts';
 
 type State = Record<string, unknown>;
 
@@ -35,6 +35,7 @@ export interface Pair {
   question?: object;
   answers?: Map<string, DamageModifiers>;
   threat?: PairThreat;
+  expected?: ExpectedHit;
   firsts?: Map<string, FirstAnswer | null>;
 }
 

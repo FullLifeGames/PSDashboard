@@ -1,9 +1,8 @@
 import { test, expect, describe } from 'vitest';
 import { Battle, PRNG, State, Teams, toID } from '@pkmn/sim';
 import type { Pokemon, PokemonSet } from '@pkmn/sim';
-import { createMatchupCache, pairThreat, threatGetter, boostedFraction, singleMoveFraction } from '../src/score/threat';
+import { createMatchupCache, expectedHit, pairThreat, threatGetter, boostedFraction, singleMoveFraction } from '../src/score/threat';
 import { battleOf, powerInTurn } from './power-oracle';
-import { expectedRate } from '../src/score/unanswered';
 import { combinedOptionHints } from '../src/search/hints';
 import { ScriptedPRNG } from '../src/forward/scripted-prng';
 import { active, set } from './move-oracle';
@@ -379,7 +378,7 @@ describe('stat axes from the Dex', () => {
     expect(boostedFraction(pressThreat, corv, lax)).toBeCloseTo(flat, 10);
     corv.boosts.def = 2;
     expect(boostedFraction(pressThreat, corv, lax)).toBeCloseTo(2 * flat, 10);
-    expect(expectedRate(pressThreat, corv, lax)).toBeCloseTo(2 * flat, 10);
+    expect(expectedHit(threatGetter(press), corv, lax).rate).toBeCloseTo(2 * flat, 10);
 
     const foul = battleOf('gen9customgame', [set('Sableye', ['foulplay'])], [splash('Kingambit')]);
     const [sableye, gambit] = pair(foul);
