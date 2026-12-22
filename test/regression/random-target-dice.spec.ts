@@ -33,6 +33,10 @@ const ROWS: Row[] = [
     id: 'gen9doublesou-2543324419', turn: 1, type: 'Doubles OU',
     lines: ['|move|p2b: Glimmora|Mortal Spin|p1a: Diancie|[spread] p1a,p1b', '|move|p1b: Landorus|Stealth Rock|p2b: Glimmora'],
   },
+  {
+    id: 'gen9doublesou-2695024119', turn: 7, type: 'Doubles OU',
+    lines: ['|-enditem|p2a: Houndstone|Red Card|[of] p1b: Whimsicott', '|drag|p1b: Pelipper|Pelipper, M, shiny|100/100', '|faint|p1b: Pelipper'],
+  },
   { id: 'gen9ou-2662176069', turn: 1, type: 'OU', lines: ['|drag|p1a: Walking Wake|Walking Wake|100/100'] },
   { id: 'gen9championsou-2691886974', turn: 1, type: 'Champions OU', lines: ['|drag|p1a: Archaludon|Archaludon, L50, F|100/100'] },
   { id: 'smogtours-gen5ubers-901915', turn: 1, type: 'Gen 5 Ubers', lines: ['|drag|p1a: Arceus|Arceus-Steel|100/100'] },
