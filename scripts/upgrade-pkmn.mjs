@@ -19,7 +19,7 @@ export function upgradeChecks(version) {
     '- npx vitest run --project eval-engine, also with EVAL_SIM_FAST=0 and EVAL_SIM_FAST=1 (the CI modes).',
     '- the full dice sweeps (a plain run plays a sample of them): DICE_SWEEPS=full npx vitest run --project eval-engine packages/eval-engine/test/dice-',
     '- the other sweep specs, also full: the job "Full sweeps, the other specs" of .github/workflows/test.yml lists them in eight parts; run each part as DICE_SWEEPS=full npx vitest run <the part\'s files>.',
-    '- the batch check of AGENTS.md: a new simulator can move every score, so a feedback run and the paired bank.',
+    '- the batch check (.claude/skills/round-process/SKILL.md, Change classes): a new simulator can move every score, so a feedback run and the paired bank.',
   ].join('\n');
 }
 
