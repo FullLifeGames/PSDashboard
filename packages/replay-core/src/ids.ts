@@ -6,6 +6,10 @@ export function toId(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+/** Whether the move is Struggle: no move of a set, no Choice lock and no PP slot. */
+// eslint-disable-next-line names/no-new-dex-name -- side.js chooseMove names it for a body without a move to click
+export const isStruggle = (moveName: string): boolean => toId(moveName) === 'struggle';
+
 /** The index of a side: 0 for `p1`, 1 for `p2`. */
 export function sideIndex(side: SideId): 0 | 1 {
   return side === 'p1' ? 0 : 1;

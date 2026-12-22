@@ -13,6 +13,7 @@ import { toId } from '../ids.ts';
 import { evBudget, evsOfSet, type EvBudget } from '../spreads/ev-budget.ts';
 import { firstAllowedAbility } from './dex-legal.ts';
 import { slotMoveKey } from './move-slots.ts';
+import { lockItemFor, strugglingPool } from './struggle-fills.ts';
 import { settleOpenMoves, unfilledOpenMoves } from './open-moves.ts';
 
 type SmogonSet = ReturnType<typeof getSpeciesSetAssumption>;
@@ -170,7 +171,7 @@ export function resolveItemWithout(
   };
   const usageSet = getSpeciesUsageSet(usageStats, info.species, ruledOut, USAGE_MOVE_POOL);
   const smogonSet = getSpeciesSetAssumption(setAssumptions, info.species);
-  return resolveItem(stripped, selectCuratedFor(dex, stripped, smogonSet, usageSet), usageSet, smogonSet);
+  return resolveItem(stripped, selectCuratedFor(dex, stripped, smogonSet, usageSet), usageSet, smogonSet) || lockItemFor(dex, stripped);
 }
 
 /** The moves in offer order: known (immune to vetoes), curated set, guesses, usage, tail; vetoes drop fills. */
@@ -196,7 +197,7 @@ export function assembleMoves(
   for (const fill of usageTail) offer(fill.value, { guessed: true, tail: true });
   const assemble = (candidates: MoveCandidate[]) =>
     applyCoherenceVetoes(candidates, { dex, itemId: toId(item), itemFromSet: itemFromChosenSet(dex, curated, item) }).slice(0, 4);
-  return settleOpenMoves(dex, pool, info.openMoves, assemble).map(candidate => candidate.name);
+  return settleOpenMoves(dex, strugglingPool(dex, info, item, pool), info.openMoves, assemble).map(candidate => candidate.name);
 }
 
 export function resolveAbility(

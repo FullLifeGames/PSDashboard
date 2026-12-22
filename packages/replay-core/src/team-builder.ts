@@ -13,6 +13,7 @@ import {
   assembleMoves, buildSheetSet, editedFields, findUserMatch, resolveAbility, resolveItem, resolveItemWithout, resolveSpread,
   selectCuratedFor, USAGE_MOVE_POOL, usageMoveTail,
 } from './team/set-resolvers.ts';
+import { lockItemFor } from './team/struggle-fills.ts';
 import { itemClauseLimit, resolveInferredItems, speedKnowledgeFor } from './team/inferred-items.ts';
 import { abilitiesAreFree, dexLegalSet, formatAbilityBans, type LegalityContext } from './team/dex-legal.ts';
 import { dexOf, formatRules, logRules } from './rules-dex.ts';
@@ -234,7 +235,7 @@ function buildSet(
   // A dropped Scarf ('' from the solver) resolves without it: the guessed Scarf must not return via the usage marginal.
   const item = inferred?.item === ''
     ? resolveItemWithout(dexOf(rules), info, usageStats, setAssumptions, inferred.itemReason === 'no-boost' ? ['choicescarf', ...boostItemIds(dexOf(rules))] : 'choicescarf')
-    : resolveItem(info, curated, usageSet, smogonSet, inferred?.item ?? '', tellItem);
+    : resolveItem(info, curated, usageSet, smogonSet, inferred?.item ?? '', tellItem) || lockItemFor(dexOf(rules), info);
   const moves = assembleMoves(dexOf(rules), info, curated, usageSet, smogonSet, item, usageMoveTail(usageStats, info.species));
   const revealedMoves = info.moves.filter(move => move.source === 'revealed').map(move => move.name);
   const spread = resolveSpread(dexOf(rules), info.species, edited, inferred, curated, usageSet, smogonSet, revealedMoves, budget);

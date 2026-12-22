@@ -6,7 +6,7 @@ import { abilityHolderIdent } from './ability-holder.ts';
 import { ATTACKER_PUNISH_ITEMS, bookingIdent, ownMove } from './client-facts.ts';
 import { arg, detailsOf, fromEffect, hasKw, identOf, kwText, ofIdent, type LogLine } from './log-line.ts';
 import { bookPowerMove, readPowerMove } from './power-moves.ts';
-import { toId } from '../ids.ts';
+import { isStruggle, toId } from '../ids.ts';
 import { choiceItems } from '../dex-facts/index.ts';
 import type { PokemonFieldInfo } from '../types.ts';
 
@@ -62,7 +62,7 @@ export function noteMoveOrBoundary(state: InferrerState, line: LogLine) {
     state.pendingMove = { attacker, moveName };
     const target = identOf(arg(line, 3));
     if (target && (target.side === 'p1' || target.side === 'p2')) state.lastMoveTarget.set(attacker, arg(line, 3));
-    if (identOf(attacker)?.side === state.opponentSide && !hasKw(line, 'from') && moveName) {
+    if (identOf(attacker)?.side === state.opponentSide && !hasKw(line, 'from') && moveName && !isStruggle(moveName)) {
       recordPlainMove(state, attacker, moveName, !!readPowerMove(dexOf(state), line));
     }
   } else if (MOVE_BOUNDARIES.has(line.cmd) || (line.cmd === '-activate' && arg(line, 2) === 'confusion')) {

@@ -1,3 +1,4 @@
+type BlockScene
 type BringList
 type BringSide
 type CalcGeneration
@@ -50,6 +51,7 @@ type SpeedOrderObservation
 type SpreadCandidate
 type SpreadOrigin
 type StatId
+type StruggleReading
 type TurnSnapshot
 type TwinOptions
 type TwinSide
@@ -123,6 +125,7 @@ value isInferredItemDetail
 value isRuledOutItemDetail
 value isScreen
 value isSitrusBerry
+value isStruggle
 value itemSetValue
 value judgeItemsByDamage
 value logRules

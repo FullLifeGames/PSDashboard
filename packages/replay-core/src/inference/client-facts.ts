@@ -2,7 +2,7 @@ import { dexOf } from '../rules-dex.ts';
 import type { ClientIdent } from '../protocol/parser-state.ts';
 import { revealedField } from '../team-info.ts';
 import { speciesAbilityFor } from '../team/dex-legal.ts';
-import { toId } from '../ids.ts';
+import { isStruggle, toId } from '../ids.ts';
 import { findPokemon, type InferrerState } from './inferrer-state.ts';
 import type { RevealedPokemonInfo } from '../types.ts';
 import { arg, fromEffect, identOf, keyOf, ofIdent, type LogLine } from './log-line.ts';
@@ -42,7 +42,7 @@ export function bookingIdent(state: InferrerState, ident: string): string {
 /** The move to book for the line, or '': not Struggle, not one an ability called or reflected. */
 export function ownMove(state: InferrerState, line: LogLine): string {
   const moveName = arg(line, 2);
-  if (toId(moveName) === 'struggle') return '';
+  if (isStruggle(moveName)) return '';
   const from = fromEffect(line);
   if (!from.name || toId(from.name) === 'pursuit' || toId(from.name) === 'sleeptalk') return moveName;
   // `[from] move: X` books X when X calls a move (Metronome), else the user's own move (Pledge); a bare condition

@@ -1,6 +1,4 @@
-import {
-  editedNatureOf, getSpeciesUsageSet, getSpeciesUsageStats, spreadOfNature, usageSpreadOfNature,
-} from './smogon/usage-lookup.ts';
+import { editedNatureOf, getSpeciesUsageSet, getSpeciesUsageStats, spreadOfNature, usageSpreadOfNature } from './smogon/usage-lookup.ts';
 import type { SmogonUsageStats, UsageProbability, UsageSpread } from './smogon/stats-types.ts';
 import { getSpeciesSetAssumption, type SetAssumption, type SetSpreadAssumption, type SmogonSetAssumptions } from './smogon/sets-lookup.ts';
 import { applyCoherenceVetoes, itemFromChosenSet, publishedIvs, selectCuratedSet, type MoveCandidate } from './set-coherence.ts';
@@ -10,10 +8,9 @@ import {
   INFERRED_SPREAD_DETAIL, ORDER_SPREAD_DETAIL, MEASURED_HP_SPREAD_DETAIL, INFERRED_ITEM_DETAIL, RULED_OUT_ITEM_DETAIL, NO_BOOST_ITEM_DETAIL, KNOCKOUT_BOOST_ITEM_DETAIL, isInferredItemDetail, isRuledOutItemDetail,
   ITEM_DETAIL, ORIGIN_DETAIL,
 } from './team/provenance-details.ts';
+import { lockItemFor, strugglingPool } from './team/struggle-fills.ts';
 import { settleOpenMoves, unfilledOpenMoves } from './team/open-moves.ts';
-import type {
-  OpenMove, OpponentTeamInfo, PokemonEvs, PokemonEvsInfo, PokemonFieldInfo, PokemonMoveInfo, RevealedPokemonInfo,
-} from './types.ts';
+import type { OpenMove, OpponentTeamInfo, PokemonEvs, PokemonEvsInfo, PokemonFieldInfo, PokemonMoveInfo, RevealedPokemonInfo } from './types.ts';
 import { toId } from './ids.ts';
 import { dexOfSources, type RulesDex } from './rules-dex.ts';
 
@@ -328,10 +325,12 @@ export function enrichPokemonInfo(
   const pinned = editedNatureOf(pokemon);
 
   // The item resolves BEFORE the moves: the Choice/AV veto rows read it.
-  const item = normalizeItemField(pokemon.item, usageSet?.item, fallback.item, pokemon.ruledOut?.items, !!curated);
+  const listed = normalizeItemField(pokemon.item, usageSet?.item, fallback.item, pokemon.ruledOut?.items, !!curated);
+  const lock = itemSetValue(listed.value) ? '' : lockItemFor(dex, pokemon);
+  const item = lock ? guessedField(lock) : listed;
   const usageTail = getSpeciesUsageStats(pokemon.species, usageStats)?.moves.slice(GUESS_MOVE_POOL) ?? [];
   const { pool, infoFor } = assembleMovePool(pokemon, curated, usageSet, smogonSet, usageTail);
-  const moves = vetoedMoves(dex, pool, infoFor, item.value, curated, pokemon.openMoves);
+  const moves = vetoedMoves(dex, strugglingPool(dex, pokemon, itemSetValue(item.value), pool), infoFor, item.value, curated, pokemon.openMoves);
   const ivs = ivsField(pokemon, curated, usageSet, smogonSet, setAssumptions?.format ?? '');
 
   return {

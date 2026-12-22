@@ -13,6 +13,7 @@ import { watchItemEvidence } from './inference/item-evidence.ts';
 import { watchScreenEvidence } from './inference/screen-evidence.ts';
 import { watchFieldEvidence } from './inference/field-evidence.ts';
 import { watchTriggerEvidence } from './inference/trigger-evidence.ts';
+import { readStruggles, watchStruggles } from './inference/struggle.ts';
 import { attachHits, collectHits } from './inference/hits.ts';
 import { syncClientFacts } from './inference/client-facts.ts';
 import { watchBlockedEffects } from './inference/blocked-effects.ts';
@@ -164,6 +165,7 @@ export function inferOpponentTeam(rawLog: string, opponentSide: 'p1' | 'p2' = 'p
     recordGigantamax(state, line);
     recordAbilityAttribution(state, line);
     watchTriggerEvidence(state, line);
+    watchStruggles(state, line);
     collectHits(state, line);
     syncClientFacts(state, line);
     watchBlockedEffects(state, line);
@@ -172,11 +174,12 @@ export function inferOpponentTeam(rawLog: string, opponentSide: 'p1' | 'p2' = 'p
   // A disguise shows a member of the team, though the member never entered.
   if (lines !== shownLines) for (const line of shownLines) addFromSwitch(state, line);
 
+  const sheet = parseShowteamSheet(log, opponentSide);
+  if (!sheet) readStruggles(state, log);
   inferBootsFromHazards(lines, opponentSide, state);
   applyItemTells(state, log);
 
   const dex = dexOf(state);
-  const sheet = parseShowteamSheet(log, opponentSide);
   if (sheet) applyTeamSheet(state.pokemonMap, sheet);
   noteLogIdentities(dex, shownLines, opponentSide, state.pokemonMap);
   noteSheetIdentities(dex, sheetSetsOf(log, opponentSide, dex) ?? [], state.pokemonMap);

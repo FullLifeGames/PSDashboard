@@ -10,6 +10,7 @@ import type { ScreenWatch } from './screen-evidence.ts';
 import type { FieldWatch } from './field-evidence.ts';
 import type { HitWalk } from './hits.ts';
 import type { BlockedWatch } from './blocked-effects.ts';
+import type { StruggleWatch } from './struggle.ts';
 import type { ItemTell } from './contact-tell.ts';
 import { arg, type LogLine } from './log-line.ts';
 
@@ -39,6 +40,7 @@ export interface InferrerState {
   fieldWatch?: FieldWatch;
   hitWalk?: HitWalk;
   blockedWatch?: BlockedWatch;
+  struggles?: StruggleWatch;
   itemTells?: Map<RevealedPokemonInfo, ItemTell>;
 }
 
