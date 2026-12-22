@@ -11,6 +11,7 @@ import {
   findPlayedOption,
   setupMoveClicked,
   heldSlots,
+  rowsWithinBounds,
   standInSlots,
   actedLabel,
 } from '../src/turn-analysis/played-match';
@@ -341,6 +342,18 @@ describe('moves onto the partner at the root', () => {
   });
 });
 
+const movesOf = (rows: { choice: string }[]): Set<string> => new Set(rows.flatMap(row => row.choice.split(',').flatMap((part, slot) => {
+  const [verb, id] = part.trim().split(' ');
+  return verb === 'move' ? [`${slot} ${id}`] : [];
+})));
+
+function unlistedMoves(
+  root: ReturnType<typeof createRootPosition>, side: 'p1' | 'p2', rows: { choice: string }[], keep: (PlayedAction | null)[], bounds: (SlotBound | null)[],
+): string[] {
+  const listed = movesOf(rowsWithinBounds(rows, keep, bounds));
+  return [...movesOf(rowsWithinBounds(legalChoices(root, side, { tera: true }), keep, bounds))].filter(move => !listed.has(move));
+}
+
 describe('doubles: the root list of a slot that fell before it moved (Doubles OU 2663093831 turn 7, Orthworm)', () => {
   const name = 'gen9doublesou-2663093831-t7-played';
   const fellSlot = (position: Position) => slotsOf(position, 'p1').indexOf(null);
@@ -369,6 +382,14 @@ describe('doubles: the root list of a slot that fell before it moved (Doubles OU
       searchOptions(root, 'p1', { tera: position.tera, keep, sleepClause: position.sleepClause, played }), keep);
     expect(listed(position.keepPlayed).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(true);
     expect(listed(undefined).some(row => allowedFill(row.choice, bound, fellSlot(position)))).toBe(false);
+  });
+
+  test('every move of both slots that the log allows stands in a row the log allows', () => {
+    const position = fixture(name);
+    const root = createRootPosition(position.serialized, position.ruleset);
+    const keep = slotsOf(position, 'p1');
+    const rows = searchOptions(root, 'p1', { tera: position.tera, keep, sleepClause: position.sleepClause, played: position.keepPlayed, root: true });
+    expect(unlistedMoves(root, 'p1', rows, keep, playedBoundsOf(positionBattle(root), position.keepPlayed)!.p1!)).toEqual([]);
   });
 
   test('the tree root lists the same allowed fill', () => {
@@ -402,8 +423,8 @@ describe('doubles: the root list of a slot that fell before it moved (Doubles OU
     expect(allowedFill(p1.played?.choice ?? '', bound, fellSlot(position))).toBe(true);
     expect(allowedFill(p1.best?.choice ?? '', bound, fellSlot(position))).toBe(true);
     expect(fillOf(p1.best?.choice)).toBe(fillOf(p1.played?.choice));
-    const added = result.perSide.p1.filter(row => row.choice.includes('extremespeed'));
-    expect(added.map(row => allowedFill(row.choice, bound, fellSlot(position)))).toEqual([true]);
+    const added = result.perSide.p1.filter(row => row.choice.includes('extremespeed') && allowedFill(row.choice, bound, fellSlot(position)));
+    expect(added).toHaveLength(1);
     expect(p1.tier).toBeUndefined();
     expect(p1.regret).toBeLessThan(0.1);
   });
@@ -516,7 +537,7 @@ describe.each([['VGC', 'gen9doublescustomgame', 100], ['Champions VGC', 'gen9cha
       return battle;
     };
 
-    test('the root keeps every move fill the bound allows: each Whimsicott move but Protect, beside Sneasler\'s Protect', async () => {
+    const heldTurn = async () => {
       await loadSimMods(format);
       const start = board();
       const turn = board();
@@ -525,8 +546,17 @@ describe.each([['VGC', 'gen9doublescustomgame', 100], ['Champions VGC', 'gen9cha
       turn.choose('p2', 'move 1, move 1');
       const played = parsePlayedActionsDoubles(turn.log.slice(mark));
       expect(played.held?.p2?.[0]?.reason).toBe('flinch');
-      const keep = played.p2Slots!;
-      const root = toPosition(start);
+      return { root: toPosition(start), played, keep: played.p2Slots! };
+    };
+
+    test('the search root lists every move the bound allows in a row the bound allows', async () => {
+      const { root, played, keep } = await heldTurn();
+      const rows = searchOptions(root, 'p2', { tera: true, keep, played, root: true });
+      expect(unlistedMoves(root, 'p2', rows, keep, playedBoundsOf(positionBattle(root), played)!.p2!)).toEqual([]);
+    });
+
+    test('the root keeps every move fill the bound allows: each Whimsicott move but Protect, beside Sneasler\'s Protect', async () => {
+      const { root, played, keep } = await heldTurn();
       const rows = findConsistentOptions(searchOptions(root, 'p2', { tera: true, keep, played }), keep);
       const fills = rows.filter(row => row.choice.startsWith('move ')).map(row => row.label).sort();
       expect(fills).toEqual(['Encore→Basculegion + Protect', 'Encore→Rillaboom + Protect', 'Moonblast→Basculegion + Protect',

@@ -77,7 +77,7 @@ function coverEveryMove(
     isPlain(a.option.choice) === isPlain(b.option.choice) ? a.value > b.value : isPlain(a.option.choice);
   const slots = Math.max(...scored.map(entry => entry.option.choice.split(',').length));
   for (let slot = 0; slot < slots; slot++) {
-    const standing = new Set(restricted.map(option => moveAt(option.choice, slot)));
+    const standing = new Set(restricted.filter(option => !allowed || allowed.has(option)).map(option => moveAt(option.choice, slot)));
     const best = new Map<string, (typeof scored)[number]>();
     for (const entry of scored) {
       const id = moveAt(entry.option.choice, slot);
