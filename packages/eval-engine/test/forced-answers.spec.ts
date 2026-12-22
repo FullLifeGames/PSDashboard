@@ -6,6 +6,7 @@ import { forcedAnswersOf } from '../src/branch/forced-request';
 import { revivingSlots } from '../src/forward/request-reviving';
 import { collectForcedSwitchSpecies, parseTurnBlocks } from '../src/branch/protocol-choices';
 import { forceSwitches } from '../src/branch/forced-slots';
+import { branchLogForPosition } from '../src/branch/log-sync';
 import { reconstructBranchRuntime } from '../src/branch/runtime';
 import { buildChoiceLockContext } from '../src/choice-lock';
 import type { SimBattle } from '../src/branch/types';
@@ -406,14 +407,18 @@ describe('the rebuild seats the holder of a disguise and the simulator dresses i
     }
   }, 300_000);
 
-  test.each(DISGUISE_RULES)('$name: under another party order the branch log names the disguise the simulator chose', async ({ rules, mode }) => {
+  test.each(DISGUISE_RULES)('$name: a team in another party order gets the order the disguise proves', async ({ rules, mode }) => {
     const { battle, p1, p2, wore } = playDisguise(rules, mode, 'lead', slotAbilities(rules).disguises[0]);
     const party = [...p2, { ...p2[p2.length - 1], name: 'The Chansey', species: 'Chansey' }];
     const log = publicLog(battle).join('\n');
     const { seen } = await rebuilt(rules, mode, log, p1, party);
-    expect([...seen]).toEqual([...wore].filter(([turn]) => turn < battle.turn).map(([turn, name]) => [turn, name && 'The Chansey']));
+    expect([...seen]).toEqual([...wore].filter(([turn]) => turn < battle.turn));
     const { runtime } = await rebuilt(rules, mode, log, p1, party, 2);
-    expect(runtime.log.filter(line => line.startsWith('|switch|p2a')).map(line => line.split('|')[2])).toEqual(['p2a: The Raichu', 'p2a: The Chansey']);
+    expect(entriesOf(runtime.log)).toEqual(entriesOf(log.slice(0, log.indexOf('|turn|2')).split('\n')));
+    const board = runtime.battleStream.battle!;
+    const holder = board.sides[1].active[0];
+    holder.illusion = board.sides[1].pokemon.find(body => body.name === 'The Chansey')!;
+    expect(branchLogForPosition(log, 2, board).filter(line => line.startsWith('|switch|p2a')).map(line => line.split('|')[2]), 'a disguise the log does not show gets its line').toEqual(['p2a: The Raichu', 'p2a: The Chansey']);
   }, 60_000);
 
   test.each(DISGUISE_RULES)('$name: a holder the log shows openly wears nothing', async ({ rules, mode }) => {

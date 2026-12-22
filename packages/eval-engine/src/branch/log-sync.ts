@@ -7,7 +7,6 @@ function replayLogPrefixThroughTurn(replayLog: string, targetTurn: number): stri
   const prefix: string[] = [];
   let foundTargetTurn = false;
 
-  // The log arrives with LF endings already settled (reconstructBranchRuntime, adoptSerializedRuntime).
   for (const line of replayLog.split('\n')) {
     if (!line.trim()) continue;
     prefix.push(line);
