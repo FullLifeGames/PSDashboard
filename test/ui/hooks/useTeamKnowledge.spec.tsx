@@ -3,6 +3,7 @@ import * as simulator from '@pkmn/sim';
 import { describe, expect, test, vi, afterEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { inferOpponentTeam, toId, type SmogonUsageStats, type OpponentTeamInfo } from '@fulllifegames/replay-core';
+import type { SmogonSetAssumptions as SetsFile } from '../../../src/lib/smogon-sets';
 import { useTeamKnowledge, type TeamKnowledgeInputs } from '../../../src/hooks/useTeamKnowledge';
 import { replayFixture, type ReplayKind } from '../fixtures/replay';
 import { fakeReplayWorkerClient } from '../fixtures/worker';
@@ -519,3 +520,47 @@ describe('a browser storage that throws', () => {
     expect(session.shown().p1!.pokemon[0].item.value).toBe('Choice Band');
   });
 });
+
+describe.each(['singles', 'doubles', 'vgc'] as const)('the fingerprint names the guessed sets, %s', kind => {
+  const fixture = replayFixture(kind);
+  const sides = { p1Info: inferOpponentTeam(fixture.replayData.log, 'p1'), opponentInfo: inferOpponentTeam(fixture.replayData.log, 'p2') };
+  const species = sides.p1Info.pokemon[0].species;
+  const loaded = <T,>(value: T) => ({ ...value, loading: false, error: null });
+  const fingerprint = (stats: SmogonUsageStats | null, loading = false, assumptions: SetsFile | null = null) => renderHook(() => useTeamKnowledge(inputs({
+    ...fixture, ...sides, usageStats: { ...loaded({ stats }), loading }, setAssumptions: loaded({ assumptions }),
+  }))).result.current.setsFingerprint;
+  const unguessed = JSON.stringify([null, null, '']);
+
+  test('statistics that guess a set give another fingerprint than none, and the same ones give the same', () => {
+    const guessed = fingerprint(usageWith(species, ['Protect', 'Earthquake']));
+    expect(guessed).not.toBe(fingerprint(null));
+    expect(fingerprint(usageWith(species, ['Protect', 'Earthquake']))).toBe(guessed);
+    expect(fingerprint(usageWith(species, ['Protect', 'Swords Dance']))).not.toBe(guessed);
+  });
+
+  test('published sets alone change it too', () => {
+    const sets: SetsFile = { format: 'gen9ou', source: 'test', pokemon: { [toId(species)]: { species, sourceDetail: 'test', moves: [{ value: 'Protect', sourceDetail: 'test' }] } } };
+    expect(fingerprint(null, false, sets)).not.toBe(unguessed);
+  });
+
+  test('no data, the empty answers of a capture and statistics without these species give the fingerprint of the edits alone', () => {
+    expect(fingerprint(null)).toBe(unguessed);
+    expect(fingerprint({ format: 'gen9ou', month: 'test', source: 'test', pokemon: {} }, false, { format: 'gen9ou', source: 'test', pokemon: {} })).toBe(unguessed);
+    expect(fingerprint(usageWith('Magikarp', ['Splash']))).toBe(unguessed);
+  });
+
+  test('the key order and undefined fields of the data do not change it', () => {
+    const stats = usageWith(species, ['Protect', 'Earthquake']);
+    const shuffled: SmogonUsageStats = {
+      ...stats,
+      pokemon: Object.fromEntries(Object.entries(stats.pokemon).map(([id, entry]) =>
+        [id, { teammates: undefined, ...Object.fromEntries(Object.entries(entry).reverse()) } as typeof entry])),
+    };
+    expect(fingerprint(shuffled)).toBe(fingerprint(stats));
+  });
+
+  test('it waits for both loads before it names the guesses', () => {
+    expect(fingerprint(usageWith(species, ['Protect']), true)).toBe(unguessed);
+  });
+});
+

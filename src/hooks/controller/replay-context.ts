@@ -14,6 +14,7 @@ import { useSharedBranch } from '../useSharedBranch';
 import { useTeamKnowledge } from '../useTeamKnowledge';
 import type { TeamKnowledge } from '../useTeamKnowledge';
 import { usePinnedTeams } from '../usePinnedTeams';
+import { fingerprintWithSets } from '../../lib/team-knowledge';
 import { useEngineChoice } from '../useEngineChoice';
 import { setEngineGameFormat } from '../../lib/eval/engine-setting';
 import { useReplayWorker } from '../useReplayWorker';
@@ -138,7 +139,7 @@ function useTeamSources(
 function withPinnedTeams(knowledge: TeamKnowledge, pins: ReturnType<typeof usePinnedTeams>) {
   return {
     ...knowledge,
-    setsFingerprint: pins.marker ? `${knowledge.setsFingerprint}|pin:${pins.marker}` : knowledge.setsFingerprint,
+    setsFingerprint: pins.marker ? fingerprintWithSets(knowledge.editsFingerprint, '', pins.marker) : knowledge.setsFingerprint,
     pinnedTeams: pins.teams,
     setPinnedTeams: pins.setTeams,
   };
