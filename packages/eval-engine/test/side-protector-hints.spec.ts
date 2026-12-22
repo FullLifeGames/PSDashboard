@@ -104,7 +104,7 @@ describe.each(RULES)('$name: side protectors in the hints', rules => {
   }
   function deniedBy(battle: Battle, attack: string, spread: boolean): number {
     const foe = battle.sides[1].active[0]!;
-    const parts = battle.sides[0].active.map(body => Math.min(singleMoveFraction(foe, body!, attack, battle) * (spread ? 0.75 : 1), body!.hp / body!.maxhp));
+    const parts = battle.sides[0].active.map(body => Math.min(singleMoveFraction(foe, body!, attack, battle), body!.hp / body!.maxhp));
     return spread ? parts[0] + parts[1] : Math.max(...parts);
   }
   const choice = (protector: string) => `move ${protector}, move splash`;

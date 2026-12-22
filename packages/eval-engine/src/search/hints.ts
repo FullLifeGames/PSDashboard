@@ -1,13 +1,13 @@
 import type { BoostsTable, Pokemon } from '@pkmn/sim';
 import { boostedFraction, pairThreat, singleMoveFraction } from '../eval-function.ts';
 import { DamageContext } from '../score/damage-context.ts';
+import { isSpread, targetAtUse } from '../score/damage-step.ts';
 import { positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
 import { forkBattle } from '../forward/position.ts';
 import { bodyAsClicked } from '../calc/tera-click.ts';
-import { RULE_MOVES } from '../move-use.ts';
 import { shieldsFromHits, shieldsSide } from '../dex-facts/protect.ts';
 import { sideIndex } from '@fulllifegames/replay-core';
-import { bodyInView, callHandler, firstTurnOnly, guarded, isolated, protectorStops } from '../sim-ask/index.ts';
+import { firstTurnOnly, protectorStops } from '../sim-ask/index.ts';
 
 
 export const isCombined = (options: ChoiceOption[]) => options.some(option => option.choice.includes(','));
@@ -16,7 +16,6 @@ const SUPPORT_HINT = 0.25;
 const FLINCH_BONUS = 0.3;
 const PAIR_KO_BONUS = FLINCH_BONUS;
 const SETUP_HORIZON = 2;
-const SPREAD_FACTOR = 0.75;
 
 const clampStage = (stage: number) => Math.max(-6, Math.min(6, stage));
 
@@ -50,7 +49,6 @@ export function redirectsFoes(dex: HintDex, move: DexMove): boolean {
   return move.target === 'self' && !!move.volatileStatus && 'onFoeRedirectTarget' in dex.conditions.get(move.volatileStatus);
 }
 
-/** The moves that stop hits on their user or its side, by dex-facts/protect.ts; test/side-protector-hints.spec.ts. */
 export { shieldsFromHits, shieldsSide };
 
 export { protectorStops };
@@ -139,18 +137,6 @@ function twinBoard(twin: ClickedTwin, position: SimPosition, side: 'p1' | 'p2'):
   return twin.board;
 }
 
-function targetAtUse(board: HintBoard, attacker: Pokemon, move: DexMove, victim: Pokemon | undefined = board.foes[0]): DexMove['target'] {
-  const handler = RULE_MOVES.has(move.id) ? (move as { onModifyMove?: unknown }).onModifyMove : undefined;
-  if (typeof handler !== 'function') return move.target;
-  const { battle } = board;
-  const active = battle.dex.getActiveMove(move.id);
-  const view = isolated(battle);
-  const answered = guarded(battle, [move], () =>
-    callHandler(handler as (this: unknown, move: unknown, user: Pokemon, target: Pokemon | undefined) => void, view,
-      [active, bodyInView(view, attacker), victim && bodyInView(view, victim)]));
-  return answered.ok ? active.target : move.target;
-}
-
 function deniedDamage(board: HintBoard, protector: DexMove, covered: Pokemon[]): number {
   const { battle, foes } = board;
   let most = 0;
@@ -160,13 +146,13 @@ function deniedDamage(board: HintBoard, protector: DexMove, covered: Pokemon[]):
       if (slot.pp <= 0 || slot.disabled || !move.exists || move.category === 'Status') continue;
       let summed = 0;
       let largest = 0;
-      let spread = false;
+      const target = targetAtUse(board.damage, foe, move);
+      const spread = isSpread(target);
       for (const body of covered) {
         const attack = battle.dex.getActiveMove(move.id);
-        attack.target = targetAtUse(board, foe, move, body);
+        attack.target = target;
         if (!protectorStops(battle, protector, attack, foe, body)) continue;
-        spread = attack.target === 'allAdjacentFoes' || attack.target === 'allAdjacent';
-        const denied = Math.min(singleMoveFraction(foe, body, move.id, battle, board.damage) * (spread ? SPREAD_FACTOR : 1), body.hp / body.maxhp);
+        const denied = Math.min(singleMoveFraction(foe, body, move.id, battle, board.damage), body.hp / body.maxhp);
         summed += denied;
         largest = Math.max(largest, denied);
       }
@@ -213,9 +199,8 @@ function moveHintOf(board: HintBoard, tokens: string[], attacker: Pokemon): Part
     if (shieldsSide(battle.dex, move)) read.tempo = Math.min(PAIR_KO_BONUS, deniedDamage(board, move, board.actors));
     return read;
   }
-  const target = targetAtUse(board, attacker, move);
-  if (target === 'allAdjacentFoes' || target === 'allAdjacent') {
-    const spread = foes.reduce((sum, foe) => sum + singleMoveFraction(attacker, foe, tokens[1], battle, board.damage), 0) * SPREAD_FACTOR;
+  if (isSpread(targetAtUse(board.damage, attacker, move))) {
+    const spread = foes.reduce((sum, foe) => sum + singleMoveFraction(attacker, foe, tokens[1], battle, board.damage), 0);
     return { ...plainRead(spread), attack: spread };
   }
   const targetLoc = tokens.length > 2 ? parseInt(tokens[2], 10) : NaN;

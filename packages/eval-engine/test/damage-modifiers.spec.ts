@@ -153,6 +153,7 @@ function simDamage(battle: Battle, user: Pokemon, foe: Pokemon, moveId: string):
   battle.runEvent('ModifyType', user, foe, move, move);
   battle.runEvent('ModifyMove', user, foe, move, move);
   battle.runEvent('TryPrimaryHit', foe, user, move);
+  move.spreadHit = move.target.startsWith('allAdjacent') && user.getMoveTargets(move, foe).targets.length > 1;
   move.willCrit = false;
   const damage = battle.actions.getDamage(user, foe, move, true);
   battle.clearActiveMove();
@@ -361,5 +362,113 @@ describe('the memo of the damage handlers', () => {
       if (JSON.stringify(kept) !== JSON.stringify(fresh)) wrong.push(`${entry.kind} ${entry.id} | ${seat} | ${scene.name}`);
     }
     expect(wrong).toEqual([]);
+  });
+});
+
+type Fallen = 'nobody' | 'a foe' | 'the ally' | 'a foe and the ally';
+const FALLEN: Fallen[] = ['nobody', 'a foe', 'the ally', 'a foe and the ally'];
+
+function fell(body: Pokemon | undefined): void {
+  if (body) Object.assign(body, { hp: 0, fainted: true });
+}
+
+function leave(fallen: Fallen, ally: Pokemon | undefined, foeAlly: Pokemon | undefined): void {
+  if (fallen.startsWith('a foe')) fell(foeAlly);
+  if (fallen.endsWith('the ally')) fell(ally);
+}
+
+const spreads = (battle: Battle, user: Pokemon, id: string): boolean => {
+  const move = battle.dex.getActiveMove(id);
+  battle.singleEvent('ModifyMove', move, null, user, null, move, move);
+  return move.target === 'allAdjacent' || move.target === 'allAdjacentFoes';
+};
+
+describe('a move that hits several Pokémon', () => {
+  const SHIFTS = [
+    { name: 'plain', terrain: '', species: null },
+    { name: 'Psychic Terrain', terrain: 'psychicterrain', species: null },
+    { name: 'Terapagos-Stellar', terrain: '', species: 'Terapagos-Stellar' },
+  ];
+
+  test.each(VIEWS.filter(view => view.doubles))('$name: every damaging move of the Dex loses what the simulator takes off, by who stands', { timeout: 600_000 }, view => {
+    const board = boardOf(view);
+    const { battle, seats } = board;
+    const { dex } = battle;
+    const moves = dex.moves.all().filter(move => inGame(dex, move) && move.category !== 'Status' && !move.isZ && !move.isMax && !move.smartTarget && !move.multihit).map(move => move.id as string);
+    const [wrong, seen] = [[] as string[], new Set<string>()];
+    let shared = 0;
+    for (const { name, terrain, species } of SHIFTS) {
+      if (terrain && dex.gen < 7 || species && dex.gen < 9) continue;
+      for (const id of moves) {
+        const reads = FALLEN.map(fallen => {
+          board.reset();
+          battle.field.terrain = terrain as never;
+          if (species) seats.user!.species = dex.species.get(species);
+          leave(fallen, seats.userAlly, seats.foeAlly);
+          const spread = spreads(battle, seats.user!, id);
+          return { fallen, spread, sim: simDamage(battle, seats.user!, seats.foe!, id), own: singleMoveFraction(seats.user!, seats.foe!, id, battle) * seats.foe!.maxhp };
+        });
+        const alone = reads.at(-1)!;
+        if (!alone.sim || !alone.own) continue;
+        for (const { fallen, spread, sim, own } of reads) {
+          const [game, engine] = [sim / alone.sim, own / alone.own];
+          if (spread) seen.add(id);
+          if (spread && game < 0.9) shared += 1;
+          if (Math.abs(game - engine) > TOLERANCE * game) wrong.push(`${id} | ${name} | ${fallen} fell | game ${game.toFixed(3)}, static ${engine.toFixed(3)}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(shared).toBeGreaterThan(seen.size);
+    expect([...seen]).toEqual(expect.arrayContaining(['earthquake', 'rockslide', ...(dex.gen > 7 && moves.includes('expandingforce') ? ['expandingforce'] : []), ...(moves.includes('terastarstorm') ? ['terastarstorm'] : [])]));
+  });
+
+  const BOARDS = [
+    { name: 'Doubles OU', format: 'gen9doublesou' }, { name: 'VGC', format: 'gen9vgc2025regi' }, { name: 'Champions VGC', format: 'gen9championsvgc2026regmb' },
+  ];
+  const doublesBoard = (format: string) => battleOf(format, [splash('Charizard'), splash('Garchomp'), splash('Blissey')], [splash('Venusaur'), splash('Garchomp'), splash('Blissey')]);
+
+  test.each(BOARDS.flatMap(board => [
+    { ...board, move: 'heatwave', fallen: 'nobody' as const, share: 0.75 }, { ...board, move: 'heatwave', fallen: 'a foe' as const, share: 1 },
+    { ...board, move: 'earthquake', fallen: 'a foe' as const, share: 0.75 }, { ...board, move: 'earthquake', fallen: 'a foe and the ally' as const, share: 1 },
+  ]))('$name: $move with $fallen fallen reads $share of the full hit, as the simulator deals it', ({ format, move, fallen, share }) => {
+    const battle = doublesBoard(format);
+    topRolls(battle);
+    const [[user, ally], [foe, foeAlly]] = battle.sides.map(side => side.active);
+    const cache = createMatchupCache('standard');
+    user.moveSlots = [{ id: move, pp: 5 }] as Pokemon['moveSlots'];
+    const memo = () => { const { physical, special } = threatGetter(battle, cache)(user, foe); return Math.max(physical, special); };
+    const before = memo();
+    leave(fallen, ally, foeAlly);
+    const [own, game] = [singleMoveFraction(user, foe, move, battle), simDamage(battle, user, foe, move) / foe.maxhp];
+    expect(Math.abs(own - game) / game, `static ${own.toFixed(3)}, game ${game.toFixed(3)}`).toBeLessThan(0.05);
+    expect(memo()).toBe(own);
+    leave('a foe and the ally', ally, foeAlly);
+    expect(own / singleMoveFraction(user, foe, move, battle)).toBeCloseTo(share, 10);
+    expect(before / own).toBeCloseTo(0.75 / share, 10);
+  });
+
+  test.each(BOARDS)('$name: a benched body counts the Pokémon that stand once it is in', ({ format }) => {
+    const battle = doublesBoard(format);
+    const [mine, theirs] = battle.sides;
+    const hit = (user: Pokemon, foe: Pokemon) => singleMoveFraction(user, foe, 'earthquake', battle);
+    const [bench, foeBench] = [mine.pokemon[2], theirs.pokemon[2]];
+    const [shared, sharedIn] = [hit(bench, foeBench), hit(mine.active[0], foeBench)];
+    fell(theirs.active[1]);
+    expect(hit(bench, foeBench) / shared).toBeCloseTo(1, 10);
+    fell(theirs.active[0]);
+    expect(hit(mine.active[0], foeBench) / sharedIn).toBeCloseTo(1, 10);
+    fell(mine.active[1]);
+    expect(hit(mine.active[0], foeBench) / sharedIn).toBeCloseTo(4 / 3, 10);
+  });
+
+  test.each([['Scarlet/Violet', 'gen9customgame'], ['Champions', 'gen9championscustomgame']])('singles, %s: Heat Wave and Earthquake read the whole hit', (_name, format) => {
+    const battle = battleOf(format, [splash('Charizard'), splash('Garchomp')], [splash('Venusaur'), splash('Garchomp')]);
+    topRolls(battle);
+    const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
+    for (const move of ['heatwave', 'earthquake']) {
+      const [own, game] = [singleMoveFraction(user, foe, move, battle) * foe.maxhp, simDamage(battle, user, foe, move)];
+      expect(Math.abs(own - game) / game).toBeLessThan(0.05);
+    }
   });
 });

@@ -20,6 +20,7 @@ export interface Body {
   beside: Body[] | null;
   factKeys: Map<number, string>;
   halves: { user?: string; foe?: string };
+  aims?: string;
 }
 
 export interface Pair {
@@ -87,7 +88,7 @@ export class DamageContext {
     if (speaker?.hooks.field.length) this.fieldVoices.push({ speaker, holder: null, state: state as State });
   }
 
-  private body(mon: Pokemon): Body {
+  body(mon: Pokemon): Body {
     const known = this.bodies.get(mon);
     if (known && known.tera === mon.terastallized) return known;
     const { dex } = this.battle;

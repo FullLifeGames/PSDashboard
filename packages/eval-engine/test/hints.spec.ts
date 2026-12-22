@@ -2,6 +2,7 @@ import { test, expect, describe } from 'vitest';
 import { State } from '@pkmn/sim';
 import type { Battle, PokemonSet } from '@pkmn/sim';
 import { createRootPosition, positionBattle } from '../src/forward-model';
+import { loadSimMods } from '../src/forward/sim-mods';
 import { combinedOptionHints, singlesOptionHints } from '../src/search/hints';
 import { singleMoveFraction } from '../src/score/threat';
 import { set } from './move-oracle';
@@ -12,8 +13,9 @@ import { battleOf } from './power-oracle';
 const splash = (species: string, extra: Partial<PokemonSet> = {}) => set(species, ['splash'], extra);
 const rootOf = (battle: Battle) => createRootPosition(JSON.stringify(State.serializeBattle(battle)));
 const option = (choice: string) => ({ choice, label: choice });
-const SPREAD_FACTOR = 0.75;
 const SUPPORT_FLOOR = 0.25;
+
+await loadSimMods('gen9championscustomgame');
 
 const TERAPAGOS = (moves: string[]) => set('Terapagos-Terastal', moves, { teraType: 'Stellar', ability: 'Tera Shell' });
 const OGERPON = (moves: string[]) => set('Ogerpon-Hearthflame', moves, { teraType: 'Fire', ability: 'Mold Breaker', item: 'Hearthflame Mask' });
@@ -56,7 +58,7 @@ describe('Tera hints read the clicked body', () => {
     clicked.choose('p2', 'move 1, move 1');
     const mon = clicked.sides[0].active[0];
     expect(mon.species.name).toBe('Terapagos-Stellar');
-    const spread = clicked.sides[1].active.reduce((sum, foe) => sum + singleMoveFraction(mon, foe!, 'terastarstorm', clicked), 0) * SPREAD_FACTOR;
+    const spread = clicked.sides[1].active.reduce((sum, foe) => sum + singleMoveFraction(mon, foe!, 'terastarstorm', clicked), 0);
     expect(tera - SUPPORT_FLOOR).toBeCloseTo(spread, 10);
     expect(tera).toBeGreaterThan(plain);
   });
@@ -72,7 +74,7 @@ describe('Tera hints read the clicked body', () => {
     const battle = board();
     const mon = battle.sides[0].active[0];
     const [hint] = combinedOptionHints(rootOf(battle), 'p1', [option('move terastarstorm 1, move splash')]);
-    const spread = battle.sides[1].active.reduce((sum, foe) => sum + singleMoveFraction(mon, foe!, 'terastarstorm', battle), 0) * SPREAD_FACTOR;
+    const spread = battle.sides[1].active.reduce((sum, foe) => sum + singleMoveFraction(mon, foe!, 'terastarstorm', battle), 0);
     expect(hint - SUPPORT_FLOOR).toBeCloseTo(spread, 10);
   });
 
@@ -163,5 +165,30 @@ describe('Tera options hinted on the terastallized body', () => {
     const root = rootOf(battleOf('gen9customgame', [set('Garchomp', ['earthquake'], { teraType: 'Ground' })], [splash('Blissey')]));
     singlesOptionHints(root, 'p1', [option('move earthquake terastallize')]);
     expect(positionBattle(root).sides[0].active[0].terastallized).toBeFalsy();
+  });
+});
+
+describe('a spread hint counts who stands', () => {
+  const board = (format: string, moves: string[]) => battleOf(format, [set('Indeedee', moves), splash('Pikachu')], [splash('Snorlax'), splash('Chansey')]);
+  const hintOf = (battle: Battle, move: string) => combinedOptionHints(rootOf(battle), 'p1', [option(`move ${move}, move splash`)])[0] - SUPPORT_FLOOR;
+
+  test.each(['gen9doublesou', 'gen9vgc2025regi', 'gen9championsdoublescustomgame'])('%s: Hyper Voice loses a quarter on two foes and nothing on the last one', format => {
+    const battle = board(format, ['hypervoice', 'splash']);
+    const [user, [snorlax, chansey]] = [battle.sides[0].active[0], battle.sides[1].active];
+    const both = hintOf(battle, 'hypervoice');
+    Object.assign(chansey, { fainted: true, hp: 0 });
+    const last = hintOf(battle, 'hypervoice');
+    expect(last).toBeCloseTo(singleMoveFraction(user, snorlax, 'hypervoice', battle), 10);
+    Object.assign(chansey, { fainted: false, hp: chansey.maxhp });
+    Object.assign(snorlax, { fainted: true, hp: 0 });
+    expect(both).toBeCloseTo((last + hintOf(battle, 'hypervoice')) * 0.75, 10);
+  });
+
+  test.each(['gen9doublesou', 'gen9vgc2025regi'])('%s: Expanding Force under Psychic Terrain is hinted on both foes', format => {
+    const battle = board(format, ['expandingforce', 'splash']);
+    const [user, foes] = [battle.sides[0].active[0], battle.sides[1].active];
+    expect(hintOf(battle, 'expandingforce 1')).toBeCloseTo(singleMoveFraction(user, foes[0], 'expandingforce', battle), 10);
+    battle.field.setTerrain('psychicterrain', user);
+    expect(hintOf(battle, 'expandingforce 1')).toBeCloseTo(foes.reduce((sum, foe) => sum + singleMoveFraction(user, foe, 'expandingforce', battle), 0), 10);
   });
 });

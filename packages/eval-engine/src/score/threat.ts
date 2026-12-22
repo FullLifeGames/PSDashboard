@@ -2,6 +2,7 @@ import type { Battle, BoostsTable, ID, Pokemon, Side, StatIDExceptHP } from '@pk
 import { stageMultiplier } from '../stat-stages.ts';
 import { DamageContext } from './damage-context.ts';
 import { damageModifiers } from './damage-modifiers.ts';
+import { damageStep, stepKey } from './damage-step.ts';
 import {
   abilityStab, keyedAnswers, landedKey, landedOrCatalog, stagedLanded, stagedPower, traitsOf, type Landed,
 } from './move-facts.ts';
@@ -74,7 +75,7 @@ function pairKey(
   const foe = context.half(defender, 'foe', () => foeKey(defender));
   // A halving move prices off the defender's current HP: the pair keys on it, or the first position to ask freezes it.
   const liveHp = slots.some(slot => HALVING_MOVES.has(slot.id)) ? `:${defender.hp}` : '';
-  return `${user}>${foe}${liveHp}${axisKey(attacker, defender, slots)}${landedKey(answers)}${context.suffix(attacker, defender)}`;
+  return `${user}>${foe}${liveHp}${axisKey(attacker, defender, slots)}${landedKey(answers)}${stepKey(context, attacker, defender, slots)}${context.suffix(attacker, defender)}`;
 }
 
 function userKey(attacker: Pokemon, slots: Pokemon['moveSlots']): string {
@@ -208,11 +209,13 @@ function landedFraction(attacker: Pokemon, defender: Pokemon, move: DexMove, use
   const atk = (move.overrideOffensivePokemon === 'target' ? defender : attacker).storedStats[offenseStat(move, physical)];
   const def = (move.overrideDefensivePokemon === 'source' ? attacker : defender).storedStats[defense];
   const asked = damageModifiers(context, attacker, defender, move, use, defense, stellar > 1 ? typeMod + 1 : typeMod);
+  const step = damageStep(context, attacker, defender, move);
+  const [before, after] = battle.gen < 5 ? [step, 1] : [1, step];
   const level = 2 * attacker.level / 5 + 2;
   const powered = teraFloor(attacker, move, use.type, use.basePower * (use.powerMult ?? 1) * asked.power)
     ? level * 60
     : level * use.basePower * (use.powerMult ?? 1) * asked.power;
-  const damage = ((powered * atk / def) * asked.stat * asked.early / 50 + 2) * stab * typeMult * stellar * asked.late * (use.landing ?? 1);
+  const damage = ((powered * atk / def) * asked.stat * asked.early * before / 50 + 2) * stab * typeMult * stellar * asked.late * after * (use.landing ?? 1);
   return damage / defender.maxhp;
 }
 

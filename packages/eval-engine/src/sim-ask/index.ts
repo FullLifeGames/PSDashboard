@@ -4,7 +4,7 @@ export { copyOf, FixedDice, playOnCopy } from './copy.ts';
 export { queuePlace, actionPriority, actionsTie, activated } from './action-order.ts';
 export { aimThatFailsAsLogged, hidesItsTarget } from './hidden-aim.ts';
 export { callHandler } from './handler.ts';
-export { bodyInView, isolated } from './isolated.ts';
+export { isolated } from './isolated.ts';
 export { protectorStops } from './protector.ts';
 export { twinBattle, twinFormat } from './twin.ts';
 export { categoryAtUse, picksItsCategory } from './category.ts';
