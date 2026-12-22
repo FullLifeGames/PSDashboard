@@ -1,6 +1,7 @@
 import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { isChampionsSimFormat } from '../forward/sim-mods.ts';
 import { twinBattle, twinFormat } from '../sim-ask/index.ts';
+import { residualFraction, statusShare } from './status-factor.ts';
 import { usableSlots } from './threat.ts';
 
 export interface HealProfile {
@@ -104,18 +105,10 @@ function playedRate(pokemon: Pokemon, battle: Battle, moveId: string): number {
   return rate;
 }
 
-// Burn is 1/8 in gens 2 to 6, else 1/16; poison 1/16 in gen 1, else 1/8; toxic at its early ramp.
-// Magic Guard blanks residuals, Poison Heal turns poison into upkeep (none); races-residual.spec.ts holds gens 1 to 9.
-export function residualFraction(status: string, gen: number): number {
-  if (status === 'brn') return gen >= 2 && gen <= 6 ? 1 / 8 : 1 / 16;
-  if (status === 'psn') return gen === 1 ? 1 / 16 : 1 / 8;
-  if (status === 'tox') return 1 / 8;
-  return 0;
-}
-
+/** What the body's status takes from it each turn, as a fraction of its max HP. */
 export function statusResidual(pokemon: Pokemon): number {
-  if (pokemon.ability === 'magicguard' || pokemon.ability === 'poisonheal') return 0;
-  return residualFraction(pokemon.status, pokemon.battle.gen);
+  const loss = residualFraction(pokemon.status, pokemon.battle.gen);
+  return loss && loss * statusShare(pokemon);
 }
 
 export function healProfile(pokemon: Pokemon, battle: Battle): HealProfile {

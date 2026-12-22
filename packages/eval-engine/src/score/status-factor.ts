@@ -1,8 +1,15 @@
-import { PRNG, toID, type Battle, type ID, type Pokemon, type PokemonSet } from '@pkmn/sim';
+import { PRNG, toID, type Battle, type Pokemon, type PokemonSet } from '@pkmn/sim';
 import { customGameOf } from '@fulllifegames/replay-core';
 import { twinBattle } from '../sim-ask/index.ts';
 import { abilitySuppressed } from '../calc/body.ts';
-import { residualFraction } from './races.ts';
+
+/** Burn, poison and toxic at its early ramp; the first idle turn of a toxic body takes half of this. */
+export function residualFraction(status: string, gen: number): number {
+  if (status === 'brn') return gen >= 2 && gen <= 6 ? 1 / 8 : 1 / 16;
+  if (status === 'psn') return gen === 1 ? 1 / 16 : 1 / 8;
+  if (status === 'tox') return 1 / 8;
+  return 0;
+}
 
 const PLAYED = new Set(['brn', 'par', 'psn', 'tox']);
 
@@ -57,16 +64,26 @@ function carrying(format: string, ability: string, status: string | null, seed: 
   return { battle, mine, foe };
 }
 
-function idleTurn(format: string, ability: string, status: string | null, seed: Seed): number | null {
+interface Idle { gain: number; taken: number }
+
+function idleTurn(format: string, ability: string, status: string | null, seed: Seed): Idle | null {
   const twin = carrying(format, ability, status, seed);
   if (!twin) return null;
-  const hp = twin.mine.hp;
+  const { mine } = twin;
+  const { hp } = mine;
+  const damage = mine.damage.bind(mine);
+  let taken = 0;
+  mine.damage = (amount, source, effect) => {
+    const lost = damage(amount, source, effect);
+    if (effect?.id === status) taken += lost;
+    return lost;
+  };
   twin.battle.choose('p1', 'move 1');
   twin.battle.choose('p2', 'move 1');
-  return (twin.mine.hp - hp) / twin.mine.maxhp;
+  return { gain: (mine.hp - hp) / mine.maxhp, taken: taken / mine.maxhp };
 }
 
-interface Played { fixed: Reading; idle: number[] }
+interface Played { fixed: Reading; idle: Idle[] }
 
 function readChannels(format: string, ability: string, status: string | null): Played | null {
   try {
@@ -83,7 +100,7 @@ function readChannels(format: string, ability: string, status: string | null): P
       specIn: -damageOf(battle, foe, mine, SPECIAL),
       speed: mine.getActionSpeed(),
     };
-    return { fixed, idle: idle as number[] };
+    return { fixed, idle: idle as Idle[] };
   } catch {
     return null;
   }
@@ -111,7 +128,7 @@ function givenBack(channel: Channel, base: [number, number], mon: [number, numbe
 
 function verdictOn(seed: number, played: [Played, Played, Played, Played]): number {
   const [baseHealthy, baseStatused, healthy, statused] = played;
-  const at = (turn: Played): Reading => ({ ...turn.fixed, residual: turn.idle[seed] });
+  const at = (turn: Played): Reading => ({ ...turn.fixed, residual: turn.idle[seed].gain });
   const [bh, bs, h, s] = [at(baseHealthy), at(baseStatused), at(healthy), at(statused)];
   if (CHANNELS.some(channel => s[channel] > h[channel] + noise(channel, h[channel]))) return 1;
   const costs = CHANNELS.filter(channel => bs[channel] < bh[channel] - noise(channel, bh[channel]));
@@ -167,24 +184,28 @@ function formatOf(dex: Battle['dex']): string {
   return format;
 }
 
-function burnGivesBack(format: string, ability: string): number {
-  if (!ability || ability === 'noability') return 0;
-  const played = [memoReading(format, 'noability', null), memoReading(format, 'noability', 'brn'), memoReading(format, ability, null), memoReading(format, ability, 'brn')];
-  if (played.some(turn => !turn)) return 0;
-  const [baseHealthy, baseBurned, healthy, burned] = played as Played[];
-  const bySeed = SEEDS.map((_, seed) => {
-    const base: [number, number] = [baseHealthy.idle[seed], baseBurned.idle[seed]];
-    return base[1] < base[0] - RESIDUAL_NOISE ? givenBack('residual', base, [healthy.idle[seed], burned.idle[seed]]) : 0;
-  });
-  return bySeed.reduce((sum, value) => sum + value, 0) / bySeed.length;
+const shares = new Map<string, number>();
+
+function playedShare(format: string, ability: string, status: string): number {
+  const [plain, own] = ['noability', ability].map(id => memoReading(format, id, status)?.idle.reduce((sum, turn) => sum + turn.taken, 0));
+  return plain && own !== undefined ? own / plain : 1;
 }
 
-const burnedAbility = (pokemon: Pokemon): ID => (abilitySuppressed(pokemon) ? toID('') : toID(pokemon.ability));
+/** The share of its status's damage a body takes: Magic Guard none, Heatproof half a burn, a silenced ability all. */
+export function statusShare(pokemon: Pokemon): number {
+  const { status, battle: { dex, gen } } = pokemon;
+  if (gen < 3 || !pokemon.ability || abilitySuppressed(pokemon)) return 1;
+  const format = formatOf(dex);
+  const key = `${format}|${pokemon.ability}|${status}`;
+  let share = shares.get(key);
+  if (share === undefined) shares.set(key, share = playedShare(format, pokemon.ability, status));
+  return share;
+}
 
 /** A burned body's `applied`: poison's residual part less what its ability gives back; damageStep halves the hits. */
 export function statusApplied(pokemon: Pokemon, applied: number, poisoned: number): number {
   if (pokemon.status !== 'brn') return applied;
-  const { dex, gen } = pokemon.battle;
+  const { gen } = pokemon.battle;
   const typical = Math.min(1 - applied, ((1 - poisoned) * residualFraction('brn', gen)) / residualFraction('psn', gen));
-  return 1 - typical * (1 - burnGivesBack(formatOf(dex), burnedAbility(pokemon)));
+  return 1 - typical * statusShare(pokemon);
 }
