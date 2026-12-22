@@ -12,7 +12,8 @@ You try the app of ps-dashboard-2 as a user would and report what you see. You n
 The task names the checkout, what changed (the plan, the issues, the commits) and the findings folder.
 
 Setup:
-- Start the dev server of that checkout on a free port (`npm run dev -- --port <port> --strictPort`; 5173, 5174, 5176, 5181 and 5182 are taken) in the background, and stop it when you finish. A dev server counts as a heavy check on devbox: ask the task's queue (`heavy.sh`) if the task names one.
+- When the state to try is master, use the nightly (https://fulllifegames.github.io/PSDashboard/) and start no server.
+- Else start the dev server of that checkout on a free port (`npm run dev -- --port <port> --strictPort`; 5173, 5174, 5176, 5181 and 5182 are taken) in the background, and stop it when you finish. A dev server counts as a heavy check on devbox: ask the task's queue (`heavy.sh`) if the task names one.
 - Drive Chromium through Playwright from a script in your findings folder (`require('playwright')`, `chromium.launch()`; headless, one page). Take a screenshot after every step you report on, and read the screenshots yourself.
 - Collect console errors, page errors and failed requests for the whole session.
 
