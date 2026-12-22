@@ -5,13 +5,14 @@ import { stageMultiplier } from '../stat-stages.ts';
 import type { DecidedSweep, EntryUnanswered, NearDecidedSweep, UnansweredProfile } from '../types.ts';
 import { firstTurnOnly, refusedByBody } from '../sim-ask/index.ts';
 import { priorityEdge } from './first-move.ts';
+import { firstBlow, firstHit, firstOf } from './first-hit.ts';
 import { hazardEntryFraction } from './hazards.ts';
 import { DamageContext } from './damage-context.ts';
 import {
-  expectedFraction, livingMons, singleMoveFraction, threatGetter, usableSlots,
+  bestMoveId, expectedFraction, livingMons, singleMoveFraction, threatGetter, usableSlots,
   type MatchupCache, type PairThreat, type ThreatGetter,
 } from './threat.ts';
-import { healProfile, ppBudget, raceClocks, statusResidual, type HealProfile, type RaceClocks, type RaceSide } from './races.ts';
+import { healProfile, lostToFirst, ppBudget, raceClocks, statusResidual, type HealProfile, type RaceClocks, type RaceSide } from './races.ts';
 
 
 interface ProfileContext {
@@ -40,14 +41,22 @@ function profileSide(ctx: ProfileContext, pokemon: Pokemon, threatOut: PairThrea
   };
 }
 
+function untouched(ctx: ProfileContext, attacker: Pokemon, taker: Pokemon, side: RaceSide): RaceSide {
+  const first = firstOf(ctx.threat, attacker, taker, side.hp, () => bestMoveId(ctx.threat(attacker, taker), attacker, taker, undefined, true));
+  return first ? { ...side, first } : side;
+}
+
 /** Damage fraction of the best first-turn move the body may still use on `enemy`; a benched body counts as entered. */
 export function flinchChip(battle: Battle, standing: Pokemon, enemy: Pokemon): number {
+  const context = new DamageContext(battle);
+  const hp = enemy.hp / enemy.maxhp;
   let best = 0;
   for (const slot of usableSlots(standing)) {
     if (!firstTurnOnly(battle.dex, slot.id) || refusedByBody(battle, standing, enemy, slot.id, false, !standing.isActive)) continue;
-    best = Math.max(best, singleMoveFraction(standing, enemy, slot.id, battle));
+    const hit = singleMoveFraction(standing, enemy, slot.id, battle, context) * stageMultiplier(standing.boosts.atk) / stageMultiplier(enemy.boosts.def);
+    best = Math.max(best, firstBlow(hit, hp, firstHit(context, standing, enemy, slot.id, hp)));
   }
-  return best * stageMultiplier(standing.boosts.atk) / stageMultiplier(enemy.boosts.def);
+  return best;
 }
 
 // A KO that needs the foe's burn or poison tick is no first hit: the tick comes after both moves.
@@ -57,7 +66,7 @@ function firstTakesTie(sideA: RaceSide, sideB: RaceSide, clocks: RaceClocks, fir
   const incoming = sideA.frac + sideB.residual;
   const absorb = sideB.healRate > 0 && incoming > sideB.healRate ? sideB.healAbsorb * (sideB.healRate / incoming) : sideB.healAbsorb;
   const earlier = (clocks.turnsA - 1) * (clocks.effFracA + sideB.residual);
-  return earlier + clocks.effFracA >= sideB.hp + absorb - 1e-9;
+  return earlier + clocks.effFracA >= sideB.hp + lostToFirst(sideB, sideA.frac) + absorb - 1e-9;
 }
 
 function actsFirst(ctx: ProfileContext, mine: Pokemon, enemy: Pokemon, threatS: PairThreat, threatE: PairThreat): boolean {
@@ -68,10 +77,10 @@ function actsFirst(ctx: ProfileContext, mine: Pokemon, enemy: Pokemon, threatS: 
 function beatsEntry(ctx: ProfileContext, standing: Pokemon, enemy: Pokemon): boolean {
   const threatS = ctx.threat(standing, enemy);
   const threatE = ctx.threat(enemy, standing);
-  const sideS = profileSide(ctx, standing, threatS, enemy);
-  const sideE = profileSide(ctx, enemy, threatE, standing);
-  if (!enemy.isActive) sideE.hp = Math.max(0, sideE.hp - expectedRate(threatS, standing, enemy));
-  else sideE.hp = Math.max(0, sideE.hp - flinchChip(ctx.battle, standing, enemy));
+  const sideS = untouched(ctx, enemy, standing, profileSide(ctx, standing, threatS, enemy));
+  let sideE = untouched(ctx, standing, enemy, profileSide(ctx, enemy, threatE, standing));
+  const entryHit = enemy.isActive ? flinchChip(ctx.battle, standing, enemy) : firstBlow(sideS.frac, sideE.hp, sideE.first);
+  if (entryHit > 0) sideE = { ...sideE, hp: Math.max(0, sideE.hp - entryHit), first: undefined };
   const clocks = raceClocks(sideS, sideE);
   if (clocks.turnsA < clocks.turnsB) return true;
   if (clocks.turnsB < clocks.turnsA) return false;
@@ -93,15 +102,16 @@ function sideProfile(ctx: ProfileContext, mine: Pokemon[], theirs: Pokemon[]): {
   return { full, entry };
 }
 
-function sweepClocks(ctx: ProfileContext, mon: Pokemon, theirs: Pokemon[]): { turns: number; chip: number; blocked: boolean } {
+function sweepClocks(ctx: ProfileContext, mon: Pokemon, theirs: Pokemon[], fresh: boolean): { turns: number; chip: number; blocked: boolean } {
   let turns = 0;
   let chip = 0;
   for (const enemy of theirs) {
     const threatS = ctx.threat(mon, enemy);
     const threatE = ctx.threat(enemy, mon);
     const first = actsFirst(ctx, mon, enemy, threatS, threatE);
-    const sideS = profileSide(ctx, mon, threatS, enemy);
-    const sideE = profileSide(ctx, enemy, threatE, mon);
+    const plainS = profileSide(ctx, mon, threatS, enemy);
+    const sideS = fresh ? untouched(ctx, enemy, mon, plainS) : plainS;
+    const sideE = untouched(ctx, mon, enemy, profileSide(ctx, enemy, threatE, mon));
     const clocks = raceClocks(sideS, sideE);
     const wins = clocks.turnsA < clocks.turnsB ||
       (clocks.turnsA === clocks.turnsB && firstTakesTie(sideS, sideE, clocks, first));
@@ -109,6 +119,10 @@ function sweepClocks(ctx: ProfileContext, mon: Pokemon, theirs: Pokemon[]): { tu
     const hits = Math.max(0, clocks.turnsA - (first ? 1 : 0));
     turns += clocks.turnsA;
     chip += hits * clocks.effFracB;
+    if (hits > 0 && clocks.effFracB > 0) {
+      chip -= lostToFirst(sideS, sideE.frac);
+      fresh = false;
+    }
   }
   return { turns, chip, blocked: false };
 }
@@ -116,13 +130,14 @@ function sweepClocks(ctx: ProfileContext, mon: Pokemon, theirs: Pokemon[]): { tu
 function sweepSurvivor(ctx: ProfileContext, mine: Pokemon[], theirs: Pokemon[]): string | null {
   const activeEnemy = theirs.find(enemy => enemy.isActive) ?? null;
   for (const mon of mine) {
-    const { turns, chip, blocked } = sweepClocks(ctx, mon, theirs);
+    const plain = profileSide(ctx, mon, ctx.threat(mon, theirs[0]), theirs[0]);
+    const me = mon.isActive || !activeEnemy ? plain : untouched(ctx, activeEnemy, mon, plain);
+    const entryHit = mon.isActive || !activeEnemy ? 0
+      : firstBlow(expectedRate(ctx.threat(activeEnemy, mon), activeEnemy, mon), me.hp, me.first);
+    const { turns, chip, blocked } = sweepClocks(ctx, mon, theirs, entryHit === 0);
     if (blocked) continue;
     if (turns > DECIDED_MAX_TURNS) continue;
-    const me = profileSide(ctx, mon, ctx.threat(mon, theirs[0]), theirs[0]);
     if (turns > me.ppBudget) continue;
-    const entryHit = mon.isActive || !activeEnemy ? 0
-      : expectedRate(ctx.threat(activeEnemy, mon), activeEnemy, mon);
     if (me.hp + me.healAbsorb - entryHit - chip - me.residual * turns > 1e-9) {
       return mon.species.name;
     }

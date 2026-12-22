@@ -4,21 +4,21 @@ import { EVAL_WEIGHTS } from './weights.ts';
 import { edgeOnce, type PriorityEdge } from './first-move.ts';
 import { hazardEntryFraction } from './hazards.ts';
 import { DamageContext } from './damage-context.ts';
-import { boostedFraction, livingMons, threatGetter, type MatchupCache, type PairThreat } from './threat.ts';
+import { firstBlow, firstOf, type FirstHit } from './first-hit.ts';
+import { bestMoveId, boostedFraction, livingMons, threatGetter, type MatchupCache, type PairThreat, type ThreatGetter } from './threat.ts';
 import { idleHolders, withoutRaises } from './boost-race.ts';
 import { healProfile, ppBudget, raceClocks, raceSide, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
 
-function beatsPair(
-  a: Pokemon,
-  b: Pokemon,
-  threatA: PairThreat,
-  threatB: PairThreat,
-  battle: Battle,
-  edge: () => PriorityEdge,
-): boolean {
+interface Pairing { a: Pokemon; b: Pokemon; threat: ThreatGetter; threatA: PairThreat; threatB: PairThreat; edge: () => PriorityEdge }
+
+const firstOnA = ({ a, b, threat, threatB }: Pairing, viewA = a): FirstHit | undefined => firstOf(threat, b, a, a.hp / a.maxhp, () => bestMoveId(threatB, b, viewA));
+const firstOnB = ({ a, b, threat, threatA }: Pairing, viewA = a): FirstHit | undefined => firstOf(threat, a, b, b.hp / b.maxhp, () => bestMoveId(threatA, viewA, b));
+
+function beatsPair(a: Pokemon, pairing: Pairing, battle: Battle): boolean {
+  const { b, threatA, threatB, edge } = pairing;
   const { turnsA, turnsB } = raceClocks(
-    raceSide(a, a.hp / a.maxhp, boostedFraction(threatA, a, b), battle),
-    raceSide(b, b.hp / b.maxhp, boostedFraction(threatB, b, a), battle),
+    raceSide(a, a.hp / a.maxhp, boostedFraction(threatA, a, b), battle, firstOnA(pairing, a)),
+    raceSide(b, b.hp / b.maxhp, boostedFraction(threatB, b, a), battle, firstOnB(pairing, a)),
   );
   if (turnsA < turnsB) return true;
   if (turnsB < turnsA || turnsA === Infinity) return false;
@@ -35,7 +35,7 @@ const unboosted = (pokemon: Pokemon): Pokemon => Object.create(pokemon, { boosts
 export function sweepCells(
   sideIndex: 0 | 1,
   battle: Battle,
-  threat: (attacker: Pokemon, defender: Pokemon) => PairThreat,
+  threat: ThreatGetter,
   idle: ReadonlySet<Pokemon>,
 ): SweepCells {
   const mine = livingMons(battle, sideIndex);
@@ -49,13 +49,11 @@ export function sweepCells(
       const threatA = threat(a, b);
       const threatB = threat(b, a);
       const edge = edgeOnce(battle, a, b, threatA, threatB);
-      if (!beatsPair(a, b, threatA, threatB, battle, edge) ||
-        beatsPair(unboosted(a), b, threatA, threatB, battle, edge)) {
-        continue;
-      }
+      const pairing: Pairing = { a, b, threat, threatA, threatB, edge };
+      if (!beatsPair(a, pairing, battle) || beatsPair(unboosted(a), pairing, battle)) continue;
       const weight = (1 / theirs.length) * (a.hp / a.maxhp);
       const fast = movesFirst(a, b, edge().a, edge().b, battle);
-      const ko = boostedFraction(threatA, a, b) >= b.hp / b.maxhp;
+      const ko = firstBlow(boostedFraction(threatA, a, b), b.hp / b.maxhp, firstOnB(pairing)) >= b.hp / b.maxhp;
       if (fast && ko) cells.fastKo += weight;
       else if (fast) cells.fastChip += weight;
       else if (ko) cells.slowKo += weight;
@@ -68,7 +66,7 @@ export function sweepCells(
 interface RaceInputs {
   /** Hazard-adjusted arrival HP of a benched mon, live HP of an active one. */
   effHp: (pokemon: Pokemon) => number;
-  raceSideOf: (pokemon: Pokemon, frac: number) => RaceSide;
+  raceSideOf: (pokemon: Pokemon, frac: number, first: FirstHit | undefined) => RaceSide;
 }
 
 function raceInputs(battle: Battle): RaceInputs {
@@ -103,9 +101,9 @@ function raceInputs(battle: Battle): RaceInputs {
     }
     return value;
   };
-  const raceSideOf = (pokemon: Pokemon, frac: number): RaceSide => ({
+  const raceSideOf = (pokemon: Pokemon, frac: number, first: FirstHit | undefined): RaceSide => ({
     hp: effHp(pokemon), frac, residual: statusResidual(pokemon),
-    healRate: profileOf(pokemon).rate, healAbsorb: profileOf(pokemon).absorb, ppBudget: budgetOf(pokemon),
+    healRate: profileOf(pokemon).rate, healAbsorb: profileOf(pokemon).absorb, ppBudget: budgetOf(pokemon), first,
   });
   return { effHp, raceSideOf };
 }
@@ -129,7 +127,7 @@ function pairSign(
 
 function unhealedIfBeaten(side: RaceSide, foeFrac: number, foeFirst: () => boolean): RaceSide {
   if (side.healRate <= 0 && side.healAbsorb <= 0) return side;
-  if (foeFrac < side.hp || !foeFirst()) return side;
+  if (firstBlow(foeFrac, side.hp, side.first) < side.hp || !foeFirst()) return side;
   return { ...side, healRate: 0, healAbsorb: 0 };
 }
 
@@ -157,7 +155,7 @@ export function matchupTerms(
   battle: Battle,
   cache?: MatchupCache,
   idle: ReadonlySet<Pokemon> | undefined = undefined,
-  threat = threatGetter(battle, cache, new DamageContext(battle)),
+  threat: ThreatGetter = threatGetter(battle, cache, new DamageContext(battle)),
 ): { matchup: number; coverage: number } {
   const p1Living = livingMons(battle, 0);
   const p2Living = livingMons(battle, 1);
@@ -175,12 +173,15 @@ export function matchupTerms(
     for (const b of p2Living) {
       const threatA = threat(a, b);
       const threatB = threat(b, a);
-      const fracA = boostedFraction(threatA, offence(a), offence(b));
-      const fracB = boostedFraction(threatB, offence(b), offence(a));
+      const [viewA, viewB] = [offence(a), offence(b)];
+      const fracA = boostedFraction(threatA, viewA, viewB);
+      const fracB = boostedFraction(threatB, viewB, viewA);
+      const firstA = firstOf(threat, b, a, inputs.effHp(a), () => bestMoveId(threatB, viewB, viewA));
+      const firstB = firstOf(threat, a, b, inputs.effHp(b), () => bestMoveId(threatA, viewA, viewB));
       const edge = edgeOnce(battle, a, b, threatA, threatB);
       const clocks = raceClocks(
-        unhealedIfBeaten(inputs.raceSideOf(a, fracA), fracB, () => movesFirst(b, a, edge().b, edge().a, battle)),
-        unhealedIfBeaten(inputs.raceSideOf(b, fracB), fracA, () => movesFirst(a, b, edge().a, edge().b, battle)),
+        unhealedIfBeaten(inputs.raceSideOf(a, fracA, firstA), fracB, () => movesFirst(b, a, edge().b, edge().a, battle)),
+        unhealedIfBeaten(inputs.raceSideOf(b, fracB, firstB), fracA, () => movesFirst(a, b, edge().a, edge().b, battle)),
       );
       bestAnswerToP2.set(b, Math.max(bestAnswerToP2.get(b) ?? -Infinity, clocks.effFracA - clocks.effFracB));
       bestAnswerToP1.set(a, Math.max(bestAnswerToP1.get(a) ?? -Infinity, clocks.effFracB - clocks.effFracA));

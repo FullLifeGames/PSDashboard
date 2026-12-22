@@ -21,7 +21,11 @@ export interface Body {
   factKeys: Map<number, string>;
   halves: { user?: string; foe?: string };
   aims?: string;
+  raisesFirst?: boolean;
+  meetsFirst?: boolean;
 }
+
+export interface FirstAnswer { share: number; guards: boolean; toll: number }
 
 export interface Pair {
   user: Body;
@@ -31,6 +35,7 @@ export interface Pair {
   question?: object;
   answers?: Map<string, DamageModifiers>;
   threat?: PairThreat;
+  firsts?: Map<string, FirstAnswer | null>;
 }
 
 const SILENT: Part = { marks: [], hooks: [], modifiers: [], user: 0, foe: 0, key: '' };
@@ -162,6 +167,13 @@ export class DamageContext {
     const pair = this.readPair(this.body(attacker), this.body(defender));
     row.set(defender, pair);
     return pair;
+  }
+
+  withVolatile(pair: Pair, id: ID): Pair {
+    const speaker = this.hooks.speakerOf(this.battle.dex.conditions.getByID(id));
+    if (!speaker) return pair;
+    const { user, foe } = pair;
+    return { user, foe, suffix: '', parts: [...pair.parts, this.partOf([{ speaker, holder: user, state: {} }], 'user')] };
   }
 
   half(mon: Pokemon, seat: 'user' | 'foe', print: () => string): string {

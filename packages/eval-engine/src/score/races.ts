@@ -1,6 +1,7 @@
 import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { isChampionsSimFormat } from '../forward/sim-mods.ts';
 import { twinBattle, twinFormat } from '../sim-ask/index.ts';
+import { firstBlow, type FirstHit } from './first-hit.ts';
 import { residualFraction, statusShare } from './status-factor.ts';
 import { usableSlots } from './threat.ts';
 
@@ -83,7 +84,6 @@ function cycleGain(dex: Battle['dex'], field: HealField, moveId: string, foeSpec
 
 const playedRates = new Map<string, number>();
 
-// Heal Pulse (the foe in singles), Healing Wish, Wish and Rest read what a repeated click gives over the cycle.
 // Asked once per format, move, weather, item and terrain; races-heal-sim.spec.ts plays every heal move of the Dex.
 function playedRate(pokemon: Pokemon, battle: Battle, moveId: string): number {
   const format = twinFormat(battle.gen, isChampionsSimFormat(battle.format.id));
@@ -142,6 +142,8 @@ export interface RaceSide {
   /** Total HP fraction the remaining heal PP can restore (Σ pp × rate). */
   healAbsorb: number;
   ppBudget: number;
+  /** What the first hit this side takes does, when it is no steady one. */
+  first?: FirstHit;
 }
 
 export interface RaceClocks {
@@ -181,6 +183,8 @@ function attackWins(side: RaceSide, other: RaceSide, otherEffFrac: number, incom
   return own !== Infinity && own <= clock(other, otherEffFrac, side, incomingSide, false);
 }
 
+export const lostToFirst = (side: RaceSide, frac: number): number => frac - firstBlow(frac, side.hp, side.first);
+
 function clock(attacker: RaceSide, effFrac: number, defender: RaceSide, incoming: number, heals: boolean): number {
   if (attacker.frac <= 0) return Infinity;
   const pressure = effFrac + defender.residual;
@@ -193,17 +197,21 @@ function clock(attacker: RaceSide, effFrac: number, defender: RaceSide, incoming
       : defender.healAbsorb;
   }
   // The epsilon keeps float noise (0.1 - 0.45/0.5 is not exactly 0.02) from pushing a division over the next turn.
-  const held = Math.ceil((defender.hp + absorb) / pressure - 1e-9);
-  const turns = heals ? Math.min(held, healedSequence(defender, pressure, incoming)) : held;
+  const lost = lostToFirst(defender, attacker.frac);
+  const hits = Math.ceil((defender.hp + lost + absorb) / pressure - 1e-9);
+  const held = lost < 0 ? Math.max(1, hits) : hits;
+  const turns = heals ? Math.min(held, healedSequence(defender, pressure, incoming, lost)) : held;
   return turns > attacker.ppBudget ? Infinity : turns;
 }
 
 // As the simulator plays it: hit, heal, hit, ...; the KO lands at the first n with n * pressure >= hp + (n - 1) * rate.
 // The held-PP price in `clock` stays where a short tank empties first; Infinity where the hits never out-run a heal.
-function healedSequence(defender: RaceSide, pressure: number, incoming: number): number {
+function healedSequence(defender: RaceSide, pressure: number, incoming: number, lost: number): number {
   const rate = defender.healRate;
   if (rate <= 0 || incoming <= rate || pressure <= rate) return Infinity;
-  const hits = Math.max(1, Math.ceil((defender.hp - rate) / (pressure - rate) - 1e-9));
+  // The heal after a weakened first hit stops at full HP.
+  const start = defender.hp + Math.min(lost, 1 - defender.hp + pressure - rate);
+  const hits = Math.max(1, Math.ceil((start - rate) / (pressure - rate) - 1e-9));
   return (hits - 1) * rate <= defender.healAbsorb + 1e-9 ? hits : Infinity;
 }
 
@@ -212,6 +220,7 @@ export function raceSide(
   hp: number,
   frac: number,
   battle: Battle,
+  first?: FirstHit,
 ): RaceSide {
   const heal = healProfile(pokemon, battle);
   return {
@@ -221,5 +230,6 @@ export function raceSide(
     healRate: heal.rate,
     healAbsorb: heal.absorb,
     ppBudget: ppBudget(pokemon),
+    first,
   };
 }

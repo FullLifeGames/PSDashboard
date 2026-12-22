@@ -170,7 +170,7 @@ function blanked(attacker: Pokemon, defender: Pokemon, move: DexMove, type: stri
 }
 
 const offenseStat = (move: DexMove, physical: boolean): StatIDExceptHP => move.overrideOffensiveStat ?? (physical ? 'atk' : 'spa');
-const defenseStat = (move: DexMove, physical: boolean): StatIDExceptHP => move.overrideDefensiveStat ?? (physical ? 'def' : 'spd');
+export const defenseStat = (move: DexMove, physical: boolean): StatIDExceptHP => move.overrideDefensiveStat ?? (physical ? 'def' : 'spd');
 
 // BattleActions#modifyDamage writes the battle, so its STAB rules are mirrored (test/threat.stab-rules.spec.ts).
 function stabMultiplier(attacker: Pokemon, defender: Pokemon, move: DexMove, type: string, battle: Battle): number {
@@ -311,24 +311,23 @@ function axisFraction(axis: AxisThreat, attacker: Pokemon, defender: Pokemon, at
   return value * stagedPower(attacker, defender, axis.staged.id, attackerBoosts) / axis.staged.basePower;
 }
 
-/** The id of the move boostedFraction reads, or null when no damaging move is left or the threat carries no ids. */
-export function bestMoveId(threat: PairThreat, attacker: Pokemon, defender: Pokemon, attackerBoosts?: StageOverride): string | null {
+/** The id of the move boostedFraction reads, with `expected` expectedFraction; null when the threat carries none. */
+export function bestMoveId(threat: PairThreat, attacker: Pokemon, defender: Pokemon, attackerBoosts?: StageOverride, expected = false): string | null {
   const atkStage = attackerBoosts?.atk ?? attacker.boosts.atk;
   const spaStage = attackerBoosts?.spa ?? attacker.boosts.spa;
+  const landing = (fraction: number, accuracy = 1): number => (expected ? fraction * accuracy : fraction);
   let best = 0;
   let id: string | null = null;
-  const physical = threat.physical * stageMultiplier(atkStage) / stageMultiplier(defender.boosts.def);
-  if (physical > best) { best = physical; id = threat.physicalMove ?? null; }
-  const special = threat.special * stageMultiplier(spaStage) / stageMultiplier(defender.boosts.spd);
-  if (special > best) { best = special; id = threat.specialMove ?? null; }
-  for (const axis of threat.axes ?? []) {
-    const value = axisFraction(axis, attacker, defender, attackerBoosts, false);
-    if (value > best) { best = value; id = axis.id ?? null; }
-  }
+  const take = (value: number, move: string | undefined): void => {
+    if (value > best) [best, id] = [value, move ?? null];
+  };
+  take(landing(threat.physical, threat.physicalAcc) * stageMultiplier(atkStage) / stageMultiplier(defender.boosts.def), threat.physicalMove);
+  take(landing(threat.special, threat.specialAcc) * stageMultiplier(spaStage) / stageMultiplier(defender.boosts.spd), threat.specialMove);
+  for (const axis of threat.axes ?? []) take(axisFraction(axis, attacker, defender, attackerBoosts, expected), axis.id);
   return id;
 }
 
-export type ThreatGetter = (attacker: Pokemon, defender: Pokemon) => PairThreat;
+export interface ThreatGetter { (attacker: Pokemon, defender: Pokemon): PairThreat; readonly reading?: DamageContext }
 
 /** Memoizing accessor over one search's MatchupCache; with a `reading` the board must stand still while it lives. */
 export function threatGetter(battle: Battle, cache?: MatchupCache, reading?: DamageContext): ThreatGetter {
@@ -345,8 +344,9 @@ export function threatGetter(battle: Battle, cache?: MatchupCache, reading?: Dam
     }
     return value;
   };
-  return (attacker, defender) => {
+  const get = (attacker: Pokemon, defender: Pokemon): PairThreat => {
     const context = reading ?? new DamageContext(battle);
     return context.pair(attacker, defender).threat ??= look(attacker, defender, context);
   };
+  return Object.assign(get, { reading });
 }

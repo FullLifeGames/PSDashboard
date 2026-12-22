@@ -31,7 +31,6 @@ function averageSpeed(side: Side, battle: Battle): number {
   return living.reduce((sum, pokemon) => sum + effectiveSpeed(pokemon, battle), 0) / living.length;
 }
 
-// A stranded body keeps only its damped alive share and leaves hazardCost: the entry that finishes it is charged here.
 function bodyShare(pokemon: Pokemon, stranded: ReadonlySet<Pokemon>): number {
   const applied = EVAL_WEIGHTS.status[pokemon.status];
   return (bodyFraction(pokemon, stranded) * (applied === undefined ? 1 : statusApplied(pokemon, applied, EVAL_WEIGHTS.status['psn']))) * itemMultiplier(pokemon);
@@ -62,7 +61,6 @@ function choiceMismatchOf(pokemon: Pokemon, battle: Battle): number {
 }
 
 // A body that never acts (`idle`) gets no value for raised stages; its drops stay, so losing HP never gains by a drop.
-// A drop stands only while the holder cannot switch out (score/switch-out.ts). Doubles OU reads this term, others 0.
 function activeBoostValue(side: Side, idle: ReadonlySet<Pokemon>, battle: Battle): number {
   let boosts = 0;
   for (const active of side.active) {
@@ -98,7 +96,6 @@ function sideFeatureValues(side: Side, battle: Battle, twin: string | null, idle
     choiceMismatch,
     statusFix,
     screens,
-    // The raw value carries the cap and the removal option; the entries weight scales it back to points.
     hazards: (hazardCost(side, battle, stranded) - hazardRemovalEquity(side, battle)) / EVAL_WEIGHTS.hazardEntries,
     tailwind: side.sideConditions['tailwind'] ? 1 : 0,
   };

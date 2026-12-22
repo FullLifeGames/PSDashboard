@@ -1,5 +1,8 @@
 import type { BoostsTable, Pokemon } from '@pkmn/sim';
 import { boostedFraction, pairThreat, singleMoveFraction } from '../eval-function.ts';
+import { takenTogether } from '../score/field-pair.ts';
+import { firstBlow, firstHit } from '../score/first-hit.ts';
+import { bestMoveId } from '../score/threat.ts';
 import { DamageContext } from '../score/damage-context.ts';
 import { isSpread, targetAtUse } from '../score/damage-step.ts';
 import { positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
@@ -32,6 +35,17 @@ interface HintBoard {
 
 const threatOf = (damage: DamageContext, attacker: Pokemon, defender: Pokemon) =>
   pairThreat(attacker, defender, damage.battle, undefined, undefined, damage);
+
+function clickedHit(damage: DamageContext, attacker: Pokemon, defender: Pokemon, moveId: string): { hit: number; blow: number } {
+  return asFirst(damage, attacker, defender, moveId, singleMoveFraction(attacker, defender, moveId, damage.battle, damage));
+}
+
+function asFirst(damage: DamageContext, attacker: Pokemon, defender: Pokemon, moveId: string | null, hit: number): { hit: number; blow: number } {
+  const hp = defender.hp / defender.maxhp;
+  return { hit, blow: hit > 0 && moveId ? firstBlow(hit, hp, firstHit(damage, attacker, defender, moveId, hp)) : hit };
+}
+
+const clickedDamage = (damage: DamageContext, attacker: Pokemon, defender: Pokemon, moveId: string): number => clickedHit(damage, attacker, defender, moveId).blow;
 
 function hintBoard(position: SimPosition, side: 'p1' | 'p2', battle = positionBattle(position)): HintBoard {
   const sideState = battle.sides[sideIndex(side)];
@@ -109,8 +123,7 @@ interface ClickedTwin {
   board: HintBoard | null;
 }
 
-// The twin is a fork of the position whose body the simulator's terastallize ran on, kept per body: the position never
-// changes and is never written. Null where the click keeps the forme.
+// The position is never written: the click runs on a fork, kept per body; null where it keeps the forme.
 const clickedTwins = new WeakMap<Pokemon, ClickedTwin | null>();
 
 function clickedTwin(position: SimPosition, side: 'p1' | 'p2', mon: Pokemon): ClickedTwin | null {
@@ -152,7 +165,7 @@ function deniedDamage(board: HintBoard, protector: DexMove, covered: Pokemon[]):
         const attack = battle.dex.getActiveMove(move.id);
         attack.target = target;
         if (!protectorStops(battle, protector, attack, foe, body)) continue;
-        const denied = Math.min(singleMoveFraction(foe, body, move.id, battle, board.damage), body.hp / body.maxhp);
+        const denied = Math.min(clickedDamage(board.damage, foe, body, move.id), body.hp / body.maxhp);
         summed += denied;
         largest = Math.max(largest, denied);
       }
@@ -167,17 +180,21 @@ interface PartRead {
   foeSlot: number;
   foeHp: number;
   damage: number;
+  second: number;
   attack: number;
   redirect: boolean;
   tempo: number;
 }
 
-const plainRead = (hint: number): PartRead => ({ hint, foeSlot: 0, foeHp: 0, damage: 0, attack: 0, redirect: false, tempo: 0 });
+const plainRead = (hint: number): PartRead => ({ hint, foeSlot: 0, foeHp: 0, damage: 0, second: 0, attack: 0, redirect: false, tempo: 0 });
 
 function pairOnlyKo(board: HintBoard, mon: Pokemon): boolean {
-  const hits = board.foes.map(foe => boostedFraction(threatOf(board.damage, foe, mon), foe, mon));
+  const hits = board.foes.map(foe => {
+    const threat = threatOf(board.damage, foe, mon);
+    return asFirst(board.damage, foe, mon, bestMoveId(threat, foe, mon), boostedFraction(threat, foe, mon));
+  });
   const hp = mon.hp / mon.maxhp;
-  return hits.length > 1 && hits.every(hit => hit < hp) && hits.reduce((sum, hit) => sum + hit, 0) >= hp;
+  return hits.length > 1 && hits.every(({ blow }) => blow < hp) && takenTogether(hits) >= hp;
 }
 
 function moveHint(board: HintBoard, tokens: string[], partIndex: number): PartRead {
@@ -200,7 +217,7 @@ function moveHintOf(board: HintBoard, tokens: string[], attacker: Pokemon): Part
     return read;
   }
   if (isSpread(targetAtUse(board.damage, attacker, move))) {
-    const spread = foes.reduce((sum, foe) => sum + singleMoveFraction(attacker, foe, tokens[1], battle, board.damage), 0);
+    const spread = foes.reduce((sum, foe) => sum + clickedDamage(board.damage, attacker, foe, tokens[1]), 0);
     return { ...plainRead(spread), attack: spread };
   }
   const targetLoc = tokens.length > 2 ? parseInt(tokens[2], 10) : NaN;
@@ -211,25 +228,22 @@ function moveHintOf(board: HintBoard, tokens: string[], attacker: Pokemon): Part
 
 function aimedRead(board: HintBoard, tokens: string[], attacker: Pokemon, targetLoc: number): PartRead {
   const { battle, foeActives, foes } = board;
-  let damage: number;
-  let foe: Pokemon | undefined;
+  const [, moveId] = tokens;
+  let foe: Pokemon | undefined = foes.length === 1 ? foes[0] : undefined;
   if (Number.isFinite(targetLoc) && targetLoc > 0) {
     const aimed = foeActives[targetLoc - 1];
     foe = aimed && !aimed.fainted ? aimed : undefined;
-    damage = foe ? singleMoveFraction(attacker, foe, tokens[1], battle, board.damage) : 0;
-  } else {
-    damage = Math.max(...foes.map(each => singleMoveFraction(attacker, each, tokens[1], battle, board.damage)));
-    if (foes.length === 1) foe = foes[0];
+    if (!foe) return hitRead(battle, attacker, moveId, 0);
   }
-  const opens = firstTurnOnly(battle.dex, tokens[1]) && battle.dex.moves.get(tokens[1]).secondary?.volatileStatus === 'flinch';
+  if (!foe) return hitRead(battle, attacker, moveId, Math.max(...foes.map(each => clickedDamage(board.damage, attacker, each, moveId))));
+  const { hit, blow } = clickedHit(board.damage, attacker, foe, moveId);
+  return { ...hitRead(battle, attacker, moveId, blow), foeSlot: foeActives.indexOf(foe) + 1, foeHp: foe.hp / foe.maxhp, damage: blow, second: hit };
+}
+
+function hitRead(battle: HintBoard['battle'], attacker: Pokemon, moveId: string, damage: number): PartRead {
+  const opens = firstTurnOnly(battle.dex, moveId) && battle.dex.moves.get(moveId).secondary?.volatileStatus === 'flinch';
   const hint = opens && attacker.activeMoveActions === 0 ? damage + FLINCH_BONUS : damage;
-  const read: PartRead = { ...plainRead(hint), attack: hint };
-  if (foe) {
-    read.foeSlot = foeActives.indexOf(foe) + 1;
-    read.foeHp = foe.hp / foe.maxhp;
-    read.damage = damage;
-  }
-  return read;
+  return { ...plainRead(hint), attack: hint };
 }
 
 function partRead(board: HintBoard, part: string, partIndex: number): PartRead {
@@ -247,7 +261,7 @@ function pairTerms(reads: PartRead[]): number {
   if (b.redirect) extra += Math.max(0, a.attack - b.hint);
   if (a.foeSlot > 0 && a.foeSlot === b.foeSlot && a.damage > 0 && b.damage > 0) {
     const hp = a.foeHp;
-    if (a.damage < hp && b.damage < hp && a.damage + b.damage >= hp) extra += PAIR_KO_BONUS;
+    if (a.damage < hp && b.damage < hp && takenTogether([a, b].map(({ second, damage }) => ({ hit: second, blow: damage }))) >= hp) extra += PAIR_KO_BONUS;
   }
   return extra;
 }
@@ -300,8 +314,8 @@ export function singlesOptionHints(position: SimPosition, side: 'p1' | 'p2', opt
       const clicks = option.choice.endsWith(' terastallize');
       const moveId = option.choice.split(' ')[1];
       const twin = clicks ? clickedTwin(position, side, active) : null;
-      if (twin) return singleMoveFraction(twin.mon, twin.battle.sides[side === 'p1' ? 1 : 0].active[0], moveId, twin.battle);
-      return asClicked(active, clicks, () => singleMoveFraction(active, opponent, moveId, battle, damage));
+      if (twin) return clickedDamage(new DamageContext(twin.battle), twin.mon, twin.battle.sides[side === 'p1' ? 1 : 0].active[0], moveId);
+      return asClicked(active, clicks, () => clickedDamage(damage, active, opponent, moveId));
     }
     const slot = parseInt(option.choice.split(' ')[1], 10);
     const candidate = sideState.pokemon[slot - 1];

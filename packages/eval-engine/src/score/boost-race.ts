@@ -1,7 +1,8 @@
 import type { Battle, BoostsTable, Pokemon } from '@pkmn/sim';
 import { movesFirst } from '../speed.ts';
 import { priorityEdge, type PriorityEdge } from './first-move.ts';
-import { bestMoveId, boostedFraction, type PairThreat } from './threat.ts';
+import { firstBlow, firstOf, type FirstHit } from './first-hit.ts';
+import { bestMoveId, boostedFraction, type ThreatGetter } from './threat.ts';
 import { healProfile, ppBudget, raceClocks, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
 import type { Residuals } from './residuals.ts';
 import { NO_COST, type HitCost, type HitReader } from './contact.ts';
@@ -12,7 +13,7 @@ export const BITE_TURNS = 3;
 
 export interface PairStages { mineHitting: BoostsTable; foeDefending: BoostsTable; foeHitting: BoostsTable; mineDefending: BoostsTable }
 
-export type ThreatOf = (attacker: Pokemon, defender: Pokemon) => PairThreat;
+export type ThreatOf = ThreatGetter;
 
 function stagesSeen(battle: Battle, mon: Pokemon, attacker: Pokemon, defender: Pokemon): BoostsTable {
   const { activePokemon, activeTarget } = battle;
@@ -73,9 +74,19 @@ export interface Race {
   foeSurvives: boolean;
 }
 
-interface Inputs { mineFrac: number; foeFrac: number; first: boolean; foeFirst: boolean; mineMove: string | null; foeMove: string | null }
+interface Inputs {
+  mineFrac: number;
+  foeFrac: number;
+  first: boolean;
+  foeFirst: boolean;
+  mineMove: string | null;
+  foeMove: string | null;
+  /** The first hit each body takes at its live HP; a race at full HP brings no spent guard back. */
+  onMine: FirstHit | undefined;
+  onFoe: FirstHit | undefined;
+}
 
-const livesThrough = (hitFraction: number, hp: number): boolean => hitFraction < hp;
+const livesThrough = (hitFraction: number, hp: number, first: FirstHit | undefined): boolean => firstBlow(hitFraction, hp, first) < hp;
 
 function viewsOn(mine: Pokemon, foe: Pokemon, stages: PairStages) {
   return {
@@ -87,8 +98,9 @@ function viewsOn(mine: Pokemon, foe: Pokemon, stages: PairStages) {
 }
 
 function inputsOn(
-  mine: Pokemon, foe: Pokemon, mineThreat: PairThreat, foeThreat: PairThreat, edge: PriorityEdge, battle: Battle, stages: PairStages,
+  mine: Pokemon, foe: Pokemon, threat: ThreatOf, edge: PriorityEdge, battle: Battle, stages: PairStages,
 ): Inputs {
+  const [mineThreat, foeThreat] = [threat(mine, foe), threat(foe, mine)];
   const { mineHitting, foeHitting, foeDefending, mineDefending } = viewsOn(mine, foe, stages);
   return {
     mineFrac: boostedFraction(mineThreat, mineHitting, foeDefending),
@@ -97,6 +109,8 @@ function inputsOn(
     foeFirst: movesFirst(foeHitting, mineHitting, edge.b, edge.a, battle),
     mineMove: contactReads ? bestMoveId(mineThreat, mineHitting, foeDefending) : null,
     foeMove: contactReads && contactSides === 'both' ? bestMoveId(foeThreat, foeHitting, mineDefending) : null,
+    onMine: firstOf(threat, foe, mine, mine.hp / mine.maxhp, () => bestMoveId(foeThreat, foeHitting, mineDefending)),
+    onFoe: firstOf(threat, mine, foe, foe.hp / foe.maxhp, () => bestMoveId(mineThreat, mineHitting, foeDefending)),
   };
 }
 
@@ -122,10 +136,11 @@ function pricedClocks(inputs: Inputs, mine: Body, foe: Body, cost: PairCost): Ra
 }
 
 function raceOf(inputs: Inputs, mine: Body, foe: Body, cost: PairCost): Race {
-  const clocks = pricedClocks(inputs, mine, foe, cost);
+  const { onMine, onFoe } = inputs;
+  const clocks = pricedClocks(inputs, { ...mine, first: onMine }, { ...foe, first: onFoe }, cost);
   return {
     turnsMine: clocks.turnsA, turnsFoe: clocks.turnsB, first: inputs.first, foeFirst: inputs.foeFirst,
-    mineSurvives: livesThrough(inputs.foeFrac, mine.hp), foeSurvives: livesThrough(inputs.mineFrac, foe.hp),
+    mineSurvives: livesThrough(inputs.foeFrac, mine.hp, onMine), foeSurvives: livesThrough(inputs.mineFrac, foe.hp, onFoe),
   };
 }
 
@@ -166,9 +181,7 @@ export function pairRace(
   mine: Pokemon, foe: Pokemon, battle: Battle, threat: ThreatOf, bodies: Bodies, hits: HitReader, idleFoe = false,
 ): PairRace {
   const stages = idleFoe ? withoutFoeRaises(pairStages(battle, mine, foe)) : pairStages(battle, mine, foe);
-  const mineThreat = threat(mine, foe);
-  const foeThreat = threat(foe, mine);
-  const edge = priorityEdge(battle, mine, foe, mineThreat, foeThreat);
+  const edge = priorityEdge(battle, mine, foe, threat(mine, foe), threat(foe, mine));
   const [mineBody, foeBody] = [bodies(mine), bodies(foe)];
   let last: { mineMove: string | null; foeMove: string | null; cost: PairCost } | undefined;
   const costOf = (inputs: Inputs): PairCost => {
@@ -177,14 +190,14 @@ export function pairRace(
     last = { mineMove: inputs.mineMove, foeMove: inputs.foeMove, cost };
     return cost;
   };
-  const heldInputs = inputsOn(mine, foe, mineThreat, foeThreat, edge, battle, stages);
+  const heldInputs = inputsOn(mine, foe, threat, edge, battle, stages);
   const held = raceOf(heldInputs, mineBody, foeBody, costOf(heldInputs));
   const [mineFull, foeFull] = [{ ...mineBody, hp: 1 }, { ...foeBody, hp: 1 }];
   const full = mineBody.hp === 1 && foeBody.hp === 1 ? held : raceOf(heldInputs, mineFull, foeFull, costOf(heldInputs));
   return {
     stages, held, full,
     without: stat => {
-      const inputs = inputsOn(mine, foe, mineThreat, foeThreat, edge, battle, withoutStat(stages, stat));
+      const inputs = inputsOn(mine, foe, threat, edge, battle, withoutStat(stages, stat));
       return raceCut && sameInputs(inputs, heldInputs) ? full : raceOf(inputs, mineFull, foeFull, costOf(inputs));
     },
   };
@@ -209,9 +222,11 @@ export function holderActsInFront(mine: Pokemon, front: readonly Pokemon[], batt
     const { mineHitting, foeHitting, mineDefending } = viewsOn(mine, foe, pairStages(battle, mine, foe));
     const [mineThreat, foeThreat] = [threat(mine, foe), threat(foe, mine)];
     const edge = priorityEdge(battle, mine, foe, mineThreat, foeThreat);
+    const hp = mine.hp / mine.maxhp;
+    const first = firstOf(threat, foe, mine, hp, () => bestMoveId(foeThreat, foeHitting, mineDefending));
     return holderActs({
       first: movesFirst(mineHitting, foeHitting, edge.a, edge.b, battle),
-      mineSurvives: livesThrough(boostedFraction(foeThreat, foeHitting, mineDefending), mine.hp / mine.maxhp),
+      mineSurvives: livesThrough(boostedFraction(foeThreat, foeHitting, mineDefending), hp, first),
     });
   });
 }

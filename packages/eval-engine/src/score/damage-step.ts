@@ -73,13 +73,14 @@ export const isSpread = (target: Target): boolean => SPREAD.has(target);
 const foesHit = (context: DamageContext, defender: Pokemon): number => 1 + context.beside(context.body(defender)).length;
 const alliesHit = (context: DamageContext, attacker: Pokemon): number => context.beside(context.body(attacker)).length;
 
-function sharedAmong(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove): number {
-  if (context.battle.gameType === 'singles') return 1;
+export function hitsSeveral(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove): boolean {
+  if (context.battle.gameType === 'singles') return false;
   const target = targetAtUse(context, attacker, move);
-  if (!isSpread(target)) return 1;
-  const hit = foesHit(context, defender) + (target === 'allAdjacent' ? alliesHit(context, attacker) : 0);
-  return hit > 1 ? spreadFactor(context, move, target) : 1;
+  return isSpread(target) && foesHit(context, defender) + (target === 'allAdjacent' ? alliesHit(context, attacker) : 0) > 1;
 }
+
+const sharedAmong = (context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove): number =>
+  (hitsSeveral(context, attacker, defender, move) ? spreadFactor(context, move, targetAtUse(context, attacker, move)) : 1);
 
 /** What the damage step takes off one hit outside its handlers: several targets standing, a burned attacker. */
 export function damageStep(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove, category: string): number {

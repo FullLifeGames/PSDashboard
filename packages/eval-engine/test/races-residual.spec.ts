@@ -48,7 +48,6 @@ function statusLoss(battle: Battle, mon: Pokemon): number {
   let [hp, lost] = [mon.hp, 0];
   const idle = battle.gameType === 'doubles' ? 'move 1, move 1' : 'move 1';
   battle.makeChoices(idle, idle);
-  // Behind a |split| line stand the exact HP and, one line on, the HP the other side sees.
   for (const line of battle.log.filter((_, index) => !battle.log[index - 2]?.startsWith('|split|'))) {
     const [, kind, ident, condition, from] = line.split('|');
     if (!ident?.startsWith('p1a') || (kind !== '-damage' && kind !== '-heal') || !condition) continue;
@@ -63,7 +62,6 @@ const SEEDS = Array.from({ length: 48 }, (_, at) => `${at + 1},${at + 2},${at + 
 
 function played({ battle, mon }: ReturnType<typeof board>, status: Status, holder: Holder): { loss: number; dice: boolean; cured: boolean } {
   const turn = (dice: PRNG) => { hold(battle, mon, status, holder, dice); return statusLoss(battle, mon); };
-  // No item rolls a die about a status.
   const [never, always = never] = (holder.item ? [false] : [false, true]).map(chance => turn(new FixedDice({ chance })));
   const cured = !mon.status;
   if (never === always) return { loss: never, dice: false, cured };
@@ -90,7 +88,6 @@ describe('the status damage of the race clocks, against a played idle turn', { t
       for (const holder of holders) {
         const name = `${holder.ability ?? holder.item ?? 'plain'}${holder.acid ? ' under Gastro Acid' : ''} | ${status}`;
         const game = played(at, status, holder);
-        // A holder that cures its status before the damage stands beside one only while it is silent.
         if (game.cured && game.loss === 0) continue;
         if (game.dice) dice.add(name);
         hold(battle, mon, status, holder, new PRNG('1,2,3,4'));
@@ -138,7 +135,6 @@ function lastPair(format: string, level: number, { species, ability, acid, tick 
   Object.assign(mon, { status: 'brn', statusState: state('brn') });
   if (acid) mon.volatiles['gastroacid'] = state('gastroacid');
   const plain = battle.gen > 6 ? 1 / 16 : 1 / 8;
-  // Below a whole tick two hits and two ticks fall short of this HP; a whole tick and two hits pass it.
   mon.hp = Math.round((2 * singleMoveFraction(foe, mon, 'aerialace', battle) + plain * (tick < 1 ? 2 * tick + 0.5 : 0.5)) * mon.maxhp);
   foe.hp = Math.round(1.5 * singleMoveFraction(mon, foe, 'aerialace', battle) * foe.maxhp);
   for (const body of [mon, foe]) expect(body.hp).toBeLessThanOrEqual(body.maxhp);

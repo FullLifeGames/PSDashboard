@@ -226,6 +226,7 @@ jobs:
               packages/eval-engine/test/eval-tera.spec.ts
               packages/eval-engine/test/expert-sb5a.spec.ts
               packages/eval-engine/test/fickle-beam.spec.ts
+              packages/eval-engine/test/first-hit.spec.ts
               packages/eval-engine/test/forced-win-apply.spec.ts
               packages/eval-engine/test/forced-win-budget.spec.ts
               packages/eval-engine/test/forced-win-delay-sweep.spec.ts

@@ -10,7 +10,10 @@ const NONE: DamageModifiers = { power: 1, stat: 1, early: 1, late: 1 };
 const RELAY = 40960;
 const MEMO_PAIRS = 60_000;
 
-class Question {
+interface Unspent { full: boolean; eats: boolean }
+
+/** One hit put to the handlers of a pair; with `unspent` the hit is the first the foe takes. */
+export class Question {
   private readonly context: DamageContext;
   private readonly pair: Pair;
   private readonly bodies = new Map<Body, object>();
@@ -21,12 +24,18 @@ class Question {
   private event: { modifier: number } | null = null;
   private typeMod = 0;
   private move!: ActiveMove;
+  private readonly unspent: Unspent | null;
 
-  constructor(context: DamageContext, pair: Pair) {
+  constructor(context: DamageContext, pair: Pair, unspent: Unspent | null = null) {
+    this.unspent = unspent;
     this.context = context;
     this.pair = pair;
     this.user = this.standIn(pair.user);
     this.foe = this.standIn(pair.foe);
+  }
+
+  get active(): ActiveMove {
+    return this.move;
   }
 
   about(move: DexMove, use: Landed, typeMod: number): this {
@@ -131,13 +140,26 @@ class Question {
       allies: read(FACT.allies, () => this.context.beside(body).map(ally => this.standIn(ally))),
       maxhp: HP_CLASS.of,
     });
+    if (seat === 'foe' && this.unspent) Object.assign(fields, this.eater(body, this.unspent.eats));
     return Object.defineProperties(fields, {
-      hp: { get: read(FACT.hp, () => hpClass(mon)) },
+      hp: { get: read(FACT.hp, () => (seat === 'foe' && this.unspent?.full ? HP_CLASS.of : hpClass(mon))) },
       status: { get: read(FACT.status, () => mon.status) },
       gender: { get: read(FACT.gender, () => mon.gender) },
       transformed: { get: read(FACT.transformed, () => mon.transformed) },
       volatiles: { get: read(FACT.volatiles, () => volatiles) },
     });
+  }
+
+  private eater(body: Body, eats: boolean): object {
+    const { dex } = this.context.battle;
+    const onEatItem = body.abilityMuted ? undefined : (dex.abilities.getByID(body.mon.ability) as { onEatItem?: unknown }).onEatItem;
+    return {
+      abilityState: {},
+      eatItem: () => {
+        if (eats && typeof onEatItem === 'function') callHandler(onEatItem as Handler, only({}), [dex.items.getByID(body.mon.item), this.standIn(body)]);
+        return eats;
+      },
+    };
   }
 
   factor(event: DamageEvent, start = RELAY, modifier = 1): number {
@@ -160,7 +182,11 @@ class Question {
   }
 
   private suppressed({ speaker, holder }: Voice): boolean {
-    if (!holder || !this.move.ignoreAbility || speaker.entry.effectType !== 'Ability' || !speaker.entry.flags?.breakable) return false;
+    return !!holder && speaker.entry.effectType === 'Ability' && this.silences(speaker.entry, holder);
+  }
+
+  silences(ability: { flags?: { breakable?: 1 } } | null, holder: Body): boolean {
+    if (!ability?.flags?.breakable || !this.move.ignoreAbility) return false;
     const { battle } = this.context;
     const self = { activePokemon: this.user, activeMove: this.move, gen: battle.gen };
     return !!battle.suppressingAbility.call(self as unknown as Battle, this.standIn(holder) as Pokemon);
@@ -169,9 +195,11 @@ class Question {
 
 const bodyId = ({ species, types, terastallized, ability, item }: Pokemon): string => `${species.id}:${types.join('/')}:${terastallized ?? ''}:${ability}:${item}`;
 
+export const pairId = (pair: Pair): string => `${bodyId(pair.user.mon)}>${bodyId(pair.foe.mon)}${pair.suffix}`;
+
 function answersOf(context: DamageContext, pair: Pair): Map<string, DamageModifiers> {
   const { answers } = context.hooks;
-  const key = `${bodyId(pair.user.mon)}>${bodyId(pair.foe.mon)}${pair.suffix}`;
+  const key = pairId(pair);
   let held = answers.get(key);
   if (!held) {
     if (answers.size >= MEMO_PAIRS) answers.clear();
@@ -180,7 +208,7 @@ function answersOf(context: DamageContext, pair: Pair): Map<string, DamageModifi
   return held;
 }
 
-function askAll(question: Question, gen: number, use: Landed, defense: string): DamageModifiers {
+export function modifiersOf(question: Question, gen: number, use: Landed, defense: string): DamageModifiers {
   const attack = question.factor(use.category === 'Physical' ? 'ModifyAtk' : 'ModifySpA');
   const old = gen === 3 || gen === 4;
   return {
@@ -202,7 +230,7 @@ export function damageModifiers(
   let known = answers.get(key);
   if (!known) {
     const { version } = context.hooks;
-    known = askAll(((pair.question ??= new Question(context, pair)) as Question).about(move, use, typeMod), context.battle.gen, use, defense);
+    known = modifiersOf(((pair.question ??= new Question(context, pair)) as Question).about(move, use, typeMod), context.battle.gen, use, defense);
     // An answer that learned a fact belongs under the key that prints it, which the next question builds.
     if (context.hooks.version === version) answers.set(key, known);
   }

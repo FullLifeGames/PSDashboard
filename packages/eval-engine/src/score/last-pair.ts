@@ -2,7 +2,8 @@ import type { Battle, Pokemon } from '@pkmn/sim';
 import { movesFirst } from '../speed.ts';
 import { priorityEdge } from './first-move.ts';
 import { DamageContext } from './damage-context.ts';
-import { livingMons, threatGetter, type MatchupCache } from './threat.ts';
+import { firstOf } from './first-hit.ts';
+import { bestMoveId, livingMons, threatGetter, type MatchupCache } from './threat.ts';
 import { raceClocks, raceSide } from './races.ts';
 import { expectedRate, unansweredMons } from './unanswered.ts';
 
@@ -30,9 +31,10 @@ function pairRace(battle: Battle, a: Pokemon, b: Pokemon, cache?: MatchupCache):
   const threat = threatGetter(battle, cache, new DamageContext(battle));
   const threatA = threat(a, b);
   const threatB = threat(b, a);
+  const [hpA, hpB] = [a.hp / a.maxhp, b.hp / b.maxhp];
   const clocks = raceClocks(
-    raceSide(a, a.hp / a.maxhp, expectedRate(threatA, a, b), battle),
-    raceSide(b, b.hp / b.maxhp, expectedRate(threatB, b, a), battle),
+    raceSide(a, hpA, expectedRate(threatA, a, b), battle, firstOf(threat, b, a, hpA, () => bestMoveId(threatB, b, a, undefined, true))),
+    raceSide(b, hpB, expectedRate(threatB, b, a), battle, firstOf(threat, a, b, hpB, () => bestMoveId(threatA, a, b, undefined, true))),
   );
   if (clocks.turnsA === Infinity && clocks.turnsB === Infinity) return null;
   if (clocks.turnsA === clocks.turnsB) {

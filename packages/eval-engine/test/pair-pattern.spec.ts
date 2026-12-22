@@ -92,7 +92,7 @@ describe('a draw read as a class of the pair plan', () => {
       [pairSet('Hit', 'Garchomp', ['Dragon Claw', 'Protect']), pairSet('Wall', 'Blissey', ['Soft-Boiled', 'Protect'])],
       [pairSet('Sash', 'Pikachu', ['Protect', 'Thunderbolt'], { item: 'Focus Sash' }), pairSet('Wall2', 'Chansey', ['Soft-Boiled', 'Protect'])],
     );
-    expect(read(root, 'move dragonclaw 1, move softboiled', 'move thunderbolt 1, move softboiled')).toEqual({ kind: 'fallback', reason: 'shielded:sash' });
+    expect(read(root, 'move dragonclaw 1, move softboiled', 'move thunderbolt 1, move softboiled')).toEqual({ kind: 'fallback', reason: 'shielded:focussash' });
   });
 
   test('a second roll on one target (a multi-hit the rules before the dice let through) sends the read to the fallback', () => {

@@ -171,7 +171,6 @@ function askPowerOnField(attacker: Pokemon, defender: Pokemon, move: ActiveMove,
   }
 }
 
-// An event frame of the sim's shape: chainModify writes the frame's modifier, which becomes powerMult.
 function ownBasePower(battle: Battle, attacker: Pokemon, defender: Pokemon, move: ActiveMove, basePower: number): PowerAtUse {
   const own = move.onBasePower as unknown as Handler;
   const frame = battle as unknown as { event: unknown };
@@ -202,14 +201,14 @@ function askPower(attacker: Pokemon, defender: Pokemon, move: ActiveMove, battle
 const skillLink = (attacker: Pokemon) => String(attacker.ability) === 'skilllink';
 const loadedDice = (attacker: Pokemon) => attacker.item === 'loadeddice';
 
-// The mean of the sim's sampled hit array (calc/hit-draws.ts); Skill Link takes the top count.
 function expectedHits(attacker: Pokemon, multihit: number | number[], gen: number): number {
   const drawn = hitDraws(gen, Array.isArray(multihit) && skillLink(attacker) ? multihit[1] : multihit, loadedDice(attacker));
   return drawn.reduce((sum, hits) => sum + hits, 0) / drawn.length;
 }
 
 // A per-hit accuracy roll ends the move at its first miss; Dragon Darts in doubles splits its hits over two foes.
-function hitsFactor(attacker: Pokemon, defender: Pokemon, move: DexMove, basePower: number, battle: Battle): number {
+/** The hits of a multi-hit move in units of its first one; 1 for a move that hits this target once. */
+export function hitsFactor(attacker: Pokemon, defender: Pokemon, move: DexMove, basePower: number, battle: Battle): number {
   const multihit = move.multihit;
   if (!multihit) return 1;
   if (move.smartTarget && battle.gameType === 'doubles' &&
