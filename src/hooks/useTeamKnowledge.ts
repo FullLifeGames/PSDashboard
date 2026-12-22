@@ -2,7 +2,7 @@ import type { PokemonSet } from '@pkmn/sim';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type DamageObservation, type HiddenPowerEvidence, type ItemDamageJudge, type OpponentTeamInfo, type ReplayData,
-  type SpeedOrderObservation, type SpreadCandidate, applyPastedTeam, countMatchingSpecies, applyInferredSpreads, enrichTeamInfos,
+  type SpeedOrderObservation, type SpreadCandidate, applyPastedTeam, applyInferredSpreads, enrichTeamInfos,
   applyTeamSheetToInfo, enrichPokemonInfo, inferReplayFormatId, withStandIns,
 } from '@fulllifegames/replay-core';
 import { loadImportPools, parseSetsImport, validateSetsImport, type ImportGame } from '../lib/sets-io';
@@ -14,7 +14,8 @@ import type { useSmogonUsageStats } from './useSmogonUsageStats';
 import type { useSmogonSetAssumptions } from './useSmogonSetAssumptions';
 import { forgetImportText, readImportText, saveTeamEdits } from '../lib/team-edits-store';
 import { useRestoredTeamEdits } from './useRestoredTeamEdits';
-import { sheetsOfLog, useHpResolver, useSheetTeams, useSpreadSolve, useTeamPaste } from './useTeamSources';
+import { useLoggedMoves } from './useLoggedMoves';
+import { sheetsOfLog, useHpResolver, useSheetTeams, useSpreadSolve, useTeamPaste, useTeamStatus } from './useTeamSources';
 
 export interface TeamKnowledgeInputs {
   replayData: ReplayData | null;
@@ -182,7 +183,8 @@ export function useTeamKnowledge(inputs: TeamKnowledgeInputs) {
   });
 
   const openAfterSolve = useOpenAfterSolve(getInferredSpreads);
-  const status = useTeamStatus({ paste, p1Info });
+  const missingMoves = useLoggedMoves(replayData?.log);
+  const status = useTeamStatus({ paste, p1Info, effectiveP1Info, effectiveP2Info, missingMoves });
   const saveTeam = useSaveTeam({ replayId: replayData?.id, effectiveP1Info, effectiveP2Info, edits, onTeamsEdited });
   const { editsFingerprint, setsFingerprint } = useSetsFingerprint({ edits, teamText: paste.teamText, effectiveP1Info, effectiveP2Info, usageStats, setAssumptions });
 
@@ -199,7 +201,7 @@ export function useTeamKnowledge(inputs: TeamKnowledgeInputs) {
       ? openAfterSolve(() => void loadPools().then(() => edits.setSetsPanelOpen(true)))
       : edits.setSetsPanelOpen(false)),
     effectiveP1Info, effectiveP2Info, solvedSpreads, getInferredSpreads, replayGenNumber,
-    applySetsText, saveTeam, editsFingerprint, setsFingerprint,
+    applySetsText, saveTeam, editsFingerprint, setsFingerprint, missingMoves,
   };
 }
 
@@ -264,23 +266,6 @@ function useTeamStats(args: {
     return buildSensitivityTargets(info, usageStats.stats);
   }, [getInferredSpreads, replayData, statsInfoOf, effectiveP1Info, effectiveP2Info, usageStats.stats]);
   return { statsP1Info, statsP2Info, sensitivityTargetsFor };
-}
-
-function useTeamStatus(args: { paste: ReturnType<typeof useTeamPaste>; p1Info: OpponentTeamInfo | null }) {
-  const { paste, p1Info } = args;
-  const teamPasteStatus = useMemo(() => {
-    if (!paste.pastedSets || paste.pastedSets.length === 0) return null;
-    if (!p1Info) return `Team loaded (${paste.pastedSets.length} Pokémon)`;
-    const matched = countMatchingSpecies(p1Info, paste.pastedSets);
-    return `Team loaded (${paste.pastedSets.length} Pokémon, ${matched} match this replay)`;
-  }, [paste.pastedSets, p1Info]);
-  const teamPasteMismatch = useMemo(() => {
-    if (!paste.pastedSets || paste.pastedSets.length === 0 || !p1Info) return null;
-    return countMatchingSpecies(p1Info, paste.pastedSets) === 0
-      ? 'None of the pasted Pokémon appear in this replay; the paste will be ignored for branching.'
-      : null;
-  }, [paste.pastedSets, p1Info]);
-  return { teamPasteStatus, teamPasteError: paste.teamPasteParseError || teamPasteMismatch };
 }
 
 function useSaveTeam(args: {
