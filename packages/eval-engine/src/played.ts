@@ -161,7 +161,6 @@ const heldOf = (scan: PlayedScan, track: FellTrack): NonNullable<PlayedTurn['hel
   return hold ? [[side, [closeHold(hold, track.moves)]]] : [];
 }));
 
-// The lines pass the line-ending door first, so a `|cant|` reason (its last field) reads "flinch", never "flinch\r".
 /** Per side, the first |move| or |switch| line, except pivot follow-ups, replacements, |drag| and |replace|. */
 export function parsePlayedActions(lines: string[], rules: GameRules): PlayedTurn {
   const scan: PlayedScan = {
@@ -342,7 +341,7 @@ export function turnEvents(rawLog: string, turn: number): string[] {
 export function allTurnEvents(rawLog: string): string[][] {
   const byTurn: string[][] = [];
   let current: string[] | null = null;
-  for (const line of normalizeLineEndings(rawLog).split('\n')) {
+  for (const line of undisguisedLog(rawLog).split('\n')) {
     const match = line.match(/^\|turn\|(\d+)/);
     if (match) {
       current = [];
