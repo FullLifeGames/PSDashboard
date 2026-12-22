@@ -935,7 +935,7 @@ name+="<small>"+speciesSuffix+"</small>";
 }
 
 var levelBuf=pokemon.level!==100?" <small>"+TL(["Level"])+" "+pokemon.level+"</small>":"";
-if(!illusionIndex||illusionIndex===1){var _serverPokemon4;
+if(!illusionIndex||illusionIndex===1){
 text+="<h2>"+name+genderBuf+(illusionIndex?'':levelBuf)+"<br />";
 
 if(clientPokemon!=null&&clientPokemon.volatiles.formechange){
@@ -947,7 +947,7 @@ text+="<small>"+TL(["(Changed forme: ",")"],forme)+"</small><br />";
 }
 }
 
-var types=(_serverPokemon4=serverPokemon)!=null&&_serverPokemon4.terastallized?[serverPokemon.teraType]:this.getPokemonTypes(pokemon);
+var types=serverPokemon!=null&&serverPokemon.terastallized?[serverPokemon.teraType]:this.getPokemonTypes(pokemon);
 var knownPokemon=serverPokemon||clientPokemon;
 
 if(pokemon.terastallized){
