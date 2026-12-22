@@ -266,20 +266,25 @@ The script pages the search (`--sort newest` pages back with `before`), keeps th
 ### fresh-holdout.mjs
 
 ```sh
-node scripts/fresh-holdout.mjs --family vgc2 --fetch-listing
-node scripts/fresh-holdout.mjs --family vgc2 --listing .calibration/fresh-holdout/listing-<date>.json [--dry-run]
+node scripts/fresh-holdout.mjs --family doublesou2 --read-band --corpus <fit corpus>
+node scripts/fresh-holdout.mjs --family doublesou2 --fetch-listing [--list-only] [--pages 60] [--before <unix time>] [--listing-file <name>]
+node scripts/fresh-holdout.mjs --family doublesou2 --listing <file> [--listing <file2>] --dry-run [--known <ids file>] [--corpus <dir>] [--notes <dir>]
+node scripts/fresh-holdout.mjs --family doublesou2 --listing <file> --round 94 [--out <dir>] [--max-per-account 3]
+node scripts/fresh-holdout.mjs --family singles1 --formats gen9ou:300:1500-1700,gen9uu:100 --fetch-listing
 ```
 
-Draws a holdout family of rated Scarlet/Violet VGC ladder games that no measurement has read. The old VGC holdout is the reference; this draw takes games from the same formats and seasons whose ids no tracked file, no local note under `docs/` and no `.fit-corpus` file names, so a reading on them is a third sample next to the bank and the old holdout.
+Draws a holdout family of rated ladder games that no measurement has read. `FAMILIES` names the families of round 94 with their formats, quotas and rating bands: `doublesou2` (Doubles OU), `championsou2` (Champions OU), `championsvgcmc` and `championsvgcmd` (Champions VGC Reg M-C and Reg M-D, two families so that each has its own tranche). `vgc2` keeps the table of round 86 (`FRESH_FORMATS`). Any other family, singles included, is named on the command line with `--formats format:quota[:min-max],...`; no code changes.
 
 The draw rule:
 
-- The input is the public replay search, `sort=rating`, pages 1 to 20 of each format in `FRESH_FORMATS` (the script's list of formats with their quotas). `--fetch-listing` fetches it and saves it as `.calibration/fresh-holdout/listing-<date>.json` (also with `--dry-run`); `--listing <file>` reads a saved one.
-- Only rows of the main server count (id `<format>-<digits>`; `dawn-`, `smogtours-` and `china-` never enter) with a numeric rating of at least 1500 and an id that no known set holds.
-- The formats go in the order of `FRESH_FORMATS`, inside a format by rating (highest first), then by id. At most one game per player pair over the whole draw (the earlier format keeps a pair).
-- A game passes when its replay has a winner among its players, at least 6 turns and a rating at the floor. A game that fails leaves the next in line to enter; the quota of a format ends its walk.
+- Input: the public replay search. The default is by date (`search.json?format=<f>`, paged back with `before` set to the upload time of the last row, `--pages` pages of 51 rows, `--before` to start deeper); `--sort rating` (the default of `vgc2`) pages `sort=rating&page=N` as in round 86. The requests run one at a time, 300 ms apart, with the User-Agent `replay-holdout-draw/1.0`, and the first refusal stops the run. `--fetch-listing` saves the rows as `.calibration/fresh-holdout/listing-<family>-<date>.json` (`--listing-file` renames it, `--list-only` stops there); `--listing <file>` reads one or more saved listings.
+- A row enters when it is on the main server (id `<format>-<digits>`; `dawn-`, `smogtours-` and `china-` never enter), public (no `private`, no `password`), rated inside the band of its format and not a known id. The band is the fifth to ninety-fifth percentile of the rated ladder games of the format in the fit corpus (`--read-band` prints it, pooled over the formats given); a format without corpus games names its band by hand.
+- Known ids: every id of any generation and format that a tracked file, a note under `docs/` (up to 1 MB), the `--corpus` folder (default `.fit-corpus`), the `--out` folder, a `--known` list (one id a line) or either manifest names; spent holdouts count.
+- The order inside a format is the hash of the id (`--order spread`, a spread over the listing window that does not depend on the listing's order), `newest` or `rating`. At most one game per player pair and at most `--max-per-account` games per account (default 3) over the whole family: bot accounts play most of the high-rated games, and the draw counts games where a list of names would put names into a tracked file.
+- A game passes when its replay has a winner among its players, at least 6 turns and a rating inside the band. A game that fails leaves the next in line to enter; the quota of a format ends its walk. The replays land in `--out` (default `.fit-corpus`) and never in the corpus manifest.
+- `--round <number>` is required to draw: the note in the manifest's `drawn` names it, the date, the order, the bands and the cap.
 
-Every game becomes one set `<family>|<player>|<player>` of the holdout manifest, appended after the old sets with a `drawn` note; the replays land in `.fit-corpus/` and never in the corpus manifest. A family is drawn once: the script stops when the manifest already has `--family`. `--dry-run` prints the known ids and the candidates per format and writes no manifest. The pure core is exported for `test/regression/fresh-holdout.spec.ts`.
+Every game becomes one set `<family>|<player>|<player>` of the holdout manifest, appended after the old sets. A family is drawn once, and a family name the manifest holds (`doublesou`, `championsou`, `championsvgc`, `vgc`, `vgc2` and every later draw) is refused. A family rotates after three rounds that move scores (ADR 0006): a fresh draw takes its place under a new name, and the old sets stay. `--dry-run` prints the known ids and the candidates per format and writes no manifest. The pure core is exported for `test/regression/fresh-holdout.spec.ts`.
 
 ### corpus-coverage.mjs
 
