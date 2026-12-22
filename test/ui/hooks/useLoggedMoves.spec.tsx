@@ -108,7 +108,7 @@ describe('the paste status names a logged move the set lacks', () => {
     expect(result.current.teamPasteStatus).toBe(`${loaded(1)}. Used in this replay, not in the set: Noivern (Air Slash)`);
   });
 
-  test.fails.each([
+  test.each([
     { label: 'singles', tier: '[Gen 9] OU', gametype: 'singles', level: '' },
     { label: 'VGC', tier: '[Gen 9] VGC 2025 Reg I', gametype: 'doubles', level: ', L50' },
   ])('$label: a move used under a broken disguise is the Zoroark\'s, not the shown Pokémon\'s', async ({ tier, gametype, level }) => {
