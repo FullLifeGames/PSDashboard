@@ -1,4 +1,4 @@
-import { dexOf, toId, type GameRules, type RulesDex, type SideId, type TurnSnapshot } from '@fulllifegames/replay-core';
+import { dexOf, toId, undisguisedLog, type GameRules, type RulesDex, type SideId, type TurnSnapshot } from '@fulllifegames/replay-core';
 import { normalizeLineEndings, normalizeLines } from './line-endings.ts';
 import { isPivotMove } from './pivot-moves.ts';
 import { detectSacks as detectSacksOfLf, type SackInfo } from './turn-analysis/sacks.ts';
@@ -161,7 +161,6 @@ const heldOf = (scan: PlayedScan, track: FellTrack): NonNullable<PlayedTurn['hel
   return hold ? [[side, [closeHold(hold, track.moves)]]] : [];
 }));
 
-// The lines pass the line-ending door first, so a `|cant|` reason (its last field) reads "flinch", never "flinch\r".
 /** Per side, the first |move| or |switch| line, except pivot follow-ups, replacements, |drag| and |replace|. */
 export function parsePlayedActions(lines: string[], rules: GameRules): PlayedTurn {
   const scan: PlayedScan = {
@@ -202,11 +201,11 @@ export function parsePlayedActions(lines: string[], rules: GameRules): PlayedTur
   };
 }
 
-/** The leads each side sent out: species of the `|switch|` lines before the first `|turn|`, in slot order. */
+/** The leads each side sent out, each as itself behind a disguise: species in slot order. */
 export function parseLeadSpecies(rawLog: string): { p1: string[]; p2: string[] } {
   const leads = { p1: [] as string[], p2: [] as string[] };
   let started = false;
-  for (const line of normalizeLineEndings(rawLog).split('\n')) {
+  for (const line of undisguisedLog(rawLog).split('\n')) {
     const parts = line.split('|');
     const tag = parts[1];
     if (tag === 'start') {
@@ -342,7 +341,7 @@ export function turnEvents(rawLog: string, turn: number): string[] {
 export function allTurnEvents(rawLog: string): string[][] {
   const byTurn: string[][] = [];
   let current: string[] | null = null;
-  for (const line of normalizeLineEndings(rawLog).split('\n')) {
+  for (const line of undisguisedLog(rawLog).split('\n')) {
     const match = line.match(/^\|turn\|(\d+)/);
     if (match) {
       current = [];

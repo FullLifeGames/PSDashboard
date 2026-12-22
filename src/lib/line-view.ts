@@ -123,7 +123,7 @@ export function activeNamesAt(snapshot: TurnSnapshot | null | undefined): Active
   if (!snapshot) return undefined;
   const read = (side: Side): string[] => {
     const names: string[] = [];
-    snapshot[side].pokemon.filter(mon => mon.isActive).forEach((mon, index) => { names[mon.slot ?? index] = mon.speciesForme; });
+    (snapshot.standing ?? snapshot)[side].pokemon.filter(mon => mon.isActive).forEach((mon, index) => { names[mon.slot ?? index] = mon.speciesForme; });
     return Array.from(names, name => name ?? '');
   };
   return { p1: read('p1'), p2: read('p2') };

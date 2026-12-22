@@ -1,4 +1,4 @@
-import type { OpponentTeamInfo } from '@fulllifegames/replay-core';
+import type { OpponentTeamInfo, RevealedPokemonInfo } from '@fulllifegames/replay-core';
 import { useEditorPools, useTeamDraft } from '../hooks/useTeamDraft';
 import { ModalDialog } from './ModalDialog';
 import { PokemonRow } from './team-editor/PokemonRow';
@@ -11,9 +11,10 @@ interface Props {
   format: string;
   onSave: (updatedInfo: OpponentTeamInfo) => void;
   onClose: () => void;
+  missingMoves?: (entry: RevealedPokemonInfo) => string[];
 }
 
-export function TeamEditor({ title, teamInfo, gen, format, onSave, onClose }: Props) {
+export function TeamEditor({ title, teamInfo, gen, format, onSave, onClose, missingMoves }: Props) {
   const pools = useEditorPools(teamInfo, gen, format);
   const draft = useTeamDraft(teamInfo.pokemon, pools, format);
   const { pokemon } = draft;
@@ -26,7 +27,7 @@ export function TeamEditor({ title, teamInfo, gen, format, onSave, onClose }: Pr
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {pokemon.map((entry, i) => (
-            <PokemonRow key={entry.species} entry={entry} index={i} gen={gen} pools={pools} draft={draft} />
+            <PokemonRow key={entry.species} entry={entry} index={i} gen={gen} pools={pools} draft={draft} missing={missingMoves?.(entry)} />
           ))}
         </div>
 

@@ -1,5 +1,6 @@
 import { test, expect, describe, vi, afterEach } from 'vitest';
 import type { BringRanking, BringRankingRequest, WinPaths, WinPathsRequest } from '@fulllifegames/eval-engine';
+import type { OpponentTeamInfo } from '@fulllifegames/replay-core';
 import { bringStoreKey, evalStoreKey, evalStorePrefix, loadStoredBringRanking, loadStoredEvalsByPrefix, loadStoredWinPaths, saveStoredBringRanking, saveStoredWinPaths, winPathsStoreKey } from '../../src/lib/eval-cache-store';
 
 const request = (turn: number, extra: Partial<WinPathsRequest> = {}): WinPathsRequest =>
@@ -156,3 +157,33 @@ describe('bring-ranking store keys and records', () => {
     expect((await store.loadStoredBringRankingsByPrefix(store.evalStorePrefix('r')))!.map(record => record.key)).toEqual([bringKey]);
   });
 });
+
+describe('a saved result and the guessed sets', () => {
+  const species = 'Keldeo';
+  const info = { pokemon: [{ species }] } as unknown as OpponentTeamInfo;
+  const usage = (item: string) => ({
+    format: 'gen6ou', month: 'test', source: 'test',
+    pokemon: { keldeo: { species, rawCount: 1, abilities: [], items: [{ value: item, probability: 1, sourceDetail: 'test' }], spreads: [], moves: [] } },
+  });
+
+  test('is read back under the sets it was made with, and under no other guess', async () => {
+    stubIndexedDb();
+    const store = await import('../../src/lib/eval-cache-store');
+    const { guessedSetsDigest, fingerprintWithSets } = await import('../../src/lib/team-knowledge');
+    const keyFor = (digest: string) => store.evalStoreKey(`g:24:${fingerprintWithSets('edits', digest, null)}`, 1, 1, 'matrix', true);
+    const unguessed = keyFor(guessedSetsDigest([info], null, null));
+    const scarfed = keyFor(guessedSetsDigest([info], usage('Choice Specs'), null));
+    await store.saveStoredEval({ key: unguessed, result: { score: 1 } as never, depth: 1, samples: 1, mode: 'matrix', tera: true, savedAt: Date.now() });
+    expect(await store.loadStoredEval(scarfed)).toBeNull();
+    expect(await store.loadStoredEval(unguessed)).not.toBeNull();
+    expect(keyFor(guessedSetsDigest([info], usage('Choice Specs'), null))).toBe(scarfed);
+  });
+
+  test('a pinned team plays its own sets, so the guesses leave its key alone', async () => {
+    const { fingerprintWithSets } = await import('../../src/lib/team-knowledge');
+    expect(fingerprintWithSets('edits', 'ab', 'c0')).toBe(fingerprintWithSets('edits', '', 'c0'));
+    expect(fingerprintWithSets('edits', 'ab', null)).not.toBe(fingerprintWithSets('edits', '', null));
+    expect(fingerprintWithSets('edits', '', null)).toBe('edits');
+  });
+});
+

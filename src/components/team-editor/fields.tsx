@@ -204,20 +204,22 @@ export function EvGrid({ entry, index, draft }: Omit<FieldProps, 'pools'>) {
   );
 }
 
-function MoveChips({ entry, index, pools, draft }: FieldProps) {
+const CHIP_STYLE = {
+  fontSize: 10,
+  padding: '1px 6px',
+  borderRadius: 3,
+  background: 'rgba(0,0,0,0.3)',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 4,
+};
+
+function MoveChips({ entry, index, pools, draft, missing }: FieldProps & { missing: string[] }) {
   const { removeMove } = draft;
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 4 }}>
       {entry.moves.map((move, moveIndex) => (
-        <span key={`${move.name}-${move.source}-${moveIndex}`} style={{
-          fontSize: 10,
-          padding: '1px 6px',
-          borderRadius: 3,
-          background: 'rgba(0,0,0,0.3)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-        }}>
+        <span key={`${move.name}-${move.source}-${moveIndex}`} style={CHIP_STYLE}>
           {move.name}
           <span style={{ color: '#9fb5d9', fontSize: 9 }}>
             {sourceLabel(move.source, move.probability)}
@@ -236,6 +238,12 @@ function MoveChips({ entry, index, pools, draft }: FieldProps) {
           >
             &times;
           </button>
+        </span>
+      ))}
+      {missing.map(name => (
+        <span key={name} style={CHIP_STYLE}>
+          {name}
+          <span style={{ color: '#e0c080', fontSize: 9 }}>used in replay, not in set</span>
         </span>
       ))}
     </div>
@@ -267,12 +275,12 @@ function MoveAdder({ entry, index, pools, draft }: FieldProps) {
   );
 }
 
-export function MovesField({ entry, index, pools, draft }: FieldProps) {
+export function MovesField({ entry, index, pools, draft, missing = [] }: FieldProps & { missing?: string[] }) {
   const { moveError } = draft;
   return (
     <div>
       <FieldCaption>Moves ({entry.moves.length}/4)</FieldCaption>
-      <MoveChips entry={entry} index={index} pools={pools} draft={draft} />
+      <MoveChips entry={entry} index={index} pools={pools} draft={draft} missing={missing} />
       {entry.moves.length < 4 && <MoveAdder entry={entry} index={index} pools={pools} draft={draft} />}
       {moveError[index] && (
         <div role="alert" style={{ fontSize: 10, color: '#f3a6a6', marginTop: 4 }}>

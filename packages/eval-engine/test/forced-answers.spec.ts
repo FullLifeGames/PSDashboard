@@ -1,12 +1,17 @@
 import { describe, expect, test } from 'vitest';
-import type { Battle } from '@pkmn/sim';
-import { rulesDex } from '@fulllifegames/replay-core';
+import type { Battle, PokemonSet } from '@pkmn/sim';
+import { parseReplayLogWithObservations, rulesDex, undisguisedLog } from '@fulllifegames/replay-core';
 import { buildForcedSwitchChoice } from '../src/branch/corrections';
 import { forcedAnswersOf } from '../src/branch/forced-request';
 import { revivingSlots } from '../src/forward/request-reviving';
 import { collectForcedSwitchSpecies, parseTurnBlocks } from '../src/branch/protocol-choices';
 import { forceSwitches } from '../src/branch/forced-slots';
+import { branchLogForPosition } from '../src/branch/log-sync';
+import { reconstructBranchRuntime } from '../src/branch/runtime';
+import { buildChoiceLockContext } from '../src/choice-lock';
 import type { SimBattle } from '../src/branch/types';
+import { parseLeadSpecies } from '../src/played';
+import { replacementRounds } from '../src/replacement-rounds';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { mon, RULES, type Mode, type Rules } from './dice-fixtures';
 import { dexOfRules, SWEEP_CASES, sweepMoves, type DexMove } from './dice-sweep-support';
@@ -194,7 +199,7 @@ interface SlotBoard { battle: Battle; holder: string }
 
 function slotBoard(rules: Rules, ability: string): SlotBoard {
   const body = (species: string, moves: string[], extra: Record<string, string> = {}) => ({ ...mon(rules, { species, moves, gender: 'M' }), ...extra });
-  const p1 = [body('Snorlax', ['earthquake']), body('Blissey', ['splash'])];
+  const p1 = [body('Snorlax', ['earthquake', 'swift']), body('Blissey', ['splash'])];
   const p2 = [
     body('Snorlax', ['splash']), body('Pikachu', ['splash']),
     body('Dragonite', ['splash'], { ability }), body('Vaporeon', ['splash']), body('Raichu', ['splash']),
@@ -221,6 +226,9 @@ function forcedAnswer(rules: Rules, ability: string, order: keyof typeof ORDERS)
   expect(ref.battle.sides[1].requestState).toBe('switch');
   expect(forceSwitches(simOf(ref.battle), 1)).toEqual([true, true]);
   expect(ref.battle.choose('p2', ORDERS[order]), `${ORDERS[order]}: ${ref.battle.sides[1].choice.error}`).toBe(true);
+  const entered = enteringLines(ref.battle);
+  // The log proves a disguise only where a hit breaks it.
+  expect(ref.battle.choose('p1', 'move 2, move 1') && ref.battle.choose('p2', 'default')).toBe(true);
   const block = blocksOf(ref.battle).find(entry => entry.postUpkeep.some(line => line.startsWith('|switch|p2')))!;
   const switches = [...block.preUpkeep, ...block.postUpkeep].filter(line => line.startsWith('|switch|p2'));
   expect(switches.length).toBe(2);
@@ -228,14 +236,14 @@ function forcedAnswer(rules: Rules, ability: string, order: keyof typeof ORDERS)
   expect(list.length).toBe(2);
   const fresh = slotBoard(rules, ability);
   const choice = buildForcedSwitchChoice(simOf(fresh.battle), 1, list, { current: 0 })!;
-  return { ref, fresh, list, choice };
+  return { entered, fresh, choice };
 }
 
 function slotCase(rules: Rules, ability: string, order: keyof typeof ORDERS): void {
-  const { ref, fresh, choice } = forcedAnswer(rules, ability, order);
+  const { entered, fresh, choice } = forcedAnswer(rules, ability, order);
   expect(choice, `${rules.name} ${ability} ${order}: the answer names each body's slot`).toBe(ORDERS[order]);
   expect(fresh.battle.choose('p2', choice)).toBe(true);
-  expect(enteringLines(fresh.battle)).toEqual(enteringLines(ref.battle));
+  expect(enteringLines(fresh.battle)).toEqual(entered);
 }
 
 describe('a forced replacement enters the slot the log names', () => {
@@ -309,23 +317,115 @@ describe('the abilities whose switch-in depends on the slot', () => {
   }, 300_000);
 });
 
-// The log writes the disguise, so `findSpeciesSlot` seats the real Raichu where the game had the holder;
-// the `test.fails` row holds the demand and turns red when the fault is fixed.
 describe('a disguised holder takes its slot', () => {
-  test.each(SLOT_RULES)('%s: today the forced path seats the body whose species the log shows', (_, rules) => {
+  test.each(SLOT_RULES)('%s: the holder takes the slot where the log shows its disguise', (_, rules) => {
     const { disguises } = slotAbilities(rules);
     expect(disguises.length).toBeGreaterThan(0);
-    for (const id of disguises) {
-      for (const order of Object.keys(ORDERS) as (keyof typeof ORDERS)[]) {
-        const { fresh, list, choice } = forcedAnswer(rules, id, order);
-        const seated = choice.split(', ').map(part => fresh.battle.sides[1].pokemon[Number(part.replace('switch ', '')) - 1].species.name);
-        expect(seated, `${rules.name} ${id} ${order}: the answer seats the bodies the log names`).toEqual(list);
-        expect(choice, `${rules.name} ${id} ${order}: and that is not the holder's slot`).not.toBe(ORDERS[order]);
-      }
+    for (const id of disguises) for (const order of Object.keys(ORDERS) as (keyof typeof ORDERS)[]) slotCase(rules, id, order);
+  }, 60_000);
+});
+
+const DISGUISE_RULES = RULES.filter(rules => rules.generation >= 5).flatMap(rules => (['singles', 'doubles'] as const).filter(mode => rules[mode]).map(mode => ({ rules, mode, name: `${rules.name} ${mode}` })));
+const WAYS = ['lead', 'switch', 'replacement', 'drag'] as const;
+
+// `wore`: the disguise the holder wears at the start of each turn it stands in.
+interface Stage { battle: Battle; p1: PokemonSet[]; p2: PokemonSet[]; wore: Map<number, string | undefined> }
+
+function playDisguise(rules: Rules, mode: Mode, way: typeof WAYS[number], ability: string): Stage {
+  const doubles = mode === 'doubles';
+  const body = (species: string, moves: string[], extra: Partial<PokemonSet> = {}) => ({ ...mon(rules, { species, moves, gender: 'M' }), name: `The ${species}`, ...extra });
+  const holder = body('Dragonite', ['harden', 'withdraw'], { ability });
+  const front = body('Snorlax', ['splash']);
+  const mate = body('Pikachu', ['splash', 'growl']);
+  const last = body('Raichu', ['growl', 'splash']);
+  const p1 = [body('Snorlax', ['splash', 'swift', 'roar', 'seismictoss']), ...(doubles ? [body('Blissey', ['splash'])] : [])];
+  const p2 = [...(way === 'lead' ? [holder] : [front]), ...(doubles ? [mate] : []), ...(way === 'lead' ? [] : [holder]), last];
+  const battle = battleOf(rules[mode]!, p1, p2);
+  const side = battle.sides[1];
+  const stage: Stage = { battle, p1, p2, wore: new Map() };
+  const note = () => {
+    const at = side.active.find(active => active.name === holder.name);
+    if (at) stage.wore.set(battle.turn, at.illusion?.name);
+  };
+  const turn = (foe: string, own: string) => {
+    expect(battle.choose('p1', doubles ? `${foe}, move 1` : foe), battle.sides[0].choice.error).toBe(true);
+    expect(battle.choose('p2', doubles ? `${own}, move 1` : own), side.choice.error).toBe(true);
+    if (side.requestState === 'switch') expect(battle.choose('p2', doubles ? 'switch 3, pass' : 'switch 2')).toBe(true);
+    note();
+  };
+  note();
+  const aim = doubles ? ' 1' : '';
+  if (way === 'switch') turn('move 1', `switch ${doubles ? 3 : 2}`);
+  if (way === 'replacement') for (let guard = 0; guard < 12 && !side.active[0].illusion; guard++) turn(`move 4${aim}`, 'move 1');
+  if (way === 'drag') for (let guard = 0; guard < 12 && !side.active[0].illusion; guard++) turn(`move 3${aim}`, 'move 1');
+  turn('move 1', 'move 1');
+  turn('move 1', 'move 2');
+  turn('move 2', 'move 1');
+  turn('move 1', 'move 2');
+  turn('move 1', `switch ${side.pokemon.findIndex(pokemon => pokemon.name === last.name) + 1}`);
+  turn('move 1', 'move 1');
+  return stage;
+}
+
+async function rebuilt(rules: Rules, mode: Mode, log: string, p1: PokemonSet[], p2: PokemonSet[], target?: number) {
+  const { snapshots, observations } = parseReplayLogWithObservations(log);
+  const snapshotFor = (turn: number) => snapshots[turn - 1] ?? null;
+  const last = target ?? parseTurnBlocks(log).turns.at(-1)!.turn;
+  const seen: Stage['wore'] = new Map();
+  const runtime = await reconstructBranchRuntime({
+    format: rules[mode]!, p1Team: p1, p2Team: p2, replayLog: log, targetTurn: last, snapshot: snapshotFor(last),
+    choiceLocks: buildChoiceLockContext(log, { p1Team: p1, p2Team: p2 }, observations),
+    capturePositions: { snapshotFor, onPosition: (turn, board) => {
+      const body = board.sides[1].active.find(active => active.name === 'The Dragonite');
+      if (body) seen.set(turn, body.illusion?.name);
+    } },
+  });
+  return { runtime, seen };
+}
+
+const entriesOf = (lines: string[]) => lines.filter(line => /^\|(switch|drag|replace)\|/.test(line));
+
+describe('the rebuild seats the holder of a disguise and the simulator dresses it', () => {
+  test.each(DISGUISE_RULES)('$name: every way in, at every turn of the disguise and after it', async ({ rules, mode }) => {
+    const { disguises } = slotAbilities(rules);
+    expect(disguises.length).toBeGreaterThan(0);
+    for (const id of disguises) for (const way of WAYS) {
+      const { battle, p1, p2, wore } = playDisguise(rules, mode, way, id);
+      const where = `${id} ${way}`;
+      const dressed = [...wore.values()].filter(Boolean).length;
+      expect([dressed >= 3, wore.size - dressed >= 2], `${where}: the scene holds the disguise, then breaks it`).toEqual([true, true]);
+      const log = publicLog(battle).join('\n');
+      if (way === 'lead') expect(parseLeadSpecies(log).p2[0]).toBe('Dragonite');
+      if (way === 'replacement') expect(replacementRounds(log)[0].species.p2).toEqual(['Dragonite']);
+      const { runtime, seen } = await rebuilt(rules, mode, log, p1, p2);
+      expect(runtime.choiceErrors.count, `${where}: ${runtime.choiceErrors.last}`).toBe(0);
+      expect([...seen], where).toEqual([...wore].filter(([turn]) => turn < battle.turn));
+      const played = (lines: string[]) => lines.filter(line => /^\|(switch|drag|move|replace|faint)\|/.test(line));
+      const upTo = log.slice(0, log.indexOf(`|turn|${battle.turn}`)).split('\n');
+      expect(played(publicLog(runtime.battleStream.battle as Battle)), where).toEqual(played(upTo));
+      expect(played(runtime.log), `${where}: the branch log`).toEqual(played(upTo));
     }
+  }, 300_000);
+
+  test.each(DISGUISE_RULES)('$name: a team in another party order gets the order the disguise proves', async ({ rules, mode }) => {
+    const { battle, p1, p2, wore } = playDisguise(rules, mode, 'lead', slotAbilities(rules).disguises[0]);
+    const party = [...p2, { ...p2[p2.length - 1], name: 'The Chansey', species: 'Chansey' }];
+    const log = publicLog(battle).join('\n');
+    const { seen } = await rebuilt(rules, mode, log, p1, party);
+    expect([...seen]).toEqual([...wore].filter(([turn]) => turn < battle.turn));
+    const { runtime } = await rebuilt(rules, mode, log, p1, party, 2);
+    expect(entriesOf(runtime.log)).toEqual(entriesOf(log.slice(0, log.indexOf('|turn|2')).split('\n')));
+    const board = runtime.battleStream.battle!;
+    const holder = board.sides[1].active[0];
+    holder.illusion = board.sides[1].pokemon.find(body => body.name === 'The Chansey')!;
+    expect(branchLogForPosition(log, 2, board).filter(line => line.startsWith('|switch|p2a')).map(line => line.split('|')[2]), 'a disguise the log does not show gets its line').toEqual(['p2a: The Raichu', 'p2a: The Chansey']);
   }, 60_000);
 
-  test.fails.each(SLOT_RULES)('%s: the holder takes the slot where the log shows its disguise', (_, rules) => {
-    for (const id of slotAbilities(rules).disguises) for (const order of Object.keys(ORDERS) as (keyof typeof ORDERS)[]) slotCase(rules, id, order);
+  test.each(DISGUISE_RULES)('$name: a holder the log shows openly wears nothing', async ({ rules, mode }) => {
+    const { battle, p1, p2, wore } = playDisguise(rules, mode, 'lead', slotAbilities(rules).disguises[0]);
+    const log = undisguisedLog(publicLog(battle).join('\n'));
+    const { runtime, seen } = await rebuilt(rules, mode, log, p1, p2);
+    expect([...seen]).toEqual([...wore.keys()].filter(turn => turn < battle.turn).map(turn => [turn, undefined]));
+    expect(entriesOf(runtime.log)).toEqual(entriesOf(log.split('\n')));
   }, 60_000);
 });

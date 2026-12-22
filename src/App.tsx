@@ -73,12 +73,13 @@ function AppModals({ app }: { app: AppController }) {
   const { replayData } = app.ctx.replay;
   const {
     setsPanelOpen, setSetsPanelOpen, applySetsText, statsP1Info, statsP2Info,
-    editorSide, setEditorSide, saveTeam,
+    editorSide, setEditorSide, saveTeam, missingMoves,
   } = app.ctx.knowledge;
   const { replayGen } = app.ctx.meta;
   const { record, editTeams, planTeams } = app.ctx.newGame;
   const gameEdit = useGameTeamEdit({ record, planTeams, editTeams, variationOpen: variationOpen(app), stopBranch: app.board.discardVariation, close: () => setEditorSide(null) });
   const onSave = (side: 'p1' | 'p2', info: Parameters<typeof saveTeam>[1]) => { if (!gameEdit.edit(side, info)) saveTeam(side, info); };
+  const editorInfo = editorSide === 'p2' ? statsP2Info : statsP1Info;
   return (
     <>
       <GameEditNotices edit={gameEdit} />
@@ -102,24 +103,16 @@ function AppModals({ app }: { app: AppController }) {
           onClose={() => setSetsPanelOpen(false)}
         />
       )}
-      {editorSide === 'p1' && statsP1Info && (
+      {editorSide && editorInfo && (
         <TeamEditor
-          title="Edit Player Team"
-          teamInfo={statsP1Info}
+          key={editorSide}
+          title={editorSide === 'p1' ? 'Edit Player Team' : 'Edit Opponent Team'}
+          teamInfo={editorInfo}
           gen={replayGen}
           format={replayFormatId(replayData)}
-          onSave={(info) => onSave('p1', info)}
+          onSave={(info) => onSave(editorSide, info)}
           onClose={() => setEditorSide(null)}
-        />
-      )}
-      {editorSide === 'p2' && statsP2Info && (
-        <TeamEditor
-          title="Edit Opponent Team"
-          teamInfo={statsP2Info}
-          gen={replayGen}
-          format={replayFormatId(replayData)}
-          onSave={(info) => onSave('p2', info)}
-          onClose={() => setEditorSide(null)}
+          missingMoves={missingMoves ? entry => missingMoves(editorSide, entry) : undefined}
         />
       )}
       </div>

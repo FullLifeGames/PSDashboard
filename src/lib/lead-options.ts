@@ -9,7 +9,7 @@ export interface LeadOption {
 }
 
 export function buildLeadOptions(snapshots: TurnSnapshot[], rules: GameRules): { p1: LeadOption[]; p2: LeadOption[] } {
-  const snapshot = snapshots[0] ?? null;
+  const snapshot = snapshots[0]?.standing ?? snapshots[0] ?? null;
   if (!snapshot) return { p1: [], p2: [] };
   // Base-species matching: the preview lists "Zamazenta-*" while the active reveals "Zamazenta-Crowned".
   const optionsOf = (side: typeof snapshot.p1, broughtBases: Set<string>): LeadOption[] =>

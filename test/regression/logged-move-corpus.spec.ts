@@ -103,6 +103,18 @@ describe('the oracle reads the log', () => {
     expect([...more.get('p2|???|snorlax')!.moves.keys()]).toEqual(['Fake Out', 'Body Slam']);
     expect([...more.get('p2|???|gengar')!.moves.keys()]).toEqual(['Shadow Ball']);
   });
+  test('a disguised body books to the name its replace line shows, from its switch line on and across a swap; the real body keeps its own', () => {
+    const worn = loggedBodies([
+      '|gen|9', '|switch|p1a: Absol|Absol, M|100/100', '|switch|p1b: Rotom|Rotom-Wash|100/100', '|move|p1a: Absol|Hyper Voice|p2a: B', '|swap|p1a: Absol|1|[from] move: Ally Switch',
+      '|move|p1b: Absol|Substitute|p1b: Absol', '|replace|p1b: Zoroark|Zoroark-Hisui, M', '|move|p1b: Zoroark|Bitter Malice|p2a: B',
+      '|switch|p1b: Absol|Absol, M|100/100', '|move|p1b: Absol|Sucker Punch|p2a: B', '|move|p1a: Rotom|Hydro Pump|p2a: B',
+    ].join('\n'));
+    expect(Object.fromEntries([...worn].map(([key, body]) => [key, [...body.species, ...body.moves.keys()]]))).toEqual({
+      'p1|Zoroark': ['Zoroark-Hisui', 'Hyper Voice', 'Substitute', 'Bitter Malice'],
+      'p1|Rotom': ['Rotom-Wash', 'Hydro Pump'],
+      'p1|Absol': ['Absol', 'Sucker Punch'],
+    });
+  });
   test('a built set that lacks a logged move is a gap; Hidden Power answers by its slot', () => {
     const set = (species: string, moves: string[]) => ({ name: species, species, moves }) as PokemonSet;
     const team = { p1Team: [set('Ditto', ['Transform'])], p2Team: [set('Dragonite', ['Extreme Speed', 'Hidden Power Fire']), set('Primarina', ['Water Pledge', 'Surf'])] };
@@ -150,11 +162,11 @@ describe.skipIf(!hasCorpus)('the corpus games hold every logged move on every bu
 
 const gapsOf = (owner: string) => found.filter(row => row.gap.owner === owner).map(row => `${row.type} ${row.family} ${row.game} (${row.path}): ${row.gap.side} ${row.gap.species} lacks ${row.gap.move}`);
 
-describe.skipIf(!hasCorpus)('the gaps with an owner (expected failures until the owner is fixed)', () => {
+describe.skipIf(!hasCorpus)('no gap is left of a kind the inference once booked wrong', () => {
   test('no gap is left of a Pledge combination that books the partner\'s Pledge', () => expect(gapsOf('#140')).toEqual([]));
   test('no gap is left of a transformed body\'s move that books to the body it copied', () => expect(gapsOf('#139')).toEqual([]));
-  test.fails('finding, no issue yet: bodies that share a nickname (smogtours-gen2ou-349774, "???" for four species) book to one body', () => expect(gapsOf('shared-nickname')).toEqual([]));
-  test.fails('a Zoroark\'s moves book on the Zoroark (milestone 1.3.0)', () => expect(gapsOf('#141')).toEqual([]));
+  test('bodies that share a nickname ("???" for four species of one side) book to the body in the slot', () => expect(gapsOf('shared-nickname')).toEqual([]));
+  test('a disguised body\'s moves book on the holder of the disguise', () => expect(gapsOf('#141')).toEqual([]));
   test('the sweep counted its games and moves', () => {
     expect(totals.games).toBe(FIXTURES.length + corpusPlayed.length);
     expect(totals.held).toBeLessThanOrEqual(totals.moves);

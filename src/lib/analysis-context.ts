@@ -27,7 +27,7 @@ function broughtCounts(snapshots: TurnSnapshot[]): { p1: number | null; p2: numb
 export function turnFaintedFraction(graph: AnalysisGraphData, snapshots: TurnSnapshot[], turn: number): number | null {
   const recorded = graph.faintedFractions?.[turn - 1];
   if (recorded !== undefined && recorded !== null) return recorded;
-  const snapshot = snapshots[turn - 1];
+  const snapshot = snapshots[turn - 1]?.standing ?? snapshots[turn - 1];
   if (!snapshot) return null;
   const brought = broughtCounts(snapshots);
   const total = (brought.p1 ?? snapshot.p1.pokemon.length) + (brought.p2 ?? snapshot.p2.pokemon.length);
@@ -181,7 +181,8 @@ export function buildAnalysisContext(args: {
   replayGen: number;
   mod: RulesMod | undefined;
 }): TurnAnalysisContext {
-  const { snapshots, turnEventsIndex, graphPlayed, replayGen, mod } = args;
+  const { turnEventsIndex, graphPlayed, replayGen, mod } = args;
+  const snapshots = args.snapshots.map(snapshot => ({ ...snapshot, ...snapshot.standing }));
   return {
     snapshots,
     turnEventsIndex,

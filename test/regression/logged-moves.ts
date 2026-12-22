@@ -48,6 +48,56 @@ function bookedBy(dex: RulesDex, parts: string[]): { moves: string[]; via: Via }
   return { moves: !from.typed && calls ? [from.name] : [], via: 'own' };
 }
 
+function disguisesOf(lines: string[]): Map<number, { shown: string; holder: string }> {
+  const disguises = new Map<number, { shown: string; holder: string }>();
+  const standing = new Map<string, { at: number; nick: string }>();
+  lines.forEach((line, at) => {
+    const [, cmd, who = '', to = ''] = line.split('|');
+    const ident = identOf(who);
+    if (!ident) return;
+    const entry = standing.get(ident.slot);
+    if (cmd === 'switch' || cmd === 'drag') standing.set(ident.slot, { at, nick: ident.nick });
+    else if (cmd === 'replace' && entry) disguises.set(entry.at, { shown: entry.nick, holder: ident.key });
+    else if (cmd === 'swap' && entry) tradePlaces(standing, ident.slot, `${ident.side}${'abcd'[Number(to)] ?? identOf(to)?.slot.slice(2)}`);
+  });
+  addUnbroken(lines, disguises);
+  return disguises;
+}
+
+const hpShare = (text: string) => { const [hp, max] = text.split(' ')[0].split('/').map(Number); return max ? hp / max : 0; };
+
+function addUnbroken(lines: string[], disguises: Map<number, { shown: string; holder: string }>) {
+  const holders = [...new Set([...disguises.values()].map(disguise => disguise.holder))];
+  const health = new Map<string, number>();
+  const standing = new Map<string, string>();
+  const hpOf = (key: string) => health.get(key) ?? 1;
+  const enter = (ident: NonNullable<ReturnType<typeof identOf>>, at: number, came: number) => {
+    standing.delete(ident.slot);
+    const [holder, ...others] = holders.filter(key => key.startsWith(ident.side));
+    const benched = holder && others.length === 0 && holder !== ident.key && ![...standing.values()].includes(holder);
+    if (benched && !disguises.has(at) && came > 0 && came < hpOf(ident.key) && came === hpOf(holder)) disguises.set(at, { shown: ident.nick, holder });
+    const key = disguises.get(at)?.holder ?? ident.key;
+    standing.set(ident.slot, key);
+    health.set(key, came);
+  };
+  lines.forEach((line, at) => {
+    const [, cmd, who = '', third = '', fourth = ''] = line.split('|');
+    const ident = identOf(who);
+    if (!ident) return;
+    if (cmd === 'switch' || cmd === 'drag') enter(ident, at, hpShare(fourth));
+    else if (cmd === 'swap') tradePlaces(standing, ident.slot, `${ident.side}${'abcd'[Number(third)] ?? identOf(third)?.slot.slice(2)}`);
+    else if (cmd === 'faint') health.set(standing.get(ident.slot) ?? ident.key, 0);
+    else if (['-damage', '-heal', '-sethp'].includes(cmd)) health.set(standing.get(ident.slot) ?? ident.key, hpShare(third));
+  });
+}
+
+function tradePlaces<T>(slots: Map<string, T>, from: string, to: string) {
+  const [moved, other] = [slots.get(from), slots.get(to)];
+  if (moved) slots.set(to, moved);
+  if (other) slots.set(from, other);
+  else slots.delete(from);
+}
+
 // Ally Switch moves a body between slots without a switch line, so the slot is read only for shared nicknames.
 export function loggedBodies(log: string): Map<string, LoggedBody> {
   const dex = dexOf(logRules(log));
@@ -56,7 +106,10 @@ export function loggedBodies(log: string): Map<string, LoggedBody> {
   const baseId = (name: string) => toId(dex.species.get(name).baseSpecies || name);
   const shared = new Set<string>();
   const seen = new Map<string, string>();
-  for (const line of log.split('\n')) {
+  const lines = log.split('\n');
+  const disguises = disguisesOf(lines);
+  const worn = new Map<string, { shown: string; holder: string }>();
+  for (const line of lines) {
     const parts = line.split('|');
     const ident = parts[1] === 'switch' || parts[1] === 'drag' ? identOf(parts[2] ?? '') : null;
     if (!ident) continue;
@@ -70,14 +123,15 @@ export function loggedBodies(log: string): Map<string, LoggedBody> {
     if (!body) bodies.set(key, body = { side: key.slice(0, 2) as 'p1' | 'p2', species: new Set(), moves: new Map(), sharedNick: key.split('|').length > 2 });
     return body;
   };
-  const keyOf = (ident: NonNullable<ReturnType<typeof identOf>>) => (shared.has(ident.key) && inSlot.get(ident.slot)) || ident.key;
+  const keyOf = (ident: NonNullable<ReturnType<typeof identOf>>) => (worn.get(ident.slot)?.shown === ident.nick && worn.get(ident.slot)!.holder) || (shared.has(ident.key) && inSlot.get(ident.slot)) || ident.key;
   const enter = (ident: NonNullable<ReturnType<typeof identOf>>, cmd: string, parts: string[]) => {
     const species = cmd === '-formechange' ? parts[3] : parts[3] && detailsSpecies(parts[3]);
     if (cmd === 'switch' || cmd === 'drag') {
       if (shared.has(ident.key)) inSlot.set(ident.slot, `${ident.key}|${baseId(species ?? '')}`);
       transformed.delete(keyOf(ident));
     }
-    if (species) bodyOf(keyOf(ident)).species.add(species);
+    const disguised = (cmd === 'switch' || cmd === 'drag') && worn.has(ident.slot);
+    if (species && !disguised) bodyOf(keyOf(ident)).species.add(species);
   };
   const book = (ident: NonNullable<ReturnType<typeof identOf>>, parts: string[]) => {
     const { moves, via } = bookedBy(dex, parts);
@@ -86,15 +140,21 @@ export function loggedBodies(log: string): Map<string, LoggedBody> {
     for (let hop = 0; transformed.has(key) && hop < 3; hop++) key = transformed.get(key)!;
     for (const move of moves) bodyOf(key).moves.set(move, (bodyOf(key).moves.get(move) ?? new Set()).add(key === own ? via : 'transform'));
   };
-  for (const line of log.split('\n')) {
+  lines.forEach((line, at) => {
     const parts = line.split('|');
     const ident = identOf(parts[2] ?? '');
-    if (!ident) continue;
+    if (!ident) return;
     const cmd = parts[1];
+    if (cmd === 'switch' || cmd === 'drag') {
+      const disguise = disguises.get(at);
+      if (disguise) worn.set(ident.slot, disguise);
+      else worn.delete(ident.slot);
+    }
     if (['switch', 'drag', 'replace', 'detailschange', '-formechange'].includes(cmd)) enter(ident, cmd, parts);
     else if (cmd === '-transform') { const target = identOf(parts[3] ?? ''); if (target) transformed.set(keyOf(ident), keyOf(target)); }
     else if (cmd === 'move' || cmd === 'cant') book(ident, parts);
-  }
+    else if (cmd === 'swap') tradePlaces(worn, ident.slot, `${ident.side}${'abcd'[Number(parts[3])] ?? identOf(parts[3] ?? '')?.slot.slice(2)}`);
+  });
   return bodies;
 }
 

@@ -197,9 +197,9 @@ this.battle.seekBy(1);
 rewind:function(){
 this.battle.seekBy(-1);
 },
-ffto:function(){var _turn;
+ffto:function(){
 var turn=prompt('Turn?');
-if(!((_turn=turn)!=null&&_turn.trim()))return;
+if(!(turn!=null&&turn.trim()))return;
 if(turn==='e'||turn==='end'||turn==='f'||turn==='finish')turn=Infinity;
 turn=Number(turn);
 if(isNaN(turn)||turn<0)alert("Invalid turn");

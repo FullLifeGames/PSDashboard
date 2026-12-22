@@ -18,6 +18,7 @@ import { loadSimMods } from '../src/forward/sim-mods';
 import { serializeLiveBattle } from '../src/serialize';
 import { Battle, Teams, type ID } from '@pkmn/sim';
 import { extractLeads, findPokemonOnSide } from '../src/branch/protocol-choices';
+import { orderTeams } from '../src/branch/runtime-session';
 import { set } from './named-games-support';
 
 // The scene needs the six-body team: the bring list names the Ditto's own species, so this describe rebuilds without
@@ -229,5 +230,52 @@ describe('findPokemonOnSide', () => {
   test('a species still finds its body', () => {
     expect(findPokemonOnSide(side, 'Houndstone')?.name).toBe('ワスレイヌ');
     expect(findPokemonOnSide(battle.sides[1], 'Snorlax')?.name).toBe('Plain');
+  });
+});
+
+describe('the party order the disguises of a log prove', () => {
+  const PARTY = ['Zoroark', 'Snorlax', 'Pikachu', 'Raichu', 'Blissey', 'Chansey'];
+  const partyOf = (species: string[]) => species.map(name => set(name, name));
+  const enter = (slot: string, name: string, tag = 'switch') => `|${tag}|p2${slot}: ${name}|${name}, M|100/100`;
+  const breaks = (slot: string) => [`|-damage|p2${slot}: Zoroark|50/100`, `|replace|p2${slot}: Zoroark|Zoroark, M`];
+  const logOf = (doubles: boolean, ...lines: string[]) =>
+    [`|gametype|${doubles ? 'doubles' : 'singles'}`, '|gen|9', '|tier|[Gen 9] Custom Game', '|start', '|switch|p1a: Snorlax|Snorlax, M|100/100', ...lines, '|turn|99'].join('\n');
+  const ordered = (log: string, extra: Partial<Parameters<typeof orderTeams>[0]> = {}, party = PARTY) =>
+    orderTeams({ format: 'gen9customgame', p1Team: partyOf(['Snorlax']), p2Team: partyOf(party), replayLog: log, targetTurn: 1, ...extra }).orderedP2.map(body => body.name);
+
+  test('singles: a disguised lead puts the shown body last, the others keep their order', () => {
+    expect(ordered(logOf(false, enter('a', 'Pikachu'), '|turn|1', ...breaks('a')))).toEqual(['Zoroark', 'Snorlax', 'Raichu', 'Blissey', 'Chansey', 'Pikachu']);
+  });
+
+  test('doubles: the leads keep their slots, and Ally Switch trades two places', () => {
+    const leads = [enter('a', 'Snorlax'), enter('b', 'Pikachu'), '|turn|1'];
+    expect(ordered(logOf(true, ...leads, ...breaks('b')))).toEqual(['Snorlax', 'Zoroark', 'Raichu', 'Blissey', 'Chansey', 'Pikachu']);
+    const swapped = [...leads, '|swap|p2b: Pikachu|0|[from] move: Ally Switch', ...breaks('a')];
+    expect(ordered(logOf(true, ...swapped))).toEqual(['Snorlax', 'Zoroark', 'Raichu', 'Blissey', 'Chansey', 'Pikachu']);
+  });
+
+  test.each([[false], [true]])('two disguises around a faint fit one order (doubles: %s)', doubles => {
+    const partner = doubles ? [enter('b', 'Snorlax')] : [];
+    const log = logOf(doubles, enter('a', 'Pikachu'), ...partner, '|turn|1', ...breaks('a'), '|turn|2', enter('a', 'Pikachu'), '|faint|p2a: Pikachu', enter('a', 'Raichu'), '|turn|3', ...breaks('a'));
+    expect(ordered(log)).toEqual(['Zoroark', 'Snorlax', 'Blissey', 'Chansey', 'Raichu', 'Pikachu']);
+  });
+
+  test('disguises no order explains leave the party as it was', () => {
+    const log = logOf(false, enter('a', 'Pikachu'), '|turn|1', ...breaks('a'), '|turn|2', enter('a', 'Blissey'), enter('a', 'Raichu'), '|turn|3', ...breaks('a'));
+    expect(ordered(log)).toEqual(PARTY);
+  });
+
+  test('a bring limit: the shown body stands behind the guessed fill', () => {
+    const log = logOf(true, enter('a', 'Pikachu'), enter('b', 'Snorlax'), '|turn|1', ...breaks('a'));
+    const bringOnly = { p1: ['Snorlax'], p2: ['Zoroark', 'Snorlax', 'Pikachu', 'Chansey'], guessed: { p1: 0, p2: 1 } };
+    expect(ordered(log, { bringOnly })).toEqual(['Zoroark', 'Snorlax', 'Chansey', 'Pikachu']);
+  });
+
+  test('a picked lead takes the first place over the log, and picked four keep their order', () => {
+    const log = logOf(false, enter('a', 'Pikachu'), '|turn|1', ...breaks('a'));
+    expect(ordered(log, { leadOverride: { p1: null, p2: ['Pikachu'] } })).toEqual(['Pikachu', 'Zoroark', 'Snorlax', 'Raichu', 'Blissey', 'Chansey']);
+    expect(ordered(log, { leadOverride: { p1: null, p2: ['Zoroark'] } })).toEqual(['Zoroark', 'Snorlax', 'Raichu', 'Blissey', 'Chansey', 'Pikachu']);
+    const four = ['Zoroark', 'Pikachu', 'Snorlax', 'Raichu'];
+    expect(ordered(log, { leadOverride: { p1: null, p2: four }, bringOnly: { p1: ['Snorlax'], p2: four } })).toEqual(four);
   });
 });

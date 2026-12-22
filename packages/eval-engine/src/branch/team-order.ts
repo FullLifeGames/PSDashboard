@@ -87,21 +87,22 @@ export function formatTargetLoc(targetLoc: number): string {
   return targetLoc > 0 ? `+${targetLoc}` : `${targetLoc}`;
 }
 
+export function findSetOf(team: readonly PokemonSet[], { name, species }: PokemonIdent, rules: GameRules): PokemonSet | null {
+  const speciesId = toId(species);
+  const named = name ? team.filter(set => set.name === name) : [];
+  const sameId = named.length > 0 ? named : team.filter(set => sameBodyName(set.name, name));
+  // One name on two bodies: the species tells them apart.
+  const byName = sameId.find(set => toId(set.species) === speciesId) ?? sameId[0];
+  return byName ?? team.find(set => toId(set.species) === speciesId || toId(set.name || '') === speciesId) ?? soleOfBase(team, species, rules);
+}
+
 export function reorderForLeads(team: PokemonSet[], leads: PokemonIdent[], rules: GameRules): PokemonSet[] {
   if (leads.length === 0) return [...team];
 
   const remaining = [...team];
   const orderedLeads: PokemonSet[] = [];
   for (const lead of leads) {
-    const leadSpeciesId = toId(lead.species);
-    const named = lead.name ? remaining.filter(pokemon => pokemon.name === lead.name) : [];
-    const sameId = named.length > 0 ? named : remaining.filter(pokemon => sameBodyName(pokemon.name, lead.name));
-    // One name on two bodies: the lead's species tells them apart.
-    const byName = sameId.find(pokemon => toId(pokemon.species) === leadSpeciesId) ?? sameId[0];
-    const pokemon = byName ?? remaining.find(candidate =>
-      toId(candidate.species) === leadSpeciesId ||
-      toId(candidate.name || '') === leadSpeciesId
-    ) ?? soleOfBase(remaining, lead.species, rules);
+    const pokemon = findSetOf(remaining, lead, rules);
     if (pokemon) {
       remaining.splice(remaining.indexOf(pokemon), 1);
       orderedLeads.push(pokemon);

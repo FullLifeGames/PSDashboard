@@ -75,7 +75,10 @@ export interface TurnSnapshot {
   turn: number;
   p1: SideSnapshot;
   p2: SideSnapshot;
+  /** The sides by the bodies that stood there; only where a disguise that breaks in this log makes them differ. */
+  standing?: Pick<TurnSnapshot, 'p1' | 'p2'>;
   field: FieldSnapshot;
+  /** A line of a disguise that breaks in this log carries its holder's name. */
   log: string[];
 }
 

@@ -177,6 +177,8 @@ export interface TurnBlock {
   turn: number;
   preUpkeep: string[];
   postUpkeep: string[];
+  /** The block as the log shows it, disguises worn; absent in a log without a broken disguise. */
+  shown?: string[];
 }
 
 export interface PokemonIdent {

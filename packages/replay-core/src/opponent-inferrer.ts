@@ -22,6 +22,7 @@ import { arg, fromEffect, identOf, readLine, type LogLine } from './inference/lo
 import { toId } from './ids.ts';
 import { dexOf, logRules, type RulesDex } from './rules-dex.ts';
 import { normalizeLineEndings } from './line-endings.ts';
+import { standingLog } from './inference/standing-body.ts';
 import { dropAmbiguousNicknames, noteLogIdentities, noteSheetIdentities, sheetMatcher } from './team-identity.ts';
 
 interface SheetPokemon {
@@ -142,7 +143,9 @@ function applyTeamSheet(pokemonMap: Map<string, RevealedPokemonInfo>, sheet: She
 /** The revealed team of the opponent: every line runs through the handlers in a fixed order, the client reads last. */
 export function inferOpponentTeam(rawLog: string, opponentSide: 'p1' | 'p2' = 'p2'): OpponentTeamInfo {
   const log = normalizeLineEndings(rawLog);
-  const lines = log.split('\n').map(readLine);
+  const shownLines = log.split('\n').map(readLine);
+  const own = standingLog(log);
+  const lines = own === log ? shownLines : own.split('\n').map(readLine);
   const state = createInferrerState(lines, opponentSide);
 
   for (const line of lines) {
@@ -166,6 +169,8 @@ export function inferOpponentTeam(rawLog: string, opponentSide: 'p1' | 'p2' = 'p
     watchBlockedEffects(state, line);
   }
   attachHits(state);
+  // A disguise shows a member of the team, though the member never entered.
+  if (lines !== shownLines) for (const line of shownLines) addFromSwitch(state, line);
 
   inferBootsFromHazards(lines, opponentSide, state);
   applyItemTells(state, log);
@@ -173,7 +178,7 @@ export function inferOpponentTeam(rawLog: string, opponentSide: 'p1' | 'p2' = 'p
   const dex = dexOf(state);
   const sheet = parseShowteamSheet(log, opponentSide);
   if (sheet) applyTeamSheet(state.pokemonMap, sheet);
-  noteLogIdentities(dex, lines, opponentSide, state.pokemonMap);
+  noteLogIdentities(dex, shownLines, opponentSide, state.pokemonMap);
   noteSheetIdentities(dex, sheetSetsOf(log, opponentSide, dex) ?? [], state.pokemonMap);
   dropAmbiguousNicknames(dex, state.pokemonMap);
 

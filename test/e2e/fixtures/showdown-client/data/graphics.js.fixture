@@ -2780,6 +2780,7 @@ break;
 case'commanding':{
 var partner=effect==null?void 0:effect[1];
 if(partner){
+this.effects[id]=[];
 if(instant){
 this.setVisibility(false);
 }else{
@@ -2804,7 +2805,6 @@ clearEffects=function clearEffects(){
 for(var id in this.effects)this.removeEffect(id,true);
 this.animSubFade(true);
 this.removeTransform();
-this.animCommander(null);
 };_proto3.
 
 dogarsCheck=function dogarsCheck(pokemon){

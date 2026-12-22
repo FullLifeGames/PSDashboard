@@ -1,3 +1,4 @@
+import { undisguisedLog } from '../inference/standing-body.ts';
 import { generationsFor } from '../format-generations.ts';
 import { keyOf } from './fit.ts';
 import { calcEvs, evBudget, evStep, ZERO_EVS, type EvBudget } from './ev-budget.ts';
@@ -11,7 +12,7 @@ export interface ObservedMaxHp {
 /** The exact maximum HP a server log prints on a switch line, per `side:speciesId`; percent logs carry none. */
 export function observedMaxHp(log: string): Map<string, ObservedMaxHp> {
   const seen = new Map<string, ObservedMaxHp>();
-  for (const line of log.split('\n')) {
+  for (const line of undisguisedLog(log).split('\n')) {
     const match = line.match(/^\|(?:switch|drag)\|(p[12])[a-d]: [^|]*\|([^,|]+)((?:, [^|,]+)*)\|(\d+)\/(\d+)/);
     if (!match) continue;
     const maxhp = parseInt(match[5], 10);

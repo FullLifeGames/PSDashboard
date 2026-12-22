@@ -35,3 +35,27 @@ describe('a refused choice keeps the rest of the side', () => {
     }, 300_000);
   }
 });
+
+const DISGUISES: { id: string; turn: number; type: string; what: string; stands: [string, string][]; line: string }[] = [
+  { id: 'gen9championsou-2692599072', turn: 6, type: 'Champions OU', what: 'Zoroark enters as Absol and plays its own Substitute', stands: [['p1a', 'Zoroark']], line: '|move|p1a: Absol|Substitute|p1a: Absol' },
+  { id: 'gen9championsou-2692599072', turn: 19, type: 'Champions OU', what: 'the real Absol plays its Sucker Punch', stands: [['p1a', 'Absol']], line: '|move|p1a: Absol|Sucker Punch|p2a: Garchomp' },
+  { id: 'gen9championsvgc2026regmbbo3-2678584727', turn: 1, type: 'Champions VGC', what: 'Zoroark leads as Floette', stands: [['p2b', 'WOO BABYGIRLLLL']], line: '|move|p2b: flowery|Shadow Ball|p1a: Magician Red' },
+  { id: 'gen9vgc2025regh-2453984017', turn: 6, type: 'VGC', what: 'Zoroark falls dressed as the Kingambit beside it, which then acts', stands: [['p2a', 'Zoroark'], ['p2b', 'WrathofKhan']], line: '|move|p2b: WrathofKhan|Kowtow Cleave|p1b: Basculegion' },
+  { id: 'smogtours-gen9ou-679407', turn: 6, type: 'OU', what: 'Zoroark enters as Kingambit and plays its own Grass Knot', stands: [['p1a', 'Taky']], line: '|move|p1a: Beyond The Limit|Grass Knot|p2a: Ting-Lu' },
+  { id: 'gen9doublesou-2662154169', turn: 1, type: 'Doubles OU', what: 'Zoroark leads as Kingambit and knocks Latios out', stands: [['p2b', 'Zoroark']], line: '|move|p2b: Kingambit|Shadow Ball|p1b: Latios' },
+];
+
+const bySlot = (line: string): string => line.replace(/\|(p[12][ab]): [^|]*/g, '|$1');
+
+describe('a disguised body stands and acts where the log shows its disguise, whichever disguise the simulator picks', () => {
+  for (const row of DISGUISES) {
+    test.skipIf(!existsSync(CORPUS(row.id)))(`${row.type} ${row.id} turn ${row.turn}: ${row.what}`, async () => {
+      const { logged, emitted, refusals } = await rebuildThrough(row.id, row.turn);
+      const { battle, refusals: earlier } = await rebuildThrough(row.id, row.turn - 1);
+      for (const [slot, name] of row.stands) expect(battle.sides[Number(slot[1]) - 1].active['ab'.indexOf(slot[2])].name, slot).toBe(name);
+      expect(logged).toContain(row.line);
+      expect(emitted.map(bySlot)).toContain(bySlot(row.line));
+      expect(refusals - earlier, 'refusals of the turn').toBe(0);
+    }, 300_000);
+  }
+});

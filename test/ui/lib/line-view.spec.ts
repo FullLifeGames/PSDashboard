@@ -546,4 +546,10 @@ describe('the names of the active slots', () => {
     } as unknown as TurnSnapshot;
     expect(activeNamesAt(snapshot)).toEqual({ p1: ['Terapagos-Stellar', 'Amoonguss'], p2: ['Rillaboom'] });
   });
+
+  test('a disguised body is named by itself, as the board and the options name it', () => {
+    const side = (speciesForme: string) => ({ pokemon: [{ name: speciesForme, speciesForme, isActive: true, slot: 0 }] });
+    const snapshot = { p1: side('Absol'), p2: side('Rillaboom'), standing: { p1: side('Zoroark-Hisui'), p2: side('Rillaboom') } } as unknown as TurnSnapshot;
+    expect(activeNamesAt(snapshot)).toEqual({ p1: ['Zoroark-Hisui'], p2: ['Rillaboom'] });
+  });
 });

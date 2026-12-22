@@ -46,8 +46,9 @@ export interface SideSummary {
 
 export function activeSummary(snapshot: TurnSnapshot | null): SideSummary {
   if (!snapshot) return { p1: 'No replay state', p2: 'No replay state' };
-  const p1Active = snapshot.p1.pokemon.filter(pokemon => pokemon.isActive);
-  const p2Active = snapshot.p2.pokemon.filter(pokemon => pokemon.isActive);
+  const { p1, p2 } = snapshot.standing ?? snapshot;
+  const p1Active = p1.pokemon.filter(pokemon => pokemon.isActive);
+  const p2Active = p2.pokemon.filter(pokemon => pokemon.isActive);
 
   return {
     p1: p1Active.length > 0 ? p1Active.map(pokemon => `${displayName(pokemon.name, pokemon.speciesForme)} ${pokemon.hpPercent}%`).join(' / ') : 'Empty',

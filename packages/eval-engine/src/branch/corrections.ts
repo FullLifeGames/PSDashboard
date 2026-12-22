@@ -264,13 +264,23 @@ function placeOnSlots(
   return moved;
 }
 
+function dropDisguisesTheLogLacks(battle: SimBattle, { p1, p2 }: TurnSnapshot) {
+  for (const [sideIdx, { pokemon }] of [p1, p2].entries()) {
+    const side = battle.sides[sideIdx];
+    const shown = pokemon.filter(entry => entry.isActive).map(entry => simBodyOf(side, entry));
+    for (const body of side.active) if (body?.illusion && shown.includes(body)) body.illusion = null;
+  }
+}
+
 /** Corrects the battle to the turn snapshot: HP, status, boosts, actives, faints, volatiles, field, Tera and PP. */
-export function correctBattleFromSnapshot(battle: SimBattle, snapshot: TurnSnapshot) {
+export function correctBattleFromSnapshot(battle: SimBattle, shown: TurnSnapshot) {
+  const snapshot = { ...shown, ...shown.standing };
   const offTheField = bodiesOffTheField(battle);
   const tookOut = correctHpFromSnapshot(battle, snapshot);
   endLocksTheGameEnded(battle, snapshot, simBodyOf);
   restoreTeraFromSnapshot(battle, snapshot);
   correctActivesFromSnapshot(battle, snapshot);
+  dropDisguisesTheLogLacks(battle, shown);
   const strangers = retireUnshownActives(battle, snapshot);
   retireBenchAfterFaints(battle, snapshot, new Set([...tookOut, ...strangers]));
   if (strangers.size > 0) {
