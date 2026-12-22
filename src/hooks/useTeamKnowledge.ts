@@ -7,7 +7,7 @@ import {
 } from '@fulllifegames/replay-core';
 import { loadImportPools, parseSetsImport, validateSetsImport, type ImportGame } from '../lib/sets-io';
 import type { EditorPools } from '../lib/team-editor';
-import { buildSensitivityTargets } from '../lib/team-knowledge';
+import { buildSensitivityTargets, fingerprintWithSets, guessedSetsDigest } from '../lib/team-knowledge';
 import type { ReplayWorkerClient } from '../lib/replay-jobs/client';
 import type { SensitivityTarget } from '@fulllifegames/eval-engine';
 import type { useSmogonUsageStats } from './useSmogonUsageStats';
@@ -184,10 +184,7 @@ export function useTeamKnowledge(inputs: TeamKnowledgeInputs) {
   const openAfterSolve = useOpenAfterSolve(getInferredSpreads);
   const status = useTeamStatus({ paste, p1Info });
   const saveTeam = useSaveTeam({ replayId: replayData?.id, effectiveP1Info, effectiveP2Info, edits, onTeamsEdited });
-  const setsFingerprint = useMemo(
-    () => JSON.stringify([edits.editedP1Info, edits.editedP2Info, paste.teamText]),
-    [edits.editedP1Info, edits.editedP2Info, paste.teamText],
-  );
+  const { editsFingerprint, setsFingerprint } = useSetsFingerprint({ edits, teamText: paste.teamText, effectiveP1Info, effectiveP2Info, usageStats, setAssumptions });
 
   return {
     ...status,
@@ -202,8 +199,26 @@ export function useTeamKnowledge(inputs: TeamKnowledgeInputs) {
       ? openAfterSolve(() => void loadPools().then(() => edits.setSetsPanelOpen(true)))
       : edits.setSetsPanelOpen(false)),
     effectiveP1Info, effectiveP2Info, solvedSpreads, getInferredSpreads, replayGenNumber,
-    applySetsText, saveTeam, setsFingerprint,
+    applySetsText, saveTeam, editsFingerprint, setsFingerprint,
   };
+}
+
+function useSetsFingerprint(args: {
+  edits: ReturnType<typeof useTeamEdits>;
+  teamText: string;
+  effectiveP1Info: OpponentTeamInfo | null;
+  effectiveP2Info: OpponentTeamInfo | null;
+  usageStats: ReturnType<typeof useSmogonUsageStats>;
+  setAssumptions: ReturnType<typeof useSmogonSetAssumptions>;
+}) {
+  const { edits: { editedP1Info, editedP2Info }, teamText, effectiveP1Info, effectiveP2Info, usageStats, setAssumptions } = args;
+  const editsFingerprint = useMemo(() => JSON.stringify([editedP1Info, editedP2Info, teamText]), [editedP1Info, editedP2Info, teamText]);
+  const pending = usageStats.loading || setAssumptions.loading;
+  const setsDigest = useMemo(
+    () => (pending ? '' : guessedSetsDigest([effectiveP1Info, effectiveP2Info], usageStats.stats, setAssumptions.assumptions)),
+    [pending, effectiveP1Info, effectiveP2Info, usageStats.stats, setAssumptions.assumptions],
+  );
+  return { editsFingerprint, setsFingerprint: fingerprintWithSets(editsFingerprint, setsDigest, null) };
 }
 
 // Coherence vetoes read the item (a Choice item drops a guessed status move): settle the moves under the solved item.

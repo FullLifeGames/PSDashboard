@@ -179,7 +179,6 @@ function useSweepRuns(inputs: EvalViewInputs, format: EvalFormat) {
     });
   }, [replayData, snapshots, evaluation, analyzableTurns, effectiveTera, effectiveSleepClause, effectiveRuleset, evalIsDoubles, setsFingerprint, acquire, playedFor, rules, sources, bringOnlyLists, bringWorlds, sensitivityTargetsFor]);
 
-  // Explains one turn with a two-turn mini sweep (turn plus follow-up) so the report can price the played outcome.
   const analyzeTurnNow = useCallback((turn: number) => {
     if (!replayData) return;
     evaluation.runGraphSweep({
@@ -238,16 +237,13 @@ function housekeepingWants(inputs: EvalViewInputs, heldBack: boolean): { wanted:
 
 function useEvalHousekeeping(inputs: EvalViewInputs, format: EvalFormat, handleEvaluate: () => void) {
   const { evaluation, historyLength, editedP1Info, editedP2Info, replayData, branching, liveEvalStatus, executing, branchPreparing, playOutActive } = inputs;
-  const { markStale: markEvalStale, reset: resetEval, clearGraph, dropGraphFrom } = evaluation;
+  const { markStale: markEvalStale, reset: resetEval, dropGraphFrom } = evaluation;
   useEffect(() => {
     markEvalStale();
   }, [historyLength, editedP1Info, editedP2Info, markEvalStale]);
   useEffect(() => {
     resetEval();
   }, [replayData?.id, branching, resetEval]);
-  useEffect(() => {
-    clearGraph();
-  }, [replayData?.id, inputs.setsFingerprint, format.effectiveTera, clearGraph]);
   const tipSeen = useRef<{ id: string; count: number } | null>(null);
   const snapshotCount = inputs.snapshots.length;
   const gameId = replayData?.id ?? null;
@@ -278,7 +274,6 @@ function useEvalHousekeeping(inputs: EvalViewInputs, format: EvalFormat, handleE
 
 function useAnalyzedTurn(inputs: EvalViewInputs, analyzeTurnNow: (turn: number) => void) {
   const { evaluation, liveEvalView, analysisTurn, evalIsDoubles } = inputs;
-  // Replay view shows the analyzed turn's cached sweep result (turn 0 = lead decision); the branch view its live one.
   const analyzedResult = useMemo(() => {
     if (liveEvalView) return evaluation.result;
     if (analysisTurn === 0) return evaluation.graph.lead?.result ?? null;
@@ -336,6 +331,8 @@ function resolveAnalyzeTarget(
 export function useEvalView(inputs: EvalViewInputs) {
   const format = useEvalFormat(inputs);
   const handleEvaluate = useEvaluateAction(inputs, format);
+  const { clearGraph } = inputs.evaluation;
+  useEffect(() => clearGraph(), [inputs.replayData?.id, inputs.setsFingerprint, format.effectiveTera, clearGraph]);
   const sweeps = useSweepRuns(inputs, format);
   useEvalHousekeeping(inputs, format, handleEvaluate);
   const analyzed = useAnalyzedTurn(inputs, sweeps.analyzeTurnNow);

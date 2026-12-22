@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import {
   EVAL_STORE_DIR, createSearchGuard, parseEvalStoreFile, seedRecords, type EvalStoreFile, type BringRecord, type EvalStoreRecord, type SearchGuard, type WinPathsRecord,
 } from './eval-store';
 import { routeOfflineFixtures } from './helpers';
+import { routeSmogon } from './smogon-routes';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const STORE_MODULE = '/src/lib/eval-cache-store.ts';
@@ -94,7 +95,7 @@ export interface OpenedReplay {
 }
 
 export async function openReplayAnalysis(
-  page: Page, replay: ReplayData, settings: AnalysisSettings, options: { seed?: string; prefs?: Record<string, unknown> } = {},
+  page: Page, replay: ReplayData, settings: AnalysisSettings, options: { seed?: string; prefs?: Record<string, unknown>; smogon?: (route: Route) => Promise<void> } = {},
 ): Promise<OpenedReplay> {
   const guard = createSearchGuard(options.seed ?? 'no saved file');
   const seeded = options.seed !== undefined && !evalStoreLive();
@@ -106,6 +107,7 @@ export async function openReplayAnalysis(
     localStorage.setItem('ps-replay-interceptor:eval-prefs', JSON.stringify({ ...prefs, tera: 'auto' }));
   }, { depth: settings.depth, samples: settings.samples, mode: settings.mode, ...options.prefs });
   if (seeded) await seedEvalStore(page, options.seed!);
+  if (options.smogon) await routeSmogon(page, options.smogon);
   await page.reload();
   // Registered last, so it answers before routeOfflineFixtures' default replay.
   await page.route('**/replay.pokemonshowdown.com/**', route => route.fulfill({
