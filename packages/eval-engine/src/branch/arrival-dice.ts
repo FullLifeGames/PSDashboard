@@ -23,7 +23,7 @@ export interface AlignedBlock {
 
 export function blockOf(battle: SimBattle, turnBlock: TurnBlock): Pick<AlignedBlock, 'expectedEvents' | 'alignForced'> {
   return {
-    expectedEvents: extractProtocolEvents([...turnBlock.preUpkeep, ...turnBlock.postUpkeep]),
+    expectedEvents: extractProtocolEvents(turnBlock.shown ?? [...turnBlock.preUpkeep, ...turnBlock.postUpkeep]),
     alignForced: {
       p1: collectForcedSwitchSpecies(turnBlock.preUpkeep, turnBlock.postUpkeep, 'p1', battle.dex),
       p2: collectForcedSwitchSpecies(turnBlock.preUpkeep, turnBlock.postUpkeep, 'p2', battle.dex),

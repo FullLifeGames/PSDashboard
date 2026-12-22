@@ -57,6 +57,6 @@ Specs: `packages/replay-core/test/bring-short-lived.spec.ts` (a body that enters
 
 The real four also show what the two extra bodies had hidden. In Champions VGC game 2694505370 turn 10 the old reading gave +0.632 to the later winner; with the brought bodies the forced-win prover claims the game for the loser, because it reads a repeated Protect as a sure failure. That fault is the prover's and has its own proposal. It is issue #145.
 
-An Illusion that holds across a turn boundary and breaks later lists the holder, not the disguise (`fieldedTurns` in `inference/standing-body.ts`, #141); one the log never breaks lists the disguise. One rest stays. In game 2562593479 the rebuilt Ditto faints one turn early, so the trimmed game ends before its last sampled turn; the whole teams had hidden that divergence behind two bodies the player never brought.
+An Illusion that holds across a turn boundary and breaks later lists the holder, not the disguise (a snapshot's `standing` sides and its log chunk, `inference/standing-body.ts`, #141); one the log never breaks lists the disguise. One rest stays. In game 2562593479 the rebuilt Ditto faints one turn early, so the trimmed game ends before its last sampled turn; the whole teams had hidden that divergence behind two bodies the player never brought.
 
 Sources: ADR 0010 and its sources; issue #124; round 89's lane B ledger (the corpus counts, the cost table, the A.3c probe of 09.11.2026); approved (user, 09.11.2026).

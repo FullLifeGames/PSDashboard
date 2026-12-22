@@ -7,7 +7,6 @@ import type { SmogonUsageStats } from './smogon/stats-types.ts';
 import { toId } from './ids.ts';
 import { calcModOf, customGameOf, dexOf, simFormats, type GameRules } from './rules-dex.ts';
 import { normalizeLineEndings } from './line-endings.ts';
-import { fieldedTurns } from './inference/standing-body.ts';
 
 type ReplayFormatSource = Partial<Pick<ReplayData, 'id' | 'format' | 'formatid' | 'log'>>;
 
@@ -239,17 +238,17 @@ export function broughtSpeciesFor(snapshots: TurnSnapshot[], side: 'p1' | 'p2', 
     seenBases.add(base);
     ordered.push(own);
   };
-  const fielded = fieldedTurns(snapshots.map(turn => turn.log ?? []));
-  snapshots.forEach((turn, at) => {
-    const { entered, disguised } = fielded[at];
-    for (const pokemon of turn[side].pokemon) {
-      if (!pokemon.isActive || disguised.has(`${side}${'abcd'[pokemon.slot ?? 0]}`)) continue;
+  for (const turn of snapshots) {
+    for (const pokemon of (turn.standing ?? turn)[side].pokemon) {
       // A body that wears a Transform copy (Imposter, the move) lists the species it entered with, never the copy.
-      add(pokemon.baseSpeciesForme ?? pokemon.speciesForme);
+      if (pokemon.isActive) add(pokemon.baseSpeciesForme ?? pokemon.speciesForme);
     }
     // A snapshot shows the bodies on the field at the turn's end: one that entered and left in the turn is in the log.
-    for (const { slot, species } of entered) if (slot.startsWith(side)) add(species);
-  });
+    for (const line of turn.log ?? []) {
+      const [, tag, ident, details] = line.split('|');
+      if ((tag === 'switch' || tag === 'drag') && ident.startsWith(side)) add(details.split(',')[0].trim());
+    }
+  }
   return ordered;
 }
 

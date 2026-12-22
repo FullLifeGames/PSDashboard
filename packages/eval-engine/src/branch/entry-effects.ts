@@ -38,7 +38,7 @@ function freshEntries(battle: SimBattle, before: (SimPokemon | null)[][], events
     const body = battle.sides[sideIdx].active[slot];
     if (!body || body.fainted || body.hp <= 0 || !sameSpecies(body, match[4].trim())) return;
     if (before[sideIdx].includes(body)) return;
-    if (simSwitchedIn(simLines, body.side.id, (_, name) => name === body.name)) return;
+    if (simSwitchedIn(simLines, body.side.id, (_, name) => name === body.name || name === body.illusion?.name)) return;
     const known = entries.findIndex(entry => entry.body === body);
     if (known >= 0) entries.splice(known, 1);
     entries.push({ body, sideIdx, slot, line: index, drag: match[1] === 'drag' });

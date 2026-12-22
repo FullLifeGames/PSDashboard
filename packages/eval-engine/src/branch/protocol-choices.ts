@@ -9,9 +9,9 @@ import { firstLegalTargetLoc, hiddenTargetLoc, protocolTargetLoc, targetLocSuffi
 
 export { targetLocSuffixForChoice, targetTypeForMove };
 import { nextChoosingSlot } from '../forward/request-moves.ts';
-import { sideIndex, toId } from '@fulllifegames/replay-core';
+import { sideIndex, toId, undisguisedLog } from '@fulllifegames/replay-core';
 
-export function parseTurnBlocks(log: string): { preGame: string[]; turns: TurnBlock[] } {
+function splitTurns(log: string): { preGame: string[]; turns: TurnBlock[] } {
   const lines = log.split('\n');
   const preGame: string[] = [];
   const turns: TurnBlock[] = [];
@@ -38,11 +38,19 @@ export function parseTurnBlocks(log: string): { preGame: string[]; turns: TurnBl
   return { preGame, turns };
 }
 
+export function parseTurnBlocks(log: string): { preGame: string[]; turns: TurnBlock[] } {
+  const own = undisguisedLog(log);
+  const blocks = splitTurns(own);
+  if (own === log) return blocks;
+  const shown = splitTurns(log).turns;
+  return { ...blocks, turns: blocks.turns.map((block, at) => ({ ...block, shown: [...shown[at].preUpkeep, ...shown[at].postUpkeep] })) };
+}
+
 export function extractLeads(log: string): { p1Leads: PokemonIdent[]; p2Leads: PokemonIdent[] } {
   const p1Leads: PokemonIdent[] = [];
   const p2Leads: PokemonIdent[] = [];
 
-  for (const line of log.split('\n')) {
+  for (const line of undisguisedLog(log).split('\n')) {
     if (line.startsWith('|turn|')) break;
 
     const match = line.match(/^\|switch\|(p[12])[a-d]:\s*([^|]*)\|([^,|]+)/);

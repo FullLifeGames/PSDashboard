@@ -162,6 +162,7 @@ value toId
 value twinBattle
 value typedHiddenPowerId
 value umbrellaWeathers
+value undisguisedLog
 value unknownEvs
 value withHiddenPowerType
 value withStandIns

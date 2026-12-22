@@ -53,7 +53,8 @@ export function parseLoggedActive(line: string): LoggedActive | null {
 
 export function activeMatchesLog(pokemon: SimPokemon, logged: LoggedActive | undefined): boolean {
   if (!logged) return false;
-  return sameBodyName(logged.name, pokemon.name) || sameBodyForme(pokemon.battle.dex, pokemon.species?.name, logged.speciesId);
+  const seen = pokemon.illusion ?? pokemon;
+  return sameBodyName(logged.name, seen.name) || sameBodyForme(pokemon.battle.dex, seen.species?.name, logged.speciesId);
 }
 
 function formatPokemonDetails(pokemon: SimPokemon): string {
@@ -70,7 +71,8 @@ function formatPokemonHpStatus(pokemon: SimPokemon): string {
 }
 
 function activeSwitchLine(side: 'p1' | 'p2', activeSlot: number, pokemon: SimPokemon): string {
-  return `|switch|${side}${slotLetter(activeSlot)}: ${pokemon.name}|${formatPokemonDetails(pokemon)}|${formatPokemonHpStatus(pokemon)}`;
+  const seen = pokemon.illusion ?? pokemon;
+  return `|switch|${side}${slotLetter(activeSlot)}: ${seen.name}|${formatPokemonDetails(seen)}|${formatPokemonHpStatus(pokemon)}`;
 }
 
 function insertBeforeTurn(log: string[], targetTurn: number, lines: string[]) {

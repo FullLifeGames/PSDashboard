@@ -13,7 +13,7 @@ import { undisguisedLog } from './inference/standing-body.ts';
 
 /** The turn snapshots of a replay log. */
 export function parseReplayLog(log: string): TurnSnapshot[] {
-  return scan(normalizeLineEndings(log)).snapshots;
+  return scanBoth(log).snapshots;
 }
 
 // A line reaches at most one evidence handler, in this fixed order.
@@ -58,16 +58,30 @@ function scan(log: string): ParserState {
   return state;
 }
 
+const sidesOf = ({ p1, p2 }: TurnSnapshot) => ({ p1, p2 });
+
+function withStanding(shown: TurnSnapshot, own: TurnSnapshot): TurnSnapshot {
+  const standing = sidesOf(own);
+  const same = JSON.stringify(standing) === JSON.stringify(sidesOf(shown));
+  return { ...shown, ...(same ? {} : { standing }), log: own.log };
+}
+
+function scanBoth(rawLog: string): { snapshots: TurnSnapshot[]; own: ParserState } {
+  const log = normalizeLineEndings(rawLog);
+  const shown = scan(log);
+  const ownLog = undisguisedLog(log);
+  if (ownLog === log) return { snapshots: shown.snapshots, own: shown };
+  const own = scan(ownLog);
+  return { snapshots: shown.snapshots.map((snapshot, at) => withStanding(snapshot, own.snapshots[at])), own };
+}
+
 /** The snapshots as the log shows the field, and the evidence under the bodies behind its disguises. */
-export function parseReplayLogWithObservations(rawLog: string): {
+export function parseReplayLogWithObservations(log: string): {
   snapshots: TurnSnapshot[];
   observations: DamageObservation[];
   speedOrders: SpeedOrderObservation[];
   hpEvidence: HiddenPowerEvidence[];
 } {
-  const log = normalizeLineEndings(rawLog);
-  const shown = scan(log);
-  const own = undisguisedLog(log);
-  const { observations, speedOrders, hpEvidence } = own === log ? shown : scan(own);
-  return { snapshots: shown.snapshots, observations, speedOrders, hpEvidence };
+  const { snapshots, own: { observations, speedOrders, hpEvidence } } = scanBoth(log);
+  return { snapshots, observations, speedOrders, hpEvidence };
 }

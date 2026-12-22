@@ -151,7 +151,12 @@ describe.each(SCENES)('$label: what a body does under a disguise is its own', sc
       const team = inferOpponentTeam(log, 'p2').pokemon;
       expect(team.find(info => info.species === holder)?.item.value).toBe('Life Orb');
       expect(team.find(info => info.species === species[3])?.item.value).toBeFalsy();
-      const hits = parseReplayLogWithObservations(log).observations;
+      const { observations: hits, snapshots: [first, ...later] } = parseReplayLogWithObservations(log);
+      const standsIn = (side: typeof first.p2, name: string) => side.pokemon.some(pokemon => pokemon.name === name && pokemon.isActive);
+      expect([standsIn(first.p2, 'Actor'), standsIn(first.p2, 'Role')], 'the log shows the disguise').toEqual([false, true]);
+      expect([standsIn(first.standing!.p2, 'Actor'), standsIn(first.standing!.p2, 'Role')]).toEqual([true, stand === 'partner']);
+      expect(later[0].log.find(line => line.startsWith('|move|p2a'))).toContain('p2a: Actor|');
+      expect(later.at(-1)!.standing!.p2.pokemon.find(pokemon => pokemon.name === 'Role')?.moves.map(toID)).toEqual([OWN]);
       expect(hits.map(hit => [hit.attackerSpecies, hit.defenderSpecies]).filter(pair => pair.includes(species[3]))).toEqual([]);
       expect(hits.filter(hit => hit.attackerSpecies === holder).length).toBeGreaterThan(0);
     });
