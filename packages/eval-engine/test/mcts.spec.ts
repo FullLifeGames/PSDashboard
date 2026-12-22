@@ -530,3 +530,43 @@ describe('mcts starved-support verification (draft t56)', () => {
     expect(verified.score).toBeCloseTo(merged.score, 10);
   });
 });
+
+describe('a replacement turn in doubles never returns empty rows for a side that holds a legal choice', () => {
+  const fill = (species: string, moves = ['Protect', 'Body Slam'], ability = 'No Ability') => ({ ...makeSet(species, species, moves), ability });
+  const weak = (battle: Battle, side: number, slots: number[]) => slots.forEach(slot => battle.sides[side].pokemon[slot].sethp(1));
+  const play = (p1: PokemonSet[], p2: PokemonSet[], weakened: [number, number[]][], first: string, second: string): string => {
+    const battle = new Battle({ formatid: toID('gen9doublescustomgame'), seed: '1,2,3,4', p1: { name: 'a', team: Teams.pack(p1) }, p2: { name: 'b', team: Teams.pack(p2) } });
+    battle.makeChoices(`team ${p1.map((_, index) => index + 1).join('')}`, `team ${p2.map((_, index) => index + 1).join('')}`);
+    for (const [side, slots] of weakened) weak(battle, side, slots);
+    battle.makeChoices(first, second);
+    return serialize(battle);
+  };
+  const scenes: [string, () => string][] = [
+    ['both sides lose both slots, one bench body each', () => play(
+      [fill('Electrode', ['Explosion']), fill('Tauros', ['Body Slam']), fill('Miltank')], [fill('Kangaskhan', ['Body Slam']), fill('Tauros', ['Body Slam']), fill('Miltank')],
+      [[0, [0, 1]], [1, [0, 1]]], 'move explosion, move bodyslam 1', 'move bodyslam 1, move bodyslam 1',
+    )],
+    ['Dondozo falls with Tatsugiri commanding, one bench body', () => play(
+      [fill('Tatsugiri', ['Draco Meteor', 'Protect'], 'Commander'), fill('Dondozo', ['Wave Crash', 'Protect'], 'Unaware'), fill('Miltank')],
+      [fill('Garchomp', ['Earthquake', 'Dragon Claw']), fill('Tauros'), fill('Snorlax')],
+      [[0, [1]]], 'move wavecrash 1', 'move dragonclaw 2, move protect',
+    )],
+  ];
+
+  test.each(scenes)('%s: every tree and the merge carry rows the simulator accepts', (_name, build) => {
+    const serialized = build();
+    const root = createRootPosition(serialized);
+    const replacing = (['p1', 'p2'] as const).some(side => legalChoices(root, side).every(option => /^(wait|(switch \d|pass)(, (switch \d|pass))?)$/.test(option.choice)));
+    expect(replacing, 'the board is a replacement turn').toBe(true);
+    const settings = { depth: 1, samples: 1, mode: 'mcts', prove: false, tera: true } as const;
+    const trees = [0, 1, 2, 3].map(offset => mctsTreeSearch(serialized, { ...settings, trees: 4 }, offset));
+    for (const result of [...trees.map(tree => tree.result), mergeMctsTrees(trees)]) {
+      for (const side of ['p1', 'p2'] as const) {
+        const legal = legalChoices(root, side).map(option => option.choice);
+        expect(legal.length).toBeGreaterThan(0);
+        expect(result.perSide[side].length, side).toBeGreaterThan(0);
+        for (const row of result.perSide[side]) expect(legal, `${side} ${row.choice}`).toContain(row.choice);
+      }
+    }
+  });
+});

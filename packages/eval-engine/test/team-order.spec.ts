@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import {
-  buildTeamsFromReplay,
+  buildTeamsFromReplay, customGameOf, dexOf, formatRules, type GameRules,
   getBranchSimulatorFormat,
   parseReplayLog,
   parseReplayLogWithObservations,
@@ -16,7 +16,7 @@ import type { SimBattle } from '../src/branch/types';
 import { deserializeBattleExact } from '../src/forward-model';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { serializeLiveBattle } from '../src/serialize';
-import { Battle, Teams } from '@pkmn/sim';
+import { Battle, Teams, type ID } from '@pkmn/sim';
 import { extractLeads, findPokemonOnSide } from '../src/branch/protocol-choices';
 import { set } from './named-games-support';
 
@@ -107,6 +107,7 @@ describe.each([
 
 const japanese = [set('チョコクロワ', 'Indeedee-F'), set('うみのうた', 'Primarina'), set('ワスレイヌ', 'Houndstone'), set('グレンタウン', 'Armarouge')];
 const lead = (name: string, species: string) => ({ name, species });
+const rules = formatRules('gen9vgc2025regi');
 
 describe('sameBodyName', () => {
   test('equal names match, equal ids match, an empty id is no key', () => {
@@ -121,26 +122,76 @@ describe('sameBodyName', () => {
 
 describe('reorderForLeads', () => {
   test('names without an id: each lead finds its own body (doubles leads in slots three and four, singles one lead)', () => {
-    const doubles = reorderForLeads(japanese, [lead('うみのうた', 'Primarina'), lead('グレンタウン', 'Armarouge')]);
+    const doubles = reorderForLeads(japanese, [lead('うみのうた', 'Primarina'), lead('グレンタウン', 'Armarouge')], rules);
     expect(doubles.map(pokemon => pokemon.name)).toEqual(['うみのうた', 'グレンタウン', 'チョコクロワ', 'ワスレイヌ']);
-    const singles = reorderForLeads(japanese, [lead('ワスレイヌ', 'Houndstone')]);
+    const singles = reorderForLeads(japanese, [lead('ワスレイヌ', 'Houndstone')], rules);
     expect(singles.map(pokemon => pokemon.name)).toEqual(['ワスレイヌ', 'チョコクロワ', 'うみのうた', 'グレンタウン']);
   });
 
   test('two names of one id: the exact name decides', () => {
     const team = [set('Rias!', 'Dragapult'), set('Rias?', 'Snorlax')];
-    expect(reorderForLeads(team, [lead('Rias?', 'Snorlax')]).map(pokemon => pokemon.name)).toEqual(['Rias?', 'Rias!']);
+    expect(reorderForLeads(team, [lead('Rias?', 'Snorlax')], rules).map(pokemon => pokemon.name)).toEqual(['Rias?', 'Rias!']);
   });
 
   test('one name on two bodies: the species of the lead decides', () => {
     const team = [set('Twin', 'Dragapult'), set('Twin', 'Snorlax')];
-    expect(reorderForLeads(team, [lead('Twin', 'Snorlax')]).map(pokemon => pokemon.species)).toEqual(['Snorlax', 'Dragapult']);
+    expect(reorderForLeads(team, [lead('Twin', 'Snorlax')], rules).map(pokemon => pokemon.species)).toEqual(['Snorlax', 'Dragapult']);
   });
 
   test('a lead named by its species finds the body that carries no nickname', () => {
     const team = [set('うみのうた', 'Primarina'), set('Snorlax', 'Snorlax')];
-    expect(reorderForLeads(team, [lead('Snorlax', 'Snorlax')]).map(pokemon => pokemon.species)).toEqual(['Snorlax', 'Primarina']);
+    expect(reorderForLeads(team, [lead('Snorlax', 'Snorlax')], rules).map(pokemon => pokemon.species)).toEqual(['Snorlax', 'Primarina']);
   });
+
+  test('a tile that hides its forme leads the set of that forme (doubles: Urshifu and Zamazenta; singles: one lead)', () => {
+    const team = [set('Rillaboom', 'Rillaboom'), set('Zamazenta-Crowned', 'Zamazenta-Crowned'), set('Urshifu-Rapid-Strike', 'Urshifu-Rapid-Strike')];
+    expect(reorderForLeads(team, [lead('Urshifu-*', 'Urshifu-*'), lead('Zamazenta-*', 'Zamazenta-*')], rules).map(pokemon => pokemon.species))
+      .toEqual(['Urshifu-Rapid-Strike', 'Zamazenta-Crowned', 'Rillaboom']);
+    expect(reorderForLeads(team, [lead('Zamazenta-*', 'Zamazenta-*')], rules).map(pokemon => pokemon.species))
+      .toEqual(['Zamazenta-Crowned', 'Rillaboom', 'Urshifu-Rapid-Strike']);
+  });
+
+  test('two sets of one base species: a hidden forme names neither, an exact name still wins', () => {
+    const team = [set('Rillaboom', 'Rillaboom'), set('Urshifu-Rapid-Strike', 'Urshifu-Rapid-Strike'), set('Urshifu-Rapid-Strike-Gmax', 'Urshifu-Rapid-Strike-Gmax')];
+    expect(reorderForLeads(team, [lead('Urshifu-*', 'Urshifu-*')], rules).map(pokemon => pokemon.species))
+      .toEqual(['Rillaboom', 'Urshifu-Rapid-Strike', 'Urshifu-Rapid-Strike-Gmax']);
+    expect(reorderForLeads(team, [lead('Urshifu-Rapid-Strike-Gmax', 'Urshifu-Rapid-Strike-Gmax')], rules).map(pokemon => pokemon.species)[0])
+      .toBe('Urshifu-Rapid-Strike-Gmax');
+  });
+});
+
+describe.each([
+  { game: 'Generation 9', rules: { gen: 9 } as GameRules, format: 'gen9doublescustomgame' },
+  { game: 'Champions', rules: { gen: 9, mod: 'champions' } as GameRules, format: 'gen9championsvgc2026regma' },
+])('reorderForLeads, every tile the simulated Team Preview hides: $game', ({ rules: gameRules, format }) => {
+  test('a hidden name leads the set of each forme it stands for, in singles and in doubles', async () => {
+    await loadSimMods(format);
+    const dex = dexOf(gameRules);
+    const species = dex.species.all().filter(entry => entry.exists && !entry.isNonstandard);
+    const filler = (name: string) => set('Filler', dex.species.get(name).baseSpecies === 'Pikachu' ? 'Eevee' : 'Pikachu');
+    const tiles = new Map<string, string[]>();
+    for (let start = 0; start < species.length; start += 6) {
+      const batch = species.slice(start, start + 6);
+      const battle = new Battle({
+        formatid: customGameOf(dex, true) as ID, seed: [1, 2, 3, 4],
+        p1: { name: 'p1', team: Teams.pack(batch.map(entry => set(entry.name, entry.name))) },
+        p2: { name: 'p2', team: Teams.pack([set('Filler', 'Pikachu')]) },
+      });
+      const shown = battle.log.filter(line => line.startsWith('|poke|p1|')).map(line => line.split('|')[3].split(',')[0]);
+      shown.forEach((tile, index) => {
+        if (tile.endsWith('-*')) tiles.set(tile, [...(tiles.get(tile) ?? []), batch[index].name]);
+      });
+    }
+    expect(tiles.size > 0, 'Champions hides no forme').toBe(gameRules.mod === undefined);
+    for (const [tile, formes] of tiles) {
+      for (const forme of formes) {
+        const team = [filler(forme), set(forme, forme)];
+        for (const leads of [[lead(tile, tile)], [lead(tile, tile), lead('Filler', 'Pikachu')]]) {
+          expect(reorderForLeads(team, leads, gameRules)[0].species, `${tile} for ${forme}`).toBe(forme);
+        }
+      }
+    }
+  }, 120_000);
 });
 
 describe('trimTeamToBring', () => {
