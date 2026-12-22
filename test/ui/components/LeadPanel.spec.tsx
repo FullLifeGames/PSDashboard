@@ -2,7 +2,8 @@ import { describe, expect, test, vi, afterEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { LeadPanel } from '../../../src/components/LeadPanel';
-import type { LeadOption } from '../../../src/lib/lead-options';
+import { parseReplayLog } from '@fulllifegames/replay-core';
+import { buildLeadOptions, defaultLeadSelectionFor, type LeadOption } from '../../../src/lib/lead-options';
 
 describe('LeadPanel', () => {
   type Props = Parameters<typeof LeadPanel>[0];
@@ -54,6 +55,33 @@ describe('LeadPanel', () => {
       await userEvent.click(screen.getByRole('button', { name: /^Urshifu/ }));
       await userEvent.click(screen.getByRole('button', { name: 'Play from turn 0' }));
       expect(wired.onStart).toHaveBeenCalledWith({ p1: ['Amoonguss', 'Urshifu'], p2: ['Tornadus', 'Kingambit'] });
+    });
+
+    test.each([['singles', 1, null], ['VGC', 2, 4]] as const)('%s: a Zoroark that led as Kingambit is the played lead, and Kingambit is not', async (kind, leadsPerSide, bringCount) => {
+      const doubles = leadsPerSide === 2;
+      const entry = (ident: string, species: string) => `|switch|${ident}|${species}, L50, M|100/100`;
+      const log = [
+        `|gametype|${doubles ? 'doubles' : 'singles'}`, '|player|p1|Alice|', '|player|p2|Bob|', '|gen|9',
+        ...['Zoroark-Hisui', 'Incineroar', 'Pikachu', 'Raichu', 'Snorlax', 'Kingambit'].flatMap(name => ['p1', 'p2'].map(side => `|poke|${side}|${name}, L50, M|`)),
+        '|teampreview', '|start', entry('p1a: Kingambit', 'Kingambit'), ...(doubles ? [entry('p1b: Incineroar', 'Incineroar')] : []),
+        entry('p2a: Snorlax', 'Snorlax'), ...(doubles ? [entry('p2b: Pikachu', 'Pikachu')] : []), '|turn|1',
+        '|move|p2a: Snorlax|Tackle|p1a: Kingambit', '|-damage|p1a: Kingambit|60/100', '|replace|p1a: Trick|Zoroark-Hisui, L50, M', '|-end|p1a: Trick|Illusion', '|upkeep', '|turn|2',
+        entry('p1a: Raichu', 'Raichu'), '|upkeep', '|turn|3', ...(doubles ? [entry('p1a: Pikachu', 'Pikachu'), '|upkeep', '|turn|4'] : []),
+      ].join('\n');
+      const options = buildLeadOptions(parseReplayLog(log), { gen: 9, mod: undefined });
+      const played = doubles ? ['Zoroark-Hisui', 'Incineroar'] : ['Zoroark-Hisui'];
+      expect(options.p1.filter(entry => entry.wasLead).map(entry => entry.species).sort()).toEqual([...played].sort());
+      const brought = [...played, ...(doubles ? ['Pikachu'] : []), 'Raichu'];
+      expect(options.p1.filter(entry => entry.wasBrought).map(entry => entry.species).sort()).toEqual([...brought].sort());
+      expect([...defaultLeadSelectionFor(options, bringCount, kind).p1].sort()).toEqual(doubles ? [...brought].sort() : played);
+      render(<LeadPanel {...props({ p1Options: options.p1, p2Options: options.p2, leadsPerSide, bringCount })} />);
+      const [near] = screen.getAllByRole('button', { name: /^Trick/ });
+      expect(near).toHaveTextContent('Trick (Zoroark-Hisui)');
+      expect(near).toHaveTextContent('played');
+      expect(near).toHaveAttribute('aria-pressed', 'true');
+      const [disguise] = screen.getAllByRole('button', { name: /^Kingambit/ });
+      expect(disguise).not.toHaveTextContent('played');
+      expect(disguise).toHaveAttribute('aria-pressed', 'false');
     });
 
     test('a format without Team Preview does not say "team preview", and says the pick moves the lead to the front', () => {

@@ -38,7 +38,7 @@ export interface StoredBringRanking {
 }
 
 // Bump when the engine's numbers change meaning: persisted results of another version never resurface.
-const EVAL_ENGINE_CACHE_VERSION = 84;
+const EVAL_ENGINE_CACHE_VERSION = 85;
 
 const WIN_PATHS_STORE_VERSION = 1;
 
@@ -59,7 +59,7 @@ export function evalStoreKey(
   return `${versionTag()}|${cacheKey}|d${depth}s${samples}m${mode}t${teraKey(tera)}`;
 }
 
-function digest(text: string): string {
+export function digest(text: string): string {
   let low = 0x811c9dc5;
   let high = 0x01000193;
   for (let index = 0; index < text.length; index++) {

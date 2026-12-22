@@ -19,6 +19,7 @@ export { resolveHiddenPowerType, typedHiddenPowerId, withHiddenPowerType, HP_TYP
 export { toId, sideIndex } from './ids.ts';
 export type { SideId } from './ids.ts';
 export { isSitrusBerry, sitrusKeptAt } from './inference/item-triggers.ts';
+export { undisguisedLog } from './inference/standing-body.ts';
 export { inferOpponentTeam } from './opponent-inferrer.ts';
 export { withStandIns, missingBodies, generatesTeam } from './team/stand-ins.ts';
 export { parseReplayLog, parseReplayLogWithObservations } from './protocol-parser.ts';

@@ -5,6 +5,7 @@ import type { ChoiceLockContext } from '../choice-lock.ts';
 import type { TurnAlignmentRecord } from '../hax-alignment.ts';
 import type { BranchChoiceErrorLog, PokemonIdent, SimBattle } from './types.ts';
 import { reorderForLeads, trimTeamsToBring } from './team-order.ts';
+import { partyOfDisguises } from './party-order.ts';
 import { extractLeads } from './protocol-choices.ts';
 import { hasForceSwitch } from './corrections.ts';
 import { recordVolatilesAtExit } from './exit-volatiles.ts';
@@ -82,14 +83,18 @@ export interface ReconstructionSession {
 export function orderTeams(params: ReconstructParams): { orderedP1: PokemonSet[]; orderedP2: PokemonSet[] } {
   const { p1Leads, p2Leads } = extractLeads(params.replayLog);
   const rules = logRules(params.replayLog);
-  const leadsFor = (replayLeads: PokemonIdent[], override: string[] | null | undefined): PokemonIdent[] =>
-    override && override.length > 0 ? override.map(name => ({ name, species: name })) : replayLeads;
-  const { p1: orderedP1, p2: orderedP2 } = trimTeamsToBring(
-    reorderForLeads(params.p1Team, leadsFor(p1Leads, params.leadOverride?.p1), rules),
-    reorderForLeads(params.p2Team, leadsFor(p2Leads, params.leadOverride?.p2), rules),
-    params.bringOnly, rules,
-  );
-  return { orderedP1, orderedP2 };
+  const pickedLeads = (side: 'p1' | 'p2'): PokemonIdent[] => (params.leadOverride?.[side] ?? []).map(name => ({ name, species: name }));
+  const teamsUnder = (leads: { p1: PokemonIdent[]; p2: PokemonIdent[] }) =>
+    trimTeamsToBring(reorderForLeads(params.p1Team, leads.p1, rules), reorderForLeads(params.p2Team, leads.p2, rules), params.bringOnly, rules);
+  const played = { p1: p1Leads, p2: p2Leads };
+  const picked = { p1: pickedLeads('p1'), p2: pickedLeads('p2') };
+  const teams = teamsUnder({ p1: picked.p1.length > 0 ? picked.p1 : p1Leads, p2: picked.p2.length > 0 ? picked.p2 : p2Leads });
+  const loggedTeams = teamsUnder(played);
+  const partyOf = (side: 'p1' | 'p2') => {
+    const proven = partyOfDisguises(loggedTeams[side], params.replayLog, side, played[side].length, rules);
+    return proven ? reorderForLeads(proven, picked[side], rules) : teams[side];
+  };
+  return { orderedP1: partyOf('p1'), orderedP2: partyOf('p2') };
 }
 
 export type SessionStreams = Pick<

@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { allTurnEvents, type EvalResult, summarizeTurn } from '@fulllifegames/eval-engine';
+import { allTurnEvents, detectRolls, type EvalResult, summarizeTurn } from '@fulllifegames/eval-engine';
 import type { TurnSnapshot } from '@fulllifegames/replay-core';
 import {
   analyzeTurnAt,
+  buildAnalysisContext,
   computeGameReportData,
   turnFaintedFraction,
   type AnalysisGraphData,
@@ -107,6 +108,21 @@ describe('analysis-context', () => {
       expect(walk?.analyses[0]?.p1.forcedWin?.announce).toBe(true);
       expect(walk?.analyses[1]?.p1.forcedWin?.announce).toBe(false);
     });
+  });
+
+  test('a disguised body is read as itself: the actives, the move history and the roll of its hit', () => {
+    const log = [
+      '|gametype|singles', '|player|p1|Alice|', '|player|p2|Bob|', '|gen|9', '|poke|p1|Zoroark-Hisui, M|', '|poke|p1|Kingambit, M|', '|poke|p2|Snorlax, M|', '|teampreview', '|start',
+      '|switch|p1a: Kingambit|Kingambit, M|100/100', '|switch|p2a: Snorlax|Snorlax, M|100/100', '|turn|1',
+      '|move|p1a: Kingambit|Hyper Voice|p2a: Snorlax', '|-crit|p2a: Snorlax', '|-damage|p2a: Snorlax|60/100', '|move|p2a: Snorlax|Tackle|p1a: Kingambit', '|-damage|p1a: Kingambit|60/100', '|replace|p1a: Trick|Zoroark-Hisui, M', '|upkeep', '|turn|2',
+    ].join('\n');
+    const played = [{ p1: { kind: 'move' as const, name: 'Hyper Voice' }, p2: { kind: 'move' as const, name: 'Tackle' } }];
+    const turnEventsIndex = allTurnEvents(log);
+    const context = buildAnalysisContext({ snapshots: parseReplayLog(log), turnEventsIndex, graphPlayed: played, replayGen: 9, mod: undefined });
+    expect(context.activesForTurn(1)).toMatchObject({ p1: 'Zoroark-Hisui', p2: 'Snorlax' });
+    expect(context.playedHistory.p1[0]).toMatchObject({ attacker: 'Zoroark-Hisui', moveId: 'hypervoice', defender: 'Snorlax' });
+    expect(context.playedHistory.p2[0]).toMatchObject({ attacker: 'Snorlax', defender: 'Zoroark-Hisui' });
+    expect(detectRolls(turnEventsIndex[1], context.snapshots[0], 9).hits.map(hit => [hit.attacker, hit.target])).toEqual([['Zoroark-Hisui', 'Snorlax'], ['Snorlax', 'Zoroark-Hisui']]);
   });
 
   describe('analyzeTurnAt passes the rolls of the turn', () => {

@@ -231,7 +231,7 @@ function snapshotSideOptions(
   bringOnly: { p1: string[]; p2: string[] } | null | undefined, teraAllowed: boolean, mod?: RulesMod,
 ): SnapshotSideOptions {
   const rules: GameRules = { gen, mod };
-  const pokemon = snapshot[side].pokemon;
+  const { pokemon } = (snapshot.standing ?? snapshot)[side];
   const actives = fieldRow(pokemon);
   const setFor = (mon: PokemonSnapshot) =>
     team.find(set => set.species === mon.speciesForme || set.name === mon.name);

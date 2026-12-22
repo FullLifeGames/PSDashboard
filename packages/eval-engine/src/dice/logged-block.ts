@@ -171,7 +171,9 @@ function identsBySlot(battle: Battle, log: readonly string[]): Map<string, Set<s
     set.add(`${side}:${toId(name)}`);
     bySlot.set(slot, set);
   };
-  for (const side of battle.sides.slice(0, 2)) for (const body of side.active) if (body) add(body.getSlot(), side.id, body.name);
+  for (const side of battle.sides.slice(0, 2)) for (const body of side.active) if (body) {
+    for (const seen of [body, body.illusion ?? body]) add(body.getSlot(), side.id, seen.name);
+  }
   for (const line of log) {
     const match = line.match(/^\|(?:switch|drag|replace)\|(p[12])([a-d]): ?([^|]*)\|/);
     if (match) add(`${match[1]}${match[2]}`, match[1], match[3]);

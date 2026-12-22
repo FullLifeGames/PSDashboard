@@ -2,7 +2,7 @@
 
 import { calculate, Move, type Pokemon } from '@smogon/calc';
 import type { PokemonSet } from '@pkmn/sim';
-import { type DamageObservation, type OpponentTeamInfo, typedHiddenPowerId, inferOpponentTeam, itemSetValue, replayRules, toId, calcGenerationFor, dexOf, dexOfCalc, choiceItems, type RulesDex, type CalcGeneration, abilityStateAtHit, fieldOf, historyPower, poweredMove } from '@fulllifegames/replay-core';
+import { type DamageObservation, type OpponentTeamInfo, typedHiddenPowerId, undisguisedLog, inferOpponentTeam, itemSetValue, replayRules, toId, calcGenerationFor, dexOf, dexOfCalc, choiceItems, type RulesDex, type CalcGeneration, abilityStateAtHit, fieldOf, historyPower, poweredMove } from '@fulllifegames/replay-core';
 import { attackerAtUse, calcPokemon, type CalcBody } from './calc/body.ts';
 import { defenderAbilities, defenderItems, formeAbility, isBodyOf, pricedSpecies, type DefenderRead } from './choice-lock-defender.ts';
 import { calcMove } from './calc/move.ts';
@@ -15,7 +15,7 @@ interface TrailState { species: string; moves: string[]; itemDisturbed: boolean;
 export type ChoiceLockTrails = Record<'p1' | 'p2', Map<number, TrailState | null>>;
 
 const bodyKey = (ident: string | undefined) => (ident ?? '').replace(/^(p[12])[a-d]?: /, '$1: ');
-const MOVE_ENDS = new Set(['switch', 'drag', 'replace', '', 'upkeep', 'turn']);
+const MOVE_ENDS = new Set(['switch', 'drag', '', 'upkeep', 'turn']);
 
 // A move always hands items over (Fling writes [from]move:); an ability does inside the receiver's move (Magician) or
 // right after the giver's silent -enditem (Pickpocket). Frisk writes at the frisker's entry, so it never counts.
@@ -52,7 +52,7 @@ function noteTrailItemLine(state: TrailState, line: string, handed: boolean) {
 export function buildChoiceLockTrails(replayLog: string): ChoiceLockTrails {
   const trails: ChoiceLockTrails = { p1: new Map(), p2: new Map() };
   const current: Record<'p1' | 'p2', TrailState | null> = { p1: null, p2: null };
-  const lines = replayLog.split('\n');
+  const lines = undisguisedLog(replayLog).split('\n');
   const handed = handOverLines(lines);
   for (const [index, line] of lines.entries()) {
     const entry = line.match(/^\|(?:switch|drag)\|(p[12])[a-d]?:[^|]*\|([^,|]+)/);
@@ -103,43 +103,19 @@ export interface ProtocolHeldItem {
   touched: boolean;
 }
 interface HeldState { side: 'p1' | 'p2'; species: string; item: string | null; moves: string[] }
-interface SlotEntry { key: string; item: string | null; moves: string[]; touched: boolean }
-type HeldWalk = { bodies: Map<string, HeldState>; touched: Set<HeldState>; slots: Map<string, SlotEntry> };
+type HeldWalk = { bodies: Map<string, HeldState>; touched: Set<HeldState> };
 
 const heldBody = (walk: HeldWalk, ident: string | undefined) => walk.bodies.get(bodyKey(ident));
 
-function namedBody(walk: HeldWalk, parts: string[]) {
-  const ident = parts[2]?.match(/^(p[12])([a-d])?: (.+)$/);
+function shownBody(walk: HeldWalk, parts: string[]): HeldState | null {
+  const ident = parts[2]?.match(/^(p[12])[a-d]?: (.+)$/);
   if (!ident) return null;
-  const key = `${ident[1]}: ${ident[3]}`;
+  const key = `${ident[1]}: ${ident[2]}`;
   const species = (parts[3] ?? '').split(',')[0].trim();
   const body = walk.bodies.get(key) ?? { side: ident[1] as 'p1' | 'p2', species, item: null, moves: [] };
   body.species = species;
   walk.bodies.set(key, body);
-  return { key, body, slot: `${ident[1]}${ident[2] ?? 'a'}` };
-}
-
-function noteHeldEntry(walk: HeldWalk, parts: string[]) {
-  const named = namedBody(walk, parts);
-  if (!named) return;
-  const { key, body, slot } = named;
-  walk.slots.set(slot, { key, item: body.item, moves: body.moves, touched: walk.touched.has(body) });
-  body.moves = [];
-}
-
-// An Illusion breaks: the lines since the slot's last entry were the Zoroark's, written under the imitated body's name.
-function noteHeldReplace(walk: HeldWalk, parts: string[]) {
-  const named = namedBody(walk, parts);
-  if (!named) return;
-  const entry = walk.slots.get(named.slot);
-  const disguise = entry && walk.bodies.get(entry.key);
-  walk.slots.set(named.slot, { key: named.key, item: named.body.item, moves: named.body.moves, touched: walk.touched.has(named.body) });
-  if (!entry || !disguise || disguise === named.body) return;
-  if (disguise.item !== entry.item && disguise.item !== null) setHeld(walk, named.body, disguise.item);
-  named.body.moves = disguise.moves;
-  disguise.item = entry.item;
-  disguise.moves = entry.moves;
-  if (!entry.touched) walk.touched.delete(disguise);
+  return body;
 }
 
 function setHeld(walk: HeldWalk, body: HeldState, item: string) {
@@ -163,14 +139,17 @@ function noteHeldItemLine(walk: HeldWalk, parts: string[], handed: boolean) {
 /** Per boundary turn: each body shown so far in order of entry, its item, and whether the block before changed it. */
 export function buildProtocolHeldItems(replayLog: string): Map<number, ProtocolHeldItem[]> {
   const out = new Map<number, ProtocolHeldItem[]>();
-  const walk: HeldWalk = { bodies: new Map(), touched: new Set(), slots: new Map() };
-  const lines = replayLog.split('\n');
+  const walk: HeldWalk = { bodies: new Map(), touched: new Set() };
+  const lines = undisguisedLog(replayLog).split('\n');
+  const shown = replayLog.split('\n').filter(line => !line.startsWith('|replace|'));
   const handed = handOverLines(lines);
   for (const [index, line] of lines.entries()) {
     const parts = line.split('|');
-    if (parts[1] === 'switch' || parts[1] === 'drag') noteHeldEntry(walk, parts);
-    else if (parts[1] === 'replace') noteHeldReplace(walk, parts);
-    else if (parts[1] === '-item' || parts[1] === '-enditem') noteHeldItemLine(walk, parts, handed.has(index));
+    if (parts[1] === 'switch' || parts[1] === 'drag') {
+      shownBody(walk, (shown[index] ?? line).split('|'));
+      const body = shownBody(walk, parts);
+      if (body) body.moves = [];
+    } else if (parts[1] === '-item' || parts[1] === '-enditem') noteHeldItemLine(walk, parts, handed.has(index));
     else if (parts[1] === 'move') {
       const body = heldBody(walk, parts[2]);
       const moveId = toId(parts[3] ?? '');

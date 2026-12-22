@@ -1,3 +1,5 @@
+import { undisguisedLog } from '@fulllifegames/replay-core';
+
 // replacement-capture-sweep.spec.ts holds the capture hook to this read of the protocol.
 
 /** One request round: the slots a knockout leaves open when its first replacement enters, and the species sent in. */
@@ -18,7 +20,7 @@ export function replacementRounds(log: string): ReplacementRound[] {
   let pending = new Set<string>();
   let filling: Set<string> | null = null;
   let current: ReplacementRound | null = null;
-  for (const line of log.replace(/\r\n/g, '\n').split('\n')) {
+  for (const line of undisguisedLog(log).split('\n')) {
     const turnLine = line.match(/^\|turn\|(\d+)/);
     if (turnLine) {
       turn = Number(turnLine[1]);

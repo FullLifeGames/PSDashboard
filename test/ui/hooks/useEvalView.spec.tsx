@@ -382,6 +382,18 @@ describe('useEvalView', () => {
   });
 });
 
+test.each(['singles', 'doubles'] as const)('the sets that arrive with the Smogon data clear the graph before Always on starts, %s', kind => {
+  const { evaluation, spies } = evaluationOf({ prefs: { autoAnalyze: true } });
+  const view = (smogonPending: boolean, setsFingerprint: string) =>
+    inputs(evaluation, { replayGameType: kind, evalIsDoubles: kind === 'doubles', smogonPending, setsFingerprint });
+  const { rerender } = renderHook((props: EvalViewInputs) => useEvalView(props), { initialProps: view(true, 'fp1') });
+  spies.clearGraph.mockClear();
+  rerender(view(false, 'fp1|sets:ab'));
+  expect(spies.clearGraph).toHaveBeenCalledTimes(1);
+  expect(spies.runGraphSweep).toHaveBeenCalledTimes(1);
+  expect(spies.clearGraph.mock.invocationCallOrder[0]).toBeLessThan(spies.runGraphSweep.mock.invocationCallOrder[0]);
+});
+
 describe.each(['singles', 'doubles'] as const)('a variation position, %s', kind => {
   const fixture = replayFixture(kind);
   const at = (evaluation: Evaluation, overrides: Partial<EvalViewInputs> = {}) => inputs(evaluation, {
