@@ -97,11 +97,11 @@ function cacheOf(scene: Scene, threat: (attacker: Pokemon) => PairThreat): Match
   return Object.assign(createMatchupCache('standard'), { get: (key: string) => bySide[key.startsWith('p1:') ? 0 : 1] });
 }
 
-interface Frame { name: string; rates: Rates; foeExtra?: string[]; stage?: number; yesOrNo?: true; twoFoes?: true; laterTurns?: true; read: (scene: Scene, threat: (attacker: Pokemon) => PairThreat) => unknown }
+interface Frame { name: string; rates: Rates; foeExtra?: string[]; foeHp?: number; stage?: number; yesOrNo?: true; twoFoes?: true; laterTurns?: true; read: (scene: Scene, threat: (attacker: Pokemon) => PairThreat) => unknown }
 
 const MATCHUP_FRAMES: Frame[] = [
   { name: 'the tie of a pair', rates: { user: 2, foe: 2 }, yesOrNo: true, read: (scene, threat) => matchupTerms(scene.battle, cacheOf(scene, threat)).matchup },
-  { name: 'a healer taken down before it heals', rates: { user: 1, foe: 0.4 }, foeExtra: ['softboiled'], read: (scene, threat) => matchupTerms(scene.battle, cacheOf(scene, threat)) },
+  { name: 'a healer taken down before it heals', rates: { user: 0.4, foe: 0.6 }, foeExtra: ['softboiled'], foeHp: 0.3, read: (scene, threat) => matchupTerms(scene.battle, cacheOf(scene, threat)) },
   { name: 'a sweep that rests on the tie', rates: { user: 0.7, foe: 1 }, stage: 1, read: (scene, threat) => sweepCells(scene.userSide, scene.battle, threat, new Set()) },
   { name: 'the fast cell of a sweep', rates: { user: 0.42, foe: 0.6 }, stage: 3, read: (scene, threat) => sweepCells(scene.userSide, scene.battle, threat, new Set()) },
 ];
@@ -221,6 +221,7 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
       return scenesOf.filter(({ id, acted }) => (!acted || view.doubles || !frame.twoFoes) && (acted || !frame.laterTurns || !firstTurnOnly(view.dex, id))).flatMap(({ id, against, userSide, acted }) => {
         const scene = pairScene(view, id, against, userSide, ['splash'], frame.foeExtra ?? [], acted);
         if (frame.stage) for (const body of scene.battle.sides[userSide].active) body!.boosts.atk = frame.stage;
+        if (frame.foeHp) for (const body of scene.battle.sides[1 - userSide].active) body!.sethp(Math.floor(body!.maxhp * frame.foeHp));
         const foeMoves = against.filter(reply => moves.includes(reply));
         const foeFinishes = foeMoves.length > 0 && frame.rates.foe >= 1;
         const read = (flags: [Flags, Flags]): string => JSON.stringify(frame.read(scene, scene.threatWith(flags, frame.rates)));

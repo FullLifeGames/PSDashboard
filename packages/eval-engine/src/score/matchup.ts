@@ -178,11 +178,13 @@ export function matchupTerms(
       const firstB = firstOf(threat, a, b, inputs.effHp(b), () => bestMoveId(threatA, viewA, viewB));
       const duel: Duel = { threat, a, b, viewA, viewB };
       const opening = () => openingEdge(duel, inputs.effHp(a), inputs.effHp(b));
-      const sideA = unhealedIfBeaten(inputs.raceSideOf(a, fracA, firstA), fracB, () => { const edge = opening(); return movesFirst(b, a, edge.b, edge.a, battle); });
-      const sideB = unhealedIfBeaten(inputs.raceSideOf(b, fracB, firstB), fracA, () => { const edge = opening(); return movesFirst(a, b, edge.a, edge.b, battle); });
+      const [livingA, livingB] = [inputs.raceSideOf(a, fracA, firstA), inputs.raceSideOf(b, fracB, firstB)];
+      const whileAlive = raceClocks(livingA, livingB);
+      const sideA = unhealedIfBeaten(livingA, fracB, () => { const edge = opening(); return movesFirst(b, a, edge.b, edge.a, battle); });
+      const sideB = unhealedIfBeaten(livingB, fracA, () => { const edge = opening(); return movesFirst(a, b, edge.a, edge.b, battle); });
       const clocks = raceClocks(sideA, sideB);
-      bestAnswerToP2.set(b, Math.max(bestAnswerToP2.get(b) ?? -Infinity, clocks.effFracA - clocks.effFracB));
-      bestAnswerToP1.set(a, Math.max(bestAnswerToP1.get(a) ?? -Infinity, clocks.effFracB - clocks.effFracA));
+      bestAnswerToP2.set(b, Math.max(bestAnswerToP2.get(b) ?? -Infinity, whileAlive.effFracA - whileAlive.effFracB));
+      bestAnswerToP1.set(a, Math.max(bestAnswerToP1.get(a) ?? -Infinity, whileAlive.effFracB - whileAlive.effFracA));
       const sign = pairSign(duel, sideA, sideB, clocks, battle);
       const weight = a.isActive && b.isActive ? EVAL_WEIGHTS.activePair : 1;
       sum += weight * pairValue(sign, inputs.effHp(a), inputs.effHp(b));
