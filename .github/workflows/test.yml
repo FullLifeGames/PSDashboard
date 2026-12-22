@@ -193,6 +193,7 @@ jobs:
               packages/eval-engine/test/contact-price.spec.ts
               packages/eval-engine/test/contact.contact-race.spec.ts
               packages/eval-engine/test/damage-calc.spec.ts
+              packages/eval-engine/test/damage-modifiers.spec.ts
               packages/eval-engine/test/delay-facts.spec.ts
               packages/eval-engine/test/dex-facts-protect.spec.ts
               packages/eval-engine/test/dex-readers-sweep.spec.ts

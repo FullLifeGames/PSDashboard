@@ -75,7 +75,7 @@ function pairKey(
   const foe = context.half(defender, 'foe', () => foeKey(defender));
   // A halving move prices off the defender's current HP: the pair keys on it, or the first position to ask freezes it.
   const liveHp = slots.some(slot => HALVING_MOVES.has(slot.id)) ? `:${defender.hp}` : '';
-  return `${user}>${foe}${liveHp}${axisKey(attacker, defender, slots)}${landedKey(answers)}${stepKey(context, attacker, defender, slots)}${context.suffix(attacker, defender)}`;
+  return `${attacker.side.id}:${user}>${foe}${liveHp}${axisKey(attacker, defender, slots)}${landedKey(answers)}${stepKey(context, attacker, defender, slots)}${context.suffix(attacker, defender)}`;
 }
 
 function userKey(attacker: Pokemon, slots: Pokemon['moveSlots']): string {
