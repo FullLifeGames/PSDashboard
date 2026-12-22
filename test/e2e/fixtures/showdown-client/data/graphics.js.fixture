@@ -1,4 +1,4 @@
-"use strict";function _inheritsLoose(t,o){t.prototype=Object.create(o.prototype),t.prototype.constructor=t,_setPrototypeOf(t,o);}function _setPrototypeOf(t,e){return _setPrototypeOf=Object.setPrototypeOf?Object.setPrototypeOf.bind():function(t,e){return t.__proto__=e,t;},_setPrototypeOf(t,e);}/**
+"use strict";var _excluded=["top"];function _objectWithoutPropertiesLoose(r,e){if(null==r)return{};var t={};for(var n in r)if({}.hasOwnProperty.call(r,n)){if(-1!==e.indexOf(n))continue;t[n]=r[n];}return t;}function _inheritsLoose(t,o){t.prototype=Object.create(o.prototype),t.prototype.constructor=t,_setPrototypeOf(t,o);}function _setPrototypeOf(t,e){return _setPrototypeOf=Object.setPrototypeOf?Object.setPrototypeOf.bind():function(t,e){return t.__proto__=e,t;},_setPrototypeOf(t,e);}/**
  * Pokemon Showdown Battle Animations
  *
  * There are the specific resource files and scripts for misc animations
@@ -1537,7 +1537,7 @@ removeEffect=function removeEffect(pokemon,id,instant){
 return pokemon.sprite.removeEffect(id,instant);
 };_proto.
 addEffect=function addEffect(pokemon,id,instant){
-return pokemon.sprite.addEffect(id,instant);
+return pokemon.sprite.addEffect(id,instant,pokemon.volatiles[id]);
 };_proto.
 animSummon=function animSummon(pokemon,slot,instant){
 return pokemon.sprite.animSummon(pokemon,slot,instant);
@@ -1802,6 +1802,9 @@ if(this.$el)this.$el.remove();
 this.$el=null;
 this.scene=null;
 };_proto2.
+setVisibility=function setVisibility(visible){var _this$$el;
+(_this$$el=this.$el)==null||_this$$el.css('visibility',visible?'':'hidden');
+};_proto2.
 delay=function delay(time){
 this.$el.delay(time);
 return this;
@@ -1826,6 +1829,7 @@ return this;
 
 
 PokemonSprite=function(_Sprite2){
+
 
 
 
@@ -2193,7 +2197,7 @@ y:this.y,
 z:this.z
 },this.sp));
 
-for(var id in pokemon.volatiles)this.addEffect(id,true);
+for(var id in pokemon.volatiles)this.addEffect(id,true,pokemon.volatiles[id]);
 for(var _id2 in pokemon.turnstatuses)this.addEffect(_id2,true);
 for(var _id3 in pokemon.movestatuses)this.addEffect(_id3,true);
 };_proto3.
@@ -2513,7 +2517,48 @@ $statbar.remove();
 });
 }
 };_proto3.
-animFaint=function animFaint(pokemon){var _this7=this;
+setVisibility=function setVisibility(visible){var _this$$sub;
+_Sprite2.prototype.setVisibility.call(this,visible);
+(_this$$sub=this.$sub)==null||_this$$sub.css('visibility',visible?'':'hidden');
+};_proto3.
+animCommander=function animCommander(partner){var _this7=this;
+var start=this.scene.pos(this,this.sp);
+if(!partner){
+this.$el.stop(true,false);
+this.$el.css(Object.assign({},start,{opacity:this.$sub?0.3:1}));
+this.setVisibility(true);
+return;
+}
+if(!this.scene.animating){
+this.setVisibility(false);
+return;
+}
+
+this.$el.delay(this.scene.timeOffset+500/this.scene.acceleration);
+var land=this.scene.pos(partner,this.sp);
+var jump=function(from,end,height,duration){
+var top=end.top,position=_objectWithoutPropertiesLoose(end,_excluded);
+_this7.$el.animate(position,{
+duration:duration/_this7.scene.acceleration,
+easing:'linear',
+progress:function(_animation,t){
+
+var baseline=from.top+(top-from.top)*t;
+_this7.$el.css('top',baseline-4*height*t*(1-t));
+}
+});
+};
+var hop=Object.assign({},
+start,{
+left:start.left+(land.left-start.left)*0.15,
+top:start.top+(land.top-start.top)*0.15});
+
+jump(start,hop,12,200);
+jump(hop,land,50,500);
+this.$el.promise().done(function(){return _this7.setVisibility(false);});
+this.scene.waitFor(this.$el);
+};_proto3.
+animFaint=function animFaint(pokemon){var _this8=this;
 this.removeSub();
 if(!this.scene.animating){
 this.$el.remove();
@@ -2534,7 +2579,7 @@ opacity:0
 },'accel');
 this.scene.waitFor(this.$el);
 this.$el.promise().done(function(){
-_this7.$el.remove();
+_this8.$el.remove();
 });
 
 var $statbar=this.$statbar;
@@ -2552,7 +2597,7 @@ $statbar.remove();
 
 
 
-animTransform=function animTransform(pokemon,useSpeciesAnim,isPermanent){var _this8=this;
+animTransform=function animTransform(pokemon,useSpeciesAnim,isPermanent){var _this9=this;
 if(!this.scene.animating&&!isPermanent)return;
 var sp=Dex.getSpriteData(pokemon,this.isFrontSprite,{
 gen:this.scene.gen,
@@ -2630,15 +2675,15 @@ yscale:0,
 xscale:0,
 opacity:0.3
 },oldsp),300,function(){
-if(_this8.cryurl&&doCry){
-BattleSound.playEffect(_this8.cryurl);
+if(_this9.cryurl&&doCry){
+BattleSound.playEffect(_this9.cryurl);
 }
-_this8.$el.replaceWith($newEl);
-_this8.$el=$newEl;
-_this8.$el.animate(scene.pos({
-x:_this8.x,
-y:_this8.y,
-z:_this8.z,
+_this9.$el.replaceWith($newEl);
+_this9.$el=$newEl;
+_this9.$el.animate(scene.pos({
+x:_this9.x,
+y:_this9.y,
+z:_this9.z,
 opacity:1
 },sp),300);
 });
@@ -2665,15 +2710,18 @@ time:300
 });
 }
 };_proto3.
-addEffect=function addEffect(id,instant){
+addEffect=function addEffect(id,instant,effect){
 if(id in this.effects){
 this.pokeEffect(id);
 return;
 }
 var spriten=+this.isFrontSprite;
-if(id==='substitute'||id==='shedtail'){
+switch(id){
+case'substitute':
+case'shedtail':
 this.animSub(instant);
-}else if(id==='leechseed'){
+break;
+case'leechseed':{
 var pos1={
 display:'block',
 x:this.x-30,
@@ -2706,7 +2754,9 @@ this.scene.$spritesFront[spriten].append(leechseed1.$el);
 this.scene.$spritesFront[spriten].append(leechseed2.$el);
 this.scene.$spritesFront[spriten].append(leechseed3.$el);
 this.effects['leechseed']=[leechseed1,leechseed2,leechseed3];
-}else if(id==='protect'||id==='magiccoat'){
+break;
+}
+case'protect':case'magiccoat':{
 var protect=new Sprite(BattleEffects.protect,{
 display:'block',
 x:this.x,
@@ -2725,12 +2775,26 @@ time:instant?0:400
 opacity:0.4,
 time:instant?0:300
 });
+break;
+}
+case'commanding':{
+var partner=effect==null?void 0:effect[1];
+if(partner){
+if(instant){
+this.setVisibility(false);
+}else{
+this.animCommander(partner.sprite);
+}
+}
+break;
+}
 }
 };_proto3.
 
 removeEffect=function removeEffect(id,instant){
 if(id==='formechange')this.removeTransform();
 if(id==='substitute')this.animSubFade(instant);
+if(id==='commanding')this.animCommander(null);
 if(this.effects[id]){for(var _i30=0,_this$effects$id2=
 this.effects[id];_i30<_this$effects$id2.length;_i30++){var sprite=_this$effects$id2[_i30];sprite.destroy();}
 delete this.effects[id];
@@ -2740,6 +2804,7 @@ clearEffects=function clearEffects(){
 for(var id in this.effects)this.removeEffect(id,true);
 this.animSubFade(true);
 this.removeTransform();
+this.animCommander(null);
 };_proto3.
 
 dogarsCheck=function dogarsCheck(pokemon){
@@ -2930,7 +2995,7 @@ $hptext.html(pokemon.hpWidth(100)+"%");
 $hptext.show();
 $hptextborder.show();
 }
-};return PokemonSprite;}(Sprite);PokemonSprite.statusTable={formechange:null,typechange:null,typeadd:null,dynamax:['Dynamaxed','good'],trapped:null,throatchop:['Throat Chop','bad'],confusion:['Confused','bad'],healblock:['Heal Block','bad'],yawn:['Drowsy','bad'],flashfire:['Flash Fire','good'],imprison:['Imprisoning foe','good'],autotomize:['Lightened','neutral'],miracleeye:['Miracle Eye','bad'],foresight:['Foresight','bad'],telekinesis:['Telekinesis','neutral'],transform:['Transformed','neutral'],powertrick:['Power Trick','neutral'],curse:['Curse','bad'],nightmare:['Nightmare','bad'],attract:['Infatuation','bad'],torment:['Torment','bad'],taunt:['Taunt','bad'],disable:['Disable','bad'],embargo:['Embargo','bad'],ingrain:['Ingrain','good'],aquaring:['Aqua Ring','good'],stockpile1:['Stockpile','good'],stockpile2:['Stockpile&times;2','good'],stockpile3:['Stockpile&times;3','good'],perish0:['Perish now','bad'],perish1:['Perish next turn','bad'],perish2:['Perish in 2','bad'],perish3:['Perish in 3','bad'],airballoon:['Balloon','good'],leechseed:['Leech Seed','bad'],encore:['Encore','bad'],mustrecharge:['Must recharge','bad'],bide:['Bide','good'],magnetrise:['Magnet Rise','good'],smackdown:['Smack Down','bad'],focusenergy:['Critical Hit Boost','good'],dragoncheer:['Critical Hit Boost','good'],slowstart:['Slow Start','bad'],protosynthesisatk:['Protosynthesis: Atk','good'],protosynthesisdef:['Protosynthesis: Def','good'],protosynthesisspa:['Protosynthesis: SpA','good'],protosynthesisspd:['Protosynthesis: SpD','good'],protosynthesisspe:['Protosynthesis: Spe','good'],quarkdriveatk:['Quark Drive: Atk','good'],quarkdrivedef:['Quark Drive: Def','good'],quarkdrivespa:['Quark Drive: SpA','good'],quarkdrivespd:['Quark Drive: SpD','good'],quarkdrivespe:['Quark Drive: Spe','good'],fallen1:['Fallen: 1','good'],fallen2:['Fallen: 2','good'],fallen3:['Fallen: 3','good'],fallen4:['Fallen: 4','good'],fallen5:['Fallen: 5','good'],noretreat:['No Retreat','bad'],octolock:['Octolock','bad'],tarshot:['Tar Shot','bad'],saltcure:['Salt Cure','bad'],syrupbomb:['Syrupy','bad'],doomdesire:null,futuresight:null,mimic:['Mimic','good'],watersport:['Water Sport','good'],mudsport:['Mud Sport','good'],substitute:null,uproar:['Uproar','neutral'],rage:['Rage','neutral'],roost:['Landed','neutral'],protect:['Protect','good'],quickguard:['Quick Guard','good'],wideguard:['Wide Guard','good'],craftyshield:['Crafty Shield','good'],matblock:['Mat Block','good'],maxguard:['Max Guard','good'],helpinghand:['Helping Hand','good'],magiccoat:['Magic Coat','good'],destinybond:['Destiny Bond','good'],snatch:['Snatch','good'],grudge:['Grudge','good'],charge:['Charge','good'],endure:['Endure','good'],focuspunch:['Focusing','neutral'],shelltrap:['Trap set','neutral'],powder:['Powder','bad'],electrify:['Electrify','bad'],glaiverush:['Glaive Rush','bad'],ragepowder:['Rage Powder','good'],followme:['Follow Me','good'],instruct:['Instruct','neutral'],beakblast:['Beak Blast','neutral'],laserfocus:['Laser Focus','good'],spotlight:['Spotlight','neutral'],itemremoved:null,bind:['Bind','bad'],clamp:['Clamp','bad'],firespin:['Fire Spin','bad'],infestation:['Infestation','bad'],magmastorm:['Magma Storm','bad'],sandtomb:['Sand Tomb','bad'],snaptrap:['Snap Trap','bad'],thundercage:['Thunder Cage','bad'],whirlpool:['Whirlpool','bad'],wrap:['Wrap','bad'],mist:['Mist','good'],lightscreen:['Light Screen','good'],reflect:['Reflect','good']};
+};return PokemonSprite;}(Sprite);PokemonSprite.statusTable={formechange:null,typechange:null,typeadd:null,dynamax:['Dynamaxed','good'],trapped:null,commanding:null,throatchop:['Throat Chop','bad'],confusion:['Confused','bad'],healblock:['Heal Block','bad'],yawn:['Drowsy','bad'],flashfire:['Flash Fire','good'],imprison:['Imprisoning foe','good'],autotomize:['Lightened','neutral'],miracleeye:['Miracle Eye','bad'],foresight:['Foresight','bad'],telekinesis:['Telekinesis','neutral'],transform:['Transformed','neutral'],powertrick:['Power Trick','neutral'],curse:['Curse','bad'],nightmare:['Nightmare','bad'],attract:['Infatuation','bad'],torment:['Torment','bad'],taunt:['Taunt','bad'],disable:['Disable','bad'],embargo:['Embargo','bad'],ingrain:['Ingrain','good'],aquaring:['Aqua Ring','good'],stockpile1:['Stockpile','good'],stockpile2:['Stockpile&times;2','good'],stockpile3:['Stockpile&times;3','good'],perish0:['Perish now','bad'],perish1:['Perish next turn','bad'],perish2:['Perish in 2','bad'],perish3:['Perish in 3','bad'],airballoon:['Balloon','good'],leechseed:['Leech Seed','bad'],encore:['Encore','bad'],mustrecharge:['Must recharge','bad'],bide:['Bide','good'],magnetrise:['Magnet Rise','good'],smackdown:['Smack Down','bad'],focusenergy:['Critical Hit Boost','good'],dragoncheer:['Critical Hit Boost','good'],slowstart:['Slow Start','bad'],protosynthesisatk:['Protosynthesis: Atk','good'],protosynthesisdef:['Protosynthesis: Def','good'],protosynthesisspa:['Protosynthesis: SpA','good'],protosynthesisspd:['Protosynthesis: SpD','good'],protosynthesisspe:['Protosynthesis: Spe','good'],quarkdriveatk:['Quark Drive: Atk','good'],quarkdrivedef:['Quark Drive: Def','good'],quarkdrivespa:['Quark Drive: SpA','good'],quarkdrivespd:['Quark Drive: SpD','good'],quarkdrivespe:['Quark Drive: Spe','good'],fallen1:['Fallen: 1','good'],fallen2:['Fallen: 2','good'],fallen3:['Fallen: 3','good'],fallen4:['Fallen: 4','good'],fallen5:['Fallen: 5','good'],noretreat:['No Retreat','bad'],octolock:['Octolock','bad'],tarshot:['Tar Shot','bad'],saltcure:['Salt Cure','bad'],syrupbomb:['Syrupy','bad'],doomdesire:null,futuresight:null,mimic:['Mimic','good'],watersport:['Water Sport','good'],mudsport:['Mud Sport','good'],substitute:null,uproar:['Uproar','neutral'],rage:['Rage','neutral'],roost:['Landed','neutral'],protect:['Protect','good'],quickguard:['Quick Guard','good'],wideguard:['Wide Guard','good'],craftyshield:['Crafty Shield','good'],matblock:['Mat Block','good'],maxguard:['Max Guard','good'],helpinghand:['Helping Hand','good'],magiccoat:['Magic Coat','good'],destinybond:['Destiny Bond','good'],snatch:['Snatch','good'],grudge:['Grudge','good'],charge:['Charge','good'],endure:['Endure','good'],focuspunch:['Focusing','neutral'],shelltrap:['Trap set','neutral'],powder:['Powder','bad'],electrify:['Electrify','bad'],glaiverush:['Glaive Rush','bad'],ragepowder:['Rage Powder','good'],followme:['Follow Me','good'],instruct:['Instruct','neutral'],beakblast:['Beak Blast','neutral'],laserfocus:['Laser Focus','good'],spotlight:['Spotlight','neutral'],itemremoved:null,bind:['Bind','bad'],clamp:['Clamp','bad'],firespin:['Fire Spin','bad'],infestation:['Infestation','bad'],magmastorm:['Magma Storm','bad'],sandtomb:['Sand Tomb','bad'],snaptrap:['Snap Trap','bad'],thundercage:['Thunder Cage','bad'],whirlpool:['Whirlpool','bad'],wrap:['Wrap','bad'],mist:['Mist','good'],lightscreen:['Light Screen','good'],reflect:['Reflect','good']};
 
 
 
