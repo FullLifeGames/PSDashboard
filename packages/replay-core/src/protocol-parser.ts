@@ -9,10 +9,11 @@ import { noteAbilityState } from './protocol/hit-facts.ts';
 import { noteSurvivalMarker } from './protocol/survival-marker.ts';
 import { noteActivation, settleRacedFormes, settleScarfMovers } from './protocol/speed-evidence.ts';
 import { normalizeLineEndings } from './line-endings.ts';
+import { undisguisedLog } from './inference/standing-body.ts';
 
 /** The turn snapshots of a replay log. */
 export function parseReplayLog(log: string): TurnSnapshot[] {
-  return parseReplayLogWithObservations(log).snapshots;
+  return scan(normalizeLineEndings(log)).snapshots;
 }
 
 // A line reaches at most one evidence handler, in this fixed order.
@@ -43,18 +44,9 @@ function dispatch(state: ParserState, line: string) {
   }
 }
 
-/** One pass over the log: the handlers read the client before each line applies, then the line feeds it. */
-export function parseReplayLogWithObservations(rawLog: string): {
-  snapshots: TurnSnapshot[];
-  observations: DamageObservation[];
-  speedOrders: SpeedOrderObservation[];
-  hpEvidence: HiddenPowerEvidence[];
-} {
-  const log = normalizeLineEndings(rawLog);
+function scan(log: string): ParserState {
   const state = createParserState(log.match(/^\|tier\|([^|\n]+)/m)?.[1]);
-  const lines = log.split('\n');
-
-  for (const line of lines) {
+  for (const line of log.split('\n')) {
     state.currentTurnLines.push(line);
     dispatch(state, line);
     feedLine(state, line);
@@ -63,7 +55,19 @@ export function parseReplayLogWithObservations(rawLog: string): {
   settleScarfMovers(state);
   settleRacedFormes(state);
   appendFinalSnapshot(state);
+  return state;
+}
 
-  const { snapshots, observations, speedOrders, hpEvidence } = state;
-  return { snapshots, observations, speedOrders, hpEvidence };
+/** The snapshots as the log shows the field, and the evidence under the bodies behind its disguises. */
+export function parseReplayLogWithObservations(rawLog: string): {
+  snapshots: TurnSnapshot[];
+  observations: DamageObservation[];
+  speedOrders: SpeedOrderObservation[];
+  hpEvidence: HiddenPowerEvidence[];
+} {
+  const log = normalizeLineEndings(rawLog);
+  const shown = scan(log);
+  const own = undisguisedLog(log);
+  const { observations, speedOrders, hpEvidence } = own === log ? shown : scan(own);
+  return { snapshots: shown.snapshots, observations, speedOrders, hpEvidence };
 }
