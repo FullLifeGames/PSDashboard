@@ -238,8 +238,7 @@ describe('tree orchestration through the executor', () => {
       applyForcedWin(verified, record.proofs[0].outcome);
       expect(withoutLines(result), name).toEqual(verified);
     }
-    // Required: one shifted scene per game type; the Monte-Carlo reference (24 draws, blocks 1001 and 5001) shows it.
-    expect(shifted, 'the verified ranking reaches the prover (singles)').toContain('smogtours-gen6ou-649664-t14-g1');
+    expect(shifted, 'the verified ranking reaches the prover (singles)').toContain('smogtours-gen6ou-648453-t13');
     expect(shifted, 'the verified ranking reaches the prover (doubles)').toContain('gen9doublesou-2663093831-t12');
   });
 

@@ -90,7 +90,7 @@ describe('doubles and the other families', () => {
   const splash = (species: string) => set(species, ['splash']);
 
   function doublesBoard(): Battle {
-    const battle = battleOf(DOUBLES, [WALL(), splash('Snorlax')], [BRUISER(), splash('Snorlax')]);
+    const battle = battleOf(DOUBLES, [WALL(), splash('Snorlax')], [BRUISER({ moves: ['highhorsepower', 'rest', 'sleeptalk'] }), splash('Snorlax')]);
     const mine = battle.sides[0].active[0]!;
     mine.boosts.def = 1;
     mine.boosts.spd = 1;

@@ -1,9 +1,11 @@
 import type { Battle, Pokemon } from '@pkmn/sim';
 import { movesFirst } from '../speed.ts';
 import { priorityEdge } from './first-move.ts';
-import { livingMons, threatGetter, type MatchupCache } from './threat.ts';
-import { raceClocks, raceSide } from './races.ts';
-import { expectedRate, unansweredMons } from './unanswered.ts';
+import { DamageContext } from './damage-context.ts';
+import { firstOf } from './first-hit.ts';
+import { expectedHit, livingMons, threatGetter, type MatchupCache } from './threat.ts';
+import { lastBlows, raceClocks, raceSide } from './races.ts';
+import { unansweredMons } from './unanswered.ts';
 
 /** The race winner's value: base plus a step per turn of clock margin, capped; mutual walls keep the static. */
 export const LAST_PAIR_BASE = 0.6;
@@ -26,17 +28,18 @@ export interface LastPairRace {
 }
 
 function pairRace(battle: Battle, a: Pokemon, b: Pokemon, cache?: MatchupCache): LastPairRace | null {
-  const threat = threatGetter(battle, cache);
-  const threatA = threat(a, b);
-  const threatB = threat(b, a);
-  const clocks = raceClocks(
-    raceSide(a, a.hp / a.maxhp, expectedRate(threatA, a, b), battle),
-    raceSide(b, b.hp / b.maxhp, expectedRate(threatB, b, a), battle),
-  );
+  const threat = threatGetter(battle, cache, new DamageContext(battle));
+  const [hitA, hitB] = [expectedHit(threat, a, b), expectedHit(threat, b, a)];
+  const [hpA, hpB] = [a.hp / a.maxhp, b.hp / b.maxhp];
+  const [sideA, sideB] = [
+    raceSide(a, hpA, hitA.rate, battle, firstOf(threat, b, a, hpA, () => hitB.move)),
+    raceSide(b, hpB, hitB.rate, battle, firstOf(threat, a, b, hpB, () => hitA.move)),
+  ];
+  const clocks = raceClocks(sideA, sideB);
   if (clocks.turnsA === Infinity && clocks.turnsB === Infinity) return null;
   if (clocks.turnsA === clocks.turnsB) {
-    const edge = priorityEdge(battle, a, b, threatA, threatB);
-    if (edge.guess) return { winner: threatA.priority ? 0 : 1, margin: 0, guess: true };
+    const edge = priorityEdge({ threat, a, b, expected: true }, lastBlows(sideA, sideB, clocks));
+    if (edge.guess) return { winner: edge.guess === 'a' ? 0 : 1, margin: 0, guess: true };
     return { winner: movesFirst(a, b, edge.a, edge.b, battle) ? 0 : 1, margin: 0 };
   }
   const aWins = clocks.turnsA < clocks.turnsB;

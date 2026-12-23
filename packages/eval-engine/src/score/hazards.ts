@@ -43,26 +43,26 @@ function entryGrounded(pokemon: Pokemon, battle: Battle): boolean {
     !(!pokemon.isActive && !gravityActive && pokemon.ability === 'levitate');
 }
 
-/** The entry damage fraction THIS mon pays to switch into its side's hazards; 0 with Heavy-Duty Boots, Magic Guard. */
-export function hazardEntryFraction(pokemon: Pokemon, side: Side, battle: Battle): number {
-  const { hasRocks, spikesLayers, hasToxicSpikes, hasWeb } = hazardLayers(side);
-  if (!hasRocks && !spikesLayers && !hasToxicSpikes && !hasWeb) return 0;
-  if (pokemon.item === 'heavydutyboots' || pokemon.ability === 'magicguard') return 0;
+const shrugsOff = (pokemon: Pokemon): boolean => pokemon.item === 'heavydutyboots' || pokemon.ability === 'magicguard';
 
-  // Grounding follows a Tera click through the sim's isGrounded(); the two typed reads follow it through liveTypes.
-  const grounded = entryGrounded(pokemon, battle);
-  const types = liveTypes(pokemon);
-  let fraction = 0;
-  if (hasRocks) {
-    fraction += 0.125 * Math.pow(2, battle.dex.getEffectiveness('Rock', types));
-  }
-  if (grounded) {
-    if (spikesLayers) fraction += [0, 1 / 8, 1 / 6, 1 / 4][spikesLayers];
-    if (hasToxicSpikes && battle.dex.getImmunity('psn', types)) {
-      fraction += 0.06;
-    }
-    if (hasWeb) fraction += 0.04;
-  }
+function entryDamage(pokemon: Pokemon, side: Side, battle: Battle): number {
+  const { hasRocks, spikesLayers } = hazardLayers(side);
+  if ((!hasRocks && !spikesLayers) || shrugsOff(pokemon)) return 0;
+  const rocks = hasRocks ? 0.125 * Math.pow(2, battle.dex.getEffectiveness('Rock', liveTypes(pokemon))) : 0;
+  return rocks + (spikesLayers && entryGrounded(pokemon, battle) ? [0, 1 / 8, 1 / 6, 1 / 4][spikesLayers] : 0);
+}
+
+/** The HP share a body stands with once it is in: a benched one after Stealth Rock and Spikes. */
+export const arrivalHp = (pokemon: Pokemon, battle: Battle): number =>
+  Math.max(0, pokemon.hp / pokemon.maxhp - (pokemon.isActive ? 0 : entryDamage(pokemon, pokemon.side, battle)));
+
+/** The price of an entry in HP shares: the damage, and what Toxic Spikes and Sticky Web cost beside it. */
+export function hazardEntryFraction(pokemon: Pokemon, side: Side, battle: Battle): number {
+  const { hasToxicSpikes, hasWeb } = hazardLayers(side);
+  let fraction = entryDamage(pokemon, side, battle);
+  if ((!hasToxicSpikes && !hasWeb) || shrugsOff(pokemon) || !entryGrounded(pokemon, battle)) return fraction;
+  if (hasToxicSpikes && battle.dex.getImmunity('psn', liveTypes(pokemon))) fraction += 0.06;
+  if (hasWeb) fraction += 0.04;
   return fraction;
 }
 

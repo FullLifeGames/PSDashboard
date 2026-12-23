@@ -2,6 +2,7 @@ import type { Battle, Pokemon, Side } from '@pkmn/sim';
 import { effectiveSpeed } from '../speed.ts';
 import { EVAL_WEIGHTS, type EvalFeatures } from './weights.ts';
 import { hazardCost, hazardRemovalEquity, strandedMons } from './hazards.ts';
+import { DamageContext } from './damage-context.ts';
 import { liveTypes, livingOf, threatGetter, type MatchupCache } from './threat.ts';
 import { idleHolders } from './boost-race.ts';
 import { matchupTerms, sweepCells } from './matchup.ts';
@@ -16,7 +17,6 @@ import { choiceItems, standingScreens } from '@fulllifegames/replay-core';
 
 const NO_PAIR = { focus: 0, redirect: 0 };
 
-// Residual items are drips beyond the search horizon: priced like status, as a body-value multiplier.
 function itemMultiplier(pokemon: Pokemon): number {
   const item = pokemon.item;
   if (item === 'blacksludge') return liveTypes(pokemon).includes('Poison') ? 1.03 : 0.9;
@@ -31,7 +31,6 @@ function averageSpeed(side: Side, battle: Battle): number {
   return living.reduce((sum, pokemon) => sum + effectiveSpeed(pokemon, battle), 0) / living.length;
 }
 
-// A stranded body keeps only its damped alive share and leaves hazardCost: the entry that finishes it is charged here.
 function bodyShare(pokemon: Pokemon, stranded: ReadonlySet<Pokemon>): number {
   const applied = EVAL_WEIGHTS.status[pokemon.status];
   return (bodyFraction(pokemon, stranded) * (applied === undefined ? 1 : statusApplied(pokemon, applied, EVAL_WEIGHTS.status['psn']))) * itemMultiplier(pokemon);
@@ -62,7 +61,6 @@ function choiceMismatchOf(pokemon: Pokemon, battle: Battle): number {
 }
 
 // A body that never acts (`idle`) gets no value for raised stages; its drops stay, so losing HP never gains by a drop.
-// A drop stands only while the holder cannot switch out (score/switch-out.ts). Doubles OU reads this term, others 0.
 function activeBoostValue(side: Side, idle: ReadonlySet<Pokemon>, battle: Battle): number {
   let boosts = 0;
   for (const active of side.active) {
@@ -98,7 +96,6 @@ function sideFeatureValues(side: Side, battle: Battle, twin: string | null, idle
     choiceMismatch,
     statusFix,
     screens,
-    // The raw value carries the cap and the removal option; the entries weight scales it back to points.
     hazards: (hazardCost(side, battle, stranded) - hazardRemovalEquity(side, battle)) / EVAL_WEIGHTS.hazardEntries,
     tailwind: side.sideConditions['tailwind'] ? 1 : 0,
   };
@@ -121,7 +118,7 @@ export function faintedFractionOf(battle: Battle): number {
 export function evalFeatures(battle: Battle, cache?: MatchupCache, weights?: Readonly<Record<keyof EvalFeatures, number>>): EvalFeatures {
   const wants = (key: keyof EvalFeatures): boolean => !weights || weights[key] !== 0;
   const twin = wants('statusFix') ? removalFormat(battle) : null;
-  const threat = threatGetter(battle, cache);
+  const threat = threatGetter(battle, cache, new DamageContext(battle));
   const idle = idleHolders(battle, threat);
   const p1 = sideFeatureValues(battle.sides[0], battle, twin, idle);
   const p2 = sideFeatureValues(battle.sides[1], battle, twin, idle);
@@ -129,7 +126,7 @@ export function evalFeatures(battle: Battle, cache?: MatchupCache, weights?: Rea
   if (battle.field.pseudoWeather['trickroom']) {
     trickRoom = averageSpeed(battle.sides[0], battle) <= averageSpeed(battle.sides[1], battle) ? 1 : -1;
   }
-  const terms = matchupTerms(battle, cache, idle);
+  const terms = matchupTerms(battle, cache, idle, threat);
   const residuals = residualReader(battle);
   const hits = hitReader(battle);
   const faintedFraction = faintedFractionOf(battle);

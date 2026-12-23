@@ -1,5 +1,10 @@
 import type { Battle, BoostsTable, ID, Pokemon, Side, StatIDExceptHP } from '@pkmn/sim';
 import { stageMultiplier } from '../stat-stages.ts';
+import { shiftsPriority } from '../sim-ask/index.ts';
+import { DamageContext } from './damage-context.ts';
+import { landingChance } from './move-accuracy.ts';
+import { damageModifiers } from './damage-modifiers.ts';
+import { damageStep, stepKey } from './damage-step.ts';
 import {
   abilityStab, keyedAnswers, landedKey, landedOrCatalog, stagedLanded, stagedPower, traitsOf, type Landed,
 } from './move-facts.ts';
@@ -15,11 +20,8 @@ export interface PairThreat {
   /** Expected damage of the best physical move as a fraction of the defender's max HP (`special`: the same). */
   physical: number;
   special: number;
-  priority: boolean;
-  priorityMoves?: string[];
-  /** Accuracy 0 to 1 of the category-max move; only the narrative race reads it, the score never does. */
-  physicalAcc?: number;
-  specialAcc?: number;
+  priorityHits?: AxisThreat[];
+  hits?: AxisThreat[];
   /** Ids of the moves behind `physical` and `special`, for the race's hit (score/contact.ts); absent: no hit priced. */
   physicalMove?: string;
   specialMove?: string;
@@ -29,8 +31,7 @@ export interface PairThreat {
 
 export interface AxisThreat {
   fraction: number;
-  acc: number;
-  id?: string;
+  id: string;
   holder: 'attacker' | 'defender';
   offense: StatIDExceptHP;
   defense: StatIDExceptHP;
@@ -65,20 +66,27 @@ function pairKey(
   defender: Pokemon,
   slots: Pokemon['moveSlots'],
   answers: ReadonlyMap<string, Landed> | null,
+  context: DamageContext,
 ): string {
-  // The memo must be a function of its key (a worker pool keeps one cache per worker): every read of pairThreat and
-  // singleMoveFraction needs its key term, or a cell follows which worker priced it first (test/threat.spec.ts).
-  const usable = slots.map(slot => slot.id).join(',');
+  // Every read of pairThreat and singleMoveFraction needs its key term: each worker of the pool keeps its own cache.
+  const user = context.half(attacker, 'user', () => userKey(attacker, slots));
+  const foe = context.half(defender, 'foe', () => foeKey(defender));
   // A halving move prices off the defender's current HP: the pair keys on it, or the first position to ask freezes it.
   const liveHp = slots.some(slot => HALVING_MOVES.has(slot.id)) ? `:${defender.hp}` : '';
-  // A Tera click leaves `types` and sets `terastallized`: both are keyed; the defender's term mirrors liveTypes,
-  // the attacker's the STAB rules (a Stellar body: the types it has spent its boost on).
+  return `${attacker.side.id}:${user}>${foe}${liveHp}${axisKey(attacker, defender, slots)}${landedKey(answers)}${stepKey(context, attacker, defender, slots)}${context.suffix(attacker, defender)}`;
+}
+
+function userKey(attacker: Pokemon, slots: Pokemon['moveSlots']): string {
+  const usable = slots.map(slot => slot.id).join(',');
+  // A Tera click leaves `types` and sets `terastallized`; a Stellar body spends its boost type by type.
   const stellar = attacker.terastallized === 'Stellar' ? `:${attacker.stellarBoostedTypes.join('/')}` : '';
   const offense = `${attacker.types.join('/')}:${attacker.terastallized ?? ''}${stellar}:${attacker.storedStats.atk}:${attacker.storedStats.spa}`;
+  return `${attacker.side.id}:${attacker.name}:${attacker.species.id}:${attacker.level}:${attacker.item}:${attacker.ability}:${lockedMoveId(attacker) ?? ''}:${usable}:${offense}`;
+}
+
+function foeKey(defender: Pokemon): string {
   const defense = `${defender.types.join('/')}:${defender.terastallized ?? ''}:${defender.storedStats.def}:${defender.storedStats.spd}:${defender.maxhp}`;
-  return `${attacker.side.id}:${attacker.name}:${attacker.species.id}:${attacker.level}:${attacker.item}:${attacker.ability}:${lockedMoveId(attacker) ?? ''}:${usable}:${offense}>` +
-    `${defender.side.id}:${defender.name}:${defender.species.id}:${defender.level}:${defender.item}:${defender.ability}:${defense}${liveHp}` +
-    axisKey(attacker, defender, slots) + landedKey(answers);
+  return `${defender.side.id}:${defender.name}:${defender.species.id}:${defender.level}:${defender.item}:${defender.ability}:${defense}`;
 }
 
 function axisKey(attacker: Pokemon, defender: Pokemon, slots: Pokemon['moveSlots']): string {
@@ -124,24 +132,6 @@ const ABILITY_FLAG_IMMUNITIES: Record<string, 'wind' | 'sound' | 'bullet'> = {
 
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
 
-function offenseMultiplier(attacker: Pokemon, defender: Pokemon, use: Landed): number {
-  let offense = 1;
-  if (attacker.item === 'lifeorb') offense *= 1.3;
-  if (attacker.item === 'choiceband' && use.category === 'Physical') offense *= 1.5;
-  if (attacker.item === 'choicespecs' && use.category === 'Special') offense *= 1.5;
-  if (defender.ability === 'thickfat' && (use.type === 'Fire' || use.type === 'Ice')) offense *= 0.5;
-  return offense;
-}
-
-// getDamage modifies the stat the move reads (defenseStat), so Psyshock passes an Assault Vest.
-function bulkMultiplier(defender: Pokemon, defense: StatIDExceptHP): number {
-  let bulk = 1;
-  if (defender.item === 'eviolite' && defender.species.nfe) bulk *= 1.5;
-  if (defender.item === 'assaultvest' && defense === 'spd') bulk *= 1.5;
-  return bulk;
-}
-
-
 // Level moves deal the user's level, halving moves half the target's HP; the reactive family and self-sacrifice stay 0.
 function fixedDamage(move: DexMove, attacker: Pokemon, defender: Pokemon): number {
   if (HALVING_MOVES.has(move.id)) return Math.floor(defender.hp / 2);
@@ -164,10 +154,10 @@ function ignoresImmunity(attacker: Pokemon, type: string): boolean {
 }
 
 /** Expected damage of one move as a fraction of the defender's max HP; 0 for status, reactive and immune moves. */
-export function singleMoveFraction(attacker: Pokemon, defender: Pokemon, moveId: string, battle: Battle): number {
+export function singleMoveFraction(attacker: Pokemon, defender: Pokemon, moveId: string, battle: Battle, context = new DamageContext(battle)): number {
   const move = battle.dex.moves.get(moveId);
   if (!move.exists || move.category === 'Status') return 0;
-  return landedFraction(attacker, defender, move, landedOrCatalog(attacker, defender, move, battle), battle);
+  return landedFraction(attacker, defender, move, landedOrCatalog(attacker, defender, move, battle), context);
 }
 
 function blanked(attacker: Pokemon, defender: Pokemon, move: DexMove, type: string, defenderTypes: string[], battle: Battle): boolean {
@@ -178,7 +168,7 @@ function blanked(attacker: Pokemon, defender: Pokemon, move: DexMove, type: stri
 }
 
 const offenseStat = (move: DexMove, physical: boolean): StatIDExceptHP => move.overrideOffensiveStat ?? (physical ? 'atk' : 'spa');
-const defenseStat = (move: DexMove, physical: boolean): StatIDExceptHP => move.overrideDefensiveStat ?? (physical ? 'def' : 'spd');
+export const defenseStat = (move: DexMove, physical: boolean): StatIDExceptHP => move.overrideDefensiveStat ?? (physical ? 'def' : 'spd');
 
 // BattleActions#modifyDamage writes the battle, so its STAB rules are mirrored (test/threat.stab-rules.spec.ts).
 function stabMultiplier(attacker: Pokemon, defender: Pokemon, move: DexMove, type: string, battle: Battle): number {
@@ -202,26 +192,28 @@ function teraFloor(attacker: Pokemon, move: DexMove, type: string, power: number
   return tera === 'Stellar' ? !attacker.stellarBoostedTypes.includes(type) : tera === type;
 }
 
-function landedFraction(attacker: Pokemon, defender: Pokemon, move: DexMove, use: Landed, battle: Battle): number {
-  // Live types, not `defender.types`: after a Tera click the sim leaves `types` at the old ones.
+function landedFraction(attacker: Pokemon, defender: Pokemon, move: DexMove, use: Landed, context: DamageContext): number {
+  const { battle } = context;
   const defenderTypes = liveTypes(defender);
   if (blanked(attacker, defender, move, use.type, defenderTypes, battle)) return 0;
   if (!use.basePower) return (use.simDamage ?? fixedDamage(move, attacker, defender)) / defender.maxhp;
-  const typeMult = Math.pow(2, battle.dex.getEffectiveness(use.type, defenderTypes));
+  const typeMod = battle.dex.getEffectiveness(use.type, defenderTypes);
+  const typeMult = Math.pow(2, typeMod);
   // A Stellar move hits a terastallized target twice as hard (pokemon.runEffectiveness).
   const stellar = use.type === 'Stellar' && defender.terastallized ? 2 : 1;
   const stab = stabMultiplier(attacker, defender, move, use.type, battle);
-  const offense = offenseMultiplier(attacker, defender, use);
   const physical = use.category === 'Physical';
   const defense = defenseStat(move, physical);
   const atk = (move.overrideOffensivePokemon === 'target' ? defender : attacker).storedStats[offenseStat(move, physical)];
   const def = (move.overrideDefensivePokemon === 'source' ? attacker : defender).storedStats[defense];
-  const bulk = bulkMultiplier(defender, defense);
+  const asked = damageModifiers(context, attacker, defender, move, use, defense, stellar > 1 ? typeMod + 1 : typeMod);
+  const step = damageStep(context, attacker, defender, move, use.category);
+  const [before, after] = battle.gen < 5 ? [step, 1] : [1, step];
   const level = 2 * attacker.level / 5 + 2;
-  const powered = teraFloor(attacker, move, use.type, use.basePower * (use.powerMult ?? 1))
+  const powered = teraFloor(attacker, move, use.type, use.basePower * (use.powerMult ?? 1) * asked.power)
     ? level * 60
-    : level * use.basePower * (use.powerMult ?? 1);
-  const damage = ((powered * atk / def) / 50 + 2) * stab * typeMult * stellar * offense / bulk * (use.landing ?? 1);
+    : level * use.basePower * (use.powerMult ?? 1) * asked.power;
+  const damage = ((powered * atk / def) * asked.stat * asked.early * before / 50 + 2) * stab * typeMult * stellar * asked.late * after * (use.landing ?? 1);
   return damage / defender.maxhp;
 }
 
@@ -232,45 +224,45 @@ export function pairThreat(
   battle: Battle,
   known?: ReadonlyMap<string, Landed> | null,
   usable: Pokemon['moveSlots'] = usableSlots(attacker),
+  context = new DamageContext(battle),
 ): PairThreat {
   const locked = lockedMoveId(attacker);
   const slots = locked ? usable.filter(slot => slot.id === locked) : usable;
-  const threat: PairThreat = { physical: 0, special: 0, priority: false, physicalAcc: 1, specialAcc: 1 };
+  const threat: PairThreat = { physical: 0, special: 0 };
   const traits = traitsOf(battle);
+  const raised = shiftsPriority(battle.dex.abilities.getByID(attacker.ability));
   for (const slot of slots) {
-    // Slots carry ids, so the Dex is asked by id (moves.get would normalize the name first).
     const move = battle.dex.moves.getByID(slot.id as ID);
     if (!move.exists || move.category === 'Status') continue;
     const staged = traits.staged.has(move.id);
     const use = known?.get(move.id) ?? threatUse(attacker, defender, move, battle, staged);
-    const fraction = landedFraction(attacker, defender, move, use, battle);
-    if (fraction > 0) addMove(threat, move, use, fraction, staged || traits.offAxis.has(move.id) ? staged : null);
+    const fraction = landedFraction(attacker, defender, move, use, context);
+    if (fraction <= 0) continue;
+    const hit = axisThreat(move, use, fraction, staged);
+    addMove(threat, use, hit, staged || traits.offAxis.has(move.id));
+    if (raised || mayComeFirst(move)) (threat.priorityHits ??= []).push(hit);
   }
   return threat;
 }
 
-function addMove(threat: PairThreat, move: DexMove, use: Landed, fraction: number, ownAxis: boolean | null): void {
-  const accuracy = accuracyOf(move);
-  if (ownAxis !== null) {
-    (threat.axes ??= []).push(axisThreat(move, use, fraction, accuracy, ownAxis));
-  } else if (use.category === 'Physical') {
-    if (fraction > threat.physical) { threat.physical = fraction; threat.physicalAcc = accuracy; threat.physicalMove = move.id; }
-  } else if (fraction > threat.special) { threat.special = fraction; threat.specialAcc = accuracy; threat.specialMove = move.id; }
-  if (move.priority > 0) {
-    threat.priority = true;
-    (threat.priorityMoves ??= []).push(move.id);
-  }
+const mayComeFirst = (move: DexMove): boolean => move.priority > 0 || shiftsPriority(move);
+
+function addMove(threat: PairThreat, use: Landed, hit: AxisThreat, ownAxis: boolean): void {
+  const { fraction, id } = hit;
+  (threat.hits ??= []).push(hit);
+  if (ownAxis) (threat.axes ??= []).push(hit);
+  else if (use.category === 'Physical') {
+    if (fraction > threat.physical) { threat.physical = fraction; threat.physicalMove = id; }
+  } else if (fraction > threat.special) { threat.special = fraction; threat.specialMove = id; }
 }
 
 const threatUse = (attacker: Pokemon, defender: Pokemon, move: DexMove, battle: Battle, staged: boolean): Landed =>
   (staged ? stagedLanded(attacker, defender, move, battle) : landedOrCatalog(attacker, defender, move, battle));
 
-const accuracyOf = (move: DexMove): number => (move.accuracy === true ? 1 : move.accuracy / 100);
-
-function axisThreat(move: DexMove, use: Landed, fraction: number, acc: number, staged: boolean): AxisThreat {
+function axisThreat(move: DexMove, use: Landed, fraction: number, staged: boolean): AxisThreat {
   const physical = use.category === 'Physical';
   return {
-    fraction, acc, id: move.id,
+    fraction, id: move.id,
     holder: move.overrideOffensivePokemon === 'target' ? 'defender' : 'attacker',
     offense: offenseStat(move, physical),
     defense: defenseStat(move, physical),
@@ -288,66 +280,77 @@ export function boostedFraction(threat: PairThreat, attacker: Pokemon, defender:
   const physical = threat.physical * stageMultiplier(atkStage) / stageMultiplier(defender.boosts.def);
   const special = threat.special * stageMultiplier(spaStage) / stageMultiplier(defender.boosts.spd);
   const best = Math.max(physical, special);
-  return threat.axes ? Math.max(best, axesFraction(threat.axes, attacker, defender, attackerBoosts, false)) : best;
+  return threat.axes ? Math.max(best, axesFraction(threat.axes, attacker, defender, attackerBoosts)) : best;
 }
 
-/** boostedFraction with each fraction weighed by its move's accuracy (the narrative race's rate). */
-export function expectedFraction(threat: PairThreat, attacker: Pokemon, defender: Pokemon): number {
-  const physical = threat.physical * (threat.physicalAcc ?? 1) *
-    stageMultiplier(attacker.boosts.atk) / stageMultiplier(defender.boosts.def);
-  const special = threat.special * (threat.specialAcc ?? 1) *
-    stageMultiplier(attacker.boosts.spa) / stageMultiplier(defender.boosts.spd);
-  const best = Math.max(physical, special);
-  return threat.axes ? Math.max(best, axesFraction(threat.axes, attacker, defender, undefined, true)) : best;
+export interface ExpectedHit { rate: number; move: string | null }
+
+const NO_HIT: ExpectedHit = { rate: 0, move: null };
+
+export function expectedHit(threat: ThreatGetter, attacker: Pokemon, defender: Pokemon): ExpectedHit {
+  const context = threat.reading ?? new DamageContext(attacker.battle);
+  const pair = context.pair(attacker, defender);
+  if (pair.expected) return pair.expected;
+  let best = NO_HIT;
+  for (const hit of threat(attacker, defender).hits ?? []) {
+    const fraction = axisFraction(hit, attacker, defender);
+    if (fraction <= best.rate) continue;
+    const rate = fraction * landingChance(context, attacker, defender, attacker.battle.dex.moves.getByID(hit.id as ID));
+    if (rate > best.rate) best = { rate, move: hit.id };
+  }
+  return pair.expected = best;
 }
 
-function axesFraction(axes: AxisThreat[], attacker: Pokemon, defender: Pokemon, attackerBoosts: StageOverride | undefined, withAccuracy: boolean): number {
+function axesFraction(axes: AxisThreat[], attacker: Pokemon, defender: Pokemon, attackerBoosts?: StageOverride): number {
   let best = 0;
-  for (const axis of axes) best = Math.max(best, axisFraction(axis, attacker, defender, attackerBoosts, withAccuracy));
+  for (const axis of axes) best = Math.max(best, axisFraction(axis, attacker, defender, attackerBoosts));
   return best;
 }
 
-function axisFraction(axis: AxisThreat, attacker: Pokemon, defender: Pokemon, attackerBoosts: StageOverride | undefined, withAccuracy: boolean): number {
+export function axisFraction(axis: AxisThreat, attacker: Pokemon, defender: Pokemon, attackerBoosts?: StageOverride): number {
   const offenseStage = axis.holder === 'attacker'
     ? attackerBoosts?.[axis.offense] ?? attacker.boosts[axis.offense]
     : defender.boosts[axis.offense];
-  const value = axis.fraction * (withAccuracy ? axis.acc : 1) *
-    stageMultiplier(offenseStage) / stageMultiplier(defender.boosts[axis.defense]);
+  const value = axis.fraction * stageMultiplier(offenseStage) / stageMultiplier(defender.boosts[axis.defense]);
   if (!axis.staged) return value;
   return value * stagedPower(attacker, defender, axis.staged.id, attackerBoosts) / axis.staged.basePower;
 }
 
-/** The id of the move boostedFraction reads, or null when no damaging move is left or the threat carries no ids. */
+/** The id of the move boostedFraction reads; null when the threat carries none. */
 export function bestMoveId(threat: PairThreat, attacker: Pokemon, defender: Pokemon, attackerBoosts?: StageOverride): string | null {
   const atkStage = attackerBoosts?.atk ?? attacker.boosts.atk;
   const spaStage = attackerBoosts?.spa ?? attacker.boosts.spa;
   let best = 0;
   let id: string | null = null;
-  const physical = threat.physical * stageMultiplier(atkStage) / stageMultiplier(defender.boosts.def);
-  if (physical > best) { best = physical; id = threat.physicalMove ?? null; }
-  const special = threat.special * stageMultiplier(spaStage) / stageMultiplier(defender.boosts.spd);
-  if (special > best) { best = special; id = threat.specialMove ?? null; }
-  for (const axis of threat.axes ?? []) {
-    const value = axisFraction(axis, attacker, defender, attackerBoosts, false);
-    if (value > best) { best = value; id = axis.id ?? null; }
-  }
+  const take = (value: number, move: string | undefined): void => {
+    if (value > best) [best, id] = [value, move ?? null];
+  };
+  take(threat.physical * stageMultiplier(atkStage) / stageMultiplier(defender.boosts.def), threat.physicalMove);
+  take(threat.special * stageMultiplier(spaStage) / stageMultiplier(defender.boosts.spd), threat.specialMove);
+  for (const axis of threat.axes ?? []) take(axisFraction(axis, attacker, defender, attackerBoosts), axis.id);
   return id;
 }
 
-export type ThreatGetter = (attacker: Pokemon, defender: Pokemon) => PairThreat;
+export interface ThreatGetter { (attacker: Pokemon, defender: Pokemon): PairThreat; readonly reading?: DamageContext }
 
-/** Memoizing accessor for pairThreat over one search's MatchupCache. */
-export function threatGetter(battle: Battle, cache?: MatchupCache): ThreatGetter {
-  return (attacker: Pokemon, defender: Pokemon): PairThreat => {
-    if (!cache) return pairThreat(attacker, defender, battle);
+/** Memoizing accessor over one search's MatchupCache; with a `reading` the board must stand still while it lives. */
+export function threatGetter(battle: Battle, cache?: MatchupCache, reading?: DamageContext): ThreatGetter {
+  const look = (attacker: Pokemon, defender: Pokemon, context: DamageContext): PairThreat => {
     const slots = usableSlots(attacker);
+    if (!cache) return pairThreat(attacker, defender, battle, null, slots, context);
     const answers = keyedAnswers(attacker, defender, slots, battle);
-    const key = pairKey(attacker, defender, slots, answers);
+    const { version } = context.hooks;
+    const key = pairKey(attacker, defender, slots, answers, context);
     let value = cache.get(key);
     if (value === undefined) {
-      value = pairThreat(attacker, defender, battle, answers, slots);
-      cache.set(key, value);
+      value = pairThreat(attacker, defender, battle, answers, slots, context);
+      cache.set(context.hooks.version === version ? key : pairKey(attacker, defender, slots, answers, context), value);
     }
     return value;
   };
+  const get = (attacker: Pokemon, defender: Pokemon): PairThreat => {
+    const context = reading ?? new DamageContext(battle);
+    return context.pair(attacker, defender).threat ??= look(attacker, defender, context);
+  };
+  return Object.assign(get, { reading });
 }

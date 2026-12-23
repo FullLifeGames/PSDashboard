@@ -131,7 +131,7 @@ describe('static rule set', () => {
   }, 180_000);
 
   test('the greedy replacement after a knock-out reads the rule set of its position', () => {
-    const serialized = position('gen9ou-2658663776-t2');
+    const serialized = position('smogtours-gen9ou-749351-t10');
     const replacement = (ruleset: StaticRuleset) => {
       const battle = forkBattle(createRootPosition(serialized, ruleset), '1,2,3,4');
       const active = battle.sides[0].active[0];

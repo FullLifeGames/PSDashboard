@@ -37,15 +37,15 @@ const full = (extra: Partial<ForcedWinProof> = {}): ForcedWinProof =>
   ({ mass: 1, turns: 2, caveat: 'sampled-rolls', openValue: null, states: 4, cells: 15, ...extra });
 
 describe('the prover names what it leans on, from the battle\'s Dex', () => {
-  test('doubles, Champions VGC 2682637901 turn 6: a delay by Protect and the strike Aqua Jet beside Heat Wave', () => {
-    const board = scene('forced-win/scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6');
+  test('doubles, Champions VGC 2607398508 turn 6: a delay by Protect and the strike Aqua Jet beside Kowtow Cleave', () => {
+    const board = scene('forced-win/unlisted-strike-gen9championsvgc2026regmabo3-2607398508-t6');
     const proof = proveForcedWin(createRootPosition(board.serialized, board.ruleset), { side: board.side, rootOrder: board.rootOrder, tera: false, ruleset: board.ruleset });
     expect(proof.mass).toBeCloseTo(1, 9);
-    expect(proof.turns).toBe(2);
+    expect(proof.turns).toBe(3);
     expect(proof.delay).toBe('protect');
     expect(proof.delayName).toBe('Protect');
-    expect(proof.choice).toBe('move heatwave, move aquajet 1');
-    expect(proof.choiceNames).toEqual({ first: 'Aqua Jet', partner: 'Heat Wave' });
+    expect(proof.choice).toBe('move kowtowcleave 2, move aquajet 2');
+    expect(proof.choiceNames).toEqual({ first: 'Aqua Jet', partner: 'Kowtow Cleave' });
   });
 
   test('singles: a foe at 1 HP behind Protect, delay by Protect and no choice (the pool is the search\'s list)', async () => {

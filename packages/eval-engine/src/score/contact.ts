@@ -7,8 +7,7 @@ import { hitKeyReader, Interner } from './memo-keys.ts';
 export { NO_COST };
 export type { HitCost, StatusCost };
 
-// Not priced: stat drops a contact hit gives (Gooey, Tangling Hair), halved paralysis Speed, Perish Song, Mummy swaps,
-// Aftermath, the move's own stat changes on its user (Close Combat). Hits play where contact-filter.ts finds a cost.
+// Not priced: stat drops (Gooey, Close Combat), halved paralysis Speed, Perish Song, Mummy swaps, Aftermath.
 
 export const hitStats = { plays: 0, hits: 0, runs: 0, free: 0, probes: 0 };
 

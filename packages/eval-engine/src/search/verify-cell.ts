@@ -1,10 +1,10 @@
 import type { PRNGSeed } from '@pkmn/sim';
 import type { MatchupCache } from '../eval-function.ts';
 import { advancePositionWithLog, positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
-import { GIMMICK_TOKENS } from '../rank.ts';
 import type { EvalCellValue } from '../types.ts';
 import { combinedOptionHints, isCombined } from './hints.ts';
 import { leafValue } from './leaf.ts';
+import { mainVersion, versionsByCore } from './options.ts';
 
 /** Natural draws of a plain verify cell wherever the sampler wants more than one. */
 export const VERIFY_PLAIN_DRAWS = 16;
@@ -27,8 +27,8 @@ export function lightOptions(position: SimPosition, side: 'p1' | 'p2', options: 
   if (options.length <= keep || !isCombined(options)) return options;
   const hints = combinedOptionHints(position, side, options);
   const scored = options.map((option, index) => ({ option, index, value: hints[index] }));
-  const plain = scored.filter(entry => !entry.option.choice.split(/[ ,]+/).some(token => GIMMICK_TOKENS.has(token)));
-  return (plain.length >= keep ? plain : scored)
+  const main = versionsByCore(scored).flatMap(group => mainVersion(group) ?? []);
+  return (main.length >= keep ? main : scored)
     .sort((a, b) => b.value - a.value || a.index - b.index)
     .slice(0, keep)
     .sort((a, b) => a.index - b.index)

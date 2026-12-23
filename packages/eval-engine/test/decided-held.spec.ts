@@ -14,8 +14,8 @@ const profile = (side: 'p1' | 'p2', species: string): UnansweredProfile =>
   ({ p1: [], p2: [], decided: { side, species } });
 
 describe('the decided sweep needs the search\'s key', () => {
-  test('a sweep named against the bar is not held (749828 t23: p1 named, the bar at -1)', () => {
-    expect(heldDecided({ score: -1, unanswered: profile('p1', 'Primarina') })).toBeUndefined();
+  test('a sweep named against the bar is not held', () => {
+    expect(heldDecided({ score: 0.61, unanswered: profile('p2', 'Lopunny-Mega') })).toBeUndefined();
   });
 
   test('a sweep the bar reads at the decided score is held, for either side', () => {
@@ -98,10 +98,17 @@ describe('the decided sweep needs the bar on real positions', () => {
     expect(settingsFor(load('smogtours-gen9ou-749828-t23.json')).ruleset).toBe('standard');
   });
 
-  test('749828 t23 (singles): the sweep names Primarina for p1, the bar reads p2, nothing is held', { timeout: 120000 }, async () => {
+  test('749828 t23 (singles): the sweep names Rillaboom for p2, the bar backs it, and it is held', { timeout: 120000 }, async () => {
     const result = await search(load('smogtours-gen9ou-749828-t23.json'));
-    expect(result.unanswered?.decided?.side).toBe('p1');
+    expect(result.unanswered?.decided).toEqual({ side: 'p2', species: 'Rillaboom' });
     expect(result.score).toBeLessThan(0);
+    expect(heldDecided(result)).toEqual(result.unanswered?.decided);
+  });
+
+  test('655336 t17 (singles): the sweep names Lopunny-Mega for p2, the bar reads p1, nothing is held', { timeout: 120000 }, async () => {
+    const result = await search(load('smogtours-gen6ou-655336-t17.json'));
+    expect(result.unanswered?.decided).toEqual({ side: 'p2', species: 'Lopunny-Mega' });
+    expect(result.score).toBeGreaterThan(0.3);
     expect(heldDecided(result)).toBeUndefined();
   });
 

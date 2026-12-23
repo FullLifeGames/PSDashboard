@@ -1,6 +1,7 @@
 import type { Battle, Pokemon } from '@pkmn/sim';
 import { bodyOf, type SimBody } from '../calc/body.ts';
 import { bodyAsClicked } from '../calc/tera-click.ts';
+import { standingGuard } from '../score/first-hit.ts';
 import { standingScreens } from '@fulllifegames/replay-core';
 
 // The state of one hit, frozen as plain data when the sim rolls it: all the turn changed before the hit is in it.
@@ -23,7 +24,7 @@ export interface HitSnapshot {
   defenderPartner: string | null;
   fieldAbilities: string[];
   helpingHand: boolean;
-  /** Substitute, Focus Sash or Sturdy on full HP, Disguise, Ice Face: the roll alone does not decide the kill. */
+  /** Id of the Substitute, ability or item that keeps this hit from finishing the body, whatever it rolls. */
   shielded: string | null;
   /** Battle Armor, Shell Armor, Lucky Chant: no crit whatever the roll says. */
   critBlocked: boolean;
@@ -37,14 +38,10 @@ function partnerAbility(mon: Pokemon): string | null {
   return partner ? partner.ability : null;
 }
 
-function shieldOf(defender: Pokemon): string | null {
+function shieldOf(battle: Battle, attacker: Pokemon, defender: Pokemon, moveId: string): string | null {
   if (defender.volatiles['substitute']) return 'substitute';
-  const full = defender.hp === defender.maxhp;
-  if (full && defender.item === 'focussash') return 'sash';
-  if (full && defender.ability === 'sturdy') return 'sturdy';
-  if (defender.ability === 'disguise' && defender.species.id === 'mimikyu') return 'disguise';
-  if (defender.ability === 'iceface' && defender.species.id === 'eiscue') return 'iceface';
-  return null;
+  const { activeMove } = battle;
+  return standingGuard(battle, attacker, defender, activeMove?.id === moveId ? activeMove : battle.dex.moves.get(moveId));
 }
 
 /** The hit as it stands now; `tera`: the attacker clicks Tera with the move and is read as the click makes it. */
@@ -65,7 +62,7 @@ export function snapshotPair(battle: Battle, attacker: Pokemon, defender: Pokemo
     defenderPartner: partnerAbility(defender),
     fieldAbilities: onField.map(mon => mon.ability),
     helpingHand: !!attacker.volatiles['helpinghand'],
-    shielded: shieldOf(defender),
+    shielded: shieldOf(battle, attacker, defender, moveId),
     critBlocked: ['battlearmor', 'shellarmor'].includes(defender.ability) || !!defender.side.sideConditions['luckychant'],
   };
 }

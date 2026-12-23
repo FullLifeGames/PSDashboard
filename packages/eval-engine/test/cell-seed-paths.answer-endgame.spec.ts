@@ -128,7 +128,7 @@ const endgame = (cell: Cell) => { endgameChildren(cell.root, cell.p1, cell.p2); 
 type Path = { cells: () => Cell[]; call: (cell: Cell) => void | Promise<unknown>; seeded?: { cells: number; checked: number } };
 const PATHS: Record<string, Path> = {
   'singles endgame children, which read no seed': { cells: () => cellsOf(SINGLES, CELLS), call: endgame, seeded: { cells: 0, checked: 0 } },
-  'doubles endgame children, the cells that read a seed': { cells: () => cellsOf(DOUBLES, CELLS), call: endgame, seeded: { cells: 90, checked: 29 } },
+  'doubles endgame children, the cells that read a seed': { cells: () => cellsOf(DOUBLES, CELLS), call: endgame, seeded: { cells: 91, checked: 29 } },
   'singles log order': { cells: () => logCells(CELLS), call: logOrder },
 };
 const ASYNC_PATHS: Record<string, Pick<Path, 'cells'>> = {
