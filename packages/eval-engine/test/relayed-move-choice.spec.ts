@@ -9,8 +9,6 @@ import { CHAMPIONS, mon, RULES, stableLog, sweepSelection, type Mode, type Rules
 import { dexOfRules, SWEEP_CASES, type DexMove } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
 
-// `|move|` lines with `|[from] <effect>` are no click: Magic Bounce, Dancer, Magic Coat, Snatch relay another move.
-// A lock continuation (`lockedmove`) and a move run early under its own click (Pursuit) are the body's click.
 await loadSimMods('gen9championsou');
 
 const DEX = rulesDex(9);
@@ -67,7 +65,6 @@ const playedOf = (rules: Rules, mode: Mode, events: string[]): PlayedTurn => {
 
 const holderAction = (played: PlayedTurn) => (played.p2Slots ? played.p2Slots[0] : played.p2);
 
-// The holder's click is known: its action is that move or nothing, and a move line of its own must be read.
 function expectOwnClick(result: Played, dex: ReturnType<typeof dexOfRules>, clicked: string, where: string): void {
   // A click whose move is disabled by then (Gravity on Splash) is Struggle to the simulator.
   const name = result.events.some(entry => entry.startsWith('|-activate|p2a') && entry.includes('|move: Struggle')) ? 'Struggle' : dex.moves.get(clicked).name;
@@ -230,7 +227,6 @@ describe('the sweep: every Dex ability and move that can write a move line for a
   }
 });
 
-// A dance copy is a whole move to the simulator, so what stops a move stops the copy with a `|cant|` line of its own.
 describe('a copy that is stopped is no click', () => {
   const dancer = (rules: Rules, moves: string[]) => holderOf(rules, moves, 'Dancer');
   const turns = (mode: Mode, aimedOwn: boolean): Clicks[] => [
@@ -266,7 +262,6 @@ describe('a copy that is stopped is no click', () => {
     expect(result.same, result.choice).toBe(true);
   });
 
-  // The rebuild gives a sleeping body a stand-in move from its place among the actions around its own `|cant|`.
   test('doubles: a sleeping Dancer whose own cant ends the turn keeps its place behind the foes', () => {
     const rules = RULES[8];
     const played = scene(rules, 'doubles', ['spore'], dancer(rules, ['pound', 'circlethrow']), [{ p1: 'move 1 1, move 1', p2: 'move 2 1, move 1' }]);
@@ -306,7 +301,6 @@ describe('a copy that is stopped is no click', () => {
     expect(playedOf(rules, 'singles', events)).toMatchObject({ p2: null, prevented: { p2: 'forced' } });
   });
 
-  // Every Dex move whose condition can answer BeforeMove, played on a Dancer before a status and an attacking dance.
   const stops = (rules: Rules, move: DexMove): boolean => {
     const dex = dexOfRules(rules);
     const id = move.volatileStatus ?? move.status ?? move.pseudoWeather ?? move.secondary?.volatileStatus ?? move.id;

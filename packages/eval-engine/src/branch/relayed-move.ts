@@ -9,7 +9,6 @@ export function moveLineSource(line: string): string | undefined {
 
 const volatilesByDex = new WeakMap<RulesDex, ReadonlySet<string>>();
 
-// The ids of every volatile a Dex move sets on a body: the states that can relay a move (Magic Coat, Snatch) or lock.
 function moveVolatiles(dex: RulesDex): ReadonlySet<string> {
   let ids = volatilesByDex.get(dex);
   if (!ids) {
@@ -22,7 +21,6 @@ function moveVolatiles(dex: RulesDex): ReadonlySet<string> {
   return ids;
 }
 
-// True for an Ability and a Dex move's volatile without `onLockMove`; false for `move:`, `item:` and bare move names.
 export function isRelayedMoveLine(line: string, dex: RulesDex): boolean {
   const source = moveLineSource(line);
   if (!source) return false;
@@ -50,12 +48,10 @@ function isRelayedCantLine(lines: readonly string[], index: number, dex: RulesDe
   return false;
 }
 
-/** True for a `|move|` or `|cant|` line of one turn that another effect ran: no click of the body it names. */
 export function isRelayedLine(lines: readonly string[], index: number, dex: RulesDex): boolean {
   const tag = lines[index].split('|')[1];
   if (tag === 'move') return isRelayedMoveLine(lines[index], dex);
   return tag === 'cant' && isRelayedCantLine(lines, index, dex);
 }
 
-/** One turn's lines without those another effect ran. */
 export const ownLines = (lines: readonly string[], dex: RulesDex): string[] => lines.filter((_, at) => !isRelayedLine(lines, at, dex));
