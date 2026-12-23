@@ -56,7 +56,7 @@ function useAcquireLayer(ctx: ReplayContext, transients: Transients, board: Boar
     history: ctx.branch.history, snapshots, doubles: ctx.meta.evalIsDoubles,
     parseSingles, parseDoubles: parsePlayedActionsDoubles,
   });
-  const { positionPicker, pickerSimState, pickerSeed, pickerStale, getPickerBattle, pickerReplayLog } = usePositionPicker({
+  const { positionPicker, pickerSimState, pickerSeed, pickerStale, shownPlayed, getPickerBattle, pickerReplayLog } = usePositionPicker({
     replayData, snapshots, sources: teamSources, bench, replayGenNumber,
     liveTip, viewingVariation, serializedAtView, viewTurn, variationStartTurn, startSerialized,
     getExact: acquire.getExact, exactPositionsVersion: acquire.exactPositionsVersion, draftChoices,
@@ -67,7 +67,7 @@ function useAcquireLayer(ctx: ReplayContext, transients: Transients, board: Boar
     const kept = dropStaleDraft(draftChoices, resolvedForView);
     if (kept !== draftChoices) transients.setDraftChoices(kept);
   }
-  return { acquire, smogonPending, positionPicker, pickerSimState, pickerSeed, pickerStale, getPickerBattle, pickerReplayLog, playedAtView };
+  return { acquire, smogonPending, positionPicker, pickerSimState, pickerSeed, pickerStale, getPickerBattle, pickerReplayLog, playedAtView: shownPlayed };
 }
 
 function useEvalViewLayer(
