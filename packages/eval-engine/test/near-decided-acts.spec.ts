@@ -2,7 +2,11 @@ import { describe, expect, test } from 'vitest';
 import type { Battle, PokemonSet } from '@pkmn/sim';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { unansweredMons } from '../src/eval-function';
+import { koOddsForOptions } from '../src/cell-blend';
+import { detectRolls } from '../src/dice-events';
 import { foeActsBefore } from '../src/score/unanswered';
+import { forcedWinSides } from '../src/search/forced-win';
+import { rolledSides } from '../src/turn-analysis/luck';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 
@@ -79,6 +83,65 @@ describe('the near stage weighs the click by the chance its user acts', () => {
       set('Umbreon', ['splash'], { level: 50 }), foeSets(), speed);
     expect(unansweredMons(scene(-6)).nearDecided).toBeUndefined();
     expect(unansweredMons(scene(6)).nearDecided?.side).toBe('p1');
+  });
+});
+
+describe.each([['singles', 'gen9customgame'], ['doubles', 'gen9doublescustomgame'], ['Champions singles', 'gen9championscustomgame'], ['Champions doubles', 'gen9championsdoublescustomgame']])('%s: a knockout that a guard at full HP stops', (_name, format) => {
+  const doubles = format.includes('doubles');
+  const mon = (species: string, moves: string[], extra: Partial<PokemonSet> = {}) => set(species, moves, { evs: { hp: 0, atk: 252, def: 0, spa: 252, spd: 0, spe: 0 }, ...extra });
+  interface Board { move: string; user: PokemonSet; holder: PokemonSet; hp?: number; odds: boolean }
+  const SASH = mon('Garchomp', ['brickbreak'], { item: 'Focus Sash', ability: 'Rough Skin' });
+  const boards: [name: string, board: Board][] = [
+    ['Icicle Crash of Weavile into a Focus Sash Garchomp', { move: 'iciclecrash', user: mon('Weavile', ['iciclecrash'], { ability: 'Pressure' }), holder: SASH, odds: true }],
+    ['Ice Punch of Weavile into a Focus Sash Garchomp', { move: 'icepunch', user: mon('Weavile', ['icepunch'], { ability: 'Pressure' }), holder: SASH, odds: false }],
+    ['Stone Edge of Tyranitar into a Sturdy Crustle', { move: 'stoneedge', user: mon('Tyranitar', ['stoneedge'], { ability: 'Sand Stream' }), holder: mon('Crustle', ['xscissor'], { ability: 'Sturdy', level: 40 }), odds: true }],
+    ['High Horsepower of Dugtrio into a Sturdy Magnezone', { move: 'highhorsepower', user: mon('Dugtrio', ['highhorsepower'], { ability: 'Arena Trap' }), holder: mon('Magnezone', ['flashcannon'], { ability: 'Sturdy' }), hp: 0.3, odds: true }],
+  ];
+
+  function boardOf({ user, holder, hp = 1 }: Board, hurt: boolean, seed = '1,2,3,4'): Battle {
+    const battle = battleOf(format, [user, mon('Corviknight', ['roost'])], doubles ? [holder, mon('Blissey', ['softboiled'])] : [holder], seed);
+    const [mine, foe] = battle.sides.map(side => side.active[0]!);
+    mine.sethp(Math.floor(mine.maxhp * hp));
+    if (hurt) foe.sethp(foe.maxhp - 1);
+    return battle;
+  }
+  const clicks = doubles ? ['move 1 1, move 1', 'move 1 1, move 1'] : ['move 1', 'move 1'];
+  const kills = (board: Board, hurt: boolean): number => Array.from({ length: 12 }, (_, seed) => boardOf(board, hurt, `${seed + 1},7,11,13`)).filter(battle => {
+    battle.makeChoices(...clicks as [string, string]);
+    return battle.sides[1].active[0]!.fainted;
+  }).length;
+  const oddsOf = (battle: Battle, move: string) => koOddsForOptions(battle, 'p1', [doubles ? `move ${move} 1, move roost` : `move ${move}`])[0];
+
+  test.each(boards)('%s: neither the odds nor the near-decided line promise it, one HP lower the board is open again', (_scene, board) => {
+    const guarded = boardOf(board, false);
+    expect([kills(board, false), oddsOf(guarded, board.move), unansweredMons(guarded).nearDecided]).toEqual([0, null, undefined]);
+    const open = boardOf(board, true);
+    expect(kills(board, true)).toBeGreaterThan(5);
+    const { nearDecided, decided } = unansweredMons(open);
+    expect([oddsOf(open, board.move) !== null, (nearDecided ?? decided)?.side]).toEqual([board.odds, 'p1']);
+  });
+
+  test('a Focus Sash on the user lets it act after the foe that would have finished it', () => {
+    const near = (item: string) => {
+      const battle = battleOf(format, [mon('Snorlax', ['earthquake'], { item }), mon('Corviknight', ['roost'])], doubles ? [mon('Lucario', ['closecombat']), mon('Shedinja', ['splash'])] : [mon('Lucario', ['closecombat'])]);
+      battle.sides[1].active[0]!.sethp(20);
+      battle.sides[1].active[0]!.boosts.atk = 6;
+      return unansweredMons(battle);
+    };
+    const [bare, sash] = ['', 'Focus Sash'].map(near);
+    expect([bare.nearDecided, (sash.nearDecided ?? sash.decided)?.species]).toEqual([undefined, 'Snorlax']);
+  });
+
+  test('the hit a Focus Sash survives is no roll of the turn, and names no side to the prover', () => {
+    const [, board] = boards[0];
+    const battle = boardOf(board, false, '2,7,11,13');
+    const [koOdds, { nearDecided }] = [oddsOf(battle, board.move), unansweredMons(battle)];
+    expect(forcedWinSides(battle, { score: -0.5, rootOrder: { p1: [], p2: [] }, unanswered: { p1: [], p2: [], ...(nearDecided ? { nearDecided } : {}) } })).toEqual(doubles ? [] : ['p2', 'p1']);
+    battle.makeChoices(...clicks as [string, string]);
+    const rolls = detectRolls(battle.log, null, 9);
+    expect(rolls.hits.find(hit => hit.side === 'p1')).toMatchObject({ target: 'Garchomp', ko: false });
+    const played = { played: { choice: `move ${board.move}`, ...(koOdds ? { koOdds } : {}) } } as Parameters<typeof rolledSides>[1];
+    expect(rolledSides({ ...rolls, favored: { p1: false, p2: false } }, played, { played: null }, undefined)).toEqual({ p1: false, p2: false });
   });
 });
 

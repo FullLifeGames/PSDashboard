@@ -76,7 +76,7 @@ function slotOdds(battle: Battle, attacker: Pokemon, defender: Pokemon, action: 
   if (move.category === 'Status' || unpriceable(attacker, defender, move)) return null;
   const crit = critRate(battle.gen, move.critRatio ?? 1);
   const snapshot = snapshotPair(battle, attacker, defender, action.moveId, spread, action.tera === true);
-  if (crit === null) return null;
+  if (crit === null || snapshot.shielded) return null;
   const killFraction = mixedKillShare(cleared ? { ...snapshot, weather: '', terrain: '' } : snapshot, defender.hp, crit, strengthMix(battle.dex, move.name));
   if (killFraction === null) return null;
   const accuracy = moveAccuracy(battle, move, attacker, defender, cleared ? '' : undefined);
