@@ -171,6 +171,29 @@ test.describe('the dock puts the side the frame shows near first', () => {
   });
 });
 
+test.describe('the open tray and the frame\'s buttons', () => {
+  for (const { kind, id, turn } of [{ kind: 'singles', id: fixtureReplay.id, turn: SINGLES_TURN }, { kind: 'doubles', id: DOUBLES, turn: DOUBLES_TURN }]) {
+    test(`${kind}: on a variation's tip the tray covers no button of the frame at 1280x900 and 1280x720`, async ({ page }) => {
+      test.setTimeout(300_000);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await loadDockReplay(page, id, turn);
+      await startVariationAt(page, turn);
+      const frame = await frameOf(page, 'Branch Simulation');
+      for (const height of [900, 720]) {
+        await page.setViewportSize({ width: 1280, height });
+        await page.locator('.ps-dock-chip:not([disabled])').first().click();
+        const tray = page.locator('.ps-tray');
+        await expect(tray).toBeVisible();
+        const covered = () => frame.locator('.replay-controls button:visible').evaluateAll(buttons => Math.max(...buttons.map(button => button.getBoundingClientRect().bottom)));
+        const frameTop = (await page.locator('iframe[title="Branch Simulation"]').boundingBox())!.y;
+        await expect.poll(async () => (await tray.boundingBox())!.y - frameTop - await covered(), { message: `px between the buttons and the tray at 1280x${height}` }).toBeGreaterThanOrEqual(0);
+        await tray.locator('.ps-tray-line button').last().click({ trial: true });
+        await page.locator('.ps-tray').getByRole('button', { name: 'Done' }).click();
+      }
+    });
+  }
+});
+
 test.describe('a replay opened from the second player\'s side (?p2)', () => {
   const cases = [
     { kind: 'singles', id: fixtureReplay.id, turn: SINGLES_TURN, slots: 1 },
