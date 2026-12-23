@@ -27,6 +27,7 @@ interface Scene {
   landed: RegExp;
   single: boolean;
   chance?: boolean;
+  weather?: boolean;
 }
 const onTarget = (command: string, rest: string) => new RegExp(`\\|${command}\\|p2a: Target\\|${rest}`);
 const SCENES: Scene[] = [
@@ -52,8 +53,8 @@ const SCENES: Scene[] = [
   { id: 'drop in the move\'s own handler (Parting Shot)', minGen: 6, moves: ['Parting Shot'], landed: onTarget('-unboost', 'atk\\|'), single: true },
   { id: 'type change of a Water move (Soak)', minGen: 5, moves: ['Soak'], landed: onTarget('-start', 'typechange'), single: true },
   { id: 'drowsiness (Yawn)', minGen: 3, moves: ['Yawn'], landed: onTarget('-start', 'move: Yawn'), single: true },
-  { id: 'Sandstorm damage', minGen: 3, moves: ['Sandstorm'], landed: /\|-damage\|p2a: Target\|[^\n]*\[from\] Sandstorm/, single: false },
-  { id: 'Hail damage', minGen: 3, maxGen: 8, moves: ['Hail'], landed: /\|-damage\|p2a: Target\|[^\n]*\[from\] Hail/, single: false },
+  { id: 'Sandstorm damage', minGen: 3, moves: ['Sandstorm'], landed: /\|-damage\|p2a: Target\|[^\n]*\[from\] Sandstorm/, single: false, weather: true },
+  { id: 'Hail damage', minGen: 3, maxGen: 8, moves: ['Hail'], landed: /\|-damage\|p2a: Target\|[^\n]*\[from\] Hail/, single: false, weather: true },
 ];
 const scenesOf = (realm: Realm) => SCENES.filter(entry => entry.minGen <= realm.gen && realm.gen <= (entry.maxGen ?? 9));
 
@@ -97,9 +98,9 @@ function landsWith(realm: Realm, doubles: boolean, scene: Scene, target: PlayBod
 
 type RuleOuts = NonNullable<RevealedPokemonInfo['ruledOut']>;
 const inferred = new Map<string, RuleOuts>();
-function ruledOutOf(log: string, species: string, kind: keyof RuleOuts = 'abilities'): string[] {
-  const key = `${species}|${log}`;
-  if (!inferred.has(key)) inferred.set(key, inferOpponentTeam(log, 'p2').pokemon.find(mon => toId(mon.species) === toId(species))?.ruledOut ?? { abilities: [], items: [] });
+function ruledOutOf(log: string, species: string, kind: keyof RuleOuts = 'abilities', side: 'p1' | 'p2' = 'p2'): string[] {
+  const key = `${side}|${species}|${log}`;
+  if (!inferred.has(key)) inferred.set(key, inferOpponentTeam(log, side).pokemon.find(mon => toId(mon.species) === toId(species))?.ruledOut ?? { abilities: [], items: [] });
   return inferred.get(key)![kind];
 }
 
@@ -114,7 +115,7 @@ function speciesPerAbility(dex: RulesDex): Map<string, { species: string; abilit
   let guards = 0;
   abilities.forEach((ability, index) => {
     const guard = Object.keys(ability).some(key => GUARD.test(key));
-    if (!FULL && !ALWAYS.includes(ability.id) && (guard ? guards++ % 3 !== 0 : index % 24 !== 0)) return;
+    if (!FULL && !ALWAYS.includes(ability.id) && !ability.suppressWeather && (guard ? guards++ % 3 !== 0 : index % 24 !== 0)) return;
     const holders = species.filter(entry => Object.values(entry.abilities).includes(ability.name));
     const holder = holders.find(entry => new Set(Object.values(entry.abilities)).size >= 2) ?? holders[0];
     if (holder) picks.set(holder.name, { species: holder.name, abilities: [...new Set(Object.values(holder.abilities) as string[])], guard });
@@ -174,6 +175,40 @@ function sweepAllies(realm: Realm): Verdict {
         const label = `${pick.species} beside ${target.name}, ${scene.id}`;
         for (const id of got) if (!expected.includes(id) && !['levitate', 'magicguard'].includes(id)) verdict.falseRuleOuts.push(`${label}: ${id}`);
         for (const id of expected) if (!got.includes(id) && !UNREAD[scene.id]?.includes(id)) verdict.missed.push(`${label}: ${id}`);
+      }
+    }
+  }
+  return verdict;
+}
+
+const hurtByWeather = (log: string): string[] => [...log.matchAll(/^\|-damage\|(p\d\w): .*\[from\] (?:Sandstorm|Hail)/gm)].map(match => match[1]);
+
+function weatherLog(realm: Realm, doubles: boolean, scene: Scene, bystander: PlayBody, side: 'p1' | 'p2'): string {
+  const idle = { ...bystander, moves: ['Splash'], name: 'Bystander' };
+  const user = { ...sourceOf(realm), moves: scene.moves, name: 'Source' };
+  const target = { species: 'Eevee', ability: '', name: 'Target' };
+  const filler = { ...FILLER, name: 'Filler' };
+  const p1 = side === 'p2' ? [user, filler] : doubles ? [user, idle] : [{ ...idle, moves: scene.moves }, filler];
+  const turn = doubles ? 'move 1, move 1' : 'move 1';
+  return play({ format: formatOf(realm, doubles), p1, p2: [target, side === 'p2' ? idle : filler], turns: [{ p1: turn, p2: turn }] });
+}
+
+function sweepBystanders(realm: Realm, doubles: boolean): Verdict {
+  const verdict: Verdict = { missed: [], falseRuleOuts: [], stalePins: [], played: 0, skipped: 0 };
+  for (const pick of speciesPerAbility(dexOf(realm)).values()) {
+    for (const scene of scenesOf(realm).filter(entry => entry.weather)) {
+      for (const side of doubles ? ['p1', 'p2'] as const : ['p1'] as const) {
+        const base = weatherLog(realm, doubles, scene, { species: pick.species, ability: '' }, side);
+        const hurt = hurtByWeather(base);
+        if (!hurt.includes('p2a')) { verdict.skipped++; continue; }
+        verdict.played++;
+        const without = pick.abilities.map(ability => ({ id: toId(ability) as string, log: weatherLog(realm, doubles, scene, { species: pick.species, ability }, side) }))
+          .filter(entry => !/\|-transform\|/.test(entry.log)).map(entry => ({ id: entry.id, hurt: hurtByWeather(entry.log) }));
+        const refused = without.filter(entry => !entry.hurt.includes('p2a')).map(entry => entry.id);
+        const got = ruledOutOf(base, pick.species, 'abilities', side);
+        const label = `${pick.species} as ${side === 'p1' ? 'foe' : 'partner'}, ${scene.id}`;
+        for (const id of refused.length < pick.abilities.length ? refused : []) if (!got.includes(id)) verdict.missed.push(`${label}: ${id}`);
+        for (const { id, hurt: still } of without) if (got.includes(id) && hurt.every(position => still.includes(position))) verdict.falseRuleOuts.push(`${label}: ${id}`);
       }
     }
   }
@@ -246,6 +281,19 @@ export function registerBlockedEffectsSweep(names: string[]): void {
           expect(verdict.falseRuleOuts).toEqual([]);
           expect(verdict.missed).toEqual([]);
           expect(verdict.stalePins).toEqual([]);
+        }, 1_800_000);
+      }
+    }
+  });
+
+  describe('the damage of a weather: no body on the field holds an ability that would have stopped it', () => {
+    for (const realm of realms) {
+      for (const doubles of [false, true]) {
+        test(`${realm.name}, ${doubles ? 'doubles, partner and foe' : 'singles, foe'}: no false rule-out, no unread refusal`, () => {
+          const verdict = sweepBystanders(realm, doubles);
+          expect(verdict.played).toBeGreaterThan(0);
+          expect(verdict.falseRuleOuts).toEqual([]);
+          expect(verdict.missed).toEqual([]);
         }, 1_800_000);
       }
     }
