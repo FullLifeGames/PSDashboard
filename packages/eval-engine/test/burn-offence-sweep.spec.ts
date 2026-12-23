@@ -54,10 +54,13 @@ function dealt(view: SimView, moveId: string, ability: string, status: 'brn' | '
 function staticHalves(view: SimView, moveId: string, ability: string, physicalHigher: boolean): boolean | null {
   const [steady, burned] = (['psn', 'brn'] as const).map(status => {
     const board = statusedBoard(view, moveId, ability, status, physicalHigher, SEEDS[0]);
-    return board ? singleMoveFraction(board.attacker, board.foe, moveId, board.battle) : 0;
+    return board ? singleMoveFraction(board.attacker, board.foe, moveId, board.battle) * board.foe.maxhp : 0;
   });
-  return steady ? burned < 0.75 * steady : null;
+  return steady >= READABLE_DAMAGE ? burned < 0.75 * steady : null;
 }
+
+// Below this the simulator's rounding hides a halving: Frustration at full happiness has 1 base power.
+const READABLE_DAMAGE = 10;
 
 type Truth = 'halved' | 'whole' | 'unread';
 
@@ -67,7 +70,7 @@ function simulatorTruth(view: SimView, moveId: string, ability: string, physical
   for (const seed of SEEDS) {
     const steady = dealt(view, moveId, ability, 'psn', physicalHigher, seed);
     const burned = steady && !steady.crit ? dealt(view, moveId, ability, 'brn', physicalHigher, seed) : null;
-    if (steady && steady.damage >= 10 && burned && !burned.crit) return burned.damage < 0.75 * steady.damage ? 'halved' : 'whole';
+    if (steady && steady.damage >= READABLE_DAMAGE && burned && !burned.crit) return burned.damage < 0.75 * steady.damage ? 'halved' : 'whole';
   }
   return 'unread';
 }
@@ -215,7 +218,7 @@ function halvedAt(view: SimView, moveId: string, scene: Scene, at: number): bool
   for (const seed of SEEDS) {
     const steady = damageTo(view, moveId, scene, 'psn', seed, at);
     const burned = steady && !steady.crit ? damageTo(view, moveId, scene, 'brn', seed, at) : null;
-    if (steady && steady.damage >= 10 && burned && !burned.crit) return burned.damage < 0.75 * steady.damage;
+    if (steady && steady.damage >= READABLE_DAMAGE && burned && !burned.crit) return burned.damage < 0.75 * steady.damage;
   }
   return null;
 }
