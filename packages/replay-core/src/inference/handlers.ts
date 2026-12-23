@@ -59,7 +59,7 @@ export function noteMoveOrBoundary(state: InferrerState, line: LogLine) {
     const attacker = arg(line, 1);
     if (!attacker) return;
     const moveName = arg(line, 2);
-    state.pendingMove = { attacker, moveName };
+    state.pendingMove = { attacker, moveName, called: hasKw(line, 'from') };
     const target = identOf(arg(line, 3));
     if (target && (target.side === 'p1' || target.side === 'p2')) state.lastMoveTarget.set(attacker, arg(line, 3));
     if (identOf(attacker)?.side === state.opponentSide && !hasKw(line, 'from') && moveName && !isStruggle(moveName)) {

@@ -21,7 +21,7 @@ export interface InferrerState {
   // Latest move target per ident: resolves Rocky Helmet in video-reconstructed logs that drop [of].
   lastMoveTarget: Map<string, string>;
   // Bare `|-damage|` lines attribute to it only until an action boundary; a stale one would prove an immune move hit.
-  pendingMove: { attacker: string; moveName: string } | null;
+  pendingMove: { attacker: string; moveName: string; called?: boolean } | null;
   identSpecies: Map<string, string>;
   // Plain moves per opponent ident since it entered; `[from]` lines (Sleep Talk, Dancer) never count (not its choice).
   plainMovesSince: Map<string, Set<string>>;

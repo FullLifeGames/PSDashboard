@@ -1,18 +1,20 @@
 import type { ActiveMove, Battle, PokemonSet } from '@pkmn/sim';
 import { customGameOf, type RulesDex } from '../rules-dex.ts';
+import { toId } from '../ids.ts';
 import { twinBattle } from './twin.ts';
 
 /** One body of a scene: the species and the ability the twin gives it ('' leaves it inert). */
 export interface SceneBody { species: string; ability: string; item?: string; types?: string[]; volatiles?: string[] }
 
-export interface SceneEffect { kind: 'volatile' | 'status' | 'boost' | 'hit'; id: string; stat?: string }
+export interface SceneEffect { kind: 'volatile' | 'status' | 'boost' | 'hit' | 'weather'; id: string; stat?: string }
 
 export interface EffectScene {
   target: SceneBody;
   partner?: SceneBody;
   source: SceneBody;
   effect: SceneEffect;
-  route: 'primary' | 'secondary' | 'ability';
+  route: 'primary' | 'secondary' | 'ability' | 'weather';
+  fromAlly?: boolean;
   move?: string;
   ability?: string;
   /** A Dex weather id, '' for none. */
@@ -30,20 +32,19 @@ const body = (entry: SceneBody, moves: string[]): PokemonSet => ({
 // eslint-disable-next-line names/no-new-dex-name -- the twin's warm-up move: any move that does nothing (blocked-effects-sweep.spec.ts plays the same scenes through whole battles)
 const NO_MOVE = 'splash';
 
+const moveOf = (dex: RulesDex, scene: EffectScene) => dex.moves.get(scene.move ?? NO_MOVE);
+
+const isPlayed = (dex: RulesDex, { effect, route, move }: EffectScene): boolean =>
+  effect.kind === 'hit' || effect.kind === 'weather' || (route === 'primary' && !!move && dex.moves.get(move).category === 'Status');
+
 function twinOf(dex: RulesDex, scene: EffectScene): Battle {
   const doubles = !!scene.partner;
-  const hit = scene.effect.kind === 'hit';
-  const filler = { species: scene.source.species, ability: '' };
-  const sourceMoves = hit ? [scene.move ?? NO_MOVE] : [NO_MOVE];
-  const p1 = doubles ? [body(scene.source, sourceMoves), body(filler, [NO_MOVE])] : [body(scene.source, sourceMoves)];
-  const p2 = doubles ? [body(scene.target, [NO_MOVE]), body(scene.partner!, [NO_MOVE])] : [body(scene.target, [NO_MOVE])];
-  const battle = twinBattle(customGameOf(dex, doubles), { p1: { name: 'Source', team: p1 }, p2: { name: 'Target', team: p2 } });
-  // One turn of Splash gives the bodies a last move: Encore and Disable read it.
-  if (!hit) {
-    const choice = doubles ? 'move 1, move 1' : 'move 1';
-    battle.makeChoices(choice, choice);
-  }
-  return battle;
+  const source = body(scene.source, [isPlayed(dex, scene) ? scene.move ?? NO_MOVE : NO_MOVE]);
+  const filler = body({ species: scene.source.species, ability: '' }, [NO_MOVE]);
+  const target = body(scene.target, [NO_MOVE]);
+  const p1 = scene.fromAlly ? [filler, filler] : [source, filler];
+  const p2 = [target, ...(scene.fromAlly ? [source] : scene.partner ? [body(scene.partner, [NO_MOVE])] : [])];
+  return twinBattle(customGameOf(dex, doubles), { p1: { name: 'Source', team: doubles ? p1 : p1.slice(0, 1) }, p2: { name: 'Target', team: p2 } });
 }
 
 function secondaryOf(effect: SceneEffect): Record<string, unknown> {
@@ -53,14 +54,13 @@ function secondaryOf(effect: SceneEffect): Record<string, unknown> {
 }
 
 function reaches(battle: Battle, scene: EffectScene, move: ActiveMove | null): boolean {
-  const source = battle.p1.active[0];
-  const target = battle.p2.active[0];
-  if (scene.route === 'secondary') return (battle.runEvent('ModifySecondaries', target, source, move, [secondaryOf(scene.effect)]) as unknown[]).length > 0;
-  return !(scene.route === 'primary' && move?.category === 'Status') || !!battle.runEvent('TryHit', target, source, move);
+  if (scene.route !== 'secondary') return true;
+  const [source, target] = [battle.p1.active[0], battle.p2.active[0]];
+  return (battle.runEvent('ModifySecondaries', target, source, move, [secondaryOf(scene.effect)]) as unknown[]).length > 0;
 }
 
 function play(dex: RulesDex, scene: EffectScene): boolean {
-  if (scene.effect.kind === 'hit') return hitLands(dex, scene);
+  if (isPlayed(dex, scene)) return landsInTurn(dex, scene);
   const battle = twinOf(dex, scene);
   const source = battle.p1.active[0];
   const target = battle.p2.active[0];
@@ -68,6 +68,7 @@ function play(dex: RulesDex, scene: EffectScene): boolean {
   battle.activePokemon = source;
   battle.activeMove = move;
   if (scene.weather) battle.field.setWeather(scene.weather, source);
+  giveTargetState(battle, scene);
   // ModifyMove first: Mold Breaker kin set `ignoreAbility` there, which `suppressingAbility` then reads.
   if (move) battle.runEvent('ModifyMove', source, target, move, move);
   if (!reaches(battle, scene, move)) return false;
@@ -81,9 +82,11 @@ function play(dex: RulesDex, scene: EffectScene): boolean {
   return battle.log.slice(mark).some(line => line.startsWith('|-unboost|p2a: ') && line.split('|')[3] === (stat ?? 'atk'));
 }
 
-function aimOf(battle: Battle, move: string, doubles: boolean): string {
-  const target = battle.dex.moves.get(move).target;
-  return doubles && battle.actions.targetTypeChoices(target) && !target.startsWith('adjacentAlly') ? ' 1' : '';
+function aimOf(battle: Battle, scene: EffectScene): string {
+  const target = moveOf(battle.dex, scene).target;
+  if (!scene.partner || !battle.actions.targetTypeChoices(target)) return '';
+  if (scene.fromAlly) return ' -1';
+  return target.startsWith('adjacentAlly') ? '' : ' 1';
 }
 
 // A field the twin refuses to start is a scene it cannot play: the caller then rules nothing out.
@@ -107,20 +110,34 @@ function giveTargetState(battle: Battle, scene: EffectScene) {
   }
 }
 
-// A transforming body (Imposter) plays another battle than the log shows: the scene answers null.
-function hitLands(dex: RulesDex, scene: EffectScene): boolean {
+const EFFECT_LINE: Record<SceneEffect['kind'], string> = { hit: '-damage', weather: '-damage', status: '-status', boost: '-unboost', volatile: '-start' };
+
+function showsEffect({ kind, id, stat }: SceneEffect, line: string): boolean {
+  if (!line.startsWith(`|${EFFECT_LINE[kind]}|p2a: `)) return false;
+  const from = /\[from\] ([^|]*)/.exec(line)?.[1];
+  if (kind === 'hit') return !from;
+  if (kind === 'weather') return toId(from ?? '') === id;
+  const named = line.split('|')[3];
+  return kind === 'boost' ? named === stat : toId(named.replace(/^(move|ability|item): /, '')) === id;
+}
+
+function landsInTurn(dex: RulesDex, scene: EffectScene): boolean {
   const battle = twinOf(dex, scene);
   const doubles = !!scene.partner;
   standUnderField(battle, scene);
   giveTargetState(battle, scene);
+  const target = battle.p2.active[0];
+  // Encore and Disable read a last move.
+  if (scene.effect.kind === 'volatile') target.moveUsed(battle.dex.getActiveMove(NO_MOVE));
   battle.randomChance = () => true;
   // The target does not act on the twin: Protean and Libero would change its type with the move it uses first.
-  battle.onEvent('BeforeMove', battle.format, (pokemon: { side: unknown }) => (pokemon.side === battle.p2 ? false : undefined));
+  battle.onEvent('BeforeMove', battle.format, (pokemon: unknown) => (pokemon === target ? false : undefined));
   const mark = battle.log.length;
-  const move = scene.move ?? NO_MOVE;
-  battle.makeChoices(doubles ? `move 1${aimOf(battle, move, doubles)}, move 1` : 'move 1', doubles ? 'move 1, move 1' : 'move 1');
+  const aim = aimOf(battle, scene);
+  const wait = doubles ? 'move 1, move 1' : 'move 1';
+  battle.makeChoices(scene.fromAlly || !doubles ? wait : `move 1${aim}, move 1`, scene.fromAlly ? `move 1, move 1${aim}` : wait);
   if (battle.log.some(line => line.startsWith('|-transform|'))) throw new Error('a transform plays another battle');
-  return battle.log.slice(mark).some(line => line.startsWith('|-damage|p2a: ') && !line.includes('[from]'));
+  return battle.log.slice(mark).some(line => showsEffect(scene.effect, line));
 }
 
 const memoByDex = new WeakMap<RulesDex, Map<string, boolean | null>>();
@@ -146,6 +163,28 @@ export function effectLands(dex: RulesDex, scene: EffectScene): boolean | null {
     }
   });
 }
+
+const ITEM_HANDLER = /^on(?:Ally|Foe|Any)?(TryHit|TryMove|TryBoost|TryAddVolatile|SetStatus|Immunity|ModifySecondaries|RedirectTarget)$/;
+const guardsByDex = new WeakMap<RulesDex, { id: string; events: string[] }[]>();
+
+function itemGuardsOf(dex: RulesDex) {
+  let guards = guardsByDex.get(dex);
+  if (!guards) {
+    const known = dex.items.all().filter(item => item.exists && item.gen <= dex.gen && !item.isNonstandard);
+    guards = known.map(item => ({ id: item.id as string, events: Object.keys(item).flatMap(key => ITEM_HANDLER.exec(key)?.[1] ?? []) })).filter(item => item.events.length > 0);
+    guardsByDex.set(dex, guards);
+  }
+  return guards;
+}
+
+/** The legal items with a handler that could refuse the effect. */
+export function guardItems(dex: RulesDex, { effect, route }: Pick<EffectScene, 'effect' | 'route'>): string[] {
+  const runs = (event: string): boolean => (event === 'ModifySecondaries' ? route === 'secondary' : event !== 'TryBoost' || effect.kind === 'boost');
+  return itemGuardsOf(dex).filter(item => item.events.some(runs)).map(item => item.id);
+}
+
+/** Whether an ability, item or condition draws moves to its holder. */
+export const redirectsMoves = (effect: object): boolean => Object.keys(effect).some(key => /RedirectTarget$/.test(key));
 
 // `Immunity` is left out: it runs for powder, statuses and weather damage, and no damaging move is a powder move.
 // landed-hit-sweep.spec.ts holds the list to the Dex: no ability may refuse a hit with a handler outside it.

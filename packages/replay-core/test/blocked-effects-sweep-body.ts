@@ -1,25 +1,27 @@
 import { describe, expect, test } from 'vitest';
-import { Dex } from '@pkmn/sim';
 import { inferOpponentTeam } from '../src/opponent-inferrer';
 import { toId } from '../src/ids';
-import type { RulesDex } from '../src/rules-dex';
+import type { RevealedPokemonInfo } from '../src/types';
+import { customGameOf, rulesDex, type RulesDex } from '../src/rules-dex';
 import { play, type PlayBody } from './blocked-effects-play';
 
 // `DICE_SWEEPS=full` plays every ability; a plain run every third guard-handler ability and every 24th of the rest.
 
 const FULL = process.env.DICE_SWEEPS === 'full';
 
-interface Realm { name: string; gen: number; champions?: boolean }
+interface Realm { name: string; gen: number; mod?: string }
 const REALMS: Realm[] = [
   { name: 'Generation 3', gen: 3 }, { name: 'Generation 4', gen: 4 }, { name: 'Generation 5', gen: 5 }, { name: 'Generation 6', gen: 6 },
-  { name: 'Generation 7', gen: 7 }, { name: 'Generation 8', gen: 8 }, { name: 'Generation 9', gen: 9 }, { name: 'Champions mod', gen: 9, champions: true },
+  { name: 'Generation 7', gen: 7 }, { name: 'Generation 8', gen: 8 }, { name: 'Generation 9', gen: 9 }, { name: 'Champions mod', gen: 9, mod: 'champions' },
+  { name: 'Champions Regulation M-B', gen: 9, mod: 'championsregmb' },
 ];
-const dexOf = (realm: Realm): RulesDex => (realm.champions ? Dex.dexes.champions : Dex.forGen(realm.gen)) as RulesDex;
-const formatOf = (realm: Realm, doubles: boolean) => `gen${realm.gen}${realm.champions ? 'champions' : ''}${doubles ? 'doubles' : ''}customgame`;
+const dexOf = (realm: Realm): RulesDex => rulesDex(realm.gen, realm.mod);
+const formatOf = (realm: Realm, doubles: boolean) => customGameOf(dexOf(realm), doubles);
 
 interface Scene {
   id: string;
   minGen: number;
+  maxGen?: number;
   moves: string[];
   sourceAbility?: string;
   landed: RegExp;
@@ -45,7 +47,15 @@ const SCENES: Scene[] = [
   { id: 'Torment', minGen: 3, moves: ['Torment'], landed: onTarget('-start', 'Torment'), single: true },
   { id: 'sleep under sun', minGen: 3, moves: ['Sunny Day', 'Spore'], landed: onTarget('-status', 'slp'), single: true },
   { id: 'paralysis under sun', minGen: 3, moves: ['Sunny Day', 'Thunder Wave'], landed: onTarget('-status', 'par'), single: true, chance: true },
+  { id: 'priority drop (Baby-Doll Eyes)', minGen: 6, moves: ['Baby-Doll Eyes'], landed: onTarget('-unboost', 'atk\\|'), single: true },
+  { id: 'drop of an Electric move (Eerie Impulse)', minGen: 6, moves: ['Eerie Impulse'], landed: onTarget('-unboost', 'spa\\|'), single: true },
+  { id: 'drop in the move\'s own handler (Parting Shot)', minGen: 6, moves: ['Parting Shot'], landed: onTarget('-unboost', 'atk\\|'), single: true },
+  { id: 'type change of a Water move (Soak)', minGen: 5, moves: ['Soak'], landed: onTarget('-start', 'typechange'), single: true },
+  { id: 'drowsiness (Yawn)', minGen: 3, moves: ['Yawn'], landed: onTarget('-start', 'move: Yawn'), single: true },
+  { id: 'Sandstorm damage', minGen: 3, moves: ['Sandstorm'], landed: /\|-damage\|p2a: Target\|[^\n]*\[from\] Sandstorm/, single: false },
+  { id: 'Hail damage', minGen: 3, maxGen: 8, moves: ['Hail'], landed: /\|-damage\|p2a: Target\|[^\n]*\[from\] Hail/, single: false },
 ];
+const scenesOf = (realm: Realm) => SCENES.filter(entry => entry.minGen <= realm.gen && realm.gen <= (entry.maxGen ?? 9));
 
 const SEEDS = Array.from({ length: 60 }, (_, index) => `${index + 1},2,3,4`);
 // The source holds an ability its species has: Trace copies a body with none as nothing.
@@ -85,16 +95,17 @@ function landsWith(realm: Realm, doubles: boolean, scene: Scene, target: PlayBod
   return others.some(other => scene.landed.test(battleOf(realm, doubles, scene, target, ally, other, user)));
 }
 
-const inferred = new Map<string, string[]>();
-function ruledOutOf(log: string, species: string): string[] {
+type RuleOuts = NonNullable<RevealedPokemonInfo['ruledOut']>;
+const inferred = new Map<string, RuleOuts>();
+function ruledOutOf(log: string, species: string, kind: keyof RuleOuts = 'abilities'): string[] {
   const key = `${species}|${log}`;
-  if (!inferred.has(key)) inferred.set(key, inferOpponentTeam(log, 'p2').pokemon.find(mon => toId(mon.species) === toId(species))?.ruledOut?.abilities ?? []);
-  return inferred.get(key)!;
+  if (!inferred.has(key)) inferred.set(key, inferOpponentTeam(log, 'p2').pokemon.find(mon => toId(mon.species) === toId(species))?.ruledOut ?? { abilities: [], items: [] });
+  return inferred.get(key)![kind];
 }
 
 const GUARD = /^on(Try(AddVolatile|Boost|Hit)|SetStatus|Immunity|ModifySecondaries|Ally(Try|SetStatus))/;
-const ALWAYS = ['trace', 'leafguard', 'lightningrod', 'psychicsurge'];
-const DOUBLES_DEFAULT = ['Generation 5', 'Generation 9'];
+const ALWAYS = ['trace', 'leafguard', 'lightningrod', 'stormdrain', 'psychicsurge', 'armortail', 'dazzling', 'queenlymajesty'];
+const DOUBLES_DEFAULT = ['Generation 5', 'Generation 9', 'Champions Regulation M-B'];
 
 function speciesPerAbility(dex: RulesDex): Map<string, { species: string; abilities: string[]; guard: boolean }> {
   const abilities = dex.abilities.all().filter(ability => ability.exists && ability.gen <= dex.gen && ability.id !== 'noability');
@@ -116,19 +127,13 @@ const UNREAD: Record<string, string[]> = {
   Intimidate: ['neutralizinggas'],
 };
 
-// Lightning Rod on the ally draws the Thunder Wave aimed at its partner: a redirect, no refusal of the effect.
-const UNREAD_ALLY: Record<string, string[]> = {
-  'paralysis (Thunder Wave)': ['lightningrod'],
-  'paralysis under sun': ['lightningrod'],
-};
-
 interface Verdict { missed: string[]; falseRuleOuts: string[]; stalePins: string[]; played: number; skipped: number }
 
 function sweepTargets(realm: Realm, doubles: boolean): Verdict {
   const dex = dexOf(realm);
   const verdict: Verdict = { missed: [], falseRuleOuts: [], stalePins: [], played: 0, skipped: 0 };
   for (const pick of speciesPerAbility(dex).values()) {
-    for (const scene of SCENES.filter(entry => entry.minGen <= realm.gen)) {
+    for (const scene of scenesOf(realm)) {
       const base = baseline(realm, doubles, scene, { species: pick.species, ability: '' }, null);
       if (!base) { verdict.skipped++; continue; }
       verdict.played++;
@@ -157,7 +162,7 @@ function sweepAllies(realm: Realm): Verdict {
     if (ally && (Object.keys(ability).some(key => key.startsWith('onAlly')) || ALWAYS.includes(ability.id) || (FULL && index % 3 === 0))) picks.set(ally.name, { species: ally.name, abilities: [...new Set(Object.values(ally.abilities) as string[])] });
   });
   for (const pick of picks.values()) {
-    for (const scene of SCENES.filter(entry => entry.single && entry.minGen <= realm.gen)) {
+    for (const scene of scenesOf(realm).filter(entry => entry.single)) {
       for (const target of targetsOf(pick.species)) {
         const body = { species: target.name, ability: '' };
         const base = baseline(realm, true, scene, body, { species: pick.species, ability: '' });
@@ -168,8 +173,35 @@ function sweepAllies(realm: Realm): Verdict {
         const got = ruledOutOf(base.log, pick.species);
         const label = `${pick.species} beside ${target.name}, ${scene.id}`;
         for (const id of got) if (!expected.includes(id) && !['levitate', 'magicguard'].includes(id)) verdict.falseRuleOuts.push(`${label}: ${id}`);
-        for (const id of expected) if (!got.includes(id) && !UNREAD[scene.id]?.includes(id) && !UNREAD_ALLY[scene.id]?.includes(id)) verdict.missed.push(`${label}: ${id}`);
+        for (const id of expected) if (!got.includes(id) && !UNREAD[scene.id]?.includes(id)) verdict.missed.push(`${label}: ${id}`);
       }
+    }
+  }
+  return verdict;
+}
+
+// Every reader's item verdicts are held here: an item ruled out must have written another log.
+const ITEM_GUARD = /^on(Ally|Foe|Any)?(Try(AddVolatile|Boost|Hit|Move)|SetStatus|Immunity|ModifySecondaries|RedirectTarget)$/;
+const ITEM_TARGET = 'Eevee';
+const HITS: Scene[] = ['Tackle', 'Mud-Slap', 'Swift'].map(move => ({ id: `hit (${move})`, minGen: 3, moves: [move], landed: /\|-damage\|p2a: Target\|[^|\n]*(\n|$)/, single: true }));
+
+function sweepItems(realm: Realm, doubles: boolean): Verdict {
+  const dex = dexOf(realm);
+  const verdict: Verdict = { missed: [], falseRuleOuts: [], stalePins: [], played: 0, skipped: 0 };
+  const items = dex.items.all().filter((item, index) => item.exists && item.gen <= dex.gen && !item.isNonstandard && (FULL || index % 24 === 0 || Object.keys(item).some(key => ITEM_GUARD.test(key))));
+  const bare = { species: ITEM_TARGET, ability: '' };
+  for (const scene of [...scenesOf(realm), ...HITS]) {
+    const base = baseline(realm, doubles, scene, bare, null);
+    if (!base) throw new Error(`${realm.name}: ${scene.id} never lands on ${ITEM_TARGET}`);
+    const got = ruledOutOf(base.log, ITEM_TARGET, 'items');
+    for (const item of items) {
+      const holder = { ...bare, item: item.name };
+      const log = battleOf(realm, doubles, scene, holder, null, base.seed);
+      const namedBefore = /\|-item\|p2a: |\[from\] item: /.test(log.slice(0, log.lastIndexOf('|move|p1a: Source|')));
+      if (namedBefore) continue;
+      verdict.played++;
+      if (got.includes(item.id) && log === base.log) verdict.falseRuleOuts.push(`${scene.id}: ${item.id}`);
+      if (!got.includes(item.id) && !scene.landed.test(log) && !landsWith(realm, doubles, scene, holder, null, base.seed)) verdict.missed.push(`${scene.id}: ${item.id}`);
     }
   }
   return verdict;
@@ -214,6 +246,19 @@ export function registerBlockedEffectsSweep(names: string[]): void {
           expect(verdict.falseRuleOuts).toEqual([]);
           expect(verdict.missed).toEqual([]);
           expect(verdict.stalePins).toEqual([]);
+        }, 1_800_000);
+      }
+    }
+  });
+
+  describe('every legal item of every generation and mod: the inference rules out what would have refused the effect', () => {
+    for (const realm of realms) {
+      for (const doubles of [false, true].filter(entry => !entry || FULL || DOUBLES_DEFAULT.includes(realm.name))) {
+        test(`${realm.name}, ${doubles ? 'doubles' : 'singles'}: no unread refusal, and an item ruled out would have changed the log`, () => {
+          const verdict = sweepItems(realm, doubles);
+          expect(verdict.played).toBeGreaterThan(0);
+          expect(verdict.falseRuleOuts).toEqual([]);
+          expect(verdict.missed).toEqual([]);
         }, 1_800_000);
       }
     }

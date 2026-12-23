@@ -7,10 +7,12 @@ const SINGLES = 'gen9customgame';
 const DOUBLES = 'gen9doublescustomgame';
 const CHAMPIONS = 'gen9championsdoublescustomgame';
 
-const ruledOut = (log: string, side: 'p1' | 'p2', species: string): string[] =>
-  inferOpponentTeam(log, side).pokemon.find(mon => mon.species === species)?.ruledOut?.abilities ?? [];
+const ruledOut = (log: string, side: 'p1' | 'p2', species: string, kind: 'abilities' | 'items' = 'abilities'): string[] =>
+  inferOpponentTeam(log, side).pokemon.find(mon => mon.species === species)?.ruledOut?.[kind] ?? [];
+const GUARDS = ['clearamulet', 'covertcloak', 'safetygoggles'];
+const guardsOut = (log: string, species: string, side: 'p1' | 'p2' = 'p2'): string[] => ruledOut(log, side, species, 'items').filter(id => GUARDS.includes(id));
 
-const mon = (species: string, ability: string, moves: string[] = ['Splash']): PlayBody => ({ species, ability, moves });
+const mon = (species: string, ability: string, moves: string[] = ['Splash'], extra: Partial<PlayBody> = {}): PlayBody => ({ species, ability, moves, ...extra });
 const FILLER = mon('Chansey', 'Natural Cure');
 
 const singles = (source: PlayBody, target: PlayBody) => play({ format: SINGLES, p1: [source, FILLER], p2: [target, FILLER], turns: [{ p1: 'move 1', p2: 'move 1' }] });
@@ -202,5 +204,123 @@ describe('the log proves nothing', () => {
   test('a body that is transformed holds the target\'s ability: nothing is ruled out', () => {
     const log = play({ format: SINGLES, p1: [mon('Smeargle', '', ['Fake Out']), FILLER], p2: [mon('Ditto', 'Imposter', ['Transform']), FILLER], turns: [{ p1: 'move 1', p2: 'move 1' }] });
     expect(ruledOut(log, 'p2', 'Ditto')).toEqual([]);
+  });
+});
+
+describe('a landed effect rules out the item that refuses it', () => {
+  const formats = [['singles', singles], ['Doubles OU and VGC SV', doubles]] as const;
+
+  test.each(formats)('%s: a Fake Out flinch takes the Covert Cloak, an Intimidate the Clear Amulet, a Spore the Safety Goggles', (_name, meet) => {
+    expect(guardsOut(meet(mon('Smeargle', '', ['Fake Out']), mon('Sylveon', 'Pixilate')), 'Sylveon')).toEqual(['covertcloak']);
+    expect(guardsOut(meet(mon('Gyarados', 'Intimidate', ['Charm']), mon('Sylveon', 'Pixilate')), 'Sylveon')).toEqual(['clearamulet']);
+    expect(guardsOut(meet(mon('Smeargle', '', ['Spore']), mon('Sylveon', 'Pixilate')), 'Sylveon')).toEqual(['safetygoggles']);
+  });
+
+  test.each(formats)('%s: Lopunny may have Klutz, which leaves the item idle', (_name, meet) => {
+    expect(guardsOut(meet(mon('Smeargle', '', ['Spore']), mon('Lopunny', 'Limber')), 'Lopunny')).toEqual([]);
+  });
+
+  test('Champions VGC allows none of the three items, so no line rules them out', () => {
+    expect(guardsOut(doubles(mon('Smeargle', '', ['Spore']), mon('Sylveon', 'Pixilate'), FILLER, ' 1', CHAMPIONS), 'Sylveon')).toEqual([]);
+  });
+
+  test('a sandstorm hurts Mandibuzz: no Safety Goggles and no Overcoat (singles and doubles)', () => {
+    for (const log of [singles(mon('Smeargle', '', ['Sandstorm']), mon('Mandibuzz', 'Big Pecks')), doubles(mon('Smeargle', '', ['Sandstorm']), mon('Mandibuzz', 'Big Pecks'), FILLER, '')]) {
+      expect(guardsOut(log, 'Mandibuzz')).toEqual(['safetygoggles']);
+      expect(ruledOut(log, 'p2', 'Mandibuzz')).toContain('overcoat');
+    }
+  });
+
+  const turns = (target: PlayBody, moves: string[], choices = moves.map((_, index) => ({ p1: `move ${index + 1}`, p2: 'move 1' }))) =>
+    play({ format: SINGLES, p1: [mon('Smeargle', '', moves), FILLER], p2: [target, FILLER], turns: choices });
+
+  test('Magic Room and Embargo leave the item idle', () => {
+    expect(guardsOut(turns(mon('Sylveon', 'Pixilate', ['Splash'], { item: 'Safety Goggles' }), ['Magic Room', 'Spore']), 'Sylveon')).toEqual([]);
+    expect(guardsOut(turns(mon('Sylveon', 'Pixilate', ['Splash'], { item: 'Clear Amulet' }), ['Embargo', 'Charm']), 'Sylveon')).toEqual([]);
+  });
+
+  test('an item the log named stays, and so does the one a Knock Off or a Trick took away', () => {
+    expect(guardsOut(turns(mon('Sylveon', 'Pixilate', ['Splash'], { item: 'Covert Cloak' }), ['Knock Off', 'Fake Out']), 'Sylveon')).toEqual([]);
+    const tricked = play({
+      format: SINGLES, p1: [mon('Smeargle', '', ['Trick', 'Charm'], { item: 'Leftovers' }), FILLER], p2: [mon('Sylveon', 'Pixilate', ['Splash'], { item: 'Clear Amulet' }), FILLER],
+      turns: [{ p1: 'move 1', p2: 'move 1' }, { p1: 'move 2', p2: 'move 1' }],
+    });
+    expect(tricked).toContain('|-unboost|p2a: Sylveon|atk|2');
+    expect(guardsOut(tricked, 'Sylveon')).toEqual([]);
+  });
+
+  test('a drop the holder dealt itself (Close Combat) and a team with an Illusion user prove nothing', () => {
+    const own = play({ format: SINGLES, p1: [FILLER, FILLER], p2: [mon('Metagross', 'Clear Body', ['Close Combat']), FILLER], turns: [{ p1: 'move 1', p2: 'move 1' }] });
+    expect(guardsOut(own, 'Metagross')).toEqual([]);
+    const masked = play({ format: SINGLES, p1: [mon('Smeargle', '', ['Spore']), FILLER], p2: [mon('Sylveon', 'Pixilate'), mon('Zoroark', 'Illusion')], turns: [{ p1: 'move 1', p2: 'move 1' }] });
+    expect(guardsOut(masked, 'Sylveon')).toEqual([]);
+  });
+});
+
+describe('a status move that reached its aim', () => {
+  const beside = (move: string, partner: PlayBody, source: Partial<PlayBody> = {}, format = DOUBLES, target = mon('Sylveon', 'Pixilate')) =>
+    doubles({ ...mon('Smeargle', '', [move]), ...source }, target, partner, ' 1', format);
+
+  test.each([['Doubles OU and VGC SV', DOUBLES], ['Champions VGC', CHAMPIONS]])('%s: Thunder Wave and Eerie Impulse take Lightning Rod from the partner, Soak takes Storm Drain', (_name, format) => {
+    expect(ruledOut(beside('Thunder Wave', mon('Raichu', 'Static'), {}, format), 'p2', 'Raichu')).toEqual(['lightningrod']);
+    expect(ruledOut(beside('Eerie Impulse', mon('Raichu', 'Static'), {}, format), 'p2', 'Raichu')).toEqual(['lightningrod']);
+    expect(ruledOut(beside('Soak', mon('Gastrodon', 'Sticky Hold'), {}, format), 'p2', 'Gastrodon')).toEqual(['stormdrain']);
+  });
+
+  test('singles has no partner: the same Thunder Wave says nothing about a Raichu on the bench', () => {
+    const log = play({ format: SINGLES, p1: [mon('Smeargle', '', ['Thunder Wave']), FILLER], p2: [mon('Sylveon', 'Pixilate'), mon('Raichu', 'Static')], turns: [{ p1: 'move 1', p2: 'move 1' }] });
+    expect(ruledOut(log, 'p2', 'Raichu')).toEqual([]);
+  });
+
+  test('a source that may have Stalwart ignores the redirect, and a move of another type is not drawn', () => {
+    expect(ruledOut(beside('Thunder Wave', mon('Raichu', 'Static'), { species: 'Duraludon', ability: 'Light Metal' }), 'p2', 'Raichu')).toEqual([]);
+    expect(ruledOut(beside('Charm', mon('Raichu', 'Static')), 'p2', 'Raichu')).toEqual([]);
+  });
+
+  test('Follow Me draws the Thunder Wave before Lightning Rod does', () => {
+    const log = doubles(mon('Smeargle', '', ['Thunder Wave']), mon('Clefable', 'Magic Guard', ['Follow Me']), mon('Raichu', 'Lightning Rod'));
+    expect(log).toContain('|-status|p2a: Clefable|par');
+    expect(ruledOut(log, 'p2', 'Raichu')).toEqual([]);
+  });
+
+  test('a partner that paralyses its own ally keeps Lightning Rod: it draws no move of its own', () => {
+    const log = play({
+      format: DOUBLES, p1: [FILLER, FILLER], p2: [mon('Sylveon', 'Pixilate'), mon('Raichu', 'Lightning Rod', ['Thunder Wave'])],
+      turns: [{ p1: 'move 1, move 1', p2: 'move 1, move 1 -1' }],
+    });
+    expect(log).toContain('|-status|p2a: Sylveon|par');
+    expect(ruledOut(log, 'p2', 'Raichu')).toEqual([]);
+  });
+
+  test('Baby-Doll Eyes goes first and takes Armor Tail, on its aim and beside it (singles, doubles)', () => {
+    expect(ruledOut(singles(mon('Smeargle', '', ['Baby-Doll Eyes']), mon('Farigiraf', 'Cud Chew')), 'p2', 'Farigiraf')).toEqual(['armortail']);
+    expect(ruledOut(beside('Baby-Doll Eyes', mon('Farigiraf', 'Cud Chew')), 'p2', 'Farigiraf')).toEqual(['armortail']);
+  });
+
+  test('the ally\'s own Baby-Doll Eyes is no foe\'s move: Armor Tail stays', () => {
+    const log = play({
+      format: DOUBLES, p1: [FILLER, FILLER], p2: [mon('Farigiraf', 'Armor Tail'), mon('Sylveon', 'Pixilate', ['Baby-Doll Eyes'])],
+      turns: [{ p1: 'move 1, move 1', p2: 'move 1, move 1 -1' }],
+    });
+    expect(log).toContain('|-unboost|p2a: Farigiraf|atk|1');
+    expect(ruledOut(log, 'p2', 'Farigiraf')).toEqual([]);
+  });
+
+  test('Baby-Doll Eyes that Copycat called runs at Copycat\'s priority: Armor Tail stays', () => {
+    const log = play({
+      format: SINGLES, p1: [mon('Smeargle', '', ['Baby-Doll Eyes', 'Copycat']), FILLER], p2: [FILLER, FILLER, mon('Farigiraf', 'Armor Tail')],
+      turns: [{ p1: 'move 1', p2: 'switch 2' }, { p1: 'move 2', p2: 'switch 3' }],
+    });
+    expect(log).toContain('|-unboost|p2a: Farigiraf|atk|1');
+    expect(ruledOut(log, 'p2', 'Farigiraf')).toEqual([]);
+  });
+
+  test('Flower Veil guards by the type the ally has now: a Grass ally that Soak turned to Water keeps no veil', () => {
+    const log = play({
+      format: DOUBLES, p1: [mon('Smeargle', '', ['Soak', 'Charm']), FILLER], p2: [mon('Sceptile', 'Overgrow'), mon('Florges', 'Flower Veil')],
+      turns: [{ p1: 'move 1 1, move 1', p2: 'move 1, move 1' }, { p1: 'move 2 1, move 1', p2: 'move 1, move 1' }],
+    });
+    expect(log).toContain('|-unboost|p2a: Sceptile|atk|2');
+    expect(ruledOut(log, 'p2', 'Florges')).toEqual([]);
   });
 });
