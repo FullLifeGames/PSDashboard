@@ -2,7 +2,7 @@ import type { Battle, ID, Pokemon } from '@pkmn/sim';
 import { abilitySuppressed } from '../calc/body.ts';
 import { abilityShifts, firstTurnOnly, priorityAtUse, stopsPriority, tryReading, type TryReading } from '../sim-ask/index.ts';
 import { movesFirst } from '../speed.ts';
-import { DamageContext, isGrounded } from './damage-context.ts';
+import { DamageContext, groundedIn } from './damage-context.ts';
 import { Question } from './damage-modifiers.ts';
 import { firstBlow, firstHit } from './first-hit.ts';
 import { landingChance } from './move-accuracy.ts';
@@ -117,7 +117,7 @@ function stopped(context: DamageContext, user: Pokemon, foe: Pokemon, moveId: st
   const move = dex.moves.getByID(moveId as ID);
   const seen = gen > 5 ? priority : move.priority;
   const target = context.body(foe);
-  const facts = { grounded: isGrounded(target), semiInvulnerable: foe.isActive && !!foe.isSemiInvulnerable() };
+  const facts = { grounded: groundedIn(target).plain, semiInvulnerable: foe.isActive && !!foe.isSemiInvulnerable() };
   if (context.terrain && stopsPriority(dex, battle.field.getTerrain(), 'onTryHit', moveId, seen, facts)) return true;
   return [target, ...context.beside(target)].some(holder => {
     const ability = dex.abilities.getByID(holder.mon.ability);

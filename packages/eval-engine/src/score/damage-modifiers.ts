@@ -1,8 +1,9 @@
 import type { ActiveMove, Battle, Pokemon } from '@pkmn/sim';
 import { callHandler, only } from '../sim-ask/index.ts';
-import { holds, HP_CLASS, hpClass, isGrounded, type Body, type DamageContext, type Pair, type Voice } from './damage-context.ts';
-import { FACT, type DamageEvent, type DamageModifiers, type Handler, type Speaker } from './damage-hooks.ts';
-import { typesNow, type Landed } from './move-facts.ts';
+import { groundedIn, HP_CLASS, hpClass, type Body, type DamageContext, type Pair, type Voice } from './damage-context.ts';
+import { FACT, SPEAKS, type DamageEvent, type HitEvent, type DamageModifiers, type Handler, type Speaker } from './damage-hooks.ts';
+import { holds, isGrounded, typesNow } from './grounding.ts';
+import type { Landed } from './move-facts.ts';
 
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
 
@@ -50,6 +51,8 @@ export class Question {
   // A handler that throws leaves no half-written move: the copy is made again without it.
   private moveOf(move: DexMove, use: Landed, modifiers: readonly Voice[]): ActiveMove {
     const active = Object.assign(Object.create(move) as ActiveMove, { type: use.type, category: use.category, basePower: use.basePower });
+    // A future move lands as a hit of its own, which its target's types stop (`moveData` of Future Sight's onTry).
+    if (move.flags.futuremove) active.ignoreImmunity = false;
     if (!modifiers.length) return active;
     active.flags = { ...move.flags };
     if (move.secondaries) active.secondaries = move.secondaries.map(secondary => ({ ...secondary }));
@@ -82,11 +85,15 @@ export class Question {
     const field = only({
       isWeather: (ids: string | string[]) => holds(ids, weather), isTerrain: (ids: string | string[]) => holds(ids, terrain),
       effectiveWeather: () => weather,
+      getPseudoWeather: (id: string) => {
+        hooks.learnRoom(id);
+        return battle.field.getPseudoWeather(id);
+      },
     });
     const frame = () => this.event;
     return only({
       gen: battle.gen, dex: battle.dex, effect: speaker.entry, effectState, field, get event() { return frame(); },
-      modify: battle.modify, trunc: battle.trunc, chainModify: battle.chainModify, getAllActive: () => this.everyone(),
+      modify: battle.modify, trunc: battle.trunc, chainModify: battle.chainModify, getAllActive: () => this.everyone(), heal: () => 1, boost: () => true,
     });
   }
 
@@ -136,9 +143,13 @@ export class Question {
       hasType: (type: string) => typesNow(mon).includes(type),
       getMoveHitData: () => ({ crit: false, typeMod: this.typeMod }),
       isSemiInvulnerable: read(FACT.semiInvulnerable, () => !!mon.isSemiInvulnerable()),
-      isGrounded: read(FACT.grounded, () => isGrounded(body)),
+      isGrounded: read(FACT.grounded, () => groundedIn(body).plain),
       allies: read(FACT.allies, () => this.context.beside(body).map(ally => this.standIn(ally))),
       maxhp: HP_CLASS.of,
+      baseMaxhp: HP_CLASS.of,
+      addVolatile: () => true,
+      runEffectiveness: () => this.typeModAt(false),
+      runImmunity: (source: ActiveMove | string) => this.reaches(source),
     });
     if (seat === 'foe' && this.unspent) Object.assign(fields, this.eater(body, this.unspent.eats));
     return Object.defineProperties(fields, {
@@ -162,23 +173,58 @@ export class Question {
     };
   }
 
-  factor(event: DamageEvent, start = RELAY, modifier = 1): number {
+  private relayed(event: HitEvent, start: unknown, argsOf: (relay: unknown) => unknown[], frame: { modifier: number } = { modifier: 1 }): unknown {
     const asked = this.pair.parts.flatMap(part => part.hooks.filter(({ hook }) => hook.event === event));
-    if (!asked.length) return 1;
-    asked.sort((a, b) => b.hook.priority - a.hook.priority);
-    const [target, source] = event === 'ModifyDef' || event === 'ModifySpD' ? [this.foe, this.user] : [this.user, this.foe];
-    const frame = { id: event, target, source, effect: this.move, modifier };
-    let relay: unknown = start;
+    if (asked.length > 1) asked.sort((a, b) => b.hook.priority - a.hook.priority);
+    let relay = start;
     for (const { voice, hook } of asked) {
       if (this.suppressed(voice)) continue;
       const before = frame.modifier;
-      const answer = this.ask(voice, hook.handler, frame, [relay, target, source, this.move]);
+      const answer = this.ask(voice, hook.handler, frame, argsOf(relay));
       if (!answer.ok) frame.modifier = before;
       if (!answer.ok || answer.value === undefined) continue;
       relay = answer.value;
       if (!relay || event === 'WeatherModifyDamage') break;
     }
+    return relay;
+  }
+
+  factor(event: DamageEvent, start = RELAY, modifier = 1): number {
+    const [target, source] = event === 'ModifyDef' || event === 'ModifySpD' ? [this.foe, this.user] : [this.user, this.foe];
+    const frame = { id: event, target, source, effect: this.move, modifier };
+    const relay = this.relayed(event, start, value => [value, target, source, this.move], frame);
     return typeof relay === 'number' ? relay * frame.modifier / (start * modifier) : 0;
+  }
+
+  lands(): boolean {
+    return !!this.relayed('TryHit', true, () => [this.foe, this.user, this.move]) && this.reaches(this.move);
+  }
+
+  private reaches(source: ActiveMove | string): boolean {
+    const { mon } = this.pair.foe;
+    return !!mon.runImmunity.call({
+      battle: { dex: this.context.battle.dex, runEvent: (_event: string, _target: unknown, type: string) => this.relayed('NegateImmunity', true, () => [this.foe, type]) },
+      getTypes: () => typesNow(mon), isGrounded: (negateImmunity: boolean) => this.foeGrounded(negateImmunity),
+    } as unknown as Pokemon, source);
+  }
+
+  private foeGrounded(negateImmunity: boolean): boolean {
+    return isGrounded(this.pair.foe, this.foeSilenced(), negateImmunity);
+  }
+
+  private foeSilenced(): boolean {
+    const { foe } = this.pair;
+    return this.silences(this.context.battle.dex.abilities.getByID(foe.mon.ability), foe);
+  }
+
+  typeModAt(full: boolean): number {
+    const { mon, abilityMuted } = this.pair.foe;
+    const relayed = (at: number) => (...args: unknown[]) => args[at];
+    return mon.runEffectiveness.call({
+      battle: { dex: this.context.battle.dex, singleEvent: relayed(6), runEvent: relayed(4), suppressingAbility: () => this.foeSilenced(), add: () => undefined },
+      hp: full ? 2 : 1, maxhp: 2, species: mon.species, terastallized: mon.terastallized, abilityState: {}, getTypes: () => typesNow(mon),
+      hasAbility: (name: string) => !abilityMuted && holds(name, mon.ability), runImmunity: () => true,
+    } as unknown as Pokemon, this.move);
   }
 
   private suppressed({ speaker, holder }: Voice): boolean {
@@ -195,7 +241,7 @@ export class Question {
 
 const bodyId = ({ species, types, terastallized, ability, item }: Pokemon): string => `${species.id}:${types.join('/')}:${terastallized ?? ''}:${ability}:${item}`;
 
-export const pairId = (pair: Pair): string => `${bodyId(pair.user.mon)}>${bodyId(pair.foe.mon)}${pair.suffix}`;
+export const pairId = (pair: Pair): string => pair.id ??= `${bodyId(pair.user.mon)}>${bodyId(pair.foe.mon)}${pair.suffix}`;
 
 function answersOf(context: DamageContext, pair: Pair): Map<string, DamageModifiers> {
   const { answers } = context.hooks;
@@ -219,12 +265,11 @@ export function modifiersOf(question: Question, gen: number, use: Landed, defens
   };
 }
 
-/** The modifiers of one hit, asked of the Dex handlers and kept for the life of the worker. */
 export function damageModifiers(
   context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove, use: Landed, defense: string, typeMod: number,
 ): DamageModifiers {
   const pair = context.pair(attacker, defender);
-  if (!pair.suffix) return NONE;
+  if (!(pair.speaks & SPEAKS.damage)) return NONE;
   const answers = pair.answers ??= answersOf(context, pair);
   const key = `${move.id}/${use.type}/${use.category}/${use.basePower}/${use.powerMult ?? 1}`;
   let known = answers.get(key);

@@ -1,6 +1,7 @@
 import type { ActiveMove, Battle, BattleActions, Pokemon } from '@pkmn/sim';
 import { callHandler, categoryAtUse, only, picksItsCategory } from '../sim-ask/index.ts';
-import { holds, isGrounded, type DamageContext } from './damage-context.ts';
+import { groundedIn, type DamageContext } from './damage-context.ts';
+import { holds } from './grounding.ts';
 
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
 type Target = DexMove['target'];
@@ -51,12 +52,11 @@ function burnFactor(context: DamageContext, attacker: Pokemon, defender: Pokemon
   return factorOf(context, `brn|${move.id}|${category}|${ability}`, step(''), step('brn'));
 }
 
-/** The target a move aims at as this body uses it now: its own handler can turn it into a spread move. */
 export function targetAtUse(context: DamageContext, user: Pokemon, move: DexMove): Target {
   const handler = (move as { onModifyMove?: unknown }).onModifyMove;
   if (typeof handler !== 'function') return move.target;
   const { targets } = answersOf(context);
-  const grounded = isGrounded(context.body(user));
+  const grounded = groundedIn(context.body(user)).plain;
   const key = `${move.id}|${user.species.id}|${context.terrain}|${grounded}`;
   let target = targets.get(key);
   if (target === undefined) {

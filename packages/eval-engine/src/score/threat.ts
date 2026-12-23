@@ -1,13 +1,14 @@
 import type { Battle, BoostsTable, ID, Pokemon, Side, StatIDExceptHP } from '@pkmn/sim';
 import { stageMultiplier } from '../stat-stages.ts';
 import { shiftsPriority } from '../sim-ask/index.ts';
-import { DamageContext } from './damage-context.ts';
+import { DamageContext, groundedIn } from './damage-context.ts';
 import { landingChance } from './move-accuracy.ts';
 import { damageModifiers } from './damage-modifiers.ts';
 import { damageStep, stepKey } from './damage-step.ts';
 import {
   abilityStab, keyedAnswers, landedKey, landedOrCatalog, stagedLanded, stagedPower, traitsOf, type Landed,
 } from './move-facts.ts';
+import { hitLands } from './type-hit.ts';
 import type { StaticRuleset } from './weights.ts';
 
 
@@ -25,7 +26,6 @@ export interface PairThreat {
   /** Ids of the moves behind `physical` and `special`, for the race's hit (score/contact.ts); absent: no hit priced. */
   physicalMove?: string;
   specialMove?: string;
-  /** Moves that read other stages than their category's (Body Press, Psyshock, Foul Play, boost-set power). */
   axes?: AxisThreat[];
 }
 
@@ -69,8 +69,8 @@ function pairKey(
   context: DamageContext,
 ): string {
   // Every read of pairThreat and singleMoveFraction needs its key term: each worker of the pool keeps its own cache.
-  const user = context.half(attacker, 'user', () => userKey(attacker, slots));
-  const foe = context.half(defender, 'foe', () => foeKey(defender));
+  const user = context.half(attacker, 'user', () => `${userKey(attacker, slots)}:${context.body(attacker).abilityMuted}`);
+  const foe = context.half(defender, 'foe', () => foeKey(defender) + landingKey(context, defender));
   // A halving move prices off the defender's current HP: the pair keys on it, or the first position to ask freezes it.
   const liveHp = slots.some(slot => HALVING_MOVES.has(slot.id)) ? `:${defender.hp}` : '';
   return `${attacker.side.id}:${user}>${foe}${liveHp}${axisKey(attacker, defender, slots)}${landedKey(answers)}${stepKey(context, attacker, defender, slots)}${context.suffix(attacker, defender)}`;
@@ -87,6 +87,12 @@ function userKey(attacker: Pokemon, slots: Pokemon['moveSlots']): string {
 function foeKey(defender: Pokemon): string {
   const defense = `${defender.types.join('/')}:${defender.terastallized ?? ''}:${defender.storedStats.def}:${defender.storedStats.spd}:${defender.maxhp}`;
   return `${defender.side.id}:${defender.name}:${defender.species.id}:${defender.level}:${defender.item}:${defender.ability}:${defense}`;
+}
+
+function landingKey(context: DamageContext, defender: Pokemon): string {
+  const body = context.body(defender);
+  const { plain, silenced } = groundedIn(body);
+  return `:${body.abilityMuted}/${body.itemMuted}/${plain}/${silenced}`;
 }
 
 function axisKey(attacker: Pokemon, defender: Pokemon, slots: Pokemon['moveSlots']): string {
@@ -110,26 +116,6 @@ export function liveTypes(pokemon: Pokemon): string[] {
   return tera && tera !== 'Stellar' ? [tera] : pokemon.types;
 }
 
-const ABILITY_IMMUNITIES: Record<string, string[]> = {
-  levitate: ['Ground'],
-  flashfire: ['Fire'],
-  wellbakedbody: ['Fire'],
-  waterabsorb: ['Water'],
-  dryskin: ['Water'],
-  stormdrain: ['Water'],
-  voltabsorb: ['Electric'],
-  lightningrod: ['Electric'],
-  motordrive: ['Electric'],
-  sapsipper: ['Grass'],
-  eartheater: ['Ground'],
-};
-
-const ABILITY_FLAG_IMMUNITIES: Record<string, 'wind' | 'sound' | 'bullet'> = {
-  windrider: 'wind',
-  soundproof: 'sound',
-  bulletproof: 'bullet',
-};
-
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
 
 // Level moves deal the user's level, halving moves half the target's HP; the reactive family and self-sacrifice stay 0.
@@ -149,22 +135,11 @@ function fixedDamage(move: DexMove, attacker: Pokemon, defender: Pokemon): numbe
   }
 }
 
-function ignoresImmunity(attacker: Pokemon, type: string): boolean {
-  return (attacker.ability === 'scrappy' || attacker.ability === 'mindseye') && (type === 'Normal' || type === 'Fighting');
-}
-
 /** Expected damage of one move as a fraction of the defender's max HP; 0 for status, reactive and immune moves. */
 export function singleMoveFraction(attacker: Pokemon, defender: Pokemon, moveId: string, battle: Battle, context = new DamageContext(battle)): number {
   const move = battle.dex.moves.get(moveId);
   if (!move.exists || move.category === 'Status') return 0;
   return landedFraction(attacker, defender, move, landedOrCatalog(attacker, defender, move, battle), context);
-}
-
-function blanked(attacker: Pokemon, defender: Pokemon, move: DexMove, type: string, defenderTypes: string[], battle: Battle): boolean {
-  if ((ABILITY_IMMUNITIES[defender.ability] ?? []).includes(type)) return true;
-  const blankedFlag = ABILITY_FLAG_IMMUNITIES[defender.ability];
-  if (blankedFlag && move.flags[blankedFlag]) return true;
-  return !ignoresImmunity(attacker, type) && !battle.dex.getImmunity(type, defenderTypes);
 }
 
 const offenseStat = (move: DexMove, physical: boolean): StatIDExceptHP => move.overrideOffensiveStat ?? (physical ? 'atk' : 'spa');
@@ -194,10 +169,9 @@ function teraFloor(attacker: Pokemon, move: DexMove, type: string, power: number
 
 function landedFraction(attacker: Pokemon, defender: Pokemon, move: DexMove, use: Landed, context: DamageContext): number {
   const { battle } = context;
-  const defenderTypes = liveTypes(defender);
-  if (blanked(attacker, defender, move, use.type, defenderTypes, battle)) return 0;
+  if (!hitLands(context, attacker, defender, move, use)) return 0;
   if (!use.basePower) return (use.simDamage ?? fixedDamage(move, attacker, defender)) / defender.maxhp;
-  const typeMod = battle.dex.getEffectiveness(use.type, defenderTypes);
+  const typeMod = battle.dex.getEffectiveness(use.type, liveTypes(defender));
   const typeMult = Math.pow(2, typeMod);
   // A Stellar move hits a terastallized target twice as hard (pokemon.runEffectiveness).
   const stellar = use.type === 'Stellar' && defender.terastallized ? 2 : 1;
@@ -270,7 +244,6 @@ function axisThreat(move: DexMove, use: Landed, fraction: number, staged: boolea
   };
 }
 
-/** Stages that override the attacker's live ones (a setup move's would-be boosts). */
 export type StageOverride = Partial<BoostsTable>;
 
 /** The memoized threat on the CURRENT stages (kept out of the memo key); `attackerBoosts` replaces the attacker's. */

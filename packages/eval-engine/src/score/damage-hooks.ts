@@ -2,6 +2,7 @@ import type { Battle } from '@pkmn/sim';
 
 export type DamageEvent = 'BasePower' | 'ModifyAtk' | 'ModifySpA' | 'ModifyDef' | 'ModifySpD' | 'WeatherModifyDamage' |
   'ModifyDamage' | 'ModifyDamagePhase1' | 'ModifyDamagePhase2';
+export type HitEvent = DamageEvent | 'TryHit' | 'NegateImmunity';
 export type Handler = (this: never, ...args: never[]) => unknown;
 
 /** Where the holder of an effect stands to one hit; `field`: the weather, the terrain, a pseudo weather. */
@@ -10,7 +11,9 @@ export type Seat = 'user' | 'foe' | 'userAlly' | 'foeAlly' | 'field';
 /** What the game's own handlers put on one hit: on the power, on attack over defence, before and after the +2. */
 export interface DamageModifiers { power: number; stat: number; early: number; late: number }
 
-export interface Hook { event: DamageEvent; priority: number; handler: Handler }
+export const SPEAKS = { damage: 1, type: 2 } as const;
+
+export interface Hook { event: HitEvent; speaks: number; priority: number; handler: Handler }
 
 export const FACT = { hp: 1, status: 2, gender: 4, transformed: 8, semiInvulnerable: 16, grounded: 32, allies: 64, volatiles: 128 } as const;
 
@@ -24,7 +27,9 @@ export interface Speaker {
   state: string[];
 }
 
-const HOOK = /^on(Any|Ally|Foe|Source)?(BasePower|Modify(?:Atk|SpA|Def|SpD|Damage(?:Phase[12])?)|WeatherModifyDamage)$/;
+const HOOK = /^on(Any|Ally|Foe|Source)?(BasePower|Modify(?:Atk|SpA|Def|SpD|Damage(?:Phase[12])?)|WeatherModifyDamage|TryHit|NegateImmunity)$/;
+const ON_TARGET: ReadonlySet<string> = new Set(['ModifyDef', 'ModifySpD', 'TryHit', 'NegateImmunity']);
+const TYPED: ReadonlySet<string> = new Set(['TryHit', 'NegateImmunity']);
 const SEATS: readonly Seat[] = ['user', 'foe', 'userAlly', 'foeAlly', 'field'];
 const MAX_SHORTS = 50_000;
 const NO_HOOKS: readonly Hook[] = [];
@@ -32,7 +37,7 @@ const NO_HOOKS: readonly Hook[] = [];
 // The simulator runs a defence event on the target of the hit, every other one on its user.
 function speaksFrom(seat: Seat, prefix: string, event: string): boolean {
   if (seat === 'field') return prefix === '';
-  const [holder, other] = event === 'ModifyDef' || event === 'ModifySpD' ? ['foe', 'user'] : ['user', 'foe'];
+  const [holder, other] = ON_TARGET.has(event) ? ['foe', 'user'] : ['user', 'foe'];
   switch (prefix) {
     case 'Any': return true;
     case 'Source': return seat === other;
@@ -42,14 +47,25 @@ function speaksFrom(seat: Seat, prefix: string, event: string): boolean {
   }
 }
 
+// The events run a plain value as its own answer (Ring Target). Beside abilities only a move's shield refuses a hit.
+function asked(entry: Speaker['entry'], event: string, answer: unknown): boolean {
+  if (event === 'TryHit') return entry.effectType === 'Ability';
+  return typeof answer === 'function' || event === 'NegateImmunity';
+}
+
+const hookOf = (event: HitEvent, answer: unknown, priority: unknown): Hook => ({
+  event, speaks: TYPED.has(event) ? SPEAKS.type : SPEAKS.damage, priority: Number(priority ?? 0),
+  handler: typeof answer === 'function' ? answer as Handler : () => answer,
+});
+
 function readSpeaker(entry: Speaker['entry']): Speaker | null {
   const fields = entry as unknown as Record<string, unknown>;
   const hooks: Record<Seat, Hook[]> = { user: [], foe: [], userAlly: [], foeAlly: [], field: [] };
   let speaks = false;
   for (const name of Object.keys(fields)) {
     const match = HOOK.exec(name);
-    if (!match || typeof fields[name] !== 'function') continue;
-    const hook: Hook = { event: match[2] as DamageEvent, priority: Number(fields[`${name}Priority`] ?? 0), handler: fields[name] as Handler };
+    if (!match || !asked(entry, match[2], fields[name])) continue;
+    const hook = hookOf(match[2] as HitEvent, fields[name], fields[`${name}Priority`]);
     for (const seat of SEATS) if (speaksFrom(seat, match[1] ?? '', match[2])) hooks[seat].push(hook);
     speaks = true;
   }
@@ -66,7 +82,9 @@ export class DamageHooks {
   /** Grows with every fact learned: a key built under an older version is built again. */
   version = 0;
   readonly volatiles: string[] = [];
+  readonly rooms: string[] = [];
   readonly answers = new Map<string, Map<string, DamageModifiers>>();
+  readonly landings = new Map<string, Map<string, boolean>>();
   private named = 0;
   private readonly shorts = new Map<string, string>();
   private readonly speakers = new Map<object, Speaker | null>();
@@ -96,6 +114,12 @@ export class DamageHooks {
   learnVolatile(name: string): void {
     if (this.volatiles.includes(name)) return;
     this.volatiles.push(name);
+    this.version += 1;
+  }
+
+  learnRoom(name: string): void {
+    if (this.rooms.includes(name)) return;
+    this.rooms.push(name);
     this.version += 1;
   }
 
