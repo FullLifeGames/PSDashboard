@@ -38,8 +38,7 @@ function syncedDuration(held: number | undefined, value: unknown): number | unde
   return snapshotConditionDuration(value);
 }
 
-// The dex condition has `onSideRestart` (exactly Spikes and Toxic Spikes in 0.10.11, which count layers);
-// the client counts the same setter as `level`.
+// Exactly Spikes and Toxic Spikes, which count layers; the client counts the same setter as `level`.
 function stacks(battle: SimBattle, id: string): boolean {
   // Side handlers are not on the dex's Condition type; the data object carries them.
   const condition = battle.dex.conditions.get(id);
