@@ -141,6 +141,8 @@ describe('a new game in the app', () => {
     await waitFor(() => expect(document.querySelector('.ps-dock')).toHaveTextContent('Alice won the game. Go back a turn to play it another way.'), { timeout: 30_000 });
     expect(screen.queryByRole('button', { name: /Select P1|Execute/ })).toBeNull();
     expect(document.querySelector('.ps-dock-chip')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show Raw Protocol Log' }));
+    expect(document.querySelector('.ps-log')).toHaveTextContent('|win|Alice');
     await act(async () => {});
   }, 120_000);
 
