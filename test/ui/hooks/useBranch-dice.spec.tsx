@@ -205,6 +205,34 @@ describe.each(SCENES)('a count of hits forced on $moveName, $kind', scene => {
   }, 180_000);
 });
 
+describe.each([
+  { kind: 'singles', format: 'gen9ou', slots: 1, named: '' },
+  { kind: 'doubles', format: 'gen9doublesou', slots: 2, named: ' → Farigiraf' },
+] as const)('the history marks of a forced Rock Slide flinch, $kind', ({ format, slots, named }) => {
+  test('read in the order of the log, and a spread move names the foe', async () => {
+    const { result } = renderHook(() => useBranch());
+    const p1 = [mon('Aerodactyl', ['rockslide']), mon('Blissey', ['splash'])].slice(0, slots);
+    const p2 = [mon('Farigiraf', ['splash']), mon('Chansey', ['splash'])].slice(0, slots);
+    await act(async () => {
+      await result.current.startBranch(format, p1, p2, freshLog({ format, p1, p2 }), 1, null, { playerNames: ['A', 'B'] });
+    });
+    const name = { slot: 'p1a', moveId: 'rockslide', targetSlot: 'p2a' } as const;
+    // The tray holds the flinch before the hit it asks for.
+    const dice: ForcedDie[] = [
+      { name: { ...name, kind: 'secondary', effectId: 'flinch' }, result: { happens: true } },
+      { name: { ...name, kind: 'accuracy' }, result: { happens: true } },
+    ];
+    act(() => {
+      result.current.setChoice('p1', { kind: 'move', moveId: 'rockslide', moveName: 'Rock Slide', dice }, 0);
+      for (let slot = 1; slot < slots; slot++) result.current.setChoice('p1', { kind: 'move', moveId: 'splash', moveName: 'Splash' }, slot);
+      for (let slot = 0; slot < slots; slot++) result.current.setChoice('p2', { kind: 'move', moveId: 'splash', moveName: 'Splash' }, slot);
+    });
+    await act(async () => { await result.current.executeTurn(); });
+    expect(result.current.executeError).toBeNull();
+    expect(sideMarkTexts(turnDiceMarks(result.current.history, 0), 'p1')).toEqual([`Rock Slide${named}: hits`, `Rock Slide${named}: flinch`]);
+  }, 180_000);
+});
+
 async function started(kind: ReplayKind, bench: (open: { p2: string[] }) => Bench | null) {
   const { replayData, snapshots, observations } = replayFixture(kind);
   const { p1Team, p2Team } = buildTeamsFromReplay(replayData.log, { observations });
