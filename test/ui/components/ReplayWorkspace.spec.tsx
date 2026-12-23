@@ -91,7 +91,10 @@ describe('ReplayWorkspace', () => {
     expect(screen.getByText(/^Choices/)).toBeInTheDocument();
     expect(document.querySelector('.ps-main-left')!.lastElementChild).toHaveClass('ps-dock');
     expect(screen.queryByRole('button', { name: /^Advanced/ })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Show Raw Protocol Log' }).closest('.ps-dock-log')!.nextElementSibling).toHaveClass('ps-dock');
+    const toggle = await screen.findByRole('button', { name: 'Show Raw Protocol Log' }, { timeout: 30_000 });
+    expect(toggle.closest('.ps-dock-log')!.nextElementSibling).toHaveClass('ps-dock');
+    await userEvent.click(toggle);
+    expect(document.querySelector('.ps-log')).toHaveTextContent('|turn|2');
   }, 90_000);
 
   test('a variation opens the branch panels; its first executed turn swaps the frame to the branch simulation; a pending confirm shows its banner', async () => {
