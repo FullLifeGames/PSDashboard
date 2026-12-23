@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { Battle, Teams, toID } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
-import { healProfile } from '../src/score/races';
+import { healProfile, raceClocks, type RaceSide } from '../src/score/races';
 import { fingerprint } from '../src/sim-ask';
 import { loadSimMods } from '../src/forward/sim-mods';
+import { playDuel, type Fighter } from './heal-duel';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 
@@ -123,4 +124,58 @@ describe('healProfile reads the heal the simulator plays', () => {
     healProfile(battle.sides[0].active[0]!, battle);
     expect(fingerprint(battle)).toBe(before);
   });
+});
+
+const everyDuel = process.env.DICE_SWEEPS === 'full';
+const RATES: Record<string, number> = { recover: 1 / 2, lifedew: 1 / 4, rest: 0.2504, wish: 0.2496 };
+const sideOf = ({ hit, hp = 1, heal, pp = 8 }: Fighter): RaceSide => {
+  const rate = heal ? RATES[heal] : 0;
+  return { hp, frac: hit, residual: 0, healRate: rate, healAbsorb: pp * rate, ppBudget: 64 };
+};
+const readWinner = (fighters: [Fighter, Fighter], first: 0 | 1): 0 | 1 | null => {
+  const { turnsA, turnsB } = raceClocks(sideOf(fighters[0]), sideOf(fighters[1]));
+  if (turnsA === turnsB) return turnsA === Infinity ? null : first;
+  return turnsA < turnsB ? 0 : 1;
+};
+
+const HITS = everyDuel ? [0.05, 0.1, 0.15, 0.2, 0.225, 0.24, 0.26, 0.3, 0.35, 0.4, 0.45, 0.48, 0.5, 0.52, 0.55, 0.6, 0.7, 0.8, 0.95] : [0.1, 0.2, 0.24, 0.26, 0.35, 0.45, 0.52, 0.7];
+const KNOCKOUTS = everyDuel ? [1, 2, 3, 4, 6, 9] : [1, 3, 6];
+const healerDuels = function* (heal: string): Generator<{ fighters: [Fighter, Fighter]; first: 0 | 1; name: string }> {
+  for (const hp of [1, 0.5]) for (const hits of KNOCKOUTS) for (const first of [0, 1] as const) for (const hit of HITS) {
+    yield { fighters: [{ hit: 1 / hits + 0.002, hp, heal }, { hit }], first, name: `${heal}, ${hp} HP, ${hits} hits to go, hit for ${hit}, ${first ? 'second' : 'first'}` };
+  }
+};
+
+describe('raceClocks reads the duel the simulator plays with fixed damage, both sides playing for the win', () => {
+  test.each([
+    ['recover', 'gen9customgame'], ['recover', 'gen9doublescustomgame'], ['lifedew', 'gen9customgame'], ['lifedew', 'gen9doublescustomgame'],
+  ])('%s in %s: the healer attacks as often as its KO needs, so the winner read is the winner played', (heal, format) => {
+    const wrong: string[] = [];
+    for (const { fighters, first, name } of healerDuels(heal)) {
+      const played = playDuel(format, fighters, first).p > 0.5 ? 0 : 1;
+      if (readWinner(fighters, first) !== played) wrong.push(`${name}: the simulator says ${played ? 'the attacker' : 'the healer'}`);
+    }
+    expect(wrong).toEqual([]);
+  }, 600_000);
+
+  test.each(['rest', 'wish'])('%s heals in lumps and is read by its mean rate: a healer read to win wins', heal => {
+    const wrong: string[] = [];
+    for (const { fighters, first, name } of healerDuels(heal)) {
+      if (readWinner(fighters, first) === 0 && playDuel('gen9customgame', fighters, first).p <= 0.5) wrong.push(name);
+    }
+    expect(wrong).toEqual([]);
+  }, 600_000);
+
+  const TWO_HEALERS: [Fighter, Fighter, 0 | 1][] = [
+    [{ hit: 0.46 }, { hit: 0.54 }, 1], [{ hit: 0.54 }, { hit: 0.46 }, 0], [{ hit: 0.46 }, { hit: 0.46 }, 0],
+    [{ hit: 0.55, hp: 0.4 }, { hit: 0.42 }, 0], [{ hit: 0.42, hp: 0.4 }, { hit: 0.8, hp: 0.4 }, 0],
+  ];
+  test.each(['gen9customgame', 'gen9doublescustomgame', 'gen9championscustomgame'])('two bodies with five Recovers each (%s): the winner read is the winner played', format => {
+    for (const [mine, theirs, winner] of TWO_HEALERS) {
+      const fighters: [Fighter, Fighter] = [{ ...mine, heal: 'recover', pp: 5 }, { ...theirs, heal: 'recover', pp: 5 }];
+      const title = `${mine.hit} at ${mine.hp ?? 1} HP against ${theirs.hit} at ${theirs.hp ?? 1} HP`;
+      expect(playDuel(format, fighters, 0).p > 0.5 ? 0 : 1, `played: ${title}`).toBe(winner);
+      expect(readWinner(fighters, 0), `read: ${title}`).toBe(winner);
+    }
+  }, 120_000);
 });

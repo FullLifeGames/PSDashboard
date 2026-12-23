@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Battle } from '@pkmn/sim';
-import { healProfile, raceClocks, raceSide, type RaceSide } from '../src/score/races';
+import { healProfile, raceClocks, raceSide, type RaceClocks, type RaceSide } from '../src/score/races';
 import { boostedFraction, pairThreat } from '../src/score/threat';
 import { matchupTerms } from '../src/eval-function';
 import { set } from './move-oracle';
@@ -94,14 +94,14 @@ describe('raceClocks: a pinned healer attacks when attacking wins it the race', 
     const clocks = raceClocks(body, healer());
     expect(clocks.turnsB).toBe(1);
     expect(clocks.effFracB).toBe(0.45);
-    expect(clocks.turnsA).toBe(2);
+    expect(clocks.turnsA).toBe(5);
   });
 
   test('the mirror: the clocks follow the sides, not their order', () => {
     const body = side({ hp: 0.05, frac: 0.6 });
     const swapped = raceClocks(healer(), body);
     expect(swapped.turnsA).toBe(1);
-    expect(swapped.turnsB).toBe(2);
+    expect(swapped.turnsB).toBe(5);
     expect(swapped.effFracA).toBe(0.45);
   });
 
@@ -117,7 +117,6 @@ describe('raceClocks: a pinned healer attacks when attacking wins it the race', 
     const clocks = raceClocks(body, healer({ healAbsorb: 1 }));
     expect(clocks.effFracB).toBe(0);
     expect(clocks.turnsB).toBe(Infinity);
-    // 1 + 1 x (1/2 / 0.6) bars under 0.6 per turn.
     expect(clocks.turnsA).toBe(Math.ceil((1 + 1 * (0.5 / 0.6)) / 0.6 - 1e-9));
     expect(raceClocks(body, healer({ healAbsorb: 4 })).turnsA).toBe(5);
   });
@@ -126,6 +125,15 @@ describe('raceClocks: a pinned healer attacks when attacking wins it the race', 
     const clocks = raceClocks(side({ hp: 0.05, frac: 0.6 }), healer({ frac: 0 }));
     expect(clocks.turnsB).toBe(Infinity);
     expect(clocks.effFracB).toBe(0);
+  });
+
+  test('a body that faints on entry falls to the first hit of a healer, on either seat', () => {
+    const fainted = side({ hp: 0, frac: 0.1, healRate: 0.5, healAbsorb: 4 });
+    const clocks = raceClocks(fainted, healer({ frac: 0.2 }));
+    expect(clocks.turnsB).toBe(1);
+    expect(clocks.turnsA).toBeGreaterThan(1);
+    expect(clocks.effFracB).toBe(0.2);
+    expect(raceClocks(healer({ frac: 0.2 }), fainted).turnsA).toBe(1);
   });
 
   test('two pinned healers both attack when attacking is not a loss: the faster clock wins', () => {
@@ -157,6 +165,37 @@ describe('raceClocks: a pinned healer attacks when attacking wins it the race', 
     expect(raceClocks(attacker, side({ healRate: 0.5, healAbsorb: 1 })).turnsA).toBe(7);
     const calm = raceClocks(side({ frac: 0.45 }), healer({ frac: 0.2, ppBudget: 60 }));
     expect(calm.turnsB).toBe(50);
+  });
+});
+
+describe('raceClocks: a weaker hit never helps the side that hits', () => {
+  const HEALS = { 'no heal': [0, 0], 'eight half heals': [1 / 2, 8], 'two half heals': [1 / 2, 2], Rest: [0.2504, 8] } as const;
+  type Heal = keyof typeof HEALS;
+  const heals = Object.keys(HEALS) as Heal[];
+  const HITS = Array.from({ length: 25 }, (_, index) => index * 0.05);
+  const bodyOf = (hp: number, frac: number, residual: number, heal: Heal): RaceSide =>
+    ({ hp, frac, residual, healRate: HEALS[heal][0], healAbsorb: HEALS[heal][0] * HEALS[heal][1], ppBudget: 24 });
+  const signOf = ({ turnsA, turnsB }: RaceClocks, first: boolean): number => (turnsA === turnsB ? (turnsA === Infinity ? 0 : first ? 1 : -1) : turnsA < turnsB ? 1 : -1);
+  const readings = (clocks: RaceClocks, first: boolean) => {
+    const [sign, apart] = [signOf(clocks, first), clocks.turnsA === clocks.turnsB ? 0 : Math.abs(clocks.turnsA - clocks.turnsB)];
+    return { sign, margin: sign * (6 + Math.min(3, apart)), lead: clocks.effFracA - clocks.effFracB };
+  };
+  const pairs = heals.flatMap(mine => heals.filter(theirs => mine !== 'no heal' || theirs !== 'no heal').map(theirs => ({ mine, theirs })));
+
+  test.each(pairs)('$mine against $theirs: sign, margin and lead, and the two seats agree', ({ mine, theirs }) => {
+    const rises = { sign: 0, margin: 0, lead: 0, seat: 0 };
+    for (const hpA of [1, 0.55, 0.2]) for (const hpB of [1, 0.55, 0.2]) for (const back of [0, 0.1, 0.24, 0.35, 0.49, 0.6, 0.9]) for (const burn of [0, 1 / 16]) for (const first of [true, false]) {
+      let weaker: ReturnType<typeof readings> | null = null;
+      for (const hit of HITS) {
+        const [a, b] = [bodyOf(hpA, hit, burn, mine), bodyOf(hpB, back, 0, theirs)];
+        const [clocks, mirrored] = [raceClocks(a, b), raceClocks(b, a)];
+        if (mirrored.turnsA !== clocks.turnsB || mirrored.turnsB !== clocks.turnsA || mirrored.effFracA !== clocks.effFracB) rises.seat++;
+        const now = readings(clocks, first);
+        for (const key of ['sign', 'margin', 'lead'] as const) if (weaker && now[key] < weaker[key] - 1e-9) rises[key]++;
+        weaker = now;
+      }
+    }
+    expect(rises).toEqual({ sign: 0, margin: 0, lead: 0, seat: 0 });
   });
 });
 

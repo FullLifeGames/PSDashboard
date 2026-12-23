@@ -147,36 +147,90 @@ export interface RaceSide {
   acted?: boolean;
 }
 
+interface Run { turns: number; pace: number; foeHeals?: number }
+type Runs = [Run, Run];
+
 export interface RaceClocks {
   /** Turns side A needs to KO side B (Infinity = never lands). */
   turnsA: number;
   turnsB: number;
   effFracA: number;
   effFracB: number;
-  attackA: boolean;
-  attackB: boolean;
+  runs: Runs;
 }
 
 export interface LastBlow { hp: number; unmet: boolean; opening: boolean; pace: number }
 
-/** KO-race clocks for one pair: heal PP absorb as survival, a pinned healer attacks or never, PP caps every clock. */
+/** KO-race clocks for one pair: a healer attacks as often as its KO needs and heals just as often as that takes. */
 export function raceClocks(a: RaceSide, b: RaceSide): RaceClocks {
-  const incomingA = b.frac + a.residual;
-  const incomingB = a.frac + b.residual;
-  let effFracA = a.frac * spare(a, incomingA);
-  let effFracB = b.frac * spare(b, incomingB);
-  const attackA = pinned(a, incomingA) && attackWins(a, b, effFracB, incomingA, incomingB);
-  const attackB = pinned(b, incomingB) && attackWins(b, a, effFracA, incomingB, incomingA);
-  if (attackA) effFracA = a.frac;
-  if (attackB) effFracB = b.frac;
+  const long: Runs = [runOf(a, sparePace(a, b), b), runOf(b, sparePace(b, a), a)];
+  if (a.healRate <= 0 && b.healRate <= 0) return clocksOf(long, long[0].pace, long[1].pace);
+  const [chargeA, chargeB] = [runOf(a, a.frac, b), runOf(b, b.frac, a)];
+  const [planA, planB] = [planOf(a, b, chargeA, chargeB), planOf(b, a, chargeB, chargeA)];
+  const runs = settled(planA, planB, long, a.healRate > 0 && b.healRate > 0);
+  return clocksOf(runs, Math.max(long[0].pace, planA.pace), Math.max(long[1].pace, planB.pace));
+}
+
+const clocksOf = (runs: Runs, effFracA: number, effFracB: number): RaceClocks =>
+  ({ turnsA: runs[0].turns, turnsB: runs[1].turns, effFracA, effFracB, runs });
+
+const runOf = (attacker: RaceSide, pace: number, defender: RaceSide): Run => ({ turns: clock(attacker, pace, defender), pace });
+
+const incomingOn = (side: RaceSide, foe: RaceSide): number => foe.frac + side.residual;
+
+function sparePace(side: RaceSide, foe: RaceSide): number {
+  const incoming = incomingOn(side, foe);
+  return side.healRate > 0 && incoming > 0 ? side.frac * Math.max(0, 1 - incoming / side.healRate) : side.frac;
+}
+
+// `even` lands the KO no later than a foe that attacks every turn, `sure` a turn before it.
+interface Plan { pace: number; heals: number; even: Run | null; sure: Run | null }
+
+function settled(a: Plan, b: Plan, long: Runs, bothHeal: boolean): Runs {
+  const winsA = !b.even || (a.sure && (!bothHeal || long[0].turns <= long[1].turns));
+  const winsB = !a.even || (b.sure && (!bothHeal || long[1].turns <= long[0].turns));
+  if (winsA && winsB) return long;
+  if (winsA) return won(a, long[1]);
+  if (winsB) return swap(won(b, long[0]));
+  const turns = Math.min(a.even!.turns, b.even!.turns);
+  return [{ ...a.even!, turns, foeHeals: b.heals }, { ...b.even!, turns, foeHeals: a.heals }];
+}
+
+const swap = ([a, b]: Runs): Runs => [b, a];
+
+function won(plan: Plan, loser: Run): Runs {
+  const run = (plan.sure ?? plan.even)!;
+  return [run, { ...loser, turns: Math.max(loser.turns, run.turns + 1) }];
+}
+
+const EPS = 1e-9;
+
+function planOf(side: RaceSide, foe: RaceSide, charge: Run, foeCharge: Run): Plan {
+  if (side.healRate <= 0) return { pace: side.frac, heals: 0, even: charge.turns < Infinity ? charge : null, sure: null };
+  const lost = lostToFirst(foe, side.frac);
+  const pressure = side.frac + foe.residual;
+  const hits = Math.max(lost < 0 || foe.hp <= 0 ? 1 : 0, (foe.hp + lost) / pressure);
+  const turnsWith = (heals: number): number => Math.ceil(hits + heals * side.frac / pressure - EPS);
+  const [even, sure] = [true, false].map(movesFirst => fewestHeals(side, foe, movesFirst, turnsWith));
+  if (!even) return { pace: 0, heals: 0, even: null, sure: null };
   return {
-    turnsA: clock(a, effFracA, b, incomingB, !attackB),
-    turnsB: clock(b, effFracB, a, incomingA, !attackA),
-    effFracA,
-    effFracB,
-    attackA,
-    attackB,
+    pace: side.frac * hits / (hits + even.heals), heals: even.heals, even: even.run,
+    sure: sure?.run ?? (foeCharge.turns === Infinity ? even.run : null),
   };
+}
+
+function fewestHeals(side: RaceSide, foe: RaceSide, movesFirst: boolean, turnsWith: (heals: number) => number): { heals: number; run: Run } | null {
+  const incoming = incomingOn(side, foe);
+  const tank = side.hp + lostToFirst(side, foe.frac) - EPS;
+  if (side.frac <= 0 || (!movesFirst && incoming >= tank)) return null;
+  for (let heals = 0; heals * side.healRate <= side.healAbsorb + EPS; heals++) {
+    const turns = turnsWith(heals);
+    if (turns > side.ppBudget || heals >= turns) return null;
+    if ((movesFirst ? turns - 1 : turns) * incoming < tank + heals * side.healRate) {
+      return { heals, run: { turns, pace: turns > 1 ? side.frac * (turns - heals - 1) / (turns - 1) : side.frac, foeHeals: 0 } };
+    }
+  }
+  return null;
 }
 
 const NEVER: LastBlow = { hp: Infinity, unmet: false, opening: false, pace: 1 };
@@ -184,62 +238,59 @@ const NEVER: LastBlow = { hp: Infinity, unmet: false, opening: false, pace: 1 };
 export const openingBlow = (user: Pick<RaceSide, 'acted'>, target: Pick<RaceSide, 'hp' | 'met'>): LastBlow => ({ hp: target.hp, unmet: !target.met, opening: !user.acted, pace: 1 });
 
 /** The last hit of each clock that ends the race; the tick of its turn comes after it. */
-export function lastBlows(a: RaceSide, b: RaceSide, clocks: RaceClocks): { byA: LastBlow; byB: LastBlow } {
-  const { turnsA, turnsB, effFracA, effFracB, attackA, attackB } = clocks;
+export function lastBlows(a: RaceSide, b: RaceSide, { turnsA, turnsB, runs }: RaceClocks): { byA: LastBlow; byB: LastBlow } {
   return {
-    byA: turnsA <= turnsB ? lastBlow(a, effFracA, b, turnsA, !attackB) : NEVER,
-    byB: turnsB <= turnsA ? lastBlow(b, effFracB, a, turnsB, !attackA) : NEVER,
+    byA: turnsA <= turnsB ? lastBlow(a, runs[0], b) : NEVER,
+    byB: turnsB <= turnsA ? lastBlow(b, runs[1], a) : NEVER,
   };
 }
 
-function lastBlow(attacker: RaceSide, effFrac: number, defender: RaceSide, turns: number, heals: boolean): LastBlow {
+function lastBlow(attacker: RaceSide, { turns, pace, foeHeals }: Run, defender: RaceSide): LastBlow {
   if (turns <= 1) return openingBlow(attacker, defender);
   if (turns === Infinity) return NEVER;
-  const pressure = effFrac + defender.residual;
+  const pressure = pace + defender.residual;
   const incoming = attacker.frac + defender.residual;
   const lost = lostToFirst(defender, attacker.frac);
   const taken = (turns - 1) * pressure;
-  const held = defender.hp + lost + (heals ? absorbed(defender, incoming) : 0) - taken;
-  const healed = heals && healedSequence(defender, pressure, incoming, lost) === turns
+  if (foeHeals !== undefined) return { hp: defender.hp + lost + Math.min(foeHeals, turns - 1) * defender.healRate - taken, unmet: false, opening: false, pace: 1 };
+  const held = defender.hp + lost + absorbed(defender, incoming) - taken;
+  const healed = healedSequence(defender, pressure, incoming, lost) === turns
     ? healedStart(defender, pressure, lost) + (turns - 1) * defender.healRate - taken : held;
-  return { hp: Math.min(held, healed), unmet: false, opening: false, pace: effFrac / attacker.frac };
+  return { hp: Math.min(held, healed), unmet: false, opening: false, pace: pace / attacker.frac };
 }
 
-function spare(side: RaceSide, incoming: number): number {
-  return side.healRate > 0 && incoming > 0 ? Math.max(0, 1 - incoming / side.healRate) : 1;
-}
-
-const pinned = (side: RaceSide, incoming: number): boolean => side.healRate > 0 && incoming >= side.healRate;
-
-function attackWins(side: RaceSide, other: RaceSide, otherEffFrac: number, incomingSide: number, incomingOther: number): boolean {
-  const own = clock(side, side.frac, other, incomingOther, true);
-  return own !== Infinity && own <= clock(other, otherEffFrac, side, incomingSide, false);
+/** Whether the hit itself ends side A's clock; a KO that needs the foe's burn or poison tick comes after both moves. */
+export function hitFinishes(a: RaceSide, b: RaceSide, { turnsA, runs }: RaceClocks): boolean {
+  if (turnsA === Infinity) return false;
+  if (b.residual <= 0) return true;
+  if (turnsA <= 1) return a.frac - lostToFirst(b, a.frac) >= b.hp - EPS;
+  const last = lastBlow(a, runs[0], b);
+  return last.pace * a.frac >= last.hp - EPS;
 }
 
 export const lostToFirst = (side: RaceSide, frac: number): number => frac - firstBlow(frac, side.hp, side.first);
 
 // Held heal PP realize only at healRate/incoming past the heal rate, so healing now beats holding (Slack Off).
-export const absorbed = ({ healRate, healAbsorb }: RaceSide, incoming: number): number =>
+const absorbed = ({ healRate, healAbsorb }: RaceSide, incoming: number): number =>
   (healRate > 0 && incoming > healRate ? healAbsorb * (healRate / incoming) : healAbsorb);
 
 // The heal after a weakened first hit stops at full HP.
 const healedStart = ({ hp, healRate }: RaceSide, pressure: number, lost: number): number => hp + Math.min(lost, 1 - hp + pressure - healRate);
 
-function clock(attacker: RaceSide, effFrac: number, defender: RaceSide, incoming: number, heals: boolean): number {
+function clock(attacker: RaceSide, effFrac: number, defender: RaceSide): number {
   if (attacker.frac <= 0) return Infinity;
+  const incoming = incomingOn(defender, attacker);
   const pressure = effFrac + defender.residual;
   if (pressure <= 0) return Infinity;
-  const absorb = heals ? absorbed(defender, incoming) : 0;
   // The epsilon keeps float noise (0.1 - 0.45/0.5 is not exactly 0.02) from pushing a division over the next turn.
   const lost = lostToFirst(defender, attacker.frac);
-  const hits = Math.ceil((defender.hp + lost + absorb) / pressure - 1e-9);
+  const hits = Math.ceil((defender.hp + lost + absorbed(defender, incoming)) / pressure - 1e-9);
   const held = lost < 0 ? Math.max(1, hits) : hits;
-  const turns = heals ? Math.min(held, healedSequence(defender, pressure, incoming, lost)) : held;
+  const turns = Math.min(held, healedSequence(defender, pressure, incoming, lost));
   return turns > attacker.ppBudget ? Infinity : turns;
 }
 
 // As the simulator plays it: hit, heal, hit, ...; the KO lands at the first n with n * pressure >= hp + (n - 1) * rate.
-// The held-PP price in `clock` stays where a short tank empties first; Infinity where the hits never out-run a heal.
 function healedSequence(defender: RaceSide, pressure: number, incoming: number, lost: number): number {
   const rate = defender.healRate;
   if (rate <= 0 || incoming <= rate || pressure <= rate) return Infinity;
