@@ -313,8 +313,8 @@ const isMega = (choice: string) => choice.split(/[ ,]+/).includes('mega');
 const listOf = (side: 'p1' | 'p2', root: boolean) =>
   searchOptions(rootOf(board()), side, { tera: false, root }).map(entry => entry.choice);
 
-describe('a doubles list keeps the Mega version of what it lists', () => {
-  test.each([['p1', false], ['p2', false], ['p1', true], ['p2', true]] as const)('%s, root %s: every pair whose first slot moves stands with and without the click', (side, root) => {
+describe('a doubles list holds each pair in its Mega version', () => {
+  test.each([['p1', false], ['p2', false], ['p1', true], ['p2', true]] as const)('%s, root %s: every pair whose first slot moves stands evolved, and the best pairs without the click too', (side, root) => {
     const kept = listOf(side, root);
     const evolved = new Set(kept.filter(isMega).map(coreOf));
     const lone = kept.filter(choice => !isMega(choice) && choice.startsWith('move ') && !evolved.has(coreOf(choice)));
@@ -331,6 +331,12 @@ describe('a doubles list keeps the Mega version of what it lists', () => {
     const kept = searchOptions(rootOf(two), 'p1', { tera: false, root: true }).map(entry => entry.choice);
     expect(kept.some(choice => /^move auroraveil mega,/.test(choice))).toBe(true);
     expect(kept.some(choice => /, move heatwave mega$/.test(choice))).toBe(true);
+  });
+
+  test('one or two active bodies with a Mega Stone keep a list of 16 rows behind the root', () => {
+    const two = battleOf(CHAMPIONS_DOUBLES, [FROSLASS(), CHARIZARD(), SNEASLER()], [GHOLDENGO(), GARCHOMP(), SNEASLER()]);
+    const lists = [listOf('p1', false), listOf('p2', false), searchOptions(rootOf(two), 'p1', { tera: false }).map(entry => entry.choice)];
+    expect(lists.map(kept => kept.length)).toEqual([16, 16, 16]);
   });
 
   test('a side without a Mega Stone keeps the list it had', () => {

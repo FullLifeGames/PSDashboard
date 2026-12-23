@@ -42,7 +42,7 @@ function restrictCombined(
 
   const selection: typeof scored = [];
   for (const group of rankedCores.slice(0, BASE_CORE_BUDGET)) {
-    selection.push(group.find(entry =>
+    selection.push(bestEvolved(group) ?? group.find(entry =>
       !entry.option.choice.split(/[ ,]+/).some(token => GIMMICK_TOKENS.has(token))) ?? group[0]);
   }
   for (const group of rankedCores.slice(0, GIMMICK_CORE_BUDGET)) {
@@ -57,33 +57,23 @@ function restrictCombined(
 
   keepPlayedCore(options, restricted, scored, keep, bounds);
   if (root) coverEveryMove(restricted, scored, keep, bounds);
-  keepEvolved(restricted, scored, keep, bounds);
   return restricted;
 }
 
 const evolves = (choice: string): boolean => choice.split(/[ ,]+/).some(token => EVOLVE_TOKENS.has(token));
 
 // Without its Mega version a pair is misread: Aurora Veil needs the Snow that only Froslass-Mega's Snow Warning brings.
-function keepEvolved(
-  restricted: ChoiceOption[],
-  scored: { option: ChoiceOption; index: number; value: number }[],
-  keep: (PlayedAction | null)[] | undefined,
-  bounds: (SlotBound | null)[] | undefined,
-): void {
-  const evolved = scored.map(entry => entry.option).filter(option => evolves(option.choice));
-  if (evolved.length === 0) return;
-  const allowed = keep && bounds ? rowsWithinBounds(evolved, keep, bounds) : evolved;
-  const standing = new Set(restricted);
-  const cores = new Set(restricted.map(option => coreOf(option.choice)));
-  restricted.push(...allowed.filter(option => cores.has(coreOf(option.choice)) && !standing.has(option)));
-}
+const bestEvolved = <T extends { option: ChoiceOption; value: number }>(group: T[]): T | undefined =>
+  group.filter(entry => evolves(entry.option.choice)).sort((a, b) => b.value - a.value)[0];
+
+const partAt = (choice: string, slot: number): string => (choice.split(',')[slot] ?? '').trim();
 
 const moveAt = (choice: string, slot: number): string | undefined => {
-  const [verb, id] = (choice.split(',')[slot] ?? '').trim().split(' ');
+  const [verb, id] = partAt(choice, slot).split(' ');
   return verb === 'move' ? id : undefined;
 };
 
-const isPlain = (choice: string): boolean => !choice.split(/[ ,]+/).some(token => GIMMICK_TOKENS.has(token));
+const versionRank = (choice: string): number => evolves(choice) ? 2 : choice.split(/[ ,]+/).some(token => GIMMICK_TOKENS.has(token)) ? 0 : 1;
 
 function coverEveryMove(
   restricted: ChoiceOption[],
@@ -93,14 +83,19 @@ function coverEveryMove(
 ): void {
   const allowed = keep && bounds ? new Set(rowsWithinBounds(scored.map(entry => entry.option), keep, bounds)) : null;
   const better = (a: (typeof scored)[number], b: (typeof scored)[number]): boolean =>
-    isPlain(a.option.choice) === isPlain(b.option.choice) ? a.value > b.value : isPlain(a.option.choice);
+    versionRank(a.option.choice) === versionRank(b.option.choice) ? a.value > b.value : versionRank(a.option.choice) > versionRank(b.option.choice);
   const slots = Math.max(...scored.map(entry => entry.option.choice.split(',').length));
   for (let slot = 0; slot < slots; slot++) {
-    const standing = new Set(restricted.filter(option => !allowed || allowed.has(option)).map(option => moveAt(option.choice, slot)));
+    const evolving = new Set(scored
+      .filter(entry => (!allowed || allowed.has(entry.option)) && evolves(partAt(entry.option.choice, slot)))
+      .map(entry => moveAt(entry.option.choice, slot)));
+    const covers = (choice: string): boolean => !evolving.has(moveAt(choice, slot)) || evolves(partAt(choice, slot));
+    const standing = new Set(restricted
+      .filter(option => (!allowed || allowed.has(option)) && covers(option.choice)).map(option => moveAt(option.choice, slot)));
     const best = new Map<string, (typeof scored)[number]>();
     for (const entry of scored) {
       const id = moveAt(entry.option.choice, slot);
-      if (!id || standing.has(id) || (allowed && !allowed.has(entry.option))) continue;
+      if (!id || standing.has(id) || (allowed && !allowed.has(entry.option)) || !covers(entry.option.choice)) continue;
       const kept = best.get(id);
       if (!kept || better(entry, kept)) best.set(id, entry);
     }
