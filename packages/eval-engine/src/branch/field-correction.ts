@@ -53,8 +53,9 @@ function snapshotLevel(value: unknown): number | undefined {
 
 function syncEffectTableFromSnapshot(battle: SimBattle, table: Record<string, EffectEntry>, snapshotTable: Record<string, unknown>) {
   const desiredIds = new Set(Object.keys(snapshotTable).map(key => toId(key)));
+  // A rule of the format stands in the field as a pseudo-weather, and no log line names it.
   for (const key of Object.keys(table)) {
-    if (!desiredIds.has(toId(key))) delete table[key];
+    if (!desiredIds.has(toId(key)) && battle.dex.formats.get(key).effectType !== 'Rule') delete table[key];
   }
   for (const [key, value] of Object.entries(snapshotTable)) {
     const id = toId(key);
