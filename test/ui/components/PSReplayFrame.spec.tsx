@@ -69,6 +69,23 @@ describe('PSReplayFrame', () => {
     expect(postMessage).toHaveBeenCalledWith({ type: 'ps-seek-turn', turn: 2, autoPlay: true }, '*');
   });
 
+  test('a play request made while a new live document loads runs once it listens, and the opening seek does not take it back', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<PSReplayFrame log={LOG} liveUpdates reloadKey="session" seekTurn={2} title="Watched" seekRequest={null} />);
+    rerender(<PSReplayFrame log={LOG} liveUpdates reloadKey="session" seekTurn={2} title="Watched" seekRequest={{ turn: 1, seq: 1, play: true }} />);
+    act(() => vi.advanceTimersByTime(2000));
+    const frame = screen.getByTitle('Watched') as HTMLIFrameElement;
+    const win = { postMessage: vi.fn() };
+    Object.defineProperty(frame, 'contentWindow', { configurable: true, value: win });
+
+    const ready = new MessageEvent('message', { data: { type: 'ps-replay-ready' } });
+    Object.defineProperty(ready, 'source', { value: win });
+    act(() => { window.dispatchEvent(ready); });
+    fireEvent.load(frame);
+    expect(win.postMessage.mock.calls.map(([message]) => message)).toEqual([{ type: 'ps-seek-turn', turn: 1, autoPlay: true, id: 1 }]);
+    vi.useRealTimers();
+  });
+
   test('a live frame with a turn listener carries the turn tracker and reports landed turns (A-4)', async () => {
     const onTurnChange = vi.fn();
     render(<PSReplayFrame log={LOG} liveUpdates reloadKey="session" title="Branch" onTurnChange={onTurnChange} />);
