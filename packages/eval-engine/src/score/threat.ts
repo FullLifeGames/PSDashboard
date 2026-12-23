@@ -93,8 +93,8 @@ function foeKey(defender: Pokemon, context: DamageContext): string {
 
 function landingKey(context: DamageContext, defender: Pokemon): string {
   const body = context.body(defender);
-  const { plain, silenced } = groundedIn(body);
-  return `:${body.abilityMuted}/${body.itemMuted}/${plain}/${silenced}`;
+  const { struck, struckSilenced } = groundedIn(body);
+  return `:${body.abilityMuted}/${body.itemMuted}/${struck}/${struckSilenced}`;
 }
 
 function axisKey(context: DamageContext, attacker: Pokemon, defender: Pokemon, slots: Pokemon['moveSlots']): string {

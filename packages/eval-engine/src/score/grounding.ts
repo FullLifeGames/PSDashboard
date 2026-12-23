@@ -25,9 +25,12 @@ function asEntered<T>(mon: Pokemon, ask: () => T): T {
 export const mutedOf = (mon: Pokemon): Muted =>
   asEntered(mon, () => ({ mon, abilityMuted: !!mon.ignoringAbility(), itemMuted: !!mon.item && !!mon.ignoringItem() }));
 
+// An item that goes with the first hit (Air Balloon's onDamagingHit) holds its body up until then.
+export const goesWithHit = ({ item, battle: { dex } }: Pokemon): boolean => !!item && 'onDamagingHit' in dex.items.getByID(item);
+
 /** The simulator's grounding; its own hasType would run the Type event, which only Roost's one turn answers. */
-export const isGrounded = ({ mon, abilityMuted, itemMuted }: Muted, silenced = false, negateImmunity = false): boolean => !!mon.isGrounded.call({
+export const isGrounded = ({ mon, abilityMuted, itemMuted }: Muted, { silenced = false, negateImmunity = false, struck = false } = {}): boolean => !!mon.isGrounded.call({
   battle: { gen: mon.battle.gen, field: mon.battle.field, suppressingAbility: () => silenced },
-  item: mon.item, volatiles: mon.volatiles, ignoringItem: () => itemMuted,
+  item: struck && goesWithHit(mon) ? '' : mon.item, volatiles: mon.volatiles, ignoringItem: () => itemMuted,
   hasType: (type: string) => typesNow(mon).includes(type), hasAbility: (ids: string | string[]) => !abilityMuted && holds(ids, mon.ability),
 } as unknown as Pokemon, negateImmunity);

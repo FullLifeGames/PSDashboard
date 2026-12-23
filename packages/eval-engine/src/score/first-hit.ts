@@ -1,11 +1,11 @@
 import type { ActiveMove, Battle, ID, Pokemon } from '@pkmn/sim';
 import { callHandler, categoryAtUse, only, picksItsCategory } from '../sim-ask/index.ts';
-import { DamageContext, type Body, type FirstAnswer, type Pair } from './damage-context.ts';
+import { DamageContext, groundedIn, heldUp, type Body, type FirstAnswer, type Pair } from './damage-context.ts';
 import type { Handler } from './damage-hooks.ts';
 import { effectivenessOn, modifiersOf, pairId, Question } from './damage-modifiers.ts';
 import { secondStrike } from './damage-step.ts';
 import { hitsFactor, landedOrCatalog, type Landed } from './move-facts.ts';
-import { defenseStat, fixedStrikes, type ThreatGetter } from './threat.ts';
+import { axisFraction, defenseStat, fixedStrikes, type AxisThreat, type ThreatGetter } from './threat.ts';
 import { typeModOf } from './type-hit.ts';
 
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
@@ -50,7 +50,7 @@ function shieldsOf(body: Body): { shield: boolean; shifts: boolean } {
 
 function meetsFirst(foe: Body): boolean {
   const { shield, shifts } = shieldsOf(foe);
-  return shield || shifts || cuts(abilityOf(foe)) || cuts(itemOf(foe));
+  return shield || shifts || cuts(abilityOf(foe)) || cuts(itemOf(foe)) || heldUp(foe);
 }
 
 function mayDiffer(user: Body, foe: Body): boolean {
@@ -142,9 +142,12 @@ function shareOf({ context, pair, move, use, full, eats, hits }: Asked, question
   return (first / hits + later * (1 - 1 / hits)) / steady;
 }
 
+const MISSED: FirstAnswer = { share: 0, guards: false, toll: 0 };
+
 function askFirst(asked: Asked): FirstAnswer | null {
   const { context, pair, move, use, full, hits } = asked;
   const question = new Question(context, pair).about(move, use, 0);
+  if (heldUp(pair.foe) && !new Question(context, pair, { full, eats: asked.eats }).about(move, use, 0).lands()) return MISSED;
   const guard = guardOf(pair.foe, question, full);
   const again = hits > 1;
   const told = shareOf(asked, question, !!guard?.blocks);
@@ -161,7 +164,7 @@ function keptFirst(asked: Asked): FirstAnswer | null {
   const { hooks } = context;
   let answers = kept.get(hooks);
   if (!answers) kept.set(hooks, answers = new Map());
-  const body = ({ mon, abilityMuted, itemMuted }: Body) => `${abilityMuted}/${itemMuted}/${mon.transformed}`;
+  const body = ({ mon, abilityMuted, itemMuted }: Body) => `${abilityMuted}/${itemMuted}/${mon.transformed}/${mon === pair.foe.mon && heldUp(pair.foe)}/${groundedIn(pair.foe).silenced}`;
   const key = `${pairId(pair)}|${body(pair.user)}|${body(pair.foe)}|${full}|${eats}|${hits}` +
     `|${move.id}/${use.type}/${use.category}/${use.basePower}/${use.powerMult ?? 1}`;
   let known = answers.get(key);
@@ -206,7 +209,20 @@ export function firstOf(threat: ThreatGetter, attacker: Pokemon, defender: Pokem
   const context = threat.reading ?? new DamageContext(attacker.battle);
   if (!mayDiffer(context.body(attacker), context.body(defender))) return undefined;
   const move = bestMove();
-  return move ? firstHit(context, attacker, defender, move, hp) : undefined;
+  const first = move ? firstHit(context, attacker, defender, move, hp) : undefined;
+  return first?.share === 0 && heldUp(context.body(defender)) ? insteadOf(context, threat(attacker, defender).hits ?? [], move!, attacker, defender, hp) ?? first : first;
+}
+
+function insteadOf(context: DamageContext, hits: readonly AxisThreat[], best: string, attacker: Pokemon, defender: Pokemon, hp: number): FirstHit | undefined {
+  const steady = hits.find(hit => hit.id === best);
+  if (!steady) return undefined;
+  let opening: FirstHit | undefined;
+  for (const hit of hits) {
+    const own = firstHit(context, attacker, defender, hit.id, hp) ?? { share: 1, leaves: 0, toll: 0 };
+    const share = own.share * axisFraction(hit, attacker, defender) / axisFraction(steady, attacker, defender);
+    if (share > (opening?.share ?? 0)) opening = { ...own, share };
+  }
+  return opening;
 }
 
 export function firstBlow(frac: number, hp: number, first: FirstHit | undefined): number {

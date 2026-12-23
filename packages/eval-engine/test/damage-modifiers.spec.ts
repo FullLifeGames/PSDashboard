@@ -270,7 +270,7 @@ describe('a hit the target is immune to', { timeout: 600_000 }, () => {
     const at = (kind: Entry['kind'], id: string, seat: Seat): Way => ({ name: `${id} on the ${seat}`, set: holding(kind, id, seat) });
     const ways: Way[] = [
       { name: 'nothing', set: () => undefined },
-      ...['ironball', 'ringtarget', 'airballoon'].filter(id => inGame(dex, dex.items.get(id))).flatMap(id => [
+      ...['ironball', 'ringtarget'].filter(id => inGame(dex, dex.items.get(id))).flatMap(id => [
         at('item', id, 'foe'), { name: `${id} under Embargo`, set: allOf(holding('item', id, 'foe'), holding('volatile', 'embargo', 'foe')) },
         { name: `${id} on Levitate`, set: allOf(holding('item', id, 'foe'), holding('ability', 'levitate', 'foe')) },
       ]),

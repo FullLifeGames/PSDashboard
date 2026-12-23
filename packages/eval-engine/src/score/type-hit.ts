@@ -12,8 +12,8 @@ const MAX_PAIRS = 60_000;
 function heldOf(context: DamageContext, pair: Pair): Map<string, number | null> {
   const { typeMods } = context.hooks;
   const { user, foe } = pair;
-  const { plain, silenced } = groundedIn(foe);
-  const key = `${pairId(pair)}|${user.abilityMuted}|${foe.abilityMuted}${foe.itemMuted}|${plain}${silenced}`;
+  const { struck, struckSilenced } = groundedIn(foe);
+  const key = `${pairId(pair)}|${user.abilityMuted}|${foe.abilityMuted}${foe.itemMuted}|${struck}${struckSilenced}`;
   let held = typeMods.get(key);
   if (!held) {
     if (typeMods.size >= MAX_PAIRS) typeMods.clear();
@@ -24,7 +24,7 @@ function heldOf(context: DamageContext, pair: Pair): Map<string, number | null> 
 
 function onChart({ battle: { dex } }: DamageContext, { foe }: Pair, type: string): number | null {
   const types = typesNow(foe.mon) as string[];
-  if (type === 'Ground' ? !groundedIn(foe).plain : !dex.getImmunity(type, types)) return null;
+  if (type === 'Ground' ? !groundedIn(foe).struck : !dex.getImmunity(type, types)) return null;
   return type === 'Stellar' && foe.mon.terastallized ? 1 : dex.getEffectiveness(type, types);
 }
 

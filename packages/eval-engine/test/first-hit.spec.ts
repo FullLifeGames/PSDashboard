@@ -7,7 +7,7 @@ import { lastPairRace } from '../src/score/last-pair';
 import { matchupTerms } from '../src/score/matchup';
 import { singleMoveFraction } from '../src/score/threat';
 import { unansweredMons } from '../src/score/unanswered';
-import { FixedDice } from '../src/sim-ask';
+import { copyOf, FixedDice } from '../src/sim-ask';
 import { inGame } from './dice-sweep-support';
 import { set } from './move-oracle';
 import { battleOf, fingerprint } from './power-oracle';
@@ -42,6 +42,7 @@ const SCENES: Scene[] = [
   { title: 'half of a hit of 2.4 bars still finishes a Multiscale Dragonite', holder: body('Dragonite', ['dragonclaw'], { ability: 'Multiscale' }), foe: body('Weavile', ['icepunch']), deals: 2.4, answers: false },
   { title: 'Mimikyu hides behind its Disguise', holder: body('Mimikyu', ['playrough'], { ability: 'Disguise' }), foe: body('Kingambit', ['ironhead']), deals: 1.8, answers: true, hp: 0.5 },
   { title: 'a Yache Berry halves one Ice Punch', holder: body('Garchomp', ['earthquake'], { item: 'Yache Berry' }), foe: body('Weavile', ['icepunch']), deals: 1.5, answers: true },
+  { title: 'an Air Balloon holds Heatran above one Earthquake', holder: body('Heatran', ['flashcannon'], { item: 'Air Balloon', ability: 'Flame Body' }), foe: body('Garchomp', ['earthquake']), deals: 1.4, answers: true },
   { title: 'Unnerve holds the Yache Berry back', holder: body('Garchomp', ['earthquake'], { item: 'Yache Berry' }), foe: body('Weavile', ['icepunch'], { ability: 'Unnerve' }), deals: 1.5, answers: false },
 ];
 
@@ -299,6 +300,42 @@ describe('the first hit of the Dex, against the simulator', { timeout: 600_000 }
     expect(found.wrong.filter(line => !unread(line))).toEqual([]);
     expect([...found.spoke].sort()).toEqual(onceIn(battle));
     expect(found.plays).toBeGreaterThan(200);
+  });
+
+  test.each(FORMATS)('an Air Balloon stops every Ground move until another hit takes it, $name', ({ format }) => {
+    const board = () => battleOf(format, [body('Garchomp', ['earthquake', 'dragonclaw']), body('Blissey', ['splash'])], [body('Heatran', ['splash'], { item: 'Air Balloon' }), body('Blissey', ['splash'])]);
+    const battle = board();
+    const [user, foe] = [lead(battle, 0), lead(battle, 1)];
+    const doubles = battle.gameType === 'doubles';
+    const read = (id: string) => { const first = firstHit(new DamageContext(battle), user, foe, id, 1); return [firstBlow(1, 1, first), singleMoveFraction(user, foe, id, battle) > 0]; };
+    expect([read('earthquake'), read('dragonclaw')]).toEqual([[0, true], [1, true]]);
+    const taken = ['move 1', doubles ? 'move 2 1' : 'move 2', 'move 1'].map(click => {
+      battle.prng = new FixedDice({ likely: true });
+      const before = foe.hp;
+      battle.choose('p1', doubles ? `${click}, move 1` : click);
+      battle.choose('p2', doubles ? 'move 1, move 1' : 'move 1');
+      return before > foe.hp;
+    });
+    expect([taken, foe.item, read('earthquake')]).toEqual([[false, true, true], '', [1, true]]);
+  });
+
+  test.each(FORMATS)('a foe opens with another move against an Air Balloon: it takes a hurt Heatran first and a healthy one a turn later, $name', ({ format }) => {
+    const spare = [1, 2, 3].map(() => body('Blissey', ['softboiled']));
+    const duel = (hp: number) => {
+      const battle = battleOf(format, [body('Heatran', ['flashcannon'], { item: 'Air Balloon', ability: 'Flame Body' }), ...spare], [body('Garchomp', ['earthquake', 'dragonclaw'], { evs: { ...SP, spe: 32 } }), ...spare]);
+      clear(battle, 1);
+      const [holder, foe] = [lead(battle, 0), lead(battle, 1)];
+      holder.hp = Math.floor(holder.maxhp * hp);
+      foe.hp = Math.floor(foe.maxhp * 0.7 * singleMoveFraction(holder, foe, 'flashcannon', battle));
+      const won = [['move 2'], ['move 2', 'move 1']].some(clicks => {
+        const copy = copyOf(battle);
+        copy.prng = new FixedDice({ likely: true });
+        for (const click of clicks) if (!copy.ended) copy.makeChoices('default', battle.gameType === 'doubles' ? `${click} 1`.replace('move 1 1', 'move 1') + ', pass' : click);
+        return copy.sides[0].active[0].hp <= 0;
+      });
+      return [lastPairRace(battle)?.winner, won];
+    };
+    expect([duel(0.1), duel(1)]).toEqual([[1, true], [0, false]]);
   });
 
   test.each(['gen9customgame', 'gen9doublesou'])('Tera Shell keeps its cut where Tar Shot adds a weakness, %s', format => {

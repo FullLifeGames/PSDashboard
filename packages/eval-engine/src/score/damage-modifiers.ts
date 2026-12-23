@@ -240,7 +240,7 @@ export class Question {
   }
 
   private foeGrounded(negateImmunity: boolean): boolean {
-    return isGrounded(this.pair.foe, this.foeSilenced(), negateImmunity);
+    return isGrounded(this.pair.foe, { silenced: this.foeSilenced(), negateImmunity, struck: !this.unspent });
   }
 
   private foeSilenced(): boolean {

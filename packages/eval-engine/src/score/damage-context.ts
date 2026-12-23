@@ -1,6 +1,6 @@
 import type { Battle, ID, Pokemon, StatIDExceptHP } from '@pkmn/sim';
 import { damageHooks, FACT, SPEAKS, type DamageHooks, type DamageModifiers, type Hook, type Seat, type Speaker } from './damage-hooks.ts';
-import { isGrounded, mutedOf, type Muted } from './grounding.ts';
+import { goesWithHit, isGrounded, mutedOf, type Muted } from './grounding.ts';
 import type { ExpectedHit, PairThreat } from './threat.ts';
 
 type State = Record<string, unknown>;
@@ -9,9 +9,12 @@ export interface Voice { speaker: Speaker; holder: Body | null; state: State }
 
 interface Part { speaks: number; marks: Voice[]; hooks: { voice: Voice; hook: Hook }[]; modifiers: Voice[]; user: number; foe: number; key: string }
 
+/** Grounded with its item, and against a hit once a first one has taken it: plain, and with the ability silenced. */
+export interface Grounded { plain: boolean; silenced: boolean; struck: boolean; struckSilenced: boolean }
+
 export interface Body extends Muted {
   tera: string | undefined;
-  grounded?: { plain: boolean; silenced: boolean };
+  grounded?: Grounded;
   voices: Voice[];
   parts: Partial<Record<Seat, Part>>;
   beside: Body[] | null;
@@ -44,13 +47,21 @@ const SILENT: Part = { speaks: 0, marks: [], hooks: [], modifiers: [], user: 0, 
 /** HP as classes: the key prints what the handler sees, and a full body reads below full, as after a first hit. */
 export const HP_CLASS = { third: 4, half: 6, above: 11, of: 12 } as const;
 export const hpClass = ({ hp, maxhp }: Pokemon): number => (hp * 3 <= maxhp ? HP_CLASS.third : hp * 2 <= maxhp ? HP_CLASS.half : HP_CLASS.above);
-export function groundedIn(body: Body): { plain: boolean; silenced: boolean } {
+export function groundedIn(body: Body): Grounded {
   if (!body.grounded) {
     const plain = isGrounded(body);
-    body.grounded = { plain, silenced: plain || isGrounded(body, true) };
+    const silenced = plain || isGrounded(body, { silenced: true });
+    const goes = !silenced && goesWithHit(body.mon);
+    const struck = goes ? isGrounded(body, { struck: true }) : plain;
+    body.grounded = { plain, silenced, struck, struckSilenced: goes ? struck || isGrounded(body, { silenced: true, struck: true }) : silenced };
   }
   return body.grounded;
 }
+
+export const heldUp = (body: Body): boolean => {
+  const { plain, silenced, struck, struckSilenced } = groundedIn(body);
+  return plain !== struck || silenced !== struckSilenced;
+};
 
 const stands = (body: Pokemon | null): boolean => !!body && !body.fainted;
 
