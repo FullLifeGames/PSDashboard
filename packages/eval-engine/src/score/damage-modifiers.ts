@@ -1,4 +1,4 @@
-import type { ActiveMove, Battle, Pokemon } from '@pkmn/sim';
+import type { ActiveMove, Battle, BoostsTable, Pokemon } from '@pkmn/sim';
 import { callHandler, only } from '../sim-ask/index.ts';
 import { groundedIn, HP_CLASS, hpClass, type Body, type DamageContext, type Pair, type Voice } from './damage-context.ts';
 import { FACT, SPEAKS, type DamageEvent, type HitEvent, type DamageModifiers, type Handler, type Speaker } from './damage-hooks.ts';
@@ -100,6 +100,7 @@ export class Question {
     return only({
       gen: battle.gen, dex: battle.dex, effect: speaker.entry, effectState, field: this.field(), get event() { return frame(); },
       modify: battle.modify, trunc: battle.trunc, chainModify: battle.chainModify, getAllActive: () => this.everyone(), heal: () => 1, boost: () => true,
+      activePokemon: this.user, activeTarget: this.foe,
     });
   }
 
@@ -198,8 +199,8 @@ export class Question {
     };
   }
 
-  private relayed(event: HitEvent, start: unknown, argsOf: (relay: unknown) => unknown[], frame: { modifier: number } = { modifier: 1 }): unknown {
-    const asked = this.pair.parts.flatMap(part => part.hooks.filter(({ hook }) => hook.event === event));
+  private relayed(event: HitEvent, start: unknown, argsOf: (relay: unknown) => unknown[], frame: { modifier: number } = { modifier: 1 }, of?: Body): unknown {
+    const asked = this.pair.parts.flatMap(part => part.hooks.filter(({ voice, hook }) => hook.event === event && (!of || hook.any || voice.holder === of)));
     if (asked.length > 1) asked.sort((a, b) => b.hook.priority - a.hook.priority);
     let relay = start;
     for (const { voice, hook } of asked) {
@@ -219,6 +220,11 @@ export class Question {
     const frame = { id: event, target, source, effect: this.move, modifier };
     const relay = this.relayed(event, start, value => [value, target, source, this.move], frame);
     return typeof relay === 'number' ? relay * frame.modifier / (start * modifier) : 0;
+  }
+
+  stages(seat: 'user' | 'foe', boosts: Readonly<BoostsTable>): BoostsTable {
+    const body = this.pair[seat];
+    return this.relayed('ModifyBoost', { ...boosts }, relay => [relay, this.standIn(body)], undefined, body) as BoostsTable;
   }
 
   lands(): boolean {

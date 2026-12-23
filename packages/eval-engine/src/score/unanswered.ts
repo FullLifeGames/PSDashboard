@@ -1,7 +1,6 @@
 import type { Battle, ID, Pokemon } from '@pkmn/sim';
 import { boundaryEvent } from '../ko-odds.ts';
 import { movesFirst } from '../speed.ts';
-import { stageMultiplier } from '../stat-stages.ts';
 import type { DecidedSweep, EntryUnanswered, NearDecidedSweep, UnansweredProfile } from '../types.ts';
 import { firstTurnOnly, refusedByBody } from '../sim-ask/index.ts';
 import { priorityEdge } from './first-move.ts';
@@ -9,7 +8,7 @@ import { firstBlow, firstHit, firstOf } from './first-hit.ts';
 import { arrivalHp, hazardEntryFraction } from './hazards.ts';
 import { DamageContext } from './damage-context.ts';
 import {
-  expectedHit, livingMons, singleMoveFraction, threatGetter, usableSlots,
+  expectedHit, livingMons, moveFractionNow, threatGetter, usableSlots,
   type MatchupCache, type ThreatGetter,
 } from './threat.ts';
 import { absorbed, healProfile, lastBlows, lostToFirst, ppBudget, raceClocks, statusResidual, type HealProfile, type RaceClocks, type RaceSide } from './races.ts';
@@ -48,7 +47,7 @@ export function flinchChip(battle: Battle, standing: Pokemon, enemy: Pokemon): n
   let best = 0;
   for (const slot of usableSlots(standing)) {
     if (!firstTurnOnly(battle.dex, slot.id) || refusedByBody(battle, standing, enemy, slot.id, false, !standing.isActive)) continue;
-    const hit = singleMoveFraction(standing, enemy, slot.id, battle, context) * stageMultiplier(standing.boosts.atk) / stageMultiplier(enemy.boosts.def);
+    const hit = moveFractionNow(standing, enemy, slot.id, context);
     best = Math.max(best, firstBlow(hit, hp, firstHit(context, standing, enemy, slot.id, hp)));
   }
   return best;

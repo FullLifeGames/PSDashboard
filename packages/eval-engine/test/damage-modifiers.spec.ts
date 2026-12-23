@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { damageHooks } from '../src/score/damage-hooks';
-import { createMatchupCache, pairThreat, singleMoveFraction, threatGetter, type MatchupCache } from '../src/score/threat';
+import { axisFraction, boostedFraction, createMatchupCache, pairThreat, singleMoveFraction, threatGetter, type MatchupCache } from '../src/score/threat';
 import { FixedDice } from '../src/sim-ask';
 import {
   abilitiesOf, allOf, BEST_STATS, boardOf, entriesOf, holding, movesFor, place, sampleMoves, simDamage, slotsOf, sourceOf, topRolls, typedMoves, VIEWS, waysPast,
@@ -336,6 +336,51 @@ describe('the type and the defence a hit meets', { timeout: 600_000 }, () => {
   });
 });
 
+const fractionNow = (battle: Battle, user: Pokemon, foe: Pokemon, id: string): number => {
+  user.moveSlots = slotsOf([id]);
+  return boostedFraction(pairThreat(user, foe, battle), user, foe);
+};
+
+const STAGED: [mine: number, theirs: number][] = [[2, 0], [-2, 0], [0, 2], [0, -2], [3, 1], [-1, -4], [4, 4]];
+
+describe('the stages a hit reads', { timeout: 600_000 }, () => {
+  test.each(VIEWS.filter(({ name }) => !/gen [23]/.test(name)))('$name: every ability with a stage handler on both seats, against raised and lowered stages', view => {
+    const board = boardOf(view);
+    const { battle, battle: { dex }, seats } = board;
+    const speakers = abilitiesOf(board).filter(ability => Object.keys(ability).some(key => key.endsWith('ModifyBoost'))).map(ability => ability.id as string);
+    const own = ['storedpower', 'powertrip', 'punishment'].filter(id => inGame(dex, dex.moves.get(id)));
+    const moves = [...new Set([...typedMoves(battle).slice(0, 2), ...typedMoves(battle).filter(id => {
+      const move = dex.moves.get(id);
+      return move.ignoreAbility || move.overrideOffensiveStat || move.overrideDefensiveStat || move.overrideOffensivePokemon;
+    }), sampleMoves(battle).get('Psychic Special')!, ...own])];
+    const ways = waysPast(board, view.doubles);
+    const [shared, wrong, silent] = [createMatchupCache('standard'), [] as string[], new Set(speakers)];
+    for (const id of speakers) for (const seat of ['user', 'foe'] as const) for (const way of ways) for (const [mine, theirs] of STAGED) {
+      if (seat === 'user' && way.name.endsWith('on the user') && !way.name.startsWith('Gastro')) continue;
+      board.reset();
+      const [user, foe] = [seats.user!, seats.foe!];
+      for (const [body, stage] of [[user, mine], [foe, theirs]] as const) Object.assign(body.boosts, { atk: stage, def: stage, spa: stage, spd: stage });
+      holding('ability', id, seat)(board);
+      way.set(board);
+      user.moveSlots = slotsOf(moves);
+      const before = fingerprint(battle, [user, foe], moves[0]);
+      const [{ hits = [] }, { hits: alone = [] }] = [threatGetter(battle, shared)(user, foe), pairThreat(user, foe, battle)];
+      expect(fingerprint(battle, [user, foe], moves[0])).toBe(before);
+      for (const move of moves) {
+        const game = simDamage(battle, user, foe, move);
+        const [kept, fresh] = [hits, alone].map(all => all.find(hit => hit.id === move)).map(hit => (hit ? axisFraction(hit, user, foe) * foe.maxhp : 0));
+        if (!agree(game, fresh)) wrong.push(`${id} on the ${seat}, ${way.name}, ${mine}/${theirs} | ${move} | game ${game}, static ${fresh.toFixed(1)}`);
+        if (kept !== fresh) wrong.push(`${id} on the ${seat}, ${way.name}, ${mine}/${theirs} | ${move} | over a shared memo ${kept.toFixed(1)}, alone ${fresh.toFixed(1)}`);
+        if (way.name === 'nothing' && game && Math.abs(fractionNow(battle, user, foe, move) / singleMoveFraction(user, foe, move, battle) - 1) < 0.01) silent.delete(id);
+      }
+    }
+    for (const body of Object.values(seats)) if (body) Object.assign(body.boosts, { atk: 0, def: 0, spa: 0, spd: 0 });
+    expect(wrong).toEqual([]);
+    expect(speakers).toEqual(dex.gen === 4 ? ['simple', 'unaware'] : ['unaware']);
+    expect(silent.has('unaware')).toBe(false);
+  });
+});
+
 const TWO: [game: string, format: string][] = [['singles', 'gen9customgame'], ['doubles', 'gen9doublescustomgame']];
 const spread = (species: string, extra: Partial<PokemonSet> = {}): PokemonSet => set(species, ['splash'], { evs: { hp: 0, atk: 252, def: 0, spa: 252, spd: 0, spe: 0 }, ...extra });
 
@@ -363,6 +408,14 @@ const TYPE_AND_ROOM: Scene9[] = [
   { title: 'Surf into Blissey in Wonder Room', user: spread('Milotic', { ability: 'Marvel Scale' }), foe: spread('Blissey', { ability: 'Natural Cure' }), move: 'surf', set: wonder },
 ];
 
+const raise = (seat: 0 | 1, stat: 'atk' | 'def') => ({ sides }: Battle): void => { sides[seat].active[0].boosts[stat] = 2; };
+const STAGES: Scene9[] = [
+  { title: 'Earthquake of Great Tusk at +2 into an Unaware Dondozo', user: spread('Great Tusk', { ability: 'Protosynthesis' }), foe: spread('Dondozo', { ability: 'Unaware' }), move: 'earthquake', set: raise(0, 'atk') },
+  { title: 'the same into a Dondozo without Unaware', user: spread('Great Tusk', { ability: 'Protosynthesis' }), foe: spread('Dondozo', { ability: 'Oblivious' }), move: 'earthquake', set: raise(0, 'atk') },
+  { title: 'the same of a Mold Breaker Excadrill', user: spread('Excadrill', { ability: 'Mold Breaker' }), foe: spread('Dondozo', { ability: 'Unaware' }), move: 'earthquake', set: raise(0, 'atk') },
+  { title: 'Liquidation of an Unaware Quagsire into Arcanine at +2 Defense', user: spread('Quagsire', { ability: 'Unaware' }), foe: spread('Arcanine', { ability: 'Intimidate' }), move: 'liquidation', set: raise(1, 'def') },
+];
+
 function sceneOf({ user, foe, partner, set: setUp }: Scene9, format: string): Battle {
   const battle = battleOf(format, [user, partner ?? splash('Blissey')], [foe, splash('Blissey')]);
   topRolls(battle);
@@ -385,10 +438,10 @@ describe.each(TWO)('Future Sight, %s', (_game, format) => {
 });
 
 describe('scenes of a single hit, against the simulator\'s own damage', () => {
-  test.each(inBoth([...PAST_IMMUNITY, ...TYPE_AND_ROOM]))('$title', scene => {
+  test.each(inBoth([...PAST_IMMUNITY, ...TYPE_AND_ROOM, ...STAGES]))('$title', scene => {
     const battle = sceneOf(scene, scene.format);
     const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
-    const [own, game] = [singleMoveFraction(user, foe, scene.move, battle) * foe.maxhp, simDamage(battle, user, foe, scene.move)];
+    const [own, game] = [fractionNow(battle, user, foe, scene.move) * foe.maxhp, simDamage(battle, user, foe, scene.move)];
     expect(game).toBeGreaterThan(0);
     expect(Math.abs(own - game) / game, `static ${(own / foe.maxhp).toFixed(3)}, game ${(game / foe.maxhp).toFixed(3)}`).toBeLessThan(0.05);
   });

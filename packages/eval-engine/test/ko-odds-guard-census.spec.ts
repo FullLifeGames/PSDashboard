@@ -5,6 +5,7 @@ import { planCellEvents } from '../src/cell-blend';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { boundaryEvent, moveAccuracy, unpriceable } from '../src/ko-odds';
 import { pairKoOdds } from '../src/pair/odds';
+import { FixedDice, playOnCopy } from '../src/sim-ask';
 import { set } from './move-oracle';
 import { battleOf, fingerprint } from './power-oracle';
 
@@ -138,6 +139,31 @@ describe.each(RULES.filter(rules => rules.gen >= 3))('$name: the exclusions, pla
       expect(moveAccuracy(battle, move, attacker, defender)).toBe(1);
       expect(fingerprint(battle, [attacker, defender], 'hydropump')).toBe(before);
     }
+  });
+
+  test.runIf(rules.gen > 4)('Unaware on either seat, past a Mold Breaker too: the accuracy and evasion stages count as in the roll of the simulator', () => {
+    const rolled = (battle: Battle): number => playOnCopy(battle, new FixedDice({ chance: true }), twin => {
+      const { attacker, defender } = bodies(twin);
+      const move = twin.dex.getActiveMove('hydropump');
+      const asked: number[] = [];
+      twin.setActiveMove(move, attacker, defender);
+      twin.runEvent('ModifyMove', attacker, defender, move, move);
+      twin.randomChance = (numerator: number, denominator: number) => asked.push(numerator / denominator) > 0;
+      twin.actions.hitStepAccuracy([defender], attacker, move);
+      return asked[0];
+    });
+    const boards = [['unaware', ''], ['', 'unaware'], ['moldbreaker', 'unaware'], ['', '']].flatMap(held => [[-2, 0], [0, 2], [1, -1], [-1, 1]].map(stages => ({ held, stages })));
+    const wrong = boards.flatMap(({ held: [user, foe], stages: [accuracy, evasion] }) => {
+      const battle = scene(rules);
+      const { attacker, defender } = bodies(battle);
+      asHolder(battle, user, 'attacker');
+      asHolder(battle, foe, 'defender');
+      attacker.boosts.accuracy = accuracy;
+      defender.boosts.evasion = evasion;
+      const [own, game] = [moveAccuracy(battle, battle.dex.moves.get('hydropump'), attacker, defender), Math.min(1, rolled(battle))];
+      return Math.abs(own - game) < 0.011 ? [] : [`${user} into ${foe}, ${accuracy}/${evasion}: ${own}, the simulator ${game}`];
+    });
+    expect(wrong).toEqual([]);
   });
 
   test.each(['battlearmor', 'shellarmor'])('%s: a crit of the calc equals its normal roll, so no crit rate is needed', id => {

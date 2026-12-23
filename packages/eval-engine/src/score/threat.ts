@@ -9,6 +9,7 @@ import {
   abilityStab, keyedAnswers, landedKey, landedOrCatalog, stagedLanded, stagedPower, traitsOf, type Landed,
 } from './move-facts.ts';
 import { typeModOf } from './type-hit.ts';
+import { readsStages, stageScale } from './stages.ts';
 import type { StaticRuleset } from './weights.ts';
 
 
@@ -36,6 +37,7 @@ export interface AxisThreat {
   offense: StatIDExceptHP;
   defense: StatIDExceptHP;
   staged?: { id: string; basePower: number };
+  scale?: [offense: number, defense: number];
 }
 
 /** The memo of the boost-independent threat of one search, a function of its key (pairKey). */
@@ -195,16 +197,15 @@ export function pairThreat(
   const slots = locked ? usable.filter(slot => slot.id === locked) : usable;
   const threat: PairThreat = { physical: 0, special: 0 };
   const traits = traitsOf(battle);
+  const scaled = readsStages(context, attacker, defender);
   const raised = shiftsPriority(battle.dex.abilities.getByID(attacker.ability));
   for (const slot of slots) {
     const move = battle.dex.moves.getByID(slot.id as ID);
     if (!move.exists || move.category === 'Status') continue;
-    const staged = traits.staged.has(move.id);
-    const use = known?.get(move.id) ?? threatUse(attacker, defender, move, battle, staged);
-    const fraction = landedFraction(attacker, defender, move, use, context);
-    if (fraction <= 0) continue;
-    const hit = axisThreat(move, use, fraction, staged);
-    addMove(threat, use, hit, staged || traits.offAxis.has(move.id));
+    const use = known?.get(move.id) ?? threatUse(attacker, defender, move, battle);
+    const hit = hitOf(attacker, defender, move, use, context, scaled);
+    if (!hit) continue;
+    addMove(threat, use, hit, !!hit.scale || !!hit.staged || traits.offAxis.has(move.id));
     if (raised || mayComeFirst(move)) (threat.priorityHits ??= []).push(hit);
   }
   return threat;
@@ -221,8 +222,17 @@ function addMove(threat: PairThreat, use: Landed, hit: AxisThreat, ownAxis: bool
   } else if (fraction > threat.special) { threat.special = fraction; threat.specialMove = id; }
 }
 
-const threatUse = (attacker: Pokemon, defender: Pokemon, move: DexMove, battle: Battle, staged: boolean): Landed =>
-  (staged ? stagedLanded(attacker, defender, move, battle) : landedOrCatalog(attacker, defender, move, battle));
+function hitOf(attacker: Pokemon, defender: Pokemon, move: DexMove, use: Landed, context: DamageContext, scaled: boolean): AxisThreat | null {
+  const fraction = landedFraction(attacker, defender, move, use, context);
+  if (fraction <= 0) return null;
+  const hit = axisThreat(move, use, fraction, traitsOf(context.battle).staged.has(move.id));
+  const scale = scaled && stageScale(context, attacker, defender, move, hit.offense, hit.defense);
+  if (scale) hit.scale = scale;
+  return hit;
+}
+
+const threatUse = (attacker: Pokemon, defender: Pokemon, move: DexMove, battle: Battle): Landed =>
+  (traitsOf(battle).staged.has(move.id) ? stagedLanded(attacker, defender, move, battle) : landedOrCatalog(attacker, defender, move, battle));
 
 function axisThreat(move: DexMove, use: Landed, fraction: number, staged: boolean): AxisThreat {
   const physical = use.category === 'Physical';
@@ -233,6 +243,13 @@ function axisThreat(move: DexMove, use: Landed, fraction: number, staged: boolea
     defense: defenseStat(move, physical),
     ...(staged ? { staged: { id: move.id, basePower: use.basePower } } : {}),
   };
+}
+
+export function moveFractionNow(attacker: Pokemon, defender: Pokemon, moveId: string, context: DamageContext): number {
+  const move = context.battle.dex.moves.getByID(moveId as ID);
+  if (!move.exists || move.category === 'Status') return 0;
+  const hit = hitOf(attacker, defender, move, threatUse(attacker, defender, move, context.battle), context, readsStages(context, attacker, defender));
+  return hit ? axisFraction(hit, attacker, defender) : 0;
 }
 
 export type StageOverride = Partial<BoostsTable>;
@@ -271,11 +288,15 @@ function axesFraction(axes: AxisThreat[], attacker: Pokemon, defender: Pokemon, 
   return best;
 }
 
+const UNSCALED: [number, number] = [1, 1];
+const clamped = (stage: number): number => Math.max(-6, Math.min(6, stage));
+
 export function axisFraction(axis: AxisThreat, attacker: Pokemon, defender: Pokemon, attackerBoosts?: StageOverride): number {
   const offenseStage = axis.holder === 'attacker'
     ? attackerBoosts?.[axis.offense] ?? attacker.boosts[axis.offense]
     : defender.boosts[axis.offense];
-  const value = axis.fraction * stageMultiplier(offenseStage) / stageMultiplier(defender.boosts[axis.defense]);
+  const [offense, defense] = axis.scale ?? UNSCALED;
+  const value = axis.fraction * stageMultiplier(clamped(offenseStage * offense)) / stageMultiplier(clamped(defender.boosts[axis.defense] * defense));
   if (!axis.staged) return value;
   return value * stagedPower(attacker, defender, axis.staged.id, attackerBoosts) / axis.staged.basePower;
 }

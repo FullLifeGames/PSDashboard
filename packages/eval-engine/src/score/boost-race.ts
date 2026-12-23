@@ -5,6 +5,8 @@ import { firstBlow, firstOf, type FirstHit } from './first-hit.ts';
 import { axisFraction, bestMoveId, boostedFraction, type PairThreat, type ThreatGetter } from './threat.ts';
 import { healProfile, lastBlows, ppBudget, raceClocks, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
 import type { Residuals } from './residuals.ts';
+import { DamageContext } from './damage-context.ts';
+import { stagesInHit } from './stages.ts';
 import { NO_COST, type HitCost, type HitReader } from './contact.ts';
 import { priceHit, type HitPrice } from './contact-price.ts';
 
@@ -15,24 +17,16 @@ export interface PairStages { mineHitting: BoostsTable; foeDefending: BoostsTabl
 
 export type ThreatOf = ThreatGetter;
 
-function stagesSeen(battle: Battle, mon: Pokemon, attacker: Pokemon, defender: Pokemon): BoostsTable {
-  const { activePokemon, activeTarget } = battle;
-  battle.activePokemon = attacker;
-  battle.activeTarget = defender;
-  try {
-    return battle.runEvent('ModifyBoost', mon, null, null, { ...mon.boosts }) as BoostsTable;
-  } finally {
-    battle.activePokemon = activePokemon;
-    battle.activeTarget = activeTarget;
-  }
-}
+// The four damage stages stand as they are: each hit carries its own factor on them (`AxisThreat.scale`).
+const stagesSeen = ({ boosts: { atk, def, spa, spd } }: Pokemon, seen: BoostsTable): BoostsTable => ({ ...seen, atk, def, spa, spd });
 
-export const pairStages = (battle: Battle, mine: Pokemon, foe: Pokemon): PairStages => ({
-  mineHitting: stagesSeen(battle, mine, mine, foe),
-  foeDefending: stagesSeen(battle, foe, mine, foe),
-  foeHitting: stagesSeen(battle, foe, foe, mine),
-  mineDefending: stagesSeen(battle, mine, foe, mine),
-});
+export function pairStages(battle: Battle, mine: Pokemon, foe: Pokemon, context = new DamageContext(battle)): PairStages {
+  const [byMine, byFoe] = [stagesInHit(context, mine, foe), stagesInHit(context, foe, mine)];
+  return {
+    mineHitting: stagesSeen(mine, byMine.user), foeDefending: stagesSeen(foe, byMine.foe),
+    foeHitting: stagesSeen(foe, byFoe.user), mineDefending: stagesSeen(mine, byFoe.foe),
+  };
+}
 
 const withoutFoeRaises = (stages: PairStages): PairStages =>
   ({ ...stages, foeHitting: { ...stages.foeHitting, atk: Math.min(stages.foeHitting.atk, 0), spa: Math.min(stages.foeHitting.spa, 0) } });
@@ -195,7 +189,7 @@ export interface PairRace {
 export function pairRace(
   mine: Pokemon, foe: Pokemon, battle: Battle, threat: ThreatOf, bodies: Bodies, hits: HitReader, idleFoe = false,
 ): PairRace {
-  const stages = idleFoe ? withoutFoeRaises(pairStages(battle, mine, foe)) : pairStages(battle, mine, foe);
+  const stages = idleFoe ? withoutFoeRaises(pairStages(battle, mine, foe, threat.reading)) : pairStages(battle, mine, foe, threat.reading);
   const [mineBody, foeBody] = [bodies(mine), bodies(foe)];
   let last: { mineMove: string | null; foeMove: string | null; cost: PairCost } | undefined;
   const costOf = (inputs: Inputs): PairCost => {
@@ -233,7 +227,7 @@ export const holderActs = (race: Pick<Race, 'first' | 'mineSurvives'>): boolean 
 /** False when a foe in front moves first and takes the holder's HP with its best hit: the holder never acts. */
 export function holderActsInFront(mine: Pokemon, front: readonly Pokemon[], battle: Battle, threat: ThreatOf): boolean {
   return front.every(foe => {
-    const { mineHitting, foeHitting, foeDefending, mineDefending } = viewsOn(mine, foe, pairStages(battle, mine, foe));
+    const { mineHitting, foeHitting, foeDefending, mineDefending } = viewsOn(mine, foe, pairStages(battle, mine, foe, threat.reading));
     const foeThreat = threat(foe, mine);
     const duel: Duel = { threat, a: mine, b: foe, stages: { byA: [mineHitting, foeDefending], byB: [foeHitting, mineDefending] } };
     const edge = openingEdge(duel, mine.hp / mine.maxhp, foe.hp / foe.maxhp);
