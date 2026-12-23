@@ -6,6 +6,7 @@ import { firstBlow, firstHit } from '../src/score/first-hit';
 import { lastPairRace } from '../src/score/last-pair';
 import { matchupTerms } from '../src/score/matchup';
 import { singleMoveFraction } from '../src/score/threat';
+import { unansweredMons } from '../src/score/unanswered';
 import { FixedDice } from '../src/sim-ask';
 import { inGame } from './dice-sweep-support';
 import { set } from './move-oracle';
@@ -84,25 +85,32 @@ describe.each(FORMATS)('the last pair, $name', ({ format }) => {
 });
 
 describe.each(FORMATS)('the matchup of a benched holder, $name', ({ format }) => {
-  const matchup = (holder: PokemonSet, rocks: boolean): number => {
+  const boardWith = (holder: PokemonSet, hazard: string): Battle => {
     const spare = [1, 2].map(() => body('Blissey', ['softboiled']));
     const battle = battleOf(format, [...spare, holder, ...spare.slice(1)], [regieleki(), ...spare, ...spare.slice(1)]);
     const bench = battle.sides[0].pokemon[2];
     tune(battle, bench, lead(battle, 1), 1.1);
     battle.sides.forEach((side, index) => side.pokemon.forEach((mon, at) => { if (at !== (index ? 0 : 2)) Object.assign(mon, { hp: 0, fainted: true }); }));
-    if (rocks) battle.sides[0].addSideCondition('stealthrock', lead(battle, 1));
-    return matchupTerms(battle).matchup;
+    if (hazard) battle.sides[0].addSideCondition(hazard, lead(battle, 1));
+    return battle;
   };
+  const matchup = (holder: PokemonSet, hazard: string): number => matchupTerms(boardWith(holder, hazard)).matchup;
 
   test('Stealth Rock breaks a Focus Sash on entry, and only then the foe wins the pair', () => {
     const holder = body('Whimsicott', ['moonblast'], { item: 'Focus Sash' });
-    expect(matchup(holder, false)).toBe(1);
-    expect(matchup(holder, true)).toBeLessThan(0);
+    expect(matchup(holder, '')).toBe(1);
+    expect(matchup(holder, 'stealthrock')).toBeLessThan(0);
+  });
+
+  test.each(['stickyweb', 'toxicspikes'])('%s costs no HP on entry, so the Focus Sash stands: the holder wins the pair and goes unanswered', hazard => {
+    const holder = body('Whimsicott', ['moonblast'], { item: 'Focus Sash' });
+    expect(matchup(holder, hazard)).toBeGreaterThan(0.9);
+    expect(unansweredMons(boardWith(holder, hazard)).p1).toEqual(['Whimsicott']);
   });
 
   test('a Disguise stands after Stealth Rock', () => {
     const holder = body('Mimikyu', ['playrough'], { ability: 'Disguise' });
-    expect(matchup(holder, true)).toBeGreaterThan(0.8);
+    expect(matchup(holder, 'stealthrock')).toBeGreaterThan(0.8);
   });
 });
 

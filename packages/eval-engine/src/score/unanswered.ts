@@ -6,7 +6,7 @@ import type { DecidedSweep, EntryUnanswered, NearDecidedSweep, UnansweredProfile
 import { firstTurnOnly, refusedByBody } from '../sim-ask/index.ts';
 import { priorityEdge } from './first-move.ts';
 import { firstBlow, firstHit, firstOf } from './first-hit.ts';
-import { hazardEntryFraction } from './hazards.ts';
+import { arrivalHp, hazardEntryFraction } from './hazards.ts';
 import { DamageContext } from './damage-context.ts';
 import {
   expectedHit, livingMons, singleMoveFraction, threatGetter, usableSlots,
@@ -37,7 +37,7 @@ function profileSide(ctx: ProfileContext, pokemon: Pokemon, enemy: Pokemon): Rac
 }
 
 function untouched(ctx: ProfileContext, attacker: Pokemon, taker: Pokemon, side: RaceSide): RaceSide {
-  const first = firstOf(ctx.threat, attacker, taker, side.hp, () => expectedHit(ctx.threat, attacker, taker).move);
+  const first = firstOf(ctx.threat, attacker, taker, arrivalHp(taker, ctx.battle), () => expectedHit(ctx.threat, attacker, taker).move);
   return first ? { ...side, first } : side;
 }
 
