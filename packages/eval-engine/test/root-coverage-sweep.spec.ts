@@ -155,7 +155,7 @@ describe('a held slot keeps its bound in the root rows', () => {
     expect(added.length).toBeGreaterThan(0);
     expect(rowsWithinBounds(added, played.p2Slots!, bound)).toEqual(added);
     expect(added.every(row => moveAt(row, 0) !== undefined)).toBe(true);
-    const standing = new Set(rows.map(row => moveAt(row, 0)));
+    const standing = new Set(rowsWithinBounds(rows, played.p2Slots!, bound).map(row => moveAt(row, 0)));
     expect(['encore', 'moonblast', 'tailwind'].filter(id => !standing.has(id))).toEqual([]);
   });
 });

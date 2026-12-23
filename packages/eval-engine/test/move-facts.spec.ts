@@ -101,7 +101,6 @@ describe('power at use asks the simulator', () => {
     expect(expectTurn('gen9customgame', set('Venusaur', ['solarbeam'], { item: 'Power Herb' }), splash('Garchomp'), 'solarbeam', battle => {
       battle.field.setWeather('raindance', 'debug');
     }).powerMult).toBe(0.5);
-    // Psychic Terrain's own BasePower handler boosts a grounded user's Psychic move, which the static leaves out.
     const terrainTurn = (id: string) => {
       const battle = battleOf('gen9customgame', [set('Indeedee', [id])], [splash('Garchomp')]);
       battle.field.setTerrain('psychicterrain', 'debug');

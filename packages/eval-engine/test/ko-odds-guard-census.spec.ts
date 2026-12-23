@@ -159,12 +159,20 @@ describe.each(RULES.filter(rules => rules.gen >= 3))('$name: the exclusions, pla
     expect(blocked.normalKillRolls).toBe(plain.normalKillRolls);
   });
 
-  test.each(['disguise', 'iceface'])('%s: the cell is failed, no odds are asked', id => {
+  const SHIELDS = [
+    { id: 'disguise', whole: 'Mimikyu', broken: 'Mimikyu-Busted', move: 'hydropump' },
+    { id: 'iceface', whole: 'Eiscue', broken: 'Eiscue-Noice', move: 'bodyslam' },
+  ];
+  test.each(SHIELDS)('$id: the cell is failed while the shield stands, no odds are asked', ({ id, whole, broken, move }) => {
     if (!exists(`ability:${id}`)) return;
     const battle = scene(rules);
-    expect(planCellEvents(battle, 'move hydropump', 'move splash').kind).toBe('events');
+    const planAs = (species: string) => {
+      bodies(battle).defender.species = battle.dex.species.get(species);
+      return planCellEvents(battle, `move ${move}`, 'move splash');
+    };
     asHolder(battle, id, 'defender');
-    expect(planCellEvents(battle, 'move hydropump', 'move splash')).toEqual({ kind: 'fail' });
+    expect(planAs(whole)).toEqual({ kind: 'fail' });
+    expect(planAs(broken).kind).toBe('events');
   });
 });
 

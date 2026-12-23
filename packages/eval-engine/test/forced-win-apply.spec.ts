@@ -16,6 +16,7 @@ import { playClicks } from './dice-fixtures';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 import { sureStrike } from '../src/endgame/prover-strike';
+import { searchOptions } from '../src/search/options';
 
 await loadSimMods('gen9championsdoublescustomgame');
 
@@ -441,7 +442,7 @@ describe('Champions VGC 2682637901 turn 6: Aqua Jet knocks Raichu out before it 
     expect(proof.turns).toBe(2);
     expect(proof.delay).toBe('protect');
     expect(proof.cells).toBeLessThanOrEqual(20);
-    expect(proof.choice).toBe(WINNING_CHOICE);
+    expect(proof.rootChoice).toBe(WINNING_CHOICE);
   });
 
   test.each([['the fixture', SCENE_1], ['today\'s bank root', SCENE_1_BANK]])('%s: the strike leads the root candidates, before the ranking\'s three', (_title, name) => {
@@ -461,6 +462,21 @@ describe('Champions VGC 2682637901 turn 6: Aqua Jet knocks Raichu out before it 
     expect(lazy.mass).toBeCloseTo(1, 9);
     expect(full.mass).toBeCloseTo(1, 9);
     expect(lazy.mass).toBeLessThanOrEqual(full.mass + 1e-12);
+  });
+});
+
+describe('Champions VGC 2607398508 turn 6: Aqua Jet knocks Primarina out before it moves, and the search does not list it', () => {
+  test('the proof reads mass 1 in 3 turns within 20 cells, names the delay and the winning choice', () => {
+    const board = scene('forced-win/unlisted-strike-gen9championsvgc2026regmabo3-2607398508-t6');
+    const strike = 'move kowtowcleave 2, move aquajet 2';
+    const root = createRootPosition(board.serialized, board.ruleset);
+    expect(searchOptions(root, board.side, { tera: false }).map(option => option.choice)).not.toContain(strike);
+    const proof = proofOf(board);
+    expect(proof.mass).toBeCloseTo(1, 9);
+    expect(proof.turns).toBe(3);
+    expect(proof.delay).toBe('protect');
+    expect(proof.cells).toBeLessThanOrEqual(20);
+    expect(proof.choice).toBe(strike);
   });
 });
 

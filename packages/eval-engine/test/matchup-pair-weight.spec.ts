@@ -3,8 +3,10 @@ import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { createMatchupCache } from '../src/eval-function';
 import { matchupTerms } from '../src/score/matchup';
 import { loadSimMods } from '../src/forward/sim-mods';
+import { advancePosition, createRootPosition, type SimPosition } from '../src/forward-model';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
+import { readManifest, readSerialized, reviveBattle, SWEEP_SEED } from './relation-checks';
 
 await loadSimMods('gen9championscustomgame');
 
@@ -60,5 +62,35 @@ describe.each(MODES)('$name', mode => {
       const { battle, theirs: body } = duel(mode, mine(), theirs());
       expect(worstStep(mode, battle, body, false)).toBeLessThanOrEqual(TOLERANCE);
     });
+  });
+});
+
+const boardOf = (file: string): SimPosition => {
+  const entry = readManifest().find(each => each.file === `positions/${file}.json`)!;
+  return createRootPosition(readSerialized(entry), entry.ruleset);
+};
+
+const FALLEN_HEALERS = [
+  {
+    scene: 'singles 2658658993 turn 2: Dazzling Gleam knocks Dondozo out before it rests',
+    board: () => boardOf('gen9ou-2658658993-t2'), side: 1, healer: 'Dondozo', heals: 201, falls: 151,
+  },
+  {
+    scene: 'Doubles OU 912045 after turn 8: Gunk Shot knocks Sinistcha out before it heals',
+    board: () => advancePosition(boardOf('smogtours-gen9doublesou-912045-t8'), 'move earthpower 1, move trickroom', 'move earthpower 1, move gunkshot 1', [...SWEEP_SEED]),
+    side: 0, healer: 'Sinistcha', heals: 242, falls: 208,
+  },
+] as const;
+
+describe('a healer that falls before it heals answers no more than one that lives to heal', () => {
+  test.each(FALLEN_HEALERS)('$scene', ({ board, side, healer, heals, falls }) => {
+    const position = board();
+    const battle = reviveBattle(position.serialized, 'standard');
+    const body = battle.sides[side].pokemon.find(mon => mon.species.name === healer)!;
+    const coverageAt = (hp: number): number => {
+      body.hp = hp;
+      return (side === 0 ? 1 : -1) * matchupTerms(battle, createMatchupCache('standard')).coverage;
+    };
+    expect(coverageAt(falls)).toBeLessThanOrEqual(coverageAt(heals) + TOLERANCE);
   });
 });

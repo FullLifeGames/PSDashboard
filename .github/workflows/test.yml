@@ -193,6 +193,7 @@ jobs:
               packages/eval-engine/test/contact-price.spec.ts
               packages/eval-engine/test/contact.contact-race.spec.ts
               packages/eval-engine/test/damage-calc.spec.ts
+              packages/eval-engine/test/damage-modifiers.spec.ts
               packages/eval-engine/test/delay-facts.spec.ts
               packages/eval-engine/test/dex-facts-protect.spec.ts
               packages/eval-engine/test/dex-readers-sweep.spec.ts
@@ -225,6 +226,8 @@ jobs:
               packages/eval-engine/test/eval-tera.spec.ts
               packages/eval-engine/test/expert-sb5a.spec.ts
               packages/eval-engine/test/fickle-beam.spec.ts
+              packages/eval-engine/test/first-hit.spec.ts
+              packages/eval-engine/test/first-move.spec.ts
               packages/eval-engine/test/forced-win-apply.spec.ts
               packages/eval-engine/test/forced-win-budget.spec.ts
               packages/eval-engine/test/forced-win-delay-sweep.spec.ts
@@ -241,6 +244,7 @@ jobs:
               packages/eval-engine/test/locked-moves.spec.ts
               packages/eval-engine/test/logged-rolls.spec.ts
               packages/eval-engine/test/luck.unpriced.spec.ts
+              packages/eval-engine/test/move-accuracy.spec.ts
               packages/eval-engine/test/move-facts.spec.ts
               packages/eval-engine/test/move-use.spec.ts
               packages/eval-engine/test/pair-cant-reasons.spec.ts
@@ -591,6 +595,7 @@ jobs:
               packages/replay-core/test/blocked-effects-sweep-2.spec.ts
           - part: 8
             files: >-
+              packages/eval-engine/test/first-move.spec.ts
               packages/eval-engine/test/new-game-formats.spec.ts
               packages/eval-engine/test/scripted-dice-parity.spec.ts
               packages/eval-engine/test/status-fix.spec.ts

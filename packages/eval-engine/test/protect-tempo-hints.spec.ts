@@ -53,9 +53,9 @@ describe.each(RULES)('$name: Protect in the hints (3a)', rules => {
     battle.choose('p2', `move 1${aimedAt(battle, attack)}, move 1`);
     return battle.sides[0].active[0]!.fainted;
   }
-  function deniedBy(battle: Battle, attack: string, spread: boolean): number {
+  function deniedBy(battle: Battle, attack: string): number {
     const user = battle.sides[0].active[0]!;
-    return Math.min(singleMoveFraction(battle.sides[1].active[0]!, user, attack, battle) * (spread ? 0.75 : 1), user.hp / user.maxhp);
+    return Math.min(singleMoveFraction(battle.sides[1].active[0]!, user, attack, battle), user.hp / user.maxhp);
   }
   const choice = (shield: string) => `move ${shield}, move splash`;
 
@@ -64,13 +64,13 @@ describe.each(RULES)('$name: Protect in the hints (3a)', rules => {
       expect(faintsInSim('splash', 'dragonclaw')).toBe(true);
       expect(faintsInSim('protect', 'dragonclaw')).toBe(false);
       const battle = board('protect', 'dragonclaw', undefined, 'Pikachu');
-      expect(deniedBy(battle, 'dragonclaw', false)).toBeGreaterThan(CEILING);
+      expect(deniedBy(battle, 'dragonclaw')).toBeGreaterThan(CEILING);
       expect(tempoOf(battle, 'p1', choice('protect'))).toBeCloseTo(CEILING, 10);
     });
 
     test('a hit worth less than a flinch earns what it is worth', () => {
       const weak = battleWith([mon('Blissey', ['protect', 'splash']), splash('Blissey')], [mon('Pikachu', ['tackle', 'splash']), splash('Pikachu')]);
-      const denied = deniedBy(weak, 'tackle', false);
+      const denied = deniedBy(weak, 'tackle');
       expect(denied).toBeGreaterThan(0);
       expect(denied).toBeLessThan(CEILING);
       expect(tempoOf(weak, 'p1', choice('protect'))).toBeCloseTo(denied, 10);
@@ -90,11 +90,11 @@ describe.each(RULES)('$name: Protect in the hints (3a)', rules => {
       const battle = battleWith(
         [mon('Blissey', ['protect', 'splash']), splash('Pikachu')],
         [mon('Garchomp', ['rockslide', 'splash'], { ability: 'Sand Veil' }), splash('Pikachu')]);
-      const denied = deniedBy(battle, 'rockslide', true);
+      const denied = deniedBy(battle, 'rockslide');
       expect(denied).toBeGreaterThan(0);
       expect(tempoOf(battle, 'p1', choice('protect'))).toBeCloseTo(Math.min(CEILING, denied), 10);
       const partner = battle.sides[0].active[1]!;
-      const partnerShare = Math.min(singleMoveFraction(battle.sides[1].active[0]!, partner, 'rockslide', battle) * 0.75, partner.hp / partner.maxhp);
+      const partnerShare = Math.min(singleMoveFraction(battle.sides[1].active[0]!, partner, 'rockslide', battle), partner.hp / partner.maxhp);
       expect(partnerShare).toBeGreaterThan(denied);
     });
 

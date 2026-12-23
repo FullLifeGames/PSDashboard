@@ -833,17 +833,6 @@ describe('PP truth in the threat model', () => {
   });
 
   describe('the switch-in stage and the coin-flip check', () => {
-    test('pairThreat carries the accuracy of its category-max move', () => {
-      const battle = makeBattle(
-        [makeSet('A', 'Machamp', ['Dynamic Punch', 'Tackle'])],
-        [makeSet('B', 'Snorlax', ['Tackle'])],
-      );
-      const chancy = pairThreat(battle.sides[0].active[0]!, battle.sides[1].active[0]!, battle);
-      expect(chancy.physicalAcc).toBeCloseTo(0.5, 5);
-      const plain = pairThreat(battle.sides[1].active[0]!, battle.sides[0].active[0]!, battle);
-      expect(plain.physicalAcc).toBe(1);
-    });
-
     test('a coin-flip nuke is no answer; the sure nuke still holds the pair', () => {
       const flip = makeBattle(
         [makeSet('X', 'Tauros', ['Double-Edge'])],

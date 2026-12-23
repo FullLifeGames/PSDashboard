@@ -3,6 +3,7 @@ import { boundaryEvent, randomCallMoves, type BoundaryEvent } from './ko-odds.ts
 import { pairKoOdds } from './pair/odds.ts';
 import { accuracyRollReached } from './search/event-reach.ts';
 import { eventDefender, moveIdOf, type EventDefender } from './cell-defender.ts';
+import { standingGuard } from './score/first-hit.ts';
 import { stopsHits } from './dex-facts/protect.ts';
 import { hitStaysOnVolatile } from './sim-ask/index.ts';
 import { dieTokens, eventSecondaries, hitClasses, hitKey, type EventSecondary, type SecondaryDie } from './search/secondary-classes.ts';
@@ -15,7 +16,6 @@ export interface CellEvent {
   /** Protocol ident of the event's defender, e.g. "p2a: Medicham" (nickname). */
   defenderIdent: string;
   event: BoundaryEvent;
-  /** Secondary entries against this defender, read with it in the slot (search/secondary-classes.ts). */
   secondary?: EventSecondary[];
 }
 
@@ -38,12 +38,8 @@ function attackerPrevented(attacker: Pokemon): boolean {
   return Boolean(attacker.volatiles['confusion'] || attacker.volatiles['attract']);
 }
 
-function defenderShielded(defender: Pokemon): boolean {
-  if (defender.volatiles['substitute']) return true;
-  if (defender.item === 'focussash' && defender.hp === defender.maxhp) return true;
-  if (defender.ability === 'sturdy' && defender.hp === defender.maxhp) return true;
-  return defender.ability === 'disguise' || defender.ability === 'iceface';
-}
+const defenderShielded = (battle: Battle, attacker: Pokemon, defender: Pokemon, moveId: string): boolean =>
+  !!defender.volatiles['substitute'] || standingGuard(battle, attacker, defender, battle.dex.moves.get(moveId)) !== null;
 
 type SideEventPlan = { kind: 'fail' } | { kind: 'skip' } | { kind: 'event'; event: CellEvent };
 
@@ -75,7 +71,7 @@ function hitFor(battle: Battle, own: number, attacker: Pokemon, moveId: string, 
   const hitter = found.board ? found.board.sides[own].active[0] : attacker;
   if (!hitter || hitter.fainted) return null;
   const behindSubstitute = found.board !== undefined && !!found.body.volatiles['substitute'];
-  const shielded = behindSubstitute ? !hitStaysOnVolatile(board, hitter, found.body, moveId, 'substitute') : defenderShielded(found.body);
+  const shielded = behindSubstitute ? !hitStaysOnVolatile(board, hitter, found.body, moveId, 'substitute') : defenderShielded(board, hitter, found.body, moveId);
   return shielded ? null : { board, hitter, behindSubstitute };
 }
 
@@ -285,7 +281,7 @@ export function koOddsForOptions(battle: Battle, side: 'p1' | 'p2', choices: str
     const moveId = moveIdOf(choice);
     if (!moveId) return null;
     if (!attacker || attacker.fainted || !defender || defender.fainted) return null;
-    if (attackerPrevented(attacker) || defenderShielded(defender)) return null;
+    if (attackerPrevented(attacker) || defenderShielded(battle, attacker, defender, moveId)) return null;
     const event = boundaryEvent(battle, attacker, defender, moveId, { attacker: clicksTera(choice) });
     if (!event || event.killFraction <= 0 || event.pKill >= 1) return null;
     return { accuracy: event.accuracy, killFraction: event.killFraction, attacker: { slot: 0, species: attacker.species.name } };
