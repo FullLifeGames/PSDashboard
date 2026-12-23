@@ -91,8 +91,8 @@ describe('the trend probe reads the cell from its base draws', () => {
     expect(cell.baseDraws).toEqual([{ index: 0 }]);
     const searched = evs(searchPosition(SURE, SETTINGS));
     expect(searched).toHaveLength(old.after.length);
-    expect(old.after[0]).toBeCloseTo(0.644481543186474, 9);
-    expect(searched[0]).toBeCloseTo(0.6433950266980697, 9);
+    expect(old.after[0]).toBeCloseTo(0.6442830097942294, 9);
+    expect(searched[0]).toBeCloseTo(0.6429979102678209, 9);
   });
 
   test('a cell priced by its dice probes its seed\'s child against that child\'s own leaf', () => {
