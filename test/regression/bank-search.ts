@@ -40,7 +40,7 @@ export async function bankSettings(replay: { id?: string; formatid?: string; log
 /** Mirrors the app sweep's keepPlayed (sweep-core.ts, useEvalView playedFor). */
 export function bankKeepPlayed(snapshotLogs: (string[] | undefined)[], turn: number, doubles: boolean, rules: GameRules): EvalSettings['keepPlayed'] {
   const lines = snapshotLogs[turn] ?? [];
-  const played = doubles ? parsePlayedActionsDoubles(lines) : parsePlayedActions(lines, rules);
+  const played = doubles ? parsePlayedActionsDoubles(lines, rules) : parsePlayedActions(lines, rules);
   return played.p1Slots || played.p2Slots || played.p1 || played.p2 ? played : undefined;
 }
 
