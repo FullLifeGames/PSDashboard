@@ -122,7 +122,6 @@ export function withDieLines(log: readonly string[], lines: readonly DieLine[]):
 
 type Battle = LiveHit['battle'];
 
-// The body that stood in the slot when the move ran: a pivot or a knock-out can change it before the turn ends.
 function bodyAtMove(shown: readonly string[], move: number, slot: string): string | undefined {
   for (let index = move - 1; index >= 0; index--) {
     const [, type, ident] = shown[index].split('|');

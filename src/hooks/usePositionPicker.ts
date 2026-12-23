@@ -60,7 +60,7 @@ export function usePositionPicker(args: {
     replayData, sources, replayGenNumber, getExact, exactPositionsVersion, bench,
   ]);
 
-  const shownPlayed = usePlayedOfShown(played ?? null, standIn !== null);
+  const shownPlayed = usePlayedOfShown(played, standIn !== null);
   const { pickerSeed, pickerSimState } = useEffectivePicker(shownState, positionPicker, played, draftChoices);
 
   const pickerBattle = positionPicker?.battle ?? null;
@@ -105,10 +105,10 @@ function useStandIn(
   return shownLast === 'live' ? liveSimState : lastPicker?.simState ?? null;
 }
 
-function usePlayedOfShown(played: PlayedAtPosition | null, stale: boolean): PlayedAtPosition | null {
+function usePlayedOfShown(played: PlayedAtPosition | null | undefined, stale: boolean): PlayedAtPosition | null {
   const [kept, setKept] = useState(played);
   if (!stale && kept !== played) setKept(played);
-  return stale ? kept : played;
+  return (stale ? kept : played) ?? null;
 }
 
 async function resolvePickerState(args: {

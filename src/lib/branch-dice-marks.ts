@@ -15,10 +15,8 @@ export interface DiceMarks { p1: DieMark[]; p2: DieMark[] }
 
 type Side = keyof DiceMarks;
 
-// Equal indices keep the report's order; a die that never drew goes last.
 const byLog = (a: DieReport, b: DieReport): number => (a.logIndex ?? Number.MAX_SAFE_INTEGER) - (b.logIndex ?? Number.MAX_SAFE_INTEGER);
 
-/** `aimed` names the foe of a die whose move could reach more than one. */
 export function diceMarksOf(
   report: DiceReport | undefined, words: DieWords, aimed: (name: DieName) => string | undefined = () => undefined,
 ): DiceMarks | undefined {

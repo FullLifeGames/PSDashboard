@@ -217,7 +217,6 @@ describe.each([
       await result.current.startBranch(format, p1, p2, freshLog({ format, p1, p2 }), 1, null, { playerNames: ['A', 'B'] });
     });
     const name = { slot: 'p1a', moveId: 'rockslide', targetSlot: 'p2a' } as const;
-    // The tray holds the flinch before the hit it asks for.
     const dice: ForcedDie[] = [
       { name: { ...name, kind: 'secondary', effectId: 'flinch' }, result: { happens: true } },
       { name: { ...name, kind: 'accuracy' }, result: { happens: true } },
