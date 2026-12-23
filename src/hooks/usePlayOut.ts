@@ -140,8 +140,9 @@ function usePlayOutLoop(args: PlayOutInputs, finishPlayOut: ReturnType<typeof us
   const reachedTipRef = useRef(false);
   useEffect(() => {
     if (!playOut?.active) reachedTipRef.current = false;
-    else if (liveTip) reachedTipRef.current = true;
-  }, [playOut?.active, liveTip]);
+    // The view stays on turn 0, which is never the tip.
+    else if (liveTip || playOut.startTurn === 0) reachedTipRef.current = true;
+  }, [playOut?.active, playOut?.startTurn, liveTip]);
   // Branch mode resets the eval to 'idle', which the auto-eval effect (stale only) never picks up; a play-out armed
   // before its rebuild ends would show "0 turns played" forever without this kick.
   useEffect(() => {

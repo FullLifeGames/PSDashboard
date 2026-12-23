@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { toId } from '@fulllifegames/replay-core';
 import type { EvalResult } from '@fulllifegames/eval-engine';
 import { evalResult, rankedChoice } from '../fixtures/eval-result';
-import { singlesReplay } from '../fixtures/replay';
+import { replayData, singlesReplay } from '../fixtures/replay';
 import { stubReplayFetch } from '../fixtures/network';
 import { realReplayWorkerClient } from '../fixtures/worker';
 import { SIX, startedRecord } from '../fixtures/new-game';
@@ -12,7 +12,7 @@ import type { AppController } from '../../../src/hooks/useAppController';
 const worker = vi.hoisted(() => ({ current: null as null | ReturnType<typeof import('../fixtures/worker').realReplayWorkerClient> }));
 vi.mock('../../../src/hooks/useReplayWorker', () => ({ useReplayWorker: () => worker.current!.client }));
 
-const live = vi.hoisted(() => ({ app: null as null | (() => AppController), evaluations: [] as string[], answers: Infinity, held: [] as (() => void)[] }));
+const live = vi.hoisted(() => ({ app: null as null | (() => AppController), evaluations: [] as string[], answers: Infinity, held: [] as (() => void)[], firstMoves: false }));
 vi.mock('../../../src/lib/eval/worker-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../src/lib/eval/worker-client')>();
   class ScriptedEvalWorkerClient {
@@ -20,6 +20,15 @@ vi.mock('../../../src/lib/eval/worker-client', async (importOriginal) => {
       const sim = live.app?.().ctx.branch.simState ?? null;
       const forced = !!sim && sim.p1ForceSwitches.some(Boolean);
       live.evaluations.push(forced ? 'forced' : 'normal');
+      if (live.firstMoves && sim) {
+        const [p1, p2] = [sim.p1MovesBySlot, sim.p2MovesBySlot].map(slots => {
+          const moves = slots.map(slot => slot.find(move => !move.disabled)!);
+          return [rankedChoice(moves.map(move => `move ${toId(move.name)}`).join(', '), moves.map(move => move.name).join(', '), 0)];
+        });
+        const answer = evalResult('singles', { perSide: { p1, p2 } });
+        if (live.answers-- > 0) return answer;
+        return new Promise<EvalResult>(resolve => { live.held.push(() => resolve(answer)); });
+      }
       if (sim?.p1MovesBySlot.every(moves => moves.length === 1 && moves[0].name === 'Swords Dance')) {
         const all = [rankedChoice(sim.p1MovesBySlot.map(() => 'move swordsdance').join(', '), 'Swords Dance', 0.3)];
         const answer = evalResult('singles', { perSide: { p1: all, p2: all } });
@@ -56,6 +65,7 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/');
   live.evaluations = [];
   live.answers = Infinity;
+  live.firstMoves = false;
 });
 
 afterEach(() => {
@@ -157,3 +167,25 @@ describe.each([['singles', 'gen9customgame', 1], ['doubles', 'gen9doublescustomg
       expect(app().board.timeline.viewLine).toBe('variation');
     }, 240_000);
   });
+
+test.each(['singles', 'doubles'] as const)('a play-out from turn 0 of a loaded %s replay plays past the leads while the view stays there', async kind => {
+  const replay = replayData(kind);
+  stubReplayFetch([replay]);
+  live.firstMoves = true;
+  const { result } = renderHook(() => useAppController());
+  live.app = () => result.current;
+  await act(async () => { await result.current.ctx.replay.loadReplay(replay.id); });
+  await waitFor(() => expect(result.current.engine.smogonPending).toBe(false));
+  act(() => result.current.board.timeline.handleGraphSelect(0));
+  act(() => result.current.transients.setLeadPicks(result.current.board.deviation.defaultLeadSelection()));
+  live.answers = 2;
+  act(() => result.current.engine.playOutControls.startPlayOut());
+  await waitFor(() => expect(result.current.transients.playOut?.turns).toBe(2), { timeout: 120_000 });
+  expect(result.current.board.timeline.viewT0).toBe(true);
+  expect(result.current.board.timeline.viewLine).toBe('main');
+  act(() => result.current.engine.playOutControls.stopPlayOut());
+  await waitFor(() => expect(result.current.transients.playOut).toBeNull(), { timeout: 60_000 });
+  live.answers = Infinity;
+  await act(async () => { for (const release of live.held.splice(0)) release(); });
+  expect(result.current.board.timeline.viewT0).toBe(true);
+}, 240_000);
