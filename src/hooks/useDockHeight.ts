@@ -22,7 +22,6 @@ export function useDockHeight(): (element: HTMLElement | null) => void {
   }, []);
 }
 
-// Below this a tray that keeps clear holds no row of moves: it opens over the frame's buttons.
 const LEAST_TRAY_ROOM = 150;
 
 function writeTrayRoom(tray: HTMLElement): void {
@@ -38,7 +37,6 @@ function writeTrayRoom(tray: HTMLElement): void {
   else tray.style.removeProperty('--ps-tray-room');
 }
 
-/** The height between the frame's buttons and the tray's foot, in `--ps-tray-room` on the tray (dock.css). */
 export function useTrayRoom(): (element: HTMLElement | null) => void {
   const release = useRef<(() => void) | null>(null);
   return useCallback((tray: HTMLElement | null) => {
@@ -48,7 +46,6 @@ export function useTrayRoom(): (element: HTMLElement | null) => void {
     const write = () => writeTrayRoom(tray);
     write();
     window.addEventListener('resize', write);
-    // A sticky dock stays while the frame scrolls under it, and a new frame document draws its buttons on load.
     document.addEventListener('scroll', write, true);
     document.addEventListener('load', write, true);
     release.current = () => {
