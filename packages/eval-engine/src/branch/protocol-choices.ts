@@ -3,7 +3,7 @@ import { formatTargetLoc, slotLetter } from './team-order.ts';
 import { sameBodyForme } from './body-forme.ts';
 import { answersForcedRequest } from './forced-request.ts';
 import { cantStandIn } from './cant-stand-in.ts';
-import { isRelayedMoveLine } from './relayed-move.ts';
+import { isRelayedLine } from './relayed-move.ts';
 import { actionPriority, activated } from '../sim-ask/index.ts';
 import { firstLegalTargetLoc, hiddenTargetLoc, protocolTargetLoc, targetLocSuffixForChoice, targetTypeForMove, type Aiming } from './target-loc.ts';
 
@@ -275,7 +275,9 @@ function getChoiceForSlot(
       return `switch ${findSlotBySpecies(battle, sideIdx, species)}`;
     }
 
-    if (line.startsWith(`|move|${ident}`) && !isRelayedMoveLine(line, battle.dex)) {
+    if (isRelayedLine(events, lineIndex, battle.dex)) continue;
+
+    if (line.startsWith(`|move|${ident}`)) {
       return choiceFromMoveLine(events, lineIndex, line, side, activeSlot, battle, aiming);
     }
 

@@ -1,5 +1,6 @@
-import { dexOf, toId, undisguisedLog, type GameRules, type RulesDex, type SideId, type TurnSnapshot } from '@fulllifegames/replay-core';
+import { dexOf, formatRules, toId, undisguisedLog, type GameRules, type RulesDex, type SideId, type TurnSnapshot } from '@fulllifegames/replay-core';
 import { normalizeLineEndings, normalizeLines } from './line-endings.ts';
+import { ownLines } from './branch/relayed-move.ts';
 import { isPivotMove } from './pivot-moves.ts';
 import { detectSacks as detectSacksOfLf, type SackInfo } from './turn-analysis/sacks.ts';
 import {
@@ -180,7 +181,7 @@ export function parsePlayedActions(lines: string[], rules: GameRules): PlayedTur
   const activations = activationLines(turn);
   const track: FellTrack = { moves: [], speedMoved: false };
   const fell: NonNullable<PlayedTurn['fell']> = {};
-  for (const line of turn) {
+  for (const line of ownLines(turn, scan.dex)) {
     const parts = line.split('|');
     const tag = parts[1];
     if (!tag) continue;
@@ -221,6 +222,8 @@ export function parseLeadSpecies(rawLog: string): { p1: string[]; p2: string[] }
   }
   return leads;
 }
+
+const dexOrNewest = (rules: GameRules | undefined): RulesDex => dexOf(rules ?? formatRules(''));
 
 interface DoublesScan {
   slots: Record<SideId, (PlayedAction | null)[]>;
@@ -276,7 +279,7 @@ function noteDoublesLine(scan: DoublesScan, tag: string, ref: SlotRef, parts: st
 }
 
 /** Doubles variant of parsePlayedActions: the same settle rules per slot (a/b), plus move target locations. */
-export function parsePlayedActionsDoubles(lines: string[]): PlayedTurn {
+export function parsePlayedActionsDoubles(lines: string[], rules?: GameRules): PlayedTurn {
   const scan: DoublesScan = {
     slots: { p1: [null, null], p2: [null, null] },
     settled: { p1: [false, false], p2: [false, false] },
@@ -291,7 +294,7 @@ export function parsePlayedActionsDoubles(lines: string[]): PlayedTurn {
   const activations = activationLines(turn);
   const track: FellTrack = { moves: [], speedMoved: false };
   const fell: Record<SideId, (FellMark | null)[]> = { p1: [null, null], p2: [null, null] };
-  for (const line of turn) {
+  for (const line of ownLines(turn, dexOrNewest(rules))) {
     const parts = line.split('|');
     const tag = parts[1];
     if (!tag) continue;

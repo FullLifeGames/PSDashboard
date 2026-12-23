@@ -254,7 +254,8 @@ A deviation rebuilds the simulator at that point from the protocol, the team mod
 
 The choices the rebuild replays are read from the protocol with these rules (round 89):
 
-- A `|move|` line that another effect wrote (`[from]` Magic Bounce, Dancer, Magic Coat, Snatch) is not the body's own click, and a failed move whose target the log hides gets the aim that makes the simulator fail it as the log shows.
+- A `|move|` line that another effect wrote (`[from]` Magic Bounce, Dancer, Magic Coat, Snatch) is not the body's own click, and neither is the `|cant|` line that follows Dancer's `|-activate|` when something stops the copy. The turn's grade judges the body's own action by the same rule.
+- A failed move whose target the log hides gets the aim that makes the simulator fail it as the log shows.
 - The stand-in move of a body that never acts, or whose `|cant|` line stands before a logged action, follows the simulator's priority and action speed, so the turn keeps the log's order.
 - A revive line answers with the body the log revives, and forced replacements fill the slots in the order the log shows, so a Ditto copies the foe it copied. A body that leaves the field by a correction keeps none of its volatiles.
 - A choice the simulator would refuse (a move the rebuilt body lacks, a Disable or an Encore the request refuses) gets a stand-in from the request, a move of the same kind, so the turn still plays.
