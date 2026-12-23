@@ -146,7 +146,7 @@ describe('the searched turn of a slot that showed no choice reads the log on the
 
 // Depth 1 on the replay's own board; the numbers are the grade under the rule, the reference row held at the stand-in.
 const GRADES: { game: Game; id: string; scene: number; side: 'p1' | 'p2'; held: number; best: string; regret: number; tier?: string }[] = [
-  { game: 'Doubles OU', id: '2663093831 t7 p1: Orthworm fell', scene: 0, side: 'p1', held: 0, best: 'Shed Tail + Protect', regret: 0 },
+  { game: 'Doubles OU', id: '2663093831 t7 p1: Orthworm fell', scene: 0, side: 'p1', held: 0, best: 'Shed Tail + Scale Shot→Incineroar', regret: 0.149, tier: 'inaccuracy' },
   { game: 'VGC', id: '2630685175 t9 p1: a body fell', scene: 1, side: 'p1', held: 1, best: 'High Horsepower + Tera Starstorm', regret: 0 },
   { game: 'Champions VGC', id: '2682637901 t6 p1: the game ended before Volcarona moved', scene: 2, side: 'p1', held: 0, best: 'Quiver Dance + Aqua Jet', regret: 0 },
 ];

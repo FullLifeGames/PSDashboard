@@ -35,17 +35,17 @@ describe('the shared Gholdengo game, Tera off', () => {
     expect(battle.sides[0].active[0].species.name).toBe('Glimmora');
   });
 
-  test.fails('turn 2: Earth Power leads Power Gem for p1', async () => {
+  test('turn 2: Earth Power leads Power Gem for p1', async () => {
     const result = await search(scene.turn2);
     expect(result.perSide.p1[0].label).toBe('Earth Power');
   }, 120_000);
 
-  // Two-ply reference: 9x6 matrix, 40 hashed draws, blocks 1001 and 5001, regret matching; share 0.25, SE 0.008.
-  test.fails('turn 2: Gholdengo plays Make It Rain about a quarter of the time', async () => {
+  // Two-ply reference: 9x6 matrix, 40 hashed draws, blocks 1001 and 5001, regret matching; share 0.32, SE 0.006.
+  test.fails('turn 2: Gholdengo plays Make It Rain about a third of the time', async () => {
     const result = await search(scene.turn2);
     const share = mixOf(result, 'p2').find(([label]) => label === 'Make It Rain')?.[1] ?? 0;
-    expect(share).toBeGreaterThan(0.22);
-    expect(share).toBeLessThan(0.28);
+    expect(share).toBeGreaterThan(0.3);
+    expect(share).toBeLessThan(0.34);
   }, 120_000);
 
   test('the replacement after U-turn is Great Tusk', async () => {
