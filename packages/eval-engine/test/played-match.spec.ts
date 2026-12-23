@@ -557,7 +557,8 @@ describe.each([['VGC', 'gen9doublescustomgame', 100], ['Champions VGC', 'gen9cha
 
     test('the root keeps every move fill the bound allows: each Whimsicott move but Protect, beside Sneasler\'s Protect', async () => {
       const { root, played, keep } = await heldTurn();
-      const rows = findConsistentOptions(searchOptions(root, 'p2', { tera: true, keep, played }), keep);
+      const bounds = playedBoundsOf(positionBattle(root), played)!.p2!;
+      const rows = rowsWithinBounds(findConsistentOptions(searchOptions(root, 'p2', { tera: true, keep, played }), keep), keep, bounds);
       const fills = rows.filter(row => row.choice.startsWith('move ')).map(row => row.label).sort();
       expect(fills).toEqual(['Encore→Basculegion + Protect', 'Encore→Rillaboom + Protect', 'Moonblast→Basculegion + Protect',
         'Moonblast→Rillaboom + Protect', 'Tailwind + Protect']);
