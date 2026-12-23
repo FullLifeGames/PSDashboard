@@ -6,6 +6,8 @@ import { strengthMix, strongerPower } from './calc/fickle.ts';
 import { calcMove } from './calc/move.ts';
 import { stellarFirstUse } from './calc/stellar.ts';
 import { bodyAsClicked } from './calc/tera-click.ts';
+import { DamageContext } from './score/damage-context.ts';
+import { accuracyAtUse } from './score/move-accuracy.ts';
 
 // Analytic one-turn odds: the sim says what a roll does, this module how likely each outcome is; what it cannot price
 // returns null and the caller keeps the plain seed average (fail closed).
@@ -105,29 +107,12 @@ export function unpriceable(attacker: Pokemon, defender: Pokemon, move: DexMove)
   return false;
 }
 
-function weatherAccuracy(move: DexMove, base: number, weather: string): number {
-  let value = base;
-  const rainish = weather === 'raindance' || weather === 'primordialsea';
-  const sunny = weather === 'sunnyday' || weather === 'desolateland';
-  const hailish = weather === 'hail' || weather === 'snow' || weather === 'snowscape';
-  if ((move.id === 'thunder' || move.id === 'hurricane') && rainish) value = 1;
-  if ((move.id === 'thunder' || move.id === 'hurricane') && sunny) value = 0.5;
-  if (move.id === 'blizzard' && hailish) value = 1;
-  return value;
-}
-
 /** `weather` is the weather the move meets when not the battle's own: '' after a Tera click that clears it. */
-export function moveAccuracy(battle: Battle, move: DexMove, attacker: Pokemon, defender: Pokemon, weather = battle.field.weather ?? ''): number {
-  let accuracy: number;
-  if (move.accuracy === true) {
-    accuracy = 1;
-  } else {
-    const base = weatherAccuracy(move, move.accuracy / 100, weather);
-    const stages = (attacker.boosts.accuracy ?? 0) - (defender.boosts.evasion ?? 0);
-    accuracy = Math.min(1, base * accuracyStageMultiplier(stages));
-  }
-  if (attacker.ability === 'noguard' || defender.ability === 'noguard') accuracy = 1;
-  return accuracy;
+export function moveAccuracy(battle: Battle, move: DexMove, attacker: Pokemon, defender: Pokemon, weather?: string): number {
+  const landing = accuracyAtUse(new DamageContext(battle), attacker, defender, move, weather);
+  if (landing === true) return 1;
+  const stages = (attacker.boosts.accuracy ?? 0) - (defender.boosts.evasion ?? 0);
+  return Math.min(1, landing * accuracyStageMultiplier(stages));
 }
 
 interface KillRolls { killFraction: number; normalKillRolls: number; critKillRolls: number }

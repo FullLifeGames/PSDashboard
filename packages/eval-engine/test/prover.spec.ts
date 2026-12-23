@@ -215,8 +215,8 @@ describe('forced-win-default-path', () => {
   const SCENES: Array<[string, () => Scene, 'doubles' | 'singles']> = [
     ...['gen9doublesou-2695084835-t8', 'gen9vgc2026regf-2532857804-t7'].map(name => [`budget ${name}`, () => budget(name), 'doubles'] as [string, () => Scene, 'doubles']),
     ...['plain-dice-gen9championsvgc2026regmbbo3-2679549596-t7', 'plain-dice-gen9vgc2025regi-2408473310-t13',
-      'scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6', 'scout-miss-gen9championsvgc2026regmc-2694684816-t8',
-      'scout-miss-gen9doublesou-2661746817-t8', 'scout-miss-gen9vgc2024regg-2163312677-t8',
+      'scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6', 'unlisted-strike-gen9championsvgc2026regmabo3-2607398508-t6',
+      'scout-miss-gen9championsvgc2026regmc-2694684816-t8', 'scout-miss-gen9doublesou-2661746817-t8', 'scout-miss-gen9vgc2024regg-2163312677-t8',
     ].map(name => [name, () => load(`forced-win/${name}`) as Scene, 'doubles'] as [string, () => Scene, 'doubles']),
     ...[['smogtours-gen9ou-749351-t10', 'p1'], ['smogtours-gen9ou-749828-t23', 'p2']].map(([name, side]) =>
       [name, () => ({ ...load(`positions/${name}`), side, rootOrder: [] }) as Scene, 'singles'] as [string, () => Scene, 'singles']),

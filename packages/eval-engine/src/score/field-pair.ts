@@ -1,5 +1,6 @@
 import type { Battle, Pokemon } from '@pkmn/sim';
-import { boostedFraction, usableSlots, type PairThreat } from './threat.ts';
+import { firstBlow, firstOf } from './first-hit.ts';
+import { bestMoveId, boostedFraction, usableSlots, type ThreatGetter } from './threat.ts';
 
 interface FieldPairCells { focus: number; redirect: number }
 
@@ -18,21 +19,29 @@ const fieldOf = (battle: Battle, sideIndex: number): Pokemon[] =>
 
 const hpFraction = (mon: Pokemon): number => mon.hp / mon.maxhp;
 
-// pairFocus: a foe that neither active KOs alone and both KO together adds the second attacker's marginal HP share.
-function focusCell(mine: Pokemon[], foes: Pokemon[], threat: (attacker: Pokemon, defender: Pokemon) => PairThreat): number {
+function hitsOn(mon: Pokemon, foe: Pokemon, threat: ThreatGetter): { hit: number; blow: number } {
+  const read = threat(mon, foe);
+  const hit = boostedFraction(read, mon, foe);
+  const hp = hpFraction(foe);
+  return { hit, blow: firstBlow(hit, hp, firstOf(threat, mon, foe, hp, () => bestMoveId(read, mon, foe))) };
+}
+
+/** What two or more hits on one body take together, whichever of them meets its guard. */
+export const takenTogether = (hits: readonly { hit: number; blow: number }[]): number =>
+  hits.reduce((sum, { hit }) => sum + hit, 0) - Math.max(...hits.map(({ hit, blow }) => hit - blow));
+
+function focusCell(mine: Pokemon[], foes: Pokemon[], threat: ThreatGetter): number {
   let focus = 0;
   for (const foe of foes) {
     const foeHp = hpFraction(foe);
-    const hits = mine.map(mon => boostedFraction(threat(mon, foe), mon, foe));
-    const best = Math.max(...hits);
-    const total = hits.reduce((sum, hit) => sum + hit, 0);
-    if (best < foeHp && total >= foeHp) focus += (1 - best / foeHp) / foes.length;
+    const hits = mine.map(mon => hitsOn(mon, foe, threat));
+    const best = Math.max(...hits.map(({ blow }) => blow));
+    if (best < foeHp && takenTogether(hits) >= foeHp) focus += (1 - best / foeHp) / foes.length;
   }
   return focus;
 }
 
-// pairRedirect: per redirector, its partner's best share of a foe's HP (capped at 1) at the redirector's HP fraction.
-function redirectCell(mine: Pokemon[], foes: Pokemon[], battle: Battle, threat: (attacker: Pokemon, defender: Pokemon) => PairThreat): number {
+function redirectCell(mine: Pokemon[], foes: Pokemon[], battle: Battle, threat: ThreatGetter): number {
   let redirect = 0;
   for (const redirector of mine) {
     const redirects = usableSlots(redirector).some(slot => redirectsFoes(battle.dex, battle.dex.moves.get(slot.id)));
@@ -41,7 +50,7 @@ function redirectCell(mine: Pokemon[], foes: Pokemon[], battle: Battle, threat: 
       if (partner === redirector) continue;
       let share = 0;
       for (const foe of foes) {
-        share = Math.max(share, Math.min(1, boostedFraction(threat(partner, foe), partner, foe) / hpFraction(foe)));
+        share = Math.max(share, Math.min(1, hitsOn(partner, foe, threat).blow / hpFraction(foe)));
       }
       redirect += hpFraction(redirector) * share;
     }
@@ -52,7 +61,7 @@ function redirectCell(mine: Pokemon[], foes: Pokemon[], battle: Battle, threat: 
 export function fieldPairCells(
   sideIndex: 0 | 1,
   battle: Battle,
-  threat: (attacker: Pokemon, defender: Pokemon) => PairThreat,
+  threat: ThreatGetter,
 ): FieldPairCells {
   const cells: FieldPairCells = { focus: 0, redirect: 0 };
   if (battle.gameType !== 'doubles') return cells;

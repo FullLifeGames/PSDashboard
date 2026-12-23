@@ -1,6 +1,8 @@
 import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { isChampionsSimFormat } from '../forward/sim-mods.ts';
 import { twinBattle, twinFormat } from '../sim-ask/index.ts';
+import { firstBlow, type FirstHit } from './first-hit.ts';
+import { residualFraction, statusShare } from './status-factor.ts';
 import { usableSlots } from './threat.ts';
 
 export interface HealProfile {
@@ -82,7 +84,6 @@ function cycleGain(dex: Battle['dex'], field: HealField, moveId: string, foeSpec
 
 const playedRates = new Map<string, number>();
 
-// Heal Pulse (the foe in singles), Healing Wish, Wish and Rest read what a repeated click gives over the cycle.
 // Asked once per format, move, weather, item and terrain; races-heal-sim.spec.ts plays every heal move of the Dex.
 function playedRate(pokemon: Pokemon, battle: Battle, moveId: string): number {
   const format = twinFormat(battle.gen, isChampionsSimFormat(battle.format.id));
@@ -104,18 +105,10 @@ function playedRate(pokemon: Pokemon, battle: Battle, moveId: string): number {
   return rate;
 }
 
-// Burn is 1/8 in gens 2 to 6, else 1/16; poison 1/16 in gen 1, else 1/8; toxic at its early ramp.
-// Magic Guard blanks residuals, Poison Heal turns poison into upkeep (none); races-residual.spec.ts holds gens 1 to 9.
-export function residualFraction(status: string, gen: number): number {
-  if (status === 'brn') return gen >= 2 && gen <= 6 ? 1 / 8 : 1 / 16;
-  if (status === 'psn') return gen === 1 ? 1 / 16 : 1 / 8;
-  if (status === 'tox') return 1 / 8;
-  return 0;
-}
-
+/** What the body's status takes from it each turn, as a fraction of its max HP. */
 export function statusResidual(pokemon: Pokemon): number {
-  if (pokemon.ability === 'magicguard' || pokemon.ability === 'poisonheal') return 0;
-  return residualFraction(pokemon.status, pokemon.battle.gen);
+  const loss = residualFraction(pokemon.status, pokemon.battle.gen);
+  return loss && loss * statusShare(pokemon);
 }
 
 export function healProfile(pokemon: Pokemon, battle: Battle): HealProfile {
@@ -149,6 +142,9 @@ export interface RaceSide {
   /** Total HP fraction the remaining heal PP can restore (Σ pp × rate). */
   healAbsorb: number;
   ppBudget: number;
+  first?: FirstHit;
+  met?: boolean;
+  acted?: boolean;
 }
 
 export interface RaceClocks {
@@ -157,7 +153,11 @@ export interface RaceClocks {
   turnsB: number;
   effFracA: number;
   effFracB: number;
+  attackA: boolean;
+  attackB: boolean;
 }
+
+export interface LastBlow { hp: number; unmet: boolean; opening: boolean; pace: number }
 
 /** KO-race clocks for one pair: heal PP absorb as survival, a pinned healer attacks or never, PP caps every clock. */
 export function raceClocks(a: RaceSide, b: RaceSide): RaceClocks {
@@ -174,7 +174,35 @@ export function raceClocks(a: RaceSide, b: RaceSide): RaceClocks {
     turnsB: clock(b, effFracB, a, incomingA, !attackA),
     effFracA,
     effFracB,
+    attackA,
+    attackB,
   };
+}
+
+const NEVER: LastBlow = { hp: Infinity, unmet: false, opening: false, pace: 1 };
+
+export const openingBlow = (user: Pick<RaceSide, 'acted'>, target: Pick<RaceSide, 'hp' | 'met'>): LastBlow => ({ hp: target.hp, unmet: !target.met, opening: !user.acted, pace: 1 });
+
+/** The last hit of each clock that ends the race; the tick of its turn comes after it. */
+export function lastBlows(a: RaceSide, b: RaceSide, clocks: RaceClocks): { byA: LastBlow; byB: LastBlow } {
+  const { turnsA, turnsB, effFracA, effFracB, attackA, attackB } = clocks;
+  return {
+    byA: turnsA <= turnsB ? lastBlow(a, effFracA, b, turnsA, !attackB) : NEVER,
+    byB: turnsB <= turnsA ? lastBlow(b, effFracB, a, turnsB, !attackA) : NEVER,
+  };
+}
+
+function lastBlow(attacker: RaceSide, effFrac: number, defender: RaceSide, turns: number, heals: boolean): LastBlow {
+  if (turns <= 1) return openingBlow(attacker, defender);
+  if (turns === Infinity) return NEVER;
+  const pressure = effFrac + defender.residual;
+  const incoming = attacker.frac + defender.residual;
+  const lost = lostToFirst(defender, attacker.frac);
+  const taken = (turns - 1) * pressure;
+  const held = defender.hp + lost + (heals ? absorbed(defender, incoming) : 0) - taken;
+  const healed = heals && healedSequence(defender, pressure, incoming, lost) === turns
+    ? healedStart(defender, pressure, lost) + (turns - 1) * defender.healRate - taken : held;
+  return { hp: Math.min(held, healed), unmet: false, opening: false, pace: effFrac / attacker.frac };
 }
 
 function spare(side: RaceSide, incoming: number): number {
@@ -183,36 +211,40 @@ function spare(side: RaceSide, incoming: number): number {
 
 const pinned = (side: RaceSide, incoming: number): boolean => side.healRate > 0 && incoming >= side.healRate;
 
-// A tie is not a loss: the caller breaks it by speed.
 function attackWins(side: RaceSide, other: RaceSide, otherEffFrac: number, incomingSide: number, incomingOther: number): boolean {
   const own = clock(side, side.frac, other, incomingOther, true);
   return own !== Infinity && own <= clock(other, otherEffFrac, side, incomingSide, false);
 }
 
-// `heals`: whether the defender spends turns on its heal moves (a defender that attacks instead heals none).
+export const lostToFirst = (side: RaceSide, frac: number): number => frac - firstBlow(frac, side.hp, side.first);
+
+// Held heal PP realize only at healRate/incoming past the heal rate, so healing now beats holding (Slack Off).
+export const absorbed = ({ healRate, healAbsorb }: RaceSide, incoming: number): number =>
+  (healRate > 0 && incoming > healRate ? healAbsorb * (healRate / incoming) : healAbsorb);
+
+// The heal after a weakened first hit stops at full HP.
+const healedStart = ({ hp, healRate }: RaceSide, pressure: number, lost: number): number => hp + Math.min(lost, 1 - hp + pressure - healRate);
+
 function clock(attacker: RaceSide, effFrac: number, defender: RaceSide, incoming: number, heals: boolean): number {
   if (attacker.frac <= 0) return Infinity;
   const pressure = effFrac + defender.residual;
   if (pressure <= 0) return Infinity;
-  // Held heal PP realize only at healRate/incoming past the heal rate, so healing now beats holding (Slack Off).
-  let absorb = 0;
-  if (heals) {
-    absorb = defender.healRate > 0 && incoming > defender.healRate
-      ? defender.healAbsorb * (defender.healRate / incoming)
-      : defender.healAbsorb;
-  }
+  const absorb = heals ? absorbed(defender, incoming) : 0;
   // The epsilon keeps float noise (0.1 - 0.45/0.5 is not exactly 0.02) from pushing a division over the next turn.
-  const held = Math.ceil((defender.hp + absorb) / pressure - 1e-9);
-  const turns = heals ? Math.min(held, healedSequence(defender, pressure, incoming)) : held;
+  const lost = lostToFirst(defender, attacker.frac);
+  const hits = Math.ceil((defender.hp + lost + absorb) / pressure - 1e-9);
+  const held = lost < 0 ? Math.max(1, hits) : hits;
+  const turns = heals ? Math.min(held, healedSequence(defender, pressure, incoming, lost)) : held;
   return turns > attacker.ppBudget ? Infinity : turns;
 }
 
 // As the simulator plays it: hit, heal, hit, ...; the KO lands at the first n with n * pressure >= hp + (n - 1) * rate.
 // The held-PP price in `clock` stays where a short tank empties first; Infinity where the hits never out-run a heal.
-function healedSequence(defender: RaceSide, pressure: number, incoming: number): number {
+function healedSequence(defender: RaceSide, pressure: number, incoming: number, lost: number): number {
   const rate = defender.healRate;
   if (rate <= 0 || incoming <= rate || pressure <= rate) return Infinity;
-  const hits = Math.max(1, Math.ceil((defender.hp - rate) / (pressure - rate) - 1e-9));
+  const start = healedStart(defender, pressure, lost);
+  const hits = Math.max(1, Math.ceil((start - rate) / (pressure - rate) - 1e-9));
   return (hits - 1) * rate <= defender.healAbsorb + 1e-9 ? hits : Infinity;
 }
 
@@ -221,6 +253,7 @@ export function raceSide(
   hp: number,
   frac: number,
   battle: Battle,
+  first?: FirstHit,
 ): RaceSide {
   const heal = healProfile(pokemon, battle);
   return {
@@ -230,5 +263,6 @@ export function raceSide(
     healRate: heal.rate,
     healAbsorb: heal.absorb,
     ppBudget: ppBudget(pokemon),
+    first,
   };
 }

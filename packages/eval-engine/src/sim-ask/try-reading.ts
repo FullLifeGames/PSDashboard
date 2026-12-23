@@ -11,8 +11,8 @@ type Dex = Battle['dex'];
 type Handler = (this: never, ...args: never[]) => unknown;
 type Met = [Battle, Pokemon, Pokemon];
 
-// A stand-in that throws on every field it was not given: a handler that answers has read nothing else.
-function only(fields: object): object {
+/** A stand-in that throws on every field it was not given: a handler that answers has read nothing else. */
+export function only(fields: object): object {
   return new Proxy(fields, {
     get(target, key) {
       if (!Object.prototype.hasOwnProperty.call(target, key)) throw new Error(`the handler reads ${String(key)}`);
@@ -26,7 +26,8 @@ const overDex = (dex: Dex, id: string, own: PropertyDescriptorMap = {}): object 
 // A benched body is asked as it stands after its entry: ability and item awake, no move made yet.
 const entered = (body: Pokemon): Pokemon => (body.isActive ? body : Object.assign(body, { isActive: true, activeTurns: 0, activeMoveActions: 0 }));
 
-export const abilityShifts = (dex: Dex, body: Pokemon): boolean => (dex.abilities.getByID(body.ability) as { onModifyPriority?: unknown }).onModifyPriority !== undefined;
+export const shiftsPriority = (entry: object): boolean => (entry as { onModifyPriority?: unknown }).onModifyPriority !== undefined;
+export const abilityShifts = (dex: Dex, body: Pokemon): boolean => shiftsPriority(dex.abilities.getByID(body.ability));
 
 interface Place { priority: number; fixed: boolean }
 
@@ -51,6 +52,9 @@ function placeOf(battle: Battle, body: Pokemon, moveId: string): Place | null {
   return place;
 }
 
+export const priorityAtUse = (battle: Battle, body: Pokemon, moveId: string): number =>
+  placeOf(battle, body, moveId)?.priority ?? battle.dex.moves.getByID(moveId as ID).priority;
+
 const passed = (value: unknown): boolean => value !== false && value !== null;
 
 function triedBehindAny(battle: Battle, user: Pokemon, moveId: string, handler: Handler): boolean | null {
@@ -74,6 +78,24 @@ function triedAfterFoe([battle, user, foe]: Met, moveId: string, reply: string):
     const move = copy.dex.getActiveMove(moveId);
     return passed(copy.singleEvent('Try', move, null, body, target, move));
   });
+}
+
+type StopEvent = 'onFoeTryMove' | 'onTryHit';
+
+export function stopsPriority(
+  dex: Dex, entry: object, event: StopEvent, moveId: string, priority: number, target: { grounded: boolean; semiInvulnerable: boolean },
+): boolean {
+  const handler = (entry as Record<StopEvent, unknown>)[event];
+  if (typeof handler !== 'function') return false;
+  const [holder, user] = [1, 2].map(() => only({ [Symbol.toPrimitive]: () => '' }));
+  const foe = only({ isAlly: (other: object) => other === holder, isGrounded: () => target.grounded, isSemiInvulnerable: () => target.semiInvulnerable });
+  const self = only({ dex, effectState: only({ target: holder }), attrLastMove: () => undefined });
+  const stopped = (at: number): boolean => {
+    const move = overDex(dex, moveId, { priority: { value: at } });
+    const answer = callHandler(handler as Handler, self, event === 'onTryHit' ? [foe, user, move] : [user, foe, move]);
+    return answer.ok && !passed(answer.value);
+  };
+  return stopped(priority) && !stopped(0);
 }
 
 const queued = (move: object, pokemon: unknown) => ({ willAct: () => true, willMove: () => ({ choice: 'move', move, pokemon }) });

@@ -255,12 +255,11 @@ describe.each([['singles', SINGLES], ['doubles', DOUBLES], ['Champions singles',
   });
 
   const residualPart = (1 - appliedOf('psn')) / 2;
-  const halvingPart = 1 - appliedOf('brn') - residualPart;
 
   test.each([
     ['Magic Guard', 'with special moves pays nothing', ['moonblast', 'psychic'], 0],
-    ['Magic Guard', 'with physical moves pays the halving part', ['playrough', 'meteormash'], halvingPart],
-    ['Magic Guard', 'with one move of each pays half the halving part', ['moonblast', 'meteormash'], halvingPart / 2],
+    ['Magic Guard', 'with physical moves pays nothing, its hits carry the halving', ['playrough', 'meteormash'], 0],
+    ['Magic Guard', 'with one move of each pays nothing', ['moonblast', 'meteormash'], 0],
     ['Heatproof', 'with special moves pays half the residual part', ['moonblast', 'psychic'], residualPart / 2],
   ] as const)('a burned Clefable with %s %s, bodies and statusFix together', (ability, _scene, moves, paid) => {
     const statused = evalFeatures(burnedBoard(format, ability, [...moves], 'brn'));
@@ -270,7 +269,7 @@ describe.each([['singles', SINGLES], ['doubles', DOUBLES], ['Champions singles',
 
   test.each([
     ['Magic Guard', ['moonblast', 'psychic'], residualPart],
-    ['Guts', ['playrough', 'meteormash'], 1 - appliedOf('brn')],
+    ['Guts', ['playrough', 'meteormash'], residualPart],
   ] as const)('a burned Clefable with %s under Gastro Acid pays as a body without ability', (ability, moves, paid) => {
     const healthy = evalFeatures(burnedBoard(format, ability, [...moves], null));
     const battle = burnedBoard(format, ability, [...moves], 'brn');

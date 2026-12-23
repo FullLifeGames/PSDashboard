@@ -1,18 +1,22 @@
 import type { Battle, ID, Pokemon } from '@pkmn/sim';
 import { abilitySuppressed } from '../calc/body.ts';
-import { abilityShifts, firstTurnOnly, tryReading, type TryReading } from '../sim-ask/index.ts';
+import { abilityShifts, firstTurnOnly, priorityAtUse, stopsPriority, tryReading, type TryReading } from '../sim-ask/index.ts';
 import { movesFirst } from '../speed.ts';
-import { lockedMoveId, usableSlots, type PairThreat } from './threat.ts';
+import { DamageContext, isGrounded } from './damage-context.ts';
+import { Question } from './damage-modifiers.ts';
+import { firstBlow, firstHit } from './first-hit.ts';
+import { landingChance } from './move-accuracy.ts';
+import { openingBlow, type LastBlow } from './races.ts';
+import { axisFraction, lockedMoveId, usableSlots, type AxisThreat, type ThreatGetter } from './threat.ts';
 
 interface Flag { priority: boolean }
 
-export interface PriorityEdge { a: Flag; b: Flag; guess: boolean }
+export interface PriorityEdge { a: Flag; b: Flag; guess: 'a' | 'b' | null }
 
 const [ON, OFF]: Flag[] = [{ priority: true }, { priority: false }];
-const EVEN: PriorityEdge = { a: OFF, b: OFF, guess: false };
-const GUESS: PriorityEdge = { a: OFF, b: OFF, guess: true };
-const A_FIRST: PriorityEdge = { a: ON, b: OFF, guess: false };
-const B_FIRST: PriorityEdge = { a: OFF, b: ON, guess: false };
+const EVEN: PriorityEdge = { a: OFF, b: OFF, guess: null };
+const A_FIRST: PriorityEdge = { a: ON, b: OFF, guess: null };
+const B_FIRST: PriorityEdge = { a: OFF, b: ON, guess: null };
 
 type Dex = Battle['dex'];
 type Entry = Record<string, unknown>;
@@ -89,9 +93,8 @@ function shortKey(held: Asked, user: Pokemon, foe: Pokemon): string {
   return key;
 }
 
-function readingOf(battle: Battle, user: Pokemon, foe: Pokemon, threat: PairThreat): TryReading {
-  const moves = threat.priorityMoves;
-  if (!moves || moves.some(id => !hasTry(battle.dex, id))) return 'holds';
+function readingOf(battle: Battle, user: Pokemon, foe: Pokemon, moves: readonly string[]): TryReading {
+  if (moves.some(id => !hasTry(battle.dex, id))) return 'holds';
   const replies = repliesOf(foe);
   if (!replies) return 'holds';
   const held = askedOf(battle.dex, user, foe, moves, replies);
@@ -108,19 +111,59 @@ function readingOf(battle: Battle, user: Pokemon, foe: Pokemon, threat: PairThre
   return reading;
 }
 
-/** Both flags through the Try event, a guess only where Speed is against it; `a`, `b`: live bodies, no stage view. */
-export function priorityEdge(battle: Battle, a: Pokemon, b: Pokemon, threatA: PairThreat, threatB: PairThreat): PriorityEdge {
-  if (!threatA.priority && !threatB.priority) return EVEN;
-  const readA = threatA.priority ? readingOf(battle, a, b, threatA) : 'spent';
-  const readB = threatB.priority ? readingOf(battle, b, a, threatB) : 'spent';
+function stopped(context: DamageContext, user: Pokemon, foe: Pokemon, moveId: string, priority: number): boolean {
+  const { battle } = context;
+  const { dex, gen } = battle;
+  const move = dex.moves.getByID(moveId as ID);
+  const seen = gen > 5 ? priority : move.priority;
+  const target = context.body(foe);
+  const facts = { grounded: isGrounded(target), semiInvulnerable: foe.isActive && !!foe.isSemiInvulnerable() };
+  if (context.terrain && stopsPriority(dex, battle.field.getTerrain(), 'onTryHit', moveId, seen, facts)) return true;
+  return [target, ...context.beside(target)].some(holder => {
+    const ability = dex.abilities.getByID(holder.mon.ability);
+    if (holder.abilityMuted || !stopsPriority(dex, ability, 'onFoeTryMove', moveId, seen, facts)) return false;
+    return !new Question(context, context.pair(user, foe)).about(move, move, 0).silences(ability, holder);
+  });
+}
+
+export interface Duel { threat: ThreatGetter; a: Pokemon; b: Pokemon; viewA?: Pokemon; viewB?: Pokemon; stages?: DuelStages; expected?: boolean }
+interface DuelStages { byA: [hitting: Pokemon, defending: Pokemon]; byB: [hitting: Pokemon, defending: Pokemon] }
+interface Strike { user: Pokemon; foe: Pokemon; views: [hitting: Pokemon, defending: Pokemon]; blow: LastBlow; expected: boolean }
+
+const ROUNDING = 1e-9;
+
+function finishes(context: DamageContext, { user, foe, views, blow, expected }: Strike, hit: AxisThreat): boolean {
+  if (!blow.opening && firstTurnOnly(context.battle.dex, hit.id)) return false;
+  const frac = axisFraction(hit, ...views) * blow.pace * (expected ? landingChance(context, user, foe, user.battle.dex.moves.getByID(hit.id as ID)) : 1);
+  const first = blow.unmet ? firstHit(context, user, foe, hit.id, Math.min(blow.hp, foe.hp / foe.maxhp)) : undefined;
+  return firstBlow(frac, blow.hp, first) >= blow.hp - ROUNDING;
+}
+
+function strikeReading(threat: ThreatGetter, strike: Strike): TryReading {
+  const { user, foe } = strike;
+  const hits = threat(user, foe).priorityHits;
+  if (!hits || strike.blow.hp === Infinity) return 'spent';
+  const context = threat.reading ?? new DamageContext(user.battle);
+  const moves = hits.filter(hit => finishes(context, strike, hit)).map(hit => hit.id).filter(id => {
+    const priority = priorityAtUse(user.battle, user, id);
+    return priority > 0 && !stopped(context, user, foe, id, priority);
+  });
+  return moves.length ? readingOf(user.battle, user, foe, moves) : 'spent';
+}
+
+/** The side whose priority move alone lands the finishing hit first; a guess only where Speed is against it. */
+export function priorityEdge(duel: Duel, { byA, byB }: { byA: LastBlow; byB: LastBlow }): PriorityEdge {
+  const { threat, a, b, viewA = a, viewB = b, expected = false } = duel;
+  const stages = duel.stages ?? { byA: [viewA, viewB], byB: [viewB, viewA] };
+  const readA = strikeReading(threat, { user: a, foe: b, views: stages.byA, blow: byA, expected });
+  const readB = strikeReading(threat, { user: b, foe: a, views: stages.byB, blow: byB, expected });
   if ((readA === 'spent') === (readB === 'spent')) return EVEN;
   if (readA === 'holds') return A_FIRST;
   if (readB === 'holds') return B_FIRST;
-  const [user, foe] = readA === 'waits' ? [a, b] : [b, a];
-  return movesFirst(user, foe, OFF, OFF, battle) ? EVEN : GUESS;
+  const guess = readA === 'waits' ? 'a' : 'b';
+  const [user, foe] = guess === 'a' ? [a, b] : [b, a];
+  return movesFirst(user, foe, OFF, OFF, a.battle) ? EVEN : { ...EVEN, guess };
 }
 
-export function edgeOnce(battle: Battle, a: Pokemon, b: Pokemon, threatA: PairThreat, threatB: PairThreat): () => PriorityEdge {
-  let edge: PriorityEdge | undefined;
-  return () => (edge ??= priorityEdge(battle, a, b, threatA, threatB));
-}
+export const openingEdge = (duel: Duel, hpA: number, hpB: number): PriorityEdge =>
+  priorityEdge(duel, { byA: openingBlow({}, { hp: hpB }), byB: openingBlow({}, { hp: hpA }) });

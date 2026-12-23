@@ -54,6 +54,10 @@ describe('the callers of the simulator', () => {
     const rests = [
       'eval-engine:branch/sleep-counter.ts', 'eval-engine:calc/body.ts', 'eval-engine:calc/fickle.ts',
       'eval-engine:calc/typeless.ts', 'eval-engine:damage-calc.ts', 'eval-engine:score/move-facts.ts',
+      // Held to the simulator by damage-modifiers.spec.ts, first-hit.spec.ts and move-accuracy.spec.ts.
+      'eval-engine:score/damage-context.ts', 'eval-engine:score/damage-modifiers.ts', 'eval-engine:score/damage-step.ts',
+      'eval-engine:score/first-hit.ts',
+      'eval-engine:score/move-accuracy.ts',
       'replay-core:inference/item-evidence.ts', 'replay-core:inference/item-triggers.ts', 'replay-core:inference/rocks-tell.ts',
       'replay-core:inference/trigger-evidence.ts', 'replay-core:inference/spent-items.ts', 'replay-core:inference/stat-items.ts', 'replay-core:inference/contact-tell.ts',
       // Held to the simulator by replay-core's field-item-triggers-sweep.spec.ts.

@@ -219,7 +219,7 @@ describe('a matrix line names the replacement its cell made', () => {
     depth: 2, samples: 3, mode: 'matrix', tera: gholdengo.settings.tera, sleepClause: gholdengo.settings.sleepClause, ruleset: gholdengo.settings.ruleset, prove: false,
   };
   const rowOf = (result: EvalResult, label: string): RankedChoice => result.perSide.p2.find(row => row.label === label)!;
-  const expected = [{ p1: '(waiting)', p2: '→ Dragonite', replacement: 'p2' }, { p1: 'Power Gem', p2: 'Dragon Dance' }];
+  const expected = [{ p1: '(waiting)', p2: '→ Dragonite', replacement: 'p2' }, { p1: 'Power Gem', p2: 'Earthquake' }];
 
   test('singles: the row "→ Iron Valiant" of the shared Gholdengo game reads the sync and the orchestrated search alike', async () => {
     const sync = searchPosition(gholdengo.turn2, settings);

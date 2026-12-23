@@ -159,13 +159,13 @@ describe('a stronger play, doubles', () => {
     expect(cut.played, 'the cap cut the played pair: no mass, not 0').toBeUndefined();
   }, 240_000);
 
-  test('Champions VGC 2682637901 t6: the proof wins through Aqua Jet, a strike the search never listed, and the line opens with it', async () => {
+  test('Champions VGC 2607398508 t6: the proof wins through Aqua Jet, a strike the search never listed, and the line opens with it', async () => {
     await loadSimMods('gen9championsdoublescustomgame');
-    const board = JSON.parse(readFileSync(new URL('./fixtures/forced-win/scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6.json', import.meta.url), 'utf-8')) as
+    const board = JSON.parse(readFileSync(new URL('./fixtures/forced-win/unlisted-strike-gen9championsvgc2026regmabo3-2607398508-t6.json', import.meta.url), 'utf-8')) as
       { serialized: string; side: 'p1' | 'p2'; rootOrder: string[]; ruleset: 'champions' };
     const own = { side: board.side, tera: false, ruleset: board.ruleset, rootOrder: board.rootOrder };
     const sure = proveForcedWin(board.serialized, own);
-    expect(sure.choice).toBe('move heatwave, move aquajet 1');
+    expect(sure.choice).toBe('move kowtowcleave 2, move aquajet 2');
     const plain = strongerStep(board.serialized, REQUEST(board.side, { ...own, turns: sure.turns }));
     expect(plain.line?.choice, 'without the proof the line opens with a listed choice').not.toBe(sure.choice);
     const step = strongerStep(board.serialized, REQUEST(board.side, { ...own, turns: sure.turns, proof: { choice: sure.choice } }));
@@ -255,9 +255,9 @@ describe('the stronger step reads its work', () => {
     expectProofThenWitness(read, strongerStep(serialized, request));
   }, 240_000);
 
-  test('Champions VGC 2682637901 t6: the sure strike gives its cells back and no reading falls', async () => {
+  test('Champions VGC 2607398508 t6: the sure strike gives its cells back and no reading falls', async () => {
     await loadSimMods('gen9championsdoublescustomgame');
-    const board = JSON.parse(readFileSync(new URL('./fixtures/forced-win/scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6.json', import.meta.url), 'utf-8')) as
+    const board = JSON.parse(readFileSync(new URL('./fixtures/forced-win/unlisted-strike-gen9championsvgc2026regmabo3-2607398508-t6.json', import.meta.url), 'utf-8')) as
       { serialized: string; side: 'p1' | 'p2'; rootOrder: string[]; ruleset: 'champions' };
     const own = { side: board.side, tera: false, ruleset: board.ruleset, rootOrder: board.rootOrder };
     const request = REQUEST(board.side, { ...own, turns: proveForcedWin(board.serialized, own).turns, proof: { choice: proveForcedWin(board.serialized, own).choice } });

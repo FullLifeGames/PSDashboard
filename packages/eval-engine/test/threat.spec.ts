@@ -1,9 +1,8 @@
 import { test, expect, describe } from 'vitest';
 import { Battle, PRNG, State, Teams, toID } from '@pkmn/sim';
 import type { Pokemon, PokemonSet } from '@pkmn/sim';
-import { createMatchupCache, pairThreat, threatGetter, boostedFraction, singleMoveFraction } from '../src/score/threat';
+import { createMatchupCache, expectedHit, pairThreat, threatGetter, boostedFraction, singleMoveFraction } from '../src/score/threat';
 import { battleOf, powerInTurn } from './power-oracle';
-import { expectedRate } from '../src/score/unanswered';
 import { combinedOptionHints } from '../src/search/hints';
 import { ScriptedPRNG } from '../src/forward/scripted-prng';
 import { active, set } from './move-oracle';
@@ -70,7 +69,6 @@ describe('matchup memo', () => {
     expect(cached(attacker, defender).physical).not.toBe(grass.physical);
   });
 
-  // A Tera click leaves `types` at the old types in the sim and holds the new one in `terastallized`.
   test('a Tera click reaches the memo, as attacker and as defender', () => {
     const battle = makeBattle(
       { ...makeSet('Ceruledge', ['splash', 'bitterblade']), teraType: 'Fighting' },
@@ -380,7 +378,7 @@ describe('stat axes from the Dex', () => {
     expect(boostedFraction(pressThreat, corv, lax)).toBeCloseTo(flat, 10);
     corv.boosts.def = 2;
     expect(boostedFraction(pressThreat, corv, lax)).toBeCloseTo(2 * flat, 10);
-    expect(expectedRate(pressThreat, corv, lax)).toBeCloseTo(2 * flat, 10);
+    expect(expectedHit(threatGetter(press), corv, lax).rate).toBeCloseTo(2 * flat, 10);
 
     const foul = battleOf('gen9customgame', [set('Sableye', ['foulplay'])], [splash('Kingambit')]);
     const [sableye, gambit] = pair(foul);
@@ -555,7 +553,6 @@ describe('tera-statics', () => {
     });
   });
 
-  // STAB by the game's rules (1.5 old or Tera type, 2.0 both, Stellar 2.0 and 1.2): threat.stab-rules.spec.ts holds it.
   describe('STAB follows the Tera click', () => {
     test.each([['Ground', 'earthquake', 2 / 1.5], ['Fire', 'firefang', 1.5], ['Stellar', 'earthquake', 2 / 1.5]])(
       'Tera %s moves %s by x%f', (teraType, move, ratio) => {

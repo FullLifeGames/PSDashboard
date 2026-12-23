@@ -3,7 +3,7 @@ import type { Battle, Pokemon } from '@pkmn/sim';
 import { advancePosition, createRootPosition, legalChoices, positionBattle } from '../src/forward-model';
 import { createMatchupCache, evaluatePosition, type StaticRuleset } from '../src/eval-function';
 import { hasTry } from '../src/score/first-move';
-import { copyOf, FixedDice } from '../src/sim-ask/index';
+import { actionPriority, copyOf, FixedDice } from '../src/sim-ask/index';
 
 
 export type RelationGroup = 'singles' | 'doublesou' | 'vgc' | 'champions';
@@ -215,7 +215,7 @@ function koesFirst(battle: Battle, foe: Pokemon, body: Pokemon): boolean {
   const locked = (attacker.volatiles['choicelock'] as { move?: string } | undefined)?.move;
   const moves = damaging(attacker).filter(move => !locked || move.id === locked);
   const priority = (mon: Pokemon, sure: boolean) =>
-    Math.max(0, ...damaging(mon).filter(move => !sure || !hasTry(copy.dex, move.id)).map(move => move.priority));
+    Math.max(0, ...damaging(mon).filter(move => !sure || !hasTry(copy.dex, move.id)).map(move => actionPriority(copy, mon, move.id, false)));
   const first = priority(attacker, true) > priority(target, false) ||
     (priority(attacker, true) === priority(target, false) && attacker.getActionSpeed() > target.getActionSpeed());
   if (!first) return false;
