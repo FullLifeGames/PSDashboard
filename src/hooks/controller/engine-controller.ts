@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { playOutJoinsGame } from '../useNewGame';
 import { logRules } from '@fulllifegames/replay-core';
 import { useEvalAcquire } from '../useEvalAcquire';
 import { usePlayedAtView, usePositionPicker } from '../usePositionPicker';
@@ -141,6 +142,7 @@ function usePlayLayer(
     liveTip, viewingVariation, atEndPosition, viewT0, viewTurn,
     navigateTo, setNavSeek, evalViewKey, tip,
   } = board.timeline;
+  const joinsGame = playOutJoinsGame(ctx.newGame.record, board.timeline);
   const {
     branchPreparing, handleSetChoice, requestDeviation, setBranchDivergence, startLeadVariation, setVariationNotice,
   } = board.deviation;
@@ -163,7 +165,7 @@ function usePlayLayer(
   const playOutControls = usePlayOut({
     playOut, setPlayOut, setPlayOutNotice, playOutProcessedRef, playOutRef, stopPlayOutRef,
     evaluation, fastPlayOut, tip, tipEvalStatus: board.tipEvalStatus, liveTip, viewingVariation, atEndPosition, viewT0,
-    viewTurn, navigateTo, setNavSeek,
+    viewTurn, joinsGame, navigateTo, setNavSeek,
     executing, executeError, branchPreparing, getBattle, executeTurn, handleEvaluate, applyEvalChoice: walk.applyEvalChoice,
     requestDeviation, startLeadVariation, leadPicksRef, setVariationNotice,
   });

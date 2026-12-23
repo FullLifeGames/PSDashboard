@@ -37,7 +37,7 @@ type Wiring = Omit<PlayOutInputs, 'playOut' | 'setPlayOut' | 'setPlayOutNotice' 
 function wiring(overrides: Partial<Wiring> = {}): Wiring {
   return {
     tip: { key: 'variation:3' }, tipEvalStatus: 'idle', liveTip: true, viewingVariation: true, atEndPosition: false,
-    viewT0: false, viewTurn: 3, fastPlayOut: false,
+    viewT0: false, viewTurn: 3, fastPlayOut: false, joinsGame: false,
     navigateTo: vi.fn(), setNavSeek: vi.fn(), executing: false, branchPreparing: false,
     getBattle: vi.fn(() => ({ ended: false }) as unknown as ReturnType<PlayOutInputs['getBattle']>),
     executeTurn: vi.fn(async () => {}), executeError: null, handleEvaluate: vi.fn(), applyEvalChoice: vi.fn(() => true),
@@ -238,9 +238,9 @@ describe('usePlayOut', () => {
   });
 
   describe('a stop with a turn in flight', () => {
-    const inFlight = () => {
+    const inFlight = (joinsGame = false) => {
       const { evaluation } = evaluationOf({});
-      const hook = setup(evaluation);
+      const hook = setup(evaluation, wiring({ joinsGame }));
       act(() => hook.result.current.playOut.startPlayOut());
       const done = evaluationOf({ status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation;
       hook.rerender({ evaluation: done, wiring: hook.wired });
@@ -257,8 +257,15 @@ describe('usePlayOut', () => {
 
       rerender({ evaluation: done, wiring: wired });
       expect(result.current.transients.playOut).toBeNull();
-      expect(result.current.transients.playOutNotice).toEqual({ text: 'Play-out stopped: 1 turn played (they stay in the variation).', watchTurn: 3 });
+      expect(result.current.transients.playOutNotice).toEqual({ text: 'Play-out stopped: 1 turn played (it stays in the variation).', watchTurn: 3 });
       expect(wired.navigateTo).not.toHaveBeenCalled();
+    });
+
+    test('in a new game the one turn joins the game', () => {
+      const { result, rerender, wired, done } = inFlight(true);
+      act(() => result.current.transients.stopPlayOutRef.current?.());
+      rerender({ evaluation: done, wiring: wired });
+      expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped: 1 turn played (it stays in the game).');
     });
 
     test('a second stop, by a navigation, changes nothing: the run ends once, when the turn landed', () => {
@@ -267,7 +274,7 @@ describe('usePlayOut', () => {
       act(() => result.current.transients.stopPlayOutRef.current?.());
       rerender({ evaluation: done, wiring: wired });
       expect(result.current.transients.playOut).toBeNull();
-      expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped: 1 turn played (they stay in the variation).');
+      expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped: 1 turn played (it stays in the variation).');
       expect(wired.navigateTo).not.toHaveBeenCalled();
     });
 

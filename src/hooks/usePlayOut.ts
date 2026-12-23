@@ -14,6 +14,7 @@ interface PlayOutState {
   executed: number;
   turns: number;
   startTurn: number;
+  joinsGame?: boolean;
   stopping?: { text: string } | null;
 }
 
@@ -34,6 +35,7 @@ export interface PlayOutInputs {
   atEndPosition: boolean;
   viewT0: boolean;
   viewTurn: number;
+  joinsGame: boolean;
   navigateTo: (position: { turn: number; line: 'main' | 'variation' }, opts?: { seek?: boolean; internal?: boolean; toFrame?: number }) => void;
   setNavSeek: Dispatch<SetStateAction<{ turn: number; seq: number; play?: boolean } | null>>;
   executing: boolean;
@@ -50,6 +52,11 @@ export interface PlayOutInputs {
   setVariationNotice: (notice: string | null) => void;
 }
 
+function stoppedText({ turns, joinsGame }: PlayOutState): string {
+  const played = turns === 1 ? '1 turn played (it stays' : `${turns} turns played (they stay`;
+  return `Play-out stopped: ${played} in the ${joinsGame ? 'game' : 'variation'}).`;
+}
+
 function usePlayOutFinish(args: PlayOutInputs) {
   const { evaluation, setPlayOut, setPlayOutNotice, playOutRef, navigateTo, setNavSeek, playOut, executing } = args;
   const finishPlayOut = useCallback((current: PlayOutState, text: string) => {
@@ -61,7 +68,7 @@ function usePlayOutFinish(args: PlayOutInputs) {
 
   const stopPlayOut = useCallback(() => {
     if (!playOut || playOut.stopping) return;
-    const text = `Play-out stopped: ${playOut.turns} turn${playOut.turns === 1 ? '' : 's'} played (they stay in the variation).`;
+    const text = stoppedText(playOut);
     // The turn in flight still belongs to the run: it ends once that turn landed.
     if (executing) {
       setPlayOut({ ...playOut, stopping: { text } });
@@ -89,7 +96,7 @@ function useStartPlayOut(args: PlayOutInputs) {
   const {
     evaluation, fastPlayOut, setPlayOut, setPlayOutNotice, playOutProcessedRef,
     viewT0, startLeadVariation, leadPicksRef, setVariationNotice,
-    liveTip, viewingVariation, atEndPosition, requestDeviation, handleEvaluate, viewTurn,
+    liveTip, viewingVariation, atEndPosition, requestDeviation, handleEvaluate, viewTurn, joinsGame,
   } = args;
   return useCallback(() => {
     const pinEngine = () => evaluation.setEngineOverride(fastPlayOut ? FAST_PLAY_OUT_SETTINGS : null);
@@ -97,7 +104,7 @@ function useStartPlayOut(args: PlayOutInputs) {
       pinEngine();
       playOutProcessedRef.current = null;
       setPlayOutNotice(null);
-      setPlayOut({ active: true, executed: 0, turns: 0, startTurn });
+      setPlayOut({ active: true, executed: 0, turns: 0, startTurn, ...(joinsGame && { joinsGame }) });
     };
     // Turn 0 includes the lead decision: branching at the shared turn-1 prefix gave a variation without its turn 0.
     if (viewT0) {
@@ -124,7 +131,7 @@ function useStartPlayOut(args: PlayOutInputs) {
     handleEvaluate();
   }, [
     viewT0, startLeadVariation, leadPicksRef, setVariationNotice, liveTip,
-    viewingVariation, atEndPosition, requestDeviation, evaluation, fastPlayOut, handleEvaluate, viewTurn,
+    viewingVariation, atEndPosition, requestDeviation, evaluation, fastPlayOut, handleEvaluate, viewTurn, joinsGame,
     setPlayOut, setPlayOutNotice, playOutProcessedRef,
   ]);
 }

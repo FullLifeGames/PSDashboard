@@ -136,7 +136,7 @@ async function newGame(format: string, slots: number) {
 
 type App = Awaited<ReturnType<typeof newGame>>['app'];
 
-async function playOutTwoTurns(app: App, played: () => number, view: number) {
+async function playOutTwoTurns(app: App, played: () => number, view: number, keptIn: 'game' | 'variation') {
   const before = played();
   live.answers = 2;
   act(() => app().engine.playOutControls.startPlayOut());
@@ -144,6 +144,7 @@ async function playOutTwoTurns(app: App, played: () => number, view: number) {
   expect(app().board.timeline.viewTurn).toBe(view);
   act(() => app().engine.playOutControls.stopPlayOut());
   await waitFor(() => expect(app().transients.playOut).toBeNull(), { timeout: 60_000 });
+  expect(app().transients.playOutNotice?.text).toMatch(new RegExp(`^Play-out stopped: \\d+ turns played \\(they stay in the ${keptIn}\\)\\.$`));
   await waitFor(() => expect(app().ctx.branch.executing).toBe(false));
   live.answers = Infinity;
   await act(async () => { for (const release of live.held.splice(0)) release(); });
@@ -156,14 +157,14 @@ describe.each([['singles', 'gen9customgame', 1], ['doubles', 'gen9doublescustomg
 
     test('from the tip of a new game: the game grows, the view stays', async () => {
       const { app } = await newGame(format, slots);
-      await playOutTwoTurns(app, turns(app), 1);
+      await playOutTwoTurns(app, turns(app), 1, 'game');
     }, 240_000);
 
     test('from an earlier turn of a game: the variation grows, the view stays', async () => {
       const { app } = await newGame(format, slots);
-      await playOutTwoTurns(app, turns(app), 1);
+      await playOutTwoTurns(app, turns(app), 1, 'game');
       act(() => app().board.timeline.navigateTo({ turn: 2, line: 'main' }));
-      await playOutTwoTurns(app, () => app().ctx.branch.history.length, 2);
+      await playOutTwoTurns(app, () => app().ctx.branch.history.length, 2, 'variation');
       expect(app().board.timeline.viewLine).toBe('variation');
     }, 240_000);
   });

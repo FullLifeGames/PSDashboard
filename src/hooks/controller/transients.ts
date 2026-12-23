@@ -7,6 +7,7 @@ export interface PlayOutState {
   executed: number;
   turns: number;
   startTurn: number;
+  joinsGame?: boolean;
   stopping?: { text: string } | null;
 }
 
