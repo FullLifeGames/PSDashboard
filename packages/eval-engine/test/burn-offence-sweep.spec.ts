@@ -144,23 +144,14 @@ const boostOf = (view: SimView, moves: string[], status: 'brn' | null, stat: str
 describe.each(ALL_VIEWS.filter(view => view.dex.gen >= 4))('a burned Gardevoir, $name', view => {
   const SPECIAL = ['moonblast', 'psychic'];
   const PHYSICAL = ['closecombat', 'earthquake'];
-  const MIXED = ['moonblast', 'closecombat'];
 
-  test('a special attacker pays only the residual part of the burn, in its body value and its raised stages', () => {
-    const healthy = bodies(view, PHYSICAL, null);
-    const full = bodies(view, PHYSICAL, 'brn');
-    expect(bodies(view, SPECIAL, 'brn')).toBeLessThan(bodies(view, SPECIAL, null));
-    expect(bodies(view, SPECIAL, 'brn')).toBeGreaterThan(full);
+  test('a special and a physical attacker pay the same residual part of the burn in their body value, and the raised stages keep their discount', () => {
+    const paid = (moves: string[]) => bodies(view, moves, null) - bodies(view, moves, 'brn');
+    expect(paid(SPECIAL)).toBeGreaterThan(0);
+    expect(paid(PHYSICAL)).toBeCloseTo(paid(SPECIAL), 10);
     expect(boostOf(view, SPECIAL, 'brn', 'spa')).toBeLessThan(boostOf(view, SPECIAL, null, 'spa'));
-    expect(boostOf(view, SPECIAL, 'brn', 'spa')).toBeGreaterThanOrEqual(boostOf(view, PHYSICAL, 'brn', 'atk'));
-    expect(healthy).toBeGreaterThan(full);
-  });
-
-  test('a physical attacker pays the whole discount, a mixed one the residual part and half of the rest', () => {
-    const [healthy, full, special] = [bodies(view, PHYSICAL, null), bodies(view, PHYSICAL, 'brn'), bodies(view, SPECIAL, 'brn')];
-    expect(full).toBeLessThan(healthy);
-    expect(bodies(view, MIXED, 'brn')).toBeCloseTo((special + full) / 2, 10);
     expect(boostOf(view, PHYSICAL, 'brn', 'atk')).toBeLessThan(boostOf(view, PHYSICAL, null, 'atk'));
+    expect(boostOf(view, SPECIAL, 'brn', 'spa')).toBeGreaterThanOrEqual(boostOf(view, PHYSICAL, 'brn', 'atk'));
   });
 });
 
@@ -364,25 +355,20 @@ function burnedPays(view: SimView, ability: string, moves: string[], outOfPp = f
   return 1 - statusApplied(body, BURN_APPLIED, POISON_APPLIED);
 }
 
-describe.each(ALL_VIEWS)('the burn pays a residual part like poison and a halving part by its share of halved moves, $name', { timeout: 600_000 }, view => {
+describe.each(ALL_VIEWS)('the burn pays a residual part like poison, $name', { timeout: 600_000 }, view => {
   const plain = idleLoss(view, 'noability', 'brn')!;
   const poison = idleLoss(view, 'noability', 'psn')!;
   const typical = (1 - POISON_APPLIED) * (plain / poison);
 
-  test('a body without ability pays the residual part by the simulator\'s burn against poison, and the whole discount with every move halved', () => {
+  test('a body without ability pays the residual part by the simulator\'s burn against poison, with every move halved as with none', () => {
     expect(burnedPays(view, 'noability', ['psychic'])).toBeCloseTo(typical, 2);
-    expect(burnedPays(view, 'noability', ['tackle'])).toBeCloseTo(1 - BURN_APPLIED, 10);
+    expect(burnedPays(view, 'noability', ['tackle'])).toBeCloseTo(burnedPays(view, 'noability', ['psychic']), 10);
   });
 
   test('a body with only status moves, or damaging moves out of PP, pays the residual part alone', () => {
     const special = burnedPays(view, 'noability', ['psychic']);
     expect(burnedPays(view, 'noability', ['splash'])).toBeCloseTo(special, 10);
     expect(burnedPays(view, 'noability', ['tackle'], true)).toBeCloseTo(special, 10);
-  });
-
-  test('the halving part follows the share of halved moves', () => {
-    const [special, full] = [burnedPays(view, 'noability', ['psychic']), burnedPays(view, 'noability', ['tackle'])];
-    expect(burnedPays(view, 'noability', ['tackle', 'psychic'])).toBeCloseTo((special + full) / 2, 10);
   });
 
   test.runIf(view.dex.gen >= 4)('every ability pays the share of the residual part its played burn keeps, found by playing it', () => {
