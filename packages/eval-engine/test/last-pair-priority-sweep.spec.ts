@@ -217,6 +217,12 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
     const scenesOf = moves.flatMap(id => (canFail(id) ? sets : [['tackle']]).flatMap(against => [false, true].filter(acted => !verdictsOf(id, against, acted).includes('unoffered'))
       .flatMap(acted => ([0, 1] as const).map(userSide => ({ id, against, userSide, acted })))));
 
+    const leadOver = (id: string, foeMoves: readonly string[]): number =>
+      view.dex.moves.get(id).priority - Math.max(...foeMoves.map(reply => view.dex.moves.get(reply).priority));
+
+    const flagged = (verdict: string, lead: number, foeFinishes: boolean): [own: boolean, foe: boolean] =>
+      [verdict === 'holds' && lead > 0, foeFinishes && (verdict === 'spent' || verdict === 'holds' && lead < 0)];
+
     function problemsOf(frame: Frame): string[] {
       return scenesOf.filter(({ id, acted }) => (!acted || view.doubles || !frame.twoFoes) && (acted || !frame.laterTurns || !firstTurnOnly(view.dex, id))).flatMap(({ id, against, userSide, acted }) => {
         const scene = pairScene(view, id, against, userSide, ['splash'], frame.foeExtra ?? [], acted);
@@ -229,8 +235,8 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
         if (read([FIRM, NONE]) === slow) return [`${id}: the frame does not see the flag`];
         const verdict = verdictOf(id, [...against, ...(frame.foeExtra ?? [])], acted);
         const guess = verdict === 'waits' && !foeFinishes;
-        const firm = verdict === 'holds' && !foeFinishes;
-        const spent = verdict === 'spent' && foeFinishes;
+        const lead = foeFinishes ? leadOver(id, foeMoves) : 1;
+        const [firm, spent] = flagged(verdict, lead, foeFinishes);
         const expected = guess && frame.yesOrNo ? '0' : firm ? read([FIRM, NONE]) : spent ? read([NONE, FIRM]) : slow;
         const got = read([[id], foeMoves]);
         return got === expected ? [] : [`${id} of side ${userSide}${acted ? ' after its first turn' : ''} against ${against.join('+')}: ${got} instead of ${expected}`];
@@ -468,14 +474,21 @@ describe.each(ALL_VIEWS.filter(view => isReal(view, 'upperhand')))('the answers 
       };
       return [alone(user, foe), alone(foe, user)];
     });
+    const lead = games.map(({ at, game }) => {
+      const [battle, user, foe] = play(game, at);
+      const [mine, theirs] = [user, foe].map(body => priorityAtUse(battle, body, body.moveSlots[0].id));
+      return mine - theirs;
+    });
+    expect(lead.some((gap, index) => gap > 0 && String(truths[index]) === 'holds,holds')).toBe(true);
     expect(new Set(truths.map(String))).toEqual(new Set(['holds,holds', 'spent,holds', 'holds,spent', 'spent,spent']));
     const wrong = games.flatMap((first, i) => games.flatMap((second, j) => {
       const cache = createMatchupCache('standard');
       return [first, second].flatMap(({ at, game }, turn) => {
         const [battle, user, foe] = play(game, at);
         const { a, b, guess } = openingEdge({ threat: threatGetter(battle, cache), a: user, b: foe }, FINISHED, FINISHED);
-        const [mine, other] = truths[turn === 0 ? i : j].map(reading => reading === 'holds');
-        return a.priority === (mine && !other) && b.priority === (other && !mine) && !guess ? [] : [`${at.name}, ${game.name}, after ${games[i].at.name}, ${games[i].game.name}`];
+        const played = turn === 0 ? i : j;
+        const [mine, other] = truths[played].map(reading => reading === 'holds');
+        return a.priority === (mine && (!other || lead[played] > 0)) && b.priority === (other && (!mine || lead[played] < 0)) && !guess ? [] : [`${at.name}, ${game.name}, after ${games[i].at.name}, ${games[i].game.name}`];
       });
     }));
     expect(wrong).toEqual([]);
