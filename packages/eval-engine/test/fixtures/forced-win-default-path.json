@@ -60,6 +60,22 @@
   "states": 3,
   "cells": 15
  },
+ "unlisted-strike-gen9championsvgc2026regmabo3-2607398508-t6": {
+  "mass": 1,
+  "turns": 3,
+  "caveat": "none",
+  "delay": "protect",
+  "openValue": null,
+  "rootChoice": "move kowtowcleave 2, move aquajet 2",
+  "choice": "move kowtowcleave 2, move aquajet 2",
+  "choiceNames": {
+   "first": "Aqua Jet",
+   "partner": "Kowtow Cleave"
+  },
+  "delayName": "Protect",
+  "states": 3,
+  "cells": 15
+ },
  "scout-miss-gen9championsvgc2026regmc-2694684816-t8": {
   "mass": 0.7066389273806828,
   "turns": 4,
