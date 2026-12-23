@@ -301,4 +301,12 @@ describe('the first hit of the Dex, against the simulator', { timeout: 600_000 }
     expect([...found.spoke].sort()).toEqual(onceIn(battle));
     expect(found.plays).toBeGreaterThan(200);
   });
+
+  test.each(['gen9customgame', 'gen9doublesou'])('Tera Shell keeps its cut where Tar Shot adds a weakness, %s', format => {
+    const board = boardOf(format);
+    const found: Found = { wrong: [], spoke: new Set(), plays: 0 };
+    const tarred: Way = { name: 'with Tar Shot', foe: (mon, battle) => { mon.volatiles['tarshot'] = battle.initEffectState({ id: 'tarshot', target: mon }); } };
+    compare(board, { kind: 'ability', id: 'terashell', seat: 'foe', species: 'Terapagos-Terastal' }, tarred, movesOf(board.battle).get('Fire')!, found);
+    expect([found.wrong, [...found.spoke], found.plays]).toEqual([[], ['terashell'], 1]);
+  });
 });

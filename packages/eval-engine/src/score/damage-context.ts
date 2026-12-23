@@ -1,4 +1,4 @@
-import type { Battle, ID, Pokemon } from '@pkmn/sim';
+import type { Battle, ID, Pokemon, StatIDExceptHP } from '@pkmn/sim';
 import { damageHooks, FACT, SPEAKS, type DamageHooks, type DamageModifiers, type Hook, type Seat, type Speaker } from './damage-hooks.ts';
 import { isGrounded, mutedOf, type Muted } from './grounding.ts';
 import type { ExpectedHit, PairThreat } from './threat.ts';
@@ -33,7 +33,7 @@ export interface Pair {
   id?: string;
   question?: object;
   answers?: Map<string, DamageModifiers>;
-  landings?: Map<string, boolean>;
+  typeMods?: Map<string, number | null>;
   threat?: PairThreat;
   expected?: ExpectedHit;
   firsts?: Map<string, FirstAnswer | null>;
@@ -61,8 +61,10 @@ export class DamageContext {
   readonly weather: string;
   readonly terrain: string;
   private readonly fieldVoices: Voice[] = [];
+  private readonly rooms: boolean;
   private sky = '';
   private field: Part = SILENT;
+  private readonly swapped = new Map<string, StatIDExceptHP>();
   private version = -1;
   private readonly bodies = new Map<Pokemon, Body>();
   private readonly pairs = new Map<Pokemon, Map<Pokemon, Pair>>();
@@ -75,7 +77,24 @@ export class DamageContext {
     this.terrain = field.terrain;
     if (this.weather) this.addField(field.getWeather(), field.weatherState);
     if (this.terrain) this.addField(field.getTerrain(), field.terrainState);
+    this.rooms = Object.keys(field.pseudoWeather).length > 0;
     for (const id in field.pseudoWeather) this.addField(battle.dex.conditions.getByID(id as ID), field.pseudoWeather[id]);
+  }
+
+  /** The stat a body defends or attacks with while the rooms stand: Wonder Room trades the two defences. */
+  stat(mon: Pokemon, name: StatIDExceptHP): number {
+    return mon.storedStats[this.rooms ? this.inRoom(mon, name) : name];
+  }
+
+  private inRoom(mon: Pokemon, name: StatIDExceptHP): StatIDExceptHP {
+    let read = this.swapped.get(name);
+    if (!read) {
+      const storedStats = { atk: 1, def: 2, spa: 3, spd: 4, spe: 5 };
+      const { battle: { field } } = this;
+      const taken = mon.calculateStat.call({ storedStats, battle: { field, runEvent: (...args: unknown[]) => args[4], modify: (value: number) => value } } as unknown as Pokemon, name, 0);
+      this.swapped.set(name, read = (Object.keys(storedStats) as StatIDExceptHP[]).find(stat => storedStats[stat] === taken) ?? name);
+    }
+    return read;
   }
 
   private addField(entry: object, state: object): void {
@@ -147,7 +166,7 @@ export class DamageContext {
       body.parts = {};
       body.factKeys.clear();
     }
-    const rooms = this.hooks.rooms.filter(id => id in this.battle.field.pseudoWeather).join();
+    const rooms = this.rooms && this.hooks.rooms.filter(id => id in this.battle.field.pseudoWeather).join();
     this.sky = this.weather || this.terrain || rooms ? this.hooks.shortOf(`${this.weather}/${this.terrain}/${rooms}`) : '';
     this.field = this.fieldVoices.length ? this.partOf(this.fieldVoices, 'field') : SILENT;
   }

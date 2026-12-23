@@ -2,10 +2,11 @@ import type { ActiveMove, Battle, ID, Pokemon } from '@pkmn/sim';
 import { callHandler, categoryAtUse, only, picksItsCategory } from '../sim-ask/index.ts';
 import { DamageContext, type Body, type FirstAnswer, type Pair } from './damage-context.ts';
 import type { Handler } from './damage-hooks.ts';
-import { modifiersOf, pairId, Question } from './damage-modifiers.ts';
+import { effectivenessOn, modifiersOf, pairId, Question } from './damage-modifiers.ts';
 import { hitsSeveral } from './damage-step.ts';
 import { hitsFactor, landedOrCatalog, type Landed } from './move-facts.ts';
-import { defenseStat, liveTypes, type ThreatGetter } from './threat.ts';
+import { defenseStat, type ThreatGetter } from './threat.ts';
+import { typeModOf } from './type-hit.ts';
 
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
 
@@ -26,18 +27,6 @@ const abilityOf = ({ mon, abilityMuted }: Body): Entry | null => (mon.ability &&
 const itemOf = ({ mon, itemMuted }: Body): Entry | null => (mon.item && !itemMuted ? mon.battle.dex.items.getByID(mon.item) as unknown as Entry : null);
 const calls = (entry: Entry, name: keyof Entry): boolean => typeof entry[name] === 'function';
 
-// Tera Shell: the simulator reads it in runEffectiveness, outside every handler.
-function fullHpShift(body: Body, move: object, silenced: boolean): number {
-  const { mon } = body;
-  const relayed = (at: number) => (...args: unknown[]) => args[at];
-  const battle = { dex: mon.battle.dex, singleEvent: relayed(6), runEvent: relayed(4), suppressingAbility: () => silenced, add: () => undefined };
-  const modAt = (hp: number) => mon.runEffectiveness.call({
-    battle, hp, maxhp: FULL, species: mon.species, terastallized: mon.terastallized, abilityState: {}, getTypes: () => liveTypes(mon),
-    hasAbility: (name: string) => abilityOf(body) !== null && mon.battle.dex.abilities.get(name).id === mon.ability, runImmunity: () => true,
-  } as unknown as Pokemon, move as ActiveMove);
-  return modAt(FULL) - modAt(HURT);
-}
-
 const guards = (entry: Entry | null): boolean => !!entry && (calls(entry, 'onDamage') || calls(entry, 'onTryHit'));
 const cuts = (entry: Entry | null): boolean => !!entry && calls(entry, 'onSourceModifyDamage');
 
@@ -53,7 +42,7 @@ function shieldsOf(body: Body): { shield: boolean; shifts: boolean } {
   if (!answer) {
     const hits = ['Physical', 'Special'].map(category => ({ ...NEUTRAL, category }) as unknown as ActiveMove);
     const entries = [abilityOf(body), itemOf(body)].filter(guards);
-    answer = { shield: entries.some(entry => hits.some(hit => guardIn(entry!, body, hit, true) !== null)), shifts: fullHpShift(body, hits[0], false) !== 0 };
+    answer = { shield: entries.some(entry => hits.some(hit => guardIn(entry!, body, hit, true) !== null)), shifts: effectivenessOn(body, hits[0], true) !== effectivenessOn(body, hits[0], false) };
     known.set(key, answer);
   }
   return answer;
@@ -142,13 +131,13 @@ function strikesAgain(user: Body, move: ActiveMove, spreadHit: boolean): boolean
 
 interface Asked { context: DamageContext; pair: Pair; move: DexMove; use: Landed; full: boolean; eats: boolean; hits: number; spread: boolean }
 
-function shareOf({ context, pair, move, use, full, eats, hits }: Asked, active: ActiveMove, silenced: boolean, blocks: boolean): number {
+function shareOf({ context, pair, move, use, full, eats, hits }: Asked, question: Question, blocks: boolean): number {
   if (!use.basePower) return blocks ? 0 : 1;
-  const { foe: { mon } } = pair;
-  const { gen, dex } = context.battle;
-  const typeMod = dex.getEffectiveness(use.type, liveTypes(mon)) + (use.type === 'Stellar' && mon.terastallized ? 1 : 0);
-  const shift = full && shieldsOf(pair.foe).shifts ? fullHpShift(pair.foe, active, silenced) : 0;
-  const gem = gemOf(pair.user, active);
+  const { gen } = context.battle;
+  const typeMod = typeModOf(context, pair.user.mon, pair.foe.mon, move, use);
+  if (typeMod === null) return 1;
+  const shift = full && shieldsOf(pair.foe).shifts ? question.typeModAt(true) - typeMod : 0;
+  const gem = gemOf(pair.user, question.active);
   const asked = (question: Question, at: number): number => {
     const { power, stat, early, late } = modifiersOf(question.about(move, use, at), gen, use, defenseStat(move, use.category === 'Physical'));
     return power * stat * early * late * 2 ** (at - typeMod);
@@ -166,7 +155,7 @@ function askFirst(asked: Asked): FirstAnswer | null {
   const question = new Question(context, pair).about(move, use, 0);
   const guard = guardOf(pair.foe, question, full);
   const again = hits > 1 || strikesAgain(pair.user, question.active, spread);
-  const told = shareOf(asked, question.active, question.silences(abilityOf(pair.foe), pair.foe), !!guard?.blocks);
+  const told = shareOf(asked, question, !!guard?.blocks);
   const share = Math.abs(told - 1) < 1e-9 ? 1 : told;
   const stands = !!guard && !guard.blocks && (!again || guard.stands(1));
   const toll = guard?.blocks ? guard.toll() : 0;

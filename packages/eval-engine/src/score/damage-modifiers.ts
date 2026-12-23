@@ -13,6 +13,20 @@ const MEMO_PAIRS = 60_000;
 
 interface Unspent { full: boolean; eats: boolean }
 
+interface TypeAsks { silenced: () => boolean; own: (typeMod: number, type: string) => number; run: (typeMod: number, type: string) => number }
+const CHART: TypeAsks = { silenced: () => false, own: typeMod => typeMod, run: typeMod => typeMod };
+
+export function effectivenessOn({ mon, abilityMuted }: Body, move: object, full: boolean, { silenced, own, run }: TypeAsks = CHART): number {
+  return mon.runEffectiveness.call({
+    battle: {
+      dex: mon.battle.dex, add: () => undefined, suppressingAbility: silenced,
+      singleEvent: (...args: unknown[]) => own(args[6] as number, args[4] as string), runEvent: (...args: unknown[]) => run(args[4] as number, args[2] as string),
+    },
+    hp: full ? 2 : 1, maxhp: 2, species: mon.species, terastallized: mon.terastallized, abilityState: {}, getTypes: () => typesNow(mon),
+    hasAbility: (name: string) => !abilityMuted && holds(name, mon.ability), runImmunity: () => true,
+  } as unknown as Pokemon, move as ActiveMove);
+}
+
 /** One hit put to the handlers of a pair; with `unspent` the hit is the first the foe takes. */
 export class Question {
   private readonly context: DamageContext;
@@ -21,7 +35,7 @@ export class Question {
   private readonly selves = new Map<Voice, object>();
   private readonly user: object;
   private readonly foe: object;
-  private speaker!: Speaker;
+  private speaker: Speaker | null = null;
   private event: { modifier: number } | null = null;
   private typeMod = 0;
   private move!: ActiveMove;
@@ -72,7 +86,7 @@ export class Question {
   }
 
   private selfOf({ speaker, holder, state }: Voice): object {
-    const { battle, hooks, weather, terrain } = this.context;
+    const { battle, hooks } = this.context;
     const effectState = new Proxy({}, {
       get: (_target, name) => {
         if (name === 'target' && holder) return this.standIn(holder);
@@ -82,7 +96,16 @@ export class Question {
         return value;
       },
     });
-    const field = only({
+    const frame = () => this.event;
+    return only({
+      gen: battle.gen, dex: battle.dex, effect: speaker.entry, effectState, field: this.field(), get event() { return frame(); },
+      modify: battle.modify, trunc: battle.trunc, chainModify: battle.chainModify, getAllActive: () => this.everyone(), heal: () => 1, boost: () => true,
+    });
+  }
+
+  private field(): object {
+    const { battle, hooks, weather, terrain } = this.context;
+    return only({
       isWeather: (ids: string | string[]) => holds(ids, weather), isTerrain: (ids: string | string[]) => holds(ids, terrain),
       effectiveWeather: () => weather,
       getPseudoWeather: (id: string) => {
@@ -90,17 +113,18 @@ export class Question {
         return battle.field.getPseudoWeather(id);
       },
     });
-    const frame = () => this.event;
-    return only({
-      gen: battle.gen, dex: battle.dex, effect: speaker.entry, effectState, field, get event() { return frame(); },
-      modify: battle.modify, trunc: battle.trunc, chainModify: battle.chainModify, getAllActive: () => this.everyone(), heal: () => 1, boost: () => true,
-    });
+  }
+
+  // The hit's own move has no key term for a fact of its own: its handler may read none.
+  private learn(seat: 'user' | 'foe', fact: number): void {
+    if (!this.speaker) throw new Error('the move reads a fact the key does not print');
+    this.context.hooks.learnFact(this.speaker, seat, fact);
   }
 
   private everyone(): object[] {
     const { user, foe } = this.pair;
-    this.context.hooks.learnFact(this.speaker, 'user', FACT.allies);
-    this.context.hooks.learnFact(this.speaker, 'foe', FACT.allies);
+    this.learn('user', FACT.allies);
+    this.learn('foe', FACT.allies);
     return [user, ...this.context.beside(user), foe, ...this.context.beside(foe)].map(body => this.standIn(body));
   }
 
@@ -119,7 +143,7 @@ export class Question {
       ignoringAbility: () => body.abilityMuted,
       isAlly: (other: object) => [...this.bodies].some(([one, standIn]) => standIn === other && one.mon.side === mon.side),
       effectiveWeather: () => mon.effectiveWeather.call({
-        hasItem, battle: { effect: this.speaker.entry, field: { effectiveWeather: () => this.context.weather }, activePokemon: this.user },
+        hasItem, battle: { effect: this.speaker?.entry, field: { effectiveWeather: () => this.context.weather }, activePokemon: this.user },
       } as unknown as Pokemon),
     };
   }
@@ -130,7 +154,7 @@ export class Question {
     if (!seat) return fields;
     const { hooks } = this.context;
     const read = <T>(fact: number, value: () => T) => (): T => {
-      hooks.learnFact(this.speaker, seat, fact);
+      this.learn(seat, fact);
       return value();
     };
     const volatiles = new Proxy({}, {
@@ -148,6 +172,7 @@ export class Question {
       maxhp: HP_CLASS.of,
       baseMaxhp: HP_CLASS.of,
       addVolatile: () => true,
+      getTypes: () => [...typesNow(mon)],
       runEffectiveness: () => this.typeModAt(false),
       runImmunity: (source: ActiveMove | string) => this.reaches(source),
     });
@@ -218,13 +243,20 @@ export class Question {
   }
 
   typeModAt(full: boolean): number {
-    const { mon, abilityMuted } = this.pair.foe;
-    const relayed = (at: number) => (...args: unknown[]) => args[at];
-    return mon.runEffectiveness.call({
-      battle: { dex: this.context.battle.dex, singleEvent: relayed(6), runEvent: relayed(4), suppressingAbility: () => this.foeSilenced(), add: () => undefined },
-      hp: full ? 2 : 1, maxhp: 2, species: mon.species, terastallized: mon.terastallized, abilityState: {}, getTypes: () => typesNow(mon),
-      hasAbility: (name: string) => !abilityMuted && holds(name, mon.ability), runImmunity: () => true,
-    } as unknown as Pokemon, this.move);
+    return effectivenessOn(this.pair.foe, this.move, full, {
+      silenced: () => this.foeSilenced(),
+      own: (typeMod, type) => this.ownEffectiveness(typeMod, type),
+      run: (typeMod, type) => Number(this.relayed('Effectiveness', typeMod, relay => [relay, this.foe, type, this.move])),
+    });
+  }
+
+  private ownEffectiveness(typeMod: number, type: string): number {
+    const { onEffectiveness } = this.move as { onEffectiveness?: unknown };
+    if (typeof onEffectiveness !== 'function') return typeMod;
+    this.speaker = null;
+    const { gen, dex } = this.context.battle;
+    const answer = callHandler(onEffectiveness as Handler, only({ gen, dex, field: this.field() }), [typeMod, this.foe, type, this.move]);
+    return answer.ok && typeof answer.value === 'number' ? answer.value : typeMod;
   }
 
   private suppressed({ speaker, holder }: Voice): boolean {

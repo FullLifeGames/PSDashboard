@@ -9,34 +9,40 @@ type DexMove = ReturnType<Battle['dex']['moves']['get']>;
 
 const MAX_PAIRS = 60_000;
 
-function heldOf(context: DamageContext, pair: Pair): Map<string, boolean> {
-  const { landings } = context.hooks;
+function heldOf(context: DamageContext, pair: Pair): Map<string, number | null> {
+  const { typeMods } = context.hooks;
   const { user, foe } = pair;
   const { plain, silenced } = groundedIn(foe);
   const key = `${pairId(pair)}|${user.abilityMuted}|${foe.abilityMuted}${foe.itemMuted}|${plain}${silenced}`;
-  let held = landings.get(key);
+  let held = typeMods.get(key);
   if (!held) {
-    if (landings.size >= MAX_PAIRS) landings.clear();
-    landings.set(key, held = new Map());
+    if (typeMods.size >= MAX_PAIRS) typeMods.clear();
+    typeMods.set(key, held = new Map());
   }
   return held;
 }
 
-const chartLets = ({ battle: { dex } }: DamageContext, pair: Pair, type: string): boolean =>
-  (type === 'Ground' ? groundedIn(pair.foe).plain : dex.getImmunity(type, typesNow(pair.foe.mon) as string[]));
+function onChart({ battle: { dex } }: DamageContext, { foe }: Pair, type: string): number | null {
+  const types = typesNow(foe.mon) as string[];
+  if (type === 'Ground' ? !groundedIn(foe).plain : !dex.getImmunity(type, types)) return null;
+  return type === 'Stellar' && foe.mon.terastallized ? 1 : dex.getEffectiveness(type, types);
+}
 
-export function hitLands(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove, use: Landed): boolean {
+const mayLand = ({ parts }: Pair, move: DexMove): boolean => parts[0].modifiers.length > 0 || !!move.ignoreImmunity || !!move.ignoreAbility;
+
+export function typeModOf(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove, use: Landed): number | null {
   const pair = context.pair(attacker, defender);
-  if (!(pair.speaks & SPEAKS.type)) {
-    if (chartLets(context, pair, use.type)) return true;
-    if (!pair.parts[0].modifiers.length && !move.ignoreImmunity && !move.ignoreAbility) return false;
+  if (!(pair.speaks & SPEAKS.type) && !(move as { onEffectiveness?: unknown }).onEffectiveness) {
+    const plain = onChart(context, pair, use.type);
+    if (plain !== null || !mayLand(pair, move)) return plain;
   }
-  const held = pair.landings ??= heldOf(context, pair);
+  const held = pair.typeMods ??= heldOf(context, pair);
   const key = `${move.id}/${use.type}/${use.category}`;
   let known = held.get(key);
   if (known === undefined) {
     const { version } = context.hooks;
-    known = ((pair.question ??= new Question(context, pair)) as Question).about(move, use, 0).lands();
+    const question = ((pair.question ??= new Question(context, pair)) as Question).about(move, use, 0);
+    known = question.lands() ? question.typeModAt(false) : null;
     if (context.hooks.version === version) held.set(key, known);
   }
   return known;

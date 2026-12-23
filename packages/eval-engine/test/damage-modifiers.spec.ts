@@ -282,12 +282,57 @@ describe('a hit the target is immune to', { timeout: 600_000 }, () => {
     for (const types of [['Flying', 'Water'], ['Ghost', 'Water'], ['Dark', 'Fire'], ['Ground', 'Grass'], ['Normal', 'Fairy'], ['Steel']]) {
       const immune = [...sweepReads(board, `nothing, ${types.join('/')}`, () => { board.seats.foe!.types = types; }, moves, shared, wrong)].filter(([, game]) => !game).map(([id]) => id);
       for (const way of ways) {
-        const reads = sweepReads(board, `${way.name}, ${types.join('/')}`, () => { board.seats.foe!.types = types; way.set(board); }, moves, shared, way.name.includes('ironball') ? [] : wrong);
+        const reads = sweepReads(board, `${way.name}, ${types.join('/')}`, () => { board.seats.foe!.types = types; way.set(board); }, moves, shared, wrong);
         if (immune.some(id => reads.get(id))) lifted.add(way.name);
       }
     }
     expect(wrong).toEqual([]);
     if (dex.gen > 6) expect(lifted.size).toBeGreaterThan(3);
+  });
+});
+
+const isShield = (entry: object): boolean => 'onDamage' in entry;
+
+describe('the type and the defence a hit meets', { timeout: 600_000 }, () => {
+  test.each(VIEWS)('$name: every effectiveness handler of the Dex and every room, against every type and a Tera', view => {
+    const board = boardOf(view);
+    const { battle: { dex }, seats } = board;
+    const speaks = (entry: object): boolean => Object.keys(entry).some(key => key.endsWith('Effectiveness')) && !isShield(entry);
+    const at = (kind: Entry['kind'], id: string, seat: Seat = 'foe'): Way => ({ name: id, set: holding(kind, id, seat) });
+    const moves = typedMoves(board.battle);
+    const items = dex.items.all().filter(item => inGame(dex, item) && speaks(item)).map(({ id }) => id as string);
+    const conditions = [...new Set([...Object.keys(dex.data.Conditions), ...dex.moves.all().filter(move => move.condition && inGame(dex, move)).map(({ id }) => id as string)])].filter(id => speaks(dex.conditions.get(id)));
+    const rooms = [...new Set(dex.moves.all().filter(move => move.pseudoWeather && inGame(dex, move)).map(move => move.pseudoWeather as string))].filter(id => dex.conditions.get(id).duration !== 1);
+    const grounding = ['smackdown', 'ingrain'].filter(id => inGame(dex, dex.moves.get(id))).map(id => at('volatile', id));
+    const ways: Way[] = [
+      { name: 'nothing', set: () => undefined }, ...rooms.map(id => at('pseudoWeather', id)),
+      ...conditions.map(id => at(dex.conditions.get(id).effectType === 'Weather' ? 'weather' : 'volatile', id)),
+      ...items.flatMap(id => [at('item', id), ...[...rooms.map(room => at('pseudoWeather', room)), ...grounding].map(way => ({ name: `${id}, ${way.name}`, set: allOf(holding('item', id, 'foe'), way.set) }))]),
+      ...(rooms.length > 1 ? [{ name: rooms.join(), set: allOf(...rooms.map(room => holding('pseudoWeather', room, 'user'))) }] : []),
+    ];
+    const names = dex.types.names().filter(type => type !== 'Stellar');
+    const typings = [...names.map(type => [type]), ...['Flying', 'Water'].flatMap(type => names.filter(other => other !== type).map(other => [type, other]))];
+    const teras = dex.gen > 8 && !view.name.startsWith('Champions') ? ['', 'Flying', 'Water', 'Stellar'] : [''];
+    const shared = createMatchupCache('standard');
+    const wrong: string[] = [];
+    const reached = new Set<string>();
+    for (const tera of teras) for (const types of tera ? [['Water', 'Flying'], ['Steel']] : typings) {
+      const setUp = (way: Way) => () => {
+        Object.assign(seats.foe!, { types, terastallized: tera || undefined });
+        Object.assign(seats.foe!.storedStats, { def: board.battle.gen > 2 ? 150 : 60, spd: board.battle.gen > 2 ? 400 : 90 });
+        way.set(board);
+      };
+      const bare = sweepReads(board, `nothing, ${types.join('/')}${tera && ` Tera ${tera}`}`, setUp(ways[0]), moves, shared, wrong);
+      for (const way of ways.slice(1)) {
+        const reads = sweepReads(board, `${way.name}, ${types.join('/')}${tera && ` Tera ${tera}`}`, setUp(way), moves, shared, wrong);
+        if (moves.some(id => reads.get(id) !== bare.get(id))) reached.add(way.name);
+      }
+    }
+    board.reset();
+    seats.foe!.terastallized = undefined;
+    expect(wrong).toEqual([]);
+    if (dex.gen > 6) expect([...reached]).toEqual(expect.arrayContaining([...items, ...conditions, 'wonderroom'].filter(id => ways.some(way => way.name === id))));
+    if (dex.gen === 9) expect([items, conditions, moves.filter(id => dex.moves.get(id).onEffectiveness)]).toEqual([['ironball'], ['deltastream', 'tarshot'], expect.arrayContaining(['freezedry', 'flyingpress'])]);
   });
 });
 
@@ -302,6 +347,20 @@ const PAST_IMMUNITY: Scene9[] = [
   { title: 'Fire Punch of a Mold Breaker Haxorus into a Flash Fire Heatran', user: spread('Haxorus', { ability: 'Mold Breaker' }), foe: spread('Heatran', { ability: 'Flash Fire' }), move: 'firepunch' },
   { title: 'Earthquake into Rotom-Wash under Gastro Acid', user: spread('Garchomp', { ability: 'Rough Skin' }), foe: spread('Rotom-Wash', { ability: 'Levitate' }), move: 'earthquake', set: acid },
   { title: 'High Horsepower beside a Neutralizing Gas partner into Rotom-Wash', user: spread('Garchomp', { ability: 'Rough Skin' }), partner: spread('Weezing-Galar', { ability: 'Neutralizing Gas' }), foe: spread('Rotom-Wash', { ability: 'Levitate' }), move: 'highhorsepower', formats: TWO.slice(1) },
+];
+
+const windy = ({ field, sides }: Battle): void => { field.setWeather('deltastream', sides[1].active[0]); };
+const wonder = ({ field, sides }: Battle): void => { field.addPseudoWeather('wonderroom', sides[0].active[0]); };
+const TYPE_AND_ROOM: Scene9[] = [
+  { title: 'Freeze-Dry into Gastrodon', user: spread('Glaceon', { ability: 'Snow Cloak' }), foe: spread('Gastrodon', { ability: 'Sticky Hold' }), move: 'freezedry' },
+  { title: 'Freeze-Dry into Milotic', user: spread('Glaceon', { ability: 'Snow Cloak' }), foe: spread('Milotic', { ability: 'Marvel Scale' }), move: 'freezedry' },
+  ...([['thunderbolt', 'Raikou'], ['icebeam', 'Glaceon'], ['stoneedge', 'Terrakion']] as const).map(([move, species]): Scene9 => (
+    { title: `${move} into Salamence under Strong Winds`, user: spread(species, { ability: 'Pressure' }), foe: spread('Salamence', { ability: 'Moxie' }), move, set: windy })),
+  { title: 'Thousand Arrows into Salamence', user: spread('Zygarde', { ability: 'Aura Break' }), foe: spread('Salamence', { ability: 'Moxie' }), move: 'thousandarrows' },
+  { title: 'Flying Press into Breloom', user: spread('Hawlucha', { ability: 'Limber' }), foe: spread('Breloom', { ability: 'Effect Spore' }), move: 'flyingpress' },
+  { title: 'Earthquake into Corviknight with an Iron Ball', user: spread('Garchomp', { ability: 'Rough Skin' }), foe: spread('Corviknight', { ability: 'Pressure', item: 'Iron Ball' }), move: 'earthquake' },
+  { title: 'Earthquake into Blissey in Wonder Room', user: spread('Garchomp', { ability: 'Rough Skin' }), foe: spread('Blissey', { ability: 'Natural Cure' }), move: 'earthquake', set: wonder },
+  { title: 'Surf into Blissey in Wonder Room', user: spread('Milotic', { ability: 'Marvel Scale' }), foe: spread('Blissey', { ability: 'Natural Cure' }), move: 'surf', set: wonder },
 ];
 
 function sceneOf({ user, foe, partner, set: setUp }: Scene9, format: string): Battle {
@@ -326,7 +385,7 @@ describe.each(TWO)('Future Sight, %s', (_game, format) => {
 });
 
 describe('scenes of a single hit, against the simulator\'s own damage', () => {
-  test.each(inBoth(PAST_IMMUNITY))('$title', scene => {
+  test.each(inBoth([...PAST_IMMUNITY, ...TYPE_AND_ROOM]))('$title', scene => {
     const battle = sceneOf(scene, scene.format);
     const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
     const [own, game] = [singleMoveFraction(user, foe, scene.move, battle) * foe.maxhp, simDamage(battle, user, foe, scene.move)];

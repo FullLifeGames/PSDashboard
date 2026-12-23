@@ -185,6 +185,7 @@ export function typedMoves(battle: Battle): string[] {
   const { dex } = battle;
   const samples = sampleMoves(battle);
   const types = dex.types.names().map(type => samples.get(`${type} Physical`) ?? samples.get(`${type} Special`));
-  const own = dex.moves.all().filter(move => inGame(dex, move) && !move.isZ && !move.isMax && move.category !== 'Status' && move.basePower > 0 && !move.flags.futuremove && (move.ignoreAbility || move.ignoreImmunity)).map(move => move.id as string);
+  const own = dex.moves.all().filter(move => inGame(dex, move) && !move.isZ && !move.isMax && move.category !== 'Status' && move.basePower > 0 && !move.flags.futuremove && !move.multihit && !move.willCrit &&
+    (move.ignoreAbility || move.ignoreImmunity || move.onEffectiveness || move.overrideOffensiveStat || move.overrideDefensiveStat || move.overrideOffensivePokemon)).map(move => move.id as string);
   return [...new Set([...types, ...['sound', 'bullet', 'wind', 'powder'].map(flag => samples.get(flag)), ...own])].filter(id => id !== undefined);
 }

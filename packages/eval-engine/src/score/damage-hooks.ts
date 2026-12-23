@@ -2,7 +2,7 @@ import type { Battle } from '@pkmn/sim';
 
 export type DamageEvent = 'BasePower' | 'ModifyAtk' | 'ModifySpA' | 'ModifyDef' | 'ModifySpD' | 'WeatherModifyDamage' |
   'ModifyDamage' | 'ModifyDamagePhase1' | 'ModifyDamagePhase2';
-export type HitEvent = DamageEvent | 'TryHit' | 'NegateImmunity';
+export type HitEvent = DamageEvent | 'TryHit' | 'NegateImmunity' | 'Effectiveness';
 export type Handler = (this: never, ...args: never[]) => unknown;
 
 /** Where the holder of an effect stands to one hit; `field`: the weather, the terrain, a pseudo weather. */
@@ -27,9 +27,9 @@ export interface Speaker {
   state: string[];
 }
 
-const HOOK = /^on(Any|Ally|Foe|Source)?(BasePower|Modify(?:Atk|SpA|Def|SpD|Damage(?:Phase[12])?)|WeatherModifyDamage|TryHit|NegateImmunity)$/;
-const ON_TARGET: ReadonlySet<string> = new Set(['ModifyDef', 'ModifySpD', 'TryHit', 'NegateImmunity']);
-const TYPED: ReadonlySet<string> = new Set(['TryHit', 'NegateImmunity']);
+const HOOK = /^on(Any|Ally|Foe|Source)?(BasePower|Modify(?:Atk|SpA|Def|SpD|Damage(?:Phase[12])?)|WeatherModifyDamage|TryHit|NegateImmunity|Effectiveness)$/;
+const ON_TARGET: ReadonlySet<string> = new Set(['ModifyDef', 'ModifySpD', 'TryHit', 'NegateImmunity', 'Effectiveness']);
+const TYPED: ReadonlySet<string> = new Set(['TryHit', 'NegateImmunity', 'Effectiveness']);
 const SEATS: readonly Seat[] = ['user', 'foe', 'userAlly', 'foeAlly', 'field'];
 const MAX_SHORTS = 50_000;
 const NO_HOOKS: readonly Hook[] = [];
@@ -50,6 +50,8 @@ function speaksFrom(seat: Seat, prefix: string, event: string): boolean {
 // The events run a plain value as its own answer (Ring Target). Beside abilities only a move's shield refuses a hit.
 function asked(entry: Speaker['entry'], event: string, answer: unknown): boolean {
   if (event === 'TryHit') return entry.effectType === 'Ability';
+  // Disguise and Ice Face make neutral only the hit they take whole (score/first-hit.ts).
+  if (event === 'Effectiveness' && 'onDamage' in entry) return false;
   return typeof answer === 'function' || event === 'NegateImmunity';
 }
 
@@ -84,7 +86,7 @@ export class DamageHooks {
   readonly volatiles: string[] = [];
   readonly rooms: string[] = [];
   readonly answers = new Map<string, Map<string, DamageModifiers>>();
-  readonly landings = new Map<string, Map<string, boolean>>();
+  readonly typeMods = new Map<string, Map<string, number | null>>();
   private named = 0;
   private readonly shorts = new Map<string, string>();
   private readonly speakers = new Map<object, Speaker | null>();

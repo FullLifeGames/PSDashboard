@@ -1,6 +1,7 @@
 import type { Battle, Pokemon, Side } from '@pkmn/sim';
 import { EVAL_WEIGHTS } from './weights.ts';
-import { liveTypes, usableSlots } from './threat.ts';
+import { typesNow } from './grounding.ts';
+import { usableSlots } from './threat.ts';
 
 // oracle: packages/eval-engine/test/hazard-removal-oracle.spec.ts
 export const OWN_SIDE_REMOVAL_MOVES = new Set(['rapidspin', 'mortalspin']);
@@ -48,7 +49,7 @@ const shrugsOff = (pokemon: Pokemon): boolean => pokemon.item === 'heavydutyboot
 function entryDamage(pokemon: Pokemon, side: Side, battle: Battle): number {
   const { hasRocks, spikesLayers } = hazardLayers(side);
   if ((!hasRocks && !spikesLayers) || shrugsOff(pokemon)) return 0;
-  const rocks = hasRocks ? 0.125 * Math.pow(2, battle.dex.getEffectiveness('Rock', liveTypes(pokemon))) : 0;
+  const rocks = hasRocks ? 0.125 * Math.pow(2, battle.dex.getEffectiveness('Rock', typesNow(pokemon) as string[])) : 0;
   return rocks + (spikesLayers && entryGrounded(pokemon, battle) ? [0, 1 / 8, 1 / 6, 1 / 4][spikesLayers] : 0);
 }
 
@@ -61,7 +62,7 @@ export function hazardEntryFraction(pokemon: Pokemon, side: Side, battle: Battle
   const { hasToxicSpikes, hasWeb } = hazardLayers(side);
   let fraction = entryDamage(pokemon, side, battle);
   if ((!hasToxicSpikes && !hasWeb) || shrugsOff(pokemon) || !entryGrounded(pokemon, battle)) return fraction;
-  if (hasToxicSpikes && battle.dex.getImmunity('psn', liveTypes(pokemon))) fraction += 0.06;
+  if (hasToxicSpikes && battle.dex.getImmunity('psn', typesNow(pokemon) as string[])) fraction += 0.06;
   if (hasWeb) fraction += 0.04;
   return fraction;
 }

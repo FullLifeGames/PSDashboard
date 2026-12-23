@@ -8,7 +8,7 @@ import { damageStep, stepKey } from './damage-step.ts';
 import {
   abilityStab, keyedAnswers, landedKey, landedOrCatalog, stagedLanded, stagedPower, traitsOf, type Landed,
 } from './move-facts.ts';
-import { hitLands } from './type-hit.ts';
+import { typeModOf } from './type-hit.ts';
 import type { StaticRuleset } from './weights.ts';
 
 
@@ -70,10 +70,10 @@ function pairKey(
 ): string {
   // Every read of pairThreat and singleMoveFraction needs its key term: each worker of the pool keeps its own cache.
   const user = context.half(attacker, 'user', () => `${userKey(attacker, slots)}:${context.body(attacker).abilityMuted}`);
-  const foe = context.half(defender, 'foe', () => foeKey(defender) + landingKey(context, defender));
+  const foe = context.half(defender, 'foe', () => foeKey(defender, context) + landingKey(context, defender));
   // A halving move prices off the defender's current HP: the pair keys on it, or the first position to ask freezes it.
   const liveHp = slots.some(slot => HALVING_MOVES.has(slot.id)) ? `:${defender.hp}` : '';
-  return `${attacker.side.id}:${user}>${foe}${liveHp}${axisKey(attacker, defender, slots)}${landedKey(answers)}${stepKey(context, attacker, defender, slots)}${context.suffix(attacker, defender)}`;
+  return `${attacker.side.id}:${user}>${foe}${liveHp}${axisKey(context, attacker, defender, slots)}${landedKey(answers)}${stepKey(context, attacker, defender, slots)}${context.suffix(attacker, defender)}`;
 }
 
 function userKey(attacker: Pokemon, slots: Pokemon['moveSlots']): string {
@@ -84,8 +84,8 @@ function userKey(attacker: Pokemon, slots: Pokemon['moveSlots']): string {
   return `${attacker.side.id}:${attacker.name}:${attacker.species.id}:${attacker.level}:${attacker.item}:${attacker.ability}:${lockedMoveId(attacker) ?? ''}:${usable}:${offense}`;
 }
 
-function foeKey(defender: Pokemon): string {
-  const defense = `${defender.types.join('/')}:${defender.terastallized ?? ''}:${defender.storedStats.def}:${defender.storedStats.spd}:${defender.maxhp}`;
+function foeKey(defender: Pokemon, context: DamageContext): string {
+  const defense = `${defender.types.join('/')}:${defender.terastallized ?? ''}:${context.stat(defender, 'def')}:${context.stat(defender, 'spd')}:${defender.maxhp}`;
   return `${defender.side.id}:${defender.name}:${defender.species.id}:${defender.level}:${defender.item}:${defender.ability}:${defense}`;
 }
 
@@ -95,25 +95,19 @@ function landingKey(context: DamageContext, defender: Pokemon): string {
   return `:${body.abilityMuted}/${body.itemMuted}/${plain}/${silenced}`;
 }
 
-function axisKey(attacker: Pokemon, defender: Pokemon, slots: Pokemon['moveSlots']): string {
+function axisKey(context: DamageContext, attacker: Pokemon, defender: Pokemon, slots: Pokemon['moveSlots']): string {
   const battle = attacker.battle;
   const { offAxis } = traitsOf(battle);
   let key = '';
   for (const slot of slots) {
     if (!offAxis.has(slot.id)) continue;
     const move = battle.dex.moves.getByID(slot.id as ID);
-    const offense = (move.overrideOffensivePokemon === 'target' ? defender : attacker).storedStats;
-    const defense = (move.overrideDefensivePokemon === 'source' ? attacker : defender).storedStats;
-    key += `|${slot.id}=${offense[offenseStat(move, true)]}/${offense[offenseStat(move, false)]}` +
-      `/${defense[defenseStat(move, true)]}/${defense[defenseStat(move, false)]}`;
+    const offense = move.overrideOffensivePokemon === 'target' ? defender : attacker;
+    const defense = move.overrideDefensivePokemon === 'source' ? attacker : defender;
+    key += `|${slot.id}=${context.stat(offense, offenseStat(move, true))}/${context.stat(offense, offenseStat(move, false))}` +
+      `/${context.stat(defense, defenseStat(move, true))}/${context.stat(defense, defenseStat(move, false))}`;
   }
   return key;
-}
-
-/** The types a body defends with: the sim's `types` (a Tera click leaves them), not `getTypes()` (Roost, added). */
-export function liveTypes(pokemon: Pokemon): string[] {
-  const tera = pokemon.terastallized;
-  return tera && tera !== 'Stellar' ? [tera] : pokemon.types;
 }
 
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
@@ -169,25 +163,22 @@ function teraFloor(attacker: Pokemon, move: DexMove, type: string, power: number
 
 function landedFraction(attacker: Pokemon, defender: Pokemon, move: DexMove, use: Landed, context: DamageContext): number {
   const { battle } = context;
-  if (!hitLands(context, attacker, defender, move, use)) return 0;
+  const typeMod = typeModOf(context, attacker, defender, move, use);
+  if (typeMod === null) return 0;
   if (!use.basePower) return (use.simDamage ?? fixedDamage(move, attacker, defender)) / defender.maxhp;
-  const typeMod = battle.dex.getEffectiveness(use.type, liveTypes(defender));
-  const typeMult = Math.pow(2, typeMod);
-  // A Stellar move hits a terastallized target twice as hard (pokemon.runEffectiveness).
-  const stellar = use.type === 'Stellar' && defender.terastallized ? 2 : 1;
   const stab = stabMultiplier(attacker, defender, move, use.type, battle);
   const physical = use.category === 'Physical';
   const defense = defenseStat(move, physical);
-  const atk = (move.overrideOffensivePokemon === 'target' ? defender : attacker).storedStats[offenseStat(move, physical)];
-  const def = (move.overrideDefensivePokemon === 'source' ? attacker : defender).storedStats[defense];
-  const asked = damageModifiers(context, attacker, defender, move, use, defense, stellar > 1 ? typeMod + 1 : typeMod);
+  const atk = context.stat(move.overrideOffensivePokemon === 'target' ? defender : attacker, offenseStat(move, physical));
+  const def = context.stat(move.overrideDefensivePokemon === 'source' ? attacker : defender, defense);
+  const asked = damageModifiers(context, attacker, defender, move, use, defense, typeMod);
   const step = damageStep(context, attacker, defender, move, use.category);
   const [before, after] = battle.gen < 5 ? [step, 1] : [1, step];
   const level = 2 * attacker.level / 5 + 2;
   const powered = teraFloor(attacker, move, use.type, use.basePower * (use.powerMult ?? 1) * asked.power)
     ? level * 60
     : level * use.basePower * (use.powerMult ?? 1) * asked.power;
-  const damage = ((powered * atk / def) * asked.stat * asked.early * before / 50 + 2) * stab * typeMult * stellar * asked.late * after * (use.landing ?? 1);
+  const damage = ((powered * atk / def) * asked.stat * asked.early * before / 50 + 2) * stab * 2 ** typeMod * asked.late * after * (use.landing ?? 1);
   return damage / defender.maxhp;
 }
 
