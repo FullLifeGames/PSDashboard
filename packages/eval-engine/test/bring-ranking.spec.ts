@@ -200,10 +200,11 @@ describe('turn 1 played with every action', () => {
   test.each([
     ['Champions VGC, a Mega Evolution', 'champions', 'Charizardite Y', undefined],
     ['VGC, Terastallization', 'vgc', 'Charcoal', 'Fire'],
-  ] as const)('%s: the list clicks it and reads higher than the short list of the verify round', async (_title, name, item, teraType) => {
+  ] as const)('%s: the list clicks it and reads higher than the same set that cannot, and not the short list of the verify round', async (_title, name, item, teraType) => {
     const { of: { p1: given }, ruleset } = games[name];
     const base = given.teams.p1[0];
-    const own = [body(base, 'Charizard', item, ['Heat Wave', 'Air Slash', 'Protect'], teraType), body(base, 'Incineroar', '', ['Flare Blitz', 'Protect'], 'Dark')];
+    const ownWith = (held: string) => [body(base, 'Charizard', held, ['Heat Wave', 'Air Slash', 'Protect'], teraType), body(base, 'Incineroar', '', ['Flare Blitz', 'Protect'], 'Dark')];
+    const own = ownWith(item);
     const foe = [body(base, 'Kingambit', '', ['Iron Head', 'Kowtow Cleave'], 'Dark'), body(base, 'Sinistcha', '', ['Matcha Gotcha', 'Shadow Ball'], 'Grass')];
     const request: BringRankingRequest = {
       ...given, count: 2, teams: { p1: own, p2: foe }, foe: [{ list: foe.map(entry => entry.name), guessed: 0, weight: 1 }], always: [0],
@@ -211,8 +212,10 @@ describe('turn 1 played with every action', () => {
     };
     const [reading] = await readBringSets(request, ruleset, { pass: 'played', sets: [0] });
     const [short, every] = [await cellsOf(request, ruleset, false), await cellsOf(request, ruleset, true)];
+    const without = await cellsOf({ ...request, tera: false, teams: { p1: ownWith(teraType ? item : ''), p2: foe } }, ruleset, true);
     expect(reading.value).toBe(every);
-    expect(every).toBeGreaterThan(short);
+    expect(reading.value).not.toBe(short);
+    expect(every).toBeGreaterThan(without);
   }, 300_000);
 });
 

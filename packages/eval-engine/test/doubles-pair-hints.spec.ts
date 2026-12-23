@@ -6,6 +6,7 @@ import { loadSimMods } from '../src/forward/sim-mods';
 import { coreOf } from '../src/rank';
 import { combinedOptionHints, redirectsFoes, shieldsFromHits, singlesOptionHints } from '../src/search/hints';
 import { searchOptions } from '../src/search/options';
+import { lightOptions } from '../src/search/verify-cell';
 import { boostedFraction, pairThreat, singleMoveFraction } from '../src/score/threat';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
@@ -337,6 +338,18 @@ describe('a doubles list holds each pair in its Mega version', () => {
     const two = battleOf(CHAMPIONS_DOUBLES, [FROSLASS(), CHARIZARD(), SNEASLER()], [GHOLDENGO(), GARCHOMP(), SNEASLER()]);
     const lists = [listOf('p1', false), listOf('p2', false), searchOptions(rootOf(two), 'p1', { tera: false }).map(entry => entry.choice)];
     expect(lists.map(kept => kept.length)).toEqual([16, 16, 16]);
+  });
+
+  test('the light list of the verify round holds five pairs, each evolved where it can evolve', () => {
+    const two = battleOf(CHAMPIONS_DOUBLES, [FROSLASS(), CHARIZARD(), SNEASLER()], [GHOLDENGO(), GARCHOMP(), SNEASLER()]);
+    for (const [root, side] of [[rootOf(board()), 'p1'], [rootOf(board()), 'p2'], [rootOf(two), 'p1']] as const) {
+      const full = searchOptions(root, side, { tera: false });
+      const evolved = new Set(full.map(entry => entry.choice).filter(isMega).map(coreOf));
+      const light = lightOptions(root, side, full).map(entry => entry.choice);
+      expect(new Set(light.map(coreOf)).size).toBe(5);
+      expect(light.filter(choice => evolved.has(coreOf(choice)) && !isMega(choice))).toEqual([]);
+      expect(light.some(isMega)).toBe(true);
+    }
   });
 
   test('a side without a Mega Stone keeps the list it had', () => {

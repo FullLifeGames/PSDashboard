@@ -18,6 +18,8 @@ const BASE_CORE_BUDGET = 12;
 const GIMMICK_CORE_BUDGET = 4;
 const EVOLVE_TOKENS = new Set(['mega', 'ultra']);
 
+interface ScoredOption { option: ChoiceOption; index: number; value: number }
+
 function restrictCombined(
   position: SimPosition,
   side: 'p1' | 'p2',
@@ -29,21 +31,13 @@ function restrictCombined(
   if (options.length <= RESTRICT_K_DOUBLES) return options;
   const hints = combinedOptionHints(position, side, options);
   const scored = options.map((option, index) => ({ option, index, value: hints[index] }));
-  const groups = new Map<string, typeof scored>();
-  for (const entry of scored) {
-    const key = coreOf(entry.option.choice);
-    const group = groups.get(key);
-    if (group) group.push(entry);
-    else groups.set(key, [entry]);
-  }
-  const rankedCores = [...groups.values()].sort((a, b) =>
+  const rankedCores = versionsByCore(scored).sort((a, b) =>
     Math.max(...b.map(entry => entry.value)) - Math.max(...a.map(entry => entry.value)) ||
     a[0].index - b[0].index);
 
-  const selection: typeof scored = [];
+  const selection: ScoredOption[] = [];
   for (const group of rankedCores.slice(0, BASE_CORE_BUDGET)) {
-    selection.push(bestEvolved(group) ?? group.find(entry =>
-      !entry.option.choice.split(/[ ,]+/).some(token => GIMMICK_TOKENS.has(token))) ?? group[0]);
+    selection.push(mainVersion(group) ?? group[0]);
   }
   for (const group of rankedCores.slice(0, GIMMICK_CORE_BUDGET)) {
     for (const entry of group) {
@@ -62,9 +56,21 @@ function restrictCombined(
 
 const evolves = (choice: string): boolean => choice.split(/[ ,]+/).some(token => EVOLVE_TOKENS.has(token));
 
+export function versionsByCore(scored: ScoredOption[]): ScoredOption[][] {
+  const groups = new Map<string, ScoredOption[]>();
+  for (const entry of scored) {
+    const key = coreOf(entry.option.choice);
+    const group = groups.get(key);
+    if (group) group.push(entry);
+    else groups.set(key, [entry]);
+  }
+  return [...groups.values()];
+}
+
 // Without its Mega version a pair is misread: Aurora Veil needs the Snow that only Froslass-Mega's Snow Warning brings.
-const bestEvolved = <T extends { option: ChoiceOption; value: number }>(group: T[]): T | undefined =>
-  group.filter(entry => evolves(entry.option.choice)).sort((a, b) => b.value - a.value)[0];
+export const mainVersion = (group: ScoredOption[]): ScoredOption | undefined =>
+  group.filter(entry => evolves(entry.option.choice)).sort((a, b) => b.value - a.value)[0] ??
+  group.find(entry => versionRank(entry.option.choice) === 1);
 
 const partAt = (choice: string, slot: number): string => (choice.split(',')[slot] ?? '').trim();
 
@@ -77,12 +83,12 @@ const versionRank = (choice: string): number => evolves(choice) ? 2 : choice.spl
 
 function coverEveryMove(
   restricted: ChoiceOption[],
-  scored: { option: ChoiceOption; index: number; value: number }[],
+  scored: ScoredOption[],
   keep: (PlayedAction | null)[] | undefined,
   bounds: (SlotBound | null)[] | undefined,
 ): void {
   const allowed = keep && bounds ? new Set(rowsWithinBounds(scored.map(entry => entry.option), keep, bounds)) : null;
-  const better = (a: (typeof scored)[number], b: (typeof scored)[number]): boolean =>
+  const better = (a: ScoredOption, b: ScoredOption): boolean =>
     versionRank(a.option.choice) === versionRank(b.option.choice) ? a.value > b.value : versionRank(a.option.choice) > versionRank(b.option.choice);
   const slots = Math.max(...scored.map(entry => entry.option.choice.split(',').length));
   for (let slot = 0; slot < slots; slot++) {
@@ -92,7 +98,7 @@ function coverEveryMove(
     const covers = (choice: string): boolean => !evolving.has(moveAt(choice, slot)) || evolves(partAt(choice, slot));
     const standing = new Set(restricted
       .filter(option => (!allowed || allowed.has(option)) && covers(option.choice)).map(option => moveAt(option.choice, slot)));
-    const best = new Map<string, (typeof scored)[number]>();
+    const best = new Map<string, ScoredOption>();
     for (const entry of scored) {
       const id = moveAt(entry.option.choice, slot);
       if (!id || standing.has(id) || (allowed && !allowed.has(entry.option)) || !covers(entry.option.choice)) continue;
@@ -107,7 +113,7 @@ function coverEveryMove(
 function keepPlayedCore(
   options: ChoiceOption[],
   restricted: ChoiceOption[],
-  scored: { option: ChoiceOption; index: number; value: number }[],
+  scored: ScoredOption[],
   keep: (PlayedAction | null)[] | undefined,
   bounds: (SlotBound | null)[] | undefined,
 ): void {
