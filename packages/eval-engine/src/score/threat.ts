@@ -4,7 +4,7 @@ import { shiftsPriority } from '../sim-ask/index.ts';
 import { DamageContext, groundedIn } from './damage-context.ts';
 import { landingChance } from './move-accuracy.ts';
 import { damageModifiers } from './damage-modifiers.ts';
-import { damageStep, stepKey } from './damage-step.ts';
+import { damageStep, secondStrike, stepKey } from './damage-step.ts';
 import {
   abilityStab, keyedAnswers, landedKey, landedOrCatalog, stagedLanded, stagedPower, traitsOf, type Landed,
 } from './move-facts.ts';
@@ -115,8 +115,8 @@ function axisKey(context: DamageContext, attacker: Pokemon, defender: Pokemon, s
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
 
 // Level moves deal the user's level, halving moves half the target's HP; the reactive family and self-sacrifice stay 0.
-function fixedDamage(move: DexMove, attacker: Pokemon, defender: Pokemon): number {
-  if (HALVING_MOVES.has(move.id)) return Math.floor(defender.hp / 2);
+function fixedDamage(move: DexMove, attacker: Pokemon, hp: number): number {
+  if (HALVING_MOVES.has(move.id)) return Math.floor(hp / 2);
   switch (move.id) {
     case 'seismictoss':
     case 'nightshade':
@@ -163,11 +163,16 @@ function teraFloor(attacker: Pokemon, move: DexMove, type: string, power: number
   return tera === 'Stellar' ? !attacker.stellarBoostedTypes.includes(type) : tera === type;
 }
 
+export function fixedStrikes(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove): number[] {
+  const first = fixedDamage(move, attacker, defender.hp);
+  return first && secondStrike(context, attacker, defender, move) ? [first, fixedDamage(move, attacker, defender.hp - first)] : [first];
+}
+
 function landedFraction(attacker: Pokemon, defender: Pokemon, move: DexMove, use: Landed, context: DamageContext): number {
   const { battle } = context;
   const typeMod = typeModOf(context, attacker, defender, move, use);
   if (typeMod === null) return 0;
-  if (!use.basePower) return (use.simDamage ?? fixedDamage(move, attacker, defender)) / defender.maxhp;
+  if (!use.basePower) return (use.simDamage ?? fixedStrikes(context, attacker, defender, move).reduce((sum, hit) => sum + hit, 0)) / defender.maxhp;
   const stab = stabMultiplier(attacker, defender, move, use.type, battle);
   const physical = use.category === 'Physical';
   const defense = defenseStat(move, physical);

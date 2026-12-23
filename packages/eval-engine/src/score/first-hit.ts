@@ -3,9 +3,9 @@ import { callHandler, categoryAtUse, only, picksItsCategory } from '../sim-ask/i
 import { DamageContext, type Body, type FirstAnswer, type Pair } from './damage-context.ts';
 import type { Handler } from './damage-hooks.ts';
 import { effectivenessOn, modifiersOf, pairId, Question } from './damage-modifiers.ts';
-import { hitsSeveral } from './damage-step.ts';
+import { secondStrike } from './damage-step.ts';
 import { hitsFactor, landedOrCatalog, type Landed } from './move-facts.ts';
-import { defenseStat, type ThreatGetter } from './threat.ts';
+import { defenseStat, fixedStrikes, type ThreatGetter } from './threat.ts';
 import { typeModOf } from './type-hit.ts';
 
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
@@ -121,18 +121,10 @@ function mayEat(context: DamageContext, user: Body): boolean {
   });
 }
 
-function strikesAgain(user: Body, move: ActiveMove, spreadHit: boolean): boolean {
-  const ability = abilityOf(user);
-  if (!ability || !calls(ability, 'onPrepareHit')) return false;
-  const copy = Object.assign(Object.create(move) as ActiveMove, { spreadHit });
-  callHandler(ability.onPrepareHit!, only({}), [only({}), only({}), copy]);
-  return Number(copy.multihit) > 1;
-}
-
-interface Asked { context: DamageContext; pair: Pair; move: DexMove; use: Landed; full: boolean; eats: boolean; hits: number; spread: boolean }
+interface Asked { context: DamageContext; pair: Pair; move: DexMove; use: Landed; full: boolean; eats: boolean; hits: number }
 
 function shareOf({ context, pair, move, use, full, eats, hits }: Asked, question: Question, blocks: boolean): number {
-  if (!use.basePower) return blocks ? 0 : 1;
+  if (!use.basePower) return blocks ? 1 - 1 / hits : 1;
   const { gen } = context.battle;
   const typeMod = typeModOf(context, pair.user.mon, pair.foe.mon, move, use);
   if (typeMod === null) return 1;
@@ -151,10 +143,10 @@ function shareOf({ context, pair, move, use, full, eats, hits }: Asked, question
 }
 
 function askFirst(asked: Asked): FirstAnswer | null {
-  const { context, pair, move, use, full, hits, spread } = asked;
+  const { context, pair, move, use, full, hits } = asked;
   const question = new Question(context, pair).about(move, use, 0);
   const guard = guardOf(pair.foe, question, full);
-  const again = hits > 1 || strikesAgain(pair.user, question.active, spread);
+  const again = hits > 1;
   const told = shareOf(asked, question, !!guard?.blocks);
   const share = Math.abs(told - 1) < 1e-9 ? 1 : told;
   const stands = !!guard && !guard.blocks && (!again || guard.stands(1));
@@ -165,12 +157,12 @@ function askFirst(asked: Asked): FirstAnswer | null {
 const kept = new WeakMap<object, Map<string, FirstAnswer | null>>();
 
 function keptFirst(asked: Asked): FirstAnswer | null {
-  const { context, pair, move, use, full, eats, hits, spread } = asked;
+  const { context, pair, move, use, full, eats, hits } = asked;
   const { hooks } = context;
   let answers = kept.get(hooks);
   if (!answers) kept.set(hooks, answers = new Map());
   const body = ({ mon, abilityMuted, itemMuted }: Body) => `${abilityMuted}/${itemMuted}/${mon.transformed}`;
-  const key = `${pairId(pair)}|${body(pair.user)}|${body(pair.foe)}|${full}|${eats}|${hits}|${spread}` +
+  const key = `${pairId(pair)}|${body(pair.user)}|${body(pair.foe)}|${full}|${eats}|${hits}` +
     `|${move.id}/${use.type}/${use.category}/${use.basePower}/${use.powerMult ?? 1}`;
   let known = answers.get(key);
   if (known === undefined) {
@@ -180,6 +172,12 @@ function keptFirst(asked: Asked): FirstAnswer | null {
     if (hooks.version === version) answers.set(key, known);
   }
   return known;
+}
+
+function hitsOf(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove, use: Landed): number {
+  if (use.basePower) return hitsFactor(attacker, defender, move, use.basePower, context.battle) + secondStrike(context, attacker, defender, move);
+  const [first, second = 0] = fixedStrikes(context, attacker, defender, move);
+  return first ? 1 + second / first : 1;
 }
 
 /** The first use of the move as its target meets it at the HP fraction `hp`; undefined where it is a hit like any. */
@@ -196,8 +194,7 @@ export function firstHit(context: DamageContext, attacker: Pokemon, defender: Po
     const berry = itemOf(pair.foe);
     answer = keptFirst({
       context, pair, move, use, full, eats: cuts(berry) && mayEat(context, pair.user),
-      hits: move.multihit && use.basePower ? hitsFactor(attacker, defender, move, use.basePower, battle) : 1,
-      spread: hitsSeveral(context, attacker, defender, move),
+      hits: hitsOf(context, attacker, defender, move, use),
     });
     (pair.firsts ??= new Map()).set(name, answer);
   }

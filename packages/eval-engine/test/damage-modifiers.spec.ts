@@ -3,11 +3,11 @@ import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { damageHooks } from '../src/score/damage-hooks';
 import { axisFraction, boostedFraction, createMatchupCache, pairThreat, singleMoveFraction, threatGetter, type MatchupCache } from '../src/score/threat';
-import { FixedDice } from '../src/sim-ask';
 import {
   abilitiesOf, allOf, BEST_STATS, boardOf, entriesOf, holding, movesFor, place, sampleMoves, simDamage, slotsOf, sourceOf, topRolls, typedMoves, VIEWS, waysPast,
   type Board, type Entry, type Seat, type Way,
 } from './damage-board';
+import { categoryAtUse, FixedDice, picksItsCategory } from '../src/sim-ask';
 import { inGame } from './dice-sweep-support';
 import { set } from './move-oracle';
 import { battleOf, fingerprint } from './power-oracle';
@@ -381,6 +381,59 @@ describe('the stages a hit reads', { timeout: 600_000 }, () => {
   });
 });
 
+describe('the category a move picks and the second strike of Parental Bond', { timeout: 600_000 }, () => {
+  test.each(VIEWS.filter(({ name }) => /[789]|Champions/.test(name)))('$name: every move that picks its category, of users that lean both ways, into foes that lean both ways', view => {
+    const board = boardOf(view);
+    const { battle, battle: { dex }, seats } = board;
+    const pickers = dex.moves.all().filter(move => inGame(dex, move) && !move.isZ && !move.isMax && move.category !== 'Status' && picksItsCategory(dex, move.id)).map(move => move.id as string);
+    const [shared, wrong, seen] = [createMatchupCache('standard'), [] as string[], new Set<string>()];
+    const teras = dex.gen > 8 && !view.name.startsWith('Champions') ? [undefined, 'Steel', 'Stellar'] : [undefined];
+    const spreads = [800, 300].flatMap(atk => [200, 400].map(def => ({ user: { atk, spa: 1100 - atk }, foe: { def, spd: 600 - def } })));
+    for (const terastallized of teras) for (const stats of spreads) for (const [atk, spa] of [[0, 0], [4, 0], [0, 4], [-4, 0]]) for (const status of ['', 'brn']) {
+      board.reset();
+      const [user, foe] = [seats.user!, seats.foe!];
+      Object.assign(user.storedStats, stats.user);
+      Object.assign(foe.storedStats, stats.foe);
+      Object.assign(user.boosts, { atk, spa });
+      Object.assign(user, { terastallized, teraType: terastallized, status, moveSlots: slotsOf(pickers) });
+      const { hits = [] } = threatGetter(battle, shared)(user, foe);
+      for (const id of pickers) {
+        const [game, kept] = [simDamage(battle, user, foe, id), axisFraction(hits.find(hit => hit.id === id)!, user, foe) * foe.maxhp];
+        seen.add(`${id} ${categoryAtUse(battle, user, foe, id)}`);
+        if (!agree(game, kept)) wrong.push(`${id}, ${terastallized ?? 'no Tera'}, ${JSON.stringify(stats)}, ${atk}/${spa} ${status} | game ${game}, static ${kept.toFixed(1)}`);
+      }
+      Object.assign(user, { terastallized: undefined, stellarBoostedTypes: [] });
+      Object.assign(user.boosts, { atk: 0, spa: 0 });
+    }
+    expect(wrong).toEqual([]);
+    expect([...seen].sort()).toEqual(pickers.flatMap(id => (id === 'terastarstorm' || !teras[1] && id === 'terablast' ? [`${id} Special`] : [`${id} Physical`, `${id} Special`])).sort());
+  });
+
+  test.each(VIEWS.filter(({ name }) => /[6789]|Champions/.test(name)))('$name: every damaging move strikes a second time under Parental Bond where the simulator lets it', view => {
+    const board = boardOf(view);
+    const { battle, battle: { dex }, seats } = board;
+    const moves = dex.moves.all().filter(move => inGame(dex, move) && !move.isZ && !move.isMax && move.category !== 'Status' && !move.multihit).map(move => move.id as string);
+    const read = (id: string, ability: string, fallen: Fallen) => {
+      board.reset();
+      place(board, { kind: 'ability', id: ability, users: [] }, 'user');
+      leave(fallen, seats.userAlly, seats.foeAlly);
+      return [simDamage(battle, seats.user!, seats.foe!, id), singleMoveFraction(seats.user!, seats.foe!, id, battle) * seats.foe!.maxhp];
+    };
+    const wrong: string[] = [];
+    const strikes = new Map<number, number>();
+    for (const id of moves) for (const fallen of view.doubles ? ['nobody', 'a foe and the ally'] as const : ['nobody'] as const) {
+      const [bare, bond] = [read(id, 'noability', fallen), read(id, 'parentalbond', fallen)];
+      if (!bare[0] || !bare[1]) continue;
+      const [game, own] = [bond[0] / bare[0], bond[1] / bare[1]];
+      const share = Math.round(game * 4) / 4;
+      strikes.set(share, (strikes.get(share) ?? 0) + 1);
+      if (!agree(bond[0], own * bare[0])) wrong.push(`${id}, ${fallen} fell | game ${game.toFixed(3)}, static ${own.toFixed(3)}`);
+    }
+    expect(wrong).toEqual([]);
+    expect([...strikes.keys()].sort()).toEqual(dex.gen === 6 ? [1, 1.5, 2] : [1, 1.25, 1.5, 2]);
+  });
+});
+
 const TWO: [game: string, format: string][] = [['singles', 'gen9customgame'], ['doubles', 'gen9doublescustomgame']];
 const spread = (species: string, extra: Partial<PokemonSet> = {}): PokemonSet => set(species, ['splash'], { evs: { hp: 0, atk: 252, def: 0, spa: 252, spd: 0, spe: 0 }, ...extra });
 
@@ -416,6 +469,14 @@ const STAGES: Scene9[] = [
   { title: 'Liquidation of an Unaware Quagsire into Arcanine at +2 Defense', user: spread('Quagsire', { ability: 'Unaware' }), foe: spread('Arcanine', { ability: 'Intimidate' }), move: 'liquidation', set: raise(1, 'def') },
 ];
 
+const CATEGORY_AND_BOND: Scene9[] = [
+  { title: 'Photon Geyser of Necrozma-Dusk-Mane into Blissey', user: spread('Necrozma-Dusk-Mane', { ability: 'Prism Armor' }), foe: spread('Blissey', { ability: 'Natural Cure' }), move: 'photongeyser' },
+  { title: 'Photon Geyser of Necrozma-Dawn-Wings into Blissey', user: spread('Necrozma-Dawn-Wings', { ability: 'Prism Armor' }), foe: spread('Blissey', { ability: 'Natural Cure' }), move: 'photongeyser' },
+  { title: 'Shell Side Arm of Slowbro-Galar into Blissey', user: spread('Slowbro-Galar', { ability: 'Own Tempo' }), foe: spread('Blissey', { ability: 'Natural Cure' }), move: 'shellsidearm' },
+  { title: 'Body Slam of Kangaskhan-Mega into Dondozo', user: spread('Kangaskhan-Mega', { ability: 'Parental Bond' }), foe: spread('Dondozo', { ability: 'Oblivious' }), move: 'bodyslam' },
+  { title: 'Seismic Toss of Kangaskhan-Mega into Dondozo', user: spread('Kangaskhan-Mega', { ability: 'Parental Bond' }), foe: spread('Dondozo', { ability: 'Oblivious' }), move: 'seismictoss' },
+];
+
 function sceneOf({ user, foe, partner, set: setUp }: Scene9, format: string): Battle {
   const battle = battleOf(format, [user, partner ?? splash('Blissey')], [foe, splash('Blissey')]);
   topRolls(battle);
@@ -438,7 +499,7 @@ describe.each(TWO)('Future Sight, %s', (_game, format) => {
 });
 
 describe('scenes of a single hit, against the simulator\'s own damage', () => {
-  test.each(inBoth([...PAST_IMMUNITY, ...TYPE_AND_ROOM, ...STAGES]))('$title', scene => {
+  test.each(inBoth([...PAST_IMMUNITY, ...TYPE_AND_ROOM, ...STAGES, ...CATEGORY_AND_BOND]))('$title', scene => {
     const battle = sceneOf(scene, scene.format);
     const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
     const [own, game] = [fractionNow(battle, user, foe, scene.move) * foe.maxhp, simDamage(battle, user, foe, scene.move)];

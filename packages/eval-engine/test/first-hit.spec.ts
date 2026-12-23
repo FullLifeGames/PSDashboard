@@ -245,7 +245,7 @@ function compare(board: Board, entry: Entry, way: Way, moveId: string, found: Fo
   const blow = firstBlow(steady / BAR, 1, first) * BAR;
   found.plays += 1;
   if (Math.abs(taken / steady - 1) > 0.02) found.spoke.add(entry.id);
-  if (way.user !== 'parentalbond' && Math.abs(blow - taken) > 0.03 * Math.max(taken, steady)) found.wrong.push(`${name} | first over steady: game ${(taken / steady).toFixed(3)}, clocks ${(blow / steady).toFixed(3)}`);
+  if (Math.abs(blow - taken) > 0.03 * Math.max(taken, steady)) found.wrong.push(`${name} | first over steady: game ${(taken / steady).toFixed(3)}, clocks ${(blow / steady).toFixed(3)}`);
   const small = Math.floor(steady / 6);
   setUp(board, entry, way, move, small);
   strike(board, moveId);
@@ -267,7 +267,6 @@ const WAYS: Way[] = [
 const UNREAD: Record<string, string> = {
   colorchange: 'the hit changes the type every later one meets', enigmaberry: 'a heal, which the clocks take from moves alone',
 };
-const SECOND_OF_BOND = /(disguise|iceface).*Parental Bond/;
 const SINCE: Record<string, number> = { colorchange: 3, disguise: 7, enigmaberry: 4, focussash: 4, iceface: 8, multiscale: 5, shadowshield: 7, sturdy: 5, terashell: 9 };
 
 function onceIn({ dex }: Battle): string[] {
@@ -296,7 +295,7 @@ describe('the first hit of the Dex, against the simulator', { timeout: 600_000 }
       const twice = [...kinds(entry).map(id => `twice ${dex.moves.get(id).type}`), 'twice Physical', 'twice Special'].map(key => moves.get(key)).filter(move => move !== undefined);
       for (const move of new Set(twice)) compare(board, entry, { name: 'two hits' }, move, found);
     }
-    const unread = (line: string) => line.split(' ')[1] in UNREAD || SECOND_OF_BOND.test(line);
+    const unread = (line: string) => line.split(' ')[1] in UNREAD;
     expect(found.wrong.filter(line => !unread(line))).toEqual([]);
     expect([...found.spoke].sort()).toEqual(onceIn(battle));
     expect(found.plays).toBeGreaterThan(200);

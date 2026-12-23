@@ -140,7 +140,7 @@ export function place({ battle, seats }: Board, { kind, id }: Entry, seat: Seat,
 
 export function simDamage(battle: Battle, user: Pokemon, foe: Pokemon, moveId: string): number {
   const move: ActiveMove = battle.dex.getActiveMove(moveId);
-  const kept = [user, foe].map(body => ({ body, item: body.item, itemState: body.itemState, volatiles: { ...body.volatiles }, hp: body.hp, boosts: { ...body.boosts }, ability: { ...body.abilityState } }));
+  const kept = [user, foe].map(body => ({ body, item: body.item, itemState: body.itemState, volatiles: { ...body.volatiles }, hp: body.hp, boosts: { ...body.boosts }, stellarBoostedTypes: [...body.stellarBoostedTypes], ability: { ...body.abilityState } }));
   battle.setActiveMove(move, user, foe);
   battle.singleEvent('ModifyType', move, null, user, foe, move, move);
   battle.singleEvent('ModifyMove', move, null, user, foe, move, move);
@@ -149,7 +149,13 @@ export function simDamage(battle: Battle, user: Pokemon, foe: Pokemon, moveId: s
   battle.runEvent('TryPrimaryHit', foe, user, move);
   move.spreadHit = move.target.startsWith('allAdjacent') && user.getMoveTargets(move, foe).targets.length > 1;
   move.willCrit = false;
-  const damage = battle.runEvent('TryHit', foe, user, move) ? battle.actions.getDamage(user, foe, move, true) : 0;
+  if (user.ability === 'parentalbond') battle.runEvent('PrepareHit', user, foe, move);
+  let damage = 0;
+  for (move.hit = 1; move.hit <= (move.multihitType ? 2 : 1); move.hit++) {
+    const strike = battle.runEvent('TryHit', foe, user, move) && battle.actions.getDamage(user, foe, move, true);
+    damage += Number(strike || 0);
+    foe.hp -= Number(strike || 0);
+  }
   battle.clearActiveMove();
   for (const { body, ability, ...rest } of kept) {
     Object.assign(body, rest);
@@ -157,7 +163,7 @@ export function simDamage(battle: Battle, user: Pokemon, foe: Pokemon, moveId: s
   }
   battle.log.length = 0;
   battle.sentLogPos = 0;
-  return typeof damage === 'number' ? damage : 0;
+  return damage;
 }
 
 export interface Way { name: string; set(board: Board): void }
