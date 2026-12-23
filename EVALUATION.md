@@ -49,6 +49,8 @@ A move the log shows books to the body that used it: a Pledge combination or Rou
 
 A guessed set assembles as one unit. Published sets are scored against the revealed evidence, the winner fills the unrevealed slots, and pairwise vetoes trim the marginal fills: a big attack the set's boost does not serve falls (a Swords Dance Cobalion never guesses Body Press), an orphaned defense boost falls with its payoff, same-type redundancy collapses, and a Choice or Assault Vest guess suppresses guessed status moves. The stats panel and the simulator run the same guesser, and "Analyze game" waits for the Smogon fetches.
 
+Where the log or the format declares the Item Clause (VGC and Pokémon Champions, singles and doubles), a team never plays an item more often than the clause allows. A revealed, edited or sheet item stays first, then an item the evidence points to (a Choice Scarf the move order proved, the Heavy-Duty Boots and Protective Pads tells, a mask or orb the species requires), then the guess of the Pokémon with the largest usage share for the item, counted among the items the log and its teammates leave open to it (a species the usage file does not list has its published set alone and goes first), then team order. The others take their next guess as if the item were ruled out, so the published set, the moves and the vetoes follow the item they end with; a Pokémon whose list ends there plays no item. Mega Stones and Z-Crystals count like every other item, as in the simulator's validator. Formats without the clause (Doubles OU, Smogon singles, Custom Games) keep each guess.
+
 Details: [EVALUATION-DETAILS.md](./EVALUATION-DETAILS.md#usage-and-set-guesses).
 
 ### Fitted spreads and inferred Scarf

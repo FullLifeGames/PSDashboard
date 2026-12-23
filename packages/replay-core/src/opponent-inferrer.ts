@@ -21,6 +21,7 @@ import { watchSilentItems } from './inference/silent-items.ts';
 import { rocksMayMiss } from './inference/rocks-tell.ts';
 import { applyItemTells, noteItemTell } from './inference/contact-tell.ts';
 import { arg, fromEffect, identOf, readLine, type LogLine } from './inference/log-line.ts';
+import { itemClauseLimit } from './team/inferred-items.ts';
 import { toId } from './ids.ts';
 import { dexOf, logRules, type RulesDex } from './rules-dex.ts';
 import { normalizeLineEndings } from './line-endings.ts';
@@ -187,7 +188,8 @@ export function inferOpponentTeam(rawLog: string, opponentSide: 'p1' | 'p2' = 'p
   noteSheetIdentities(dex, sheetSetsOf(log, opponentSide, dex) ?? [], state.pokemonMap);
   dropAmbiguousNicknames(dex, state.pokemonMap);
 
-  return { pokemon: Array.from(state.pokemonMap.values()) };
+  const itemLimit = itemClauseLimit(log);
+  return { pokemon: Array.from(state.pokemonMap.values()), ...(itemLimit === undefined ? {} : { itemLimit }) };
 }
 
 // Switching into Stealth Rock without chip damage tells Heavy-Duty Boots; Gen 8 on, not where an ability explains it.

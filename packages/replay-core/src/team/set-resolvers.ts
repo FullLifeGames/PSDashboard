@@ -126,7 +126,6 @@ export function buildSheetSet(
   };
 }
 
-/** Scores every published set against the revealed evidence; the winner fills the unrevealed slots as one unit. */
 export function selectCuratedFor(dex: RulesDex, info: RevealedPokemonInfo, smogonSet: SmogonSet, usageSet: SpeciesUsageSet | null): CuratedSet | null {
   const seen = info.moves.filter(move => move.source === 'revealed' || move.source === 'manual');
   return smogonSet ? selectCuratedSet([smogonSet, ...(smogonSet.alternatives ?? [])], {
@@ -145,7 +144,6 @@ export function selectCuratedFor(dex: RulesDex, info: RevealedPokemonInfo, smogo
   }) : null;
 }
 
-/** The item by precedence: known, move-order inference, the protocol's tell, then the curated set and usage. */
 export function resolveItem(
   info: RevealedPokemonInfo, curated: CuratedSet | null, usageSet: SpeciesUsageSet | null, smogonSet: SmogonSet, inferredItem = '',
   tellItem = '',
@@ -299,7 +297,6 @@ function cleanItem(replayItem: string, fallback: string): string {
   return itemSetValue(replayItem) || fallback;
 }
 
-// `primary` defines the set; `fill` only tops it up to four moves.
 function mergeMoveLists(fill: string[], primary: string[]): string[] {
   const result = [...primary];
   for (const move of fill) {

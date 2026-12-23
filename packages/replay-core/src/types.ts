@@ -378,4 +378,6 @@ export interface RevealedPokemonInfo {
 /** The team info of one side: its Pokemon, each with its knowledge sources. */
 export interface OpponentTeamInfo {
   pokemon: RevealedPokemonInfo[];
+  /** The Item Clause of the game: how many bodies may hold one item; absent without the clause. */
+  itemLimit?: number;
 }
