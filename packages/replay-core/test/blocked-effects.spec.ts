@@ -324,3 +324,47 @@ describe('a status move that reached its aim', () => {
     expect(ruledOut(log, 'p2', 'Florges')).toEqual([]);
   });
 });
+
+describe('the damage of a sandstorm rules out Cloud Nine and Air Lock on every body of the field', () => {
+  const GOLDUCK = mon('Golduck', 'Damp');
+  const SMEARGLE = mon('Smeargle', 'Own Tempo', ['Sandstorm', 'Gastro Acid']);
+  const cloudNine = (log: string, side: 'p1' | 'p2') => {
+    expect(log).toMatch(/\|-damage\|p2a: [^\n]*\[from\] Sandstorm/);
+    return ruledOut(log, side, 'Golduck').includes('cloudnine');
+  };
+  const pair = (p1: PlayBody[], p2: PlayBody[], turns: { p1: string; p2: string }[], format = SINGLES) => play({ format, p1, p2, turns });
+
+  test('singles: on the damaged body and on its foe', () => {
+    expect(cloudNine(pair([SMEARGLE, FILLER], [GOLDUCK, FILLER], [{ p1: 'move 1', p2: 'move 1' }]), 'p2')).toBe(true);
+    expect(cloudNine(pair([{ ...GOLDUCK, moves: ['Sandstorm'] }, FILLER], [FILLER, FILLER], [{ p1: 'move 1', p2: 'move 1' }]), 'p1')).toBe(true);
+  });
+
+  test.each([['Doubles OU and VGC SV', DOUBLES], ['Champions VGC', CHAMPIONS]])('%s: on the partner and on a foe', (_name, format) => {
+    const turn = [{ p1: 'move 1, move 1', p2: 'move 1, move 1' }];
+    expect(cloudNine(pair([SMEARGLE, FILLER], [FILLER, GOLDUCK], turn, format), 'p2')).toBe(true);
+    expect(cloudNine(pair([SMEARGLE, GOLDUCK], [FILLER, mon('Sylveon', 'Pixilate')], turn, format), 'p1')).toBe(true);
+  });
+
+  test('a body that left before the damage, or came in after it, keeps the ability', () => {
+    const left = pair([SMEARGLE, FILLER], [GOLDUCK, FILLER], [{ p1: 'move 1', p2: 'switch 2' }]);
+    expect(cloudNine(left, 'p2')).toBe(false);
+    const later = pair([mon('Smeargle', 'Own Tempo', ['Sandstorm', 'Rain Dance']), FILLER], [FILLER, GOLDUCK], [{ p1: 'move 1', p2: 'move 1' }, { p1: 'move 2', p2: 'switch 2' }]);
+    expect(cloudNine(later, 'p2')).toBe(false);
+  });
+
+  test('a body whose ability Gastro Acid suppresses keeps it (singles, doubles)', () => {
+    expect(cloudNine(pair([SMEARGLE, FILLER], [GOLDUCK, FILLER], [{ p1: 'move 2', p2: 'move 1' }, { p1: 'move 1', p2: 'move 1' }]), 'p2')).toBe(false);
+    const turns = [{ p1: 'move 2 2, move 1', p2: 'move 1, move 1' }, { p1: 'move 1, move 1', p2: 'move 1, move 1' }];
+    expect(cloudNine(pair([SMEARGLE, FILLER], [FILLER, GOLDUCK], turns, DOUBLES), 'p2')).toBe(false);
+  });
+
+  test('Neutralizing Gas on the field: the sandstorm hurts beside a Cloud Nine it turned off', () => {
+    const log = pair([mon('Weezing-Galar', 'Neutralizing Gas', ['Sandstorm']), FILLER], [mon('Golduck', 'Cloud Nine'), FILLER], [{ p1: 'move 1', p2: 'move 1' }]);
+    expect(cloudNine(log, 'p2')).toBe(false);
+  });
+
+  test('the damaged foe shares its nickname with a body of the other side: only the body that stands loses the ability', () => {
+    const log = pair([{ ...FILLER, moves: ['Sandstorm'] }, { ...GOLDUCK, name: 'Twin' }], [mon('Sylveon', 'Pixilate', ['Splash'], { name: 'Twin' }), FILLER], [{ p1: 'move 1', p2: 'move 1' }]);
+    expect(cloudNine(log, 'p1')).toBe(false);
+  });
+});

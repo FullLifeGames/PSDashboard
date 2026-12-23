@@ -201,7 +201,7 @@ function locksOf(state: InferrerState, reader: Reader, abilities: string[], limi
 }
 
 function proveLock(state: InferrerState, { dex, info, body, scene }: Reader, nickname: string, locks: string[]) {
-  (info.struggles ??= []).push({ locks, lockOnly: true, scene });
+  (info.struggles ??= []).push({ locks, lockOnly: true, scene, blockedMoveIds: [] });
   for (const item of dex.items.all()) if (item.exists && !locks.includes(item.id)) ruleOut(state, nickname, 'items', item.id);
   if (locks.length > 1) return;
   const detail = `Struggled while ${dex.moves.get(body.lockedInto!).name} was blocked`;
@@ -220,8 +220,9 @@ function readStruggle(state: InferrerState, watch: StruggleWatch, body: Standing
   if (explains(reader, held, ability, body.spent)) {
     const scene = { ...reader.scene, ...(held ? { item: held } : {}), ...(ability ? { ability } : {}) };
     // Encore on a blocked move blocks every move of the game: any set struggles.
-    const anySet = blockedMoves(dex, scene)!.size === clickableMoves(dex).length;
-    if (open > 0 && !anySet && locks.abilities.length === 0) (info.struggles ??= []).push({ locks: locks.items, scene });
+    const blockedMoveIds = [...blockedMoves(dex, scene)!];
+    const anySet = blockedMoveIds.length === clickableMoves(dex).length;
+    if (open > 0 && !anySet && locks.abilities.length === 0) (info.struggles ??= []).push({ locks: locks.items, scene, blockedMoveIds });
   } else if (locks.items.length > 0 && locks.abilities.length === 0) proveLock(state, reader, nickname, locks.items);
   else if (locks.items.length === 0 && locks.abilities.length > 0) {
     for (const id of abilities) if (!locks.abilities.includes(id)) ruleOut(state, nickname, 'abilities', id);

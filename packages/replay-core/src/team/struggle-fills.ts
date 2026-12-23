@@ -1,13 +1,12 @@
 import { toId } from '../ids.ts';
 import type { RulesDex } from '../rules-dex.ts';
 import type { MoveCandidate } from '../set-coherence.ts';
-import { blockedMoves } from '../sim-ask/blocked-moves.ts';
 import type { RevealedPokemonInfo } from '../types.ts';
 
 /** Whether a set with this item and move can struggle as logged: an item that locks explains it with any moves. */
 export function fitsStruggles(dex: RulesDex, info: RevealedPokemonInfo, item: string): (moveName: string) => boolean {
   const blocks = (info.struggles ?? []).filter(reading => !reading.lockOnly && !reading.locks.includes(toId(item)))
-    .flatMap(reading => blockedMoves(dex, reading.scene) ?? []);
+    .map(reading => new Set(reading.blockedMoveIds));
   return moveName => blocks.every(blocked => blocked.has(dex.moves.get(moveName).id));
 }
 

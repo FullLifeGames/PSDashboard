@@ -332,6 +332,7 @@ export interface StruggleReading {
   /** Nothing the log shows explains it: the item is one of `locks`. */
   lockOnly?: true;
   scene: BlockScene;
+  blockedMoveIds: string[];
 }
 
 /** What the app knows of one Pokemon of a side, each field with its knowledge source. */

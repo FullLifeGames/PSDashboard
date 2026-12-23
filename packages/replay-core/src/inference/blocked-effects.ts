@@ -28,6 +28,8 @@ export const blockedSkips = (): number => skipCount;
 
 interface Cause { source: string; effect: SceneEffect; route: EffectScene['route']; move?: string; ability?: string }
 
+interface Reading { target: string; causes: Cause[]; unsure?: boolean }
+
 const BOUNDARIES = new Set(['move', 'switch', 'drag', 'turn', 'upkeep', 'cant', 'faint', 'replace']);
 
 function watchOf(state: InferrerState): BlockedWatch {
@@ -101,7 +103,7 @@ export function moveTypeMayShift(state: InferrerState, moveName: string): boolea
   return !!state.blockedWatch?.typeShift || !!move.isZ || !!move.isMax || toId(moveName) !== move.id || Object.keys(move).some(key => /^on\w*ModifyType/.test(key));
 }
 
-function hitCauseOf(state: InferrerState, target: string, effect: SceneEffect): { target: string; causes: Cause[]; unsure?: boolean } | null {
+function hitCauseOf(state: InferrerState, target: string, effect: SceneEffect): Reading | null {
   const pending = state.pendingMove;
   const move = pending ? dexOf(state).moves.get(pending.moveName) : null;
   if (!pending || !move?.exists || move.category === 'Status') return null;
@@ -109,7 +111,7 @@ function hitCauseOf(state: InferrerState, target: string, effect: SceneEffect): 
   return { target, causes: open ? [] : [{ source: pending.attacker, effect, route: 'primary', move: move.id }], unsure: open };
 }
 
-function statusCausesOf(state: InferrerState, target: string, effect: SceneEffect, moveName: string): { target: string; causes: Cause[]; unsure?: boolean } {
+function statusCausesOf(state: InferrerState, target: string, effect: SceneEffect, moveName: string): Reading {
   const pending = state.pendingMove!;
   const move = dexOf(state).moves.get(moveName);
   const aimed = keyOf(state.lastMoveTarget.get(pending.attacker) ?? '') === keyOf(target);
@@ -126,7 +128,7 @@ function weatherOf(state: InferrerState, line: LogLine): SceneEffect | null {
   return weather.exists && weather.effectType === 'Weather' ? { kind: 'weather', id: weather.id } : null;
 }
 
-function causesOf(state: InferrerState, watch: BlockedWatch, line: LogLine): { target: string; causes: Cause[]; unsure?: boolean } | null {
+function causesOf(state: InferrerState, watch: BlockedWatch, line: LogLine): Reading | null {
   const target = arg(line, 1);
   const weather = weatherOf(state, line);
   if (target && weather) return { target, causes: [{ source: '', effect: weather, route: 'weather' }] };
@@ -164,9 +166,9 @@ function sourceAbilities(state: InferrerState, ident: string): string[] | null {
 
 type HitState = Pick<SceneBody, 'item' | 'types' | 'volatiles'>;
 
-interface Holder { ident: string; species: string; role: 'self' | 'partner' }
+interface Holder { ident: string; species: string; role: 'self' | 'partner' | 'bystander' }
 
-function typesOf(state: InferrerState, mon: NonNullable<ReturnType<typeof clientPokemon>>): string[] | undefined {
+function typesOf(state: InferrerState, mon: ClientPokemon): string[] | undefined {
   // Client facts: its own `types` getter needs the species in its Generations, which hide the Past ones.
   const own: string[] = [...dexOf(state).species.get(mon.speciesForme).types];
   let types = own;
@@ -205,10 +207,11 @@ const sameSide = (left: string, right: string): boolean => identOf(left)?.side =
 function sceneOf(watch: BlockedWatch, question: Question, cause: Cause, source: SceneBody, guard: Guard): EffectScene {
   const { effectTarget, holder, partner, targetState } = question;
   const own = holder.role === 'self';
+  const suppressor = holder.role === 'bystander' ? { species: holder.species, ability: guard.ability } : null;
   return {
     target: { species: effectTarget.species, ability: own ? guard.ability : '', ...targetState, ...(guard.item ? { item: guard.item } : {}) },
     partner: partner ? { species: partner.species, ability: own ? '' : guard.ability } : undefined,
-    source, effect: cause.effect, route: cause.route, move: cause.move, ability: cause.ability, weather: watch.weather,
+    source: suppressor ?? source, effect: cause.effect, route: cause.route, move: cause.move, ability: cause.ability, weather: watch.weather,
     ...(partner && cause.source && sameSide(cause.source, effectTarget.ident) ? { fromAlly: true } : {}),
     ...(cause.effect.kind === 'hit' ? { terrain: watch.terrain, fields: [...watch.fields].sort() } : {}),
   };
@@ -248,11 +251,20 @@ function holderOf(state: InferrerState, watch: BlockedWatch, ident: string, role
   return { holder: { ident, species: mon.speciesForme, role }, nickname };
 }
 
+type ClientPokemon = NonNullable<ReturnType<typeof clientPokemon>>;
+
+// The log's ident for the position; the client's own ident lacks the slot letter.
+const positionOf = (mon: ClientPokemon): string => `p${mon.side.n + 1}${String.fromCharCode(97 + mon.slot)}: ${mon.name}`;
+
 function allyOf(state: InferrerState, ident: string): string | null {
   const mon = clientPokemon(state, ident);
   const ally = mon?.side.active.find(other => other && other !== mon && !other.fainted);
-  // The log's ident for the position; the client's own ident lacks the slot letter.
-  return ally ? `${identOf(ident)?.side}${String.fromCharCode(97 + ally.slot)}: ${ally.name}` : null;
+  return ally ? positionOf(ally) : null;
+}
+
+function bystandersOf(state: InferrerState, watch: BlockedWatch, damaged: string) {
+  const standing = state.hitWalk!.battle[state.opponentSide].active.flatMap(mon => (mon ? [positionOf(mon)] : []));
+  return standing.filter(ident => keyOf(ident) !== keyOf(damaged)).flatMap(ident => holderOf(state, watch, ident, 'bystander') ?? []);
 }
 
 function ruleOutAbilities(state: InferrerState, watch: BlockedWatch, question: Question, nickname: string, causes: readonly Cause[]) {
@@ -260,7 +272,8 @@ function ruleOutAbilities(state: InferrerState, watch: BlockedWatch, question: Q
   if (!candidates || candidates.size === 0) return;
   const dex = dexOf(state);
   const hit = causes.some(cause => cause.effect.kind === 'hit');
-  const refused = [...candidates].filter(id => (!hit || mayRefuseHit(dex, id)) && refuses(state, watch, question, [{ ability: dex.abilities.get(id).name }], causes));
+  const mayRefuse = (id: string) => (question.holder.role === 'bystander' ? !!dex.abilities.get(id).suppressWeather : !hit || mayRefuseHit(dex, id));
+  const refused = [...candidates].filter(id => mayRefuse(id) && refuses(state, watch, question, [{ ability: dex.abilities.get(id).name }], causes));
   if (refused.length === 0) return;
   if (refused.length >= candidates.size) {
     contradictionCount++;
@@ -286,7 +299,7 @@ function ruleOutItems(state: InferrerState, watch: BlockedWatch, question: Quest
 }
 
 function situationOf(state: InferrerState, watch: BlockedWatch, target: string, withPartner: boolean) {
-  const own = holderOf(state, watch, target, 'self');
+  const own = identOf(target)?.side === state.opponentSide ? holderOf(state, watch, target, 'self') : null;
   const species = (ident: string) => clientPokemon(state, ident)?.speciesForme ?? '';
   const effectTarget: Holder = own?.holder ?? { ident: target, species: species(target), role: 'self' };
   const allyIdent = withPartner && state.hitWalk?.battle.gameType !== 'singles' ? allyOf(state, target) : null;
@@ -300,22 +313,31 @@ function readable(state: InferrerState): boolean {
   return !!walk && !walk.neutralized && dexOf(state).gen >= 3 && !state.freeAbilities;
 }
 
+// A cause that is the body itself (Close Combat, a reflected Intimidate) proves nothing about a guard against others.
+const provesNothing = (state: InferrerState, { target, causes }: Reading): boolean =>
+  causes.length === 0 || causes.some(cause => cause.source && keyOf(cause.source) === keyOf(target)) || illusionPossible(state) || partyMayHideIllusion(state);
+
+function ruleOutBy(state: InferrerState, watch: BlockedWatch, { target, causes }: Reading, inferred: boolean) {
+  const [cause] = causes;
+  const weather = cause.route === 'weather';
+  const { own, effectTarget, ally, partner } = situationOf(state, watch, target, !weather);
+  if (!effectTarget.species) return;
+  const targetState = cause.effect.kind === 'hit' ? hitStateOf(state, effectTarget.ident) : effectStateOf(state, effectTarget.ident, cause.effect);
+  const question = { effectTarget, partner, targetState };
+  for (const entry of [own, ally, ...(weather ? bystandersOf(state, watch, target) : [])]) {
+    if (entry) ruleOutAbilities(state, watch, { ...question, holder: entry.holder }, entry.nickname, causes);
+  }
+  if (inferred) ruleOutItems(state, watch, { ...question, holder: effectTarget }, causes);
+}
+
 /** Call once per line after the client read it: a landed effect rules out the abilities the simulator refuses. */
 export function watchBlockedEffects(state: InferrerState, line: LogLine) {
   const watch = watchOf(state);
   track(state, watch, line);
   if (!readable(state)) return;
   const read = causesOf(state, watch, line);
-  if (!read || identOf(read.target)?.side !== state.opponentSide) return;
+  const inferred = identOf(read?.target)?.side === state.opponentSide;
+  if (!read || (!inferred && read.causes[0]?.route !== 'weather')) return;
   if (read.unsure || partyMayHideIllusion(state)) skipCount++;
-  // A cause that is the body itself (Close Combat, a reflected Intimidate) proves nothing about a guard against others.
-  if (read.causes.length === 0 || read.causes.some(cause => cause.source && keyOf(cause.source) === keyOf(read.target)) || illusionPossible(state) || partyMayHideIllusion(state)) return;
-  const [cause] = read.causes;
-  const { own, effectTarget, ally, partner } = situationOf(state, watch, read.target, cause.route !== 'weather');
-  if (!effectTarget.species) return;
-  const targetState = cause.effect.kind === 'hit' ? hitStateOf(state, effectTarget.ident) : effectStateOf(state, effectTarget.ident, cause.effect);
-  const question = { effectTarget, partner, targetState };
-  if (own) ruleOutAbilities(state, watch, { ...question, holder: own.holder }, own.nickname, read.causes);
-  if (ally) ruleOutAbilities(state, watch, { ...question, holder: ally.holder }, ally.nickname, read.causes);
-  ruleOutItems(state, watch, { ...question, holder: effectTarget }, read.causes);
+  if (!provesNothing(state, read)) ruleOutBy(state, watch, read, inferred);
 }

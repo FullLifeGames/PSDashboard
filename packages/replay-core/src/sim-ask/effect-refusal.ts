@@ -95,7 +95,7 @@ function standUnderField(battle: Battle, scene: EffectScene) {
   if (scene.weather) battle.field.setWeather(scene.weather, source);
   if (scene.terrain) battle.field.setTerrain(scene.terrain, source);
   for (const id of scene.fields ?? []) battle.field.addPseudoWeather(id, source);
-  const standing = (scene.weather ? battle.field.isWeather(scene.weather) : true) && (scene.terrain ? battle.field.isTerrain(scene.terrain) : true)
+  const standing = (scene.weather ? battle.field.weather === scene.weather : true) && (scene.terrain ? battle.field.isTerrain(scene.terrain) : true)
     && (scene.fields ?? []).every(id => !!battle.field.pseudoWeather[id]);
   if (!standing) throw new Error('the twin cannot stand under the field of the scene');
 }
