@@ -63,6 +63,16 @@ describe('usePlayedAtView', () => {
     expect(result.current?.p2).toEqual({ kind: 'move', name: 'Protect', recorded: history[0].p2SlotChoices![1] });
   });
 
+  test.each([['singles', false], ['doubles', true]] as const)('%s: a switch Pursuit caught on its way out seeds no pick', (_mode, doubles) => {
+    const log = [
+      '|-activate|p1a: Gengar|move: Pursuit', '|move|p2a: Tyranitar|Pursuit|p1a: Gengar|[from] Pursuit',
+      '|-damage|p1a: Gengar|0 fnt', '|faint|p1a: Gengar',
+    ];
+    const { result } = renderHook(() => usePlayedAtView(args({ doubles, snapshots: snapshotsWith(3, log) })));
+    expect(result.current?.p1).toBeNull();
+    expect(result.current?.p2?.name).toBe('Pursuit');
+  });
+
   test('singles keep the side pick and carry no slots', () => {
     const log = ['|move|p1a: Kyurem|Ice Beam|p2a: Garchomp', '|move|p2a: Garchomp|Earthquake|p1a: Kyurem'];
     const { result } = renderHook(() => usePlayedAtView(args({ snapshots: snapshotsWith(3, log) })));

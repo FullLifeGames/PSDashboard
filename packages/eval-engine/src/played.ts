@@ -1,10 +1,10 @@
 import { dexOf, formatRules, toId, undisguisedLog, type GameRules, type RulesDex, type SideId, type TurnSnapshot } from '@fulllifegames/replay-core';
-import { normalizeLineEndings, normalizeLines } from './line-endings.ts';
+import { normalizeLines } from './line-endings.ts';
 import { ownLines } from './branch/relayed-move.ts';
 import { isPivotMove } from './pivot-moves.ts';
 import { detectSacks as detectSacksOfLf, type SackInfo } from './turn-analysis/sacks.ts';
 import {
-  activationLines, closeHold, fellMark, holdOf, loggedMoves, orderTrack, trackLine, trackOrder,
+  activationLines, closeHold, fellMark, holdOf, loggedMoves, noteLeaving, orderTrack, trackLine, trackOrder,
   type FellMark, type FellTrack, type GimmickPin, type Hold, type HeldMark, type OrderTrack,
 } from './played-marks.ts';
 
@@ -21,6 +21,8 @@ export interface PlayedAction {
   kind: 'move' | 'switch';
   /** Move name, or the incoming Pokémon's nickname for switches. */
   name: string;
+  /** A switch the body was knocked out on the way out of: the move that did it; `name` is then empty. */
+  caughtBy?: string;
   /** Switches: the species (matching fallback when the nickname differs). */
   species?: string;
   tera?: boolean;
@@ -133,6 +135,15 @@ function noteSwitch(scan: PlayedScan, side: SideId, ref: string, species: string
   scan.settled[side] = true;
 }
 
+function noteFaint(scan: PlayedScan, side: SideId, caught: PlayedAction | undefined, fell: NonNullable<PlayedTurn['fell']>, mark: () => FellMark): void {
+  if (!caught) {
+    fell[side] = [mark()];
+    return;
+  }
+  scan.actions[side] = caught;
+  scan.settled[side] = scan.fainted[side] = true;
+}
+
 const namedClick = (name: string, pin: GimmickPin): PlayedAction =>
   ({ kind: 'move', name, tera: pin.tera, ...(pin.mega ? { mega: true } : {}), ...(pin.ultra ? { ultra: true } : {}) });
 
@@ -186,8 +197,9 @@ export function parsePlayedActions(lines: string[], rules: GameRules): PlayedTur
     const tag = parts[1];
     if (!tag) continue;
     const side = sideOf(parts[2] ?? '');
+    const caught = noteLeaving(scan.order, scan.dex, parts);
     if (side && tag === 'faint' && unsettled(scan, side)) {
-      fell[side] = [fellMark(track, parts[2] ?? '', activations)];
+      noteFaint(scan, side, caught, fell, () => fellMark(track, parts[2] ?? '', activations));
     }
     trackLine(track, line, parts);
     if (side) notePlayedLine(scan, tag, side, parts, () => startHold(track, parts[2] ?? '', activations, parts, gimmickOf(scan, side)));
@@ -252,6 +264,15 @@ function noteDoublesMove(scan: DoublesScan, ref: SlotRef, parts: string[]): void
   scan.settled[ref.side][ref.slot] = true;
 }
 
+function noteDoublesFaint(scan: DoublesScan, ref: SlotRef, caught: PlayedAction | undefined, fell: Record<SideId, (FellMark | null)[]>, mark: () => FellMark): void {
+  if (!caught) {
+    fell[ref.side][ref.slot] = mark();
+    return;
+  }
+  scan.slots[ref.side][ref.slot] = caught;
+  scan.settled[ref.side][ref.slot] = true;
+}
+
 function noteDoublesSwitch(scan: DoublesScan, ref: SlotRef, parts: string[]): void {
   if (scan.settled[ref.side][ref.slot]) return;
   const species = (parts[3] ?? '').split(',')[0].trim();
@@ -294,13 +315,15 @@ export function parsePlayedActionsDoubles(lines: string[], rules?: GameRules): P
   const activations = activationLines(turn);
   const track: FellTrack = { moves: [], speedMoved: false };
   const fell: Record<SideId, (FellMark | null)[]> = { p1: [null, null], p2: [null, null] };
-  for (const line of ownLines(turn, dexOrNewest(rules))) {
+  const dex = dexOrNewest(rules);
+  for (const line of ownLines(turn, dex)) {
     const parts = line.split('|');
     const tag = parts[1];
     if (!tag) continue;
     const ref = slotOf(parts[2] ?? '');
+    const caught = noteLeaving(scan.order, dex, parts);
     if (ref && ref.slot <= 1 && tag === 'faint' && !scan.settled[ref.side][ref.slot]) {
-      fell[ref.side][ref.slot] = fellMark(track, parts[2] ?? '', activations);
+      noteDoublesFaint(scan, ref, caught, fell, () => fellMark(track, parts[2] ?? '', activations));
     }
     trackLine(track, line, parts);
     if (ref && ref.slot <= 1) {
@@ -327,31 +350,4 @@ export function parsePlayedActionsDoubles(lines: string[], rules?: GameRules): P
   };
 }
 
-/** The lines strictly between `|turn|N` and `|turn|N+1`, unlike a TurnSnapshot's `log` chunk (grouped by snapshot). */
-export function turnEvents(rawLog: string, turn: number): string[] {
-  const lines = normalizeLineEndings(rawLog).split('\n');
-  const start = lines.indexOf(`|turn|${turn}`);
-  if (start < 0) return [];
-  const events: string[] = [];
-  for (let index = start + 1; index < lines.length; index++) {
-    if (lines[index].startsWith('|turn|')) break;
-    events.push(lines[index]);
-  }
-  return events;
-}
-
-/** `result[turn]` holds that turn's events, split in one pass. */
-export function allTurnEvents(rawLog: string): string[][] {
-  const byTurn: string[][] = [];
-  let current: string[] | null = null;
-  for (const line of undisguisedLog(rawLog).split('\n')) {
-    const match = line.match(/^\|turn\|(\d+)/);
-    if (match) {
-      current = [];
-      byTurn[parseInt(match[1], 10)] = current;
-      continue;
-    }
-    current?.push(line);
-  }
-  return byTurn;
-}
+export { allTurnEvents, turnEvents } from './turn-events.ts';

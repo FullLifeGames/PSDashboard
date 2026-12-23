@@ -1,7 +1,7 @@
 import type { HeldSlot, NoChoiceSlot, SideAnalysis } from '../analysis.ts';
 import type { KoOddsInfo } from '../types.ts';
 import { actedLabel, splitCombinedLabel, standInSlots } from '../turn-analysis/played-match.ts';
-import { heldWords } from './held-words.ts';
+import { caughtWords, heldWords } from './held-words.ts';
 import { chanceGapText, winDeltaText, winPctText } from '../winprob.ts';
 
 export const phrase = (label: string): string => {
@@ -86,6 +86,7 @@ export const playedLabel = (side: SideAnalysis): string => actedLabel(side.playe
 export const partnerWas = (owner: string, side: SideAnalysis): string => {
   const [slot] = side.noChoiceSlots!;
   const subject = side.noChoiceSlots!.length === 1 && slot.name ? slot.name : `${owner} partner`;
+  if (slot.reason === 'caught') return caughtWords(slot.move!, subject);
   return `${subject} was ${slot.reason === 'fell' ? NEVER_ACTED_WORDS : GAME_ENDED_WORDS}`;
 };
 

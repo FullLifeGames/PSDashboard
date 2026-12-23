@@ -73,8 +73,9 @@ export interface TurnSensitivity {
 
 export interface NoChoiceSlot {
   slot: number;
-  reason: 'fell' | 'ended';
+  reason: 'fell' | 'ended' | 'caught';
   name?: string;
+  move?: string;
 }
 
 export interface HeldSlot {

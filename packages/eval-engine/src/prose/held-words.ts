@@ -9,3 +9,5 @@ export function heldWords(entry: HeldSlot, name: string): string {
   if (entry.named && entry.reason.startsWith('move: ')) return `${entry.reason.slice('move: '.length)} stopped ${entry.named}`;
   return `${name} ${WORDS[entry.reason] ?? 'could not move'}`;
 }
+
+export const caughtWords = (move: string, name: string): string => `${move} caught ${name} on its way out`;

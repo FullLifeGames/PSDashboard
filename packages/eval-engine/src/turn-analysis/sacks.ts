@@ -2,6 +2,7 @@
 
 import { dexOf, type GameRules, type RulesDex, type TurnSnapshot, toId, type SideId } from '@fulllifegames/replay-core';
 import { CHANCE_CANT } from '../dice-events.ts';
+import { loggedMoves, noteLeaving, orderTrack, trackOrder, type OrderTrack } from '../played-marks.ts';
 
 /** A Pokémon fed to the opponent on purpose or nearly dead; the shape flags tell which gate (grading.ts) applies. */
 export interface SackInfo {
@@ -35,7 +36,7 @@ function sackForFaint(
   name: string,
   snapshotBefore: TurnSnapshot,
   entered: Entered,
-  dragged: Set<string>,
+  notFed: Set<string>,
 ): SackInfo | undefined {
   const nameId = toId(name);
   const snapshotSide = side === 'p1' ? snapshotBefore.p1 : snapshotBefore.p2;
@@ -50,7 +51,7 @@ function sackForFaint(
   if (fed && fed.hpFraction > SACK_HP_THRESHOLD) {
     return { name, species: fed.species, hpFraction: fed.hpFraction, healthy: true };
   }
-  if (!fed && !dragged.has(`${side}${slot}`) && pokemon &&
+  if (!fed && !notFed.has(`${side}${slot}`) && pokemon &&
     pokemon.hpPercent / 100 > SACK_HP_THRESHOLD) {
     return { name, species: pokemon.speciesForme, hpFraction: pokemon.hpPercent / 100, stayed: true };
   }
@@ -65,13 +66,19 @@ const isEntryHazard = (dex: RulesDex, effect: string): boolean => {
 interface SackScan {
   dex: RulesDex;
   entered: Entered;
-  /** Slots force-dragged in this turn: a drag is never a deliberate feed. */
-  dragged: Set<string>;
+  notFed: Set<string>;
+  order: OrderTrack;
   rolled: Map<string, 'miss' | 'cant'>;
   /** A move line has passed: later switch-ins are pivots or replacements, not the switch phase. */
   moved: boolean;
   switchPhase: Set<string>;
   hazardFell: Set<string>;
+}
+
+function noteCaughtSlot(scan: SackScan, line: string): void {
+  const parts = line.split('|');
+  if (noteLeaving(scan.order, scan.dex, parts)) scan.notFed.add((parts[2] ?? '').slice(0, 3));
+  trackOrder(scan.order, parts, loggedMoves([line]).length > 0);
 }
 
 function noteSackLine(scan: SackScan, line: string): boolean {
@@ -87,7 +94,7 @@ function noteSackLine(scan: SackScan, line: string): boolean {
   }
   const dragMatch = line.match(/^\|drag\|(p[12][a-d]):/);
   if (dragMatch) {
-    scan.dragged.add(dragMatch[1]);
+    scan.notFed.add(dragMatch[1]);
     return true;
   }
   const hazardMatch = line.match(/^\|-damage\|(p[12][a-d]): [^|]*\|0 fnt\|\[from\] ([^|]+)/);
@@ -120,9 +127,10 @@ export function detectSacks(
   const fallen: Record<SideId, { name: string; sack: SackInfo | null }[]> = { p1: [], p2: [] };
   const scan: SackScan = {
     dex: dexOf(rules),
-    entered: new Map(), dragged: new Set(), rolled: new Map(), moved: false, switchPhase: new Set(), hazardFell: new Set(),
+    entered: new Map(), notFed: new Set(), order: orderTrack(), rolled: new Map(), moved: false, switchPhase: new Set(), hazardFell: new Set(),
   };
   for (const line of events) {
+    noteCaughtSlot(scan, line);
     if (noteSackLine(scan, line)) continue;
     const match = line.match(/^\|faint\|(p[12])([a-d]):\s*(.+)$/);
     if (!match) continue;
@@ -133,7 +141,7 @@ export function detectSacks(
 }
 
 function faintShape(side: SideId, slot: string, name: string, snapshotBefore: TurnSnapshot, scan: SackScan): SackInfo | null {
-  const sack = sackForFaint(side, slot, name, snapshotBefore, scan.entered, scan.dragged);
+  const sack = sackForFaint(side, slot, name, snapshotBefore, scan.entered, scan.notFed);
   if (!sack) return null;
   const ref = `${side}${slot}`;
   const roll = scan.rolled.get(ref);

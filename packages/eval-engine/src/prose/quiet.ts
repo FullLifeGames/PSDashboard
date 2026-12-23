@@ -7,8 +7,8 @@ export const QUIET_TURN_BEST = "A quiet turn: both sides played the engine's pre
 export const NEITHER_MISTAKE = 'Neither side made a mistake.';
 export const BOTH_BEST = "Both sides played the engine's preferred line.";
 
-// A body knocked out before it moved, or a slot without a choice, played no whole row: it gets no "played the line".
-const playedWhole = (side: TurnAnalysis['p1']): boolean => side.neverActed !== true && !side.noChoiceSlots?.length;
+const playedWhole = (side: TurnAnalysis['p1']): boolean =>
+  side.neverActed !== true && !side.noChoiceSlots?.length && !side.playedRaw?.caughtBy;
 
 function onlyMoverBest(analysis: TurnAnalysis, playerNames: [string, string]): string | null {
   const sides = [['p1', playerNames[0]], ['p2', playerNames[1]]] as const;
