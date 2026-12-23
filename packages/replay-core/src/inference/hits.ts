@@ -10,7 +10,6 @@ import { toId } from '../ids.ts';
 import { standingScreens } from '../dex-facts/index.ts';
 
 // A hit counts once per target: a second damage line of the move, a crit and every [from]-attributed line drop it.
-// Singles and doubles alike, unlike the parser's damage observations (singles only).
 
 type ClientPokemon = NonNullable<ReturnType<Battle['getPokemon']>>;
 
@@ -43,12 +42,13 @@ export interface HitWalk {
   /** Neutralizing Gas appeared: from then on any ability may be off. */
   neutralized: boolean;
   format: string;
+  fullBeforeHit: boolean;
 }
 
 function newWalk(state: InferrerState): HitWalk {
   const tierLine = state.lines.find(line => line.cmd === 'tier');
   const tier = tierLine ? arg(tierLine, 1) : '';
-  return { battle: new Battle(generationsFor(tier)), pending: null, hits: new Map(), swapped: new Set(), neutralized: false, format: tier };
+  return { battle: new Battle(generationsFor(tier)), pending: null, hits: new Map(), swapped: new Set(), neutralized: false, format: tier, fullBeforeHit: false };
 }
 
 // The client keeps the raised stat on the `protosynthesis` or `quarkdrive` volatile (`stat` 'atk').
@@ -174,6 +174,10 @@ export function collectHits(state: InferrerState, line: LogLine) {
   noteMoveLine(walk, state, line);
   if (line.cmd === '-enditem') noteItemEnd(walk, line);
   noteSwaps(walk, line);
+  if (line.cmd === '-damage') {
+    const mon = walk.battle.getPokemon(arg(line, 1) as ClientIdent);
+    walk.fullBeforeHit = !!mon && mon.maxhp > 0 && mon.hp >= mon.maxhp;
+  }
   if (namesEffect(line, 'Neutralizing Gas')) walk.neutralized = true;
   try {
     // Copies: the client's handlers must not change what the next handler reads.
