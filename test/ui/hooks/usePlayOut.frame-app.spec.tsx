@@ -6,12 +6,13 @@ import { evalResult, rankedChoice } from '../fixtures/eval-result';
 import { singlesReplay } from '../fixtures/replay';
 import { stubReplayFetch } from '../fixtures/network';
 import { realReplayWorkerClient } from '../fixtures/worker';
+import { SIX, startedRecord } from '../fixtures/new-game';
 import type { AppController } from '../../../src/hooks/useAppController';
 
 const worker = vi.hoisted(() => ({ current: null as null | ReturnType<typeof import('../fixtures/worker').realReplayWorkerClient> }));
 vi.mock('../../../src/hooks/useReplayWorker', () => ({ useReplayWorker: () => worker.current!.client }));
 
-const live = vi.hoisted(() => ({ app: null as null | (() => AppController), evaluations: [] as string[] }));
+const live = vi.hoisted(() => ({ app: null as null | (() => AppController), evaluations: [] as string[], answers: Infinity, held: [] as (() => void)[] }));
 vi.mock('../../../src/lib/eval/worker-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../src/lib/eval/worker-client')>();
   class ScriptedEvalWorkerClient {
@@ -19,6 +20,12 @@ vi.mock('../../../src/lib/eval/worker-client', async (importOriginal) => {
       const sim = live.app?.().ctx.branch.simState ?? null;
       const forced = !!sim && sim.p1ForceSwitches.some(Boolean);
       live.evaluations.push(forced ? 'forced' : 'normal');
+      if (sim?.p1MovesBySlot.every(moves => moves.length === 1 && moves[0].name === 'Swords Dance')) {
+        const all = [rankedChoice(sim.p1MovesBySlot.map(() => 'move swordsdance').join(', '), 'Swords Dance', 0.3)];
+        const answer = evalResult('singles', { perSide: { p1: all, p2: all } });
+        if (live.answers-- > 0) return answer;
+        return new Promise<EvalResult>(resolve => { live.held.push(() => resolve(answer)); });
+      }
       if (forced) {
         const target = sim!.p1SwitchesBySlot[0].find(option => !option.fainted)!;
         return evalResult('singles', {
@@ -48,6 +55,7 @@ beforeEach(() => {
   stubReplayFetch([singlesReplay()]);
   window.history.replaceState(null, '', '/');
   live.evaluations = [];
+  live.answers = Infinity;
 });
 
 afterEach(() => {
@@ -102,3 +110,50 @@ describe('a play-out with the frame parked behind the tip', () => {
     act(() => app().engine.playOutControls.stopPlayOut());
   }, 240_000);
 });
+
+const dancers = (slots: number) => Array.from({ length: slots }, () => ({ ...SIX[4], moves: ['Swords Dance'] }));
+
+async function newGame(format: string, slots: number) {
+  const record = await startedRecord(format, dancers(slots));
+  const { result } = renderHook(() => useAppController());
+  live.app = () => result.current;
+  await act(async () => { await result.current.ctx.newGame.startGame(record); });
+  const leads = Array.from({ length: slots }, () => 'Snorlax');
+  act(() => result.current.board.deviation.startLeadVariation({ p1: leads, p2: leads }));
+  await waitFor(() => expect(result.current.board.timeline.liveTip).toBe(true), { timeout: 60_000 });
+  return { app: () => result.current };
+}
+
+type App = Awaited<ReturnType<typeof newGame>>['app'];
+
+async function playOutTwoTurns(app: App, played: () => number, view: number) {
+  const before = played();
+  live.answers = 2;
+  act(() => app().engine.playOutControls.startPlayOut());
+  await waitFor(() => expect(played()).toBeGreaterThanOrEqual(before + 2), { timeout: 120_000 });
+  expect(app().board.timeline.viewTurn).toBe(view);
+  act(() => app().engine.playOutControls.stopPlayOut());
+  await waitFor(() => expect(app().transients.playOut).toBeNull(), { timeout: 60_000 });
+  await waitFor(() => expect(app().ctx.branch.executing).toBe(false));
+  live.answers = Infinity;
+  await act(async () => { for (const release of live.held.splice(0)) release(); });
+  expect(app().board.timeline.viewTurn).toBe(view);
+}
+
+describe.each([['singles', 'gen9customgame', 1], ['doubles', 'gen9doublescustomgame', 2]] as const)(
+  'Let it play out leaves the view where it is, %s', (_, format, slots) => {
+    const turns = (app: App) => () => app().ctx.newGame.record!.turns;
+
+    test('from the tip of a new game: the game grows, the view stays', async () => {
+      const { app } = await newGame(format, slots);
+      await playOutTwoTurns(app, turns(app), 1);
+    }, 240_000);
+
+    test('from an earlier turn of a game: the variation grows, the view stays', async () => {
+      const { app } = await newGame(format, slots);
+      await playOutTwoTurns(app, turns(app), 1);
+      act(() => app().board.timeline.navigateTo({ turn: 2, line: 'main' }));
+      await playOutTwoTurns(app, () => app().ctx.branch.history.length, 2);
+      expect(app().board.timeline.viewLine).toBe('variation');
+    }, 240_000);
+  });

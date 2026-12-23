@@ -37,8 +37,8 @@ type Wiring = Omit<PlayOutInputs, 'playOut' | 'setPlayOut' | 'setPlayOutNotice' 
 function wiring(overrides: Partial<Wiring> = {}): Wiring {
   return {
     tip: { key: 'variation:3' }, tipEvalStatus: 'idle', liveTip: true, viewingVariation: true, atEndPosition: false,
-    viewT0: false, viewTurn: 3, tipTurn: 3, fastPlayOut: false,
-    navigateTo: vi.fn(), holdTipFollow: vi.fn(), setNavSeek: vi.fn(), executing: false, branchPreparing: false,
+    viewT0: false, viewTurn: 3, fastPlayOut: false,
+    navigateTo: vi.fn(), setNavSeek: vi.fn(), executing: false, branchPreparing: false,
     getBattle: vi.fn(() => ({ ended: false }) as unknown as ReturnType<PlayOutInputs['getBattle']>),
     executeTurn: vi.fn(async () => {}), executeError: null, handleEvaluate: vi.fn(), applyEvalChoice: vi.fn(() => true),
     requestDeviation: vi.fn(),
@@ -171,7 +171,7 @@ describe('usePlayOut', () => {
     expect(result.current.transients.playOut).toMatchObject({ executed: 1, turns: 0 });
   });
 
-  test('an ended battle finishes the run and leaves the frame where it stands after played turns', async () => {
+  test('an ended battle finishes the run and leaves pointer and frame where they stand after played turns', async () => {
     const { evaluation, setPrefs } = evaluationOf({});
     const { result, rerender, wired } = setup(evaluation);
     act(() => result.current.playOut.startPlayOut());
@@ -183,15 +183,14 @@ describe('usePlayOut', () => {
     expect(result.current.transients.playOut).toBeNull();
     expect(result.current.transients.playOutNotice).toEqual({ text: 'Play-out finished: the battle ended after 1 turn.', watchTurn: 3 });
     expect(setPrefs).not.toHaveBeenCalled();
-    expect(wired.navigateTo).toHaveBeenCalledWith({ turn: 3, line: 'variation' }, { seek: false, internal: true, toFrame: true });
-    expect((wired.navigateTo as ReturnType<typeof vi.fn>).mock.calls.every(([, opts]) => opts?.seek !== true)).toBe(true);
+    expect(wired.navigateTo).not.toHaveBeenCalled();
   });
 
-  test('a run that played no turn leaves the pointer alone and a navigation interrupt moves nothing', () => {
+  test('a run that played no turn leaves the pointer alone', () => {
     const { evaluation } = evaluationOf({});
     const { result, wired } = setup(evaluation);
     act(() => result.current.playOut.startPlayOut());
-    act(() => result.current.transients.stopPlayOutRef.current?.({ navigated: true }));
+    act(() => result.current.transients.stopPlayOutRef.current?.());
     expect(result.current.transients.playOut).toBeNull();
     expect(wired.navigateTo).not.toHaveBeenCalled();
   });
@@ -238,19 +237,6 @@ describe('usePlayOut', () => {
     expect(updater(null)).toEqual({ turn: 0, seq: 1, play: true });
   });
 
-  test('stopping hands the view back and holds the tip-follow of the timeline for the turn in flight, user stop and navigation alike', () => {
-    const { evaluation } = evaluationOf({});
-    const { result, wired } = setup(evaluation);
-    act(() => result.current.playOut.startPlayOut());
-    act(() => result.current.transients.stopPlayOutRef.current?.());
-    expect(wired.holdTipFollow).toHaveBeenCalledTimes(1);
-
-    const again = setup(evaluation);
-    act(() => again.result.current.playOut.startPlayOut());
-    act(() => again.result.current.transients.stopPlayOutRef.current?.({ navigated: true }));
-    expect(again.wired.holdTipFollow).toHaveBeenCalledTimes(1);
-  });
-
   describe('a stop with a turn in flight', () => {
     const inFlight = () => {
       const { evaluation } = evaluationOf({});
@@ -262,38 +248,27 @@ describe('usePlayOut', () => {
       return { ...hook, done };
     };
 
-    test('keeps the run active and holds the tip-follow, then finishes when the turn landed', () => {
+    test('keeps the run active, then finishes when the turn landed', () => {
       const { result, rerender, wired, done } = inFlight();
       act(() => result.current.transients.stopPlayOutRef.current?.());
-      expect(result.current.transients.playOut).toMatchObject({ active: true, turns: 1, stopping: { navigated: false } });
+      expect(result.current.transients.playOut).toMatchObject({ active: true, turns: 1, stopping: expect.anything() });
       expect(result.current.transients.playOutNotice).toBeNull();
       expect(result.current.transients.playOutRef.current).toEqual(expect.objectContaining({ active: true }));
-      expect(wired.holdTipFollow).toHaveBeenCalledTimes(1);
-      expect(wired.navigateTo).not.toHaveBeenCalled();
 
       rerender({ evaluation: done, wiring: wired });
       expect(result.current.transients.playOut).toBeNull();
       expect(result.current.transients.playOutNotice).toEqual({ text: 'Play-out stopped: 1 turn played (they stay in the variation).', watchTurn: 3 });
-      expect(wired.navigateTo).toHaveBeenCalledTimes(1);
-      expect(wired.navigateTo).toHaveBeenCalledWith({ turn: 3, line: 'variation' }, { seek: false, internal: true, toFrame: true });
+      expect(wired.navigateTo).not.toHaveBeenCalled();
     });
 
-    test('a navigation during the stop, or one that stops the run itself, finishes it without moving the pointer', () => {
-      const first = inFlight();
-      act(() => first.result.current.transients.stopPlayOutRef.current?.());
-      act(() => first.result.current.transients.stopPlayOutRef.current?.({ navigated: true }));
-      first.rerender({ evaluation: first.done, wiring: first.wired });
-      expect(first.result.current.transients.playOut).toBeNull();
-      expect(first.wired.navigateTo).not.toHaveBeenCalled();
-
-      const second = inFlight();
-      act(() => second.result.current.transients.stopPlayOutRef.current?.({ navigated: true }));
-      expect(second.result.current.transients.playOut).toMatchObject({ active: true, stopping: { navigated: true } });
-      expect(second.wired.holdTipFollow).toHaveBeenCalledTimes(1);
-      second.rerender({ evaluation: second.done, wiring: second.wired });
-      expect(second.result.current.transients.playOut).toBeNull();
-      expect(second.result.current.transients.playOutNotice?.text).toBe('Play-out stopped: 1 turn played (they stay in the variation).');
-      expect(second.wired.navigateTo).not.toHaveBeenCalled();
+    test('a second stop, by a navigation, changes nothing: the run ends once, when the turn landed', () => {
+      const { result, rerender, wired, done } = inFlight();
+      act(() => result.current.transients.stopPlayOutRef.current?.());
+      act(() => result.current.transients.stopPlayOutRef.current?.());
+      rerender({ evaluation: done, wiring: wired });
+      expect(result.current.transients.playOut).toBeNull();
+      expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped: 1 turn played (they stay in the variation).');
+      expect(wired.navigateTo).not.toHaveBeenCalled();
     });
 
     test('plays nothing more while it waits: a finished evaluation is left alone', () => {
@@ -316,7 +291,7 @@ describe('usePlayOut', () => {
       const done = evaluationOf({ status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation;
       rerender({ evaluation: done, wiring: wired });
       rerender({ evaluation: done, wiring: { ...wired, executing: true } });
-      act(() => result.current.transients.stopPlayOutRef.current?.({ navigated: true }));
+      act(() => result.current.transients.stopPlayOutRef.current?.());
       await act(async () => { refuse('Earthquake is disabled for Garchomp right now.'); });
       expect(result.current.transients.playOut).toBeNull();
       expect(result.current.transients.playOutNotice?.text).toContain('the turn could not be played');
@@ -518,7 +493,7 @@ function useRunHarness(kind: FormatKind, forcedAt: number[], endAfterTurns: numb
     playOut: transients.playOut, setPlayOut: transients.setPlayOut, setPlayOutNotice: transients.setPlayOutNotice,
     playOutProcessedRef: transients.playOutProcessedRef, playOutRef: transients.playOutRef, stopPlayOutRef: transients.stopPlayOutRef,
     evaluation, fastPlayOut: false, tip, tipEvalStatus, liveTip, viewingVariation: true, atEndPosition: false,
-    viewT0: false, viewTurn, tipTurn, holdTipFollow: vi.fn(), navigateTo: vi.fn(), setNavSeek: vi.fn(),
+    viewT0: false, viewTurn, navigateTo: vi.fn(), setNavSeek: vi.fn(),
     executing, executeError: null, branchPreparing: false,
     getBattle: () => ({ ended: turns >= endAfterTurns }) as never,
     executeTurn: async () => { land('turn'); await Promise.resolve(); return null; },

@@ -67,12 +67,12 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
   const { replayData, snapshots } = ctx.replay;
   const { branching, variationStartTurn, history, stopBranch } = ctx.branch;
   const { evaluation, branchWindowOpenRef } = ctx;
-  const { interruptPlayOut, clearDraftChoices, setPendingConfirm, setPlayOut, setPlayOutNotice, setDraftChoices } = transients;
+  const { interruptPlayOut, clearDraftChoices, setPendingConfirm, setPlayOut, setPlayOutNotice, setDraftChoices, playOutRef } = transients;
 
   const timeline = useTimeline({
     replayId: replayData?.id, snapshots, branching, variationStartTurn, history,
     interruptPlayOut, onNavigate: clearDraftChoices, variationEnded: branching && (ctx.branch.simState?.ended ?? false),
-    executing: ctx.branch.executing,
+    playingOut: !!transients.playOut?.active,
   });
   const evalResultMatchesView = evaluation.resultTag === null || evaluation.resultTag === timeline.evalViewKey;
   const liveEvalStatus: typeof evaluation.status =
@@ -87,8 +87,10 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
   const { restorePointer } = timeline;
   const { landRef } = ctx;
   useEffect(() => {
-    landRef.current = turn => restorePointer({ turn, line: 'main' }, null);
-  }, [landRef, restorePointer]);
+    landRef.current = turn => {
+      if (!playOutRef.current) restorePointer({ turn, line: 'main' }, null);
+    };
+  }, [landRef, restorePointer, playOutRef]);
   const { maxTurn, setViewTurn, setViewLine, setVariationScores, resetPointer } = timeline;
 
   const discardVariation = useCallback(() => {

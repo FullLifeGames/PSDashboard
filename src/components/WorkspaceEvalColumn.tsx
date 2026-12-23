@@ -125,6 +125,7 @@ export function WorkspaceEvalColumn({ app, replayData }: WorkspaceColumnProps) {
   const { usageStats, setAssumptions } = app.ctx.smogon;
   const { startPlayOut, stopPlayOut, watchFrom } = app.engine.playOutControls;
   const { statsP1Info, statsP2Info } = app.ctx.knowledge;
+  const game = app.ctx.newGame.record;
   return (
     <div className="ps-main-right">
       {evalAvailable && <EvalSection app={app} replayData={replayData} />}
@@ -136,6 +137,7 @@ export function WorkspaceEvalColumn({ app, replayData }: WorkspaceColumnProps) {
           ended={viewingVariation ? atVariationEnd : atEndPosition}
           viewTurn={viewTurn}
           atTurnZero={viewT0}
+          joinsGame={game !== null && variationSpan === null && viewTurn === gameTipTurn(game)}
           startDisabled={branchPreparing || usageStats.loading || setAssumptions.loading}
           fastPlayOut={fastPlayOut}
           onStartPlayOut={startPlayOut}

@@ -138,8 +138,8 @@ function usePlayLayer(
     pendingConfirm, fastPlayOut, leadPicksRef,
   } = transients;
   const {
-    liveTip, viewingVariation, atEndPosition, viewT0, viewTurn, tipTurn,
-    holdTipFollow, navigateTo, setNavSeek, evalViewKey, tip,
+    liveTip, viewingVariation, atEndPosition, viewT0, viewTurn,
+    navigateTo, setNavSeek, evalViewKey, tip,
   } = board.timeline;
   const {
     branchPreparing, handleSetChoice, requestDeviation, setBranchDivergence, startLeadVariation, setVariationNotice,
@@ -163,7 +163,7 @@ function usePlayLayer(
   const playOutControls = usePlayOut({
     playOut, setPlayOut, setPlayOutNotice, playOutProcessedRef, playOutRef, stopPlayOutRef,
     evaluation, fastPlayOut, tip, tipEvalStatus: board.tipEvalStatus, liveTip, viewingVariation, atEndPosition, viewT0,
-    viewTurn, tipTurn, holdTipFollow, navigateTo, setNavSeek,
+    viewTurn, navigateTo, setNavSeek,
     executing, executeError, branchPreparing, getBattle, executeTurn, handleEvaluate, applyEvalChoice: walk.applyEvalChoice,
     requestDeviation, startLeadVariation, leadPicksRef, setVariationNotice,
   });

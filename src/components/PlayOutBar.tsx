@@ -9,6 +9,7 @@ interface PlayOutBarProps {
   ended?: boolean;
   viewTurn: number;
   atTurnZero?: boolean;
+  joinsGame?: boolean;
   startDisabled: boolean;
   fastPlayOut: boolean;
   onStartPlayOut: () => void;
@@ -43,8 +44,14 @@ function RunningRow({ fastPlayOut, stopping, onStopPlayOut }: Pick<PlayOutBarPro
   );
 }
 
-function StartRow({ viewTurn, atTurnZero, startDisabled, fastPlayOut, onStartPlayOut, onFastPlayOutChange }: Pick<PlayOutBarProps,
-  'viewTurn' | 'atTurnZero' | 'startDisabled' | 'fastPlayOut' | 'onStartPlayOut' | 'onFastPlayOutChange'>) {
+const startTitle = (joinsGame: boolean | undefined): string =>
+  `The engine plays both sides' best moves from the turn you are viewing until the game ends. The view stays on this turn. ${
+    joinsGame
+      ? 'The new turns join the game: press play in the battle window to see them. Stop any time; played turns stay in the game.'
+      : 'When it stops, press Watch to see the new turns. Stop any time; played turns stay in the variation.'}`;
+
+function StartRow({ viewTurn, atTurnZero, joinsGame, startDisabled, fastPlayOut, onStartPlayOut, onFastPlayOutChange }: Pick<PlayOutBarProps,
+  'viewTurn' | 'atTurnZero' | 'joinsGame' | 'startDisabled' | 'fastPlayOut' | 'onStartPlayOut' | 'onFastPlayOutChange'>) {
   return (
     <>
       <button
@@ -52,7 +59,7 @@ function StartRow({ viewTurn, atTurnZero, startDisabled, fastPlayOut, onStartPla
         className="ps-btn"
         onClick={onStartPlayOut}
         disabled={startDisabled}
-        title="The engine plays BOTH sides' best moves from the position you are viewing until the game ends. The view stays on this turn while it runs; when it stops, press play (or Watch) to see the finished line. Stop anytime; played turns stay in the variation."
+        title={startTitle(joinsGame)}
         style={{ padding: '3px 10px', fontSize: 11, borderColor: 'rgba(240,199,107,0.5)' }}
       >
         &#9658; Let it play out
@@ -76,7 +83,7 @@ function StartRow({ viewTurn, atTurnZero, startDisabled, fastPlayOut, onStartPla
 }
 
 export function PlayOutBar({
-  playOut, playOutNotice, hasVariation, ended = false, viewTurn, atTurnZero = false, startDisabled, fastPlayOut,
+  playOut, playOutNotice, hasVariation, ended = false, viewTurn, atTurnZero = false, joinsGame, startDisabled, fastPlayOut,
   onStartPlayOut, onStopPlayOut, onWatchFrom, onFastPlayOutChange,
 }: PlayOutBarProps) {
   return (
@@ -87,7 +94,7 @@ export function PlayOutBar({
         ? <span style={{ fontSize: 11, color: '#8fa3bd' }}>The game ended at this position: nothing left to play out.</span>
         : (
           <StartRow
-            viewTurn={viewTurn} atTurnZero={atTurnZero} startDisabled={startDisabled} fastPlayOut={fastPlayOut}
+            viewTurn={viewTurn} atTurnZero={atTurnZero} joinsGame={joinsGame} startDisabled={startDisabled} fastPlayOut={fastPlayOut}
             onStartPlayOut={onStartPlayOut} onFastPlayOutChange={onFastPlayOutChange}
           />
         )}
