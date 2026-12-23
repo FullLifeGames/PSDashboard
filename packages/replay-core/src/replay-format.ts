@@ -5,7 +5,7 @@ import { generationsFor } from './format-generations.ts';
 import type { ReplayData, TurnSnapshot } from './types.ts';
 import type { SmogonUsageStats } from './smogon/stats-types.ts';
 import { toId } from './ids.ts';
-import { calcModOf, customGameOf, dexOf, simFormats, type GameRules } from './rules-dex.ts';
+import { calcModOf, customGameOf, dexOf, dexOfFormat, simFormats, type GameRules } from './rules-dex.ts';
 import { normalizeLineEndings } from './line-endings.ts';
 
 type ReplayFormatSource = Partial<Pick<ReplayData, 'id' | 'format' | 'formatid' | 'log'>>;
@@ -182,22 +182,29 @@ function logShowsSecondSleep(log: string): boolean {
   return false;
 }
 
-// Custom-game bases only: a real ladder format is its own rule authority (gen3ou has it, gen9ou bans sleep moves).
-// The |rule| lines decide; a log with none (video-reconstructed) gets the singles default unless a second sleep shows.
-function sleepClauseSuffix(rawLog: string | undefined, base: string): string {
+// A log with no "Name: description" rule (video-reconstructed) gets the singles default unless a second sleep shows:
+// video pipelines watermark logs with colon-less |rule| lines.
+function customGameSleepClause(rawLog: string | undefined): boolean {
   const log = lfLog(rawLog);
-  if (!log || !base.endsWith('customgame')) return '';
-  if (/^\|rule\|Sleep Clause/m.test(log)) return '@@@Sleep Clause Mod';
-  // Only "Name: description" rules count: video pipelines watermark logs with colon-less |rule| lines.
-  if (/^\|rule\|[^|\n]*: /m.test(log)) return '';
-  if (logShowsSecondSleep(log)) return '';
-  return '@@@Sleep Clause Mod';
+  if (!log) return false;
+  if (/^\|rule\|Sleep Clause/m.test(log)) return true;
+  return !/^\|rule\|[^|\n]*: /m.test(log) && !logShowsSecondSleep(log);
 }
 
-// The Terastal Clause nulls every `canTerastallize` at battle start: a draft game that declared it must not offer Tera.
-const teraClause = (rawLog: string | undefined): string => (/^\|rule\|Terastal Clause/m.test(lfLog(rawLog) ?? '') ? 'Terastal Clause' : '');
-
-const joinRules = (...rules: string[]): string => (rules.some(Boolean) ? `@@@${rules.filter(Boolean).join(',')}` : '');
+// The simulator's `Rule`s act while a battle runs, its `ValidatorRule`s on teams alone; a rule added twice throws.
+function withRules(base: string, rawLog: string | undefined, defaults: string[] = []): string {
+  const format = simFormats().get(base);
+  const rules = new Set(defaults);
+  if (format.exists) {
+    const table = simFormats().getRuleTable(format);
+    const dex = dexOfFormat(format);
+    for (const [, name] of (lfLog(rawLog) ?? '').matchAll(/^\|rule\|([^|:\n]+):/gm)) {
+      const rule = dex.formats.get(name);
+      if (rule.exists && rule.effectType === 'Rule' && !table.has(rule.id)) rules.add(rule.name);
+    }
+  }
+  return rules.size ? `${base}@@@${[...rules].join(',')}` : base;
+}
 
 /** How many Pokémon each side brings at team preview (VGC: 4 of 6), null for formats that bring the full team. */
 export function getReplayBringCount(source: ReplayFormatSource): number | null {
@@ -354,7 +361,7 @@ export function formatEnforcesSleepClause(format: string): boolean {
 // The mod's stat formula reads Level Clause Mod, which OU's Adjust Level = 50 hides: a format with it plays as itself.
 const CHAMPIONS_SINGLES_FORMAT = 'gen9championsou';
 
-/** The simulator format a replay's branch plays on; a custom game carries the Sleep and Terastal clauses as suffix. */
+/** The simulator format a replay's branch plays on, with the log's rules that act in play as custom-rule suffix. */
 export function getBranchSimulatorFormat(source: ReplayFormatSource): string {
   const formatid = inferReplayFormatId(source);
   const gameType = getReplayGameType(source.log);
@@ -362,14 +369,16 @@ export function getBranchSimulatorFormat(source: ReplayFormatSource): string {
   const doubles = gameType === 'doubles' || formatid.includes('doubles') || formatid.includes('vgc');
 
   if (replayRuleset(source) === 'champions') {
-    if (ruleTableHas(formatid, 'levelclausemod')) return formatid;
+    if (ruleTableHas(formatid, 'levelclausemod')) return withRules(formatid, source.log);
     const mod = calcModOf(formatid);
-    return mod === CHAMPIONS_MOD && !doubles ? CHAMPIONS_SINGLES_FORMAT : customGameOf(dexOf({ gen: Number(gen), mod }), doubles);
+    if (mod === CHAMPIONS_MOD && !doubles) return CHAMPIONS_SINGLES_FORMAT;
+    return withRules(customGameOf(dexOf({ gen: Number(gen), mod }), doubles), source.log);
   }
-  if (doubles) return `gen${gen}doublesou${joinRules(teraClause(source.log))}`;
+  if (doubles) return withRules(`gen${gen}doublesou`, source.log);
 
   // An unknown formatid (draft leagues, video pipelines) runs as a rule-less custom game: clause suffixes need a base.
   const known = formatid && simFormats().get(formatid).exists ? formatid : '';
   const base = known || (formatid ? `gen${gen}customgame` : `gen${gen}ou`);
-  return `${base}${joinRules(sleepClauseSuffix(source.log, base).slice(3), base.endsWith('customgame') ? teraClause(source.log) : '')}`;
+  const sleep = base.endsWith('customgame') && customGameSleepClause(source.log);
+  return withRules(base, source.log, sleep ? ['Sleep Clause Mod'] : []);
 }
