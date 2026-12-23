@@ -1,14 +1,16 @@
 import { useCallback, useRef } from 'react';
 
-/** A scrolling list fades over its last 36 px while more follows (`data-more="true"`, read by stats-panel.css). */
-export function useScrollFade(): (element: HTMLElement | null) => void {
+/** A scrolling box fades over its last 36 px while more follows (`data-more="true"`, the stylesheets read it). */
+export function useScrollFade(axis: 'x' | 'y' = 'y'): (element: HTMLElement | null) => void {
   const release = useRef<(() => void) | null>(null);
   return useCallback((element: HTMLElement | null) => {
     release.current?.();
     release.current = null;
     if (!element) return;
     const update = () => {
-      const more = element.scrollTop + element.clientHeight < element.scrollHeight - 1;
+      const more = axis === 'x'
+        ? element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+        : element.scrollTop + element.clientHeight < element.scrollHeight - 1;
       if (more) element.setAttribute('data-more', 'true');
       else element.removeAttribute('data-more');
     };
@@ -23,5 +25,5 @@ export function useScrollFade(): (element: HTMLElement | null) => void {
       resize?.disconnect();
       mutation?.disconnect();
     };
-  }, []);
+  }, [axis]);
 }
