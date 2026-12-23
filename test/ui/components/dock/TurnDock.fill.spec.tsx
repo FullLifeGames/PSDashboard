@@ -115,7 +115,7 @@ describe('TurnDock fill, Execute', () => {
     const fill = fillOf({ pending: true });
     const props = renderDock('doubles', fill);
     expect(execute()).toBeEnabled();
-    expect(execute()).toHaveTextContent('Execute Turn');
+    expect(execute()).toHaveTextContent('Execute when ready');
     await userEvent.click(execute());
     expect(fill.queueExecute).toHaveBeenCalledTimes(1);
     expect(props.onExecuteTurn).not.toHaveBeenCalled();
@@ -292,7 +292,7 @@ describe.each(['singles', 'doubles'] as const)('TurnDock fill, a forced replacem
     const fill = fillOf({ pending: true });
     const props = renderDock(kind, fill, {}, simState(kind, forcedFlags));
     expect(execute()).toBeEnabled();
-    expect(execute()).toHaveTextContent('Execute Turn');
+    expect(execute()).toHaveTextContent('Execute when ready');
     await userEvent.click(execute());
     expect(fill.queueExecute).toHaveBeenCalledTimes(1);
     expect(props.onExecuteTurn).not.toHaveBeenCalled();
