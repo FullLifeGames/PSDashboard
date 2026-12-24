@@ -12,6 +12,7 @@ const REPLAYS = [
 
 const notice = (page: Page) => page.getByText(/Play-out (finished|stopped)/);
 const branchIframe = (page: Page) => page.locator('iframe[title="Branch Simulation"]');
+const replayIframe = (page: Page) => page.locator('iframe[title="PS Replay"]');
 
 async function load(page: Page, file: string) {
   const replay = JSON.parse(readFileSync(fixturePath(file), 'utf-8')) as { id: string };
@@ -22,8 +23,8 @@ async function load(page: Page, file: string) {
   await expect(page.locator('.ps-branch-bar input[type="range"]')).toBeVisible({ timeout: 60_000 });
 }
 
-async function branchFrame(page: Page): Promise<Frame> {
-  const handle = await branchIframe(page).elementHandle({ timeout: 120_000 });
+async function branchFrame(page: Page, iframe = branchIframe(page)): Promise<Frame> {
+  const handle = await iframe.elementHandle({ timeout: 120_000 });
   const frame = (await handle!.contentFrame())!;
   await expect.poll(() => frame.evaluate(() => !!(window as ReplayWindow).Replays?.battle), { timeout: 30_000 }).toBe(true);
   return frame;
@@ -101,24 +102,34 @@ test.describe('the end of a play-out', () => {
       });
     });
 
-    test(`${name}: a run from the main line leaves the branch frame mounted on the turn it showed`, async ({ page }) => {
+    test(`${name}: a run from the main line keeps the slider and the frame on the turn it started from`, async ({ page }) => {
       test.setTimeout(240_000);
       await load(page, file);
       await page.locator('.ps-branch-bar input[type="range"]').fill('2');
       await expect(page.locator('.ps-dock-chip').first()).toBeVisible({ timeout: 60_000 });
+      const replay = await branchFrame(page, replayIframe(page));
+      await expect.poll(async () => (await frameState(replay)).turn).toBe(2);
       await page.getByLabel('Fast play-out').check();
       await page.locator('button', { hasText: 'Let it play out' }).click();
-      const frame = await branchFrame(page);
-      await expect(notice(page)).toBeVisible({ timeout: 180_000 });
 
-      const atNotice = await frameState(frame);
+      await expect(page.locator('.ps-playout-progress')).toContainText(/[1-9]\d* turns? played/, { timeout: 120_000 });
+      expect(await sliderTurn(page), 'during the run').toBe(2);
+      expect((await frameState(replay)).turn, 'during the run').toBe(2);
+
+      await expect(notice(page)).toBeVisible({ timeout: 180_000 });
       await page.waitForTimeout(3000);
-      await expect(branchIframe(page)).toHaveCount(1);
+      expect(await sliderTurn(page)).toBe(2);
+      expect((await frameState(replay)).turn).toBe(2);
+      await expect(branchIframe(page)).toHaveCount(0);
+      await expect(page.locator('.ps-line-chip button', { hasText: 'Variation' })).toBeVisible();
+
+      await page.getByRole('button', { name: /Watch from turn 2$/ }).click();
+      const frame = await branchFrame(page);
+      await expect.poll(async () => (await frameState(frame)).turn, { timeout: 10_000, intervals: [50] }).toBe(2);
+      // The pointer takes the first turn the variation covers.
+      expect(await sliderTurn(page)).toBe(3);
+      await expect.poll(async () => (await frameState(frame)).turn, { timeout: 30_000 }).toBeGreaterThan(2);
       await expect(page.locator('.ps-line-chip button.on-vari')).toBeVisible();
-      const later = await frameState(frame);
-      expect(later.turn, 'the frame stands where the run left it, or on the first covered turn').toBe(Math.max(atNotice.turn, 3));
-      // The pointer takes the first covered turn: 3 for a run from turn 2.
-      expect(await sliderTurn(page)).toBe(Math.max(atNotice.turn, 3));
     });
 
     test(`${name}: a stop with a turn in flight sends the frame no play or follow-end command`, async ({ page }) => {
