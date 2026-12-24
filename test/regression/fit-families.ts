@@ -27,6 +27,7 @@ export interface FamilySample {
   lastPair?: boolean;
   /** `score` is the search's root value, so no start table gives it back: no identity check. */
   search?: boolean;
+  versions?: number;
   source?: 'tournament' | 'ladder';
   /** The replay's ladder rating (null or 0 for tournament games and unrated games). */
   rating?: number | null;
@@ -60,6 +61,7 @@ interface BankRow {
   lastPair?: boolean;
   g?: number[];
   rating?: number | null;
+  versions?: number;
   /** The root fields only a search writes: null or missing under EVAL_CALIBRATION_STATIC=1. */
   gameValue?: number | null;
   decided?: string | null;
@@ -88,7 +90,7 @@ export function dumpSamples(paths: string[], playersOf: (id: string) => string[]
       return {
         game: row.id, set: setOf(row, familyOf({ ruleset, gameType: row.gameType })), gameType: row.gameType, ruleset,
         g: row.g!, p1Won: row.p1Won, faintedFraction: row.faintedFraction, score: row.score, wp: true,
-        lastPair: row.lastPair ?? false, search, source: row.tranche === 'fit-tournament' ? 'tournament' : 'ladder', rating: row.rating ?? null,
+        lastPair: row.lastPair ?? false, search, versions: row.versions ?? 1, source: row.tranche === 'fit-tournament' ? 'tournament' : 'ladder', rating: row.rating ?? null,
       };
     });
   });
@@ -109,13 +111,11 @@ export interface FamilyTables {
   name: string;
   singles: number[];
   doubles: number[];
-  /** The phase form of the family's static, which the singles table alone does not give. */
   form?: PhaseForm;
 }
 
 export const FIT_FEATURE_KEYS = Object.keys(FEATURE_WEIGHTS) as (keyof EvalFeatures)[];
 
-/** The families the fit harness refits, each with today's tables and phase form. */
 export function fitFamilies(): FamilyTables[] {
   const tables = (name: FamilyName, singles: Record<keyof EvalFeatures, number>, doubles: Record<keyof EvalFeatures, number>) => {
     const form = staticFormOn() ? phaseFormOf(name.endsWith('-doubles'), rulesetOfFamily(name)) : null;
@@ -132,14 +132,12 @@ export function fitFamilies(): FamilyTables[] {
 
 export const FIT_HOLD = { shared: ['trickRoom', 'choiceMismatch', 'boosts'], doubles: ['boosts'] };
 
-// The form gives these terms one weight (phase-form.spec.ts holds the tie), so one column fits both.
 const TIED: Partial<Record<keyof EvalFeatures, keyof EvalFeatures>> = { statusFix: 'bodies' };
 
 const tiedTerms = (form: PhaseForm) => (Object.keys(TIED) as (keyof EvalFeatures)[]).filter(key => key in form.phase).map(key => [key, TIED[key]!] as const);
 
 const freeTerms = (form: PhaseForm) => (Object.keys(form.phase) as (keyof EvalFeatures)[]).filter(key => !(key in TIED));
 
-// The base of a phase term stands in the term's column, its addend in `<term>@phase`.
 function withPhaseForm(family: FamilyTables, names: string[], samples: FamilySample[]) {
   const { form } = family;
   if (!form) return { names, singles: family.singles, doubles: family.doubles, samples };
@@ -248,10 +246,11 @@ function refitWithSecondPass(
 export function familyReports(
   samples: FamilySample[], names: string[], families: FamilyTables[], kOf: KOf, options: AtKReportOptions,
   leaf: (tanh: number, doubles: boolean, faintedFraction: number, ruleset: Ruleset) => number,
-): { identity: { samples: number; off: number; skipped?: number }; families: Record<string, FamilyReport> } {
+): { identity: { samples: number; off: number; skipped?: number; blended?: number }; families: Record<string, FamilyReport> } {
   let off = 0;
   let checked = 0;
   let skipped = 0;
+  let blended = 0;
   const reports: Record<string, FamilyReport> = {};
   for (const family of families) {
     const formed = withPhaseForm(family, names, samples.filter(sample => familyOf(sample) === family.name));
@@ -265,6 +264,10 @@ export function familyReports(
       if (sample.lastPair) return;
       if (sample.search) {
         skipped++;
+        return;
+      }
+      if ((sample.versions ?? 1) > 1) {
+        blended++;
         return;
       }
       checked++;
@@ -281,7 +284,8 @@ export function familyReports(
     reports[family.name] = family.form ? { ...report, form: proposedForm(family.form, report.proposed.singles) } : report;
   }
   if (off > 0) throw new Error(`identity: ${off} of ${checked} captured scores differ from the start tables`);
-  return { identity: { samples: checked, off, ...(skipped > 0 ? { skipped } : {}) }, families: reports };
+  const left = { ...(skipped > 0 ? { skipped } : {}), ...(blended > 0 ? { blended } : {}) };
+  return { identity: { samples: checked, off, ...left }, families: reports };
 }
 
 type Bucket = 'early' | 'mid' | 'late';

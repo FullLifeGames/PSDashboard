@@ -93,7 +93,7 @@ export interface WorldReading {
 }
 
 /** A world that ended early or missed its boundary is not in `readings`: the weights renormalize over the rest. */
-export function blendReadings(readings: WorldReading[]): Omit<WorldReading, 'weight'> {
+export function blendReadings(readings: WorldReading[]): Omit<WorldReading, 'weight'> & { versions?: number } {
   const weights = readings.map(reading => reading.weight);
   const gameValues = readings.map(reading => reading.gameValue);
   const features = readings.map(reading => reading.g);
@@ -101,5 +101,6 @@ export function blendReadings(readings: WorldReading[]): Omit<WorldReading, 'wei
     score: blendValues(readings.map(reading => reading.score), weights),
     gameValue: gameValues.every(value => value !== null) ? blendValues(gameValues as number[], weights) : null,
     ...(features.every(g => g !== undefined) ? { g: features[0]!.map((_, index) => blendValues(features.map(g => g![index]), weights)) } : {}),
+    ...(readings.length > 1 ? { versions: readings.length } : {}),
   };
 }

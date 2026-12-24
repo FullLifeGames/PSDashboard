@@ -351,7 +351,6 @@ export function scoreAtK(samples: AtKSample[], theta: number[], layout: WeightLa
   return scorer.scores();
 }
 
-/** The weights the share `shrink` of the way from `start` to `fit`. */
 export const shrunkWeights = (start: number[], fit: number[], shrink: number): number[] =>
   shrink === 1 ? fit : start.map((today, m) => today + shrink * (fit[m] - today));
 

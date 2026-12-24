@@ -19,6 +19,7 @@ import {
   withoutUnratedLadder,
   type FamilySample,
 } from './fit-families';
+import { blendReadings } from './bank-build';
 import { assignFolds, fitWeightsAtK, layoutOf, mulberry32, scoreAtK, type AtKSample } from './fit-helpers';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -169,6 +170,28 @@ describe('fit families', () => {
       expect(() => familyReports(samples, names, families, () => K, options, leaf)).toThrow(/identity: 1 of 1 /);
     });
   });
+
+  test.each([['singles', 'gen9championsou-1', 'champions-singles'], ['doubles', 'gen9championsvgc2026regmc-1', 'champions-doubles']] as const)(
+    'a game read in two versions leaves the identity check and is counted, one version off still stops it (%s)', (gameType, id, family) => {
+      const reading = (g: number[]) => ({ weight: 0.5, score: leaf(Math.tanh(2 * g[0] + 2 * g[1]), gameType === 'doubles', 0), gameValue: null, g });
+      const rowOf = (...versions: number[][]) => {
+        const blended = blendReadings(versions.map(reading));
+        return JSON.stringify({
+          id, turn: 2, tranche: 'fit-ladder', phase: 'early', gameType, score: blended.score, faintedFraction: 0, p1Won: true, lastPair: false,
+          g: blended.g, ...(blended.versions ? { versions: blended.versions } : {}),
+        });
+      };
+      const read = (...lines: string[]) => {
+        const dump = join(mkdtempSync(join(tmpdir(), 'fit-families-')), 'merged.jsonl');
+        writeFileSync(dump, `${lines.join('\n')}\n`);
+        const families = [{ name: family, singles: [2, 2], doubles: [2, 2] }];
+        return familyReports(dumpSamples([dump], () => ['a', 'b']), ['bodies', 'matchup'], families, () => K, { seeds: 1, folds: 2, draws: 2, minGames: 20 }, leaf);
+      };
+      const short = rowOf([0.9, 0.4], [-0.6, -0.1]);
+      expect(read(rowOf([0.1, 0.2]), short).identity).toEqual({ samples: 1, off: 0, blended: 1 });
+      const off = JSON.stringify({ ...JSON.parse(rowOf([0.1, 0.2])), score: 0.9 });
+      expect(() => read(off, short)).toThrow(/identity: 1 of 1 /);
+    });
 
   test('a flagged weight is held in a second pass, which the report gives beside the first', () => {
     const samples = synthetic('gen9ou', 'singles', [3, -1.5], 260, 7);

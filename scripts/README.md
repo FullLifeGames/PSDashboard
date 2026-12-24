@@ -310,7 +310,13 @@ Prints the K table a capture runs under (the leaf's K per rule set and game type
 EVAL_FIT=1 [EVAL_FIT_...=...] npx vitest run test/regression/eval-fit.spec.ts
 ```
 
-The spec fits feature weights on the fit corpus (or on the dumps of a bank run) and writes reports. It never changes a weight: adopting one is a hand edit of the weight tables (`FEATURE_WEIGHTS` and its doubles, VGC and Champions twins) behind the calibration gate. Without `EVAL_FIT` it skips. Every other lever is an environment variable:
+The spec fits feature weights on the fit corpus (or on the dumps of a bank run) and writes reports. It never changes a weight: adopting one is a hand edit of the weight tables (`FEATURE_WEIGHTS` and its doubles, VGC and Champions twins) behind the calibration gate. Without `EVAL_FIT` it skips.
+
+A dump for a fit comes from a static capture, a bank run that scores each sampled position with the static alone and writes its feature vector: `--env EVAL_CALIBRATION_SOURCE=fit --env EVAL_CALIBRATION_FAMILY=<family> --env EVAL_CALIBRATION_TURNS=thirds --env EVAL_CALIBRATION_FEATURES=1 --env EVAL_CALIBRATION_STATIC=1` on `bank-ci.mjs` or `run-calibration.mjs`, then `EVAL_FIT_DUMP=.calibration/<name>/merged.jsonl`. Before it reports, the refit computes each captured score from its start weights and stops when one differs. It leaves two kinds of row out of that check and counts them: rows of a search, and rows of a game that shows fewer Pokémon than it brings, which the bank reads in several versions and averages (`versions` in the row). Both kinds stay in the fit. The last pair of a game has no check either.
+
+The families and their held weights stand in `fitFamilies` and `FIT_HOLD` (`test/regression/fit-families.ts`); a hold on a weight that is 0 in both tables of a family changes nothing. Standard singles starts from its phase form (`packages/eval-engine/src/score/phase-form.ts`): `bodies` and `matchup` hold the base, `bodies@phase` and `matchup@phase` the addend per share of fainted Pokémon, and `statusFix`, tied to `bodies`, is part of that column. The report's `form` gives the proposal in the shape of `STANDARD_SINGLES_FORM`. `EVAL_STATIC_FORM=0` drops the form, for a capture made under that switch.
+
+Every other lever is an environment variable:
 
 | Lever | What it switches |
 | --- | --- |
@@ -331,6 +337,7 @@ The spec fits feature weights on the fit corpus (or on the dumps of a bank run) 
 | `EVAL_FIT_ONLY` | Comma list of the only weights the refit frees (`*@phase` names every phase column); every other weight stays at its start value. |
 | `EVAL_FIT_SET` | `name=weight` list: start weights for the refit, in both tables. |
 | `EVAL_FIT_CAPTURED` | `name=weight` list: the weights a capture ran under where they differ from the current tables; only the identity check starts from them. |
+| `EVAL_FIT_SHRINK` | A number from 0 to 1, default 1: weight = today + s x (fit - today), in the proposed table and in every fold, so the fold scores judge the proposed table. The weight flags, their bands and each weight's `fit` still read the full fit. |
 | `EVAL_FIT_LEGACY` | `0` skips the legacy logistic and bootstrap printouts (a dump skips them anyway). |
 
 ## Lint ratchets and counts

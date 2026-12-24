@@ -81,13 +81,10 @@ const familiesToFit = () => {
 
 const listOf = (name: string) => (process.env[name] ?? '').split(',').map(part => part.trim()).filter(Boolean);
 
-// The start tables must give back every captured score, or the fit refuses.
 const kOf = (ruleset: Ruleset) => WINPROB_K_OF[ruleset];
 
 const familySamplesOf = (samples: FitSample[]): FamilySample[] => samples.map(sample => ({
-  game: sample.game, set: sample.set ?? sample.game, gameType: sample.gameType, ruleset: sample.ruleset ?? rulesetOfId(sample.game),
-  g: sample.g, p1Won: sample.p1Won, faintedFraction: sample.faintedFraction, score: sample.score, wp: sample.wp, lastPair: sample.lastPair,
-  search: sample.search,
+  ...sample, set: sample.set ?? sample.game, ruleset: sample.ruleset ?? rulesetOfId(sample.game),
 }));
 
 function writePhaseKReport(samples: FitSample[]) {
@@ -136,7 +133,7 @@ function writeRefitReport(samples: FitSample[]) {
   const report = familyReports(formed.samples, formed.names, formed.families, kOf, options, wpUnits);
   const out = process.env.EVAL_FIT_OUT ?? join(SAMPLES_DIR ?? CACHE_DIR, 'fit-report.json');
   writeFileSync(out, JSON.stringify(report, null, 1));
-  console.log(`identity: ${report.identity.samples} checked, ${report.identity.skipped ?? 0} from a search left out`);
+  console.log(`identity: ${report.identity.samples} checked, ${report.identity.skipped ?? 0} from a search and ${report.identity.blended ?? 0} of blended versions left out`);
   for (const [name, entry] of Object.entries(report.families)) {
     console.log('verdict' in entry
       ? `refit ${name}: adopt=${entry.verdict.adopt} wins=${entry.summary.pooled.logLossWins}/20 sets=${entry.games}`
@@ -186,6 +183,7 @@ interface FitSample {
   wp?: boolean;
   lastPair?: boolean;
   search?: boolean;
+  versions?: number;
 }
 
 async function captureEntry(entry: Manifest['replays'][number], samples: FitSample[]): Promise<void> {
