@@ -56,7 +56,7 @@ function play(battle: Battle, clicks: Clicks): void {
   if (!battle.choose('p1', clicks.p1) || !battle.choose('p2', clicks.p2)) throw new Error(`refused "${clicks.p1}" / "${clicks.p2}"`);
 }
 
-interface Played { events: string[]; choice: string; accepted: boolean; same: boolean; relayed: string[]; kept: string[]; parsed: PlayedTurn }
+interface Played { clicked: string; events: string[]; choice: string; accepted: boolean; same: boolean; relayed: string[]; kept: string[]; parsed: PlayedTurn }
 
 const playedOf = (rules: Rules, mode: Mode, events: string[]): PlayedTurn => {
   const game = formatRules(mode === 'singles' ? rules.singles : rules.doubles!);
@@ -77,7 +77,11 @@ function expectOwnClick(result: Played, dex: ReturnType<typeof dexOfRules>, clic
 function roundTrip(scene: Scene): Played | null {
   const dex = dexOfRules(scene.rules);
   const original = build(scene);
-  if (!scene.turns.every(clicks => original.choose('p1', clicks.p1) && original.choose('p2', clicks.p2))) return null;
+  let clicked = '';
+  if (!scene.turns.every(clicks => {
+    clicked = original.sides[1].active[0]!.moveSlots[0].id;
+    return original.choose('p1', clicks.p1) && original.choose('p2', clicks.p2);
+  })) return null;
   const last = scene.turns.length;
   const events = parseTurnBlocks(publicLines(original).join('\n')).turns.find(turn => turn.turn === last)!.preUpkeep;
   const board = build(scene);
@@ -86,7 +90,7 @@ function roundTrip(scene: Scene): Played | null {
   const accepted = board.choose('p2', choice) && board.choose('p1', scene.turns[last - 1].p1);
   const sourced = events.filter(entry => entry.startsWith('|move|p2') && moveLineSource(entry));
   return {
-    events, choice, accepted, same: accepted && stableLog(board) === stableLog(original), parsed: playedOf(scene.rules, scene.mode, events),
+    clicked, events, choice, accepted, same: accepted && stableLog(board) === stableLog(original), parsed: playedOf(scene.rules, scene.mode, events),
     relayed: sourced.filter(entry => isRelayedMoveLine(entry, dex)).map(entry => moveLineSource(entry)!),
     kept: sourced.filter(entry => !isRelayedMoveLine(entry, dex)).map(entry => moveLineSource(entry)!),
   };
@@ -179,7 +183,7 @@ describe('the sweep: every Dex ability and move that can write a move line for a
         const result = roundTrip(scene(rules, mode, probe.p1, holder, [probe.click]));
         if (!result) return;
         expect(result.same, `${name} ${label} vs ${probe.label}: "${result.choice}" for ${result.events.filter(entry => entry.startsWith('|move|p2')).join(' ; ')}`).toBe(true);
-        expectOwnClick(result, dex, holder.moves[0], `${name} ${label} vs ${probe.label}`);
+        expectOwnClick(result, dex, result.clicked, `${name} ${label} vs ${probe.label}`);
         result.relayed.forEach(source => seen.relayed.add(dex.abilities.get(source.replace(/^ability: /, '')).exists ? 'ability' : source));
         result.kept.forEach(source => seen.kept.add(source));
       };
