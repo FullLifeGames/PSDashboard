@@ -42,7 +42,6 @@ interface EvalPanelProps {
   currentTurn: number;
   analysis: TurnAnalysis | null;
   openTurn?: number | null;
-  onBackToMain?: (cardTurn: number | null) => void;
   reads?: { p1?: ReadRecommendation | null; p2?: ReadRecommendation | null } | null;
   faintedShares?: (number | null)[];
   leadAnalysis?: LeadAnalysis | null;
@@ -73,18 +72,18 @@ function useReportView(report: GameReport | null | undefined, analysisTurn: numb
   const [view, setView] = useState<'report' | 'turn'>('report');
   const [hadReport, setHadReport] = useState(false);
   // A variation takes the report away; this remembers where the line started (the review or a turn card).
-  const [startedFrom, setStartedFrom] = useState<{ view: 'report' | 'turn'; turn: number | null } | null>(null);
+  const [startedFrom, setStartedFrom] = useState<'report' | 'turn' | null>(null);
   const [turnBeforeReport, setTurnBeforeReport] = useState(false);
   let returned = false;
   if (!!report !== hadReport) {
     setHadReport(!!report);
     if (report) {
-      setView(startedFrom?.view ?? (turnBeforeReport ? 'turn' : 'report'));
+      setView(startedFrom ?? (turnBeforeReport ? 'turn' : 'report'));
       setTurnBeforeReport(false);
       returned = startedFrom !== null;
       setStartedFrom(null);
     } else if (hadReport) {
-      setStartedFrom({ view, turn: analysisTurn ?? null });
+      setStartedFrom(view);
     }
   }
   const seenAnalysisTurn = useSeenTurn(analysisTurn);
@@ -94,7 +93,7 @@ function useReportView(report: GameReport | null | undefined, analysisTurn: numb
     if (landed && report && !returned) setView('turn');
     if (landed && !report && startedFrom === null) setTurnBeforeReport(true);
   }
-  return { view, setView, startedFrom };
+  return { view, setView };
 }
 
 function useReviewFold(gameId: string | undefined) {
@@ -176,7 +175,7 @@ export function EvalPanel(props: EvalPanelProps) {
   const running = status === 'searching' || status === 'reconstructing';
   const hasGraph = graph.scores.some(score => score !== null);
 
-  const { view, setView, startedFrom } = useReportView(report, analysisTurn);
+  const { view, setView } = useReportView(report, analysisTurn);
   const reviewFold = useReviewFold(props.gameId);
   const selectTurn = onSelectTurn
     ? (turn: number, line?: 'main' | 'variation') => {
@@ -206,7 +205,6 @@ export function EvalPanel(props: EvalPanelProps) {
           {...reviewFold}
           showReportView={showReportView}
           onBackToReport={() => setView('report')}
-          onBackToMain={props.onBackToMain && (() => props.onBackToMain?.(startedFrom?.view === 'turn' ? startedFrom.turn : null))}
           analyzeTurn={analyzeTurn}
           hasAnalyzeTurn={!!(onAnalyzeTurn && analyzeTarget)}
         />

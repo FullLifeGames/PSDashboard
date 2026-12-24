@@ -108,7 +108,7 @@ describe('the lines of a turn', () => {
 describe('the dice part of a history entry', () => {
   const never = report('secondary', { happens: true }, { took: 'no-draw', reason: 'Air Slash drew no secondary this turn' }, { effectId: 'brn' });
   const start = { battleStart: 2, shownStart: 2, words };
-  const battle = { log: BATTLE_LOG } as never;
+  const battle = { log: BATTLE_LOG, sides: [{ active: [null] }] } as never;
   const marksOf = (report: DiceReport) => diceMarksOf(report, words);
 
   test('a turn with no forced die leaves the entry as it was', () => {

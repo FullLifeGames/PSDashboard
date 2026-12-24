@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { singlesReplay } from '../../fixtures/replay';
+import { doublesReplay, singlesReplay } from '../../fixtures/replay';
 import { stubReplayFetch } from '../../fixtures/network';
 import { realReplayWorkerClient } from '../../fixtures/worker';
 import { rankedChoice } from '../../fixtures/eval-result';
@@ -21,9 +21,18 @@ function useEngineHarness() {
   return { ctx, transients, board, engine };
 }
 
+const turn = (move: string, next: number) => [
+  `|move|p1a: Pikachu|${move}|p2a: Bulbasaur`, '|move|p1b: Eevee|Protect|p1b: Eevee',
+  '|move|p2a: Bulbasaur|Protect|p2a: Bulbasaur', '|move|p2b: Charmander|Protect|p2b: Charmander', '|upkeep', `|turn|${next}`,
+];
+const playedDoubles = () => {
+  const replay = doublesReplay();
+  return { ...replay, log: [replay.log, ...turn('Thunderbolt', 2), ...turn('Quick Attack', 3), ...turn('Protect', 4)].join('\n') };
+};
+
 beforeEach(() => {
   worker.current = realReplayWorkerClient();
-  stubReplayFetch([singlesReplay()]);
+  stubReplayFetch([singlesReplay(), playedDoubles()]);
   window.history.replaceState(null, '', '/');
 });
 
@@ -31,9 +40,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function loaded() {
+async function loaded(id = singlesReplay().id) {
   const hook = renderHook(() => useEngineHarness());
-  await act(async () => { await hook.result.current.ctx.replay.loadReplay(singlesReplay().id); });
+  await act(async () => { await hook.result.current.ctx.replay.loadReplay(id); });
   await waitFor(() => expect(hook.result.current.engine.smogonPending).toBe(false));
   return hook;
 }
@@ -79,6 +88,23 @@ describe('useEngineController', () => {
     expect(result.current.ctx.positions.getExact(2)).not.toBeNull();
     expect(result.current.engine.acquire.exactAcquiringTurn).toBeNull();
   }, 90_000);
+
+  test.each([['singles', singlesReplay], ['doubles', playedDoubles]] as const)(
+    '%s: while the next position loads, the played record stays with the position that is shown', async (_, replay) => {
+      const { result } = await loaded(replay().id);
+      const jumpTo = (turn: number) => act(() => result.current.board.timeline.navigateTo({ turn, line: 'main' }));
+      const settled = () => waitFor(() => expect(result.current.engine.pickerStale).toBe(false), { timeout: 30_000 });
+      jumpTo(2);
+      await settled();
+      const shown = result.current.engine.playedAtView;
+      expect(shown).not.toBeNull();
+
+      jumpTo(3);
+      expect(result.current.engine.pickerStale).toBe(true);
+      expect(result.current.engine.playedAtView).toEqual(shown);
+      await settled();
+      expect(result.current.engine.playedAtView).not.toEqual(shown);
+    }, 60_000);
 
   test('draft choices mirror into the picker state off the live tip', async () => {
     const { result } = await loaded();

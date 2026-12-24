@@ -1,5 +1,5 @@
 import {
-  BRING_CUT, bringRanking, type BringMeter, type BringRanking, type BringRankingRequest, type BringReading, type BringShare,
+  BRING_CUT, bringRanking, type BringMeter, type BringRanking, type BringRankingRequest, type BringReading, type BringShare, type EvalResult,
   type EvalWorkerRequest, type EvalWorkerResponse, type StaticRuleset, type WinPaths, type WinPathsMeter, type WinPathsRequest, type WinStep,
 } from '@fulllifegames/eval-engine';
 import type { BringProgressMeter } from '../bring-list-host';
@@ -15,6 +15,7 @@ export interface WinPathsHandlers {
 }
 
 export interface BringHandlers {
+  leads?: EvalResult | null;
   onMeter?(meter: BringProgressMeter): void;
   onPartial?(ranking: BringRanking): void;
   signal?: AbortSignal;
@@ -64,7 +65,7 @@ export class OnRequestJobs {
 
   /** Ranks the sets a player could have brought; a pass splits over up to two workers, an abort ends them all. */
   async bringRanking(request: BringRankingRequest, ruleset: StaticRuleset, handlers: BringHandlers = {}): Promise<BringRanking> {
-    const { onMeter, onPartial, signal } = handlers;
+    const { leads, onMeter, onPartial, signal } = handlers;
     if (signal?.aborted) throw new Error('cancelled');
     const key = JSON.stringify([ruleset, request]);
     const answered = this.bringMemo.get(key);
@@ -80,7 +81,7 @@ export class OnRequestJobs {
       let held = this.bringReadings.get(key);
       if (!held) keep(this.bringReadings, key, held = new Map());
       const kept = held;
-      const ranking = await bringRanking(request, (share, onReading) => this.readKept(kept, share, onReading, (missing, onSeen) => this.readShare(request, ruleset, missing, group, onMeter, onSeen)), onPartial);
+      const ranking = await bringRanking(request, (share, onReading) => this.readKept(kept, share, onReading, (missing, onSeen) => this.readShare(request, ruleset, missing, group, onMeter, onSeen)), onPartial, leads);
       keep(this.bringMemo, key, ranking);
       return ranking;
     } catch (error) {

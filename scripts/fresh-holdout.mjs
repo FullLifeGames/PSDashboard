@@ -32,6 +32,8 @@ export const FAMILIES = {
   championsou2: [{ format: 'gen9championsou', quota: 135, min: 1371, max: 1518 }],
   championsvgcmc: [{ format: 'gen9championsvgc2026regmc', quota: 100, min: 1606, max: 1886 }],
   championsvgcmd: [{ format: 'gen9championsvgc2026regmd', quota: 200, min: 1500, max: 1886 }],
+  vgc3: [['gen9vgc2026regi', 160], ['gen9vgc2026regf', 130], ['gen9vgc2025regi', 130], ['gen9vgc2025regh', 130], ['gen9vgc2024regg', 110], ['gen9vgc2024regh', 110],
+    ['gen9vgc2025regg', 110], ['gen9vgc2025regj', 120]].map(([format, quota]) => ({ format, quota, min: 1500, max: 1900 })),
 };
 
 const MAX_PER_ACCOUNT = 3;

@@ -195,15 +195,17 @@ describe('the format table', () => {
 
 describe('the families of a fresh draw', () => {
   test('every family names its formats with a quota and a rating band, and Reg M-C and Reg M-D are two families', () => {
-    expect(Object.keys(FAMILIES).sort()).toEqual(['championsou2', 'championsvgcmc', 'championsvgcmd', 'doublesou2']);
+    expect(Object.keys(FAMILIES).sort()).toEqual(['championsou2', 'championsvgcmc', 'championsvgcmd', 'doublesou2', 'vgc3']);
     const formats = Object.fromEntries(Object.entries(FAMILIES).map(([name, list]) => [name, (list as { format: string }[]).map(entry => entry.format)]));
     expect(formats).toEqual({
       doublesou2: ['gen9doublesou'], championsou2: ['gen9championsou'],
       championsvgcmc: ['gen9championsvgc2026regmc'], championsvgcmd: ['gen9championsvgc2026regmd'],
+      vgc3: ['gen9vgc2026regi', 'gen9vgc2026regf', 'gen9vgc2025regi', 'gen9vgc2025regh', 'gen9vgc2024regg', 'gen9vgc2024regh', 'gen9vgc2025regg', 'gen9vgc2025regj'],
     });
     const table = Object.fromEntries(Object.entries(FAMILIES).map(([name, list]) => [name, (list as { quota: number; min: number; max: number }[]).map(entry => [entry.quota, entry.min, entry.max])]));
     expect(table).toEqual({
       doublesou2: [[325, 1276, 1609]], championsou2: [[135, 1371, 1518]], championsvgcmc: [[100, 1606, 1886]], championsvgcmd: [[200, 1500, 1886]],
+      vgc3: [160, 130, 130, 130, 110, 110, 110, 120].map(quota => [quota, 1500, 1900]),
     });
   });
 

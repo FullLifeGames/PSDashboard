@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { useEffect, useState, type ReactElement } from 'react';
+import { toId } from '@fulllifegames/replay-core';
 import { doublesReplay, singlesReplay } from '../../fixtures/replay';
 import { stubReplayFetch } from '../../fixtures/network';
 import { realReplayWorkerClient } from '../../fixtures/worker';
@@ -12,6 +13,7 @@ vi.mock('../../../../src/hooks/useReplayWorker', () => ({ useReplayWorker: () =>
 const { useReplayContext } = await import('../../../../src/hooks/controller/replay-context');
 const { useTransients } = await import('../../../../src/hooks/controller/transients');
 const { useTimelineController } = await import('../../../../src/hooks/controller/board-controller');
+const { loadKeptVariation } = await import('../../../../src/lib/kept-variation-store');
 
 function useBoardHarness() {
   const ctx = useReplayContext();
@@ -30,7 +32,43 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
+
+type Harness = { current: ReturnType<typeof useBoardHarness> };
+
+async function loadAt(replay: ReturnType<typeof singlesReplay>) {
+  const { result } = renderHook(() => useBoardHarness());
+  await act(async () => { await result.current.ctx.replay.loadReplay(replay.id); });
+  await waitFor(() => expect(result.current.ctx.smogon.usageStats.loading).toBe(false));
+  return result;
+}
+
+async function branchAt(result: Harness, turn: number) {
+  act(() => result.current.board.timeline.navigateTo({ turn, line: 'main' }));
+  act(() => result.current.board.deviation.requestDeviation(null));
+  await waitFor(() => expect(result.current.ctx.branch.simState).not.toBeNull(), { timeout: 60_000 });
+  await waitFor(() => expect(result.current.board.deviation.branchPreparing).toBe(false));
+}
+
+async function playTurn(result: Harness) {
+  await waitFor(() => expect(result.current.ctx.branch.executing).toBe(false));
+  const before = result.current.ctx.branch.history.length;
+  const sim = result.current.ctx.branch.simState!;
+  for (const side of ['p1', 'p2'] as const) {
+    sim[`${side}MovesBySlot`].forEach((moves, slot) => {
+      if (moves.length === 0) return;
+      const move = moves.find(candidate => ['Protect', 'Swords Dance'].includes(candidate.name))
+        ?? moves.find(candidate => !candidate.disabled && !candidate.requiresTarget) ?? moves.find(candidate => !candidate.disabled)!;
+      const targetLoc = move.requiresTarget ? move.targetOptions[0]?.targetLoc : undefined;
+      act(() => result.current.board.deviation.handleSetChoice(side, {
+        kind: 'move', moveId: toId(move.name), moveName: move.name, ...(targetLoc !== undefined ? { targetLoc } : {}),
+      }, slot));
+    });
+  }
+  await act(async () => { await result.current.ctx.branch.executePending(); });
+  await waitFor(() => expect(result.current.ctx.branch.history.length).toBeGreaterThan(before), { timeout: 60_000 });
+}
 
 describe('useTimelineController', () => {
   test('before a replay the pointer sits at turn 1 of a one-turn range with nothing to evaluate', () => {
@@ -189,4 +227,61 @@ describe('useTimelineController', () => {
     expect(seen.ctx!.replay.replayData?.id).toBe(record.id);
     expect(seen.board!.timeline.viewTurn).toBe(2);
   }, 90_000);
+
+  test.each([['singles', singlesReplay, 2], ['doubles', doublesReplay, 1]] as const)(
+    '%s: each executed turn is kept and a replacing turn overwrites', async (kind, build, start) => {
+      const replay = build();
+      const result = await loadAt(replay);
+      const kept = () => loadKeptVariation(replay.id);
+      await branchAt(result, start);
+      expect(kept()).toBeNull();
+      await playTurn(result);
+      await waitFor(() => expect(kept()).toMatchObject({ startTurn: start, turns: 1 }));
+      expect(kept()!.entries[0].p1SlotChoices![0]).toMatchObject({ kind: 'move' });
+      await playTurn(result);
+      await waitFor(() => expect(kept()!.turns).toBe(2));
+
+      act(() => result.current.board.timeline.navigateTo({ turn: start, line: 'main' }));
+      const choices = kept()!.entries[0];
+      act(() => result.current.board.deviation.handleExecuteDraft({ p1: choices.p1SlotChoices!, p2: choices.p2SlotChoices! }));
+      act(() => result.current.transients.pendingConfirm!.proceed());
+      await waitFor(() => expect(kept()!.turns).toBe(1), { timeout: 60_000 });
+      await waitFor(() => expect(result.current.ctx.branch.executing).toBe(false));
+
+      await act(async () => { await result.current.ctx.replay.loadReplay((kind === 'singles' ? doublesReplay() : singlesReplay()).id); });
+      expect(kept()).toMatchObject({ startTurn: start, turns: 1 });
+      expect(result.current.ctx.branch.history).toHaveLength(0);
+
+      await act(async () => { await result.current.ctx.replay.loadReplay(replay.id); });
+      act(() => result.current.board.timeline.navigateTo({ turn: start, line: 'main' }));
+      act(() => result.current.board.deviation.requestDeviation(null));
+      expect(result.current.transients.pendingConfirm?.message).toContain(`from turn ${start} (1 turn)?`);
+      expect(kept()).toMatchObject({ startTurn: start, turns: 1 });
+    }, 180_000);
+
+  test('Discard deletes the kept variation', async () => {
+    const replay = singlesReplay();
+    const result = await loadAt(replay);
+    await branchAt(result, 2);
+    await playTurn(result);
+    await waitFor(() => expect(loadKeptVariation(replay.id)).not.toBeNull());
+    act(() => result.current.board.discardVariation());
+    expect(loadKeptVariation(replay.id)).toBeNull();
+  }, 120_000);
+
+  test('a team edit whose rebuild stops early leaves the kept variation', async () => {
+    const replay = singlesReplay();
+    const result = await loadAt(replay);
+    await branchAt(result, 2);
+    await playTurn(result);
+    await playTurn(result);
+    await waitFor(() => expect(loadKeptVariation(replay.id)?.turns).toBe(2));
+    const before = loadKeptVariation(replay.id);
+    const info = result.current.ctx.knowledge.effectiveP1Info!;
+    const stripped = { pokemon: info.pokemon.map(mon => ({ ...mon, moves: [{ name: 'Splash', source: 'manual' as const }] })) };
+    act(() => result.current.ctx.knowledge.saveTeam('p1', stripped));
+    await waitFor(() => expect(result.current.ctx.branch.history).toHaveLength(0), { timeout: 60_000 });
+    await waitFor(() => expect(result.current.board.deviation.branchPreparing).toBe(false), { timeout: 60_000 });
+    expect(loadKeptVariation(replay.id)).toEqual(before);
+  }, 120_000);
 });

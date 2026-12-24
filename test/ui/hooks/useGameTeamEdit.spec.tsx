@@ -13,15 +13,15 @@ describe('useGameTeamEdit', () => {
     return { pokemon: info.pokemon.map((pokemon, at) => (at === index ? { ...pokemon, moves: [{ ...pokemon.moves[0], name: move }, ...pokemon.moves.slice(1)] } : pokemon)) };
   };
 
-  test('Edit Player replaces side one only; the branch stops and the editor closes first', async () => {
+  test('Edit Player replaces side one only; the editor closes, the branch stops and the kept variation goes first', async () => {
     const record = await startedRecord('gen9ou');
     const order: string[] = [];
     const editTeams = vi.fn().mockImplementation(async () => { order.push('edit'); return { kept: 0, error: null }; });
-    const { result } = renderHook(() => useGameTeamEdit({ record, planTeams: keepAll(record), editTeams, variationOpen: false, stopBranch: () => order.push('stop'), close: () => order.push('close') }));
+    const { result } = renderHook(() => useGameTeamEdit({ record, planTeams: keepAll(record), editTeams, variationOpen: false, dropKept: () => order.push('drop'), stopBranch: () => order.push('stop'), close: () => order.push('close') }));
     let handled = false;
     act(() => { handled = result.current.edit('p1', edited(0, 'Outrage')); });
     expect(handled).toBe(true);
-    await waitFor(() => expect(order).toEqual(['close', 'stop', 'edit']));
+    await waitFor(() => expect(order).toEqual(['close', 'stop', 'drop', 'edit']));
     const teams = editTeams.mock.calls[0][0];
     expect(teams.p1[0].moves[0]).toBe('Outrage');
     expect(teams.p1.map((set: { species: string }) => set.species)).toEqual(SIX.map(set => set.species));
@@ -32,7 +32,7 @@ describe('useGameTeamEdit', () => {
   test('Edit Opp replaces side two only and keeps each set\'s gender', async () => {
     const record = { ...(await startedRecord('gen9ou')), teams: { p1: SIX, p2: SIX.map(set => ({ ...set, gender: 'F' as const })) } };
     const editTeams = vi.fn().mockResolvedValue({ kept: 0, error: null });
-    const { result } = renderHook(() => useGameTeamEdit({ record, planTeams: keepAll(record), editTeams, variationOpen: false, stopBranch: vi.fn(), close: vi.fn() }));
+    const { result } = renderHook(() => useGameTeamEdit({ record, planTeams: keepAll(record), editTeams, variationOpen: false, dropKept: vi.fn(), stopBranch: vi.fn(), close: vi.fn() }));
     act(() => { result.current.edit('p2', edited(1, 'Outrage')); });
     await waitFor(() => expect(editTeams).toHaveBeenCalled());
     const teams = editTeams.mock.calls[0][0];
@@ -44,7 +44,7 @@ describe('useGameTeamEdit', () => {
   test('a line that ends early says where, and a failure says so; Dismiss clears the notice', async () => {
     const record = await startedRecord('gen9ou');
     const editTeams = vi.fn().mockResolvedValueOnce({ kept: 1, error: 'Snorlax can\'t use Protect.' }).mockResolvedValueOnce({ kept: 3, error: 'x' }).mockRejectedValueOnce(new Error('boom'));
-    const { result } = renderHook(() => useGameTeamEdit({ record, planTeams: keepAll(record), editTeams, variationOpen: false, stopBranch: vi.fn(), close: vi.fn() }));
+    const { result } = renderHook(() => useGameTeamEdit({ record, planTeams: keepAll(record), editTeams, variationOpen: false, dropKept: vi.fn(), stopBranch: vi.fn(), close: vi.fn() }));
     act(() => { result.current.edit('p1', edited(0, 'Outrage')); });
     await waitFor(() => expect(result.current.notice).toBe('The edited team cannot play every turn. The game keeps its first turn: Snorlax can\'t use Protect.'));
     act(() => { result.current.edit('p1', edited(0, 'Outrage')); });
@@ -59,7 +59,7 @@ describe('useGameTeamEdit', () => {
     const record = await startedRecord('gen9ou');
     const order: string[] = [];
     const editTeams = vi.fn().mockImplementation(async () => { order.push('edit'); return { kept: 0, error: null }; });
-    const { result } = renderHook(() => useGameTeamEdit({ record, planTeams: keepAll(record), editTeams, variationOpen: false, stopBranch: () => order.push('stop'), close: () => order.push('close') }));
+    const { result } = renderHook(() => useGameTeamEdit({ record, planTeams: keepAll(record), editTeams, variationOpen: false, dropKept: vi.fn(), stopBranch: () => order.push('stop'), close: () => order.push('close') }));
     let handled = false;
     act(() => { handled = result.current.editSides({ p1: edited(0, 'Outrage'), p2: edited(2, 'Outrage') }); });
     expect(handled).toBe(true);
@@ -76,7 +76,7 @@ describe('useGameTeamEdit', () => {
 
   test('without a game the edit is not handled, so the replay\'s own save runs', () => {
     const editTeams = vi.fn();
-    const { result } = renderHook(() => useGameTeamEdit({ record: null, planTeams: vi.fn(), editTeams, variationOpen: false, stopBranch: vi.fn(), close: vi.fn() }));
+    const { result } = renderHook(() => useGameTeamEdit({ record: null, planTeams: vi.fn(), editTeams, variationOpen: false, dropKept: vi.fn(), stopBranch: vi.fn(), close: vi.fn() }));
     let handled = true;
     act(() => { handled = result.current.edit('p1', edited(0, 'Outrage')); });
     expect(handled).toBe(false);
@@ -90,7 +90,7 @@ describe('useGameTeamEdit', () => {
       const order: string[] = [];
       const planTeams = vi.fn().mockResolvedValue({ kept, error: 'Snorlax can\'t use Protect.' });
       const editTeams = vi.fn().mockImplementation(async () => { order.push('edit'); return { kept, error: 'Snorlax can\'t use Protect.' }; });
-      const hook = renderHook(() => useGameTeamEdit({ record, planTeams, editTeams, variationOpen, stopBranch: () => order.push('stop'), close: () => order.push('close') }));
+      const hook = renderHook(() => useGameTeamEdit({ record, planTeams, editTeams, variationOpen, dropKept: vi.fn(), stopBranch: () => order.push('stop'), close: () => order.push('close') }));
       return { record, order, planTeams, editTeams, ...hook };
     };
 
@@ -155,7 +155,7 @@ describe('useGameTeamEdit', () => {
       const record = await cutRecord('gen9ou');
       const editTeams = vi.fn().mockResolvedValue({ kept: 5, error: null });
       const planTeams = vi.fn().mockResolvedValue({ kept: 5, error: null });
-      const { result } = renderHook(() => useGameTeamEdit({ record, planTeams, editTeams, variationOpen: true, stopBranch: vi.fn(), close: vi.fn() }));
+      const { result } = renderHook(() => useGameTeamEdit({ record, planTeams, editTeams, variationOpen: true, dropKept: vi.fn(), stopBranch: vi.fn(), close: vi.fn() }));
       act(() => { result.current.edit('p1', edited(0, 'Outrage')); });
       await waitFor(() => expect(editTeams).toHaveBeenCalledTimes(1));
       expect(result.current.confirm).toBeNull();
@@ -165,7 +165,7 @@ describe('useGameTeamEdit', () => {
       const record = await cutRecord('gen9ou');
       const editTeams = vi.fn();
       const planTeams = vi.fn().mockRejectedValue(new Error('boom'));
-      const { result } = renderHook(() => useGameTeamEdit({ record, planTeams, editTeams, variationOpen: false, stopBranch: vi.fn(), close: vi.fn() }));
+      const { result } = renderHook(() => useGameTeamEdit({ record, planTeams, editTeams, variationOpen: false, dropKept: vi.fn(), stopBranch: vi.fn(), close: vi.fn() }));
       act(() => { result.current.edit('p1', edited(0, 'Outrage')); });
       await waitFor(() => expect(result.current.notice).toBe('The edit could not be applied: boom'));
       expect(result.current.hold).toBe(false);

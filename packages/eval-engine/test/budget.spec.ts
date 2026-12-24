@@ -594,7 +594,7 @@ describe('search-budget', () => {
         trees: 4, iterations: 600,
         singles: { earlyDepth: 1, earlySamples: 3, treeFrom: AUTO_MCTS_FAINTED_FRACTION },
         doubles: { earlyDepth: 1, earlySamples: 1, treeFrom: 0 },
-        lead: { depth: 1, samples: 1 },
+        lead: { depth: 1, samples: 1, played: true },
       });
       expect(searchBudget()).toEqual(SEARCH_BUDGET_DEFAULT);
       expect(searchBudgetTag()).toBe('');
@@ -617,9 +617,10 @@ describe('search-budget', () => {
       const both = parseSearchBudget('tree-from=0.25,early-samples=3')!;
       expect(both.singles).toEqual({ earlyDepth: 1, earlySamples: 3, treeFrom: 0.25 });
       expect(both.doubles).toEqual({ earlyDepth: 1, earlySamples: 3, treeFrom: 0.25 });
-      expect(both.lead).toEqual({ depth: 1, samples: 1 });
+      expect(both.lead).toEqual({ depth: 1, samples: 1, played: true });
       expect(parseSearchBudget('early-samples=5,singles-early-samples=1')!.singles.earlySamples).toBe(1);
-      expect(parseSearchBudget('lead-depth=2,lead-samples=3')).toEqual({ ...SEARCH_BUDGET_DEFAULT, lead: { depth: 2, samples: 3 } });
+      expect(parseSearchBudget('lead-depth=2,lead-samples=3')).toEqual({ ...SEARCH_BUDGET_DEFAULT, lead: { depth: 2, samples: 3, played: true } });
+      expect(parseSearchBudget('lead-played=0')!.lead.played).toBe(false);
       expect(() => parseSearchBudget('singles-early-samples=7')).toThrow(/singles-early-samples/);
       expect(() => parseSearchBudget('doubles-tree-from=2')).toThrow(/doubles-tree-from/);
       expect(() => parseSearchBudget('lead-depth=4')).toThrow(/lead-depth/);
@@ -642,13 +643,12 @@ describe('search-budget', () => {
       const singlesTag = searchBudgetTag();
       configureSearchBudget(parseSearchBudget('doubles-tree-from=0.25'));
       const doublesTag = searchBudgetTag();
-      configureSearchBudget(parseSearchBudget('lead-samples=3'));
-      const leadTag = searchBudgetTag();
-      expect(new Set([singlesTag, doublesTag, leadTag, '']).size).toBe(4);
+      const leadTags = ['lead-samples=3', 'lead-played=0'].map(form => { configureSearchBudget(parseSearchBudget(form)); return searchBudgetTag(); });
+      expect(new Set([singlesTag, doublesTag, ...leadTags, '']).size).toBe(5);
       configureSearchBudget(parseSearchBudget('early-samples=5,singles-early-samples=3,doubles-early-samples=1'));
       expect(searchBudgetTag()).toBe('');
       configureSearchBudget({
-        lead: { samples: 1, depth: 1 }, doubles: { treeFrom: 0, earlySamples: 1, earlyDepth: 1 },
+        lead: { played: true, samples: 1, depth: 1 }, doubles: { treeFrom: 0, earlySamples: 1, earlyDepth: 1 },
         singles: { treeFrom: AUTO_MCTS_FAINTED_FRACTION, earlySamples: 3, earlyDepth: 1 }, iterations: 600, trees: 4,
       });
       expect(searchBudgetTag()).toBe('');

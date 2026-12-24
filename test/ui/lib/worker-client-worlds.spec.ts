@@ -1,19 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { blendValues, blendWorlds, type EvalResult, type EvalWorkerRequest, type EvalWorkerResponse } from '@fulllifegames/eval-engine';
+import { blendValues, blendWorlds, searchLeads, type EvalResult, type EvalWorkerRequest, type EvalWorkerResponse } from '@fulllifegames/eval-engine';
 import { installFakeWorker, FakeWorker } from '../fixtures/worker';
 import { clearWorldPositions, registerWorldPositions, worldPositionsOf } from '../../../src/lib/eval/world-positions';
 
 const engine = vi.hoisted(() => ({ afterWorld: null as null | ((position: string) => void) }));
 vi.mock('@fulllifegames/eval-engine', async importOriginal => {
   const actual = await importOriginal<typeof import('@fulllifegames/eval-engine')>();
-  return {
-    ...actual,
-    searchOrchestrated: vi.fn(async (executor: { choices(tera: boolean, keepPlayed: unknown, sleepClause: boolean): Promise<{ position: string }> }) => {
-      const info = await executor.choices(false, undefined, false);
-      engine.afterWorld?.(info.position);
-      return resultFor(info.position);
-    }),
+  const search = async (executor: { choices(tera: boolean, keepPlayed: unknown, sleepClause: boolean): Promise<{ position: string }> }) => {
+    const info = await executor.choices(false, undefined, false);
+    engine.afterWorld?.(info.position);
+    return resultFor(info.position);
   };
+  return { ...actual, searchOrchestrated: vi.fn(search), searchLeads: vi.fn(async (executor: Parameters<typeof search>[0]) => ({ ...await search(executor), leadsPlayed: true })) };
 });
 
 const SCORES: Record<string, number> = { A: 0.2, B: 0.6, C: -0.4, Z: 0.9 };
@@ -106,6 +104,21 @@ describe('a registered position runs once per world', () => {
     const value = await client.evalPair('A', 'move 1', 'move 1', { ...settings, depth: 2 });
     expect(positionsSent('subsearch')).toEqual(['A', 'B', 'C']);
     expect(value).toBeCloseTo(0.5 * 0.2 + 0.3 * 0.6 + 0.2 * -0.4, 12);
+    client.dispose();
+  });
+});
+
+describe('a Team Preview with worlds', () => {
+  test('evaluate with the leads plays them in every world and blends the rankings', async () => {
+    registerWorldPositions(WORLDS);
+    const client = new EvalWorkerClient();
+    const leads = { p1: ['Garchomp', 'Whimsicott'], p2: null };
+    const blended = await client.evaluate('A', settings, undefined, { leads });
+    expect(vi.mocked(searchLeads).mock.calls.map(call => call[2])).toEqual([leads, leads, leads]);
+    expect(positionsSent('choices')).toEqual(['A', 'B', 'C']);
+    const played = WORLDS.map(world => ({ ...resultFor(world.position), leadsPlayed: true as const }));
+    expect(blended).toEqual(blendWorlds(played, WORLDS.map(world => world.weight)));
+    expect(blended.leadsPlayed).toBe(true);
     client.dispose();
   });
 });

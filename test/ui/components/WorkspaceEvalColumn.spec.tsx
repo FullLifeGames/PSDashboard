@@ -113,6 +113,5 @@ describe('WorkspaceEvalColumn', () => {
     expect(screen.queryByText('Game report', { selector: 'span' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Think deeper/ })).toBeNull();
     expect(screen.queryByText(/^Turn \d$/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Back to the main line' })).toBeNull();
   }, 240_000);
 });
