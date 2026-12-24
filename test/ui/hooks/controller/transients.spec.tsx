@@ -34,7 +34,7 @@ describe('useTransients', () => {
 
     result.current.playOutRef.current = { active: true };
     act(() => result.current.interruptPlayOut());
-    expect(stop).toHaveBeenCalledWith({ navigated: true });
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 
   test('a new replay clears every transient', () => {

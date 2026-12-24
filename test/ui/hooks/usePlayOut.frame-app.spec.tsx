@@ -3,15 +3,16 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { toId } from '@fulllifegames/replay-core';
 import type { EvalResult } from '@fulllifegames/eval-engine';
 import { evalResult, rankedChoice } from '../fixtures/eval-result';
-import { singlesReplay } from '../fixtures/replay';
+import { replayData, singlesReplay } from '../fixtures/replay';
 import { stubReplayFetch } from '../fixtures/network';
 import { realReplayWorkerClient } from '../fixtures/worker';
+import { SIX, startedRecord } from '../fixtures/new-game';
 import type { AppController } from '../../../src/hooks/useAppController';
 
 const worker = vi.hoisted(() => ({ current: null as null | ReturnType<typeof import('../fixtures/worker').realReplayWorkerClient> }));
 vi.mock('../../../src/hooks/useReplayWorker', () => ({ useReplayWorker: () => worker.current!.client }));
 
-const live = vi.hoisted(() => ({ app: null as null | (() => AppController), evaluations: [] as string[] }));
+const live = vi.hoisted(() => ({ app: null as null | (() => AppController), evaluations: [] as string[], answers: Infinity, held: [] as (() => void)[], firstMoves: false }));
 vi.mock('../../../src/lib/eval/worker-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../src/lib/eval/worker-client')>();
   class ScriptedEvalWorkerClient {
@@ -19,6 +20,21 @@ vi.mock('../../../src/lib/eval/worker-client', async (importOriginal) => {
       const sim = live.app?.().ctx.branch.simState ?? null;
       const forced = !!sim && sim.p1ForceSwitches.some(Boolean);
       live.evaluations.push(forced ? 'forced' : 'normal');
+      if (live.firstMoves && sim) {
+        const [p1, p2] = [sim.p1MovesBySlot, sim.p2MovesBySlot].map(slots => {
+          const moves = slots.map(slot => slot.find(move => !move.disabled)!);
+          return [rankedChoice(moves.map(move => `move ${toId(move.name)}`).join(', '), moves.map(move => move.name).join(', '), 0)];
+        });
+        const answer = evalResult('singles', { perSide: { p1, p2 } });
+        if (live.answers-- > 0) return answer;
+        return new Promise<EvalResult>(resolve => { live.held.push(() => resolve(answer)); });
+      }
+      if (sim?.p1MovesBySlot.every(moves => moves.length === 1 && moves[0].name === 'Swords Dance')) {
+        const all = [rankedChoice(sim.p1MovesBySlot.map(() => 'move swordsdance').join(', '), 'Swords Dance', 0.3)];
+        const answer = evalResult('singles', { perSide: { p1: all, p2: all } });
+        if (live.answers-- > 0) return answer;
+        return new Promise<EvalResult>(resolve => { live.held.push(() => resolve(answer)); });
+      }
       if (forced) {
         const target = sim!.p1SwitchesBySlot[0].find(option => !option.fainted)!;
         return evalResult('singles', {
@@ -48,6 +64,8 @@ beforeEach(() => {
   stubReplayFetch([singlesReplay()]);
   window.history.replaceState(null, '', '/');
   live.evaluations = [];
+  live.answers = Infinity;
+  live.firstMoves = false;
 });
 
 afterEach(() => {
@@ -102,3 +120,73 @@ describe('a play-out with the frame parked behind the tip', () => {
     act(() => app().engine.playOutControls.stopPlayOut());
   }, 240_000);
 });
+
+const dancers = (slots: number) => Array.from({ length: slots }, () => ({ ...SIX[4], moves: ['Swords Dance'] }));
+
+async function newGame(format: string, slots: number) {
+  const record = await startedRecord(format, dancers(slots));
+  const { result } = renderHook(() => useAppController());
+  live.app = () => result.current;
+  await act(async () => { await result.current.ctx.newGame.startGame(record); });
+  const leads = Array.from({ length: slots }, () => 'Snorlax');
+  act(() => result.current.board.deviation.startLeadVariation({ p1: leads, p2: leads }));
+  await waitFor(() => expect(result.current.board.timeline.liveTip).toBe(true), { timeout: 60_000 });
+  return { app: () => result.current };
+}
+
+type App = Awaited<ReturnType<typeof newGame>>['app'];
+
+async function playOutTwoTurns(app: App, played: () => number, view: number, keptIn: 'game' | 'variation') {
+  const before = played();
+  live.answers = 2;
+  act(() => app().engine.playOutControls.startPlayOut());
+  await waitFor(() => expect(played()).toBeGreaterThanOrEqual(before + 2), { timeout: 120_000 });
+  expect(app().board.timeline.viewTurn).toBe(view);
+  act(() => app().engine.playOutControls.stopPlayOut());
+  await waitFor(() => expect(app().transients.playOut).toBeNull(), { timeout: 60_000 });
+  expect(app().transients.playOutNotice?.text).toMatch(new RegExp(`^Play-out stopped: \\d+ turns played \\(they stay in the ${keptIn}\\)\\.$`));
+  await waitFor(() => expect(app().ctx.branch.executing).toBe(false));
+  live.answers = Infinity;
+  await act(async () => { for (const release of live.held.splice(0)) release(); });
+  expect(app().board.timeline.viewTurn).toBe(view);
+}
+
+describe.each([['singles', 'gen9customgame', 1], ['doubles', 'gen9doublescustomgame', 2]] as const)(
+  'Let it play out leaves the view where it is, %s', (_, format, slots) => {
+    const turns = (app: App) => () => app().ctx.newGame.record!.turns;
+
+    test('from the tip of a new game: the game grows, the view stays', async () => {
+      const { app } = await newGame(format, slots);
+      await playOutTwoTurns(app, turns(app), 1, 'game');
+    }, 240_000);
+
+    test('from an earlier turn of a game: the variation grows, the view stays', async () => {
+      const { app } = await newGame(format, slots);
+      await playOutTwoTurns(app, turns(app), 1, 'game');
+      act(() => app().board.timeline.navigateTo({ turn: 2, line: 'main' }));
+      await playOutTwoTurns(app, () => app().ctx.branch.history.length, 2, 'variation');
+      expect(app().board.timeline.viewLine).toBe('variation');
+    }, 240_000);
+  });
+
+test.each(['singles', 'doubles'] as const)('a play-out from turn 0 of a loaded %s replay plays past the leads while the view stays there', async kind => {
+  const replay = replayData(kind);
+  stubReplayFetch([replay]);
+  live.firstMoves = true;
+  const { result } = renderHook(() => useAppController());
+  live.app = () => result.current;
+  await act(async () => { await result.current.ctx.replay.loadReplay(replay.id); });
+  await waitFor(() => expect(result.current.engine.smogonPending).toBe(false));
+  act(() => result.current.board.timeline.handleGraphSelect(0));
+  act(() => result.current.transients.setLeadPicks(result.current.board.deviation.defaultLeadSelection()));
+  live.answers = 2;
+  act(() => result.current.engine.playOutControls.startPlayOut());
+  await waitFor(() => expect(result.current.transients.playOut?.turns).toBe(2), { timeout: 120_000 });
+  expect(result.current.board.timeline.viewT0).toBe(true);
+  expect(result.current.board.timeline.viewLine).toBe('main');
+  act(() => result.current.engine.playOutControls.stopPlayOut());
+  await waitFor(() => expect(result.current.transients.playOut).toBeNull(), { timeout: 60_000 });
+  live.answers = Infinity;
+  await act(async () => { for (const release of live.held.splice(0)) release(); });
+  expect(result.current.board.timeline.viewT0).toBe(true);
+}, 240_000);

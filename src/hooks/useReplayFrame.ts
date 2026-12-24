@@ -129,8 +129,9 @@ export function useSeekTurn(args: {
   blobUrl: string | null;
   liveUpdates: boolean;
   lastReportedTurnRef: React.RefObject<number | null>;
+  requestedRef?: React.RefObject<SeekRequest | null>;
 }) {
-  const { iframeRef, seekTurn, lastTurn, autoPlay, blobUrl, liveUpdates, lastReportedTurnRef } = args;
+  const { iframeRef, seekTurn, lastTurn, autoPlay, blobUrl, liveUpdates, lastReportedTurnRef, requestedRef } = args;
   const didInitialLiveSeekRef = useRef(false);
   const previousSeekRef = useRef<number | null>(null);
   useEffect(() => {
@@ -140,7 +141,9 @@ export function useSeekTurn(args: {
     if (liveUpdates && didInitialLiveSeekRef.current) return;
     // seekTurn may only echo a turn the iframe reported (Play/Next inside the embed); re-seeking would pause playback.
     if (!liveUpdates && lastReportedTurnRef.current === seekTurn && !(previous !== null && previous > lastTurn)) return;
-    const sendSeek = () => postSeek(iframeRef, seekTurn, !!autoPlay);
+    const sendSeek = () => {
+      if (!(liveUpdates && requestedRef?.current)) postSeek(iframeRef, seekTurn, !!autoPlay);
+    };
     didInitialLiveSeekRef.current = true;
     sendSeek();
     const retry = window.setInterval(sendSeek, 200);
@@ -158,7 +161,7 @@ export function useSeekTurn(args: {
       window.clearTimeout(stopRetry);
       window.removeEventListener('message', handler);
     };
-  }, [seekTurn, lastTurn, autoPlay, blobUrl, liveUpdates, iframeRef, lastReportedTurnRef]);
+  }, [seekTurn, lastTurn, autoPlay, blobUrl, liveUpdates, iframeRef, lastReportedTurnRef, requestedRef]);
 }
 
 export interface SeekRequest {
@@ -167,12 +170,23 @@ export interface SeekRequest {
   play?: boolean;
 }
 
-/** Seeks on navigation or watch requests; only seq bumps after mount count, the initial seekTurn already placed it. */
+/** Seeks on navigation or watch requests; returns the last one sent since mount: the opening seek must not undo it. */
 export function useSeekRequests(iframeRef: FrameRef, seekRequest: SeekRequest | null) {
   const seenSeekSeqRef = useRef<number | null>(seekRequest?.seq ?? null);
+  const sentRef = useRef<SeekRequest | null>(null);
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      const sent = sentRef.current;
+      if (!sent || event.data?.type !== 'ps-replay-ready' || event.source !== iframeRef.current?.contentWindow) return;
+      postSeek(iframeRef, sent.turn, !!sent.play, sent.seq);
+    };
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [iframeRef]);
   useEffect(() => {
     if (!seekRequest || seekRequest.seq === seenSeekSeqRef.current) return;
     seenSeekSeqRef.current = seekRequest.seq;
+    sentRef.current = seekRequest;
     const send = () => postSeek(iframeRef, seekRequest.turn, !!seekRequest.play, seekRequest.seq);
     send();
     const retry = window.setInterval(send, 200);
@@ -182,6 +196,7 @@ export function useSeekRequests(iframeRef: FrameRef, seekRequest: SeekRequest | 
       window.clearTimeout(stopRetry);
     };
   }, [seekRequest, iframeRef]);
+  return sentRef;
 }
 
 export function frameLines(log: string): string[] {

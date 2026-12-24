@@ -29,7 +29,7 @@ function harness(kind: 'singles' | 'doubles') {
     const [ev, setEv] = useState<{ status: 'idle' | 'done'; result: EvalResult | null; tag: string | null }>({ status: 'idle', result: null, tag: null });
     const timeline = useTimeline({
       replayId: 'gen9ou-1', snapshots, branching: true, variationStartTurn: 2, history,
-      interruptPlayOut: transients.interruptPlayOut, onNavigate: () => {}, executing,
+      interruptPlayOut: transients.interruptPlayOut, onNavigate: () => {}, playingOut: transients.playOut?.active ?? false,
     });
     const evaluation = {
       prefs: { depth: 1, samples: 1, mode: 'matrix', autoAnalyze: false, tera: 'auto' },
@@ -42,7 +42,7 @@ function harness(kind: 'singles' | 'doubles') {
       evaluation, fastPlayOut: false,
       tip: timeline.tip, tipEvalStatus: ev.status === 'done' && ev.tag !== timeline.tip?.key ? 'stale' : ev.status, liveTip: timeline.liveTip,
       viewingVariation: timeline.viewingVariation, atEndPosition: false, viewT0: timeline.viewT0, viewTurn: timeline.viewTurn,
-      tipTurn: timeline.tipTurn, holdTipFollow: timeline.holdTipFollow, navigateTo: timeline.navigateTo, setNavSeek: timeline.setNavSeek,
+      navigateTo: timeline.navigateTo, setNavSeek: timeline.setNavSeek,
       executing, executeError: null, branchPreparing: false,
       getBattle: (() => ({ ended: false })) as never,
       executeTurn: async () => { executeSpy(); setExecuting(true); await Promise.resolve(); setHistory(h => [...h, entry(2 + h.length)]); setExecuting(false); return null as never; },
@@ -79,7 +79,7 @@ for (const kind of ['singles', 'doubles'] as const) {
       expect(h.view()).toMatchObject({ tip: 4, executed: 1, active: true });
       h.frame(3);
       await h.advance(5_000);
-      expect(h.view().liveTip).toBe(true);
+      expect(h.view().pointer).toBe(3);
       await h.result('variation:4');
       expect(h.view()).toMatchObject({ executed: 2, active: true });
     });
@@ -105,13 +105,13 @@ for (const kind of ['singles', 'doubles'] as const) {
       expect(h.view()).toMatchObject({ executed: 2, active: true });
     });
 
-    test('E (guard): a landing with the frame parked off the tip brings the pointer back to the new tip', async () => {
+    test('E (guard): a landing with the frame parked off the tip leaves the pointer there', async () => {
       const h = harness(kind);
       await h.armAndLand();
       h.frame(4);
       h.frame(3);
       await h.land();
-      expect(h.view()).toMatchObject({ tip: 5, liveTip: true });
+      expect(h.view()).toMatchObject({ tip: 5, pointer: 3, liveTip: false });
     });
   });
 }

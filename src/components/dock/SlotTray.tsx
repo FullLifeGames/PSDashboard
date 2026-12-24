@@ -1,4 +1,5 @@
 import type { BranchSlotChoice } from '@fulllifegames/eval-engine';
+import { useTrayRoom } from '../../hooks/useDockHeight';
 import type { DiceViews } from '../../hooks/useDiceView';
 import type { DockSlotModel } from './dock-model';
 import { MoveTiles } from './MoveTiles';
@@ -19,8 +20,9 @@ export function SlotTray({ slot, hpByLabel, gen, format, moreOpen, diceViews, on
   onBackToEngine?: () => void;
   onDone: () => void;
 }) {
+  const room = useTrayRoom();
   return (
-    <div className={`ps-tray${moreOpen ? ' ps-tray-roomy' : ''}`} role="region" aria-label={`Choices for ${slot.label} ${slot.name}`}>
+    <div ref={room} className={`ps-tray${moreOpen ? ' ps-tray-roomy' : ''}`} role="region" aria-label={`Choices for ${slot.label} ${slot.name}`}>
       <TrayHeader slot={slot} moreOpen={moreOpen} onMore={onMore} onBackToEngine={onBackToEngine} onDone={onDone} />
       {!slot.forceSwitch && slot.moves.length > 0 && <MoveTiles slot={slot} hpByLabel={hpByLabel} onChoice={onChoice} />}
       {slot.switches.length > 0 && (

@@ -98,7 +98,7 @@ function DockExecute({ model, fill, executing, onRun, onClose }: {
       ready={model.flags.bothChosen || waitsForFill}
       executing={executing}
       waits={waitsForFill && !!fill?.waits}
-      label={waitsForFill ? 'Execute Turn' : model.flags.pendingLabel}
+      label={waitsForFill ? 'Execute when ready' : model.flags.pendingLabel}
       onClick={() => {
         onClose();
         if (waitsForFill) fill.queueExecute();

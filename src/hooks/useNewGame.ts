@@ -33,6 +33,10 @@ export function infoOfTeam(team: PokemonSet[]): OpponentTeamInfo {
 /** The pointer turn the main line's next turn is played from. */
 export const gameTipTurn = (record: NewGameRecord): number => (record.entries.length === 0 ? 0 : record.turns + 1);
 
+export const playOutJoinsGame = (
+  record: NewGameRecord | null, view: { variationSpan: unknown; viewT0: boolean; viewTurn: number },
+): boolean => record !== null && view.variationSpan === null && (view.viewT0 ? 0 : view.viewTurn) === gameTipTurn(record);
+
 function replacementPending(stream: BattleStream | null): boolean {
   const battle = stream?.battle;
   if (!battle) return false;

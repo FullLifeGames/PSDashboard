@@ -7,10 +7,11 @@ import type { Timeline } from '../useTimeline';
 import { useDeviation } from '../useDeviation';
 import { useBranchRefresh } from '../useBranchRefresh';
 import { useRestoreVariation } from '../useRestoreVariation';
+import { useKeptRestore, useKeptVariation, type KeptVariations } from '../useKeptVariation';
 import type { ReplayContext } from './replay-context';
 import type { Transients } from './transients';
 
-function useDeviationLayer(ctx: ReplayContext, transients: Transients, timeline: Timeline) {
+function useDeviationLayer(ctx: ReplayContext, transients: Transients, timeline: Timeline, kept: KeptVariations) {
   const { replayData, snapshots, observations } = ctx.replay;
   const { startBranch, getBattle, executeTurn, setChoice, history, branching, variationStartTurn, stopBranch } = ctx.branch;
   const { branchWindowOpenRef, teamSources } = ctx;
@@ -35,7 +36,7 @@ function useDeviationLayer(ctx: ReplayContext, transients: Transients, timeline:
     replayData, snapshots, observations, sources: teamSources, bringOnlyLists, bringCount,
     replayGameType, timeline: deviationTimeline, branch: deviationBranch, acquireRuntime,
     branchWindowOpenRef, setPendingConfirm, draftChoices, setDraftChoices,
-    onDeviate: clearPlayOutNotice, gameSeed: ctx.newGame.record?.seed, gameRecord: ctx.newGame.record,
+    onDeviate: clearPlayOutNotice, gameSeed: ctx.newGame.record?.seed, gameRecord: ctx.newGame.record, kept,
   });
   useBranchRefresh({
     replayData, snapshots, observations, sources: teamSources, bringOnlyLists,
@@ -51,6 +52,26 @@ function useDeviationLayer(ctx: ReplayContext, transients: Transients, timeline:
   return { ...deviation, restoreVariation };
 }
 
+function useKeptRestoreOf(
+  ctx: ReplayContext, transients: Transients, timeline: Timeline, kept: KeptVariations,
+  restoreVariation: ReturnType<typeof useRestoreVariation>,
+) {
+  const { history, getHistory } = ctx.branch;
+  const { editedP1Info, editedP2Info, setEditedP1Info, setEditedP2Info } = ctx.knowledge;
+  const { setPlayOutNotice } = transients;
+  const { setVariationScores, followNextTip } = timeline;
+  const edited = useMemo(() => ({ p1: editedP1Info, p2: editedP2Info }), [editedP1Info, editedP2Info]);
+  const setEdited = useMemo(() => ({ p1: setEditedP1Info, p2: setEditedP2Info }), [setEditedP1Info, setEditedP2Info]);
+  const clearView = useCallback(() => {
+    setPlayOutNotice(null);
+    setVariationScores([]);
+    followNextTip();
+  }, [setPlayOutNotice, setVariationScores, followNextTip]);
+  return useKeptRestore({
+    kept, replayId: ctx.replay.replayData?.id ?? null, history, getHistory, restoreVariation, edited, setEdited, clearView,
+  });
+}
+
 function useRequestedTurnOf(ctx: ReplayContext, maxTurn: number, landOnTurn: (turn: number) => void) {
   const { requestedReplay, requestedTurn, replayData } = ctx.replay;
   useRequestedTurn({ requestedReplay, requestedTurn, replayId: replayData ? replayLinkId(replayData) : null, maxTurn, landOnTurn });
@@ -63,16 +84,26 @@ function useTurnInAddressOf(ctx: ReplayContext, viewTurn: number, viewT0: boolea
   useTurnInAddress({ embed, replayId: replayData ? replayLinkId(replayData) : null, byLink, turn: replayData ? shown : null });
 }
 
+function useKeptOf(ctx: ReplayContext, maxTurn: number) {
+  const { replayData } = ctx.replay;
+  const { history, variationStartTurn, branching, played } = ctx.branch;
+  const { editedP1Info, editedP2Info } = ctx.knowledge;
+  return useKeptVariation({
+    replayId: replayData?.id ?? null, logLength: replayData?.log.length ?? 0, history, startTurn: variationStartTurn,
+    branching, played, edited: { p1: editedP1Info, p2: editedP2Info }, game: ctx.newGame.record, maxTurn,
+  });
+}
+
 export function useTimelineController(ctx: ReplayContext, transients: Transients) {
   const { replayData, snapshots } = ctx.replay;
   const { branching, variationStartTurn, history, stopBranch } = ctx.branch;
   const { evaluation, branchWindowOpenRef } = ctx;
-  const { interruptPlayOut, clearDraftChoices, setPendingConfirm, setPlayOut, setPlayOutNotice, setDraftChoices } = transients;
+  const { interruptPlayOut, clearDraftChoices, setPendingConfirm, setPlayOut, setPlayOutNotice, setDraftChoices, playOutRef } = transients;
 
   const timeline = useTimeline({
     replayId: replayData?.id, snapshots, branching, variationStartTurn, history,
     interruptPlayOut, onNavigate: clearDraftChoices, variationEnded: branching && (ctx.branch.simState?.ended ?? false),
-    executing: ctx.branch.executing,
+    playingOut: !!transients.playOut?.active,
   });
   const evalResultMatchesView = evaluation.resultTag === null || evaluation.resultTag === timeline.evalViewKey;
   const liveEvalStatus: typeof evaluation.status =
@@ -82,16 +113,22 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
   const tipEvalStatus: typeof evaluation.status =
     evaluation.status === 'done' && evaluation.resultTag !== null && evaluation.resultTag !== (timeline.tip?.key ?? null) ? 'stale' : evaluation.status;
 
-  const deviation = useDeviationLayer(ctx, transients, timeline);
+  const kept = useKeptOf(ctx, timeline.maxTurn);
+  const deviation = useDeviationLayer(ctx, transients, timeline, kept);
+  const keptRestore = useKeptRestoreOf(ctx, transients, timeline, kept, deviation.restoreVariation);
   const { setBranchDivergence } = deviation;
   const { restorePointer } = timeline;
   const { landRef } = ctx;
   useEffect(() => {
-    landRef.current = turn => restorePointer({ turn, line: 'main' }, null);
-  }, [landRef, restorePointer]);
+    landRef.current = turn => {
+      if (!playOutRef.current) restorePointer({ turn, line: 'main' }, null);
+    };
+  }, [landRef, restorePointer, playOutRef]);
   const { maxTurn, setViewTurn, setViewLine, setVariationScores, resetPointer } = timeline;
 
+  const { forget } = kept;
   const discardVariation = useCallback(() => {
+    forget();
     branchWindowOpenRef.current = false;
     stopBranch();
     setBranchDivergence(null);
@@ -103,7 +140,7 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
     setViewLine('main');
     setViewTurn(current => Math.min(current, maxTurn));
   }, [stopBranch, maxTurn, setViewTurn, setViewLine, setVariationScores, setBranchDivergence,
-    branchWindowOpenRef, setPendingConfirm, setPlayOut, setPlayOutNotice, setDraftChoices]);
+    branchWindowOpenRef, setPendingConfirm, setPlayOut, setPlayOutNotice, setDraftChoices, forget]);
 
   const { takeLanding } = ctx.newGame;
   const landOnTurn = timeline.landOnTurn;
@@ -119,7 +156,7 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
   useRequestedTurnOf(ctx, maxTurn, landOnTurn);
   useTurnInAddressOf(ctx, timeline.viewTurn, timeline.viewT0);
 
-  return { timeline, deviation, evalResultMatchesView, liveEvalStatus, tipEvalStatus, discardVariation };
+  return { timeline, deviation, evalResultMatchesView, liveEvalStatus, tipEvalStatus, discardVariation, kept, keptRestore };
 }
 
 export type BoardController = ReturnType<typeof useTimelineController>;

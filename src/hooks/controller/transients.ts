@@ -7,7 +7,8 @@ export interface PlayOutState {
   executed: number;
   turns: number;
   startTurn: number;
-  stopping?: { text: string; navigated: boolean } | null;
+  joinsGame?: boolean;
+  stopping?: { text: string } | null;
 }
 
 export interface PendingConfirm {
@@ -17,8 +18,8 @@ export interface PendingConfirm {
 
 /** User navigation while the engine plays stops the run; internal navigations (tip-follow, finish) keep it alive. */
 export function useTransients(replayId: string | undefined) {
-  const playOutRef = useRef<{ active: boolean; stopping?: { navigated: boolean } | null } | null>(null);
-  const stopPlayOutRef = useRef<((opts?: { navigated?: boolean }) => void) | null>(null);
+  const playOutRef = useRef<{ active: boolean } | null>(null);
+  const stopPlayOutRef = useRef<(() => void) | null>(null);
 
   const [playOut, setPlayOut] = useState<PlayOutState | null>(null);
   const [playOutNotice, setPlayOutNotice] = useState<{ text: string; watchTurn: number } | null>(null);
@@ -43,7 +44,7 @@ export function useTransients(replayId: string | undefined) {
 
   const interruptPlayOut = useCallback(() => {
     if (playOutRef.current?.active) {
-      stopPlayOutRef.current?.({ navigated: true });
+      stopPlayOutRef.current?.();
     }
   }, []);
   const clearDraftChoices = useCallback(() => {

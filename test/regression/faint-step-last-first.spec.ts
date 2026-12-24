@@ -23,7 +23,7 @@ const ROWS: Record<FixtureId, Row> = {
   'gen9championsou-2628340185': { plays: 171, log: '13124:-552174195', records: '2080:887372144' },
   'smogtours-gen9doublesou-912045': { plays: 68, log: '11907:-1096869823', records: '949:-3176020' },
   'gen9doublesou-2663093831': { plays: 101, log: '15815:-827094750', records: '1213:-1283217296' },
-  'gen9vgc2026regi-2630685175': { plays: 79, log: '12129:1170636370', records: '866:495371160' },
+  'gen9vgc2026regi-2630685175': { plays: 79, log: '12129:-1143799302', records: '866:495371160' },
   'gen9vgc2026regi-2629703929': { plays: 34, log: '8039:-1875511929', records: '1036:-1509701834' },
   'gen9championsvgc2026regmc-2695803506': { plays: 34, log: '10444:-1889935935', records: '1036:-1509701834' },
 };

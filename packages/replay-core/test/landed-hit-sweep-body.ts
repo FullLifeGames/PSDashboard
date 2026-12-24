@@ -228,7 +228,7 @@ function itemBattle(realm: Realm, doubles: boolean, move: string, source: PlayBo
 
 const fateOf = (log: string, move: string) => {
   const hit = log.slice(log.lastIndexOf(`|move|p1a: Source|${move}|`));
-  const spoke = (text: string) => /\|(-enditem|-activate)\|p2a: Target\|/.test(text);
+  const spoke = (text: string) => /\|(-enditem\|p2a: Target\||-activate\|p2a: Target\|item: )/.test(text);
   return { landed: landed(hit), fell: hit.includes('|0 fnt'), byItem: spoke(hit), before: spoke(log.slice(0, -hit.length)) };
 };
 

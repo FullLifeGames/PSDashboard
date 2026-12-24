@@ -58,6 +58,7 @@ describe('a new game in the app', () => {
     expect(within(bar).getByText('Bob')).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByText('Garchomp').length).toBeGreaterThanOrEqual(2), { timeout: 30_000 });
     expect(screen.getByText(/Pick 1 per side|Play from turn 0/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Let it play out/ })).toHaveAttribute('title', expect.stringContaining('join the game'));
   }, 90_000);
 
   test('the Game menu offers New game and the saved games once a game is open, the open game as open now; the dialog holds none; a replay loaded after the game is a replay again', async () => {
@@ -141,6 +142,8 @@ describe('a new game in the app', () => {
     await waitFor(() => expect(document.querySelector('.ps-dock')).toHaveTextContent('Alice won the game. Go back a turn to play it another way.'), { timeout: 30_000 });
     expect(screen.queryByRole('button', { name: /Select P1|Execute/ })).toBeNull();
     expect(document.querySelector('.ps-dock-chip')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show Raw Protocol Log' }));
+    expect(document.querySelector('.ps-log')).toHaveTextContent('|win|Alice');
     await act(async () => {});
   }, 120_000);
 

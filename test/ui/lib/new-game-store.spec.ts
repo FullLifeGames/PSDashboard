@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { NewGameRecord } from '../../../src/lib/new-game/record';
-import { MAX_SAVED_GAMES, gameKey, listGames, loadGame, onGameEvicted, saveGame, type SavedGameRow } from '../../../src/lib/new-game/store';
+import { keepVariation, loadKeptVariation } from '../../../src/lib/kept-variation-store';
+import { MAX_SAVED_GAMES, deleteGame, gameKey, listGames, loadGame, onGameEvicted, saveGame, type SavedGameRow } from '../../../src/lib/new-game/store';
 
 const stand = (n: number, turns: number, format = '[Gen 9] OU'): NewGameRecord => ({
   recordVersion: 1, id: `newgame-${n}`, format: format === '[Gen 9] OU' ? 'gen9ou' : 'gen9doublesou', formatName: format,
@@ -53,5 +54,27 @@ describe('the 20-game store', () => {
     off();
     expect(listener).not.toHaveBeenCalled();
     expect(listGames()).toHaveLength(MAX_SAVED_GAMES);
+  });
+});
+
+describe('a game takes its kept variation with it', () => {
+  const keep = (n: number) => keepVariation(`newgame-${n}`, {
+    version: 1, startTurn: 1, entries: [{ turnNumber: 1 }], turns: 1, updatedAt: n, logLength: 1, tipHp: '',
+  });
+
+  test('on delete', () => {
+    saveGame(stand(1, 3));
+    keep(1);
+    deleteGame('newgame-1');
+    expect(loadKeptVariation('newgame-1')).toBeNull();
+  });
+
+  test('on eviction by the 21st game', () => {
+    for (let n = 1; n <= MAX_SAVED_GAMES; n += 1) saveGame(stand(n, 4));
+    keep(1);
+    keep(2);
+    saveGame(stand(MAX_SAVED_GAMES + 1, 4));
+    expect(loadKeptVariation('newgame-1')).toBeNull();
+    expect(loadKeptVariation('newgame-2')).not.toBeNull();
   });
 });
