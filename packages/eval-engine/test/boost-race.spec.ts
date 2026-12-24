@@ -10,10 +10,13 @@ import {
   holderActsInFront,
   idleHolders,
 } from '../src/score/boost-race';
-import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
-import { createMatchupCache, evalFeatures, evaluatePosition } from '../src/eval-function';
+import { State, type Battle, type Pokemon, type PokemonSet } from '@pkmn/sim';
+import { createMatchupCache, evalFeatures, evaluatePosition, matchupTerms } from '../src/eval-function';
+import { createRootPosition } from '../src/forward-model';
+import { combinedOptionHints, optionHints } from '../src/search/hints';
+import { unansweredMons } from '../src/score/unanswered';
 import { stageValue } from '../src/score/boost-bite';
-import { threatGetter } from '../src/score/threat';
+import { bestMoveId, boostedFraction, threatGetter } from '../src/score/threat';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
@@ -335,15 +338,16 @@ describe('12a: the stage of an idle holder adds nothing to the hit of a foe that
 });
 
 describe('the idle reading runs once per evaluation', () => {
-  function modifyBoostEvents(battle: Battle, run: () => void): number {
-    let events = 0;
-    const real = battle.runEvent.bind(battle);
-    battle.runEvent = ((eventid: string, ...rest: unknown[]) => {
-      if (eventid === 'ModifyBoost' && new Error().stack?.includes('holderActsInFront')) events++;
-      return (real as (...args: unknown[]) => unknown)(eventid, ...rest);
-    }) as typeof battle.runEvent;
-    try { run(); } finally { delete (battle as { runEvent?: unknown }).runEvent; }
-    return events;
+  function orderReads(holder: Pokemon, run: () => void): number {
+    let reads = 0;
+    const { storedStats } = holder;
+    Object.defineProperty(holder, 'storedStats', { configurable: true, get: () => {
+      const stack = new Error().stack ?? '';
+      if (stack.includes('holderActsInFront') && stack.includes('effectiveSpeed')) reads++;
+      return storedStats;
+    } });
+    try { run(); } finally { Object.defineProperty(holder, 'storedStats', { configurable: true, writable: true, enumerable: true, value: storedStats }); }
+    return reads;
   }
 
   function board(format: string, first: PokemonSet): { battle: Battle; holder: Pokemon } {
@@ -360,11 +364,51 @@ describe('the idle reading runs once per evaluation', () => {
   ])('%s: the raised holder costs one pass of idleHolders', (_name, format, first) => {
     const { battle, holder } = board(format, first);
     const evaluate = () => { evalFeatures(battle, createMatchupCache('standard')); };
-    expect(modifyBoostEvents(battle, evaluate)).toBe(0);
+    expect(orderReads(holder, evaluate)).toBe(0);
     holder.boosts.atk = 2;
-    const raised = modifyBoostEvents(battle, evaluate);
-    const pass = modifyBoostEvents(battle, () => { idleHolders(battle, threatGetter(battle, createMatchupCache('standard'))); });
+    const raised = orderReads(holder, evaluate);
+    const pass = orderReads(holder, () => { idleHolders(battle, threatGetter(battle, createMatchupCache('standard'))); });
     expect(pass).toBeGreaterThan(0);
     expect(raised).toBe(pass);
+  });
+});
+
+describe.each([['singles', SINGLES], ['Champions singles', CHAMPIONS], ['doubles', DOUBLES], ['Champions doubles', 'gen9championsdoublescustomgame']])('%s: an ability that ignores stages, for every reader of them', (_name, format) => {
+  const doubles = format.includes('doubles');
+  const wall = (ability: string) => set('Dondozo', ['wavecrash', 'splash'], { ability });
+  const attacker = (ability = 'No Ability') => set('Garchomp', ['stoneedge', 'swordsdance', 'splash'], { ability });
+  const board = (mine: PokemonSet, foe: PokemonSet, bench: PokemonSet): Battle => {
+    const battle = battleOf(format, [mine, doubles ? mine : splash('Blissey'), splash('Snorlax')], doubles ? [foe, foe, bench] : [foe, bench]);
+    for (const side of battle.sides) for (const body of side.pokemon) body.sethp(Math.floor(body.maxhp * 0.7));
+    return battle;
+  };
+  const rootOf = (battle: Battle) => createRootPosition(JSON.stringify(State.serializeBattle(battle)));
+  const option = (choice: string) => ({ choice, label: choice });
+  const holderOf = (battle: Battle): Pokemon => battle.sides[0].active[0]!;
+  const pairOf = (battle: Battle): [Pokemon, Pokemon] => [holderOf(battle), battle.sides[1].active[0]!];
+  const { matchup, hits, lists, bites, clicks } = {
+    matchup: (battle: Battle) => matchupTerms(battle, createMatchupCache('standard')),
+    hits: (battle: Battle) => { const [user, foe] = pairOf(battle); const threat = threatGetter(battle)(user, foe); return [boostedFraction(threat, user, foe), bestMoveId(threat, user, foe)]; },
+    lists: (battle: Battle) => unansweredMons(battle, createMatchupCache('standard')),
+    bites: (battle: Battle) => ({ ...evalFeatures(battle, createMatchupCache('standard')), boosts: 0 }),
+    clicks: (battle: Battle) => optionHints(rootOf(battle), 'p2', [option(doubles ? 'switch 3, move splash' : 'switch 2')]),
+  };
+  const readAt = (read: (battle: Battle) => unknown, ability: string, stage: number, user?: string): unknown => {
+    const battle = board(attacker(user), wall(ability), wall(ability));
+    for (const body of battle.sides[0].active) body!.boosts.atk = stage;
+    return read(battle);
+  };
+
+  test.each(Object.entries({ matchup, hits, lists, bites, clicks }))('%s: +2 and -2 Attack read as no stage against Unaware, and count against a plain body and for a Mold Breaker', (name, read) => {
+    for (const stage of [2, -2]) expect(readAt(read, 'Unaware', stage)).toEqual(readAt(read, 'Unaware', 0));
+    expect([2, -2].some(stage => JSON.stringify(readAt(read, 'No Ability', stage)) !== JSON.stringify(readAt(read, 'No Ability', 0))), name).toBe(true);
+    const broken = [2, -2].some(stage => JSON.stringify(readAt(read, 'Unaware', stage, 'Mold Breaker')) !== JSON.stringify(readAt(read, 'Unaware', 0, 'Mold Breaker')));
+    expect(broken, name).toBe(true);
+  });
+
+  test.runIf(doubles)('the hint of a set-up move buys nothing against Unaware', () => {
+    const hint = (ability: string) => combinedOptionHints(rootOf(board(attacker(), wall(ability), wall(ability))), 'p1', [option('move swordsdance, move splash'), option('move splash, move splash')]);
+    const [[raised, idle], [bought, nothing]] = [hint('Unaware'), hint('No Ability')];
+    expect([raised - idle, bought - nothing > 0.1]).toEqual([0, true]);
   });
 });

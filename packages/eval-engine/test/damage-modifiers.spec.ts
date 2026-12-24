@@ -1,170 +1,18 @@
 import { describe, expect, test } from 'vitest';
-import { toID, type ActiveMove, type Battle, type Pokemon, type PokemonSet } from '@pkmn/sim';
+import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { damageHooks } from '../src/score/damage-hooks';
-import { createMatchupCache, pairThreat, singleMoveFraction, threatGetter } from '../src/score/threat';
-import { FixedDice } from '../src/sim-ask';
+import { axisFraction, boostedFraction, createMatchupCache, pairThreat, singleMoveFraction, threatGetter, type MatchupCache } from '../src/score/threat';
+import {
+  abilitiesOf, allOf, BEST_STATS, boardOf, entriesOf, holding, movesFor, place, sampleMoves, simDamage, slotsOf, sourceOf, topRolls, typedMoves, VIEWS, waysPast,
+  type Board, type Entry, type Seat, type Way,
+} from './damage-board';
+import { categoryAtUse, FixedDice, picksItsCategory } from '../src/sim-ask';
 import { inGame } from './dice-sweep-support';
 import { set } from './move-oracle';
 import { battleOf, fingerprint } from './power-oracle';
 
 await loadSimMods('gen9championscustomgame');
-
-const HOOK = /^on(Any|Ally|Foe|Source)?(BasePower|Modify(Atk|SpA|Def|SpD|Damage(Phase[12])?)|WeatherModifyDamage)$/;
-
-const SINCE: Record<string, number> = { gem: 5, dynamax: 8, rolloutstorage: 2 };
-
-const VIEWS = [
-  ...[9, 8, 7, 6, 5, 4, 3, 2].map(gen => ({ name: `gen ${gen} singles`, format: `gen${gen}customgame`, doubles: false })),
-  { name: 'Champions singles', format: 'gen9championscustomgame', doubles: false },
-  ...[9, 8, 7, 6, 5, 4, 3].map(gen => ({ name: `gen ${gen} doubles`, format: `gen${gen}doublescustomgame`, doubles: true })),
-  { name: 'Champions doubles', format: 'gen9championsdoublescustomgame', doubles: true },
-  { name: 'Champions Reg M-B doubles', format: 'gen9championsvgc2026regmb', doubles: true },
-];
-type View = (typeof VIEWS)[number];
-
-type Kind = 'ability' | 'item' | 'volatile' | 'weather' | 'terrain' | 'pseudoWeather';
-interface Entry { kind: Kind; id: string; users: string[] }
-type Seat = 'user' | 'foe' | 'userAlly' | 'foeAlly';
-
-const ownersOf = (dex: Battle['dex'], ability: string): string[] =>
-  dex.species.all().filter(species => species.exists && Object.values(species.abilities).some(name => toID(name) === ability)).slice(0, 1).map(species => species.name);
-
-function entriesOf(battle: Battle): Entry[] {
-  const { dex } = battle;
-  const hooked = (effect: object): boolean => Object.entries(effect).some(([key, value]) => HOOK.test(key) && typeof value === 'function');
-  const played = (id: string): boolean => [dex.moves, dex.abilities, dex.items].some(table => inGame(dex, table.get(id))) || SINCE[id] <= dex.gen;
-  const kindOf = (id: string): Kind | null => {
-    const effect = dex.conditions.get(id);
-    const move = dex.moves.get(id);
-    // Beat Up's condition reads the party its own move carries.
-    if (!played(id) || id === 'beatup') return null;
-    if (effect.effectType === 'Weather') return 'weather';
-    if (effect.effectType === 'Terrain' || move.terrain) return 'terrain';
-    if (move.exists && move.pseudoWeather) return 'pseudoWeather';
-    return move.exists && move.sideCondition ? null : 'volatile';
-  };
-  const named = (list: readonly { id: string; condition?: object }[]) => list.filter(entry => entry.condition).map(entry => entry.id);
-  const [abilities, items, moves] = [dex.abilities.all(), dex.items.all(), dex.moves.all()].map(list => list.filter(entry => inGame(dex, entry)));
-  const conditions = [...new Set([...Object.keys(dex.data.Conditions), ...named(abilities), ...named(items), ...named(moves)])];
-  return [
-    ...abilities.filter(hooked).map(({ id }): Entry => ({ kind: 'ability', id, users: ownersOf(dex, id) })),
-    ...items.filter(item => hooked(item) || (item as { isGem?: boolean }).isGem).map((item): Entry => ({ kind: 'item', id: item.id, users: (item as { itemUser?: string[] }).itemUser ?? [] })),
-    ...conditions.filter(id => hooked(dex.conditions.get(id))).flatMap((id): Entry[] => {
-      const kind = kindOf(id);
-      return kind ? [{ kind, id, users: [] }] : [];
-    }),
-  ];
-}
-
-type DexMove = ReturnType<Battle['dex']['moves']['get']>;
-
-function sampleMoves(battle: Battle): Map<string, string> {
-  const { dex } = battle;
-  const noise = (move: DexMove) => Object.keys(move.flags).filter(flag => !['protect', 'mirror', 'metronome'].includes(flag)).length + (move.secondaries ? 1 : 0);
-  const plain = dex.moves.all().filter(move => inGame(dex, move) && move.category !== 'Status' && !move.isZ && !move.isMax && move.basePower > 0 &&
-    !move.basePowerCallback && !move.onBasePower && !move.damageCallback && !move.damage && !move.multihit && !move.willCrit && !move.ohko &&
-    !move.onModifyType && !move.onEffectiveness && !move.selfdestruct && !move.condition && move.id !== 'hiddenpower')
-    .sort((a, b) => noise(a) - noise(b) || b.basePower - a.basePower);
-  const kept = new Map<string, string>();
-  const keep = (key: string, id: string) => { if (!kept.has(key)) kept.set(key, id); };
-  for (const move of plain) {
-    if (move.basePower > 60) keep(`${move.type} ${move.category}`, move.id);
-    if (move.basePower <= 60) keep(`weak ${move.category}`, move.id);
-    for (const flag of Object.keys(move.flags)) keep(flag, move.id);
-    if (move.secondaries) keep('secondaries', move.id);
-    if (move.recoil) keep('recoil', move.id);
-    if (move.hasCrashDamage) keep('hasCrashDamage', move.id);
-    if (move.overrideDefensiveStat) keep('overrideDefensiveStat', move.id);
-    keep(move.id, move.id);
-  }
-  return kept;
-}
-
-function sourceOf({ dex }: Battle, { kind, id }: Entry): string {
-  const effect = kind === 'ability' ? dex.abilities.get(id) : kind === 'item' ? dex.items.get(id) : dex.conditions.get(id);
-  return Object.values(effect).filter(value => typeof value === 'function').map(String).join();
-}
-
-function movesFor(battle: Battle, entry: Entry, samples: ReadonlyMap<string, string>): string[] {
-  const words = [...sourceOf(battle, entry).matchAll(/['".](\w+)\b/g)].map(([, word]) => word);
-  const keys = words.flatMap(word => [word, `${word} Physical`, `${word} Special`]);
-  return [...new Set(['Normal Physical', 'Psychic Special', 'weak Physical', 'weak Special', ...keys].map(key => samples.get(key)).filter(move => move !== undefined))];
-}
-
-interface Board { battle: Battle; seats: Record<Seat, Pokemon | undefined>; reset(): void }
-
-function topRolls(battle: Battle): void {
-  battle.randomizer = damage => damage;
-  battle.prng = new FixedDice({ quantile: 0.9999, chance: false });
-  (battle as { debugMode: boolean }).debugMode = false;
-}
-
-function boardOf(view: View): Board {
-  const count = view.doubles ? 2 : 1;
-  const team = Array.from({ length: Math.max(count, 4) }, () => set('Snorlax', ['splash'], { evs: { hp: 32, atk: 32, def: 0, spa: 0, spd: 0, spe: 0 } }));
-  const battle = battleOf(view.format, team, team);
-  const [p1, p2] = battle.sides;
-  const seats = { user: p1.active[0], foe: p2.active[0], userAlly: p1.active[1], foeAlly: p2.active[1] };
-  const bodies = [...p1.active, ...p2.active];
-  const plain = { species: bodies[0].species, baseSpecies: bodies[0].baseSpecies };
-  topRolls(battle);
-  // Gen 2 rolls a stat over above 1023.
-  const stats = battle.gen > 2 ? { atk: 800, def: 200, spa: 800, spd: 200, spe: 100 } : { atk: 240, def: 60, spa: 240, spd: 60, spe: 100 };
-  const reset = () => {
-    for (const body of bodies) {
-      Object.assign(body, plain, {
-        ability: 'noability', abilityState: battle.initEffectState({ id: 'noability', target: body }), item: '', itemState: battle.initEffectState({ id: '' }),
-        volatiles: {}, status: '', gender: 'M', types: ['???'], level: 100, maxhp: 99999, hp: 90000, storedStats: { ...stats },
-        fainted: false, transformed: false, activeTurns: 2,
-      });
-    }
-    Object.assign(battle.field, { weather: '', terrain: '', pseudoWeather: {} });
-  };
-  reset();
-  return { battle, seats, reset };
-}
-
-const STATES: Record<string, object> = {
-  supremeoverlord: { fallen: 3 }, slowstart: { counter: 3 }, metronome: { numConsecutive: 2 }, helpinghand: { multiplier: 1.5 }, ripen: { berryWeaken: true },
-};
-const BEST_STATS = ['atk', 'def', 'spa', 'spd'];
-
-function place({ battle, seats }: Board, { kind, id }: Entry, seat: Seat, state: object = STATES[id] ?? {}): void {
-  const body = seats[seat]!;
-  const { field } = battle;
-  if (kind === 'ability') Object.assign(body, { ability: id, abilityState: battle.initEffectState({ id, target: body, ...state }) });
-  else if (kind === 'item') Object.assign(body, { item: id, itemState: battle.initEffectState({ id, target: body, ...state }) });
-  else if (kind === 'volatile') {
-    body.volatiles[id] = battle.initEffectState({ id, target: body, ...state });
-    if (battle.dex.abilities.get(id).exists) Object.assign(body, { ability: id, abilityState: battle.initEffectState({ id, target: body }) });
-  }
-  else if (kind === 'weather') Object.assign(field, { weather: id, weatherState: battle.initEffectState({ id }) });
-  else if (kind === 'terrain') Object.assign(field, { terrain: id, terrainState: battle.initEffectState({ id }) });
-  else field.pseudoWeather[id] = battle.initEffectState({ id });
-}
-
-function simDamage(battle: Battle, user: Pokemon, foe: Pokemon, moveId: string): number {
-  const move: ActiveMove = battle.dex.getActiveMove(moveId);
-  const kept = [user, foe].map(body => ({ body, item: body.item, itemState: body.itemState, volatiles: { ...body.volatiles }, hp: body.hp, ability: { ...body.abilityState } }));
-  battle.setActiveMove(move, user, foe);
-  battle.singleEvent('ModifyType', move, null, user, foe, move, move);
-  battle.singleEvent('ModifyMove', move, null, user, foe, move, move);
-  battle.runEvent('ModifyType', user, foe, move, move);
-  battle.runEvent('ModifyMove', user, foe, move, move);
-  battle.runEvent('TryPrimaryHit', foe, user, move);
-  move.spreadHit = move.target.startsWith('allAdjacent') && user.getMoveTargets(move, foe).targets.length > 1;
-  move.willCrit = false;
-  const damage = battle.actions.getDamage(user, foe, move, true);
-  battle.clearActiveMove();
-  for (const { body, ability, ...rest } of kept) {
-    Object.assign(body, rest);
-    Object.assign(body.abilityState, ability);
-  }
-  battle.log.length = 0;
-  battle.sentLogPos = 0;
-  return typeof damage === 'number' ? damage : 0;
-}
 
 interface Scene { name: string; set(board: Board): void; field?: boolean }
 
@@ -243,7 +91,6 @@ function firstOfItsSource(battle: Battle, entry: Entry): boolean {
   played.add(key);
   return true;
 }
-
 
 function sweepEntry(sweep: Sweep, entry: Entry, seats: readonly Seat[]): boolean {
   const whole = firstOfItsSource(sweep.board.battle, entry);
@@ -352,6 +199,312 @@ describe('reported scenes, against the simulator\'s own damage', () => {
     const behind = singleMoveFraction(bench, foe, 'iciclecrash', battle);
     ruin.setAbility('noability');
     expect(singleMoveFraction(bench, foe, 'iciclecrash', battle)).toBe(behind);
+  });
+});
+
+function readsOf(board: Board, moves: readonly string[], shared: MatchupCache): { id: string; game: number; own: number; kept: number }[] {
+  const { battle, seats } = board;
+  const [user, foe] = [seats.user!, seats.foe!];
+  user.moveSlots = slotsOf(moves);
+  const { hits = [] } = threatGetter(battle, shared)(user, foe);
+  const before = fingerprint(battle, [user, foe], moves[0]);
+  const own = moves.map(id => singleMoveFraction(user, foe, id, battle) * foe.maxhp);
+  expect(fingerprint(battle, [user, foe], moves[0])).toBe(before);
+  return moves.map((id, index) => ({ id, own: own[index], game: simDamage(battle, user, foe, id), kept: (hits.find(hit => hit.id === id)?.fraction ?? 0) * foe.maxhp }));
+}
+
+const agree = (game: number, own: number): boolean => (game && own ? Math.abs(own - game) <= TOLERANCE * game + 1 : !game && !own);
+
+function sweepReads(board: Board, name: string, setUp: () => void, moves: readonly string[], shared: MatchupCache, wrong: string[]): Map<string, number> {
+  board.reset();
+  setUp();
+  const reads = readsOf(board, moves, shared);
+  for (const { id, game, own, kept } of reads) {
+    if (!agree(game, own)) wrong.push(`${name} | ${id} | game ${game}, static ${own.toFixed(1)}`);
+    if (Math.abs(kept - own) > 1e-6) wrong.push(`${name} | ${id} | over a shared memo ${kept.toFixed(1)}, alone ${own.toFixed(1)}`);
+  }
+  return new Map(reads.map(({ id, game }) => [id, game]));
+}
+
+const IMMUNE = [
+  'bulletproof', 'dryskin', 'eartheater', 'flashfire', 'levitate', 'lightningrod', 'motordrive', 'sapsipper', 'soundproof', 'stormdrain',
+  'voltabsorb', 'waterabsorb', 'wellbakedbody', 'windrider', 'wonderguard',
+];
+
+describe('a hit the target is immune to', { timeout: 600_000 }, () => {
+  const LATER = VIEWS.filter(({ name }) => !/gen 2/.test(name));
+
+  test.each(LATER)('$name: every ability that makes its holder immune, against every way the simulator ignores or suppresses it', view => {
+    const board = boardOf(view);
+    const moves = typedMoves(board.battle);
+    const shared = createMatchupCache('standard');
+    const wrong: string[] = [];
+    const immune = new Set<string>();
+    const ways = waysPast(board, view.doubles);
+    for (const types of [['???'], ['Grass', 'Ice'], ['Flying'], ['Ghost', 'Steel']]) {
+      const setUp = (id: string, way: Way) => () => { board.seats.foe!.types = types; holding('ability', id, 'foe')(board); way.set(board); };
+      const landing = (id: string): string[] => {
+        board.reset();
+        setUp(id, ways[0])();
+        return moves.filter(move => simDamage(board.battle, board.seats.user!, board.seats.foe!, move));
+      };
+      const bare = landing('noability');
+      for (const { id } of abilitiesOf(board)) {
+        const landed = new Set(landing(id));
+        if (bare.every(move => landed.has(move))) continue;
+        immune.add(id);
+        for (const way of ways) sweepReads(board, `${id}, ${types.join('/')}, ${way.name}`, setUp(id, way), moves, shared, wrong);
+      }
+    }
+    expect(wrong).toEqual([]);
+    if (view.name.startsWith('gen 9')) expect([...immune].sort()).toEqual(IMMUNE);
+    expect([...immune]).toEqual(expect.arrayContaining(['levitate', 'waterabsorb', 'wonderguard'].filter(id => inGame(board.battle.dex, board.battle.dex.abilities.get(id)))));
+  });
+
+  test.each(LATER)('$name: a type the target is immune to, under every item, condition and ability that lifts or adds an immunity', view => {
+    const board = boardOf(view);
+    const { battle: { dex } } = board;
+    const moves = typedMoves(board.battle);
+    const shared = createMatchupCache('standard');
+    const wrong: string[] = [];
+    const at = (kind: Entry['kind'], id: string, seat: Seat): Way => ({ name: `${id} on the ${seat}`, set: holding(kind, id, seat) });
+    const ways: Way[] = [
+      { name: 'nothing', set: () => undefined },
+      ...['ironball', 'ringtarget'].filter(id => inGame(dex, dex.items.get(id))).flatMap(id => [
+        at('item', id, 'foe'), { name: `${id} under Embargo`, set: allOf(holding('item', id, 'foe'), holding('volatile', 'embargo', 'foe')) },
+        { name: `${id} on Levitate`, set: allOf(holding('item', id, 'foe'), holding('ability', 'levitate', 'foe')) },
+      ]),
+      ...['foresight', 'miracleeye', 'magnetrise', 'telekinesis', 'smackdown', 'ingrain'].filter(id => dex.moves.get(id).exists && dex.moves.get(id).gen <= dex.gen).map(id => at('volatile', id, 'foe')),
+      ...['gravity', 'magicroom'].filter(id => dex.moves.get(id).gen <= dex.gen).map(id => at('pseudoWeather', id, 'user')),
+      ...['scrappy', 'mindseye'].filter(id => inGame(dex, dex.abilities.get(id))).flatMap(id => [at('ability', id, 'user'), { name: `a muted ${id}`, set: allOf(holding('ability', id, 'user'), holding('volatile', 'gastroacid', 'user')) }]),
+    ];
+    const lifted = new Set<string>();
+    for (const types of [['Flying', 'Water'], ['Ghost', 'Water'], ['Dark', 'Fire'], ['Ground', 'Grass'], ['Normal', 'Fairy'], ['Steel']]) {
+      const immune = [...sweepReads(board, `nothing, ${types.join('/')}`, () => { board.seats.foe!.types = types; }, moves, shared, wrong)].filter(([, game]) => !game).map(([id]) => id);
+      for (const way of ways) {
+        const reads = sweepReads(board, `${way.name}, ${types.join('/')}`, () => { board.seats.foe!.types = types; way.set(board); }, moves, shared, wrong);
+        if (immune.some(id => reads.get(id))) lifted.add(way.name);
+      }
+    }
+    expect(wrong).toEqual([]);
+    if (dex.gen > 6) expect(lifted.size).toBeGreaterThan(3);
+  });
+});
+
+const isShield = (entry: object): boolean => 'onDamage' in entry;
+
+describe('the type and the defence a hit meets', { timeout: 600_000 }, () => {
+  test.each(VIEWS)('$name: every effectiveness handler of the Dex and every room, against every type and a Tera', view => {
+    const board = boardOf(view);
+    const { battle: { dex }, seats } = board;
+    const speaks = (entry: object): boolean => Object.keys(entry).some(key => key.endsWith('Effectiveness')) && !isShield(entry);
+    const at = (kind: Entry['kind'], id: string, seat: Seat = 'foe'): Way => ({ name: id, set: holding(kind, id, seat) });
+    const moves = typedMoves(board.battle);
+    const items = dex.items.all().filter(item => inGame(dex, item) && speaks(item)).map(({ id }) => id as string);
+    const conditions = [...new Set([...Object.keys(dex.data.Conditions), ...dex.moves.all().filter(move => move.condition && inGame(dex, move)).map(({ id }) => id as string)])].filter(id => speaks(dex.conditions.get(id)));
+    const rooms = [...new Set(dex.moves.all().filter(move => move.pseudoWeather && inGame(dex, move)).map(move => move.pseudoWeather as string))].filter(id => dex.conditions.get(id).duration !== 1);
+    const grounding = ['smackdown', 'ingrain'].filter(id => inGame(dex, dex.moves.get(id))).map(id => at('volatile', id));
+    const ways: Way[] = [
+      { name: 'nothing', set: () => undefined }, ...rooms.map(id => at('pseudoWeather', id)),
+      ...conditions.map(id => at(dex.conditions.get(id).effectType === 'Weather' ? 'weather' : 'volatile', id)),
+      ...items.flatMap(id => [at('item', id), ...[...rooms.map(room => at('pseudoWeather', room)), ...grounding].map(way => ({ name: `${id}, ${way.name}`, set: allOf(holding('item', id, 'foe'), way.set) }))]),
+      ...(rooms.length > 1 ? [{ name: rooms.join(), set: allOf(...rooms.map(room => holding('pseudoWeather', room, 'user'))) }] : []),
+    ];
+    const names = dex.types.names().filter(type => type !== 'Stellar');
+    const typings = [...names.map(type => [type]), ...['Flying', 'Water'].flatMap(type => names.filter(other => other !== type).map(other => [type, other]))];
+    const teras = dex.gen > 8 && !view.name.startsWith('Champions') ? ['', 'Flying', 'Water', 'Stellar'] : [''];
+    const shared = createMatchupCache('standard');
+    const wrong: string[] = [];
+    const reached = new Set<string>();
+    for (const tera of teras) for (const types of tera ? [['Water', 'Flying'], ['Steel']] : typings) {
+      const setUp = (way: Way) => () => {
+        Object.assign(seats.foe!, { types, terastallized: tera || undefined });
+        Object.assign(seats.foe!.storedStats, { def: board.battle.gen > 2 ? 150 : 60, spd: board.battle.gen > 2 ? 400 : 90 });
+        way.set(board);
+      };
+      const bare = sweepReads(board, `nothing, ${types.join('/')}${tera && ` Tera ${tera}`}`, setUp(ways[0]), moves, shared, wrong);
+      for (const way of ways.slice(1)) {
+        const reads = sweepReads(board, `${way.name}, ${types.join('/')}${tera && ` Tera ${tera}`}`, setUp(way), moves, shared, wrong);
+        if (moves.some(id => reads.get(id) !== bare.get(id))) reached.add(way.name);
+      }
+    }
+    board.reset();
+    seats.foe!.terastallized = undefined;
+    expect(wrong).toEqual([]);
+    if (dex.gen > 6) expect([...reached]).toEqual(expect.arrayContaining([...items, ...conditions, 'wonderroom'].filter(id => ways.some(way => way.name === id))));
+    if (dex.gen === 9) expect([items, conditions, moves.filter(id => dex.moves.get(id).onEffectiveness)]).toEqual([['ironball'], ['deltastream', 'tarshot'], expect.arrayContaining(['freezedry', 'flyingpress'])]);
+  });
+});
+
+const fractionNow = (battle: Battle, user: Pokemon, foe: Pokemon, id: string): number => {
+  user.moveSlots = slotsOf([id]);
+  return boostedFraction(pairThreat(user, foe, battle), user, foe);
+};
+
+const STAGED: [mine: number, theirs: number][] = [[2, 0], [-2, 0], [0, 2], [0, -2], [3, 1], [-1, -4], [4, 4]];
+
+describe('the stages a hit reads', { timeout: 600_000 }, () => {
+  test.each(VIEWS.filter(({ name }) => !/gen [23]/.test(name)))('$name: every ability with a stage handler on both seats, against raised and lowered stages', view => {
+    const board = boardOf(view);
+    const { battle, battle: { dex }, seats } = board;
+    const speakers = abilitiesOf(board).filter(ability => Object.keys(ability).some(key => key.endsWith('ModifyBoost'))).map(ability => ability.id as string);
+    const own = ['storedpower', 'powertrip', 'punishment'].filter(id => inGame(dex, dex.moves.get(id)));
+    const moves = [...new Set([...typedMoves(battle).slice(0, 2), ...typedMoves(battle).filter(id => {
+      const move = dex.moves.get(id);
+      return move.ignoreAbility || move.overrideOffensiveStat || move.overrideDefensiveStat || move.overrideOffensivePokemon;
+    }), sampleMoves(battle).get('Psychic Special')!, ...own])];
+    const ways = waysPast(board, view.doubles);
+    const [shared, wrong, silent] = [createMatchupCache('standard'), [] as string[], new Set(speakers)];
+    for (const id of speakers) for (const seat of ['user', 'foe'] as const) for (const way of ways) for (const [mine, theirs] of STAGED) {
+      if (seat === 'user' && way.name.endsWith('on the user') && !way.name.startsWith('Gastro')) continue;
+      board.reset();
+      const [user, foe] = [seats.user!, seats.foe!];
+      for (const [body, stage] of [[user, mine], [foe, theirs]] as const) Object.assign(body.boosts, { atk: stage, def: stage, spa: stage, spd: stage });
+      holding('ability', id, seat)(board);
+      way.set(board);
+      user.moveSlots = slotsOf(moves);
+      const before = fingerprint(battle, [user, foe], moves[0]);
+      const [{ hits = [] }, { hits: alone = [] }] = [threatGetter(battle, shared)(user, foe), pairThreat(user, foe, battle)];
+      expect(fingerprint(battle, [user, foe], moves[0])).toBe(before);
+      for (const move of moves) {
+        const game = simDamage(battle, user, foe, move);
+        const [kept, fresh] = [hits, alone].map(all => all.find(hit => hit.id === move)).map(hit => (hit ? axisFraction(hit, user, foe) * foe.maxhp : 0));
+        if (!agree(game, fresh)) wrong.push(`${id} on the ${seat}, ${way.name}, ${mine}/${theirs} | ${move} | game ${game}, static ${fresh.toFixed(1)}`);
+        if (kept !== fresh) wrong.push(`${id} on the ${seat}, ${way.name}, ${mine}/${theirs} | ${move} | over a shared memo ${kept.toFixed(1)}, alone ${fresh.toFixed(1)}`);
+        if (way.name === 'nothing' && game && Math.abs(fractionNow(battle, user, foe, move) / singleMoveFraction(user, foe, move, battle) - 1) < 0.01) silent.delete(id);
+      }
+    }
+    for (const body of Object.values(seats)) if (body) Object.assign(body.boosts, { atk: 0, def: 0, spa: 0, spd: 0 });
+    expect(wrong).toEqual([]);
+    expect(speakers).toEqual(dex.gen === 4 ? ['simple', 'unaware'] : ['unaware']);
+    expect(silent.has('unaware')).toBe(false);
+  });
+});
+
+describe('the category a move picks and the second strike of Parental Bond', { timeout: 600_000 }, () => {
+  test.each(VIEWS.filter(({ name }) => /[789]|Champions/.test(name)))('$name: every move that picks its category, of users that lean both ways, into foes that lean both ways', view => {
+    const board = boardOf(view);
+    const { battle, battle: { dex }, seats } = board;
+    const pickers = dex.moves.all().filter(move => inGame(dex, move) && !move.isZ && !move.isMax && move.category !== 'Status' && picksItsCategory(dex, move.id)).map(move => move.id as string);
+    const [shared, wrong, seen] = [createMatchupCache('standard'), [] as string[], new Set<string>()];
+    const teras = dex.gen > 8 && !view.name.startsWith('Champions') ? [undefined, 'Steel', 'Stellar'] : [undefined];
+    const spreads = [800, 300].flatMap(atk => [200, 400].map(def => ({ user: { atk, spa: 1100 - atk }, foe: { def, spd: 600 - def } })));
+    for (const terastallized of teras) for (const stats of spreads) for (const [atk, spa] of [[0, 0], [4, 0], [0, 4], [-4, 0]]) for (const status of ['', 'brn']) {
+      board.reset();
+      const [user, foe] = [seats.user!, seats.foe!];
+      Object.assign(user.storedStats, stats.user);
+      Object.assign(foe.storedStats, stats.foe);
+      Object.assign(user.boosts, { atk, spa });
+      Object.assign(user, { terastallized, teraType: terastallized, status, moveSlots: slotsOf(pickers) });
+      const { hits = [] } = threatGetter(battle, shared)(user, foe);
+      for (const id of pickers) {
+        const [game, kept] = [simDamage(battle, user, foe, id), axisFraction(hits.find(hit => hit.id === id)!, user, foe) * foe.maxhp];
+        seen.add(`${id} ${categoryAtUse(battle, user, foe, id)}`);
+        if (!agree(game, kept)) wrong.push(`${id}, ${terastallized ?? 'no Tera'}, ${JSON.stringify(stats)}, ${atk}/${spa} ${status} | game ${game}, static ${kept.toFixed(1)}`);
+      }
+      Object.assign(user, { terastallized: undefined, stellarBoostedTypes: [] });
+      Object.assign(user.boosts, { atk: 0, spa: 0 });
+    }
+    expect(wrong).toEqual([]);
+    expect([...seen].sort()).toEqual(pickers.flatMap(id => (id === 'terastarstorm' || !teras[1] && id === 'terablast' ? [`${id} Special`] : [`${id} Physical`, `${id} Special`])).sort());
+  });
+
+  test.each(VIEWS.filter(({ name }) => /[6789]|Champions/.test(name)))('$name: every damaging move strikes a second time under Parental Bond where the simulator lets it', view => {
+    const board = boardOf(view);
+    const { battle, battle: { dex }, seats } = board;
+    const moves = dex.moves.all().filter(move => inGame(dex, move) && !move.isZ && !move.isMax && move.category !== 'Status' && !move.multihit).map(move => move.id as string);
+    const read = (id: string, ability: string, fallen: Fallen) => {
+      board.reset();
+      place(board, { kind: 'ability', id: ability, users: [] }, 'user');
+      leave(fallen, seats.userAlly, seats.foeAlly);
+      return [simDamage(battle, seats.user!, seats.foe!, id), singleMoveFraction(seats.user!, seats.foe!, id, battle) * seats.foe!.maxhp];
+    };
+    const wrong: string[] = [];
+    const strikes = new Map<number, number>();
+    for (const id of moves) for (const fallen of view.doubles ? ['nobody', 'a foe and the ally'] as const : ['nobody'] as const) {
+      const [bare, bond] = [read(id, 'noability', fallen), read(id, 'parentalbond', fallen)];
+      if (!bare[0] || !bare[1]) continue;
+      const [game, own] = [bond[0] / bare[0], bond[1] / bare[1]];
+      const share = Math.round(game * 4) / 4;
+      strikes.set(share, (strikes.get(share) ?? 0) + 1);
+      if (!agree(bond[0], own * bare[0])) wrong.push(`${id}, ${fallen} fell | game ${game.toFixed(3)}, static ${own.toFixed(3)}`);
+    }
+    expect(wrong).toEqual([]);
+    expect([...strikes.keys()].sort()).toEqual(dex.gen === 6 ? [1, 1.5, 2] : [1, 1.25, 1.5, 2]);
+  });
+});
+
+const TWO: [game: string, format: string][] = [['singles', 'gen9customgame'], ['doubles', 'gen9doublescustomgame']];
+const spread = (species: string, extra: Partial<PokemonSet> = {}): PokemonSet => set(species, ['splash'], { evs: { hp: 0, atk: 252, def: 0, spa: 252, spd: 0, spe: 0 }, ...extra });
+
+interface Scene9 { title: string; user: PokemonSet; foe: PokemonSet; partner?: PokemonSet; move: string; set?(battle: Battle): void; formats?: [string, string][] }
+const acid = ({ sides }: Battle): void => { sides[1].active[0].addVolatile('gastroacid', sides[0].active[0]); };
+const PAST_IMMUNITY: Scene9[] = [
+  { title: 'Earthquake of a Mold Breaker Excadrill into Rotom-Wash', user: spread('Excadrill', { ability: 'Mold Breaker' }), foe: spread('Rotom-Wash', { ability: 'Levitate' }), move: 'earthquake' },
+  { title: 'Earth Power of a Teravolt Kyurem-Black into Hydreigon', user: spread('Kyurem-Black', { ability: 'Teravolt' }), foe: spread('Hydreigon', { ability: 'Levitate' }), move: 'earthpower' },
+  { title: 'Fire Punch of a Mold Breaker Haxorus into a Flash Fire Heatran', user: spread('Haxorus', { ability: 'Mold Breaker' }), foe: spread('Heatran', { ability: 'Flash Fire' }), move: 'firepunch' },
+  { title: 'Earthquake into Rotom-Wash under Gastro Acid', user: spread('Garchomp', { ability: 'Rough Skin' }), foe: spread('Rotom-Wash', { ability: 'Levitate' }), move: 'earthquake', set: acid },
+  { title: 'High Horsepower beside a Neutralizing Gas partner into Rotom-Wash', user: spread('Garchomp', { ability: 'Rough Skin' }), partner: spread('Weezing-Galar', { ability: 'Neutralizing Gas' }), foe: spread('Rotom-Wash', { ability: 'Levitate' }), move: 'highhorsepower', formats: TWO.slice(1) },
+];
+
+const windy = ({ field, sides }: Battle): void => { field.setWeather('deltastream', sides[1].active[0]); };
+const wonder = ({ field, sides }: Battle): void => { field.addPseudoWeather('wonderroom', sides[0].active[0]); };
+const TYPE_AND_ROOM: Scene9[] = [
+  { title: 'Freeze-Dry into Gastrodon', user: spread('Glaceon', { ability: 'Snow Cloak' }), foe: spread('Gastrodon', { ability: 'Sticky Hold' }), move: 'freezedry' },
+  { title: 'Freeze-Dry into Milotic', user: spread('Glaceon', { ability: 'Snow Cloak' }), foe: spread('Milotic', { ability: 'Marvel Scale' }), move: 'freezedry' },
+  ...([['thunderbolt', 'Raikou'], ['icebeam', 'Glaceon'], ['stoneedge', 'Terrakion']] as const).map(([move, species]): Scene9 => (
+    { title: `${move} into Salamence under Strong Winds`, user: spread(species, { ability: 'Pressure' }), foe: spread('Salamence', { ability: 'Moxie' }), move, set: windy })),
+  { title: 'Thousand Arrows into Salamence', user: spread('Zygarde', { ability: 'Aura Break' }), foe: spread('Salamence', { ability: 'Moxie' }), move: 'thousandarrows' },
+  { title: 'Flying Press into Breloom', user: spread('Hawlucha', { ability: 'Limber' }), foe: spread('Breloom', { ability: 'Effect Spore' }), move: 'flyingpress' },
+  { title: 'Earthquake into Corviknight with an Iron Ball', user: spread('Garchomp', { ability: 'Rough Skin' }), foe: spread('Corviknight', { ability: 'Pressure', item: 'Iron Ball' }), move: 'earthquake' },
+  { title: 'Earthquake into Blissey in Wonder Room', user: spread('Garchomp', { ability: 'Rough Skin' }), foe: spread('Blissey', { ability: 'Natural Cure' }), move: 'earthquake', set: wonder },
+  { title: 'Surf into Blissey in Wonder Room', user: spread('Milotic', { ability: 'Marvel Scale' }), foe: spread('Blissey', { ability: 'Natural Cure' }), move: 'surf', set: wonder },
+];
+
+const raise = (seat: 0 | 1, stat: 'atk' | 'def') => ({ sides }: Battle): void => { sides[seat].active[0].boosts[stat] = 2; };
+const STAGES: Scene9[] = [
+  { title: 'Earthquake of Great Tusk at +2 into an Unaware Dondozo', user: spread('Great Tusk', { ability: 'Protosynthesis' }), foe: spread('Dondozo', { ability: 'Unaware' }), move: 'earthquake', set: raise(0, 'atk') },
+  { title: 'the same into a Dondozo without Unaware', user: spread('Great Tusk', { ability: 'Protosynthesis' }), foe: spread('Dondozo', { ability: 'Oblivious' }), move: 'earthquake', set: raise(0, 'atk') },
+  { title: 'the same of a Mold Breaker Excadrill', user: spread('Excadrill', { ability: 'Mold Breaker' }), foe: spread('Dondozo', { ability: 'Unaware' }), move: 'earthquake', set: raise(0, 'atk') },
+  { title: 'Liquidation of an Unaware Quagsire into Arcanine at +2 Defense', user: spread('Quagsire', { ability: 'Unaware' }), foe: spread('Arcanine', { ability: 'Intimidate' }), move: 'liquidation', set: raise(1, 'def') },
+];
+
+const CATEGORY_AND_BOND: Scene9[] = [
+  { title: 'Photon Geyser of Necrozma-Dusk-Mane into Blissey', user: spread('Necrozma-Dusk-Mane', { ability: 'Prism Armor' }), foe: spread('Blissey', { ability: 'Natural Cure' }), move: 'photongeyser' },
+  { title: 'Photon Geyser of Necrozma-Dawn-Wings into Blissey', user: spread('Necrozma-Dawn-Wings', { ability: 'Prism Armor' }), foe: spread('Blissey', { ability: 'Natural Cure' }), move: 'photongeyser' },
+  { title: 'Shell Side Arm of Slowbro-Galar into Blissey', user: spread('Slowbro-Galar', { ability: 'Own Tempo' }), foe: spread('Blissey', { ability: 'Natural Cure' }), move: 'shellsidearm' },
+  { title: 'Body Slam of Kangaskhan-Mega into Dondozo', user: spread('Kangaskhan-Mega', { ability: 'Parental Bond' }), foe: spread('Dondozo', { ability: 'Oblivious' }), move: 'bodyslam' },
+  { title: 'Seismic Toss of Kangaskhan-Mega into Dondozo', user: spread('Kangaskhan-Mega', { ability: 'Parental Bond' }), foe: spread('Dondozo', { ability: 'Oblivious' }), move: 'seismictoss' },
+];
+
+function sceneOf({ user, foe, partner, set: setUp }: Scene9, format: string): Battle {
+  const battle = battleOf(format, [user, partner ?? splash('Blissey')], [foe, splash('Blissey')]);
+  topRolls(battle);
+  setUp?.(battle);
+  return battle;
+}
+
+const inBoth = (scenes: Scene9[]) => scenes.flatMap(scene => (scene.formats ?? TWO).map(([game, format]) => ({ ...scene, title: `${game}: ${scene.title}`, format })));
+
+describe.each(TWO)('Future Sight, %s', (_game, format) => {
+  test.each([['Kingambit', false], ['Blissey', true]])('into %s: the types stop the hit that lands two turns later: %s', (species, lands) => {
+    const battle = sceneOf({ title: '', user: spread('Slowking-Galar', { moves: ['futuresight', 'splash'] }), foe: spread(species), move: 'futuresight' }, format);
+    battle.prng = new FixedDice({ likely: true });
+    const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
+    const read = singleMoveFraction(user, foe, 'futuresight', battle);
+    const [idle, aim] = format.includes('doubles') ? [', move 1', ' 1'] : ['', ''];
+    for (const click of [`move 1${aim}`, 'move 2', 'move 2']) expect([battle.choose('p1', click + idle), battle.choose('p2', `move 1${idle}`)]).toEqual([true, true]);
+    expect([foe.hp < foe.maxhp, read > 0]).toEqual([lands, lands]);
+  });
+});
+
+describe('scenes of a single hit, against the simulator\'s own damage', () => {
+  test.each(inBoth([...PAST_IMMUNITY, ...TYPE_AND_ROOM, ...STAGES, ...CATEGORY_AND_BOND]))('$title', scene => {
+    const battle = sceneOf(scene, scene.format);
+    const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
+    const [own, game] = [fractionNow(battle, user, foe, scene.move) * foe.maxhp, simDamage(battle, user, foe, scene.move)];
+    expect(game).toBeGreaterThan(0);
+    expect(Math.abs(own - game) / game, `static ${(own / foe.maxhp).toFixed(3)}, game ${(game / foe.maxhp).toFixed(3)}`).toBeLessThan(0.05);
   });
 });
 
