@@ -70,6 +70,7 @@ describe('blendReadings', () => {
     const blended = blendReadings([reading(0.75, 0.4, 0.2, [1, 0]), reading(0.25, -0.4, -0.6, [0, 1])]);
     expect(blended.score).toBeCloseTo(0.2, 12);
     expect(blended.gameValue).toBeCloseTo(0, 12);
+    expect(blended.versions).toBe(2);
     expect(blended.g).toEqual([expect.closeTo(0.75, 12), expect.closeTo(0.25, 12)]);
     expect(blendReadings([reading(0.5, 1, 1), reading(0.5, 0, null)]).gameValue).toBeNull();
   });
