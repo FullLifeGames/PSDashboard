@@ -1,4 +1,4 @@
-import { actedLabel, chanceGapText, heldWords, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
+import { actedLabel, caughtWords, chanceGapText, heldWords, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules } from '@fulllifegames/replay-core';
 import type { LineNoChoice, RowValues } from '../../lib/line-view';
 import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
@@ -25,7 +25,7 @@ export function playedSlotsLabel(side: SideAnalysis, own?: readonly string[], fo
   const targetOf = (loc: number | null | undefined): string | undefined =>
     loc ? (loc > 0 ? foe?.[loc - 1] : own?.[-loc - 1]) || undefined : undefined;
   return side.playedSlots
-    ?.filter((action): action is NonNullable<typeof action> => action !== null)
+    ?.filter((action): action is NonNullable<typeof action> => action !== null && !action.caughtBy)
     .map(action => {
       if (action.kind === 'switch') return `→ ${action.species ?? action.name}`;
       const target = action.targetLoc && (!host || picksTarget(host.rules, action.name)) ? targetOf(action.targetLoc) : undefined;
@@ -49,6 +49,7 @@ function slotWords(entry: StandIn, name: string): string {
   const { reason } = entry;
   if (reason === 'fell') return `${name} was ${NEVER_ACTED_WORDS}`;
   if (reason === 'ended') return `${name} was ${GAME_ENDED_WORDS}`;
+  if (reason === 'caught') return caughtWords((entry as NoChoiceSlot).move!, name);
   return heldWords(entry as HeldSlot, name);
 }
 
@@ -75,9 +76,16 @@ export function noChoiceOf(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null | un
   return { ...of('p1'), ...of('p2') };
 }
 
+function unheldText(side: SideAnalysis, slotText: string | undefined): string {
+  if (side.played) return `${side.played.label} (${winPctText(side.played.ev, side.faintedFraction)})`;
+  if (slotText) return `${slotText} (not among the engine's candidates)`;
+  if (side.playedRaw) return `${playedRawLabel(side)} (not among the engine's options)`;
+  return side.prevented === 'faint' ? 'fainted before its action came out' : 'choice never surfaced';
+}
+
 export function playedTextFor(side: SideAnalysis, names?: readonly string[], foeNames?: readonly string[], host?: { readonly rules: GameRules }): { acted: boolean; playedText: string; noChoice?: string } {
   if (side.neverActed) return { acted: false, playedText: neverActedText(side, names?.[0]) };
-  const playedRawName = playedRawLabel(side);
+  if (side.playedRaw?.caughtBy) return { acted: false, playedText: caughtWords(side.playedRaw.caughtBy, names?.[0] || 'its Pokémon') };
   const slotText = playedSlotsLabel(side, names, foeNames, host);
   const standIn = standInsOf(side);
   if (standIn.length) {
@@ -87,16 +95,7 @@ export function playedTextFor(side: SideAnalysis, names?: readonly string[], foe
     return { acted: true, playedText: `${shown}${side.played ? ` (${winPctText(side.played.ev, side.faintedFraction)})` : ''}`, noChoice };
   }
   const acted = Boolean(side.played || slotText || side.playedRaw);
-  const playedText = side.played
-    ? `${side.played.label} (${winPctText(side.played.ev, side.faintedFraction)})`
-    : slotText
-      ? `${slotText} (not among the engine's candidates)`
-      : side.playedRaw
-        ? `${playedRawName} (not among the engine's options)`
-        : side.prevented === 'faint'
-          ? 'fainted before its action came out'
-          : 'choice never surfaced';
-  return { acted, playedText };
+  return { acted, playedText: unheldText(side, slotText) };
 }
 
 /** For a read the SAFE line (max floor), not the ev-best: "better" would credit what the read outperformed. */

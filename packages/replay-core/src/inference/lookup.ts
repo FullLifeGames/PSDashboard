@@ -1,20 +1,20 @@
 import type { RulesDex } from '../rules-dex.ts';
 import type { RevealedPokemonInfo } from '../types.ts';
 import { toId } from '../ids.ts';
+import { battleOrigins } from '../spreads/battle-forme.ts';
 import { arg, detailsOf, identOf, type LogLine } from './log-line.ts';
 
-// One origin for a Mega, Mimikyu-Busted or Ogerpon-Teal-Tera; two for Zygarde-Complete and Necrozma-Ultra (the team
-// decides); a Gigantamax forme changes from its base; none for every other species.
-function battleOrigins(dex: RulesDex, species: string): string[] {
+// Two origins for Zygarde-Complete and Necrozma-Ultra (the team decides); a Gigantamax forme changes from its base.
+function shownOrigins(dex: RulesDex, species: string): string[] {
   const entry = dex.species.get(species);
-  if (entry.battleOnly) return ([] as string[]).concat(entry.battleOnly);
-  return entry.forme === 'Gmax' && entry.changesFrom ? [entry.changesFrom] : [];
+  const origins = battleOrigins(dex, entry);
+  return origins.length === 0 && entry.forme === 'Gmax' && entry.changesFrom ? [entry.changesFrom] : origins;
 }
 
 /** The team entry a seen species belongs to, so a battle-only forme never makes a seventh card (Zygarde-Complete). */
 export function teamSpecies(dex: RulesDex, pokemonMap: Map<string, RevealedPokemonInfo>, species: string): string {
   if (pokemonMap.has(species) || unknownFormeMarkerFor(dex, pokemonMap, species)) return species;
-  const origins = battleOrigins(dex, species);
+  const origins = shownOrigins(dex, species);
   if (origins.length === 0) return species;
   const num = dex.species.get(species).num;
   return origins.find(origin => pokemonMap.has(origin)) ??

@@ -29,12 +29,16 @@ function stoneOrigins(dex: FormeDex, forme: FormeRow): string[] {
   });
 }
 
+/** What a forme made in battle was before: the species `battleOnly` names and the one its stone turns into it. */
+export const battleOrigins = (dex: FormeDex, forme: FormeRow): string[] =>
+  [...new Set([...([] as string[]).concat(forme.battleOnly ?? []), ...stoneOrigins(dex, forme)])];
+
 /** The species a battle forme comes from, read from the Dex; empty for a species a team carries as it is. */
 export function formeOrigin(dex: FormeDex, species: string): string[] {
   return [...originsOf(dex, species, new Set())];
 }
 
-const madeInBattle = (dex: FormeDex, forme: FormeRow) => !!forme.battleOnly || !!forme.isMega || stoneOrigins(dex, forme).length > 0;
+const madeInBattle = (dex: FormeDex, forme: FormeRow) => !!forme.isMega || battleOrigins(dex, forme).length > 0;
 
 function originsOf(dex: FormeDex, species: string, seen: Set<string>): Set<string> {
   const forme = dex.species.get(species);

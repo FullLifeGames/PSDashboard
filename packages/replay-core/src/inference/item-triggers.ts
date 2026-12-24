@@ -111,7 +111,6 @@ function holderWithSlot(pp: number) {
 
 const eatersByDex = new WeakMap<RulesDex, ReadonlySet<string>>();
 
-/** The items that eat when a slot of the holder is at 0 PP (Leppa Berry; Mystery Berry in Generation 2). */
 export function ppEaters(dex: RulesDex): ReadonlySet<string> {
   let found = eatersByDex.get(dex);
   if (!found) {
@@ -124,7 +123,6 @@ export function ppEaters(dex: RulesDex): ReadonlySet<string> {
   return found;
 }
 
-/** Whether the item id is the Sitrus Berry, the berry `sitrusEatsAt` judges. */
 export const isSitrusBerry = (itemId: string): boolean => itemId === ('sitrusberry' satisfies Rule);
 
 /** Whether Sitrus Berry would have eaten at the shown HP, judged at the display's upper bound (49/100 eats). */
@@ -198,7 +196,7 @@ function sheerForced(state: InferrerState, trigger: Trigger): boolean {
   return !!move.hasSheerForce || !ability.onModifyMove;
 }
 
-function foeStopsBerry(state: InferrerState, watch: ItemTriggerWatch, holder: string): boolean {
+export function foeStopsBerry(state: InferrerState, watch: ItemTriggerWatch, holder: string): boolean {
   if (watch.unnerveNamed) return true;
   const stoppers = stoppersOf(dexOf(state)).ids;
   return [...watch.slots.values()].some(ident => {

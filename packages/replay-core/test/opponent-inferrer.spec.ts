@@ -463,6 +463,28 @@ const urshifuLog = [
   '|turn|2',
 ].join('\n');
 
+describe('a forme made in battle comes back in as the body of the preview', () => {
+  const RULES: [string, ReturnType<typeof Dex.forGen>][] = [
+    ['[Gen 7] National Dex', Dex.forGen(7)], ['[Gen 9] National Dex', Dex.forGen(9)],
+    ['[Gen 9 Champions] OU', Dex.dexes.champions as ReturnType<typeof Dex.forGen>], ['[Gen 9 Champions] VGC 2026 Reg M-B', Dex.dexes.championsregmb as ReturnType<typeof Dex.forGen>],
+  ];
+  for (const [tier, dex] of RULES) {
+    test.each(FORMATS)(`${tier}, %s: every forme of the Dex that battleOnly or a stone's table makes`, format => {
+      const made = dex.species.all().filter(entry => !['CAP', 'Custom'].includes(entry.isNonstandard ?? '')).flatMap(entry => [entry.battleOnly ?? []].flat().map(origin => [origin, entry.name]));
+      const stoned = dex.items.all().flatMap(item => Object.entries(item.megaStone ?? {}));
+      expect(stoned.map(([, forme]) => forme)).toContain('Garchomp-Mega-Z');
+      const wrong = [...made, ...stoned].filter(([origin, forme]) => {
+        if (dex.species.get(origin).battleOnly) return false;
+        const log = ['|player|p2|Bob|', `|gametype|${format}`, `|gen|${dex.gen}`, `|tier|${tier}`, `|poke|p2|${origin}|`, '|start', `|switch|p2a: Nick|${forme}|100/100`,
+          '|turn|1', '|move|p2a: Nick|Protect|p2a: Nick', '|turn|2'].join('\n');
+        const { pokemon } = inferOpponentTeam(log, 'p2');
+        return pokemon.length !== 1 || pokemon[0].species !== origin || pokemon[0].moves[0]?.name !== 'Protect';
+      });
+      expect(wrong).toEqual([]);
+    });
+  }
+});
+
 describe('unknown-forme marker from team preview', () => {
   test('the revealed forme takes the marker entry over instead of joining the team as a seventh body', () => {
     const info = inferOpponentTeam(urshifuLog, 'p2');

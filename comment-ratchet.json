@@ -2,7 +2,7 @@
   "history": {},
   "lines": {
     "source:eval-engine": 2365,
-    "source:replay-core": 870,
+    "source:replay-core": 897,
     "source:replay-scout": 101,
     "source:app": 893,
     "source:app-css": 33,
@@ -10,7 +10,7 @@
     "scripts": 224,
     "config": 25,
     "test:app": 213,
-    "test:replay-core": 190,
+    "test:replay-core": 201,
     "test:eval-engine": 654,
     "test:replay-scout": 8,
     "test:ui": 145,

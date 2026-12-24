@@ -65,6 +65,27 @@ describe('a turn whose slot fell before it moved keeps its swing whole', () => {
   });
 });
 
+describe('a turn with a body caught on its way out', () => {
+  const best = choice('move protect', 'Protect', 0.1);
+
+  test('singles: the other side alone played the preferred line; no side is said to have played both', () => {
+    const caught = side({ playedRaw: { kind: 'switch', name: '', caughtBy: 'Pursuit' } });
+    const text = summarizeTurn(turn(caught, side({ played: best, best, regret: 0 }), 'quiet'), NAMES);
+    expect(text).toContain("A quiet turn: Beta played the engine's preferred line.");
+  });
+
+  test('doubles: the graded note names the caught slot', () => {
+    const graded = side({
+      played: choice('switch 3, move protect', '→ Snorlax + Protect', -0.2), best: choice('switch 3, move tackle', '→ Snorlax + Tackle', 0.4),
+      regret: 0.6, tier: 'blunder', playedPartial: true,
+      playedSlots: [{ kind: 'switch', name: '', caughtBy: 'Pursuit' }, { kind: 'move', name: 'Protect' }],
+      noChoiceSlots: [{ slot: 0, reason: 'caught', move: 'Pursuit', name: 'Gengar' }],
+    });
+    const text = summarizeTurn(turn(graded, side(), 'p1-decision'), NAMES);
+    expect(text).toContain('(Pursuit caught Gengar on its way out; graded on the visible slot.)');
+  });
+});
+
 describe('a turn whose slot was held names the Pokémon from the slot names', () => {
   test('the graded note reads "Orthworm flinched", and "Its partner flinched" without names', () => {
     const held = side({

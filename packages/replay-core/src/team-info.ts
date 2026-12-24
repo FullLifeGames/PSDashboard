@@ -1,6 +1,4 @@
-import {
-  editedNatureOf, getSpeciesUsageSet, getSpeciesUsageStats, spreadOfNature, usageSpreadOfNature,
-} from './smogon/usage-lookup.ts';
+import { editedNatureOf, getSpeciesUsageSet, getSpeciesUsageStats, spreadOfNature, usageSpreadOfNature } from './smogon/usage-lookup.ts';
 import type { SmogonUsageStats, UsageProbability, UsageSpread } from './smogon/stats-types.ts';
 import { getSpeciesSetAssumption, type SetAssumption, type SetSpreadAssumption, type SmogonSetAssumptions } from './smogon/sets-lookup.ts';
 import { applyCoherenceVetoes, itemFromChosenSet, publishedIvs, selectCuratedSet, type MoveCandidate } from './set-coherence.ts';
@@ -8,12 +6,12 @@ import { isChampionsFormat } from './champions-format.ts';
 import type { SpreadCandidate } from './spreads/ladder.ts';
 import {
   INFERRED_SPREAD_DETAIL, ORDER_SPREAD_DETAIL, MEASURED_HP_SPREAD_DETAIL, INFERRED_ITEM_DETAIL, RULED_OUT_ITEM_DETAIL, NO_BOOST_ITEM_DETAIL, KNOCKOUT_BOOST_ITEM_DETAIL, isInferredItemDetail, isRuledOutItemDetail,
-  ITEM_DETAIL, ORIGIN_DETAIL,
+  ITEM_CLAUSE_DETAIL, ITEM_DETAIL, ORIGIN_DETAIL,
 } from './team/provenance-details.ts';
+import { lockItemFor, strugglingPool } from './team/struggle-fills.ts';
 import { settleOpenMoves, unfilledOpenMoves } from './team/open-moves.ts';
-import type {
-  OpenMove, OpponentTeamInfo, PokemonEvs, PokemonEvsInfo, PokemonFieldInfo, PokemonMoveInfo, RevealedPokemonInfo,
-} from './types.ts';
+import type { OpenMove, OpponentTeamInfo, PokemonEvs, PokemonEvsInfo, PokemonFieldInfo, PokemonMoveInfo, RevealedPokemonInfo } from './types.ts';
+import { claimOf, settleItems, withoutItems } from './team/item-clause.ts';
 import { toId } from './ids.ts';
 import { dexOfSources, type RulesDex } from './rules-dex.ts';
 
@@ -64,7 +62,8 @@ function overlayItem(pokemon: RevealedPokemonInfo, candidate: SpreadCandidate): 
   const itemGuessed = pokemon.item.source === 'guessed' || pokemon.item.source === 'unknown';
   if (!itemGuessed) return pokemon.item;
   // A dropped boost item with no other item to take its place leaves the item unknown, as the build fields it.
-  if (candidate.itemReason === 'no-boost' && !candidate.item) return { ...unknownField(), sourceDetail: NO_BOOST_ITEM_DETAIL };
+  const { itemReason } = candidate;
+  if ((itemReason === 'no-boost' || itemReason === 'item-clause') && !candidate.item) return { ...unknownField(), sourceDetail: ITEM_DETAIL[itemReason] };
   if (!candidate.item) return pokemon.item;
   return guessedField(candidate.item, undefined, ITEM_DETAIL[candidate.itemReason ?? 'moved-second']);
 }
@@ -328,10 +327,12 @@ export function enrichPokemonInfo(
   const pinned = editedNatureOf(pokemon);
 
   // The item resolves BEFORE the moves: the Choice/AV veto rows read it.
-  const item = normalizeItemField(pokemon.item, usageSet?.item, fallback.item, pokemon.ruledOut?.items, !!curated);
+  const listed = normalizeItemField(pokemon.item, usageSet?.item, fallback.item, pokemon.ruledOut?.items, !!curated);
+  const lock = itemSetValue(listed.value) ? '' : lockItemFor(dex, pokemon);
+  const item = lock ? guessedField(lock) : listed;
   const usageTail = getSpeciesUsageStats(pokemon.species, usageStats)?.moves.slice(GUESS_MOVE_POOL) ?? [];
   const { pool, infoFor } = assembleMovePool(pokemon, curated, usageSet, smogonSet, usageTail);
-  const moves = vetoedMoves(dex, pool, infoFor, item.value, curated, pokemon.openMoves);
+  const moves = vetoedMoves(dex, strugglingPool(dex, pokemon, itemSetValue(item.value), pool), infoFor, item.value, curated, pokemon.openMoves);
   const ivs = ivsField(pokemon, curated, usageSet, smogonSet, setAssumptions?.format ?? '');
 
   return {
@@ -345,14 +346,14 @@ export function enrichPokemonInfo(
   };
 }
 
-/** Applies `enrichPokemonInfo` to every Pokemon of a team. */
+/** Applies `enrichPokemonInfo` to every Pokemon; under the Item Clause a guess yields to a teammate's item. */
 export function enrichTeamInfo(
-  teamInfo: OpponentTeamInfo,
-  usageStats?: SmogonUsageStats | null,
-  setAssumptions?: SmogonSetAssumptions | null,
-  hpTypeResolver?: (species: string) => string | null,
+  teamInfo: OpponentTeamInfo, usageStats?: SmogonUsageStats | null, setAssumptions?: SmogonSetAssumptions | null, hpTypeResolver?: (species: string) => string | null,
 ): OpponentTeamInfo {
-  return {
-    pokemon: teamInfo.pokemon.map(pokemon => enrichPokemonInfo(pokemon, usageStats, setAssumptions, hpTypeResolver)),
-  };
+  const raw = teamInfo.pokemon;
+  const settled = settleItems(teamInfo.itemLimit, raw.length,
+    (index, lost) => enrichPokemonInfo(withoutItems(raw[index], lost), usageStats, setAssumptions, hpTypeResolver),
+    (shown, index, lost) => claimOf(withoutItems(raw[index], lost), itemSetValue(shown.item.value), usageStats, { proven: raw[index].item.source === 'guessed' ? [raw[index].item.value] : [] }));
+  // What a teammate holds is no evidence about this body: its rule-outs stay the log's.
+  return { ...teamInfo, pokemon: settled.map(({ played, lost }, index) => (lost.length > 0 ? { ...played, item: { ...played.item, sourceDetail: ITEM_CLAUSE_DETAIL }, ruledOut: raw[index].ruledOut } : played)) };
 }

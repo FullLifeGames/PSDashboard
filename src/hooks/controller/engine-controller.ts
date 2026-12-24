@@ -51,10 +51,11 @@ function useAcquireLayer(ctx: ReplayContext, transients: Transients, board: Boar
   // Read before the picker, which seeds its untouched slots with it.
   const rules = useMemo(() => logRules(replayData?.log ?? ''), [replayData]);
   const parseSingles = useCallback((lines: string[]) => parsePlayedActions(lines, rules), [rules]);
+  const parseDoubles = useCallback((lines: string[]) => parsePlayedActionsDoubles(lines, rules), [rules]);
   const playedAtView = usePlayedAtView({
     viewingVariation, variationSpan: board.timeline.variationSpan, viewTurn,
     history: ctx.branch.history, snapshots, doubles: ctx.meta.evalIsDoubles,
-    parseSingles, parseDoubles: parsePlayedActionsDoubles,
+    parseSingles, parseDoubles,
   });
   const { positionPicker, pickerSimState, pickerSeed, pickerStale, getPickerBattle, pickerReplayLog } = usePositionPicker({
     replayData, snapshots, sources: teamSources, bench, replayGenNumber,
