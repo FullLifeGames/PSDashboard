@@ -8,6 +8,7 @@ import {
   INFERRED_SPREAD_DETAIL, ORDER_SPREAD_DETAIL, MEASURED_HP_SPREAD_DETAIL, INFERRED_ITEM_DETAIL, RULED_OUT_ITEM_DETAIL, NO_BOOST_ITEM_DETAIL, KNOCKOUT_BOOST_ITEM_DETAIL, isInferredItemDetail, isRuledOutItemDetail,
   ITEM_CLAUSE_DETAIL, ITEM_DETAIL, ORIGIN_DETAIL,
 } from './team/provenance-details.ts';
+import { withPlaceholder } from './team/placeholder-move.ts';
 import { lockItemFor, strugglingPool } from './team/struggle-fills.ts';
 import { settleOpenMoves, unfilledOpenMoves } from './team/open-moves.ts';
 import type { OpenMove, OpponentTeamInfo, PokemonEvs, PokemonEvsInfo, PokemonFieldInfo, PokemonMoveInfo, RevealedPokemonInfo } from './types.ts';
@@ -111,8 +112,7 @@ export function applyInferredSpreads(
       const item = overlayItem(pokemon, candidate);
       const evsGuessed = pokemon.evs.source === 'guessed' || pokemon.evs.source === 'unknown';
       const natureGuessed = !pokemon.nature || pokemon.nature.source === 'guessed' || pokemon.nature.source === 'unknown';
-      // A body with set EVs (manual or revealed) keeps its info whole, nature included: the build plays that nature
-      // (`shownNature` in `team/set-resolvers.ts`).
+      // A body with set EVs (manual or revealed) keeps its info whole, nature included: the build plays that nature.
       if (!evsGuessed) return { ...pokemon, item };
       const ivs = overlayIvs(pokemon, candidate);
       return {
@@ -143,11 +143,7 @@ function guessedMove(move: UsageProbability): PokemonMoveInfo {
 }
 
 function guessedMoveFromSet(move: SetAssumption): PokemonMoveInfo {
-  return {
-    name: move.value,
-    source: 'guessed',
-    sourceDetail: move.sourceDetail,
-  };
+  return { name: move.value, source: 'guessed', sourceDetail: move.sourceDetail };
 }
 
 function allowedSetFallback(setFallback: SetAssumption | undefined, ruledOut?: string[]): SetAssumption | undefined {
@@ -288,7 +284,6 @@ function vetoedMoves(
   return settleOpenMoves(dex, pool, open, shown).flatMap(candidate => infoFor.get(candidate.name) ?? []);
 }
 
-// The simulator substitutes the evidence or usage variant; the display keeps the name, `sourceDetail` marks the type.
 function withTypedHiddenPower(
   moves: PokemonMoveInfo[], species: string, hpTypeResolver: ((species: string) => string | null) | undefined,
 ): PokemonMoveInfo[] {
@@ -342,7 +337,7 @@ export function enrichPokemonInfo(
     item,
     evs: normalizeEvsField(pokemon.evs, usageSpreadOfNature(usageSet, pinned), spreadOfNature(fallback.spread, pinned), !!curated),
     nature: normalizeNatureField(pokemon.nature, usageSet?.spread, fallback.spread, !!curated),
-    moves: withTypedHiddenPower(moves, pokemon.species, hpTypeResolver),
+    moves: withPlaceholder(dex, pokemon.species, withTypedHiddenPower(moves, pokemon.species, hpTypeResolver), usageStats, setAssumptions),
   };
 }
 

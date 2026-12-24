@@ -16,6 +16,7 @@ import {
 import { claimOf, settleItems, withoutItems } from './team/item-clause.ts';
 import { itemSetValue } from './team-info.ts';
 import { lockItemFor } from './team/struggle-fills.ts';
+import { placeholderMove } from './team/placeholder-move.ts';
 import { carryPreSolve, droppedItems, itemClauseLimit, provenItem, resolveSolvedItems, solvedWithout, speedKnowledgeFor } from './team/inferred-items.ts';
 import { abilitiesAreFree, dexLegalSet, formatAbilityBans, type LegalityContext } from './team/dex-legal.ts';
 import { dexOf, logRules } from './rules-dex.ts';
@@ -242,14 +243,13 @@ function buildSet(
     species: info.species,
     item,
     ability: resolveAbility(dexOf(rules), info, curated, usageSet, smogonSet, rules.bannedAbilities),
-    moves: moves.length > 0 ? moves : ['Tackle'],
+    moves: moves.length > 0 ? moves : [placeholderMove(dexOf(rules), info.species)].filter(move => move !== null),
     nature: spread.nature,
     evs: spread.evs,
     ivs: spread.ivs,
     level: info.level || 100,
     gender: (info.gender || '') as '' | 'M' | 'F',
     teraType: info.teraType.value || undefined,
-    // The log showed a Gigantamax: the simulator then plays the species' G-Max move.
     ...(info.gigantamax ? { gigantamax: true } : {}),
   };
   // A typeless Hidden Power reads its type before guessed IVs arrive: only edited IVs count (gen 6 Attack 0 is Dragon).

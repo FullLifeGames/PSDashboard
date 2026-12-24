@@ -113,7 +113,7 @@ export const ratchetOverrides = [
       "max-lines": [
         "error",
         {
-          "max": 920,
+          "max": 910,
           "skipBlankLines": true,
           "skipComments": true
         }

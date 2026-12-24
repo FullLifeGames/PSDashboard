@@ -33,10 +33,7 @@ export function usageMoveTail(usageStats: SmogonUsageStats | null | undefined, s
 export interface EditedFields {
   editedEvs: PokemonEvs | null;
   editedNature: PokemonSet['nature'] | null;
-  /**
-   * The nature the info shows beside EVs the user set: the panel keeps it, so the build plays it
-   * (the solver's nature is fitted to the solver's own EVs).
-   */
+  /** The nature shown beside EVs the user set: the panel keeps it, so the build plays it, not the solver's. */
   shownNature: PokemonSet['nature'] | null;
   editedIvs: PokemonSet['ivs'] | null;
 }
