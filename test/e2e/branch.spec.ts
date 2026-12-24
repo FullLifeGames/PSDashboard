@@ -347,6 +347,36 @@ test.describe('PS Dashboard', () => {
     await expect(page.locator('iframe[title="PS Replay"]')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('.ps-branch-bar input[type="range"]')).toBeVisible();
   });
+
+});
+
+test.describe('a kept variation', () => {
+  test.beforeEach(async ({ page }) => {
+    await routeOfflineFixtures(page);
+    await page.goto('/');
+  });
+
+  test('a reload keeps the variation: Restore plays it again and play goes on', async ({ page }) => {
+    const load = page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ });
+    await load.click();
+    await startVariationAt(page, 2, { p1Move: 'Swords Dance' });
+    const moves = page.getByRole('button', { name: /Variation moves · \d+ turns?/ });
+    const played = await moves.innerText();
+
+    await page.goto('/');
+    await load.click();
+    const bar = page.getByRole('status', { name: 'Kept variation' });
+    await expect(bar).toContainText('Your variation from turn 2 (1 turn)', { timeout: 30_000 });
+    await bar.getByRole('button', { name: 'Restore variation' }).click();
+    await expect(moves).toHaveText(played, { timeout: 120_000 });
+    await expect(bar).toHaveCount(0);
+    await expect(page.locator('iframe[title="Branch Simulation"]')).toBeVisible();
+
+    await pickMove(page, 'p1a');
+    await pickMove(page, 'p2a');
+    await page.locator('.ps-execute-btn').click();
+    await expect(moves).toContainText('2 turns', { timeout: 60_000 });
+  });
 });
 
 test.describe('the branch frame plays executed turns', () => {
