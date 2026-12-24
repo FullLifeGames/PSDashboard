@@ -1,6 +1,6 @@
 import type { PokemonSet } from '@pkmn/sim';
 import type { SmogonUsageStats } from '../smogon/stats-types.ts';
-import type { SmogonSetAssumptions } from '../smogon/sets-lookup.ts';
+import { getSpeciesSetAssumption, type SmogonSetAssumptions } from '../smogon/sets-lookup.ts';
 import { editedNatureOf, getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
 import type { SpeedKnowledgeMap } from '../spreads/scarf.ts';
 import type { SpreadCandidate } from '../spreads/ladder.ts';
@@ -32,10 +32,19 @@ export function itemClauseLimit(log: string): number | undefined {
   }
 }
 
+function listedItems(species: string, usageStats: SmogonUsageStats | null | undefined, setAssumptions: SmogonSetAssumptions | null | undefined): string[] {
+  const published = getSpeciesSetAssumption(setAssumptions, species);
+  return [...new Set([
+    ...(getSpeciesUsageStats(species, usageStats)?.items ?? []).map(entry => entry.value),
+    ...(published ? [published, ...(published.alternatives ?? [])] : []).flatMap(set => set.item?.options ?? set.item?.value ?? []),
+  ])];
+}
+
 // Open Team Sheets omit EVs, so a sheet fixes the spread only when it carries them.
 /** What the solver may assume per mon: a sheet or pasted set fixes the item, evidence and edits what they revealed. */
 export function speedKnowledgeFor(
   infos: SideInfos, knownTeams: SideTeams, usageStats: SmogonUsageStats | null | undefined, itemLimit?: number,
+  setAssumptions?: SmogonSetAssumptions | null,
 ): SpeedKnowledgeMap {
   const knowledge: SpeedKnowledgeMap = new Map();
   for (const side of ['p1', 'p2'] as const) {
@@ -50,7 +59,7 @@ export function speedKnowledgeFor(
           .filter(spread => !nature || toId(spread.nature) === toId(nature))
           .map(spread => ({ nature: spread.nature, evs: spread.evs, probability: spread.probability })),
         ...(nature ? { nature } : {}),
-        itemOffers: (getSpeciesUsageStats(mon.species, usageStats)?.items ?? []).map(entry => entry.value)
+        itemOffers: listedItems(mon.species, usageStats, setAssumptions)
           .filter(name => !!name && !(mon.ruledOut?.items ?? []).includes(toId(name))),
         ...(itemLimit === undefined ? {} : { itemLimit }),
       });

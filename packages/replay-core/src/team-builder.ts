@@ -156,7 +156,7 @@ function inferredSpreadsFor(
   if (!hasSpreadEvidence(options)) return undefined;
   const base = build();
   const solved = inferSpreads(options?.observations ?? [], { p1: base.p1Team, p2: base.p2Team },
-    formatHint, options?.speedOrders ?? [], speedKnowledgeFor(infos, knownTeams, options?.usageStats, itemClauseLimit(log)), observedMaxHp(log));
+    formatHint, options?.speedOrders ?? [], speedKnowledgeFor(infos, knownTeams, options?.usageStats, itemClauseLimit(log), options?.setAssumptions), observedMaxHp(log));
   carryOrdersOnly(solved, log, options, build, formatHint, infos, knownTeams);
   return resolveSolvedItems(solved, infos, formatHint, options?.usageStats, options?.setAssumptions);
 }
@@ -182,7 +182,7 @@ export function solveReplaySpreads(
   const infos = infosFor(log, options);
   const { teams: base, inferred: preSolved } = buildTeams(log, { ...options, p1Info: infos.p1, p2Info: infos.p2 });
   const solved = inferSpreads(observations, { p1: base.p1Team, p2: base.p2Team }, formatHintFor(log).formatHint,
-    speedOrders, speedKnowledgeFor(infos, knownTeamsFor(log, userTeamText), usageStats, itemClauseLimit(log)), observedMaxHp(log));
+    speedOrders, speedKnowledgeFor(infos, knownTeamsFor(log, userTeamText), usageStats, itemClauseLimit(log), setAssumptions), observedMaxHp(log));
   carryPreSolve(solved, preSolved);
   const resolved = resolveSolvedItems(solved, infos, formatHintFor(log).formatHint, usageStats, setAssumptions);
   return itemClauseLimit(log) === undefined ? resolved : withClauseItems(resolved, log, { ...options, p1Info: infos.p1, p2Info: infos.p2 }, infos);

@@ -17,7 +17,7 @@ export interface SpeedKnowledge {
   spreadKnown: boolean;
   spreads: { nature: string; evs: PokemonEvs; probability: number }[];
   nature?: string;
-  /** The items the species' usage lists, in usage order, that the log does not refute; absent or empty: none. */
+  /** The species' usage items in usage order, then its published sets' items, those the log refutes left out. */
   itemOffers?: readonly string[];
   /** The format's Item Clause: at most this many Pokémon of a team hold one item. Absent: no clause (a Custom Game). */
   itemLimit?: number;
