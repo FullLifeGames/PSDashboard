@@ -21,21 +21,25 @@ export function usePlayLine(app: AppController): { onPlay: (line: EvalLine, turn
   const { timeline } = app.board;
   const { variationSpan, followNextTip, setVariationScores } = timeline;
   const { setPlayOutNotice } = app.transients;
+  const { offer, release } = app.board.kept;
+  const { markPlayed } = app.ctx.branch;
+  const standing = useMemo(() => (offer ? { startTurn: offer.startTurn, length: offer.turns } : variationSpan), [offer, variationSpan]);
   const [asked, setAsked] = useState<AskedReplace | null>(null);
   const run = useCallback((line: EvalLine, turn: number) => {
     setAsked(null);
     setPlayOutNotice(null);
     setVariationScores([]);
     followNextTip();
+    release();
     void restoreVariation({
       startTurn: turn, history: lineHistory(line, turn), prefill: { p1Choices: [], p2Choices: [] }, pinnedTeams: null,
-    });
-  }, [restoreVariation, followNextTip, setVariationScores, setPlayOutNotice]);
+    }).then(markPlayed);
+  }, [restoreVariation, followNextTip, setVariationScores, setPlayOutNotice, release, markPlayed]);
   const onPlay = useCallback((line: EvalLine, turn: number, place: LinePlace = 'lines') => {
-    if (variationSpan) setAsked({ line, turn, place, span: { startTurn: variationSpan.startTurn, length: variationSpan.length } });
+    if (standing) setAsked({ line, turn, place, span: { startTurn: standing.startTurn, length: standing.length } });
     else run(line, turn);
-  }, [variationSpan, run]);
-  const current = asked && variationSpan && asked.span.startTurn === variationSpan.startTurn && asked.span.length === variationSpan.length
+  }, [standing, run]);
+  const current = asked && standing && asked.span.startTurn === standing.startTurn && asked.span.length === standing.length
     ? asked
     : null;
   const confirm = useMemo((): LineConfirm | null => current && {

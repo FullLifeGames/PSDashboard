@@ -303,6 +303,37 @@ describe('useDeviation', () => {
     expect(confirm.message).toBe('Start a new game from turn 0: replace the existing variation from turn 2 (1 turn)?');
   }, 60_000);
 
+  const keptOffer = () => ({ offer: { startTurn: 11, turns: 13 }, release: vi.fn(), forget: vi.fn() });
+  const askedBy = (wired: DeviationInputs) =>
+    (wired.setPendingConfirm as ReturnType<typeof vi.fn>).mock.calls[0][0] as { message: string; proceed: () => void };
+
+  test('while a kept variation is offered, a new start asks first and releases it on the yes', async () => {
+    const wired = inputs({ kept: keptOffer() });
+    const { result } = renderHook(() => useDeviation(wired));
+    act(() => result.current.requestDeviation(null));
+    expect(startCalls(wired)).toHaveLength(0);
+    expect(askedBy(wired).message).toBe('You are on the main line (turn 3): replace the existing variation from turn 11 (13 turns)?');
+    expect(wired.kept!.release).not.toHaveBeenCalled();
+    act(() => askedBy(wired).proceed());
+    expect(wired.kept!.release).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(startCalls(wired)).toHaveLength(1), { timeout: 30_000 });
+
+    const leads = inputs({ kept: keptOffer() });
+    const second = renderHook(() => useDeviation(leads));
+    act(() => second.result.current.startLeadVariation({ p1: ['Garchomp'], p2: ['Great Tusk'] }));
+    expect(startCalls(leads)).toHaveLength(0);
+    expect(askedBy(leads).message).toBe('Start a new game from turn 0: replace the existing variation from turn 11 (13 turns)?');
+  }, 60_000);
+
+  test('the next turn of a new game asks nothing and leaves the kept variation', async () => {
+    const wired = inputs({ kept: keptOffer(), gameRecord: { entries: [{}, {}], turns: 2, header: [], teams: { p1: [], p2: [] } } as unknown as DeviationInputs['gameRecord'], timeline: timelineAt(3) });
+    const { result } = renderHook(() => useDeviation(wired));
+    act(() => result.current.requestDeviation(null));
+    expect(wired.setPendingConfirm).not.toHaveBeenCalled();
+    expect(wired.kept!.release).not.toHaveBeenCalled();
+    await waitFor(() => expect(startCalls(wired)).toHaveLength(1), { timeout: 30_000 });
+  }, 60_000);
+
   test('the default lead selection follows the real game and the bring count', () => {
     const singles = renderHook(() => useDeviation(inputs()));
     const picked = singles.result.current.defaultLeadSelection();

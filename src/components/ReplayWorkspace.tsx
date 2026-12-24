@@ -8,8 +8,10 @@ import { useBranchSaveShare } from './useBranchSaveShare';
 import { AppTopBar } from './AppTopBar';
 import { TimelineBar } from './TimelineBar';
 import { ConfirmBanner } from './ConfirmBanner';
+import { KeptVariationBar } from './KeptVariationBar';
 import { useLayoutHeight } from '../hooks/useLayoutHeight';
 import { useDiscardAsk } from '../hooks/useDiscardAsk';
+import { replaceVariationMessage } from '../hooks/useAskReplace';
 import { turnEntryCount } from '../lib/variation-turns';
 import { WorkspaceEvalColumn } from './WorkspaceEvalColumn';
 import type { AppController } from '../hooks/useAppController';
@@ -222,6 +224,37 @@ function WorkspaceAlert({ text }: { text: string }) {
   );
 }
 
+function KeptVariationSlot({ app }: { app: AppController }) {
+  const { offer, drop } = app.board.kept;
+  const { restore, note } = app.board.keptRestore;
+  const discard = useDiscardAsk(offer?.turns ?? 0, drop);
+  const { usageStats, setAssumptions } = app.ctx.smogon;
+  const open = idleTip(app) ? null : app.board.timeline.variationSpan;
+  const [asked, setAsked] = useState(false);
+  if (asked && !(offer && open)) setAsked(false);
+  return (
+    <>
+      {offer && (
+        <KeptVariationBar
+          record={offer}
+          disabled={app.board.deviation.branchPreparing || usageStats.loading || setAssumptions.loading}
+          onRestore={open ? () => setAsked(true) : restore}
+          onDiscard={discard.request}
+        />
+      )}
+      {discard.question && <ConfirmBanner message={discard.question.message} proceedLabel="Discard variation" onProceed={discard.question.proceed} onCancel={discard.question.cancel} />}
+      {asked && open && (
+        <ConfirmBanner
+          message={replaceVariationMessage('Restore variation', open)}
+          onProceed={() => { setAsked(false); restore(); }}
+          onCancel={() => setAsked(false)}
+        />
+      )}
+      {note && <WorkspaceAlert text={note} />}
+    </>
+  );
+}
+
 function WorkspaceLeft({ app, replayData, onNewGame }: WorkspaceProps) {
   const { branchDivergence, variationNotice } = app.board.deviation;
   const { variationSpan } = app.board.timeline;
@@ -249,6 +282,7 @@ function WorkspaceLeft({ app, replayData, onNewGame }: WorkspaceProps) {
         onDiscard={discard.request}
       />
       {discard.question && <ConfirmBanner message={discard.question.message} proceedLabel="Discard variation" onProceed={discard.question.proceed} onCancel={discard.question.cancel} />}
+      <KeptVariationSlot app={app} />
       {branchDivergence && !app.analysis.showBranch && <WorkspaceAlert text={`⚠ ${branchDivergence}`} />}
       {variationNotice && <WorkspaceAlert text={variationNotice} />}
       {(branching || variationSpan !== null) && !idleTip(app) && <BranchSidePanels app={app} replayData={replayData} />}
