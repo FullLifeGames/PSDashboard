@@ -367,8 +367,7 @@ describe('a species the usage files list under the forme its item makes', () => 
   test('doubles, Champions VGC: Salamence and Mawile hold their stone and enter with an ability of their own', async () => {
     const teamOf = (species: string) => guessed('gen9championsvgc2026regmc', '[Gen 9 Champions] VGC 2026 Reg M-C', 9, [species, 'Incineroar']);
     const built = { ...await teamOf('Mawile'), ...await teamOf('Salamence') };
-    expect(built.Salamence).toMatchObject({ item: 'Salamencite', ability: 'Intimidate' });
-    expect(built.Salamence.moves).toEqual(expect.arrayContaining(['Protect', 'Tailwind']));
+    expect(built.Salamence).toEqual({ item: 'Salamencite', ability: 'Intimidate', moves: ['Protect', 'Hyper Voice', 'Tailwind', 'Draco Meteor'] });
     expect(built.Mawile).toEqual({ item: 'Mawilite', ability: 'Hyper Cutter', moves: ['Play Rough', 'Protect', 'Sucker Punch', 'Iron Head'] });
     expect(built.Incineroar.item).toBe('Sitrus Berry');
   });

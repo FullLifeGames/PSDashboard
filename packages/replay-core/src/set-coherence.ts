@@ -288,16 +288,15 @@ export function applyCoherenceVetoes(
   const { dex } = context;
   const restrictiveItem = dex.items.get(context.itemId).isChoice ? 'choice'
     : context.itemId === 'assaultvest' ? 'av' : null;
-  // Boost context comes from the whole pool (usage order can list the attack first); boosts are never vetoed here.
-  // A guessed boost the item rows strike serves nothing, and neither does a boost from the usage tail.
-  const served = new Set<string>();
   const itemFromSet = !!context.itemFromSet;
-  for (const candidate of candidates) {
-    const move = dex.moves.get(candidate.name);
-    const struck = candidate.guessed && restrictiveItem !== null && move.category === 'Status' && !(candidate.fromSet && itemFromSet);
-    if (!struck && !candidate.tail) for (const stat of boostsServed(move)) served.add(stat);
-  }
-
-  const keeps = keepDamagingMoves(dex, candidates, served);
-  return assembleKeptMoves(dex, candidates, restrictiveItem, keeps, itemFromSet);
+  // A boost the item rows strike serves nothing.
+  const struck = (candidate: MoveCandidate) => candidate.guessed && restrictiveItem !== null
+    && dex.moves.get(candidate.name).category === 'Status' && !(candidate.fromSet && itemFromSet);
+  const assembled = (boosts: MoveCandidate[]) => {
+    const served = new Set<string>(boosts.flatMap(boost => boostsServed(dex.moves.get(boost.name))));
+    return assembleKeptMoves(dex, candidates, restrictiveItem, keepDamagingMoves(dex, candidates, served), itemFromSet);
+  };
+  const sure = candidates.filter(candidate => (!candidate.guessed || candidate.fromSet) && !struck(candidate));
+  // A guessed boost serves where it makes the four moves; one from the usage tail never does.
+  return assembled([...sure, ...assembled(sure).slice(0, 4).filter(candidate => !candidate.tail)]);
 }

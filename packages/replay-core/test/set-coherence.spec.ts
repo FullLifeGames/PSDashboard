@@ -365,6 +365,23 @@ describe('752839: the build and the panel keep the physical set', () => {
   }
 });
 
+describe('a guessed boost counts where it makes the four moves', () => {
+  const played = (log: string, moves: [string, number][]) => {
+    const usageStats: SmogonUsageStats = { ...stats(), pokemon: { ironvaliant: { ...usage(), moves: moves.map(([value, probability]) => ({ value, probability, sourceDetail: 'u' })) } } };
+    const open = log.split('\n').filter(line => !line.startsWith('|move|')).join('\n');
+    const shown = enrichTeamInfo(inferOpponentTeam(open, 'p2'), usageStats).pokemon.find(mon => mon.species === 'Iron Valiant')!;
+    const set = buildTeamsFromReplay(open, { usageStats }).p2Team.find(mon => mon.species === 'Iron Valiant')!;
+    expect(shown.moves.map(move => move.name)).toEqual(set.moves);
+    return set.moves;
+  };
+
+  test.each([['singles', singles], ['doubles', doubles]])('%s: a rare Swords Dance leaves the special attacks, a common one strikes them', (_, log) => {
+    const common: [string, number][] = [['Moonblast', 0.9], ['Psyshock', 0.8], ['Encore', 0.7], ['Thunderbolt', 0.6], ['Spirit Break', 0.3], ['Close Combat', 0.2]];
+    expect(played(log, [...common, ['Swords Dance', 0.03]])).toEqual(['Moonblast', 'Psyshock', 'Encore', 'Thunderbolt']);
+    expect(played(log, [common[0], ['Swords Dance', 0.85], ...common.slice(1)])).toEqual(['Swords Dance', 'Encore', 'Spirit Break', 'Close Combat']);
+  });
+});
+
 describe('set-provenance', () => {
   const fromSet = (name: string): MoveCandidate => ({ name, guessed: true, fromSet: true });
   const names = (moves: MoveCandidate[]) => moves.map(move => move.name);
