@@ -1,9 +1,9 @@
-import { toId } from '@fulllifegames/replay-core';
+import { battleOrigins, toId } from '@fulllifegames/replay-core';
 import type { SimBattle } from './types.ts';
 
 type FormeDex = SimBattle['dex'];
 
-/** A species' family: its id and its origins' ids (the Dex's `battleOnly` chain); one body when families meet. */
+/** A species' family: its id and its origins' ids (`battleOrigins`); one body when families meet. */
 export function formeFamily(dex: FormeDex, species: string | undefined): ReadonlySet<string> {
   const family = new Set<string>();
   const queue = [species ?? ''];
@@ -16,8 +16,7 @@ export function formeFamily(dex: FormeDex, species: string | undefined): Readonl
     const entry = dex.species.get(raw);
     if (!entry.exists) continue;
     family.add(entry.id);
-    for (const origin of [entry.battleOnly].flat()) {
-      if (!origin) continue;
+    for (const origin of battleOrigins(dex, entry)) {
       queue.push(origin);
       const shownAs = originShownAsBase(dex, entry, dex.species.get(origin));
       if (shownAs) queue.push(shownAs);

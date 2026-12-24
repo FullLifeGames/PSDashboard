@@ -47,6 +47,7 @@ export { twinBattle } from './sim-ask/twin.ts';
 export type { TwinOptions, TwinSide } from './sim-ask/twin.ts';
 export type { SpeedKnowledge, SpeedKnowledgeMap, SpreadCandidate } from './spread-inference.ts';
 export type { SpreadOrigin } from './spreads/ladder.ts';
+export { battleOrigins } from './spreads/battle-forme.ts';
 export { calcEvs, calcIvs, evBudget } from './spreads/ev-budget.ts';
 export { fieldOf } from './spreads/observation-read.ts';
 export { poweredMove } from './spreads/powered-move.ts';
