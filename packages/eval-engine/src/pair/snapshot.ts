@@ -38,14 +38,13 @@ function partnerAbility(mon: Pokemon): string | null {
   return partner ? partner.ability : null;
 }
 
-function shieldOf(battle: Battle, attacker: Pokemon, defender: Pokemon, moveId: string): string | null {
-  if (defender.volatiles['substitute']) return 'substitute';
-  const { activeMove } = battle;
-  return standingGuard(battle, attacker, defender, activeMove?.id === moveId ? activeMove : battle.dex.moves.get(moveId));
-}
+export const shieldOf = (battle: Battle, attacker: Pokemon, defender: Pokemon, move: Parameters<typeof standingGuard>[3]): string | null =>
+  (defender.volatiles['substitute'] ? 'substitute' : standingGuard(battle, attacker, defender, move));
 
 /** The hit as it stands now; `tera`: the attacker clicks Tera with the move and is read as the click makes it. */
 export function snapshotPair(battle: Battle, attacker: Pokemon, defender: Pokemon, moveId: string, spreadHit: boolean, tera = false): HitSnapshot {
+  const { activeMove } = battle;
+  const move = activeMove?.id === moveId ? activeMove : battle.dex.moves.get(moveId);
   const onField = battle.sides.flatMap(side => side.active).filter(mon => mon && !mon.fainted);
   return {
     gen: battle.gen,
@@ -62,7 +61,7 @@ export function snapshotPair(battle: Battle, attacker: Pokemon, defender: Pokemo
     defenderPartner: partnerAbility(defender),
     fieldAbilities: onField.map(mon => mon.ability),
     helpingHand: !!attacker.volatiles['helpinghand'],
-    shielded: shieldOf(battle, attacker, defender, moveId),
+    shielded: shieldOf(battle, attacker, defender, move),
     critBlocked: ['battlearmor', 'shellarmor'].includes(defender.ability) || !!defender.side.sideConditions['luckychant'],
   };
 }

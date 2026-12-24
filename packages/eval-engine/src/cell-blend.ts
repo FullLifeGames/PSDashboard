@@ -3,7 +3,7 @@ import { boundaryEvent, randomCallMoves, type BoundaryEvent } from './ko-odds.ts
 import { pairKoOdds } from './pair/odds.ts';
 import { accuracyRollReached } from './search/event-reach.ts';
 import { eventDefender, moveIdOf, type EventDefender } from './cell-defender.ts';
-import { standingGuard } from './score/first-hit.ts';
+import { shieldOf } from './pair/snapshot.ts';
 import { stopsHits } from './dex-facts/protect.ts';
 import { hitStaysOnVolatile } from './sim-ask/index.ts';
 import { dieTokens, eventSecondaries, hitClasses, hitKey, type EventSecondary, type SecondaryDie } from './search/secondary-classes.ts';
@@ -39,7 +39,7 @@ function attackerPrevented(attacker: Pokemon): boolean {
 }
 
 const defenderShielded = (battle: Battle, attacker: Pokemon, defender: Pokemon, moveId: string): boolean =>
-  !!defender.volatiles['substitute'] || standingGuard(battle, attacker, defender, battle.dex.moves.get(moveId)) !== null;
+  shieldOf(battle, attacker, defender, battle.dex.moves.get(moveId)) !== null;
 
 type SideEventPlan = { kind: 'fail' } | { kind: 'skip' } | { kind: 'event'; event: CellEvent };
 

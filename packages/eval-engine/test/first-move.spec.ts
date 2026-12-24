@@ -283,3 +283,76 @@ describe.each(VIEWS)('an even race and a priority move: $name', view => {
     expect([decided(JET), decided(['fakeout', 'liquidation'])]).toEqual(['p1', undefined]);
   });
 });
+
+const upperHandLeftToSpeed = (sides: string[][]): boolean => sides.some(clicks => clicks.join() === 'upperhand') ||
+  sides.some(clicks => clicks.includes('upperhand')) && sides.some(clicks => clicks.includes('fakeout'));
+
+describe.each(ALL_VIEWS.filter(view => view.dex.gen > 3))('a finishing priority move on both seats: $name', view => {
+  const moves = damaging(view).filter(id => (view.dex.moves.get(id).priority > 0 || 'onModifyPriority' in view.dex.moves.get(id)) && deals(boardOf(view, id, {})));
+
+  const boardWith = (mine: string[], theirs: string[], faster: boolean, terrain: string): Battle => {
+    const filler = view.doubles ? [mon('Chansey', ['splash'])] : [];
+    const battle = battleIn(view, [mon('Snorlax', mine), ...filler], [mon('Mew', theirs), ...filler]);
+    for (const side of battle.sides) if (view.doubles) side.active[1]!.faint();
+    battle.resolveFaints();
+    bodiesOf(battle).forEach((body, index) => { Object.assign(body, { types: ['???'], hp: 1 }); body.storedStats.spe = (index === 0) === faster ? 200 : 100; });
+    if (terrain) battle.field.setTerrain(terrain, battle.sides[0].active[0]!);
+    battle.prng = new FixedDice({ likely: true });
+    return battle;
+  };
+
+  function winnerOf(mine: string[], theirs: string[], faster: boolean, terrain: string): 'a' | 'b' | 'guess' {
+    const click = (index: number) => (view.doubles ? `move ${index + 1} 1, pass` : `move ${index + 1}`);
+    const played = mine.map((_, row) => theirs.map((_, column) => {
+      const battle = boardWith(mine, theirs, faster, terrain);
+      expect([battle.choose('p1', click(row)), battle.choose('p2', click(column))]).toEqual([true, true]);
+      return bodiesOf(battle).map(body => body.fainted);
+    }));
+    if (played.some(row => row.every(([, foe]) => foe))) return 'a';
+    return theirs.some((_, column) => played.every(row => row[column][0])) ? 'b' : 'guess';
+  }
+
+  test('every pair of priority moves, with and without a plain attack beside them: the one the turn plays first wins', () => {
+    const landing = moves.filter(id => winnerOf([id], repliesTo(id), true, id === 'grassyglide' ? 'grassyterrain' : '') === 'a');
+    const pairs = sweepSelection(landing.flatMap(mine => landing.map(theirs => `${mine} ${theirs}`)), 'moves').map(pair => pair.split(' '));
+    const seen = new Map<string, number>();
+    const cache = createMatchupCache('standard');
+    const wrong = pairs.flatMap(([mine, theirs]) => [[[mine], [theirs]], [[mine, 'tackle'], [theirs]], [[mine], [theirs, 'tackle']], [[mine, 'tackle'], [theirs, 'tackle']]].flatMap(([own, other]) => [true, false].flatMap(faster => {
+      const terrain = [mine, theirs].includes('grassyglide') ? 'grassyterrain' : '';
+      const race = lastPairRace(boardWith(own, other, faster, terrain), cache)!;
+      const [read, truth] = [race.guess ? 'guess' : race.winner === 0 ? 'a' : 'b', winnerOf(own, other, faster, terrain)];
+      seen.set(truth, (seen.get(truth) ?? 0) + 1);
+      return read === truth || upperHandLeftToSpeed([own, other]) ? [] : [`${own.join('+')} against ${other.join('+')}, ${faster ? 'faster' : 'slower'}: read ${read}, played ${truth}`];
+    })));
+    expect(wrong).toEqual([]);
+    expect([seen.get('a')! > 0, seen.get('b')! > 0]).toEqual([true, true]);
+  });
+});
+
+describe.each(['gen9customgame', 'gen9doublescustomgame'])('two finishing priority moves at 5 %% HP, %s', format => {
+  const DRAGONITE = (moves: string[]) => mon('Dragonite', moves, { ability: 'Inner Focus' });
+  const rows: [scene: string, mine: PokemonSet, theirs: PokemonSet][] = [
+    ['Extreme Speed against the Aqua Jet of a faster Barraskewda', DRAGONITE(['extremespeed']), mon('Barraskewda', ['aquajet'], { ability: 'Swift Swim' })],
+    ['Extreme Speed against the Sucker Punch of a faster Meowscarada', DRAGONITE(['extremespeed']), mon('Meowscarada', ['suckerpunch'], { ability: 'Overgrow' })],
+    ['Extreme Speed or Dragon Claw against the Sucker Punch of a faster Meowscarada', DRAGONITE(['extremespeed', 'dragonclaw']), mon('Meowscarada', ['suckerpunch'], { ability: 'Overgrow' })],
+  ];
+
+  test.each(rows)('%s: Dragonite wins, on either seat', (_scene, mine, theirs) => {
+    const view = ALL_VIEWS.find(each => each.format === format)!;
+    const filler = view.doubles ? [mon('Blissey', ['softboiled'])] : [];
+    for (const at of SIDES) {
+      const teams = [[mine, ...filler], [theirs, ...filler]];
+      const battle = battleIn(view, teams[at], teams[1 - at]);
+      for (const side of battle.sides) if (view.doubles) side.active[1]!.faint();
+      battle.resolveFaints();
+      const [dragonite, other] = [battle.sides[at].active[0]!, battle.sides[1 - at].active[0]!];
+      for (const body of [dragonite, other]) body.sethp(Math.floor(body.maxhp * 0.05));
+      expect(dragonite.storedStats.spe).toBeLessThan(other.storedStats.spe);
+      const { decided } = unansweredMons(battle, createMatchupCache('standard'));
+      expect([lastPairRace(battle)?.winner, Math.sign(matchupTerms(battle).matchup), decided?.species]).toEqual([at, at ? -1 : 1, 'Dragonite']);
+      battle.prng = new FixedDice({ likely: true });
+      const click = view.doubles ? 'move 1 1, pass' : 'move 1';
+      expect([battle.choose('p1', click), battle.choose('p2', click), dragonite.fainted, other.fainted]).toEqual([true, true, false, true]);
+    }
+  });
+});

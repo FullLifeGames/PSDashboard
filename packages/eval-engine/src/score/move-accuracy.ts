@@ -1,6 +1,7 @@
 import type { ActiveMove, Battle, Pokemon } from '@pkmn/sim';
 import { callHandler, only } from '../sim-ask/index.ts';
-import { DamageContext, holds, type Body } from './damage-context.ts';
+import { DamageContext, type Body } from './damage-context.ts';
+import { holds } from './grounding.ts';
 import type { Handler } from './damage-hooks.ts';
 import { Question } from './damage-modifiers.ts';
 import { landedOrCatalog } from './move-facts.ts';

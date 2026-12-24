@@ -7,7 +7,7 @@ import { lastPairRace } from '../src/score/last-pair';
 import { matchupTerms } from '../src/score/matchup';
 import { singleMoveFraction } from '../src/score/threat';
 import { unansweredMons } from '../src/score/unanswered';
-import { FixedDice } from '../src/sim-ask';
+import { copyOf, FixedDice } from '../src/sim-ask';
 import { inGame } from './dice-sweep-support';
 import { set } from './move-oracle';
 import { battleOf, fingerprint } from './power-oracle';
@@ -42,6 +42,7 @@ const SCENES: Scene[] = [
   { title: 'half of a hit of 2.4 bars still finishes a Multiscale Dragonite', holder: body('Dragonite', ['dragonclaw'], { ability: 'Multiscale' }), foe: body('Weavile', ['icepunch']), deals: 2.4, answers: false },
   { title: 'Mimikyu hides behind its Disguise', holder: body('Mimikyu', ['playrough'], { ability: 'Disguise' }), foe: body('Kingambit', ['ironhead']), deals: 1.8, answers: true, hp: 0.5 },
   { title: 'a Yache Berry halves one Ice Punch', holder: body('Garchomp', ['earthquake'], { item: 'Yache Berry' }), foe: body('Weavile', ['icepunch']), deals: 1.5, answers: true },
+  { title: 'an Air Balloon holds Heatran above one Earthquake', holder: body('Heatran', ['flashcannon'], { item: 'Air Balloon', ability: 'Flame Body' }), foe: body('Garchomp', ['earthquake']), deals: 1.4, answers: true },
   { title: 'Unnerve holds the Yache Berry back', holder: body('Garchomp', ['earthquake'], { item: 'Yache Berry' }), foe: body('Weavile', ['icepunch'], { ability: 'Unnerve' }), deals: 1.5, answers: false },
 ];
 
@@ -245,7 +246,7 @@ function compare(board: Board, entry: Entry, way: Way, moveId: string, found: Fo
   const blow = firstBlow(steady / BAR, 1, first) * BAR;
   found.plays += 1;
   if (Math.abs(taken / steady - 1) > 0.02) found.spoke.add(entry.id);
-  if (way.user !== 'parentalbond' && Math.abs(blow - taken) > 0.03 * Math.max(taken, steady)) found.wrong.push(`${name} | first over steady: game ${(taken / steady).toFixed(3)}, clocks ${(blow / steady).toFixed(3)}`);
+  if (Math.abs(blow - taken) > 0.03 * Math.max(taken, steady)) found.wrong.push(`${name} | first over steady: game ${(taken / steady).toFixed(3)}, clocks ${(blow / steady).toFixed(3)}`);
   const small = Math.floor(steady / 6);
   setUp(board, entry, way, move, small);
   strike(board, moveId);
@@ -267,7 +268,6 @@ const WAYS: Way[] = [
 const UNREAD: Record<string, string> = {
   colorchange: 'the hit changes the type every later one meets', enigmaberry: 'a heal, which the clocks take from moves alone',
 };
-const SECOND_OF_BOND = /(disguise|iceface).*Parental Bond/;
 const SINCE: Record<string, number> = { colorchange: 3, disguise: 7, enigmaberry: 4, focussash: 4, iceface: 8, multiscale: 5, shadowshield: 7, sturdy: 5, terashell: 9 };
 
 function onceIn({ dex }: Battle): string[] {
@@ -296,9 +296,53 @@ describe('the first hit of the Dex, against the simulator', { timeout: 600_000 }
       const twice = [...kinds(entry).map(id => `twice ${dex.moves.get(id).type}`), 'twice Physical', 'twice Special'].map(key => moves.get(key)).filter(move => move !== undefined);
       for (const move of new Set(twice)) compare(board, entry, { name: 'two hits' }, move, found);
     }
-    const unread = (line: string) => line.split(' ')[1] in UNREAD || SECOND_OF_BOND.test(line);
+    const unread = (line: string) => line.split(' ')[1] in UNREAD;
     expect(found.wrong.filter(line => !unread(line))).toEqual([]);
     expect([...found.spoke].sort()).toEqual(onceIn(battle));
     expect(found.plays).toBeGreaterThan(200);
+  });
+
+  test.each(FORMATS)('an Air Balloon stops every Ground move until another hit takes it, $name', ({ format }) => {
+    const board = () => battleOf(format, [body('Garchomp', ['earthquake', 'dragonclaw']), body('Blissey', ['splash'])], [body('Heatran', ['splash'], { item: 'Air Balloon' }), body('Blissey', ['splash'])]);
+    const battle = board();
+    const [user, foe] = [lead(battle, 0), lead(battle, 1)];
+    const doubles = battle.gameType === 'doubles';
+    const read = (id: string) => { const first = firstHit(new DamageContext(battle), user, foe, id, 1); return [firstBlow(1, 1, first), singleMoveFraction(user, foe, id, battle) > 0]; };
+    expect([read('earthquake'), read('dragonclaw')]).toEqual([[0, true], [1, true]]);
+    const taken = ['move 1', doubles ? 'move 2 1' : 'move 2', 'move 1'].map(click => {
+      battle.prng = new FixedDice({ likely: true });
+      const before = foe.hp;
+      battle.choose('p1', doubles ? `${click}, move 1` : click);
+      battle.choose('p2', doubles ? 'move 1, move 1' : 'move 1');
+      return before > foe.hp;
+    });
+    expect([taken, foe.item, read('earthquake')]).toEqual([[false, true, true], '', [1, true]]);
+  });
+
+  test.each(FORMATS)('a foe opens with another move against an Air Balloon: it takes a hurt Heatran first and a healthy one a turn later, $name', ({ format }) => {
+    const spare = [1, 2, 3].map(() => body('Blissey', ['softboiled']));
+    const duel = (hp: number) => {
+      const battle = battleOf(format, [body('Heatran', ['flashcannon'], { item: 'Air Balloon', ability: 'Flame Body' }), ...spare], [body('Garchomp', ['earthquake', 'dragonclaw'], { evs: { ...SP, spe: 32 } }), ...spare]);
+      clear(battle, 1);
+      const [holder, foe] = [lead(battle, 0), lead(battle, 1)];
+      holder.hp = Math.floor(holder.maxhp * hp);
+      foe.hp = Math.floor(foe.maxhp * 0.7 * singleMoveFraction(holder, foe, 'flashcannon', battle));
+      const won = [['move 2'], ['move 2', 'move 1']].some(clicks => {
+        const copy = copyOf(battle);
+        copy.prng = new FixedDice({ likely: true });
+        for (const click of clicks) if (!copy.ended) copy.makeChoices('default', battle.gameType === 'doubles' ? `${click} 1`.replace('move 1 1', 'move 1') + ', pass' : click);
+        return copy.sides[0].active[0].hp <= 0;
+      });
+      return [lastPairRace(battle)?.winner, won];
+    };
+    expect([duel(0.1), duel(1)]).toEqual([[1, true], [0, false]]);
+  });
+
+  test.each(['gen9customgame', 'gen9doublesou'])('Tera Shell keeps its cut where Tar Shot adds a weakness, %s', format => {
+    const board = boardOf(format);
+    const found: Found = { wrong: [], spoke: new Set(), plays: 0 };
+    const tarred: Way = { name: 'with Tar Shot', foe: (mon, battle) => { mon.volatiles['tarshot'] = battle.initEffectState({ id: 'tarshot', target: mon }); } };
+    compare(board, { kind: 'ability', id: 'terashell', seat: 'foe', species: 'Terapagos-Terastal' }, tarred, movesOf(board.battle).get('Fire')!, found);
+    expect([found.wrong, [...found.spoke], found.plays]).toEqual([[], ['terashell'], 1]);
   });
 });

@@ -2,7 +2,7 @@ import type { Battle, ID, Pokemon } from '@pkmn/sim';
 import { abilitySuppressed } from '../calc/body.ts';
 import { abilityShifts, firstTurnOnly, priorityAtUse, stopsPriority, tryReading, type TryReading } from '../sim-ask/index.ts';
 import { movesFirst } from '../speed.ts';
-import { DamageContext, isGrounded } from './damage-context.ts';
+import { DamageContext, groundedIn } from './damage-context.ts';
 import { Question } from './damage-modifiers.ts';
 import { firstBlow, firstHit } from './first-hit.ts';
 import { landingChance } from './move-accuracy.ts';
@@ -117,7 +117,7 @@ function stopped(context: DamageContext, user: Pokemon, foe: Pokemon, moveId: st
   const move = dex.moves.getByID(moveId as ID);
   const seen = gen > 5 ? priority : move.priority;
   const target = context.body(foe);
-  const facts = { grounded: isGrounded(target), semiInvulnerable: foe.isActive && !!foe.isSemiInvulnerable() };
+  const facts = { grounded: groundedIn(target).plain, semiInvulnerable: foe.isActive && !!foe.isSemiInvulnerable() };
   if (context.terrain && stopsPriority(dex, battle.field.getTerrain(), 'onTryHit', moveId, seen, facts)) return true;
   return [target, ...context.beside(target)].some(holder => {
     const ability = dex.abilities.getByID(holder.mon.ability);
@@ -139,30 +139,51 @@ function finishes(context: DamageContext, { user, foe, views, blow, expected }: 
   return firstBlow(frac, blow.hp, first) >= blow.hp - ROUNDING;
 }
 
-function strikeReading(threat: ThreatGetter, strike: Strike): TryReading {
+interface PriorityMove { id: string; priority: number }
+
+function finishersOf(threat: ThreatGetter, strike: Strike): PriorityMove[] {
   const { user, foe } = strike;
   const hits = threat(user, foe).priorityHits;
-  if (!hits || strike.blow.hp === Infinity) return 'spent';
+  if (!hits || strike.blow.hp === Infinity) return [];
   const context = threat.reading ?? new DamageContext(user.battle);
-  const moves = hits.filter(hit => finishes(context, strike, hit)).map(hit => hit.id).filter(id => {
-    const priority = priorityAtUse(user.battle, user, id);
-    return priority > 0 && !stopped(context, user, foe, id, priority);
-  });
-  return moves.length ? readingOf(user.battle, user, foe, moves) : 'spent';
+  return hits.filter(hit => finishes(context, strike, hit)).map(({ id }) => ({ id, priority: priorityAtUse(user.battle, user, id) }))
+    .filter(({ id, priority }) => priority > 0 && !stopped(context, user, foe, id, priority));
 }
 
-/** The side whose priority move alone lands the finishing hit first; a guess only where Speed is against it. */
+interface Reach { sure: number; waiting: number }
+
+const NONE = -Infinity;
+const top = ({ sure, waiting }: Reach): number => Math.max(sure, waiting);
+
+function reachOf(user: Pokemon, foe: Pokemon, moves: readonly PriorityMove[], alone: boolean): Reach {
+  const reach: Reach = { sure: NONE, waiting: NONE };
+  const steps = alone ? [Math.max(...moves.map(move => move.priority))] : [...new Set(moves.map(move => move.priority))];
+  for (const step of moves.length ? steps : []) {
+    const reading = readingOf(user.battle, user, foe, moves.filter(({ priority }) => alone || priority === step).map(({ id }) => id));
+    if (reading === 'holds') reach.sure = Math.max(reach.sure, step);
+    if (reading === 'waits') reach.waiting = Math.max(reach.waiting, step);
+  }
+  return reach;
+}
+
+/** The side whose finishing move has the higher priority; a guess where a waiting move and Speed disagree. */
 export function priorityEdge(duel: Duel, { byA, byB }: { byA: LastBlow; byB: LastBlow }): PriorityEdge {
   const { threat, a, b, viewA = a, viewB = b, expected = false } = duel;
   const stages = duel.stages ?? { byA: [viewA, viewB], byB: [viewB, viewA] };
-  const readA = strikeReading(threat, { user: a, foe: b, views: stages.byA, blow: byA, expected });
-  const readB = strikeReading(threat, { user: b, foe: a, views: stages.byB, blow: byB, expected });
-  if ((readA === 'spent') === (readB === 'spent')) return EVEN;
-  if (readA === 'holds') return A_FIRST;
-  if (readB === 'holds') return B_FIRST;
-  const guess = readA === 'waits' ? 'a' : 'b';
+  const movesA = finishersOf(threat, { user: a, foe: b, views: stages.byA, blow: byA, expected });
+  const movesB = finishersOf(threat, { user: b, foe: a, views: stages.byB, blow: byB, expected });
+  if (!movesA.length && !movesB.length) return EVEN;
+  const alone = !movesA.length || !movesB.length;
+  const [reachA, reachB] = [reachOf(a, b, movesA, alone), reachOf(b, a, movesB, alone)];
+  if (reachA.sure > top(reachB)) return A_FIRST;
+  if (reachB.sure > top(reachA)) return B_FIRST;
+  if (top(reachA) === top(reachB)) return EVEN;
+  const guess = top(reachA) > top(reachB) ? 'a' : 'b';
   const [user, foe] = guess === 'a' ? [a, b] : [b, a];
-  return movesFirst(user, foe, OFF, OFF, a.battle) ? EVEN : { ...EVEN, guess };
+  // A foe that finishes too denies a waiting move by a click it does not answer: only its own Speed settles that.
+  const contested = Math.min(top(reachA), top(reachB)) > NONE;
+  const settled = contested ? movesFirst(foe, user, OFF, OFF, a.battle) : movesFirst(user, foe, OFF, OFF, a.battle);
+  return settled ? EVEN : { ...EVEN, guess };
 }
 
 export const openingEdge = (duel: Duel, hpA: number, hpB: number): PriorityEdge =>

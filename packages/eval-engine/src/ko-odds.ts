@@ -8,6 +8,7 @@ import { stellarFirstUse } from './calc/stellar.ts';
 import { bodyAsClicked } from './calc/tera-click.ts';
 import { DamageContext } from './score/damage-context.ts';
 import { accuracyAtUse } from './score/move-accuracy.ts';
+import { stagesInHit } from './score/stages.ts';
 
 // Analytic one-turn odds: the sim says what a roll does, this module how likely each outcome is; what it cannot price
 // returns null and the caller keeps the plain seed average (fail closed).
@@ -109,9 +110,11 @@ export function unpriceable(attacker: Pokemon, defender: Pokemon, move: DexMove)
 
 /** `weather` is the weather the move meets when not the battle's own: '' after a Tera click that clears it. */
 export function moveAccuracy(battle: Battle, move: DexMove, attacker: Pokemon, defender: Pokemon, weather?: string): number {
-  const landing = accuracyAtUse(new DamageContext(battle), attacker, defender, move, weather);
+  const context = new DamageContext(battle);
+  const landing = accuracyAtUse(context, attacker, defender, move, weather);
   if (landing === true) return 1;
-  const stages = (attacker.boosts.accuracy ?? 0) - (defender.boosts.evasion ?? 0);
+  const { user, foe } = stagesInHit(context, attacker, defender, move);
+  const stages = (user.accuracy ?? 0) - (foe.evasion ?? 0);
   return Math.min(1, landing * accuracyStageMultiplier(stages));
 }
 
