@@ -41,7 +41,7 @@ test('the team-preview lead keeps its own matrix under auto, whatever the tree t
   const early = { earlyDepth: 2, earlySamples: 3, treeFrom: 0.25 } as const;
   configureSearchBudget({ ...SEARCH_BUDGET_DEFAULT, singles: early, doubles: early });
   expect(resolveAutoLeadSettings()).toEqual({ depth: 1, samples: 1, mode: 'matrix' });
-  configureSearchBudget({ ...SEARCH_BUDGET_DEFAULT, lead: { depth: 2, samples: 3 } });
+  configureSearchBudget({ ...SEARCH_BUDGET_DEFAULT, lead: { depth: 2, samples: 3, played: true } });
   expect(resolveAutoLeadSettings()).toEqual({ depth: 2, samples: 3, mode: 'matrix' });
 });
 

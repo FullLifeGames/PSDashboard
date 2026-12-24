@@ -24,7 +24,6 @@ type SubSearchJob = EvalSubSearchJob;
 /** The sim side of the orchestrator: answers the root's choices and the cell, sub-search, prover and line jobs. */
 export interface SearchExecutor {
   choices(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean): Promise<ChoicesInfo>;
-  /** Evaluates all cells; reports incremental completion via onDone(completedCount). */
   evalCells(jobs: CellJob[], onDone?: (completed: number) => void): Promise<CellValue[]>;
   subSearch(job: SubSearchJob): Promise<EvalResult>;
   prove(input: ForcedWinInput): Promise<ForcedWinOutcome | null>;
