@@ -110,7 +110,6 @@ export function unknownItemHolder(state: InferrerState, key: string): RevealedPo
   return [...state.swappedIdents.keys()].some(ident => keyOf(ident) === key) ? undefined : pokemon;
 }
 
-/** Embargo or Magic Room keeps the item of the body idle now. */
 export const itemSuppressed = (state: InferrerState, key: string): boolean => !!state.itemWatch?.magicRoom || !!state.itemWatch?.embargoed.has(key);
 
 export function ruleOutUnknown(state: InferrerState, key: string, itemId: string) {

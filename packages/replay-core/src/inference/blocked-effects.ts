@@ -1,6 +1,6 @@
 import { toId } from '../ids.ts';
 import { dexOf, type RulesDex } from '../rules-dex.ts';
-import { effectLands, guardItems, mayRefuseHit, redirectsMoves, type EffectScene, type SceneBody, type SceneEffect } from '../sim-ask/effect-refusal.ts';
+import { effectLands, guardItems, mayRefuseHit, redirectsMoves, type Blow, type EffectScene, type SceneBody, type SceneEffect } from '../sim-ask/effect-refusal.ts';
 import { clientPokemon } from './client-facts.ts';
 import { illusionPossible, itemSuppressed, partyMayHideIllusion, possibleAbilities, unknownItemHolder } from './item-evidence.ts';
 import { findPokemon, ruleOut, type InferrerState } from './inferrer-state.ts';
@@ -9,6 +9,8 @@ import { arg, fromEffect, hasKw, identOf, keyOf, type LogLine } from './log-line
 // Design: EVALUATION.md "Rule-outs".
 
 interface Hit { attacker: string; move: string }
+
+export interface LandedHit extends Hit { target: string; blow: Blow }
 
 export interface BlockedWatch {
   hitBy: Map<string, Hit[]>;
@@ -200,7 +202,7 @@ function effectStateOf(state: InferrerState, ident: string, effect: SceneEffect)
 
 interface Guard { ability: string; item?: string }
 
-interface Question { effectTarget: Holder; holder: Holder; partner: Holder | null; targetState: HitState }
+interface Question { effectTarget: Holder; holder: Holder; partner: Holder | null; targetState: HitState; blow?: Blow }
 
 const sameSide = (left: string, right: string): boolean => identOf(left)?.side === identOf(right)?.side;
 
@@ -214,6 +216,7 @@ function sceneOf(watch: BlockedWatch, question: Question, cause: Cause, source: 
     source: suppressor ?? source, effect: cause.effect, route: cause.route, move: cause.move, ability: cause.ability, weather: watch.weather,
     ...(partner && cause.source && sameSide(cause.source, effectTarget.ident) ? { fromAlly: true } : {}),
     ...(cause.effect.kind === 'hit' ? { terrain: watch.terrain, fields: [...watch.fields].sort() } : {}),
+    ...(question.blow ? { blow: question.blow } : {}),
   };
 }
 
@@ -282,6 +285,12 @@ function ruleOutAbilities(state: InferrerState, watch: BlockedWatch, question: Q
   for (const id of refused) ruleOut(state, nickname, 'abilities', id);
 }
 
+function beside(question: Question, causes: readonly Cause[]): Question {
+  return causes.some(cause => cause.source && sameSide(cause.source, question.holder.ident)) ? question : { ...question, partner: null };
+}
+
+const holding = (item: string, abilities: readonly string[]): Guard[] => ['', ...abilities].map(ability => ({ ability, item }));
+
 // No item refuses a hit but Air Balloon, which names itself on entry (blocked-effects-sweep.spec.ts plays both).
 function ruleOutItems(state: InferrerState, watch: BlockedWatch, question: Question, causes: readonly Cause[]) {
   const key = keyOf(question.holder.ident);
@@ -290,11 +299,10 @@ function ruleOutItems(state: InferrerState, watch: BlockedWatch, question: Quest
   const abilities = info && sourceAbilities(state, question.holder.ident);
   if (!info || !abilities) return;
   const dex = dexOf(state);
-  const alone = causes.some(cause => cause.source && sameSide(cause.source, question.holder.ident)) ? question : { ...question, partner: null };
+  const alone = beside(question, causes);
   for (const id of new Set(causes.flatMap(cause => guardItems(dex, cause)))) {
     if (info.ruledOut?.items.includes(id)) continue;
-    const item = dex.items.get(id).name;
-    if (refuses(state, watch, alone, ['', ...abilities].map(ability => ({ ability, item })), causes)) ruleOut(state, key.slice(4), 'items', id);
+    if (refuses(state, watch, alone, holding(dex.items.get(id).name, abilities), causes)) ruleOut(state, key.slice(4), 'items', id);
   }
 }
 
@@ -308,7 +316,7 @@ function situationOf(state: InferrerState, watch: BlockedWatch, target: string, 
   return { own, effectTarget, ally, partner };
 }
 
-function readable(state: InferrerState): boolean {
+export function readable(state: InferrerState): boolean {
   const walk = state.hitWalk;
   return !!walk && !walk.neutralized && dexOf(state).gen >= 3 && !state.freeAbilities;
 }
@@ -340,4 +348,15 @@ export function watchBlockedEffects(state: InferrerState, line: LogLine) {
   if (!read || (!inferred && read.causes[0]?.route !== 'weather')) return;
   if (read.unsure || partyMayHideIllusion(state)) skipCount++;
   if (!provesNothing(state, read)) ruleOutBy(state, watch, read, inferred);
+}
+
+export function changesHit(state: InferrerState, hit: LandedHit, item: string): boolean {
+  const watch = watchOf(state);
+  const { effectTarget, partner } = situationOf(state, watch, hit.target, true);
+  const abilities = sourceAbilities(state, hit.target);
+  if (!effectTarget.species || !abilities) return false;
+  const causes: Cause[] = [{ source: hit.attacker, effect: { kind: 'hit', id: 'hit' }, route: 'primary', move: dexOf(state).moves.get(hit.move).id }];
+  const question: Question = { effectTarget, holder: effectTarget, partner, targetState: hitStateOf(state, hit.target), blow: hit.blow };
+  const playing = abilities.filter(ability => mayRefuseHit(dexOf(state), ability));
+  return refuses(state, watch, beside(question, causes), holding(item, playing), causes);
 }

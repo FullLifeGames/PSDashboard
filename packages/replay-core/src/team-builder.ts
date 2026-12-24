@@ -5,18 +5,20 @@ import { getSpeciesUsageSet } from './smogon/usage-lookup.ts';
 import type { SmogonUsageStats } from './smogon/stats-types.ts';
 import { getSpeciesSetAssumption, type SmogonSetAssumptions } from './smogon/sets-lookup.ts';
 import { evBudget, inferSpreads, legalizeEvs, type SpreadCandidate } from './spread-inference.ts';
-import { ALL_31_IVS, type EvBudget } from './spreads/ev-budget.ts';
-import { boostItemIds } from './spreads/boost-items.ts';
+import { ALL_31_IVS, ZERO_EVS, type EvBudget } from './spreads/ev-budget.ts';
+import { requiresItem } from './spreads/boost-items.ts';
 import { observedMaxHp } from './spreads/max-hp.ts';
 import { withHiddenPowerType } from './hidden-power.ts';
 import {
   assembleMoves, buildSheetSet, editedFields, findUserMatch, resolveAbility, resolveItem, resolveItemWithout, resolveSpread,
   selectCuratedFor, USAGE_MOVE_POOL, usageMoveTail,
 } from './team/set-resolvers.ts';
+import { claimOf, settleItems, withoutItems } from './team/item-clause.ts';
+import { itemSetValue } from './team-info.ts';
 import { lockItemFor } from './team/struggle-fills.ts';
-import { itemClauseLimit, resolveInferredItems, speedKnowledgeFor } from './team/inferred-items.ts';
+import { carryPreSolve, droppedItems, itemClauseLimit, provenItem, resolveSolvedItems, solvedWithout, speedKnowledgeFor } from './team/inferred-items.ts';
 import { abilitiesAreFree, dexLegalSet, formatAbilityBans, type LegalityContext } from './team/dex-legal.ts';
-import { dexOf, formatRules, logRules } from './rules-dex.ts';
+import { dexOf, logRules } from './rules-dex.ts';
 import { rocksMayMiss } from './inference/rocks-tell.ts';
 import type { DamageObservation, HiddenPowerEvidence, OpponentTeamInfo, RevealedPokemonInfo, SpeedOrderObservation } from './types.ts';
 import { toId } from './ids.ts';
@@ -84,7 +86,9 @@ function knownTeamsFor(log: string, userTeamText: string | undefined): SideTeams
   return { p1: userTeam || embeddedTeams.p1 || null, p2: embeddedTeams.p2 || null };
 }
 
-function buildTeams(log: string, options: BuildOptions): { teams: BuiltTeams; inferred: Map<string, SpreadCandidate> | undefined } {
+type SideLosses = Record<'p1' | 'p2', (readonly string[])[]>;
+
+function buildTeams(log: string, options: BuildOptions): { teams: BuiltTeams; inferred: Map<string, SpreadCandidate> | undefined; lost: SideLosses } {
   const infos = infosFor(log, options);
   const knownTeams = knownTeamsFor(log, options?.userTeamText);
   const { formatHint } = formatHintFor(log);
@@ -92,24 +96,34 @@ function buildTeams(log: string, options: BuildOptions): { teams: BuiltTeams; in
   const budget = evBudget(formatHint);
   const champions = budget.statPoints;
   const legality = { ...logRules(log), freeAbilities: abilitiesAreFree(log), bannedAbilities: formatAbilityBans(log) };
-  const legalize = (team: PokemonSet[]): PokemonSet[] =>
-    (champions ? team.map(set => ({ ...set, evs: legalizeEvs(set.evs, formatHint), ivs: { ...ALL_31_IVS } })) : team)
-      .map(set => dexLegalSet(withHappinessAssumption(set), legality));
+  const legalize = (set: PokemonSet): PokemonSet =>
+    dexLegalSet(withHappinessAssumption(champions ? { ...set, evs: legalizeEvs(set.evs, formatHint), ivs: { ...ALL_31_IVS } } : set), legality);
   const hpFor = (side: 'p1' | 'p2') =>
     (options?.hpEvidence ?? []).filter(entry => entry.attackerSide === side);
   const hpTyped = (side: 'p1' | 'p2'): HiddenPowerTyping =>
     set => withHiddenPowerType(set, hpFor(side), options?.usageStats, legality);
   const tells = itemTells(log, options, infos, legality);
-  const sideTeam = (side: 'p1' | 'p2', inferred?: Map<string, SpreadCandidate>) =>
-    legalize(infos[side].pokemon.map(pokemon => buildSet(
-      pokemon, knownTeams[side], options?.usageStats, options?.setAssumptions, inferred?.get(`${side}:${toId(pokemon.species)}`),
-      { hpTyped: hpTyped(side), tellItem: tells[side].get(toId(pokemon.species)) ?? '', rules: legality, budget })))
-      .map(hpTyped(side))
-      .map((set, index) => withReplayIdentity(set, infos[side].pokemon[index]));
+  const lost: SideLosses = { p1: [], p2: [] };
+  const limit = itemClauseLimit(log);
+  const sideTeam = (side: 'p1' | 'p2', inferred?: Map<string, SpreadCandidate>) => {
+    const { pokemon } = infos[side];
+    const solvedFor = (info: RevealedPokemonInfo) => inferred?.get(`${side}:${toId(info.species)}`);
+    const tellFor = (info: RevealedPokemonInfo) => tells[side].get(toId(info.species)) ?? '';
+    const settled = settleItems(limit, pokemon.length, (index, without) => {
+      const set = buildSet(withoutItems(pokemon[index], without), knownTeams[side], options?.usageStats, options?.setAssumptions, solvedWithout(solvedFor(pokemon[index]), without),
+        { hpTyped: hpTyped(side), tellItem: tellFor(pokemon[index]), rules: legality, budget });
+      return withReplayIdentity(hpTyped(side)(legalize(set)), pokemon[index]);
+    }, (set, index, without) => claimOf(withoutItems(pokemon[index], [...without, ...droppedItems(dexOf(legality), solvedFor(pokemon[index]))]), set.item, options?.usageStats, {
+      known: !!findUserMatch(knownTeams[side], pokemon[index].species),
+      proven: [provenItem(solvedFor(pokemon[index])), tellFor(pokemon[index]), ...(requiresItem(dexOf(legality), set.species, set.item) ? [set.item] : [])],
+    }));
+    lost[side] = settled.map(body => body.lost);
+    return settled.map(body => body.played);
+  };
   const build = (inferred?: Map<string, SpreadCandidate>) => ({ p1Team: sideTeam('p1', inferred), p2Team: sideTeam('p2', inferred) });
 
   const inferred = inferredSpreadsFor(log, options, build, formatHint, infos, knownTeams);
-  return { teams: build(inferred), inferred };
+  return { teams: build(inferred), inferred, lost };
 }
 
 function importedUserTeam(userTeamText: string | undefined): PokemonSet[] | null {
@@ -169,42 +183,25 @@ export function solveReplaySpreads(
   const solved = inferSpreads(observations, { p1: base.p1Team, p2: base.p2Team }, formatHintFor(log).formatHint,
     speedOrders, speedKnowledgeFor(infos, knownTeamsFor(log, userTeamText), usageStats, itemClauseLimit(log)), observedMaxHp(log));
   carryPreSolve(solved, preSolved);
-  return resolveSolvedItems(solved, infos, formatHintFor(log).formatHint, usageStats, setAssumptions);
+  const resolved = resolveSolvedItems(solved, infos, formatHintFor(log).formatHint, usageStats, setAssumptions);
+  return itemClauseLimit(log) === undefined ? resolved : withClauseItems(resolved, log, { ...options, p1Info: infos.p1, p2Info: infos.p2 }, infos);
 }
 
-function resolveSolvedItems(
-  solved: Map<string, SpreadCandidate>, infos: SideInfos, formatHint: string,
-  usageStats: SmogonUsageStats | null | undefined, setAssumptions: SmogonSetAssumptions | null | undefined,
-): Map<string, SpreadCandidate> {
-  const drops = new Map<string, SpreadCandidate>();
-  for (const [key, candidate] of solved) {
-    const [side, speciesId] = key.split(':') as ['p1' | 'p2', string];
-    const info = infos[side].pokemon.find(mon => toId(mon.species) === speciesId);
-    // A species with no item left in the build's lists keeps '': the Scarf resolver must not hand the boost item back.
-    if (candidate.itemReason === 'no-boost' && info) {
-      drops.set(key, { ...candidate, item: resolveItemWithout(dexOf(formatRules(formatHint)), info, usageStats, setAssumptions, ['choicescarf', ...boostItemIds(dexOf(formatRules(formatHint)))]) });
-    }
+// The panel lays the solve over infos that knew no solved item: it carries the item of each body that lost one to it.
+function withClauseItems(solved: Map<string, SpreadCandidate>, log: string, options: BuildOptions, infos: SideInfos): Map<string, SpreadCandidate> {
+  const { teams, lost } = buildTeams(log, { ...options, inferredSpreads: solved });
+  const settled = new Map(solved);
+  for (const side of ['p1', 'p2'] as const) {
+    infos[side].pokemon.forEach((info, index) => {
+      const set = teams[`${side}Team`][index];
+      const key = `${side}:${toId(info.species)}`;
+      const shown = solved.get(key)?.item || itemSetValue(info.item.value);
+      if (lost[side][index].length === 0 || toId(shown) === toId(set.item)) return;
+      const spread = solved.get(key) ?? { evs: { ...ZERO_EVS, ...set.evs }, nature: set.nature, origin: 'prior' as const };
+      settled.set(key, { ...spread, item: set.item, itemReason: 'item-clause' });
+    });
   }
-  const rest = resolveInferredItems(dexOf(formatRules(formatHint)), new Map([...solved].filter(([key]) => !drops.has(key))), infos, usageStats, setAssumptions);
-  return new Map([...solved].map(([key, candidate]) => [key, drops.get(key) ?? rest.get(key) ?? candidate]));
-}
-
-// A mon the full solve forfeits gets the pre-solve's entry back: the build would reach past it to the usage guess.
-// A pasted team or sheet match is the exception: buildSet returns the sheet set before it reads `inferred`.
-function carryPreSolve(solved: Map<string, SpreadCandidate>, preSolved: Map<string, SpreadCandidate> | undefined) {
-  for (const [key, candidate] of preSolved ?? []) {
-    const entry = solved.get(key);
-    if (!entry) solved.set(key, candidate);
-    else {
-      const decided = candidate.item !== undefined && entry.item === undefined;
-      const restored = candidate.ivs !== undefined && entry.ivs === undefined;
-      if (decided || restored) {
-        solved.set(key, {
-          ...entry, ...(decided ? { item: candidate.item, itemReason: candidate.itemReason } : {}), ...(restored ? { ivs: candidate.ivs } : {}),
-        });
-      }
-    }
-  }
+  return settled;
 }
 
 type HiddenPowerTyping = (set: PokemonSet) => PokemonSet;
@@ -234,7 +231,7 @@ function buildSet(
   const curated = selectCuratedFor(dexOf(rules), info, smogonSet, usageSet);
   // A dropped Scarf ('' from the solver) resolves without it: the guessed Scarf must not return via the usage marginal.
   const item = inferred?.item === ''
-    ? resolveItemWithout(dexOf(rules), info, usageStats, setAssumptions, inferred.itemReason === 'no-boost' ? ['choicescarf', ...boostItemIds(dexOf(rules))] : 'choicescarf')
+    ? resolveItemWithout(dexOf(rules), info, usageStats, setAssumptions, droppedItems(dexOf(rules), inferred))
     : resolveItem(info, curated, usageSet, smogonSet, inferred?.item ?? '', tellItem) || lockItemFor(dexOf(rules), info);
   const moves = assembleMoves(dexOf(rules), info, curated, usageSet, smogonSet, item, usageMoveTail(usageStats, info.species));
   const revealedMoves = info.moves.filter(move => move.source === 'revealed').map(move => move.name);

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { Dex } from '@pkmn/sim';
 import { inferOpponentTeam } from '../src/opponent-inferrer';
 import { toId } from '../src/ids';
-import type { RulesDex } from '../src/rules-dex';
+import { customGameOf, type RulesDex } from '../src/rules-dex';
 import { effectLands, mayRefuseHit } from '../src/sim-ask/effect-refusal';
 import type { SceneBody } from '../src/sim-ask/effect-refusal';
 import { play, type PlayBody } from './blocked-effects-play';
@@ -12,14 +12,15 @@ import { play, type PlayBody } from './blocked-effects-play';
 
 const FULL = process.env.DICE_SWEEPS === 'full';
 
-interface Realm { name: string; gen: number; champions?: boolean }
+interface Realm { name: string; gen: number; champions?: boolean; mod?: string }
 const REALMS: Realm[] = [
   { name: 'Generation 3', gen: 3 }, { name: 'Generation 4', gen: 4 }, { name: 'Generation 5', gen: 5 }, { name: 'Generation 6', gen: 6 },
   { name: 'Generation 7', gen: 7 }, { name: 'Generation 8', gen: 8 }, { name: 'Generation 9', gen: 9 }, { name: 'Champions mod', gen: 9, champions: true },
 ];
+const REGULATION_B: Realm = { name: 'Champions Regulation M-B', gen: 9, champions: true, mod: 'championsregmb' };
 const DOUBLES_DEFAULT = ['Generation 5', 'Generation 9'];
-const dexOf = (realm: Realm): RulesDex => (realm.champions ? Dex.dexes.champions : Dex.forGen(realm.gen)) as RulesDex;
-const formatOf = (realm: Realm, doubles: boolean) => `gen${realm.gen}${realm.champions ? 'champions' : ''}${doubles ? 'doubles' : ''}customgame`;
+const dexOf = (realm: Realm): RulesDex => (realm.champions ? Dex.dexes[realm.mod ?? 'champions'] : Dex.forGen(realm.gen)) as RulesDex;
+const formatOf = (realm: Realm, doubles: boolean) => customGameOf(dexOf(realm), doubles);
 const SEEDS = Array.from({ length: 12 }, (_, index) => `${index + 1},2,3,4`);
 
 interface HitScene { label: string; move: string; spread: boolean }
@@ -208,6 +209,76 @@ function sweepSources(realm: Realm): { wrong: string[]; played: number; ignoring
   return { wrong, played, ignoring };
 }
 
+// A holder at level 1 falls to the hit from full HP; after False Swipe it falls from 1 HP; at level 100 it stands.
+const FATES = [
+  { label: 'stands', level: 100, chip: false }, { label: 'falls from full HP', level: 1, chip: false }, { label: 'falls after a chip', level: 1, chip: true },
+] as const;
+const ANSWERS = /^on(Damage|SourceModifyDamage)$/;
+const answersHits = (item: object): boolean => Object.keys(item).some(key => ANSWERS.test(key));
+
+function itemBattle(realm: Realm, doubles: boolean, move: string, source: PlayBody, target: PlayBody, chip: boolean, seed: string): string {
+  const dex = dexOf(realm);
+  const moves = chip ? ['False Swipe', move] : [move];
+  return play({
+    format: formatOf(realm, doubles), seed, idle: true,
+    p1: [{ ...source, moves, name: 'Source' }, { ...FILLER, name: 'Filler' }], p2: [{ ...target, moves: ['Splash'], name: 'Target' }, { ...FILLER, name: 'Filler' }],
+    turns: moves.map((name, index) => ({ p1: doubles ? `move ${index + 1}${aimOf(dex, name, true)}, move 1` : `move ${index + 1}`, p2: doubles ? 'move 1, move 1' : 'move 1' })),
+  });
+}
+
+const fateOf = (log: string, move: string) => {
+  const hit = log.slice(log.lastIndexOf(`|move|p1a: Source|${move}|`));
+  const spoke = (text: string) => /\|(-enditem|-activate)\|p2a: Target\|/.test(text);
+  return { landed: landed(hit), fell: hit.includes('|0 fnt'), byItem: spoke(hit), before: spoke(log.slice(0, -hit.length)) };
+};
+
+type Fate = ReturnType<typeof fateOf>;
+const asLogged = (fate: Fate, falls: boolean): boolean => fate.landed && fate.fell === falls;
+
+function silentAt(fates: Fate[], falls: boolean): boolean | null {
+  if (fates.every(fate => fate.before)) return null;
+  const silent = fates.some(fate => asLogged(fate, falls) && !fate.byItem && !fate.before);
+  return silent || fates.some(fate => fate.byItem) ? silent : null;
+}
+
+function sweepHitItems(realm: Realm, doubles: boolean): Verdict & { knockouts: number } {
+  const dex = dexOf(realm);
+  const verdict: Verdict = { missed: [], falseRuleOuts: [], stalePins: [], played: 0, skipped: 0, refused: 0 };
+  let knockouts = 0;
+  const items = dex.items.all().filter(item => item.exists && item.gen <= dex.gen && !item.isNonstandard && (answersHits(item) || answersHits((item as { condition?: object }).condition ?? {})));
+  const species = dex.species.all().filter(entry => entry.exists && entry.gen <= dex.gen && !entry.battleOnly && entry.types.length === 1 && !String(entry.isNonstandard ?? '').startsWith('Future'));
+  const bulk = ({ baseStats }: (typeof species)[number]) => baseStats.hp * Math.min(baseStats.def, baseStats.spd);
+  if (realm.champions) species.sort((a, b) => bulk(a) - bulk(b));
+  const hardest = dex.species.all().filter(entry => entry.exists && !entry.battleOnly && !String(entry.isNonstandard ?? '').startsWith('Future')).sort((a, b) => Math.min(b.baseStats.atk, b.baseStats.spa) - Math.min(a.baseStats.atk, a.baseStats.spa))[0];
+  const source = realm.champions ? { species: hardest.name, ability: '' } : sourceOf(realm);
+  const scenes = scenesOf(realm).filter((entry, index) => entry.label.startsWith('type ') && (FULL || index % 3 === 0 || entry.label === 'type Normal'));
+  for (const scene of scenes) {
+    const type = scene.label.slice('type '.length);
+    const against = (sign: number) => species.find(entry => dex.getImmunity(type, entry.types) && Math.sign(dex.getEffectiveness(type, entry.types)) === sign);
+    for (const holder of [against(1), against(0)]) {
+      for (const fate of holder ? FATES : []) {
+        const target: PlayBody = { species: holder!.name, ability: '', level: fate.level };
+        const seeds = SEEDS.filter(seed => asLogged(fateOf(itemBattle(realm, doubles, scene.move, source, target, fate.chip, seed), scene.move), fate.level === 1)).slice(0, 4);
+        if (seeds.length === 0) { verdict.skipped++; continue; }
+        const base = itemBattle(realm, doubles, scene.move, source, target, fate.chip, seeds[0]);
+        const got = inferOpponentTeam(base, 'p2').pokemon.find(mon => mon.species === holder!.name)?.ruledOut?.items ?? [];
+        for (const item of items) {
+          verdict.played++;
+          if (fate.level === 1 && !fate.chip) knockouts++;
+          const fates = seeds.map(seed => fateOf(itemBattle(realm, doubles, scene.move, source, { ...target, item: item.name }, fate.chip, seed), scene.move));
+          const silent = silentAt(fates, fate.level === 1);
+          if (silent === null) continue;
+          if (!silent) verdict.refused++;
+          const label = `${holder!.name} ${fate.label}, ${scene.move}: ${item.id}`;
+          if (silent && got.includes(item.id)) verdict.falseRuleOuts.push(label);
+          if (!silent && !got.includes(item.id)) verdict.missed.push(label);
+        }
+      }
+    }
+  }
+  return { ...verdict, knockouts };
+}
+
 /** `mayRefuseHit` must keep every ability the twin refuses a hit with; the test also counts what it leaves out. */
 export function registerLandedHitSweep(names: string[], shared = false): void {
   const realms = REALMS.filter(realm => names.includes(realm.name));
@@ -222,6 +293,21 @@ export function registerLandedHitSweep(names: string[], shared = false): void {
           expect(verdict.falseRuleOuts).toEqual([]);
           expect(verdict.missed).toEqual([]);
           expect(verdict.stalePins).toEqual([]);
+        }, 1_800_000);
+      }
+    }
+  });
+
+  describe('every item that answers a hit: a landed hit without its line rules it out, a hit it would not have answered keeps it', () => {
+    for (const realm of realms.flatMap(entry => (entry.champions ? [entry, REGULATION_B] : [entry]))) {
+      for (const doubles of [false, true]) {
+        test(`${realm.name}, ${doubles ? 'doubles' : 'singles'}`, () => {
+          const verdict = sweepHitItems(realm, doubles);
+          expect(verdict.played).toBeGreaterThan(0);
+          expect(verdict.knockouts).toBeGreaterThan(0);
+          if (realm.gen >= 4) expect(verdict.refused).toBeGreaterThan(0);
+          expect(verdict.falseRuleOuts).toEqual([]);
+          expect(verdict.missed).toEqual([]);
         }, 1_800_000);
       }
     }

@@ -5,6 +5,7 @@ import { inferOpponentTeam } from '../src/opponent-inferrer';
 import { blockedContradictions, blockedSkips } from '../src/inference/blocked-effects';
 import { Dex } from '@pkmn/sim';
 import type { RulesDex } from '../src/rules-dex';
+import { hitAnswerers } from '../src/inference/spent-items';
 import { effectLands, mayRefuseHit, twinPlays } from '../src/sim-ask/effect-refusal';
 import { play, type PlayBody } from './blocked-effects-play';
 
@@ -121,7 +122,6 @@ describe('where the log proves nothing, nothing is ruled out', () => {
   });
 
   test('a Ditto that takes a hit with no transform on the log keeps Imposter: the twin with Imposter plays another battle (a transform), so there is no verdict (singles and doubles)', () => {
-    // Imposter copies the attacker on entry: the scene differs from the log, and the played battle counts it as landed.
     for (const [format, aim, ally] of [['gen5customgame', '', false], ['gen5doublescustomgame', ' 1', true]] as const) {
       const source = mon('Smeargle', 'Technician', ['Close Combat']);
       const log = ally ? doubles(source, mon('Ditto', 'Limber'), FILLER, aim, format) : singles(source, mon('Ditto', 'Limber'), format);
@@ -220,9 +220,103 @@ describe('what the simulator is asked: only the candidates that could refuse a h
       return twinPlays() - before;
     };
     const source = mon('Smeargle', 'Technician', ['Water Gun']);
-    expect(asked(singles(source, mon('Charizard', 'Blaze')), 'Charizard')).toBe(0);
-    expect(asked(doubles(source, mon('Charizard', 'Blaze')), 'Charizard')).toBe(0);
+    expect(asked(singles(source, mon('Exeggutor', 'Chlorophyll')), 'Exeggutor')).toBe(0);
+    expect(asked(doubles(source, mon('Exeggutor', 'Chlorophyll')), 'Exeggutor')).toBe(0);
     expect(asked(singles(mon('Smeargle', 'Technician', ['Aqua Jet']), mon('Gastrodon', 'Sticky Hold')), 'Gastrodon')).toBeGreaterThan(0);
     expect(asked(doubles(mon('Smeargle', 'Technician', ['Aqua Tail']), mon('Gastrodon', 'Sand Force')), 'Gastrodon')).toBeGreaterThan(0);
+  });
+});
+
+describe('a hit rules out the item that would have answered it', () => {
+  const VGC = 'gen9vgc2025regi';
+  const itemsOut = (log: string, species: string): string[] =>
+    (inferOpponentTeam(log, 'p2').pokemon.find(body => body.species === species)?.ruledOut?.items ?? []).filter(id => hitAnswerers(Dex.forGen(9) as RulesDex).has(id));
+  const tiny = (species: string, ability: string, moves?: string[], item?: string): PlayBody => ({ ...mon(species, ability, moves, item), level: 5 });
+  const attack = (move: string, ...before: string[]): PlayBody => mon('Smeargle', 'Technician', [...before, move]);
+  const turnsOf = (doubles: boolean, moves: string[], own: string[] = []) => moves.map((aim, index) => ({
+    p1: doubles ? `move ${index + 1}${aim}, move 1` : `move ${index + 1}`, p2: doubles ? `${own[index] ?? 'move 1'}, move 1` : own[index] ?? 'move 1',
+  }));
+  const battle = (doubles: boolean, source: PlayBody, target: PlayBody, turns: ReturnType<typeof turnsOf>, partner: PlayBody = FILLER, reserve: PlayBody = FILLER) =>
+    play({ format: doubles ? DOUBLES : SINGLES, p1: [source, partner, FILLER, FILLER], p2: [target, ...(doubles ? [FILLER] : []), reserve, FILLER], turns });
+  const both = (check: (doubles: boolean) => void) => [false, true].forEach(check);
+
+  const reported = JSON.parse(readFileSync(new URL('./fixtures/unanswered-hits.json', import.meta.url), 'utf8')) as Record<string, { side: 'p1' | 'p2'; species: string; item: string; turn: number; log: string }>;
+  test.each(Object.entries(reported))('%s: the hit of the last turn rules the guess out, and the turn before leaves it open', (_, { side, species, item, turn, log }) => {
+    const items = (text: string) => inferOpponentTeam(text, side).pokemon.find(body => body.species === species)?.ruledOut?.items ?? [];
+    expect(items(log.slice(0, log.indexOf(`|turn|${turn}\n`)))).not.toContain(item);
+    expect(items(log)).toContain(item);
+  });
+
+  test('a knockout from full HP: Focus Sash is out, Focus Band (a chance) stays (singles, doubles, VGC, Champions)', () => {
+    both(doubles => expect(itemsOut(battle(doubles, attack('Tackle'), tiny('Eevee', 'Adaptability'), turnsOf(doubles, [' 1'])), 'Eevee')).toEqual(expect.arrayContaining(['focussash', 'chilanberry'])));
+    const vgc = play({ format: VGC, p1: [mon('Koraidon', 'Orichalcum Pulse', ['Close Combat']), FILLER, FILLER, FILLER], p2: [mon('Weavile', 'Pressure'), FILLER, FILLER, FILLER], turns: turnsOf(true, [' 1']) });
+    expect(vgc).toContain('|-damage|p2a: Weavile|0 fnt');
+    expect(itemsOut(vgc, 'Weavile').sort()).toEqual(['chopleberry', 'focussash']);
+    expect(itemsOut(doubles(mon('Koraidon', 'Orichalcum Pulse', ['Flare Blitz']), mon('Paras', 'Dry Skin'), FILLER, ' 1', CHAMPIONS), 'Paras').sort()).toEqual(['focussash', 'occaberry']);
+  });
+
+  test('a body that was chipped before, in an earlier turn or in the same one, may hold the Sash', () => {
+    both(doubles => expect(itemsOut(battle(doubles, attack('Swift', 'False Swipe'), tiny('Eevee', 'Adaptability'), turnsOf(doubles, [' 1', ''])), 'Eevee')).not.toContain('focussash'));
+    const sameTurn = play({
+      format: DOUBLES, p1: [attack('Tackle'), mon('Jolteon', 'Volt Absorb', ['False Swipe']), FILLER, FILLER], p2: [tiny('Eevee', 'Adaptability'), FILLER, FILLER, FILLER],
+      turns: [{ p1: 'move 1 1, move 1 1', p2: 'move 1, move 1' }],
+    });
+    expect(sameTurn.match(/\|-damage\|p2a: Eevee/g)).toHaveLength(2);
+    expect(itemsOut(sameTurn, 'Eevee')).toEqual(['chilanberry']);
+  });
+
+  test('of a multi-hit move only the first hit asks for the Sash', () => {
+    const falls = battle(false, attack('Double Kick'), tiny('Eevee', 'Adaptability'), turnsOf(false, ['']));
+    const levels = Array.from({ length: 90 }, (_, index) => battle(false, attack('Double Kick'), { ...mon('Eevee', 'Adaptability'), level: index + 5 }, turnsOf(false, [''])));
+    const second = levels.find(log => log.match(/\|-damage\|p2a: Eevee/g)?.length === 2 && log.includes('|0 fnt'))!;
+    expect([itemsOut(falls, 'Eevee').includes('focussash'), itemsOut(second, 'Eevee').includes('focussash')]).toEqual([true, false]);
+  });
+
+  test('Klutz, Embargo and Magic Room keep the item silent', () => {
+    both(doubles => {
+      expect(itemsOut(battle(doubles, attack('Tackle'), tiny('Buneary', 'Run Away'), turnsOf(doubles, [' 1'])), 'Buneary')).toEqual([]);
+      expect(itemsOut(battle(doubles, attack('Tackle', 'Embargo'), tiny('Eevee', 'Adaptability'), turnsOf(doubles, [' 1', ' 1'])), 'Eevee')).toEqual([]);
+      expect(itemsOut(battle(doubles, attack('Tackle', 'Magic Room'), tiny('Eevee', 'Adaptability'), turnsOf(doubles, ['', ' 1'])), 'Eevee')).toEqual([]);
+    });
+  });
+
+  test('a foe that may have Unnerve keeps the berries, not the Sash; in doubles the attacker\'s partner counts', () => {
+    const tyranitar = mon('Tyranitar', 'Sand Stream', ['Rock Slide']);
+    both(doubles => expect(itemsOut(battle(doubles, { ...tyranitar, ability: 'Unnerve' }, tiny('Charizard', 'Blaze'), turnsOf(doubles, [''])), 'Charizard')).toEqual(['focussash']));
+    expect(itemsOut(battle(true, attack('Close Combat'), tiny('Weavile', 'Pressure'), turnsOf(true, [' 1']), mon('Tyranitar', 'Unnerve')), 'Weavile')).toEqual(['focussash']);
+  });
+
+  test('an item the log took away or swapped is no question any more', () => {
+    both(doubles => {
+      const knocked = battle(doubles, attack('Tackle', 'Knock Off'), mon('Eevee', 'Adaptability', ['Splash'], 'Leftovers'), turnsOf(doubles, [' 1', ' 1']));
+      expect(itemsOut(knocked, 'Eevee')).toEqual([]);
+      const tricked = battle(doubles, { ...attack('Tackle', 'Trick'), item: 'Oran Berry' }, tiny('Eevee', 'Adaptability', ['Splash'], 'Leftovers'), turnsOf(doubles, [' 1', ' 1']));
+      expect(itemsOut(tricked, 'Eevee')).toEqual([]);
+    });
+  });
+
+  test('a team with an Illusion user proves nothing', () => {
+    both(doubles => expect(itemsOut(battle(doubles, attack('Tackle'), tiny('Eevee', 'Adaptability'), turnsOf(doubles, [' 1']), FILLER, mon('Zoroark', 'Illusion')), 'Eevee')).toEqual([]));
+  });
+
+  test('a move that sets its own type rules out the Sash alone; an ability that shifts it names the berry', () => {
+    both(doubles => {
+      expect(itemsOut(battle(doubles, attack('Weather Ball'), tiny('Eevee', 'Adaptability'), turnsOf(doubles, [' 1'])), 'Eevee')).toEqual(['focussash']);
+      const pixilate = battle(doubles, mon('Sylveon', 'Pixilate', ['Hyper Voice']), mon('Dratini', 'Shed Skin'), turnsOf(doubles, ['']));
+      expect(itemsOut(pixilate, 'Dratini')).toContain('roseliberry');
+      expect(itemsOut(pixilate, 'Dratini')).not.toContain('chilanberry');
+    });
+  });
+
+  test('a priority move that needs a target about to attack (Sucker Punch) asks like any other', () => {
+    both(doubles => {
+      const own = doubles ? 'move 1 1' : 'move 1';
+      expect(itemsOut(battle(doubles, attack('Sucker Punch'), tiny('Eevee', 'Adaptability', ['Tackle']), turnsOf(doubles, [' 1'], [own])), 'Eevee')).toEqual(['focussash']);
+    });
+  });
+
+  test('the ally\'s spread move asks as a foe\'s does', () => {
+    const log = play({ format: DOUBLES, p1: [FILLER, FILLER, FILLER, FILLER], p2: [tiny('Eevee', 'Adaptability'), mon('Garchomp', 'Rough Skin', ['Earthquake']), FILLER, FILLER], turns: [{ p1: 'move 1, move 1', p2: 'move 1, move 1' }] });
+    expect(itemsOut(log, 'Eevee')).toEqual(['focussash']);
   });
 });
