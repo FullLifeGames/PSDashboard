@@ -68,7 +68,7 @@ export { BLUNDER_SWING, KEY_TURN_SWING, computeBlunders, selectKeyTurns } from '
 export { summarizeAlignment } from './hax-alignment.ts';
 export type { AlignmentScore, TurnAlignmentRecord, AlignmentSummary } from './hax-alignment.ts';
 export { searchLeads } from './lead-search.ts';
-export { LEAD_TIE_MARGIN, analyzeLeads } from './leads.ts';
+export { LEAD_TIE_MARGIN, analyzeLeads, leadSpeciesOf } from './leads.ts';
 export type { LeadSideAnalysis, LeadAnalysis, LeadEvalData } from './leads.ts';
 export { replacementRounds } from './replacement-rounds.ts';
 export type { ReplacementRound } from './replacement-rounds.ts';

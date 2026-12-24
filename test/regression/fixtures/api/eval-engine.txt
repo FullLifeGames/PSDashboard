@@ -260,6 +260,7 @@ value heldDecided
 value heldWords
 value hiddenPowerFacts
 value hiddenSlots
+value leadSpeciesOf
 value loadSimMods
 value loadSimModsFor
 value loggedDice
