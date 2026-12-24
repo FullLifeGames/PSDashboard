@@ -17,12 +17,12 @@ import { treeCellSample } from './tree-cell.ts';
 import { probeDraw } from './trend-probe.ts';
 import { deepenVerifiedCell, lightOptions, VERIFY_CHEAP, VERIFY_DEEPEN_COVER, VERIFY_LIGHT, VERIFY_PLAIN_DRAWS, type CheapDeepening } from './verify-cell.ts';
 import { isCombined } from './hints.ts';
-import { expandPivotPairs, searchOptions } from './options.ts';
+import { searchOptions } from './options.ts';
 import { attachRootPayload, type RootPayload } from './root-payload.ts';
 import { FORCED_ROOT_LEVEL, deepenWholeLevel, recordDeepenedCell, withStaticPicks, type DeepeningState } from './deepening.ts';
 import { deepenForcedRoot, isForcedRoot } from './forced-root.ts';
 import { forcedWinFor } from './forced-win.ts';
-import { rootOptions, rootPayload } from './root-setup.ts';
+import { rootListOf, rootOptions, rootPayload } from './root-setup.ts';
 import { applyForcedWin, forcedWinInput } from './forced-win-apply.ts';
 import { perfCount, perfSync } from '../perf-trace.ts';
 import { buildMatrix, cellValueMemo, guaranteedValues, maximinRows, minimaxColumns, type Matrix, type SearchCallbacks } from './matrix.ts';
@@ -276,10 +276,7 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
   return {
     async choices(tera, keepPlayed, sleepClause) {
       const battle = positionBattle(root);
-      // Pivot pairs expand here as in searchPosition, or the worker-pool matrix shows a bare "U-turn" row.
-      const shared = { tera, sleepClause, played: keepPlayed, root: true, cache: matchupCache };
-      const p1 = expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { ...shared, keep: keepPlayed?.p1Slots }));
-      const p2 = expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { ...shared, keep: keepPlayed?.p2Slots }));
+      const { p1Options: p1, p2Options: p2 } = rootOptions(root, { depth: 1, samples: 1, tera, keepPlayed, sleepClause }, false, matchupCache);
       const playedBounds = playedBoundsOf(battle, keepPlayed);
       return {
         p1, p2,
@@ -295,6 +292,7 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
         ...(isForcedRoot(root) ? { forced: true } : {}),
       };
     },
+    rootList: async settings => rootListOf(root, settings, matchupCache),
     async evalCells(jobs, onDone) {
       const out: CellValue[] = [];
       const rootFainted = countFainted(positionBattle(root));

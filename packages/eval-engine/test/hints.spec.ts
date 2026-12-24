@@ -195,7 +195,6 @@ describe('a spread hint counts who stands', () => {
 });
 
 describe('the hint of a damaging move reads the stages of both bodies', () => {
-  // getDamage's roll at the top (`randomizer`), without a critical hit: the hint reads the top roll too.
   const dealt = (battle: Battle): number => {
     const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
     const move = battle.dex.getActiveMove('aquajet');

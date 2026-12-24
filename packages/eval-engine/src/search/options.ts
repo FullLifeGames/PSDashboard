@@ -8,7 +8,7 @@ import type { PlayedAction, SlotBound } from '../played.ts';
 import type { MatchupCache } from '../eval-function.ts';
 import type { EvalSettings, TeraAllowance } from '../types.ts';
 import { isCombined, optionHints, singlesOptionHints } from './hints.ts';
-import { SMALL_GAME_POOL, smallGameOrder } from './root-list.ts';
+import { smallGameOrder } from './root-list.ts';
 import { sideIndex } from '@fulllifegames/replay-core';
 import { refusedByBody } from '../sim-ask/index.ts';
 
@@ -19,7 +19,6 @@ const RESTRICT_K_DOUBLES = 16;
 const BASE_CORE_BUDGET = 12;
 const GIMMICK_CORE_BUDGET = 4;
 const EVOLVE_TOKENS = new Set(['mega', 'ultra']);
-// Keeps the versions of one pair in their hint order below the step of 1 between two pairs.
 const VERSION_STEP = 1e-3;
 
 interface ScoredOption { option: ChoiceOption; index: number; value: number }
@@ -35,7 +34,6 @@ function rankByHint(position: SimPosition, side: 'p1' | 'p2', options: ChoiceOpt
 
 const bestValue = (group: ScoredOption[]): number => Math.max(...group.map(entry => entry.value));
 
-// The game's order goes into the values, above every hint: the rows added behind the cut read it too.
 function rankByGame({ scored, cores }: RankedOptions, order: readonly number[]): RankedOptions {
   const top = bestValue(scored) + 1;
   const first = order.map(index => cores[index]);
@@ -57,7 +55,7 @@ function gameOrder(position: SimPosition, side: 'p1' | 'p2', opts: ListOptions):
   if (!orders) {
     const pool = (who: 'p1' | 'p2'): string[] =>
       rankByHint(position, who, legalList(position, who, { ...opts, keep: keeps[who] })).cores
-        .slice(0, SMALL_GAME_POOL).map(group => (mainVersion(group) ?? group[0]).option.choice);
+        .map(group => (mainVersion(group) ?? group[0]).option.choice);
     const pools = [pool('p1'), pool('p2')] as const;
     orders = pools.every(choices => choices.length > 0) ? smallGameOrder(position, pools, opts.cache) : [];
     games.set(key, orders);
@@ -152,7 +150,6 @@ function coverEveryMove(
   }
 }
 
-// The played combo stays rankable past the hints: a hidden slot keeps its best allowed combo, a held one all of them.
 function keepPlayedCore(
   options: ChoiceOption[],
   restricted: ChoiceOption[],
@@ -251,19 +248,29 @@ function dropRefusedParts(battle: ReturnType<typeof positionBattle>, side: 'p1' 
 
 interface ListOptions {
   tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean; played?: EvalSettings['keepPlayed']; root?: boolean;
-  /** The search's threat memo, which the small game of a doubles root fills. */
+  /** The root's rows when another part of the same search made them (choices); one unknown choice voids them. */
+  given?: readonly string[];
   cache?: MatchupCache;
 }
 
-function legalList(position: SimPosition, side: 'p1' | 'p2', opts: ListOptions): ChoiceOption[] {
+/** Every option of a side that the simulator takes and does not refuse, before any cut; it plays nothing. */
+export function legalList(position: SimPosition, side: 'p1' | 'p2', opts: ListOptions): ChoiceOption[] {
   const options = legalChoices(position, side, { tera: opts.tera, partner: opts.keep });
   const refuse = isCombined(options) ? dropRefusedParts : dropNoopMoves;
   return refuse(positionBattle(position), side, options, opts.sleepClause);
 }
 
+function namedOptions(options: ChoiceOption[], choices: readonly string[]): ChoiceOption[] | null {
+  const byChoice = new Map(options.map(option => [option.choice, option]));
+  const named = choices.flatMap(choice => byChoice.get(choice) ?? []);
+  return named.length === choices.length && named.length > 0 ? named : null;
+}
+
 export function searchOptions(position: SimPosition, side: 'p1' | 'p2', opts: ListOptions = {}): ChoiceOption[] {
   const options = legalList(position, side, opts);
   if (!isCombined(options)) return options;
+  const given = opts.root && opts.given ? namedOptions(options, opts.given) : null;
+  if (given) return given;
   const bounds = opts.keep?.some(action => action === null) ? playedBoundsOf(positionBattle(position), opts.played)?.[side] : undefined;
   return restrictCombined(position, side, options, bounds, opts);
 }

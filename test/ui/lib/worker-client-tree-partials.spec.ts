@@ -128,3 +128,20 @@ describe.each(['doubles', 'singles'] as const)('worker client tree partials (%s)
     expect(answered.some(message => message.type === 'partial' && posted.find(request => request.id === message.id)?.type === 'mctstree')).toBe(false);
   });
 });
+
+describe('the root list of a tree search', () => {
+  test('doubles: one worker makes the list before the first tree, and every tree carries it', async () => {
+    await evaluate(BATTLES.doubles);
+    expect(posted.map(request => request.type).indexOf('rootlist')).toBe(0);
+    expect(posted.filter(request => request.type === 'rootlist')).toHaveLength(1);
+    const made = answered.find(message => message.type === 'rootListResult')!;
+    expect(made.list!.p1.length).toBeGreaterThan(0);
+    for (const tree of treeMessages()) expect(tree.settings.rootList).toEqual(made.list);
+  });
+
+  test('singles: no worker is asked', async () => {
+    await evaluate(BATTLES.singles);
+    expect(posted.filter(request => request.type === 'rootlist')).toEqual([]);
+    for (const tree of treeMessages()) expect(tree.settings.rootList).toBeUndefined();
+  });
+});

@@ -73,6 +73,9 @@ scope.onmessage = async (event: MessageEvent<EvalWorkerRequest | ReplayJobReques
     } else if (message.type === 'choices') {
       const info = await executorFor(message.serializedBattle, message.ruleset).choices(message.tera, message.keepPlayed, message.sleepClause);
       settle({ type: 'choicesResult', id: message.id, info });
+    } else if (message.type === 'rootlist') {
+      const list = await executorFor(message.serializedBattle, message.ruleset).rootList!(message.settings);
+      settle({ type: 'rootListResult', id: message.id, list });
     } else if (message.type === 'cells') {
       const values = await executorFor(message.serializedBattle, message.ruleset).evalCells(message.jobs);
       settle({ type: 'cellsResult', id: message.id, values });

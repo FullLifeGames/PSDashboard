@@ -74,6 +74,12 @@ export class EvalWorkerClient {
         if (response.type !== 'choicesResult') throw new Error('unexpected worker response');
         return response.info;
       },
+      rootList: async settings => {
+        if (!serializedBattle.includes('"gameType":"doubles"')) return null;
+        const response = await this.rpc(this.pickWorker(), { type: 'rootlist', serializedBattle, settings, ruleset });
+        if (response.type !== 'rootListResult') throw new Error('unexpected worker response');
+        return response.list;
+      },
       evalCells: async (jobs, onDone) => {
         const workers = this.ensureWorkers();
         const chunkSize = Math.max(1, Math.ceil(jobs.length / (workers.length * 3)));

@@ -2,7 +2,7 @@ import type { MatchupCache } from '../eval-function.ts';
 import { positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
 import { replacementSides } from '../forward/assignments.ts';
 import { cellKey } from '../rank.ts';
-import type { EvalSettings, MctsTreeStats, RowLines, TeraAllowance, TreeLineStep } from '../types.ts';
+import type { EvalSettings, MctsTreeStats, RootList, RowLines, TeraAllowance, TreeLineStep } from '../types.ts';
 import { leafValue } from './leaf.ts';
 import { optionHints } from './hints.ts';
 import { searchOptions } from './options.ts';
@@ -15,7 +15,6 @@ const PV_MIN_VISITS = 8;
 export const LINE_MIN_VISITS = 4;
 const PV_MAX_STEPS = 3;
 
-// Hints are static, so the order is deterministic; forcing every option through a visit would eat a doubles root.
 /** Progressive widening: a node exposes its strongest-by-hint unvisited options, the window growing with its visits. */
 export const WIDENING_BASE = 4;
 export const WIDENING_VISITS_PER_SLOT = 8;
@@ -54,12 +53,13 @@ export function makeNode(
   sleepClause?: boolean,
   boundary = true,
   root = false,
+  given?: RootList,
 ): Node {
   const battle = positionBattle(position);
   const ended = battle.ended;
   const shared = { tera, sleepClause, played: keepPlayed, root, cache: matchupCache };
-  const p1Options = ended ? [] : searchOptions(position, 'p1', { ...shared, keep: keepPlayed?.p1Slots });
-  const p2Options = ended ? [] : searchOptions(position, 'p2', { ...shared, keep: keepPlayed?.p2Slots });
+  const p1Options = ended ? [] : searchOptions(position, 'p1', { ...shared, keep: keepPlayed?.p1Slots, given: given?.p1 });
+  const p2Options = ended ? [] : searchOptions(position, 'p2', { ...shared, keep: keepPlayed?.p2Slots, given: given?.p2 });
   return {
     kind: 'decision',
     position,

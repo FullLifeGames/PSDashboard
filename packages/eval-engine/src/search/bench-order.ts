@@ -3,7 +3,7 @@ import { deserializeBattleExact, serializeBattleStable } from '../forward/serial
 import type { MctsCallbacks } from '../mcts.ts';
 import type { SearchExecutor } from '../orchestrator.ts';
 import type {
-  EvalCellJob, EvalCellValue, EvalChoiceOption, EvalResult, EvalSubSearchJob, ForcedWinInput, KoOddsMismatch, MctsTreeStats,
+  EvalCellJob, EvalCellValue, EvalChoiceOption, EvalResult, EvalSettings, EvalSubSearchJob, ForcedWinInput, KoOddsMismatch, MctsTreeStats, RootList,
 } from '../types.ts';
 
 // Bench order is no part of the game, yet a near tie falls to it: the search sorts benches by species and nickname.
@@ -110,8 +110,16 @@ export const choiceToCanonical = (order: BenchOrder, side: SideId, choice: strin
   ? mapSlots(choice.slice(0, 5 + order.preview.leads), order.toCanonical[sideIndex(side)])
   : mapSlots(choice, order.toCanonical[sideIndex(side)]));
 
-const optionsToGiven = <T extends EvalChoiceOption>(order: BenchOrder, side: SideId, options: T[]): T[] =>
+export const optionsToGiven = <T extends EvalChoiceOption>(order: BenchOrder, side: SideId, options: T[]): T[] =>
   options.map(option => ({ ...option, choice: choiceToGiven(order, side, option.choice) }));
+
+export const settingsToCanonical = (order: BenchOrder, settings: EvalSettings): EvalSettings => (settings.rootList
+  ? { ...settings, rootList: listBy(settings.rootList, (side, choice) => choiceToCanonical(order, side, choice)) }
+  : settings);
+
+const listBy = (list: RootList, name: (side: SideId, choice: string) => string): RootList => ({
+  p1: list.p1.map(choice => name('p1', choice)), p2: list.p2.map(choice => name('p2', choice)),
+});
 
 const diagnosticToGiven = (order: BenchOrder, diagnostic: KoOddsMismatch): KoOddsMismatch => ({
   ...diagnostic, p1Choice: choiceToGiven(order, 'p1', diagnostic.p1Choice), p2Choice: choiceToGiven(order, 'p2', diagnostic.p2Choice),
@@ -166,6 +174,10 @@ export function executorToGiven(order: BenchOrder, executor: SearchExecutor): Se
     choices: async (tera, keepPlayed, sleepClause) => {
       const info = await executor.choices(tera, keepPlayed, sleepClause);
       return { ...info, p1: optionsToGiven(order, 'p1', info.p1), p2: optionsToGiven(order, 'p2', info.p2) };
+    },
+    rootList: async settings => {
+      const list = await executor.rootList?.(settings);
+      return list ? listBy(list, (side, choice) => choiceToGiven(order, side, choice)) : null;
     },
     evalCells: async (jobs, onDone) =>
       (await executor.evalCells(jobs.map(job => jobToCanonical(order, job)), onDone)).map(value => valueToGiven(order, value)),

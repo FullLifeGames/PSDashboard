@@ -5,8 +5,7 @@ import { solveMatrixGame } from '../rank.ts';
 import { leafValue } from './leaf.ts';
 import { cellSeeds } from './root-quantile.ts';
 
-/** Pairs a side brings into the small game, best hint first. */
-export const SMALL_GAME_POOL = 48;
+const POOL = 48;
 const START = 6;
 const JOIN = 3;
 const SUPPORT = 3;
@@ -27,11 +26,12 @@ function heaviest(indices: number[], mix: number[]): { index: number; share: num
   return kept.map(({ index, share }) => ({ index, share: share / total }));
 }
 
-/** Orders each side's pairs (choices, best hint first) by a small game of one draw a cell: indices, best first. */
-export function smallGameOrder(position: SimPosition, pools: Two<string[]>, cache: MatchupCache = createMatchupCache(position.ruleset)): Two<number[]> {
+/** Orders the first 48 pairs a side (choices, best hint first) by a small game of one draw a cell: best index first. */
+export function smallGameOrder(position: SimPosition, choices: Two<string[]>, cache: MatchupCache = createMatchupCache(position.ruleset)): Two<number[]> {
+  const pools = [choices[0].slice(0, POOL), choices[1].slice(0, POOL)] as const;
   const cells = new Map<number, number>();
   const at = (i: number, j: number): number => {
-    const key = i * SMALL_GAME_POOL + j;
+    const key = i * POOL + j;
     let value = cells.get(key);
     if (value === undefined) {
       const child = advancePosition(position, pools[0][i], pools[1][j], cellSeeds(position, pools[0][i], pools[1][j])[DRAW_SLOT]);
@@ -55,6 +55,7 @@ export function smallGameOrder(position: SimPosition, pools: Two<string[]>, cach
   const asked = solved(rows).map(byValue);
   const joined = (side: 0 | 1): number[] => [...rows[side], ...asked[side].filter(index => !rows[side].includes(index)).slice(0, JOIN)];
   const [last1, last2] = solved([joined(0), joined(1)]).map(byValue);
+  perfCount('root-list-games');
   perfCount('root-list-plays', cells.size);
   const order = (answers: number[], first: number[]): number[] => [...new Set([...answers.slice(0, FIRST_ANSWERS), ...first])];
   return [order(last1, first1), order(last2, first2)];

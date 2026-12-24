@@ -41,6 +41,14 @@ function interim(offset: number, completed: MctsTreeStats[], callbacks?: Orchest
   return result => { if (completed.length === 0 && !stopped(callbacks)) listener(result); };
 }
 
+async function withRootList(executor: TreeExecutor, settings: EvalSettings): Promise<EvalSettings> {
+  if (settings.rootList || !executor.rootList) return settings;
+  const started = Date.now();
+  const rootList = await executor.rootList(settings);
+  perfAdd('root-list', Date.now() - started);
+  return rootList ? { ...settings, rootList } : settings;
+}
+
 function runTrees(executor: TreeExecutor, settings: EvalSettings, callbacks?: OrchestratorCallbacks): Promise<MctsTreeStats[]> {
   // A FIXED number of trees (seed offsets 0..N-1 from the search budget, never the pool size).
   const treeCount = searchBudget().trees;
@@ -224,7 +232,7 @@ async function withLines(executor: TreeExecutor, trees: MctsTreeStats[], result:
 export async function searchTreesOrchestrated(
   executor: TreeExecutor, settings: EvalSettings, callbacks?: OrchestratorCallbacks,
 ): Promise<EvalResult> {
-  const trees = await runTrees(executor, settings, callbacks);
+  const trees = await runTrees(executor, await withRootList(executor, settings), callbacks);
   const result = await answerRound(executor, trees, await verifiedMerge(executor, trees, settings, callbacks), settings, callbacks);
   if (stopped(callbacks) || settings.prove === false) return result;
   const started = Date.now();

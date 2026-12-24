@@ -15,15 +15,13 @@ import { forcedWinFor } from './search/forced-win.ts';
 import { applyForcedWin, forcedWinInput } from './search/forced-win-apply.ts';
 import { perfSync } from './perf-trace.ts';
 import { searchBudget, SEARCH_BUDGET_DEFAULT } from './search/budget.ts';
-import { benchOrder, callbacksToGiven, resultToGiven, treeToGiven } from './search/bench-order.ts';
+import { benchOrder, callbacksToGiven, resultToGiven, settingsToCanonical, treeToGiven } from './search/bench-order.ts';
 import { pairPlanAnswer } from './pair/root-plan.ts';
 import { findPlayedOption } from './turn-analysis/played-match.ts';
 import type { PlayedBounds } from './played.ts';
 import type {
   CellOutcomeClass, EvalResult, EvalSettings, KoOddsInfo, MctsTreeStats, PlannedCell, SearchProgress, TeraAllowance, UnansweredProfile,
 } from './types.ts';
-
-// DUCT (decoupled UCT) Monte-Carlo tree search: leaves valued by the static eval, chance fixed per cell.
 
 /** Iterations per tree at the default budget; the budget in force (search/budget.ts) sets the real count. */
 export const MCTS_ITERATIONS = SEARCH_BUDGET_DEFAULT.iterations;
@@ -39,8 +37,6 @@ export interface MctsCallbacks {
 
 type RootKoOdds = { p1: (KoOddsInfo | null)[]; p2: (KoOddsInfo | null)[] };
 
-// The RANKINGS are the matrix mode's equilibrium solve over the tree-informed cells; visits allocate effort only.
-// The SCORE keeps the visit mean: the full-delegation equilibrium score diluted across thin static cells.
 function toResult(
   root: Node,
   maxDepth: number,
@@ -105,7 +101,7 @@ function runMcts(
 ): { root: Node; maxDepth: number; result: EvalResult; koOdds?: RootKoOdds; rootClassKeys: Map<number, string>; rootClassWeights: Map<number, number>; ctx?: ExpansionContext } {
   const matchupCache = createMatchupCache(settings.ruleset);
   const tera = settings.tera ?? true;
-  const root = makeNode(createRootPosition(serializedBattle, settings.ruleset), tera, matchupCache, settings.keepPlayed, settings.sleepClause, true, true);
+  const root = makeNode(createRootPosition(serializedBattle, settings.ruleset), tera, matchupCache, settings.keepPlayed, settings.sleepClause, true, true, settings.rootList);
   if (root.ended || root.p1Options.length === 0 || root.p2Options.length === 0) {
     return {
       root,
@@ -152,7 +148,7 @@ export function mctsSearch(
 ): EvalResult {
   const order = benchOrder(serializedBattle);
   if (!order) return mctsSearchOn(serializedBattle, settings, callbacks);
-  return resultToGiven(order, mctsSearchOn(order.serialized, settings, callbacksToGiven(order, callbacks)));
+  return resultToGiven(order, mctsSearchOn(order.serialized, settingsToCanonical(order, settings), callbacksToGiven(order, callbacks)));
 }
 
 function mctsSearchOn(serializedBattle: string, settings: EvalSettings, callbacks?: MctsCallbacks): EvalResult {
@@ -172,7 +168,7 @@ export function mctsTreeSearch(
 ): MctsTreeStats {
   const order = benchOrder(serializedBattle);
   if (!order) return treeSearchOn(serializedBattle, settings, seedOffset, callbacks);
-  return treeToGiven(order, treeSearchOn(order.serialized, settings, seedOffset, callbacksToGiven(order, callbacks)));
+  return treeToGiven(order, treeSearchOn(order.serialized, settingsToCanonical(order, settings), seedOffset, callbacksToGiven(order, callbacks)));
 }
 
 const sortedClasses = (weights: Map<string, number>): CellOutcomeClass[] =>
@@ -187,7 +183,6 @@ export function classesOf(root: Node, p1Choice: string, p2Choice: string, events
 }
 
 // The cells a replay turn's card reads: the played row against every column, every row against the played column.
-// A full grid would draw a pair plan for each of some 170 to 300 cells.
 function planPlayedCross(root: Node, settings: EvalSettings): PlannedCell[] | undefined {
   const rowOption = findPlayedOption(root.p1Options, settings.keepPlayed?.p1Slots);
   const columnOption = findPlayedOption(root.p2Options, settings.keepPlayed?.p2Slots);
@@ -278,7 +273,6 @@ function treeSearchOn(
     ...legal,
     // Every root row's lines, against this tree's own top three rows of the other side.
     rowLines: rowLines(root, { p1: result.perSide.p1.slice(0, 3).map(row => row.label), p2: result.perSide.p2.slice(0, 3).map(row => row.label) }, undefined, floorLabels(result)),
-    // Map order is insertion order: deterministic under the fixed seed schedule.
     cells,
     result,
   };

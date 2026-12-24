@@ -147,10 +147,10 @@ describe('a held slot keeps its bound in the root rows', () => {
     const played = parsePlayedActionsDoubles(battle.log.slice(mark));
     expect(played.held?.p2?.[0]).toBeTruthy();
     const rows = searchOptions(root, 'p2', { tera: true, keep: played.p2Slots, played, root: true });
-    // The cut comes in the order of the legal list; a row behind it is an added one.
     const legal = legalChoices(root, 'p2', { tera: true, partner: played.p2Slots }).map(option => option.choice);
     const places = rows.map(row => legal.indexOf(row.choice));
-    const added = rows.slice(places.findIndex((place, index) => index > 0 && place < places[index - 1]));
+    const behindTheCut = places.findIndex((place, index) => index > 0 && place < places[index - 1]);
+    const added = rows.slice(behindTheCut);
     const bound = playedBoundsOf(positionBattle(root), played)!.p2!;
     expect(added.length).toBeGreaterThan(0);
     expect(rowsWithinBounds(added, played.p2Slots!, bound)).toEqual(added);
