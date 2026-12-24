@@ -1,6 +1,7 @@
 import type { ActiveMove, Battle, BattleActions, Pokemon } from '@pkmn/sim';
-import { callHandler, categoryAtUse, only, picksItsCategory } from '../sim-ask/index.ts';
-import { holds, isGrounded, type DamageContext } from './damage-context.ts';
+import { callHandler, only } from '../sim-ask/index.ts';
+import { groundedIn, type DamageContext } from './damage-context.ts';
+import { holds } from './grounding.ts';
 
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
 type Target = DexMove['target'];
@@ -41,22 +42,17 @@ function spreadFactor(context: DamageContext, move: DexMove, target: Target): nu
   return factorOf(context, `${battle.gameType}|${move.id}|${target}`, step(false), step(true));
 }
 
-const pickedCategory = ({ battle }: DamageContext, attacker: Pokemon, defender: Pokemon, id: string): string | null =>
-  (picksItsCategory(battle.dex, id) ? categoryAtUse(battle, attacker, defender, id) : null);
-
-function burnFactor(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove, known: string): number {
-  const category = pickedCategory(context, attacker, defender, move.id) ?? known;
+function burnFactor(context: DamageContext, attacker: Pokemon, move: DexMove, category: string): number {
   const ability = context.body(attacker).abilityMuted ? '' : attacker.ability;
   const step = (status: string) => () => stepped(context.battle, hitOf(move, { category }), status, ability);
   return factorOf(context, `brn|${move.id}|${category}|${ability}`, step(''), step('brn'));
 }
 
-/** The target a move aims at as this body uses it now: its own handler can turn it into a spread move. */
 export function targetAtUse(context: DamageContext, user: Pokemon, move: DexMove): Target {
   const handler = (move as { onModifyMove?: unknown }).onModifyMove;
   if (typeof handler !== 'function') return move.target;
   const { targets } = answersOf(context);
-  const grounded = isGrounded(context.body(user));
+  const grounded = groundedIn(context.body(user)).plain;
   const key = `${move.id}|${user.species.id}|${context.terrain}|${grounded}`;
   let target = targets.get(key);
   if (target === undefined) {
@@ -82,20 +78,34 @@ export function hitsSeveral(context: DamageContext, attacker: Pokemon, defender:
 const sharedAmong = (context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove): number =>
   (hitsSeveral(context, attacker, defender, move) ? spreadFactor(context, move, targetAtUse(context, attacker, move)) : 1);
 
-/** What the damage step takes off one hit outside its handlers: several targets standing, a burned attacker. */
-export function damageStep(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove, category: string): number {
-  const shared = sharedAmong(context, attacker, defender, move);
-  return attacker.status === 'brn' ? shared * burnFactor(context, attacker, defender, move, category) : shared;
+/** The second strike an ability adds to a move that strikes once (Parental Bond), as a share of the first; 0: none. */
+export function secondStrike(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove): number {
+  const { onPrepareHit } = context.battle.dex.abilities.getByID(attacker.ability) as { onPrepareHit?: unknown };
+  if (typeof onPrepareHit !== 'function' || move.multihit || context.body(attacker).abilityMuted) return 0;
+  const { factors } = answersOf(context);
+  const spreadHit = hitsSeveral(context, attacker, defender, move);
+  const key = `${attacker.ability}|${move.id}|${spreadHit}`;
+  let share = factors.get(key);
+  if (share === undefined) factors.set(key, share = addedStrike(context.battle, move, onPrepareHit as (this: never) => void, spreadHit));
+  return share;
 }
 
-function burnKey(context: DamageContext, attacker: Pokemon, defender: Pokemon, slots: readonly { id: string }[]): string {
-  const picked = slots.map(slot => pickedCategory(context, attacker, defender, slot.id)).join();
-  return `~brn/${context.body(attacker).abilityMuted}/${picked}`;
+function addedStrike(battle: Battle, move: DexMove, prepare: (this: never) => void, spreadHit: boolean): number {
+  const hit = Object.assign(Object.create(move) as ActiveMove, { spreadHit });
+  callHandler(prepare, only({}), [only({}), only({}), hit]);
+  const { multihit, multihitType } = hit;
+  if (!(Number(multihit) > 1)) return 0;
+  const strike = (at: number) => stepped(battle, hitOf(move, { multihit, multihitType, hit: at }));
+  return Math.round(strike(2) / strike(1) * 4096) / 4096;
+}
+
+export function damageStep(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove, category: string): number {
+  const shared = sharedAmong(context, attacker, defender, move) * (1 + secondStrike(context, attacker, defender, move));
+  return attacker.status === 'brn' ? shared * burnFactor(context, attacker, move, category) : shared;
 }
 
 export function stepKey(context: DamageContext, attacker: Pokemon, defender: Pokemon, slots: readonly { id: string }[]): string {
-  const burned = attacker.status === 'brn' ? burnKey(context, attacker, defender, slots) : '';
-  return burned + spreadKey(context, attacker, defender, slots);
+  return (attacker.status === 'brn' ? '~brn' : '') + spreadKey(context, attacker, defender, slots);
 }
 
 function spreadKey(context: DamageContext, attacker: Pokemon, defender: Pokemon, slots: readonly { id: string }[]): string {

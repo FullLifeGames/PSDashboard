@@ -184,7 +184,7 @@ export function playedFromLines(
 
 type PlayedAction = {
   kind: 'move' | 'switch'; name: string; species?: string;
-  tera?: boolean; mega?: boolean; ultra?: boolean; targetLoc?: number | null;
+  tera?: boolean; mega?: boolean; ultra?: boolean; targetLoc?: number | null; caughtBy?: string;
 };
 export type PlayedActions = {
   p1: PlayedAction | null;
@@ -195,7 +195,7 @@ export type PlayedActions = {
 };
 
 function fromAction(action: PlayedAction | null): PlayedPick | null {
-  if (!action) return null;
+  if (!action || action.caughtBy) return null;
   const modifier = action.tera ? 'terastallize' : action.mega ? 'mega' : action.ultra ? 'ultra' : undefined;
   return {
     kind: action.kind, name: action.name,

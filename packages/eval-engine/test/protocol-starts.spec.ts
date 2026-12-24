@@ -254,3 +254,19 @@ describe('the sweep: the lines the simulator writes for a started volatile start
     expect(tally.notReproduced.length, tally.notReproduced.join(' ')).toBe(KNOWN_NOT_REPRODUCED);
   });
 });
+
+// Singles has no such turn: the one foe cannot Taunt and dance in the same turn.
+test('doubles: a stopped dance copy takes no queue place, so a Taunt that lands after the move still counts one more turn', () => {
+  const attacking = mon('Jolteon', 'Dancer', ['Tackle']);
+  const battle = board(FORMATS.doubles, [mon('Pikachu', 'Static', ['Taunt']), mon('Snorlax', 'Immunity', ['Swords Dance'])],
+    [attacking, filler('Vaporeon', 'Water Absorb')]);
+  expect(battle.choose('p1', 'move 1 1, move 1') && battle.choose('p2', 'move 1 1, move 1')).toBe(true);
+  const shown = battle.log.filter((_, at) => !battle.log[at - 2]?.startsWith('|split|'));
+  const events = parseTurnBlocks(shown.join('\n')).turns.find(turn => turn.turn === 1)!.preUpkeep;
+  const body = battle.sides[1].active[0]!;
+  const own = body.volatiles['taunt'].duration;
+  expect(events.filter(line => line.startsWith('|cant|p2a'))).toEqual(['|cant|p2a: Jolteon|move: Taunt|Swords Dance']);
+  delete body.volatiles['taunt'];
+  playProtocolStarts(battle as never, events, events.length);
+  expect(body.volatiles['taunt']?.duration).toBe(own);
+});

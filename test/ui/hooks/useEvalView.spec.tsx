@@ -53,12 +53,14 @@ describe('useEvalView', () => {
   test('resolves the format switches: Tera, Sleep Clause, and whether the format is evaluable', () => {
     const { evaluation } = evaluationOf();
     const singles = renderHook(() => useEvalView(inputs(evaluation)));
-    expect(singles.result.current).toMatchObject({ effectiveSleepClause: false, evalAvailable: true });
+    expect(singles.result.current).toMatchObject({ effectiveSleepClause: true, evalAvailable: true });
     expect(singles.result.current.effectiveTera).toBe(false);
     const triples = renderHook(() => useEvalView(inputs(evaluation, { replayGameType: 'triples' })));
     expect(triples.result.current.evalAvailable).toBe(false);
     const empty = renderHook(() => useEvalView(inputs(evaluation, { replayData: null, snapshots: [] })));
     expect(empty.result.current.evalAvailable).toBe(false);
+    const undeclared = { ...replayData, log: replayData.log.replace(/^\|rule\|Sleep Clause Mod:.*\n/m, '') };
+    expect(renderHook(() => useEvalView(inputs(evaluation, { replayData: undeclared }))).result.current.effectiveSleepClause).toBe(false);
   });
 
   test('resolves the rule set from the replay format and hands it to Evaluate and the sweep', () => {

@@ -1,7 +1,7 @@
 import type { Battle, ID, Pokemon } from '@pkmn/sim';
 import { boundaryEvent } from '../ko-odds.ts';
+import { shieldOf } from '../pair/snapshot.ts';
 import { movesFirst } from '../speed.ts';
-import { stageMultiplier } from '../stat-stages.ts';
 import type { DecidedSweep, EntryUnanswered, NearDecidedSweep, UnansweredProfile } from '../types.ts';
 import { firstTurnOnly, refusedByBody } from '../sim-ask/index.ts';
 import { priorityEdge } from './first-move.ts';
@@ -9,7 +9,7 @@ import { firstBlow, firstHit, firstOf } from './first-hit.ts';
 import { arrivalHp, hazardEntryFraction } from './hazards.ts';
 import { DamageContext } from './damage-context.ts';
 import {
-  expectedHit, livingMons, singleMoveFraction, threatGetter, usableSlots,
+  expectedHit, livingMons, moveFractionNow, threatGetter, usableSlots,
   type MatchupCache, type ThreatGetter,
 } from './threat.ts';
 import { absorbed, healProfile, lastBlows, lostToFirst, ppBudget, raceClocks, statusResidual, type HealProfile, type RaceClocks, type RaceSide } from './races.ts';
@@ -48,7 +48,7 @@ export function flinchChip(battle: Battle, standing: Pokemon, enemy: Pokemon): n
   let best = 0;
   for (const slot of usableSlots(standing)) {
     if (!firstTurnOnly(battle.dex, slot.id) || refusedByBody(battle, standing, enemy, slot.id, false, !standing.isActive)) continue;
-    const hit = singleMoveFraction(standing, enemy, slot.id, battle, context) * stageMultiplier(standing.boosts.atk) / stageMultiplier(enemy.boosts.def);
+    const hit = moveFractionNow(standing, enemy, slot.id, context);
     best = Math.max(best, firstBlow(hit, hp, firstHit(context, standing, enemy, slot.id, hp)));
   }
   return best;
@@ -147,18 +147,23 @@ export function foeActsBefore(battle: Battle, foe: Pokemon, foeMoveId: string, m
   return movesFirst(foe, mine, equalPriority, equalPriority, battle) || !movesFirst(mine, foe, equalPriority, equalPriority, battle);
 }
 
+function killChance({ battle }: ProfileContext, user: Pokemon, foe: Pokemon, moveId: ID): number {
+  if (shieldOf(battle, user, foe, battle.dex.moves.getByID(moveId))) return 0;
+  return boundaryEvent(battle, user, foe, moveId)?.pKill ?? 0;
+}
+
 function nearDecidedFor(ctx: ProfileContext, key: 'p1' | 'p2', mine: Pokemon[], theirs: Pokemon[]): NearDecidedSweep | undefined {
   const attacker = mine.find(mon => mon.isActive);
   const target = theirs.find(mon => mon.isActive);
   if (!attacker || !target) return undefined;
-  const foeKills = usableSlots(target).map(slot => ({ id: slot.id, pKill: boundaryEvent(ctx.battle, target, attacker, slot.id)?.pKill ?? 0 }));
+  const foeKills = usableSlots(target).map(slot => ({ id: slot.id, pKill: killChance(ctx, target, attacker, slot.id) }));
   let odds = 0;
   let move = '';
   for (const slot of usableSlots(attacker)) {
-    const event = boundaryEvent(ctx.battle, attacker, target, slot.id);
-    if (!event) continue;
+    const kills = killChance(ctx, attacker, target, slot.id);
+    if (!kills) continue;
     const earlier = Math.max(0, ...foeKills.filter(kill => foeActsBefore(ctx.battle, target, kill.id, attacker, slot.id)).map(kill => kill.pKill));
-    const slotOdds = event.pKill * (1 - earlier);
+    const slotOdds = kills * (1 - earlier);
     if (slotOdds > odds) [odds, move] = [slotOdds, slot.id];
   }
   if (odds < NEAR_DECIDED_ODDS) return undefined;

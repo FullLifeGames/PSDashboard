@@ -1,3 +1,5 @@
+import { toId, type RulesDex } from '@fulllifegames/replay-core';
+
 export interface LoggedMove { slot: string; move: string }
 
 /** A slot that did not act, with the moves the log shows ahead of that point (`branch/action-bound.ts`); plain data. */
@@ -58,9 +60,21 @@ export interface HeldMark extends FellMark {
 
 export interface GimmickPin { tera: boolean; mega: boolean; ultra: boolean }
 
-export interface OrderTrack { moveRan: boolean; aheadOfSwitch: string[] }
+export interface OrderTrack { moveRan: boolean; aheadOfSwitch: string[]; leaving: Record<string, string> }
 
-export const orderTrack = (): OrderTrack => ({ moveRan: false, aheadOfSwitch: [] });
+export const orderTrack = (): OrderTrack => ({ moveRan: false, aheadOfSwitch: [], leaving: {} });
+
+export const runsAheadOfSwitch = (dex: RulesDex, move: string): boolean =>
+  Object.keys(dex.moves.get(move).condition ?? {}).some(key => key.endsWith('BeforeSwitchOut'));
+
+export function noteLeaving(order: OrderTrack, dex: RulesDex, parts: string[]): { kind: 'switch'; name: string; caughtBy: string } | undefined {
+  const slot = (parts[2] ?? '').slice(0, 3);
+  // A switch a move forced (Emergency Exit) comes after that move; a chosen one comes before every move.
+  const move = parts[1] === '-activate' && !order.moveRan && parts[3]?.startsWith('move: ') ? parts[3].slice(6) : '';
+  if (move && runsAheadOfSwitch(dex, toId(move))) order.leaving[slot] = move;
+  const caughtBy = parts[1] === 'faint' ? order.leaving[slot] : undefined;
+  return caughtBy ? { kind: 'switch', name: '', caughtBy } : undefined;
+}
 
 export function trackOrder(order: OrderTrack, parts: string[], loggedMove: boolean): void {
   // resolveAction orders a chosen switch (103) before every move (200); Pursuit announces its early run by `-activate`.

@@ -10,12 +10,19 @@ import { findPokemonOnSide, findSlotBySpecies } from '../src/branch/protocol-cho
 import { toId } from '@fulllifegames/replay-core';
 import { RULESETS, become, forcedBoard, mon, type GameType, type Ruleset } from './forme-boards';
 
+type FormeDex = Pokemon['battle']['dex'];
+
 const NICKNAME = 'Nick';
 const OGERPON_APART: [string, string][] = [
   ['Ogerpon-Teal-Tera', 'Ogerpon-Wellspring-Tera'], ['Ogerpon-Wellspring-Tera', 'Ogerpon-Teal-Tera'], ['Ogerpon-Teal-Tera', 'Ogerpon-Wellspring'],
   ['Terapagos-Stellar', 'Ogerpon'],
 ];
 const NEGATIVES: [string, string][] = [...OGERPON_APART, ['Rotom-Wash', 'Rotom'], ['Rotom', 'Rotom-Wash']];
+
+function originsOf(dex: FormeDex, forme: ReturnType<FormeDex['species']['get']>): string[] {
+  const stoned = dex.items.all().flatMap(item => Object.entries(item.megaStone ?? {})).filter(([, mega]) => mega === forme.name).map(([base]) => base);
+  return [...new Set([forme.battleOnly ?? [], stoned].flat())];
+}
 
 function sweep(
   rules: Ruleset, type: GameType, holds: (body: Pokemon, species: string) => boolean, { decoyFirst = false, negatives = NEGATIVES } = {},
@@ -26,9 +33,10 @@ function sweep(
   const failures: string[] = [];
   let formes = 0;
   for (const forme of dex.species.all()) {
-    if (!forme.exists || forme.isNonstandard === 'Custom' || forme.isNonstandard === 'CAP' || !forme.battleOnly) continue;
-    formes++;
-    for (const originName of [forme.battleOnly].flat() as string[]) {
+    if (!forme.exists || forme.isNonstandard === 'Custom' || forme.isNonstandard === 'CAP') continue;
+    const origins = originsOf(dex, forme);
+    if (origins.length > 0) formes++;
+    for (const originName of origins) {
       const origin = dex.species.get(originName);
       const rows: [string, string, string][] = [
         ['forme named by its origin', forme.name, origin.name],

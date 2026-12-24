@@ -1,10 +1,10 @@
 import type { ActiveMove, Battle, BoostsTable, ID, Pokemon } from '@pkmn/sim';
 import { umbrellaWeathers } from '@fulllifegames/replay-core';
 import { hitDraws } from '../calc/hit-draws.ts';
+import { categoryAtUse, picksItsCategory } from '../sim-ask/index.ts';
+import { isGrounded, mutedOf } from './grounding.ts';
 import { CONTEXT_MOVES, moveAtUse, RULE_ABILITIES, RULE_MOVES, type ItemLike, type MoveAtUse, type MoveField, type MoveUser } from '../move-use.ts';
 
-// Facts are read raw from the sim objects: suppression (Neutralizing Gas, Gastro Acid, Magic Room, bench) is ignored,
-// because the static prices benched bodies, which the simulator's helpers read as ability- and itemless.
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
 
 const BOOST_TABLE = [1, 1.5, 2, 2.5, 3, 3.5, 4];
@@ -13,22 +13,6 @@ function staged(pokemon: Pokemon, stat: 'atk' | 'spa' | 'spe'): number {
   const boost = Math.max(-6, Math.min(6, pokemon.boosts[stat]));
   const base = pokemon.storedStats[stat];
   return boost >= 0 ? Math.floor(base * BOOST_TABLE[boost]) : Math.floor(base / BOOST_TABLE[-boost]);
-}
-
-/** The types a body is hit and grounded by: the Tera type once clicked (a Stellar Tera keeps the old ones). */
-export function typesNow(pokemon: Pokemon): readonly string[] {
-  const tera = pokemon.terastallized;
-  return tera && tera !== 'Stellar' ? [tera] : pokemon.types;
-}
-
-function grounded(pokemon: Pokemon, battle: Battle): boolean {
-  if ('gravity' in battle.field.pseudoWeather) return true;
-  if (('ingrain' in pokemon.volatiles && battle.gen >= 4) || 'smackdown' in pokemon.volatiles) return true;
-  if (pokemon.item === 'ironball') return true;
-  if (typesNow(pokemon).includes('Flying')) return false;
-  if (pokemon.ability === 'levitate') return false;
-  if ('magnetrise' in pokemon.volatiles || 'telekinesis' in pokemon.volatiles) return false;
-  return pokemon.item !== 'airballoon';
 }
 
 class UserFacts implements MoveUser {
@@ -56,7 +40,7 @@ class UserFacts implements MoveUser {
     return { id: item.id, onPlate: item.onPlate, onMemory: item.onMemory, onDrive: item.onDrive, naturalGift: item.naturalGift };
   }
 
-  get grounded(): boolean { return grounded(this.pokemon, this.battle); }
+  get grounded(): boolean { return isGrounded(mutedOf(this.pokemon)); }
   get atk(): number { return staged(this.pokemon, 'atk'); }
   get spa(): number { return staged(this.pokemon, 'spa'); }
   get hpType(): string { return this.pokemon.hpType || 'Dark'; }
@@ -99,6 +83,7 @@ export interface DexTraits {
   offAxis: ReadonlySet<string>;
   staged: ReadonlySet<string>;
   stabAbilities: ReadonlySet<string>;
+  picksCategory: ReadonlySet<string>;
 }
 const dexTraits = new WeakMap<object, DexTraits>();
 let lastDex: object | null = null;
@@ -108,9 +93,11 @@ function buildTraits(battle: Battle): DexTraits {
   const moves = battle.dex.moves.all();
   const ids = (test: (move: (typeof moves)[number]) => unknown) => new Set(moves.filter(test).map(move => move.id as string));
   const kinds = (kind: string) => [...POWER_MOVES].filter(([, value]) => value === kind).map(([id]) => id);
+  const picksCategory = ids(move => move.category !== 'Status' && !RULE_MOVES.has(move.id) && picksItsCategory(battle.dex, move.id));
   return {
-    touched: new Set([...POWER_MOVES.keys(), ...RULE_MOVES, ...ids(move => move.multihit || move.willCrit)]),
-    keyed: new Set([...CONTEXT_MOVES, ...kinds('live'), ...ids(move => move.willCrit || move.smartTarget)]),
+    picksCategory,
+    touched: new Set([...POWER_MOVES.keys(), ...RULE_MOVES, ...picksCategory, ...ids(move => move.multihit || move.willCrit)]),
+    keyed: new Set([...CONTEXT_MOVES, ...picksCategory, ...kinds('live'), ...ids(move => move.willCrit || move.smartTarget)]),
     offAxis: ids(move => move.overrideOffensiveStat || move.overrideDefensiveStat ||
       move.overrideOffensivePokemon || move.overrideDefensivePokemon),
     staged: new Set(kinds('stages')),
@@ -249,7 +236,9 @@ export function landedOrCatalog(attacker: Pokemon, defender: Pokemon, move: DexM
   const typed: Landed = retypedByAbility || RULE_MOVES.has(move.id)
     ? moveAtUse(move, userFacts(attacker, battle), fieldFacts(attacker, battle)) ?? move
     : move;
-  return landedPower(attacker, defender, move, battle, typed);
+  if (!traitsOf(battle).picksCategory.has(move.id)) return landedPower(attacker, defender, move, battle, typed);
+  const { type, basePower, powerMult } = typed;
+  return landedPower(attacker, defender, move, battle, { type, basePower, powerMult, category: categoryAtUse(battle, attacker, defender, move.id) });
 }
 
 function landedPower(attacker: Pokemon, defender: Pokemon, move: DexMove, battle: Battle, typed: Landed): Landed {

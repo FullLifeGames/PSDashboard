@@ -279,7 +279,7 @@ describe('doubles: a switch that the log shows no sign of is ruled out only whil
     mon(GEN7, { species: 'Snorlax', moves: ['splash'], gender: 'M' }),
   ], [mon(GEN7, { species: 'Tyranitar', moves: [foeMove], gender: 'M' }), mon(GEN7, { species: 'Pikachu', moves: ['splash'] })]);
 
-  test.each([['pursuit', 'switch 3', false], ['machpunch', 'move 1', true]] as const)('%s on the slot that falls first: its switch stays possible only under Pursuit', (foeMove, own, ruledOut) => {
+  test.each([['pursuit', 'switch 3', 'Pursuit', undefined], ['machpunch', 'move 1', undefined, true]] as const)('%s on the slot that falls first: its switch stays possible only under Pursuit', (foeMove, own, caught, ruledOut) => {
     const start = board(foeMove);
     start.sides[0].active[0]!.hp = 1;
     const copy = copyOf(start);
@@ -289,8 +289,9 @@ describe('doubles: a switch that the log shows no sign of is ruled out only whil
     const lines = copy.log.slice(mark);
     expect(lines.some(line => line.startsWith('|faint|p1a'))).toBe(true);
     expect(lines.some(line => line.startsWith('|switch|p1a'))).toBe(false);
-    const bound = playedBoundsOf(start as unknown as SimBattle, parsePlayedActionsDoubles(lines));
-    expect(bound?.p1?.[0]?.switchOut).toBe(ruledOut);
+    const played = parsePlayedActionsDoubles(lines);
+    expect(played.p1Slots?.[0]?.caughtBy).toBe(caught);
+    expect(playedBoundsOf(start as unknown as SimBattle, played)?.p1?.[0]?.switchOut).toBe(ruledOut);
   });
 });
 

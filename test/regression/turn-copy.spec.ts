@@ -164,4 +164,20 @@ describe('turn copy', () => {
     expect(leadGradeSize({ best: ranked('Lead A', best), played: null, regret: best - played })).toBe(winDeltaText(-(best - played)));
     expect(leadGradeSize({ best: null, played: ranked('Lead B', played), regret: null })).toBe(winDeltaText(0));
   });
+
+  test('singles: a side Pursuit knocked out on its way out reads so, with no grade', () => {
+    const caught = side({ playedRaw: { kind: 'switch', name: '', caughtBy: 'Pursuit' } });
+    expect(playedTextFor(caught, ['Gengar'])).toEqual({ acted: false, playedText: 'Pursuit caught Gengar on its way out' });
+    expect(playedTextFor(caught).playedText).toBe('Pursuit caught its Pokémon on its way out');
+  });
+
+  test('doubles: the caught slot reads its words and the partner keeps its move', () => {
+    const caught = side({
+      playedSlots: [{ kind: 'switch', name: '', caughtBy: 'Pursuit' }, { kind: 'move', name: 'Splash' }],
+      played: ranked('→ Snorlax + Splash', 0.3), noChoiceSlots: [{ slot: 0, reason: 'caught', move: 'Pursuit' }],
+    });
+    expect(playedTextFor(caught, ['Gengar', 'Blissey'])).toEqual({
+      acted: true, playedText: `Splash (${winPctText(0.3)})`, noChoice: 'Pursuit caught Gengar on its way out',
+    });
+  });
 });

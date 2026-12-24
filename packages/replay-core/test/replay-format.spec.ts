@@ -204,20 +204,21 @@ describe('replay format inference', () => {
 
     test('the forum replay itself (gen9natdexdraft-2713067801) declares the clause and reads as a Custom Game with both', () => {
       const replay = JSON.parse(readFileSync(new URL('./fixtures/gen9natdexdraft-2713067801.json', import.meta.url), 'utf8')) as { id: string; log: string };
-      expect(getBranchSimulatorFormat(replay)).toBe('gen9customgame@@@Sleep Clause Mod,Terastal Clause');
+      expect(getBranchSimulatorFormat(replay)).toBe('gen9customgame@@@Sleep Clause Mod,Endless Battle Clause,HP Percentage Mod,Terastal Clause');
     });
 
     test('doubles draft: Doubles OU carries the clause, and the simulator offers no Tera', () => {
       const withClause = getBranchSimulatorFormat({ id: 'gen9natdexdraft-4', log: `|gametype|doubles\n|gen|9\n${rules}` });
-      expect(withClause).toBe('gen9doublesou@@@Terastal Clause');
+      expect(withClause).toBe('gen9doublesou@@@Sleep Clause Mod,Terastal Clause');
       expect(offersTera(withClause)).toBe(false);
       const without = getBranchSimulatorFormat({ id: 'gen9natdexdraft-5', log: '|gametype|doubles\n|gen|9\n|rule|Sleep Clause Mod: Limit one foe put to sleep' });
-      expect(without).toBe('gen9doublesou');
+      expect(without).toBe('gen9doublesou@@@Sleep Clause Mod');
       expect(offersTera(without)).toBe(true);
     });
 
-    test('a real singles format and a CRLF log keep their own reading', () => {
-      expect(getBranchSimulatorFormat({ id: 'gen9ou-1', log: `|gametype|singles\n|gen|9\n|tier|[Gen 9] OU\n${rules}` })).toBe('gen9ou');
+    test('a real singles format takes the rules of its log that it lacks, and a CRLF log reads the same', () => {
+      expect(getBranchSimulatorFormat({ id: 'gen9ou-1', log: `|gametype|singles\n|gen|9\n|tier|[Gen 9] OU\n${rules}` }))
+        .toBe('gen9ou@@@Sleep Clause Mod,Terastal Clause');
       expect(getBranchSimulatorFormat({ id: 'gen9natdexdraft-6', log: `|gametype|singles\r\n|gen|9\r\n${rules.replace(/\n/g, '\r\n')}` }))
         .toBe('gen9customgame@@@Sleep Clause Mod,Terastal Clause');
     });

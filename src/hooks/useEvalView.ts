@@ -25,7 +25,7 @@ type Acquire = ReturnType<typeof useEvalAcquire>;
 
 // snapshots[turn] carries the block ending at |turn|turn+1.
 const playedOn = (snapshots: TurnSnapshot[], turn: number, doubles: boolean, rules: GameRules) => (doubles
-  ? parsePlayedActionsDoubles(snapshots[turn]?.log ?? [])
+  ? parsePlayedActionsDoubles(snapshots[turn]?.log ?? [], rules)
   : parsePlayedActions(snapshots[turn]?.log ?? [], rules));
 
 export interface EvalViewInputs {

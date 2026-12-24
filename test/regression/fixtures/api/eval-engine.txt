@@ -216,6 +216,7 @@ value buildEngineRequest
 value buildGameReport
 value calcSingleDamageRange
 value captureSerializedPosition
+value caughtWords
 value cellKey
 value chainCount
 value chainResults
