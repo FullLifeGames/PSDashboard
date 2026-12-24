@@ -22,6 +22,7 @@ export interface SpeedKnowledge {
   itemOffers?: readonly string[];
   /** The format's Item Clause: at most this many Pokémon of a team hold one item. Absent: no clause (a Custom Game). */
   itemLimit?: number;
+  itemsFree?: boolean;
 }
 /** Keyed `side:speciesId`. */
 export type SpeedKnowledgeMap = Map<string, SpeedKnowledge>;
@@ -94,7 +95,7 @@ function investedFloor(ctx: SolveContext, m: Mover): number {
 const tempoSpecies = (m: Mover) => (m.know.spreads.length === 0 && !m.know.spreadKnown) || m.plausible.some(m.invested);
 
 function scarfInAllowed(ctx: SolveContext, m: Mover): boolean {
-  return !needsOwnItem(dexOfCalc(ctx.gen), m.set.species) && !m.know.itemKnown && !m.know.scarfRuledOut && toId(m.set.item ?? '') !== 'choicescarf' && tempoSpecies(m);
+  return (m.know.itemsFree || !needsOwnItem(dexOfCalc(ctx.gen), m.set.species)) && !m.know.itemKnown && !m.know.scarfRuledOut && toId(m.set.item ?? '') !== 'choicescarf' && tempoSpecies(m);
 }
 
 const racedAs = (ctx: SolveContext, mover: RaceSide, stat: number, scarf: boolean) =>

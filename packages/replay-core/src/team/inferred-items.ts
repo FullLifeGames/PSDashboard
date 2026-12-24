@@ -44,7 +44,7 @@ function listedItems(species: string, usageStats: SmogonUsageStats | null | unde
 /** What the solver may assume per mon: a sheet or pasted set fixes the item, evidence and edits what they revealed. */
 export function speedKnowledgeFor(
   infos: SideInfos, knownTeams: SideTeams, usageStats: SmogonUsageStats | null | undefined, itemLimit?: number,
-  setAssumptions?: SmogonSetAssumptions | null,
+  setAssumptions?: SmogonSetAssumptions | null, itemsFree?: boolean,
 ): SpeedKnowledgeMap {
   const knowledge: SpeedKnowledgeMap = new Map();
   for (const side of ['p1', 'p2'] as const) {
@@ -62,6 +62,7 @@ export function speedKnowledgeFor(
         itemOffers: listedItems(mon.species, usageStats, setAssumptions)
           .filter(name => !!name && !(mon.ruledOut?.items ?? []).includes(toId(name))),
         ...(itemLimit === undefined ? {} : { itemLimit }),
+        itemsFree,
       });
     }
   }

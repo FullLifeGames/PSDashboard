@@ -12,7 +12,7 @@ export function itemOffers(ctx: SolveContext, key: string, hasSpeedObs: boolean)
   const dex = dexOfCalc(ctx.gen);
   if (set.item && (isBoostItem(dex, set.item) || requiresItem(dex, set.species, set.item) || (hasSpeedObs && changesSpeed(dex, set.item)))) return [];
   const held = heldBy(ctx, side, set.species);
-  const bound = needsOwnItem(dex, set.species);
+  const bound = !know.itemsFree && needsOwnItem(dex, set.species);
   return know.itemOffers.filter(name => {
     const id = toId(name);
     return id !== toId(set.item ?? '') && isBoostItem(dex, name) && !belongsToOthers(dex, set.species, name) &&

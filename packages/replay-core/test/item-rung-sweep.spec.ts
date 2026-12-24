@@ -123,10 +123,11 @@ describe('the two other questions the item rung asks of the Dex', () => {
 describe('a forme the Dex gives its own item is assumed to hold no other', () => {
   const unknown: SpeedKnowledge = { itemKnown: false, scarfRuledOut: false, spreadKnown: false, spreads: [], itemOffers: ['Life Orb', 'Choice Specs'] };
   const needing = (dex: ReturnType<typeof rulesDex>) => dex.species.all().filter(entry => entry.exists && (entry.requiredItem || entry.requiredItems));
-  const ask = (gen: number, species: string) => {
+  const ask = (gen: number, species: string, itemsFree = false) => {
     const key = `p1:${toId(species)}`;
-    const ctx = buildSolveContext([], { p1: [{ ...set(species), item: '' }], p2: [] }, gen ? `gen${gen}ou` : 'gen9championsou', [], new Map([[key, unknown]]));
-    return { scarf: scarfAllowed(ctx, 'p1', species, new Map([[key, unknown]])), offers: itemOffers(ctx, key, false) };
+    const ctx = buildSolveContext([], { p1: [{ ...set(species), item: '' }], p2: [] }, gen ? `gen${gen}ou` : 'gen9championsou', [], new Map([[key, { ...unknown, itemsFree }]]));
+    ctx.knowledge = new Map([[key, { ...unknown, itemsFree }]]);
+    return { scarf: scarfAllowed(ctx, 'p1', species, new Map([[key, { ...unknown, itemsFree }]])), offers: itemOffers(ctx, key, false) };
   };
 
   test.each([4, 5, 6, 7, 8, 9, 0])('generation %i (0: Champions): the solver gives such a forme no Scarf and offers it no other boost item', gen => {
@@ -139,7 +140,9 @@ describe('a forme the Dex gives its own item is assumed to hold no other', () =>
       return scarf || offers.some(name => !own.includes(toId(name))) ? [entry.name] : [];
     });
     expect(wrong).toEqual([]);
+    expect(formes.map(entry => [entry.name, ask(gen, entry.name, true)] as const).filter(([, free]) => !free.scarf || free.offers.length === 0).map(([name, free]) => `${name} ${free.scarf} ${free.offers.length}`), 'free items (Hackmons)').toEqual([]);
     expect(ask(gen, 'Garchomp').scarf, 'a species without one').toBe(true);
+    expect(ask(gen, 'Garchomp').offers.length).toBeGreaterThan(0);
   });
 
   test.each(['gen4anythinggoes', 'gen6anythinggoes', 'gen7anythinggoes', 'gen8anythinggoes', 'gen9anythinggoes'])('%s: the validator refuses a Choice Scarf on each of them', format => {
