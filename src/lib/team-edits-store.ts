@@ -36,6 +36,35 @@ export function saveTeamEdits(replayId: string, edits: TeamEdits): void {
   }
 }
 
+export function sessionSets(replayId: string, edited: TeamEdits): { sets: TeamEdits; setsOver: string } | null {
+  const stored = parsedRecord(readRecord(replayId));
+  const only = (side: 'p1' | 'p2') => (JSON.stringify(edited[side]) === JSON.stringify(stored[side] ?? null) ? null : edited[side]);
+  const sets = { p1: only('p1'), p2: only('p2') };
+  return sets.p1 || sets.p2 ? { sets, setsOver: storedSetsMark(replayId) } : null;
+}
+
+function parsedRecord(raw: string | null): Partial<TeamEdits> {
+  try {
+    return (JSON.parse(raw ?? 'null') as TeamEdits | null) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function readRecord(replayId: string): string | null {
+  try {
+    return localStorage.getItem(teamEditsKey(replayId));
+  } catch {
+    return null;
+  }
+}
+
+export function storedSetsMark(replayId: string): string {
+  let hash = 5381;
+  for (const char of `${readRecord(replayId) ?? ''}\n${readImportText(replayId) ?? ''}`) hash = (Math.imul(hash, 33) ^ char.charCodeAt(0)) >>> 0;
+  return hash.toString(36);
+}
+
 /** Nothing is deleted: a record this version cannot read stays for the version that wrote it. */
 export function loadTeamEdits(replayId: string, inferred: { p1: OpponentTeamInfo; p2: OpponentTeamInfo }): TeamEdits | null {
   try {
