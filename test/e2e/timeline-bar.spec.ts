@@ -99,6 +99,7 @@ async function readLadder(page: Page, scene: string, variation: boolean): Promis
     const where = `${scene}, ${variation ? 'with' : 'without'} a variation, ${width} px`;
     const reading = await readAt(page, width);
     expectBar(reading, width, where);
+  }
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
