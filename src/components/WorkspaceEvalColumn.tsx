@@ -12,7 +12,6 @@ import { idleTip } from './game-tip';
 import { variationBoardShares } from '../lib/variation-shares';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import { useLinesHost } from '../hooks/usePlayLine';
-import { mainLineTarget } from './timeline-target';
 
 interface WorkspaceColumnProps {
   app: AppController;
@@ -44,12 +43,6 @@ function idleReads(app: AppController, viewingVariation: boolean, resultTag: str
 
 function useVariationShares(history: AppController['ctx']['branch']['history'], variationSpan: { startTurn: number } | null) {
   return useMemo(() => (variationSpan ? variationBoardShares(history, variationSpan.startTurn) : []), [history, variationSpan]);
-}
-
-function backToMain(app: AppController, viewingVariation: boolean): ((cardTurn: number | null) => void) | undefined {
-  if (!viewingVariation || !app.analysis.gameReport) return undefined;
-  const { viewTurn, maxTurn, navigateTo } = app.board.timeline;
-  return cardTurn => navigateTo(cardTurn === null ? mainLineTarget(viewTurn, maxTurn) : mainLineTarget(cardTurn, maxTurn));
 }
 
 function stoppedDepth(stopped: StoppedRun | null, shown: { live: boolean; status: EvalStatus; matches: boolean }, result: EvalResult | null): number | null {
@@ -112,7 +105,6 @@ function EvalSection({ app, replayData }: WorkspaceColumnProps) {
       {...analysisPropsFor(liveEvalView, analysisTurn, app.analysis)}
       doubles={replayGameType === 'doubles'}
       openTurn={app.ctx.newGame.record ? gameTipTurn(app.ctx.newGame.record) : null}
-      onBackToMain={backToMain(app, reads.viewingVariation)}
     />
   );
 }
