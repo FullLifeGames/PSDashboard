@@ -127,7 +127,7 @@ describe('EvalResultBlock', () => {
 
 describe('EvalResultBlock: the leads of Team Preview', () => {
   test.each([['singles', 'Lead Garchomp', 'Lead Ting-Lu'], ['doubles', 'Lead Garchomp + Whimsicott', 'Lead Ting-Lu + Rillaboom']] as const)(
-    '%s: a played ranking says so, and the leads past the cut stand in a closed fold with their quick look', async (kind, played, rest) => {
+    '%s: a played ranking says so, and the leads past the cut stand in a closed fold by name, since their values do not compare', async (kind, played, rest) => {
       const p1 = [rankedChoice('team 12', played, 0.2), rankedChoice('team 34', rest, 0.4, { quickLook: true })];
       const p2 = [rankedChoice('team 12', played, -0.2)];
       render(<EvalResultBlock result={evalResult(kind, { perSide: { p1, p2 }, matrix: undefined, leadsPlayed: true })} status="done" playerNames={names} />);
@@ -135,7 +135,8 @@ describe('EvalResultBlock: the leads of Team Preview', () => {
       const fold = screen.getByRole('button', { name: '1 more lead' });
       expect(fold).toHaveAttribute('aria-expanded', 'false');
       await userEvent.click(fold);
-      expect(screen.getByText(`${rest.replace('Lead ', '')} · ${winPercent(0.4)}% quick look`)).toBeInTheDocument();
+      expect(screen.getByText(rest.replace('Lead ', ''))).toBeInTheDocument();
+      expect(screen.queryByText(new RegExp(`${winPercent(0.4)}%`))).toBeNull();
       expect([...document.querySelectorAll('.ps-eval-choice')].map(row => row.textContent)).toEqual([expect.stringContaining(played), expect.stringContaining(played)]);
     });
 });

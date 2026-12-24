@@ -1,4 +1,4 @@
-import { winPctText, type RankedChoice } from '@fulllifegames/eval-engine';
+import type { RankedChoice } from '@fulllifegames/eval-engine';
 import { CardToggle } from './CardToggle';
 
 export function QuickLookLeads({ choices }: { choices: RankedChoice[] }) {
@@ -10,7 +10,7 @@ export function QuickLookLeads({ choices }: { choices: RankedChoice[] }) {
         <div className="ps-eval-line">The quick look puts these leads lower, so the engine did not play turn 1 for them.</div>
         {rest.map(choice => (
           <div key={choice.choice} className="ps-eval-line" style={{ color: '#9fb2cc' }}>
-            {choice.label.replace(/^Lead /, '')} · {winPctText(choice.ev)} quick look
+            {choice.label.replace(/^Lead /, '')}
           </div>
         ))}
       </CardToggle>
