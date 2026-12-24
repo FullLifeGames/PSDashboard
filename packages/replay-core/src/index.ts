@@ -40,9 +40,10 @@ export type {
   PkmnStatsPayload,
 } from './smogon/stats-types.ts';
 export {
-  sourceDetail, getSpeciesUsageStats, getSpeciesUsageSet, alternativeItems, guessedFieldFromUsage,
+  sourceDetail, getSpeciesUsageStats, getItemUsageStats, getSpeciesUsageSet, alternativeItems, guessedFieldFromUsage,
   fillUsageMoves,
 } from './smogon/usage-lookup.ts';
+export { usageForGame } from './smogon/forme-usage.ts';
 export { twinBattle } from './sim-ask/twin.ts';
 export type { TwinOptions, TwinSide } from './sim-ask/twin.ts';
 export type { SpeedKnowledge, SpeedKnowledgeMap, SpreadCandidate } from './spread-inference.ts';

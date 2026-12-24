@@ -25,6 +25,11 @@ export function requiresItem(dex: RulesDex, species: string, item: string): bool
   return [entry.requiredItem, ...(entry.requiredItems ?? [])].some(name => !!name && toId(name) === toId(item));
 }
 
+export function needsOwnItem(dex: RulesDex, species: string): boolean {
+  const entry = dex.species.get(species);
+  return !!(entry.requiredItem || entry.requiredItems);
+}
+
 /** Whether the item has an `onModifySpe` hook (Choice Scarf, Iron Ball). */
 export function changesSpeed(dex: RulesDex, item: string): boolean {
   const entry = dex.items.get(item);

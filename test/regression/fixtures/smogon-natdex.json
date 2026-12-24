@@ -1,0 +1,139 @@
+{
+ "stats/gen9nationaldex.json": {
+  "battles": 341557,
+  "pokemon": {
+   "Quaquaval": {
+    "count": 5918,
+    "abilities": {
+     "Moxie": 0.9979,
+     "Torrent": 0.0021
+    },
+    "items": {
+     "Fightinium Z": 0.3026,
+     "Life Orb": 0.1898,
+     "Waterium Z": 0.1239
+    },
+    "moves": {
+     "Aqua Step": 0.991,
+     "Close Combat": 0.9648,
+     "Swords Dance": 0.4615,
+     "Triple Axel": 0.362,
+     "Rapid Spin": 0.3317
+    },
+    "spreads": {
+     "Jolly:0/252/0/0/4/252": 0.5048,
+     "Jolly:40/252/0/0/0/216": 0.2834
+    }
+   }
+  }
+ },
+ "stats/gen9nationaldexubers.json": {
+  "battles": 86606,
+  "pokemon": {
+   "Dracovish": {
+    "count": 7625,
+    "abilities": {
+     "Strong Jaw": 0.9788,
+     "Sand Rush": 0.0172
+    },
+    "items": {
+     "Choice Scarf": 0.7484,
+     "Choice Band": 0.2266,
+     "Iron Ball": 0.0196
+    },
+    "moves": {
+     "Fishious Rend": 0.9999,
+     "Crunch": 0.7555,
+     "Psychic Fangs": 0.6939,
+     "Outrage": 0.417,
+     "Ice Fang": 0.3848
+    },
+    "spreads": {
+     "Jolly:4/252/0/0/0/252": 0.4516,
+     "Jolly:0/252/0/0/4/252": 0.2927
+    }
+   },
+   "Zygarde": {
+    "count": 17752,
+    "abilities": {
+     "Power Construct": 0.996,
+     "Aura Break": 0.004
+    },
+    "items": {
+     "Leftovers": 0.8189,
+     "Loaded Dice": 0.082,
+     "Chesto Berry": 0.04
+    },
+    "moves": {
+     "Thousand Arrows": 0.9303,
+     "Coil": 0.7967,
+     "Rest": 0.5288,
+     "Glare": 0.3827,
+     "Dragon Tail": 0.2629
+    },
+    "spreads": {
+     "Impish:252/0/252/0/4/0": 0.1338,
+     "Impish:252/0/212/0/44/0": 0.1024
+    }
+   },
+   "Quaquaval": {
+    "count": 1211,
+    "abilities": {
+     "Moxie": 0.9374,
+     "Torrent": 0.0626
+    },
+    "items": {
+     "Focus Sash": 0.2474,
+     "Heavy-Duty Boots": 0.2419,
+     "Life Orb": 0.1519
+    },
+    "moves": {
+     "Aqua Step": 0.9996,
+     "Close Combat": 0.8675,
+     "Rapid Spin": 0.7626,
+     "Swords Dance": 0.2392,
+     "U-turn": 0.1999
+    },
+    "spreads": {
+     "Jolly:0/252/0/0/4/252": 0.4213,
+     "Adamant:0/252/0/0/4/252": 0.3309
+    }
+   }
+  }
+ },
+ "sets/gen9nationaldexubers.json": {
+  "Zygarde": {
+   "Coil": {
+    "moves": [
+     "Coil",
+     [
+      "Glare",
+      "Dragon Tail"
+     ],
+     "Thousand Arrows",
+     "Rest"
+    ],
+    "ability": "Power Construct",
+    "item": "Leftovers",
+    "nature": "Impish",
+    "evs": [
+     {
+      "hp": 252,
+      "def": 252,
+      "spd": 4
+     },
+     {
+      "hp": 252,
+      "def": 96,
+      "spd": 108,
+      "spe": 52
+     }
+    ],
+    "teratypes": [
+     "Water",
+     "Fairy"
+    ]
+   }
+  }
+ }
+}

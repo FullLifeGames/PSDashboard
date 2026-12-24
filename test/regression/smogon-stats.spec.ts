@@ -1,5 +1,9 @@
 import { test, expect, describe } from 'vitest';
 import { enrichTeamInfo, unknownEvs, type OpponentTeamInfo } from '@fulllifegames/replay-core';
+import { readFileSync } from 'node:fs';
+import { appTeamSeed, buildAppTeams } from '../../src/lib/app-team-build';
+import { fetchSmogonSetAssumptions } from '../../src/lib/smogon-sets';
+import natDexResponses from './fixtures/smogon-natdex.json';
 import {
   buildSmogonStatsUrls,
   fetchSmogonUsageStats,
@@ -585,5 +589,27 @@ describe('the usage-stats memo keeps answers only', () => {
     const again = await fetchSmogonUsageStats('gen8ou', { fetcher: source.fn });
     expect(again?.pokemon.heatran).toBeDefined();
     expect(source.asks('/stats/gen8ou.json')).toBe(1);
+  });
+});
+
+describe('the NatDex draft 2713067801', () => {
+  const fetcher = (async (input: RequestInfo | URL) => {
+    const file = (natDexResponses as Record<string, unknown>)[String(input).replace('https://data.pkmn.cc/', '')];
+    return new Response(JSON.stringify(file ?? {}), { status: file ? 200 : 404 });
+  }) as typeof fetch;
+
+  test('builds Dracovish and Zygarde from the National Dex Ubers usage and Quaquaval Jolly', async () => {
+    const log = readFileSync(new URL('../../packages/replay-core/test/fixtures/gen9natdexdraft-2713067801.txt', import.meta.url), 'utf8');
+    const seed = appTeamSeed(log);
+    const formatId = 'gen9natdexdraft';
+    const built = buildAppTeams(log, seed, {
+      usageStats: await fetchSmogonUsageStats(formatId, { fetcher }),
+      setAssumptions: await fetchSmogonSetAssumptions({ formatId, species: seed.species, fetcher }),
+    });
+    const setOf = (species: string) => [...built.p1Team, ...built.p2Team].find(set => set.species === species);
+
+    expect(setOf('Dracovish')?.moves).toEqual(['Fishious Rend', 'Crunch', 'Psychic Fangs', 'Outrage']);
+    expect(setOf('Zygarde')?.moves).toContain('Thousand Arrows');
+    expect(setOf('Quaquaval')?.nature).toBe('Jolly');
   });
 });

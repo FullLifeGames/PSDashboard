@@ -8,7 +8,7 @@ import type { SpeedKnowledge } from '../src/spreads/scarf';
 import type { SpeedOrderObservation, DamageObservation, PokemonEvs } from '../src/types';
 import { buildSolveContext, observationError } from '../src/spreads/fit';
 import { toId } from '../src/ids';
-import { solveReplaySpreads } from '../src/team-builder';
+import { buildTeamsFromReplay, solveReplaySpreads } from '../src/team-builder';
 import { buildCalcPokemon } from '../src/calc-build';
 import { calcGenerationFor } from '../src/calc-gen';
 
@@ -75,7 +75,7 @@ describe('a race is read with the Choice Scarf the mover held that turn', () => 
       '|move|p2b: D|Spore|p1a: A',
       '|turn|3',
     ].join('\n');
-    expect(annotated(log)).toEqual(['t2 Latias+S>Lopunny-S', 't2 Lopunny-S>Amoonguss']);
+    expect(annotated(log)).toEqual(['t2 Latias+S>Lopunny-S', 't2 Latias+S>Amoonguss', 't2 Lopunny-S>Amoonguss']);
   });
 });
 
@@ -128,6 +128,37 @@ describe('a race is read at the Speed effects the log proves', () => {
     const solved = inferSpreads([], sets, 'gen9ou', [{ ...order, secondSpeed: [{ volatile: 'protosynthesis' }] }], knowledge(['p1:walkingwake']));
     expect(solved.get('p2:zamazenta')).toMatchObject({ item: 'Choice Scarf', itemReason: 'moved-first' });
     expect(solved.get('p1:walkingwake')?.itemReason).toBeUndefined();
+  });
+
+  test.each(['gen9ou', 'gen9doublesou'])('%s: a forme that needs its own item gets no Scarf, however fast the body it beat', formatid => {
+    const sets = { p1: [set('Dragapult', 'Jolly', 252)], p2: [set('Zamazenta-Crowned', 'Jolly', 252, 'Rusted Shield')] };
+    const order = race(['p2', 'Zamazenta-Crowned'], ['p1', 'Dragapult'], {});
+    const solved = inferSpreads([], sets, formatid, [order], knowledge(['p1:dragapult']));
+    expect(solved.get('p2:zamazentacrowned')?.item).toBeUndefined();
+    expect(solved.get('p2:zamazentacrowned')?.itemReason).toBeUndefined();
+  });
+
+  test.each([
+    ['[Gen 9] Balanced Hackmons', 'singles', 'Choice Scarf'], ['[Gen 9] Balanced Hackmons', 'doubles', 'Choice Scarf'],
+    ['[Gen 9] Custom Game', 'singles', ''], ['[Gen 9] Doubles Custom Game', 'doubles', ''],
+  ])('%s %s: a forme bound to its item elsewhere may hold a Scarf only where items are free', (tier, gametype, item) => {
+    const log = [
+      '|player|p1|Alice|', '|player|p2|Bob|', '|gen|9', `|gametype|${gametype}`, `|tier|${tier}`, '|poke|p1|Dragapult|', '|poke|p2|Zamazenta-*|', '|start',
+      '|switch|p1a: Dragapult|Dragapult|100/100', '|switch|p2a: Zamazenta|Zamazenta-Crowned|100/100', '|turn|1',
+      '|move|p2a: Zamazenta|Crunch|p1a: Dragapult', '|-damage|p1a: Dragapult|60/100',
+      '|move|p1a: Dragapult|Dragon Darts|p2a: Zamazenta', '|-damage|p2a: Zamazenta|80/100', '|turn|2',
+    ].join('\n');
+    const fast = (species: string) => ({
+      species, rawCount: 100, abilities: [], moves: [], items: [],
+      spreads: [{ value: 'test', probability: 1, sourceDetail: 'test', nature: 'Jolly', evs: { hp: 0, atk: 252, def: 0, spa: 0, spd: 4, spe: 252 } }],
+    });
+    const usageStats = { format: 'test', month: '2026-08', source: 'test', pokemon: { dragapult: fast('Dragapult'), zamazentacrowned: fast('Zamazenta-Crowned') } };
+    const { speedOrders } = parseReplayLogWithObservations(log);
+    expect(speedOrders).toHaveLength(1);
+    const solved = solveReplaySpreads(log, [], { speedOrders, usageStats });
+    expect(solved.get('p2:zamazentacrowned')?.item ?? '').toBe(item);
+    const built = buildTeamsFromReplay(log, { usageStats, inferredSpreads: solved }).p2Team[0];
+    expect(built.item).toBe(item || 'Rusted Shield');
   });
 
   test('a loser under Tailwind gives the winner Choice Scarf (VGC)', () => {

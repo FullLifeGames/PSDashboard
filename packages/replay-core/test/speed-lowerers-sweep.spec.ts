@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Battle, Pokemon } from '@pkmn/sim';
+import { Dex, type Battle, type Pokemon, type PokemonSet } from '@pkmn/sim';
 import { parseReplayLogWithObservations } from '../src/protocol-parser';
 import { raceSpeed } from '../src/spreads/race-speed';
 import type { RulesDex } from '../src/rules-dex';
@@ -109,8 +109,9 @@ function expectedRaces(gen: number, turns: TurnRecord[], log: string): string[] 
   const race = (turn: number, first: string, second: string, at: Map<string, Stand>, record: TurnRecord, extra: object = {}) => {
     const [firstSide, firstSpecies] = first.split(':');
     const [secondSide, secondSpecies] = second.split(':');
-    const firstSpeed = entriesOf(gen, first, record.start, at);
-    const secondSpeed = entriesOf(gen, second, record.start, at);
+    const sorts = gen >= 8 ? [at] : [record.start, at];
+    const firstSpeed = entriesOf(gen, first, ...sorts);
+    const secondSpeed = entriesOf(gen, second, ...sorts);
     out.push(describeRace({
       firstSide: firstSide as Side, firstSpecies, secondSide: secondSide as Side, secondSpecies, turn: turn + 1,
       ...extra, ...(record.room ? { trickRoom: true as const } : {}), ...(firstSpeed ? { firstSpeed } : {}), ...(secondSpeed ? { secondSpeed } : {}),
@@ -122,7 +123,7 @@ function expectedRaces(gen: number, turns: TurnRecord[], log: string): string[] 
   turns.forEach((record, turn) => {
     record.movers.forEach((first, i) => {
       for (const second of record.movers.slice(i + 1)) {
-        if (first.key.slice(0, 2) === second.key.slice(0, 2) || first.priority !== 0 || second.priority !== 0) continue;
+        if (first.priority !== 0 || second.priority !== 0) continue;
         if (!firstOk(first.at, first.key) || slowDrops(record, first.at, second.at, second.key)) continue;
         race(turn, first.key, second.key, first.at, record);
       }
@@ -408,10 +409,11 @@ describe.each(CASES)('the parser records the lowerer a mover stood under, as the
     expect(races(['|-unboost|p2a: Foe|spe|1'], kill)).toEqual(ONE ? [] : [pair({ knockOut: true, secondSpeed: [{ stage: -1 }] })]);
   });
 
-  test.runIf(kind === 'doubles')('a lowerer that lands between the turn\'s start and the winner\'s action enters as a second entry, read at the slower', () => {
+  test.runIf(kind === 'doubles')('a lowerer that lands between the turn\'s start and the winner\'s action is a second entry up to Generation 7 and the only one from Generation 8 on', () => {
     const turn = ['|move|p1b: Par|Icy Wind|p2a: Foe', '|-unboost|p2a: Foe|spe|1', ...first];
     const winner = races(['|-status|p2a: Foe|par'], turn).find(race => race.firstSpecies === FAST && race.secondSpecies === SLOW && race.firstSide === 'p1');
-    expect(winner?.secondSpeed).toEqual(ONE ? undefined : [{ status: 'par' }, { stage: -1, status: 'par' }]);
+    const lowered = { stage: -1, status: 'par' };
+    expect(winner?.secondSpeed).toEqual(gen >= 8 ? [lowered] : [{ status: 'par' }, lowered]);
   });
 });
 
@@ -430,7 +432,7 @@ describe.each([['singles'], ['doubles']] as [Kind][])('the 2128483138 scene: a l
 });
 
 describe.each(RULE_VIEWS.filter(view => view.doubles && [7, 8, 9].includes(view.dex.gen)))('a partner that slows the loser before the winner acts: Generation 7 sorts once, Generation 8 on sorts again: $name', view => {
-  test('the simulator moves the slowed Pokémon late from Generation 8 on, and the two entries read hold in both', () => {
+  test('the simulator moves the slowed Pokémon late from Generation 8 on, and the race reads the Speeds of that sort', () => {
     const plan: Plan = {
       view, p1: [{ species: SLOW, moves: ['splash'] }, { species: 'Dugtrio', moves: ['icywind', 'splash'] }], p2: seats(view, { species: FAST, moves: ['splash'] }),
       turns: [{ p1: 'move splash, move icywind', p2: 'move splash, move splash' }],
@@ -441,7 +443,7 @@ describe.each(RULE_VIEWS.filter(view => view.doubles && [7, 8, 9].includes(view.
     expect(slowedLate).toBe(view.dex.gen >= 8);
     expect(run.problems).toEqual([]);
     const pairRace = racesOf(run.log).find(race => race.firstSpecies === (slowedLate ? SLOW : FAST) && race.secondSpecies === (slowedLate ? FAST : SLOW));
-    expect(slowedLate ? pairRace?.secondSpeed : pairRace?.firstSpeed).toEqual([{}, { stage: -1 }]);
+    expect(slowedLate ? pairRace?.secondSpeed : pairRace?.firstSpeed).toEqual(slowedLate ? [{ stage: -1 }] : [{}, { stage: -1 }]);
   });
 });
 
@@ -461,4 +463,102 @@ describe.each(CASES.filter(([gen]) => gen >= 4))('the parser reads a lowered mov
     expect(races(['|-status|p1a: Own|par'], first)).toEqual([pair({ firstSpeed: [{ status: 'par' }] })]);
     expect(races(['|-status|p2a: Foe|par'], first)).toEqual([pair({ secondSpeed: [{ status: 'par' }] })]);
   });
+});
+
+interface Between { id: string; by: string; at?: ' -1' | ' 1'; ability?: string; item?: string; holder?: string; runner?: number; dropped?: 'winner' | 'both' }
+
+const BETWEEN: Between[] = [
+  { id: 'tailwind', by: 'tailwind' },
+  { id: 'protosynthesis', by: 'sunnyday', holder: 'Walking Wake', ability: 'Protosynthesis' },
+  { id: 'quarkdrive', by: 'electricterrain', holder: 'Iron Bundle', ability: 'Quark Drive' },
+  { id: 'slowstart', by: 'worryseed', at: ' -1', holder: 'Regigigas', ability: 'Slow Start', runner: 200 },
+  { id: 'stage', by: 'thundershock', at: ' -1', holder: 'Electivire', ability: 'Motor Drive' },
+  { id: 'stage', by: 'icywind' },
+  { id: 'par', by: 'thunderwave', at: ' 1' },
+  { id: 'chlorophyll', by: 'sunnyday', holder: 'Venusaur', ability: 'Chlorophyll', dropped: 'winner' },
+  { id: 'swiftswim', by: 'raindance', holder: 'Kingdra', ability: 'Swift Swim', dropped: 'winner' },
+  { id: 'sandrush', by: 'sandstorm', holder: 'Excadrill', ability: 'Sand Rush', dropped: 'winner' },
+  { id: 'slushrush', by: 'hail', holder: 'Beartic', ability: 'Slush Rush', dropped: 'winner' },
+  { id: 'surgesurfer', by: 'electricterrain', holder: 'Raichu-Alola', ability: 'Surge Surfer', dropped: 'winner' },
+  { id: 'unburden', by: 'knockoff', at: ' -1', holder: 'Hitmonlee', ability: 'Unburden', item: 'Leftovers', dropped: 'winner' },
+  { id: 'quickfeet', by: 'willowisp', at: ' -1', holder: 'Jolteon', ability: 'Quick Feet', dropped: 'winner' },
+  { id: 'choicescarf', by: 'trick', at: ' -1', dropped: 'both' },
+];
+const NOT_BETWEEN: Record<string, string> = {
+  grasspledge: 'a row of its own', ironball: 'hidden item', machobrace: 'hidden item', poweranklet: 'hidden item', powerband: 'hidden item',
+  powerbelt: 'hidden item', powerbracer: 'hidden item', powerlens: 'hidden item', powerweight: 'hidden item', quickpowder: 'hidden item',
+};
+const REGULATION_B: SimView = { name: 'Champions Regulation M-B doubles', format: 'gen9championsregmbdoublescustomgame', doubles: true, dex: Dex.mod('championsregmb') };
+const SORT_VIEWS = [...RULE_VIEWS.filter(view => view.doubles), REGULATION_B];
+const speedHandlers = (dex: RulesDex): string[] => [
+  ...dex.abilities.all(), ...dex.items.all(), ...dex.moves.all(), ...Object.keys(dex.data.Conditions).map(id => dex.conditions.get(id)),
+].filter(entry => {
+  const own = entry as unknown as { onModifySpe?: unknown; condition?: { onModifySpe?: unknown }; gen?: number };
+  return !!(own.onModifySpe ?? own.condition?.onModifySpe) && (own.gen ?? 0) <= dex.gen;
+}).map(entry => entry.id);
+const OWN_SPEED = { partner: 300, runner: 100, foe: 130, last: 10 };
+
+interface Sorted { order: string[]; start: Map<string, number>; at: Map<string, Map<string, number>>; races: SpeedOrderObservation[] }
+
+function sortedTurn(view: SimView, p1: PokemonSet[], p2: PokemonSet[], speeds: number[], choices: [string, string]): Sorted {
+  const battle = battleIn(view, p1, p2);
+  battle.getAllActive().forEach((pokemon, index) => {
+    for (const stat of ['atk', 'def', 'spa', 'spd'] as const) pokemon.storedStats[stat] = 50;
+    pokemon.storedStats.spe = speeds[index];
+  });
+  const key = (pokemon: Pokemon) => `${pokemon.side.id}:${pokemon.species.name}`;
+  const actionSpeeds = () => new Map(battle.getAllActive().map(pokemon => [key(pokemon), pokemon.getActionSpeed()] as const));
+  const run: Sorted = { order: [], start: actionSpeeds(), at: new Map(), races: [] };
+  battle.onEvent('BeforeMove', battle.format, ((pokemon: Pokemon) => {
+    run.order.push(key(pokemon));
+    run.at.set(key(pokemon), actionSpeeds());
+  }) as never);
+  battle.makeChoices(...choices);
+  run.races = racesOf(spectatorLog(battle));
+  return run;
+}
+
+function misread(view: SimView, run: Sorted, stats: Record<string, number>): string[] {
+  const speed = (key: string, effects: RaceSpeedEffects[] | undefined, pick: 'max' | 'min') => raceSpeed(asDex(view), stats[key], false, effects, pick);
+  return run.races.flatMap(race => {
+    const movers = [[`${race.firstSide}:${race.firstSpecies}`, race.firstSpeed, 'max'], [`${race.secondSide}:${race.secondSpecies}`, race.secondSpeed, 'min']] as const;
+    const at = run.at.get(movers[0][0])!;
+    return movers.flatMap(([key, effects, pick]) => {
+      const held = view.dex.gen >= 8
+        ? speed(key, effects, 'max') === at.get(key) && speed(key, effects, 'min') === at.get(key)
+        : (pick === 'max' ? speed(key, effects, pick) >= run.start.get(key)! : speed(key, effects, pick) <= run.start.get(key)!);
+      return held ? [] : [`${describeRace(race)}: ${key} raced at ${at.get(key)}`];
+    });
+  });
+}
+
+describe.each(SORT_VIEWS)('a Speed effect that starts or ends between two moves of a turn: $name', view => {
+  const again = view.dex.gen >= 8;
+  const rows = BETWEEN.filter(row => known(view, 'moves', row.by) && (!row.ability || (known(view, 'abilities', row.ability) && view.dex.species.get(row.holder!).gen <= view.dex.gen)));
+
+  test.each(rows.map(row => [`${row.id} by ${row.by}`, row] as const))('%s: the simulator sorts it in from Generation 8 on, and the race reads the Speeds of that sort', (_title, row) => {
+    const { holder = 'Smeargle', runner: speed = OWN_SPEED.runner } = row;
+    const run = sortedTurn(view,
+      [mon(holder, ['splash'], { ability: row.ability ?? 'No Ability', item: row.item ?? '' }), mon('Blissey', [row.by], { item: row.by === 'trick' ? 'Choice Scarf' : '' })],
+      [mon('Snorlax', ['splash']), mon('Shuckle', ['splash'])],
+      [speed, OWN_SPEED.partner, OWN_SPEED.foe, OWN_SPEED.last], [`move splash, move ${row.by}${row.at ?? ''}`, 'move splash, move splash']);
+    const [runner, foe] = [`p1:${holder}`, 'p2:Snorlax'];
+    expect(run.at.get(run.order[1])).not.toEqual(run.start);
+    expect(run.order).toEqual(['p1:Blissey', ...(again ? [runner, foe] : [foe, runner]), 'p2:Shuckle']);
+    expect(misread(view, run, { [runner]: speed, [foe]: OWN_SPEED.foe, 'p1:Blissey': OWN_SPEED.partner, 'p2:Shuckle': OWN_SPEED.last })).toEqual([]);
+    const pair = run.races.filter(race => race.firstSide !== race.secondSide && [race.firstSpecies, race.secondSpecies].sort().join() === [holder, 'Snorlax'].sort().join());
+    expect(pair).toHaveLength(row.dropped === 'both' || (again && row.dropped) ? 0 : 1);
+  });
+
+  test.runIf(known(view, 'moves', 'Grass Pledge'))('the swamp of two pledges slows the foe that still has to move', () => {
+    const run = sortedTurn(view, [mon('Smeargle', ['grasspledge']), mon('Blissey', ['waterpledge'])], [mon('Snorlax', ['splash']), mon('Shuckle', ['splash'])],
+      [299, OWN_SPEED.partner, OWN_SPEED.foe, OWN_SPEED.last], ['move grasspledge 2, move waterpledge 2', 'move splash, move splash']);
+    expect(run.at.get('p2:Snorlax')!.get('p2:Snorlax')).toBeLessThan(run.start.get('p2:Snorlax')!);
+    expect(misread(view, run, { 'p1:Smeargle': 299, 'p2:Snorlax': OWN_SPEED.foe, 'p1:Blissey': OWN_SPEED.partner, 'p2:Shuckle': OWN_SPEED.last })).toEqual([]);
+  });
+});
+
+test('every Speed handler of every Dex has a row between two moves or a reason', () => {
+  const ids = new Set(SORT_VIEWS.flatMap(view => speedHandlers(asDex(view))));
+  expect([...ids].filter(id => !NOT_BETWEEN[id] && !BETWEEN.some(row => row.id === id)).sort()).toEqual([]);
 });

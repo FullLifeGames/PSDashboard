@@ -4,10 +4,11 @@ import './champions-mod';
 import { inferOpponentTeam } from '../src/opponent-inferrer';
 import { buildTeamsFromReplay, solveReplaySpreads } from '../src/team-builder';
 import { applyInferredSpreads, enrichTeamInfo, itemSetValue } from '../src/team-info';
-import { ITEM_CLAUSE_DETAIL } from '../src/team/provenance-details';
+import { ITEM_CLAUSE_DETAIL, STONE_LIMIT_DETAIL } from '../src/team/provenance-details';
 import { toId } from '../src/ids';
 import type { PokemonSetAssumption, SmogonSetAssumptions } from '../src/smogon/sets-lookup';
 import type { SmogonUsageStats } from '../src/smogon/stats-types';
+import { usageForGame } from '../src/smogon/forme-usage';
 import { parseReplayLogWithObservations } from '../src/protocol-parser';
 
 type Shares = [string, number][];
@@ -134,5 +135,46 @@ describe('a guessed item stands on as many bodies as the Item Clause allows', ()
     expect(problems(team)).toBeUndefined();
     expect(problems(team.map(set => ({ ...set, item: 'Garchompite' })))).toHaveLength(2);
     expect(itemsOf(team)).toEqual({ Garchomp: 'Normalium Z', Weavile: 'Life Orb', Lucario: 'Garchompite' });
+  });
+});
+
+describe('a team guesses one Mega Stone where the teams of the usage file carry one', () => {
+  const fileWith = (second: number): SmogonUsageStats => {
+    const entry = (species: string, rawCount: number, items: Shares, moves: Shares, mates: Shares = []) =>
+      [toId(species), { species, rawCount, abilities: [], spreads: [], items: listed(items), moves: listed(moves), teammates: listed(mates) }] as const;
+    return { format: 'gen6ou', month: 'm', source: 's', pokemon: Object.fromEntries([
+      entry('Charizard-Mega-Y', 900, [['Charizardite Y', 1]], [['Fire Blast', 0.9]], [['Scizor-Mega', second]]),
+      entry('Charizard', 100, [['Choice Specs', 1]], [['Air Slash', 0.9]]),
+      entry('Scizor-Mega', 700, [['Scizorite', 1]], [['Bullet Punch', 0.9]], [['Charizard-Mega-Y', second]]),
+      entry('Scizor', 300, [['Choice Band', 1]], [['U-turn', 0.9]]),
+      entry('Gyarados-Mega', 600, [['Gyaradosite', 1]], [['Waterfall', 0.9]], [['Scizor-Mega', second]]),
+      entry('Gyarados', 400, [['Leftovers', 1]], [['Rest', 0.9]]),
+    ]) };
+  };
+  const team = ['Gyarados', 'Charizard', 'Scizor'];
+  test('singles, Gen 6 OU: the others take their next guess with its moves, in the panel and in the build', () => {
+    const usage = usageForGame([fileWith(0.01)], 'gen6ou')!;
+    const log = logOf({ tier: '[Gen 6] OU', doubles: false, team });
+    const expected = { Charizard: 'Charizardite Y', Scizor: 'Choice Band', Gyarados: 'Leftovers' };
+    expect(shown(log, usage)).toEqual(expected);
+    expect(built(log, usage)).toEqual(expected);
+    const panel = enrichTeamInfo(inferOpponentTeam(log, 'p2'), usage).pokemon.find(mon => mon.species === 'Gyarados')!;
+    expect(panel.item.sourceDetail).toBe(STONE_LIMIT_DETAIL);
+    expect(panel.moves.map(move => move.name)).toEqual(['Rest']);
+  });
+
+  test('doubles, Champions VGC: teams of two stones and more set no limit', () => {
+    const formatId = 'gen9championsvgc2026regmc';
+    const usage = { ...usageForGame([fileWith(0.75)], formatId)!, format: formatId };
+    const log = logOf({ tier: '[Gen 9 Champions] VGC 2026 Reg M-C', doubles: true, rules: [CLAUSE], team });
+    expect(shown(log, usage)).toEqual({ Gyarados: 'Gyaradosite', Charizard: 'Charizardite Y', Scizor: 'Scizorite' });
+    expect(built(log, usage)).toEqual(shown(log, usage));
+  });
+
+  test('a stone the log showed goes first, whatever the shares say', () => {
+    const usage = usageForGame([fileWith(0.01)], 'gen6ou')!;
+    const log = logOf({ tier: '[Gen 6] OU', doubles: false, team, lines: ['|-mega|p2a: Gyarados|Gyarados|Gyaradosite', '|turn|2'] });
+    expect(shown(log, usage)).toEqual({ Gyarados: 'Gyaradosite', Charizard: 'Choice Specs', Scizor: 'Choice Band' });
+    expect(built(log, usage)).toEqual({ Gyarados: 'Gyaradosite', Charizard: 'Choice Specs', Scizor: 'Choice Band' });
   });
 });

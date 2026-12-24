@@ -13,9 +13,10 @@ import {
   assembleMoves, buildSheetSet, editedFields, findUserMatch, resolveAbility, resolveItem, resolveItemWithout, resolveSpread,
   selectCuratedFor, USAGE_MOVE_POOL, usageMoveTail,
 } from './team/set-resolvers.ts';
-import { claimOf, settleItems, withoutItems } from './team/item-clause.ts';
+import { claimOf, knownItem, settleItems, usageItem, withoutItems } from './team/item-clause.ts';
 import { itemSetValue } from './team-info.ts';
 import { lockItemFor } from './team/struggle-fills.ts';
+import { placeholderMove } from './team/placeholder-move.ts';
 import { carryPreSolve, droppedItems, itemClauseLimit, provenItem, resolveSolvedItems, solvedWithout, speedKnowledgeFor } from './team/inferred-items.ts';
 import { abilitiesAreFree, dexLegalSet, formatAbilityBans, type LegalityContext } from './team/dex-legal.ts';
 import { dexOf, logRules } from './rules-dex.ts';
@@ -86,7 +87,7 @@ function knownTeamsFor(log: string, userTeamText: string | undefined): SideTeams
   return { p1: userTeam || embeddedTeams.p1 || null, p2: embeddedTeams.p2 || null };
 }
 
-type SideLosses = Record<'p1' | 'p2', (readonly string[])[]>;
+type SideLosses = Record<'p1' | 'p2', ReturnType<typeof settleItems>[number]['loss'][]>;
 
 function buildTeams(log: string, options: BuildOptions): { teams: BuiltTeams; inferred: Map<string, SpreadCandidate> | undefined; lost: SideLosses } {
   const infos = infosFor(log, options);
@@ -104,12 +105,12 @@ function buildTeams(log: string, options: BuildOptions): { teams: BuiltTeams; in
     set => withHiddenPowerType(set, hpFor(side), options?.usageStats, legality);
   const tells = itemTells(log, options, infos, legality);
   const lost: SideLosses = { p1: [], p2: [] };
-  const limit = itemClauseLimit(log);
+  const limits = { item: itemClauseLimit(log), stone: options?.usageStats?.stoneLimit };
   const sideTeam = (side: 'p1' | 'p2', inferred?: Map<string, SpreadCandidate>) => {
     const { pokemon } = infos[side];
     const solvedFor = (info: RevealedPokemonInfo) => inferred?.get(`${side}:${toId(info.species)}`);
     const tellFor = (info: RevealedPokemonInfo) => tells[side].get(toId(info.species)) ?? '';
-    const settled = settleItems(limit, pokemon.length, (index, without) => {
+    const settled = settleItems(limits, pokemon.length, (index, without) => {
       const set = buildSet(withoutItems(pokemon[index], without), knownTeams[side], options?.usageStats, options?.setAssumptions, solvedWithout(solvedFor(pokemon[index]), without),
         { hpTyped: hpTyped(side), tellItem: tellFor(pokemon[index]), rules: legality, budget });
       return withReplayIdentity(hpTyped(side)(legalize(set)), pokemon[index]);
@@ -117,7 +118,7 @@ function buildTeams(log: string, options: BuildOptions): { teams: BuiltTeams; in
       known: !!findUserMatch(knownTeams[side], pokemon[index].species),
       proven: [provenItem(solvedFor(pokemon[index])), tellFor(pokemon[index]), ...(requiresItem(dexOf(legality), set.species, set.item) ? [set.item] : [])],
     }));
-    lost[side] = settled.map(body => body.lost);
+    lost[side] = settled.map(body => body.loss);
     return settled.map(body => body.played);
   };
   const build = (inferred?: Map<string, SpreadCandidate>) => ({ p1Team: sideTeam('p1', inferred), p2Team: sideTeam('p2', inferred) });
@@ -155,7 +156,7 @@ function inferredSpreadsFor(
   if (!hasSpreadEvidence(options)) return undefined;
   const base = build();
   const solved = inferSpreads(options?.observations ?? [], { p1: base.p1Team, p2: base.p2Team },
-    formatHint, options?.speedOrders ?? [], speedKnowledgeFor(infos, knownTeams, options?.usageStats, itemClauseLimit(log)), observedMaxHp(log));
+    formatHint, options?.speedOrders ?? [], speedKnowledgeFor(infos, knownTeams, options?.usageStats, itemClauseLimit(log), options?.setAssumptions, abilitiesAreFree(log)), observedMaxHp(log));
   carryOrdersOnly(solved, log, options, build, formatHint, infos, knownTeams);
   return resolveSolvedItems(solved, infos, formatHint, options?.usageStats, options?.setAssumptions);
 }
@@ -181,13 +182,12 @@ export function solveReplaySpreads(
   const infos = infosFor(log, options);
   const { teams: base, inferred: preSolved } = buildTeams(log, { ...options, p1Info: infos.p1, p2Info: infos.p2 });
   const solved = inferSpreads(observations, { p1: base.p1Team, p2: base.p2Team }, formatHintFor(log).formatHint,
-    speedOrders, speedKnowledgeFor(infos, knownTeamsFor(log, userTeamText), usageStats, itemClauseLimit(log)), observedMaxHp(log));
+    speedOrders, speedKnowledgeFor(infos, knownTeamsFor(log, userTeamText), usageStats, itemClauseLimit(log), setAssumptions, abilitiesAreFree(log)), observedMaxHp(log));
   carryPreSolve(solved, preSolved);
   const resolved = resolveSolvedItems(solved, infos, formatHintFor(log).formatHint, usageStats, setAssumptions);
-  return itemClauseLimit(log) === undefined ? resolved : withClauseItems(resolved, log, { ...options, p1Info: infos.p1, p2Info: infos.p2 }, infos);
+  return itemClauseLimit(log) === undefined && usageStats?.stoneLimit === undefined ? resolved : withClauseItems(resolved, log, { ...options, p1Info: infos.p1, p2Info: infos.p2 }, infos);
 }
 
-// The panel lays the solve over infos that knew no solved item: it carries the item of each body that lost one to it.
 function withClauseItems(solved: Map<string, SpreadCandidate>, log: string, options: BuildOptions, infos: SideInfos): Map<string, SpreadCandidate> {
   const { teams, lost } = buildTeams(log, { ...options, inferredSpreads: solved });
   const settled = new Map(solved);
@@ -196,9 +196,10 @@ function withClauseItems(solved: Map<string, SpreadCandidate>, log: string, opti
       const set = teams[`${side}Team`][index];
       const key = `${side}:${toId(info.species)}`;
       const shown = solved.get(key)?.item || itemSetValue(info.item.value);
-      if (lost[side][index].length === 0 || toId(shown) === toId(set.item)) return;
+      const loss = lost[side][index];
+      if (!loss || toId(shown) === toId(set.item)) return;
       const spread = solved.get(key) ?? { evs: { ...ZERO_EVS, ...set.evs }, nature: set.nature, origin: 'prior' as const };
-      settled.set(key, { ...spread, item: set.item, itemReason: 'item-clause' });
+      settled.set(key, { ...spread, item: set.item, itemReason: loss });
     });
   }
   return settled;
@@ -223,17 +224,20 @@ function buildSet(
 ): PokemonSet {
   const edited = editedFields(info);
   const userMatch = findUserMatch(userTeam, info.species);
-  const usageSet = getSpeciesUsageSet(usageStats, info.species, info.ruledOut, USAGE_MOVE_POOL);
+  const usageGiven = (item: string) => getSpeciesUsageSet(usageStats, info.species, info.ruledOut, USAGE_MOVE_POOL, item);
+  const open = usageGiven(knownItem(info, userMatch));
   const smogonSet = getSpeciesSetAssumption(setAssumptions, info.species);
 
-  if (userMatch) return buildSheetSet(info, userMatch, edited, usageSet, smogonSet, inferred);
+  if (userMatch) return buildSheetSet(info, userMatch, edited, open, smogonSet, inferred);
 
-  const curated = selectCuratedFor(dexOf(rules), info, smogonSet, usageSet);
+  const curated = selectCuratedFor(dexOf(rules), info, smogonSet, open, usageStats);
   // A dropped Scarf ('' from the solver) resolves without it: the guessed Scarf must not return via the usage marginal.
   const item = inferred?.item === ''
     ? resolveItemWithout(dexOf(rules), info, usageStats, setAssumptions, droppedItems(dexOf(rules), inferred))
-    : resolveItem(info, curated, usageSet, smogonSet, inferred?.item ?? '', tellItem) || lockItemFor(dexOf(rules), info);
-  const moves = assembleMoves(dexOf(rules), info, curated, usageSet, smogonSet, item, usageMoveTail(usageStats, info.species));
+    : resolveItem(info, curated, open, smogonSet, inferred?.item ?? '', tellItem) || lockItemFor(dexOf(rules), info);
+  const held = usageItem(info, usageStats, item);
+  const usageSet = usageGiven(held);
+  const moves = assembleMoves(dexOf(rules), info, curated, usageSet, smogonSet, item, usageMoveTail(usageStats, info, held));
   const revealedMoves = info.moves.filter(move => move.source === 'revealed').map(move => move.name);
   const spread = resolveSpread(dexOf(rules), info.species, edited, inferred, curated, usageSet, smogonSet, revealedMoves, budget);
 
@@ -242,14 +246,13 @@ function buildSet(
     species: info.species,
     item,
     ability: resolveAbility(dexOf(rules), info, curated, usageSet, smogonSet, rules.bannedAbilities),
-    moves: moves.length > 0 ? moves : ['Tackle'],
+    moves: moves.length > 0 ? moves : [placeholderMove(dexOf(rules), info.species)].filter(move => move !== null),
     nature: spread.nature,
     evs: spread.evs,
     ivs: spread.ivs,
     level: info.level || 100,
     gender: (info.gender || '') as '' | 'M' | 'F',
     teraType: info.teraType.value || undefined,
-    // The log showed a Gigantamax: the simulator then plays the species' G-Max move.
     ...(info.gigantamax ? { gigantamax: true } : {}),
   };
   // A typeless Hidden Power reads its type before guessed IVs arrive: only edited IVs count (gen 6 Attack 0 is Dragon).
