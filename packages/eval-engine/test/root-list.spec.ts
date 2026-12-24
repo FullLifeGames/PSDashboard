@@ -5,6 +5,7 @@ import { createRootPosition, legalChoices, positionBattle, type SimPosition } fr
 import { deserializeBattleExact } from '../src/forward/serialize';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { createMatchupCache, type StaticRuleset } from '../src/eval-function';
+import { rootOrder, type SearchExecutor } from '../src/orchestrator';
 import { findConsistentOptions } from '../src/analysis';
 import { rootChoice } from '../src/endgame/win-paths/luck';
 import type { WinPathsRequest } from '../src/endgame/win-paths/types';
@@ -145,6 +146,22 @@ describe('the order the small game gives', () => {
     expect(['move protect, move tackle 1', 'move protect, move wideguard', 'switch 3, switch 4', 'pass, pass'].map(choice => putsOff(dex, choice)))
       .toEqual([false, false, false, false]);
   });
+
+  test.each(HEAVIEST_MISSED_PAIRS)('$game: a pool of workers that answers out of order gives the list one realm gives', async ({ board: name }) => {
+    const board = boardOf(name);
+    const local = createLocalExecutor(board.serialized, board.ruleset);
+    const settings: EvalSettings = { depth: 1, samples: 1, tera: board.tera, sleepClause: board.sleepClause, keepPlayed: board.keepPlayed };
+    const batches: number[] = [];
+    const pooled: SearchExecutor = { ...local, evalCells: async jobs => { batches.push(jobs.length); return (await local.evalCells(jobs)).reverse(); } };
+    const order = await rootOrder(pooled, settings);
+    expect(batches.length).toBeGreaterThan(2);
+    const other = createLocalExecutor(board.serialized, board.ruleset);
+    const alone = await other.choices(board.tera, board.keepPlayed, board.sleepClause);
+    perfReset();
+    const given = await createLocalExecutor(board.serialized, board.ruleset).choices(board.tera, board.keepPlayed, board.sleepClause, order);
+    expect(perfSummary('').counters['root-list-games'] ?? 0).toBe(0);
+    expect(given).toEqual(alone);
+  }, PATIENT);
 });
 
 describe('one search makes the root list once', () => {
@@ -185,7 +202,7 @@ describe('one search makes the root list once', () => {
   test('a search in singles asks for no list', async () => {
     const body = (species: string) => set(species, ['tackle', 'splash']);
     const executor = createLocalTreeExecutor(textOf(battleOf('gen9ou', [body('Pikachu')], [body('Snorlax')])));
-    expect(await executor.rootList!({ depth: 1, samples: 1, tera: false })).toBeNull();
+    expect(await executor.rootList!({ depth: 1, samples: 1, tera: false }, async () => null)).toBeNull();
   });
 });
 

@@ -12,9 +12,10 @@ export function rootOptions(
   settings: EvalSettings,
   restrictCandidates: boolean,
   cache?: MatchupCache,
+  order?: RootList | null,
 ): { p1Options: ChoiceOption[]; p2Options: ChoiceOption[] } {
   const tera = settings.tera ?? true;
-  const shared = { tera, sleepClause: settings.sleepClause, played: settings.keepPlayed, root: !restrictCandidates, cache };
+  const shared = { tera, sleepClause: settings.sleepClause, played: settings.keepPlayed, root: !restrictCandidates, cache, order };
   let p1Options = searchOptions(root, 'p1', { ...shared, keep: settings.keepPlayed?.p1Slots });
   let p2Options = searchOptions(root, 'p2', { ...shared, keep: settings.keepPlayed?.p2Slots });
   if (restrictCandidates) {
@@ -28,9 +29,9 @@ export function rootOptions(
 }
 
 /** The root list of a doubles search for its trees, null in singles; a lone slot's pivot pairs name no tree row. */
-export function rootListOf(root: SimPosition, settings: EvalSettings, cache: MatchupCache): RootList | null {
+export function rootListOf(root: SimPosition, settings: EvalSettings, cache: MatchupCache, order?: RootList | null): RootList | null {
   if (positionBattle(root).gameType !== 'doubles') return null;
-  const { p1Options, p2Options } = rootOptions(root, settings, false, cache);
+  const { p1Options, p2Options } = rootOptions(root, settings, false, cache, order);
   return { p1: p1Options.map(option => option.choice), p2: p2Options.map(option => option.choice) };
 }
 

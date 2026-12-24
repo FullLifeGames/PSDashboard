@@ -132,7 +132,9 @@ describe.each(['doubles', 'singles'] as const)('worker client tree partials (%s)
 describe('the root list of a tree search', () => {
   test('doubles: one worker makes the list before the first tree, and every tree carries it', async () => {
     await evaluate(BATTLES.doubles);
-    expect(posted.map(request => request.type).indexOf('rootlist')).toBe(0);
+    const types = posted.map(request => request.type);
+    expect(types.indexOf('rootlist')).toBeGreaterThanOrEqual(0);
+    expect(types.indexOf('rootlist')).toBeLessThan(types.indexOf('mctstree'));
     expect(posted.filter(request => request.type === 'rootlist')).toHaveLength(1);
     const made = answered.find(message => message.type === 'rootListResult')!;
     expect(made.list!.p1.length).toBeGreaterThan(0);

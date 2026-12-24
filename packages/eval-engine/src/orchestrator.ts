@@ -9,6 +9,7 @@ import type {
   EvalSubSearchJob, ForcedWinInput, ForcedWinOutcome, KoOddsMismatch, LinesInput, RootList, SearchProgress, TeraAllowance,
 } from './types.ts';
 import { applyForcedWin, forcedWinInput } from './search/forced-win-apply.ts';
+import { smallGame } from './search/small-game.ts';
 import { attachRootPayload, koOddsMapsFor, type RootPayload } from './search/root-payload.ts';
 import {
   FORCED_ROOT_LEVEL, liveCells, recordDeepenedCell, recordDeepenedLevel, recordTurnCell, turnSettings, type DeepeningState,
@@ -23,9 +24,12 @@ type SubSearchJob = EvalSubSearchJob;
 
 /** The sim side of the orchestrator: answers the root's choices and the cell, sub-search, prover and line jobs. */
 export interface SearchExecutor {
-  choices(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean): Promise<ChoicesInfo>;
-  /** The root list of a doubles search, for its trees to share; null in singles. An executor may omit it. */
-  rootList?(settings: EvalSettings): Promise<RootList | null>;
+  /** `order`: the small game's order of both sides' pairs; absent: the executor plays the game itself. */
+  choices(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean, order?: RootList | null): Promise<ChoicesInfo>;
+  /** The pairs the small game of a doubles root plays, best hint first; null where no list is cut. */
+  rootPools?(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean): Promise<RootList | null>;
+  /** The root list of a doubles search, for its trees to share; null in singles; `order` serves a new list. */
+  rootList?(settings: EvalSettings, order: () => Promise<RootList | null>): Promise<RootList | null>;
   evalCells(jobs: CellJob[], onDone?: (completed: number) => void): Promise<CellValue[]>;
   subSearch(job: SubSearchJob): Promise<EvalResult>;
   prove(input: ForcedWinInput): Promise<ForcedWinOutcome | null>;
@@ -38,6 +42,22 @@ export interface OrchestratorCallbacks {
   onProgress?(progress: SearchProgress): void;
   onPartial?(result: EvalResult): void;
   shouldStop?(): boolean;
+}
+
+/** The small game of a doubles root, its cells priced through the executor: each side's pool in the game's order. */
+export async function rootOrder(executor: SearchExecutor, settings: EvalSettings): Promise<RootList | null> {
+  const pools = await executor.rootPools?.(settings.tera ?? true, settings.keepPlayed, settings.sleepClause);
+  if (!pools) return null;
+  const { p1, p2 } = pools;
+  const game = smallGame(pools);
+  let step = game.next();
+  while (!step.done) {
+    const cells = step.value;
+    const values = await executor.evalCells(cells.map(([i, j]) => ({ i, j, p1Choice: p1[i], p2Choice: p2[j], samples: 1, plain: true, listDraw: true })));
+    const byCell = new Map(values.map(cell => [cellKey(cell.i, cell.j), cell.value]));
+    step = game.next(cells.map(([i, j]) => byCell.get(cellKey(i, j))!));
+  }
+  return step.value;
 }
 
 function cellJobs(p1: EvalChoiceOption[], p2: EvalChoiceOption[], samples: number): CellJob[] {
@@ -213,7 +233,8 @@ export async function searchOrchestrated(
   callbacks?: OrchestratorCallbacks,
 ): Promise<EvalResult> {
   const tera = settings.tera ?? true;
-  const info = await executor.choices(tera, settings.keepPlayed, settings.sleepClause);
+  const order = await rootOrder(executor, settings);
+  const info = await executor.choices(tera, settings.keepPlayed, settings.sleepClause, order);
   if (info.rootEnded) {
     return { score: info.rootValue, interval: 0, depthCompleted: settings.depth, perSide: { p1: [], p2: [] } };
   }

@@ -8,7 +8,8 @@ import { smallGame } from './small-game.ts';
 // Slot 0 prices the root cell: a list picked on the draw that later grades it would favour that draw's luck.
 const DRAW_SLOT = 7;
 
-function listDraw(position: SimPosition, p1Choice: string, p2Choice: string, cache: MatchupCache): number {
+/** The static value one draw of the pairs' turn leaves, as the small game reads a cell. */
+export function listDraw(position: SimPosition, p1Choice: string, p2Choice: string, cache: MatchupCache): number {
   const child = advancePosition(position, p1Choice, p2Choice, cellSeeds(position, p1Choice, p2Choice)[DRAW_SLOT]);
   return leafValue(positionBattle(child), cache);
 }

@@ -8,7 +8,7 @@ import { selectedEngine } from './engine-setting';
 import { searchBudgetStamp } from './search-budget-setting';
 import { simFastLevers } from './sim-fast-setting';
 import { OnRequestJobs, type BringHandlers, type WinPathsHandlers } from './on-request-jobs';
-import { RootLists } from './root-lists';
+import { pooledLists, RootLists, type DistributiveOmit } from './root-lists';
 import { spawnWorker, type WorkerHandle } from './worker-handle';
 import { worldPositionsOf, type WorldPosition } from './world-positions';
 
@@ -19,8 +19,6 @@ export interface EvalRunHandlers {
   onProgress?(progress: SearchProgress): void;
   onPartial?(result: EvalResult): void;
 }
-
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 // A caller without a rule set is refused, never priced with the standard table (the worker refuses too).
 const MISSING_RULESET = 'evaluation without a rule set';
@@ -73,21 +71,7 @@ export class EvalWorkerClient {
   private createPooledExecutor(serializedBattle: string, ruleset: StaticRuleset): SearchExecutor {
     let roundRobin = 0;
     return {
-      choices: async (tera, keepPlayed, sleepClause) => {
-        const response = await this.rpc(this.pickWorker(), { type: 'choices', serializedBattle, tera, keepPlayed, sleepClause, ruleset });
-        if (response.type !== 'choicesResult') throw new Error('unexpected worker response');
-        const { info } = response;
-        this.rootLists.keep(serializedBattle, { tera, keepPlayed, sleepClause, ruleset }, info);
-        return info;
-      },
-      rootList: async settings => {
-        if (!serializedBattle.includes('"gameType":"doubles"')) return null;
-        const made = this.rootLists.find(serializedBattle, { ...settings, ruleset });
-        if (made) return made;
-        const response = await this.rpc(this.pickWorker(), { type: 'rootlist', serializedBattle, settings, ruleset });
-        if (response.type !== 'rootListResult') throw new Error('unexpected worker response');
-        return response.list;
-      },
+      ...pooledLists(serializedBattle, ruleset, this.rootLists, request => this.rpc(this.pickWorker(), request)),
       evalCells: async (jobs, onDone) => {
         const workers = this.ensureWorkers();
         const chunkSize = Math.max(1, Math.ceil(jobs.length / (workers.length * 3)));

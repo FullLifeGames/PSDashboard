@@ -53,7 +53,7 @@ function rankByGame({ scored, cores }: RankedOptions, order: readonly string[]):
 }
 
 /** The pairs of both sides that the small game of a doubles root plays, best hint first; null where no list is cut. */
-function rootPools(position: SimPosition, opts: ListOptions): RootList | null {
+export function rootPools(position: SimPosition, opts: ListOptions): RootList | null {
   const { dex, ended } = positionBattle(position);
   if (ended) return null;
   const legal = (side: 'p1' | 'p2'): ChoiceOption[] => legalList(position, side, { ...opts, keep: opts.played?.[`${side}Slots`] });
@@ -71,6 +71,7 @@ function rootPools(position: SimPosition, opts: ListOptions): RootList | null {
 const smallGames = new WeakMap<SimPosition, Map<string, RootList | null>>();
 
 function gameOrder(position: SimPosition, opts: ListOptions): RootList | null {
+  if (opts.order) return opts.order;
   const key = JSON.stringify([opts.tera, opts.sleepClause, opts.played?.p1Slots, opts.played?.p2Slots]);
   const games = smallGames.get(position) ?? new Map<string, RootList | null>();
   smallGames.set(position, games);
@@ -270,6 +271,8 @@ interface ListOptions {
   tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean; played?: EvalSettings['keepPlayed']; root?: boolean;
   /** The root's rows when another part of the same search made them (choices); one unknown choice voids them. */
   given?: readonly string[];
+  /** Both sides' pairs as a small game played elsewhere ordered them. */
+  order?: RootList | null;
   cache?: MatchupCache;
 }
 

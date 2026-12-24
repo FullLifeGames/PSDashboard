@@ -1,7 +1,7 @@
 import type { PRNGSeed } from '@pkmn/sim';
 import type { MatchupCache } from '../eval-function.ts';
 import { advancePositionWithLog, positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
-import type { EvalCellValue } from '../types.ts';
+import type { EvalCellJob, EvalCellValue } from '../types.ts';
 import { combinedOptionHints, isCombined } from './hints.ts';
 import { leafValue } from './leaf.ts';
 import { mainVersion, versionsByCore } from './options.ts';
@@ -246,4 +246,14 @@ export function deepenVerifiedCell(
   const groups = draws.outcomes ?? [{ share: 1, child: draws.firstChild, leaf: value.value, ended: value.ended }];
   const values = deeperValues(groups.map(group => ({ ...group, weight: group.share })), deepen, cover, Number.POSITIVE_INFINITY, states, cheap);
   value.deepened = groups.reduce((sum, group, index) => sum + group.share * values[index], 0);
+}
+
+/** A sampled cell as the answer to its job. */
+export function cellValueOf(job: EvalCellJob, cell: Omit<EvalCellValue, 'i' | 'j'>): EvalCellValue {
+  return {
+    i: job.i, j: job.j, value: cell.value, ended: cell.ended,
+    ...(cell.blend ? { blend: cell.blend } : {}),
+    ...(cell.diagnostic ? { diagnostic: { ...cell.diagnostic, i: job.i, j: job.j } } : {}),
+    ...(cell.baseDraws ? { baseDraws: cell.baseDraws } : {}),
+  };
 }

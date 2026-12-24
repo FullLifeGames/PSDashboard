@@ -15,9 +15,10 @@ import { cellSeeds } from './root-quantile.ts';
 import { sampleCell, type CellSample } from './cell-sampler.ts';
 import { treeCellSample } from './tree-cell.ts';
 import { probeDraw } from './trend-probe.ts';
-import { deepenVerifiedCell, lightOptions, VERIFY_CHEAP, VERIFY_DEEPEN_COVER, VERIFY_LIGHT, VERIFY_PLAIN_DRAWS, type CheapDeepening } from './verify-cell.ts';
+import { cellValueOf, deepenVerifiedCell, lightOptions, VERIFY_CHEAP, VERIFY_DEEPEN_COVER, VERIFY_LIGHT, VERIFY_PLAIN_DRAWS, type CheapDeepening } from './verify-cell.ts';
 import { isCombined } from './hints.ts';
-import { searchOptions } from './options.ts';
+import { rootPools, searchOptions } from './options.ts';
+import { listDraw } from './root-list.ts';
 import { attachRootPayload, type RootPayload } from './root-payload.ts';
 import { FORCED_ROOT_LEVEL, deepenWholeLevel, recordDeepenedCell, withStaticPicks, type DeepeningState } from './deepening.ts';
 import { deepenForcedRoot, isForcedRoot } from './forced-root.ts';
@@ -251,16 +252,8 @@ function deepenVerifyJob(
   deepenVerifiedCell(value, cell, full, VERIFY_DEEPEN_COVER[gameType], cheap);
 }
 
-function cellValueOf(job: EvalCellJob, cell: CellSample): CellValue {
-  return {
-    i: job.i, j: job.j, value: cell.value, ended: cell.ended,
-    ...(cell.blend ? { blend: cell.blend } : {}),
-    ...(cell.diagnostic ? { diagnostic: { ...cell.diagnostic, i: job.i, j: job.j } } : {}),
-    ...(cell.baseDraws ? { baseDraws: cell.baseDraws } : {}),
-  };
-}
-
 function plainValue(root: SimPosition, job: EvalCellJob, matchupCache: MatchupCache): { value: number; ended: boolean } {
+  if (job.listDraw) return { value: listDraw(root, job.p1Choice, job.p2Choice, matchupCache), ended: false };
   const child = advancePosition(root, job.p1Choice, job.p2Choice, cellSeeds(root, job.p1Choice, job.p2Choice)[0]);
   const battle = positionBattle(child);
   const tree = job.deepen === undefined ? treeCellSample(root, job.p1Choice, job.p2Choice, matchupCache, () => child) : null;
@@ -274,9 +267,9 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
   const matchupCache = createMatchupCache(ruleset);
   const root = createRootPosition(serializedBattle, ruleset);
   return {
-    async choices(tera, keepPlayed, sleepClause) {
+    async choices(tera, keepPlayed, sleepClause, order) {
       const battle = positionBattle(root);
-      const { p1Options: p1, p2Options: p2 } = rootOptions(root, { depth: 1, samples: 1, tera, keepPlayed, sleepClause }, false, matchupCache);
+      const { p1Options: p1, p2Options: p2 } = rootOptions(root, { depth: 1, samples: 1, tera, keepPlayed, sleepClause }, false, matchupCache, order);
       const playedBounds = playedBoundsOf(battle, keepPlayed);
       return {
         p1, p2,
@@ -292,7 +285,8 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
         ...(isForcedRoot(root) ? { forced: true } : {}),
       };
     },
-    rootList: async settings => rootListOf(root, settings, matchupCache),
+    rootPools: async (tera, played, sleepClause) => rootPools(root, { tera, sleepClause, played }),
+    rootList: async (settings, order) => rootListOf(root, settings, matchupCache, await order()),
     async evalCells(jobs, onDone) {
       const out: CellValue[] = [];
       const rootFainted = countFainted(positionBattle(root));

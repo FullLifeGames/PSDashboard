@@ -36,6 +36,18 @@ function executorFor(serializedBattle: string, named: StaticRuleset | undefined)
   return executor;
 }
 
+type ListRequest = Extract<EvalWorkerRequest, { type: 'choices' | 'rootpools' | 'rootlist' }>;
+
+const isListRequest = (message: EvalWorkerRequest): message is ListRequest => ['choices', 'rootpools', 'rootlist'].includes(message.type);
+
+async function listAnswer(message: ListRequest, executor: SearchExecutor): Promise<EvalWorkerResponse> {
+  const { id } = message;
+  if (message.type === 'rootlist') return { type: 'rootListResult', id, list: await executor.rootList!(message.settings, () => Promise.resolve(message.order)) };
+  const { tera, keepPlayed, sleepClause } = message;
+  if (message.type === 'rootpools') return { type: 'rootListResult', id, list: await executor.rootPools!(tera, keepPlayed, sleepClause) };
+  return { type: 'choicesResult', id, info: await executor.choices(tera, keepPlayed, sleepClause, message.order) };
+}
+
 scope.onmessage = async (event: MessageEvent<EvalWorkerRequest | ReplayJobRequest>) => {
   const message = event.data;
   // The host's speed-layer levers ride on every message (workers see no localStorage).
@@ -69,12 +81,8 @@ scope.onmessage = async (event: MessageEvent<EvalWorkerRequest | ReplayJobReques
         ...(message.partials && { onPartial: partial => post({ type: 'partial', id: message.id, result: partial }) }),
       });
       settle({ type: 'mctsTreeResult', id: message.id, tree });
-    } else if (message.type === 'choices') {
-      const info = await executorFor(message.serializedBattle, message.ruleset).choices(message.tera, message.keepPlayed, message.sleepClause);
-      settle({ type: 'choicesResult', id: message.id, info });
-    } else if (message.type === 'rootlist') {
-      const list = await executorFor(message.serializedBattle, message.ruleset).rootList!(message.settings);
-      settle({ type: 'rootListResult', id: message.id, list });
+    } else if (isListRequest(message)) {
+      settle(await listAnswer(message, executorFor(message.serializedBattle, message.ruleset)));
     } else if (message.type === 'cells') {
       const values = await executorFor(message.serializedBattle, message.ruleset).evalCells(message.jobs);
       settle({ type: 'cellsResult', id: message.id, values });

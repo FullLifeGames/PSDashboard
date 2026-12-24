@@ -170,15 +170,15 @@ const inputToCanonical = (order: BenchOrder, input: ForcedWinInput): ForcedWinIn
 
 /** An executor over the canonical board that speaks the given board's slots in both directions. */
 export function executorToGiven(order: BenchOrder, executor: SearchExecutor): SearchExecutor {
+  const toGiven = (list: RootList | null | undefined) => (list ? listBy(list, (side, choice) => choiceToGiven(order, side, choice)) : null);
+  const toCanonical = (list: RootList | null | undefined) => (list ? listBy(list, (side, choice) => choiceToCanonical(order, side, choice)) : null);
   return {
-    choices: async (tera, keepPlayed, sleepClause) => {
-      const info = await executor.choices(tera, keepPlayed, sleepClause);
+    choices: async (tera, keepPlayed, sleepClause, list) => {
+      const info = await executor.choices(tera, keepPlayed, sleepClause, toCanonical(list));
       return { ...info, p1: optionsToGiven(order, 'p1', info.p1), p2: optionsToGiven(order, 'p2', info.p2) };
     },
-    rootList: async settings => {
-      const list = await executor.rootList?.(settings);
-      return list ? listBy(list, (side, choice) => choiceToGiven(order, side, choice)) : null;
-    },
+    rootPools: async (...asked) => toGiven(await executor.rootPools?.(...asked)),
+    rootList: async (settings, ordered) => toGiven(await executor.rootList?.(settings, async () => toCanonical(await ordered()))),
     evalCells: async (jobs, onDone) =>
       (await executor.evalCells(jobs.map(job => jobToCanonical(order, job)), onDone)).map(value => valueToGiven(order, value)),
     subSearch: job => executor.subSearch(jobToCanonical(order, job)),

@@ -1,6 +1,6 @@
 import { mctsTreeSearch } from './mcts.ts';
 import { mergeMctsTrees } from './mcts-merge.ts';
-import type { OrchestratorCallbacks, SearchExecutor } from './orchestrator.ts';
+import { rootOrder, type OrchestratorCallbacks, type SearchExecutor } from './orchestrator.ts';
 import { perfAdd, perfCount, perfSync } from './perf-trace.ts';
 import { cellKey } from './rank.ts';
 import { searchBudget } from './search/budget.ts';
@@ -44,7 +44,7 @@ function interim(offset: number, completed: MctsTreeStats[], callbacks?: Orchest
 async function withRootList(executor: TreeExecutor, settings: EvalSettings): Promise<EvalSettings> {
   if (settings.rootList || !executor.rootList) return settings;
   const started = Date.now();
-  const rootList = await executor.rootList(settings);
+  const rootList = await executor.rootList(settings, () => rootOrder(executor, settings));
   perfAdd('root-list', Date.now() - started);
   return rootList ? { ...settings, rootList } : settings;
 }
