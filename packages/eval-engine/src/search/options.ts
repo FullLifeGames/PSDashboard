@@ -5,10 +5,10 @@ import { rowsWithinBounds, withinBounds } from '../turn-analysis/played-match.ts
 import { playedBoundsOf } from '../branch/action-bound.ts';
 import { isPivotMove } from '../pivot-moves.ts';
 import type { PlayedAction, SlotBound } from '../played.ts';
-import type { MatchupCache } from '../eval-function.ts';
-import type { EvalSettings, TeraAllowance } from '../types.ts';
+import { createMatchupCache, type MatchupCache } from '../eval-function.ts';
+import type { EvalSettings, RootList, TeraAllowance } from '../types.ts';
 import { isCombined, optionHints, singlesOptionHints } from './hints.ts';
-import { smallGameOrder } from './root-list.ts';
+import { putsOff, smallGameOrder } from './root-list.ts';
 import { sideIndex } from '@fulllifegames/replay-core';
 import { refusedByBody } from '../sim-ask/index.ts';
 
@@ -20,6 +20,7 @@ const BASE_CORE_BUDGET = 12;
 const GIMMICK_CORE_BUDGET = 4;
 const EVOLVE_TOKENS = new Set(['mega', 'ultra']);
 const VERSION_STEP = 1e-3;
+const GAME_POOL = 48;
 
 interface ScoredOption { option: ChoiceOption; index: number; value: number }
 
@@ -34,33 +35,52 @@ function rankByHint(position: SimPosition, side: 'p1' | 'p2', options: ChoiceOpt
 
 const bestValue = (group: ScoredOption[]): number => Math.max(...group.map(entry => entry.value));
 
-function rankByGame({ scored, cores }: RankedOptions, order: readonly number[]): RankedOptions {
+const mainChoice = (group: ScoredOption[]): string => (mainVersion(group) ?? group[0]).option.choice;
+
+function rankByGame({ scored, cores }: RankedOptions, order: readonly string[]): RankedOptions {
   const top = bestValue(scored) + 1;
-  const first = order.map(index => cores[index]);
+  const byChoice = new Map(cores.map(group => [mainChoice(group), group]));
+  const first = order.map(choice => byChoice.get(choice)).filter(group => group !== undefined);
+  const played = new Set(first);
+  for (const [place, group] of cores.slice(0, BASE_CORE_BUDGET).entries()) {
+    if (!played.has(group)) first.splice(place, 0, group);
+  }
   for (const [rank, group] of first.entries()) {
     const best = bestValue(group);
-    for (const entry of group) entry.value = top + order.length - rank + (entry.value - best) * VERSION_STEP;
+    for (const entry of group) entry.value = top + first.length - rank + (entry.value - best) * VERSION_STEP;
   }
-  return { scored, cores: [...first, ...cores.slice(order.length)] };
+  return { scored, cores: [...new Set([...first, ...cores])] };
 }
 
-const smallGames = new WeakMap<SimPosition, Map<string, readonly (readonly number[])[]>>();
+/** The pairs of both sides that the small game of a doubles root plays, best hint first; null where no list is cut. */
+function rootPools(position: SimPosition, opts: ListOptions): RootList | null {
+  const { dex, ended } = positionBattle(position);
+  if (ended) return null;
+  const legal = (side: 'p1' | 'p2'): ChoiceOption[] => legalList(position, side, { ...opts, keep: opts.played?.[`${side}Slots`] });
+  const lists = [legal('p1'), legal('p2')];
+  if (!lists.some(options => isCombined(options) && options.length > RESTRICT_K_DOUBLES)) return null;
+  const pool = (side: 'p1' | 'p2'): string[] => {
+    const choices = rankByHint(position, side, lists[sideIndex(side)]).cores.map(mainChoice);
+    const acting = choices.filter(choice => !putsOff(dex, choice));
+    return (acting.length > 0 ? acting : choices).slice(0, GAME_POOL);
+  };
+  const pools = { p1: pool('p1'), p2: pool('p2') };
+  return pools.p1.length > 0 && pools.p2.length > 0 ? pools : null;
+}
 
-function gameOrder(position: SimPosition, side: 'p1' | 'p2', opts: ListOptions): readonly number[] | null {
-  const keeps = { p1: opts.played?.p1Slots, p2: opts.played?.p2Slots, [side]: opts.keep };
-  const key = JSON.stringify([opts.tera, opts.sleepClause, keeps.p1, keeps.p2]);
-  const games = smallGames.get(position) ?? new Map<string, readonly (readonly number[])[]>();
+const smallGames = new WeakMap<SimPosition, Map<string, RootList | null>>();
+
+function gameOrder(position: SimPosition, opts: ListOptions): RootList | null {
+  const key = JSON.stringify([opts.tera, opts.sleepClause, opts.played?.p1Slots, opts.played?.p2Slots]);
+  const games = smallGames.get(position) ?? new Map<string, RootList | null>();
   smallGames.set(position, games);
-  let orders = games.get(key);
-  if (!orders) {
-    const pool = (who: 'p1' | 'p2'): string[] =>
-      rankByHint(position, who, legalList(position, who, { ...opts, keep: keeps[who] })).cores
-        .map(group => (mainVersion(group) ?? group[0]).option.choice);
-    const pools = [pool('p1'), pool('p2')] as const;
-    orders = pools.every(choices => choices.length > 0) ? smallGameOrder(position, pools, opts.cache) : [];
-    games.set(key, orders);
+  let order = games.get(key);
+  if (order === undefined) {
+    const pools = rootPools(position, opts);
+    order = pools && smallGameOrder(position, pools, opts.cache ?? createMatchupCache(position.ruleset));
+    games.set(key, order);
   }
-  return orders[sideIndex(side)] ?? null;
+  return order;
 }
 
 function restrictCombined(
@@ -73,7 +93,7 @@ function restrictCombined(
   if (options.length <= RESTRICT_K_DOUBLES) return options;
   const { keep, root = false } = opts;
   const byHint = rankByHint(position, side, options);
-  const order = root ? gameOrder(position, side, opts) : null;
+  const order = root ? gameOrder(position, opts)?.[side] : null;
   const { scored, cores: rankedCores } = order ? rankByGame(byHint, order) : byHint;
 
   const selection: ScoredOption[] = [];

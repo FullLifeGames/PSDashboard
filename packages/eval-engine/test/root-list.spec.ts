@@ -4,7 +4,7 @@ import { State, type Battle } from '@pkmn/sim';
 import { createRootPosition, legalChoices, positionBattle, type SimPosition } from '../src/forward-model';
 import { deserializeBattleExact } from '../src/forward/serialize';
 import { loadSimMods } from '../src/forward/sim-mods';
-import type { StaticRuleset } from '../src/eval-function';
+import { createMatchupCache, type StaticRuleset } from '../src/eval-function';
 import { findConsistentOptions } from '../src/analysis';
 import { rootChoice } from '../src/endgame/win-paths/luck';
 import type { WinPathsRequest } from '../src/endgame/win-paths/types';
@@ -14,7 +14,7 @@ import { configureSearchBudget, SEARCH_BUDGET_DEFAULT } from '../src/search/budg
 import { playLines } from '../src/search/lines';
 import { createLocalExecutor } from '../src/search/position';
 import { restrictOptions, searchOptions } from '../src/search/options';
-import { smallGameOrder } from '../src/search/root-list';
+import { putsOff, smallGameOrder } from '../src/search/root-list';
 import { createLocalTreeExecutor, searchTreesOrchestrated, type TreeExecutor } from '../src/tree-orchestrator';
 import type { EvalSettings, MctsTreeStats } from '../src/types';
 import { set } from './move-oracle';
@@ -76,9 +76,18 @@ describe('a small game of single draws picks the pairs of a doubles root', () =>
     { game: 'Doubles OU', name: 'gen9doublesou-2663093831-t10', side: 'p2', pairs: ['Rock Slide + Trick Room'] },
     { game: 'Doubles OU', name: 'gen9doublesou-2663093831-t10', side: 'p1', pairs: ['→ Chien-Pao + Extreme Speed→Landorus-Therian'] },
     { game: 'Champions VGC', name: 'gen9championsvgc2026regmc-2695803506-t6', side: 'p2', pairs: ['Weather Ball→Incineroar + → Basculegion'] },
+    { game: 'Champions VGC', name: 'gen9championsvgc2026regmc-2695803506-t6', side: 'p1', pairs: ['Throat Chop→Charizard-Mega-Y + Heat Wave'] },
   ] as const)('$game $name, $side: the list holds $pairs', async ({ name, side, pairs }) => {
     const board = boardOf(name);
     expect((await namedRows(board, board.serialized))[side]).toEqual(expect.arrayContaining([...pairs]));
+  }, PATIENT);
+
+  test('VGC 2630685175 t8: Protect + Protect, which only puts the turn off, takes no place, and Protect beside a move does', async () => {
+    const file = new URL('./fixtures/positions/gen9vgc2026regi-2630685175-t8.json', import.meta.url);
+    const board = JSON.parse(readFileSync(file, 'utf-8')) as Board;
+    const { p1 } = await namedRows(board, board.serialized);
+    expect(p1).not.toContain('Protect + Protect');
+    expect(p1).toContain('Glacial Lance + Protect');
   }, PATIENT);
 
   test.each(HEAVIEST_MISSED_PAIRS)('$game: the game leaves the live battle as it was, and the played pair stands', ({ board: name }) => {
@@ -120,12 +129,21 @@ describe('who plays no small game', () => {
 });
 
 describe('the order the small game gives', () => {
+  const body = (species: string) => set(species, ['splash', 'tackle', 'protect']);
+  const root = createRootPosition(textOf(battleOf('gen9doublesou', [body('Pikachu'), body('Snorlax')], [body('Blissey'), body('Chansey')])));
+
   test('it names every pair of both pools once', () => {
-    const body = (species: string) => set(species, ['splash', 'tackle', 'protect']);
-    const root = createRootPosition(textOf(battleOf('gen9doublesou', [body('Pikachu'), body('Snorlax')], [body('Blissey'), body('Chansey')])));
-    const pools = SIDES.map(side => legalChoices(root, side, { tera: false }).map(option => option.choice)) as [string[], string[]];
-    const orders = smallGameOrder(root, pools);
-    orders.forEach((order, side) => expect([...order].sort((a, b) => a - b)).toEqual(pools[side].map((_, index) => index)));
+    const pools = { p1: [] as string[], p2: [] as string[] };
+    for (const side of SIDES) pools[side] = legalChoices(root, side, { tera: false }).map(option => option.choice);
+    const orders = smallGameOrder(root, pools, createMatchupCache('standard'));
+    for (const side of SIDES) expect([...orders[side]].sort(), side).toEqual([...pools[side]].sort());
+  });
+
+  test('a pair puts the turn off when it clicks stalling moves alone; beside an attack or Wide Guard it does not', () => {
+    const { dex } = positionBattle(root);
+    expect(['move protect, move protect', 'move spikyshield, switch 3', 'pass, move endure'].map(choice => putsOff(dex, choice))).toEqual([true, true, true]);
+    expect(['move protect, move tackle 1', 'move protect, move wideguard', 'switch 3, switch 4', 'pass, pass'].map(choice => putsOff(dex, choice)))
+      .toEqual([false, false, false, false]);
   });
 });
 
