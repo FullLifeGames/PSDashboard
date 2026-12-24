@@ -136,8 +136,9 @@ describe('the root list of a tree search', () => {
     expect(types.indexOf('rootlist')).toBeGreaterThanOrEqual(0);
     expect(types.indexOf('rootlist')).toBeLessThan(types.indexOf('mctstree'));
     expect(posted.filter(request => request.type === 'rootlist')).toHaveLength(1);
-    const made = answered.find(message => message.type === 'rootListResult')!;
-    expect(made.list!.p1.length).toBeGreaterThan(0);
+    const asked = posted.find(request => request.type === 'rootlist')!;
+    const made = answered.find(message => message.type === 'rootListResult' && message.id === asked.id) as { list: { p1: string[]; p2: string[] } };
+    expect(made.list.p1.length).toBeGreaterThan(0);
     for (const tree of treeMessages()) expect(tree.settings.rootList).toEqual(made.list);
   });
 
