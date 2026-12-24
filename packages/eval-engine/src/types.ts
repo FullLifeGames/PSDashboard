@@ -37,6 +37,8 @@ export interface EvalSettings {
   } | null;
   /** false skips the forced-win prover after the root search (the graph sweep's sketch pass). */
   prove?: boolean;
+  /** A matrix search that takes the root list the hints alone give (the graph's sketch pass); no small game. */
+  hintList?: true;
   /** Trees of one search only: the root list the search made; absent, a tree makes it from the position. */
   rootList?: RootList;
   /** The rows whose lines the search replays as the engine's lines, by label per side; absent: the best rows. */

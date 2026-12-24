@@ -24,12 +24,12 @@ type SubSearchJob = EvalSubSearchJob;
 
 /** The sim side of the orchestrator: answers the root's choices and the cell, sub-search, prover and line jobs. */
 export interface SearchExecutor {
-  /** `order`: the small game's order of both sides' pairs; absent: the executor plays the game itself. */
+  /** `order`: the small game's order of both sides' pairs; empty: the hints alone; absent: the executor plays it. */
   choices(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean, order?: RootList | null): Promise<ChoicesInfo>;
   /** The pairs the small game of a doubles root plays, best hint first; null where no list is cut. */
   rootPools?(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean): Promise<RootList | null>;
-  /** The root list of a doubles search, for its trees to share; null in singles; `order` serves a new list. */
-  rootList?(settings: EvalSettings, order: () => Promise<RootList | null>): Promise<RootList | null>;
+  /** The root list of a doubles search, for its trees to share; null in singles. */
+  rootList?(settings: EvalSettings, order: RootList | null): Promise<RootList | null>;
   evalCells(jobs: CellJob[], onDone?: (completed: number) => void): Promise<CellValue[]>;
   subSearch(job: SubSearchJob): Promise<EvalResult>;
   prove(input: ForcedWinInput): Promise<ForcedWinOutcome | null>;
@@ -46,6 +46,7 @@ export interface OrchestratorCallbacks {
 
 /** The small game of a doubles root, its cells priced through the executor: each side's pool in the game's order. */
 export async function rootOrder(executor: SearchExecutor, settings: EvalSettings): Promise<RootList | null> {
+  if (settings.hintList) return { p1: [], p2: [] };
   const pools = await executor.rootPools?.(settings.tera ?? true, settings.keepPlayed, settings.sleepClause);
   if (!pools) return null;
   const { p1, p2 } = pools;

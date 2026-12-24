@@ -286,7 +286,7 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
       };
     },
     rootPools: async (tera, played, sleepClause) => rootPools(root, { tera, sleepClause, played }),
-    rootList: async (settings, order) => rootListOf(root, settings, matchupCache, await order()),
+    rootList: async (settings, order) => rootListOf(root, settings, matchupCache, order),
     async evalCells(jobs, onDone) {
       const out: CellValue[] = [];
       const rootFainted = countFainted(positionBattle(root));

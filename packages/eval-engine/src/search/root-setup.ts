@@ -15,7 +15,7 @@ export function rootOptions(
   order?: RootList | null,
 ): { p1Options: ChoiceOption[]; p2Options: ChoiceOption[] } {
   const tera = settings.tera ?? true;
-  const shared = { tera, sleepClause: settings.sleepClause, played: settings.keepPlayed, root: !restrictCandidates, cache, order };
+  const shared = { tera, sleepClause: settings.sleepClause, played: settings.keepPlayed, root: !restrictCandidates, cache, order: settings.hintList ? { p1: [], p2: [] } : order };
   let p1Options = searchOptions(root, 'p1', { ...shared, keep: settings.keepPlayed?.p1Slots });
   let p2Options = searchOptions(root, 'p2', { ...shared, keep: settings.keepPlayed?.p2Slots });
   if (restrictCandidates) {

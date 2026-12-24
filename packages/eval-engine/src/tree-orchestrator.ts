@@ -44,7 +44,7 @@ function interim(offset: number, completed: MctsTreeStats[], callbacks?: Orchest
 async function withRootList(executor: TreeExecutor, settings: EvalSettings): Promise<EvalSettings> {
   if (settings.rootList || !executor.rootList) return settings;
   const started = Date.now();
-  const rootList = await executor.rootList(settings, () => rootOrder(executor, settings));
+  const rootList = await executor.rootList(settings, await rootOrder(executor, settings));
   perfAdd('root-list', Date.now() - started);
   return rootList ? { ...settings, rootList } : settings;
 }

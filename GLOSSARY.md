@@ -193,7 +193,7 @@ The JSON file that `Report issue` downloads: the replay log, the sets, the varia
 The search mode the user picks in the `Setup` menu (`EvalPreferences.mode` and `depth`): 1 or 2 (the joint matrix), MCTS (the tree) or Auto, the default, which chooses per turn from the game type and the fainted share. Under a matrix depth the menu also shows `Samples`, the damage-roll seeds averaged per cell. The Evaluation panel's header does not carry either (release 1.2.0). Another engine decides its own depth, so the menu hides both then.
 
 **Root list**:
-The pairs of moves a doubles search reads for each side at the turn it analyzes: 16 picked by a small quick game over the side's 48 best pairs by hint, then one row for each move those leave out, and the pair that was played. A pair that only puts the turn off (Protect beside Protect) plays no quick game and keeps its place by hint. A side with 16 legal pairs or fewer keeps them all. The answer round adds answers of the other side, never a row to this list.
+The pairs of moves a doubles search reads for each side at the turn it analyzes: 16 picked by a small quick game over the side's 48 best pairs by hint, then one row for each move those leave out, and the pair that was played. A pair that only puts the turn off (Protect beside Protect) plays no quick game and keeps its place by hint. The graph's first look reads the list of the hints alone. A side with 16 legal pairs or fewer keeps them all. The answer round adds answers of the other side, never a row to this list.
 
 ### Turn verdicts
 

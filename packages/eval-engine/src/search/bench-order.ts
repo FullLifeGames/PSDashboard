@@ -178,7 +178,7 @@ export function executorToGiven(order: BenchOrder, executor: SearchExecutor): Se
       return { ...info, p1: optionsToGiven(order, 'p1', info.p1), p2: optionsToGiven(order, 'p2', info.p2) };
     },
     rootPools: async (...asked) => toGiven(await executor.rootPools?.(...asked)),
-    rootList: async (settings, ordered) => toGiven(await executor.rootList?.(settings, async () => toCanonical(await ordered()))),
+    rootList: async (settings, list) => toGiven(await executor.rootList?.(settings, toCanonical(list))),
     evalCells: async (jobs, onDone) =>
       (await executor.evalCells(jobs.map(job => jobToCanonical(order, job)), onDone)).map(value => valueToGiven(order, value)),
     subSearch: job => executor.subSearch(jobToCanonical(order, job)),

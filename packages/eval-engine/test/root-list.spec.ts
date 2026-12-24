@@ -5,7 +5,7 @@ import { createRootPosition, legalChoices, positionBattle, type SimPosition } fr
 import { deserializeBattleExact } from '../src/forward/serialize';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { createMatchupCache, type StaticRuleset } from '../src/eval-function';
-import { rootOrder, type SearchExecutor } from '../src/orchestrator';
+import { rootOrder, searchOrchestrated, type SearchExecutor } from '../src/orchestrator';
 import { findConsistentOptions } from '../src/analysis';
 import { rootChoice } from '../src/endgame/win-paths/luck';
 import type { WinPathsRequest } from '../src/endgame/win-paths/types';
@@ -13,7 +13,7 @@ import { engineRequestFor } from '../src/engine-api/request';
 import { perfReset, perfSummary } from '../src/perf-trace';
 import { configureSearchBudget, SEARCH_BUDGET_DEFAULT } from '../src/search/budget';
 import { playLines } from '../src/search/lines';
-import { createLocalExecutor } from '../src/search/position';
+import { createLocalExecutor, searchPosition } from '../src/search/position';
 import { restrictOptions, searchOptions } from '../src/search/options';
 import { putsOff, smallGameOrder } from '../src/search/root-list';
 import { createLocalTreeExecutor, searchTreesOrchestrated, type TreeExecutor } from '../src/tree-orchestrator';
@@ -164,6 +164,22 @@ describe('the order the small game gives', () => {
   }, PATIENT);
 });
 
+describe('the sketch of a turn', () => {
+  test.each(HEAVIEST_MISSED_PAIRS)('$game: it reads the list of the hints and plays no small game', async ({ board: name, side, pair }) => {
+    const board = boardOf(name);
+    const settings: EvalSettings = {
+      depth: 1, samples: 1, mode: 'matrix', prove: false, tera: board.tera, sleepClause: board.sleepClause, ruleset: board.ruleset, keepPlayed: board.keepPlayed,
+    };
+    perfReset();
+    const sketch = await searchOrchestrated(createLocalExecutor(board.serialized, board.ruleset), { ...settings, hintList: true });
+    expect(perfSummary('').counters['root-list-plays'] ?? 0).toBe(0);
+    const labels = { p1: sketch.matrix!.p1Labels, p2: sketch.matrix!.p2Labels };
+    expect(labels[side]).not.toContain(pair);
+    const alone = searchPosition(board.serialized, { ...settings, hintList: true });
+    expect(labels).toEqual({ p1: alone.matrix!.p1Labels, p2: alone.matrix!.p2Labels });
+  }, PATIENT);
+});
+
 describe('one search makes the root list once', () => {
   afterEach(() => configureSearchBudget(null));
 
@@ -202,7 +218,7 @@ describe('one search makes the root list once', () => {
   test('a search in singles asks for no list', async () => {
     const body = (species: string) => set(species, ['tackle', 'splash']);
     const executor = createLocalTreeExecutor(textOf(battleOf('gen9ou', [body('Pikachu')], [body('Snorlax')])));
-    expect(await executor.rootList!({ depth: 1, samples: 1, tera: false }, async () => null)).toBeNull();
+    expect(await executor.rootList!({ depth: 1, samples: 1, tera: false }, null)).toBeNull();
   });
 });
 

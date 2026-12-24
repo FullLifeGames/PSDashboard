@@ -8,7 +8,7 @@ import { selectedEngine } from './engine-setting';
 import { searchBudgetStamp } from './search-budget-setting';
 import { simFastLevers } from './sim-fast-setting';
 import { OnRequestJobs, type BringHandlers, type WinPathsHandlers } from './on-request-jobs';
-import { pooledLists, RootLists, type DistributiveOmit } from './root-lists';
+import { pooledLists, type DistributiveOmit } from './root-lists';
 import { spawnWorker, type WorkerHandle } from './worker-handle';
 import { worldPositionsOf, type WorldPosition } from './world-positions';
 
@@ -41,7 +41,6 @@ export class EvalWorkerClient {
   private nextId = 1;
   private generation = 0;
   private jobs = new OnRequestJobs();
-  private rootLists = new RootLists();
 
   private ensureWorkers(): WorkerHandle[] {
     while (this.workers.length < evalPoolSize()) {
@@ -71,7 +70,7 @@ export class EvalWorkerClient {
   private createPooledExecutor(serializedBattle: string, ruleset: StaticRuleset): SearchExecutor {
     let roundRobin = 0;
     return {
-      ...pooledLists(serializedBattle, ruleset, this.rootLists, request => this.rpc(this.pickWorker(), request)),
+      ...pooledLists(serializedBattle, ruleset, request => this.rpc(this.pickWorker(), request)),
       evalCells: async (jobs, onDone) => {
         const workers = this.ensureWorkers();
         const chunkSize = Math.max(1, Math.ceil(jobs.length / (workers.length * 3)));

@@ -71,7 +71,7 @@ export function rootPools(position: SimPosition, opts: ListOptions): RootList | 
 const smallGames = new WeakMap<SimPosition, Map<string, RootList | null>>();
 
 function gameOrder(position: SimPosition, opts: ListOptions): RootList | null {
-  if (opts.order) return opts.order;
+  if (opts.order) return opts.order.p1.length > 0 ? opts.order : null;
   const key = JSON.stringify([opts.tera, opts.sleepClause, opts.played?.p1Slots, opts.played?.p2Slots]);
   const games = smallGames.get(position) ?? new Map<string, RootList | null>();
   smallGames.set(position, games);
@@ -271,7 +271,7 @@ interface ListOptions {
   tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean; played?: EvalSettings['keepPlayed']; root?: boolean;
   /** The root's rows when another part of the same search made them (choices); one unknown choice voids them. */
   given?: readonly string[];
-  /** Both sides' pairs as a small game played elsewhere ordered them. */
+  /** Both sides' pairs as a small game played elsewhere ordered them; empty lists: the hints alone. */
   order?: RootList | null;
   cache?: MatchupCache;
 }

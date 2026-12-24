@@ -42,7 +42,7 @@ const isListRequest = (message: EvalWorkerRequest): message is ListRequest => ['
 
 async function listAnswer(message: ListRequest, executor: SearchExecutor): Promise<EvalWorkerResponse> {
   const { id } = message;
-  if (message.type === 'rootlist') return { type: 'rootListResult', id, list: await executor.rootList!(message.settings, () => Promise.resolve(message.order)) };
+  if (message.type === 'rootlist') return { type: 'rootListResult', id, list: await executor.rootList!(message.settings, message.order) };
   const { tera, keepPlayed, sleepClause } = message;
   if (message.type === 'rootpools') return { type: 'rootListResult', id, list: await executor.rootPools!(tera, keepPlayed, sleepClause) };
   return { type: 'choicesResult', id, info: await executor.choices(tera, keepPlayed, sleepClause, message.order) };
