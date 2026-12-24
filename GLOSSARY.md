@@ -113,6 +113,9 @@ The bodies a player brought to a bring-limited game, fielded ones first, guesses
 The Turn 0 card's ranking of a player's bring sets against the opponent's bring list, with the lead and the two in the back for each row (`BringRanking`). It uses hindsight and gives no grade.
 _Avoid_: bring list (that is the bodies a player brought)
 
+**Quick look**:
+The value of a lead or a bring set read from the board at the start of turn 1, before anybody moves. It picks which ones get turn 1 played, and it never stands in one order with a played value (`RankedChoice.quickLook`).
+
 ### Lines and games
 
 **Main line**:

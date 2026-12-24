@@ -3,11 +3,14 @@ import type { EvalResult, RankedChoice } from './types.ts';
 
 // Graded like any other simultaneous choice, with no decided-position leniency; pure, no sim imports.
 
+/** Two leads this close in value read as level (wp-units). */
+export const LEAD_TIE_MARGIN = 0.02;
+
 /** The grade of one side's lead choice. */
 export interface LeadSideAnalysis {
   played: RankedChoice | null;
   best: RankedChoice | null;
-  /** best.ev − played.ev (own perspective), floored at 0. */
+  /** best.ev − played.ev (own perspective), floored at 0; null for a played lead the engine only looked at. */
   regret: number | null;
   tier?: VerdictTier;
 }
@@ -16,6 +19,7 @@ export interface LeadSideAnalysis {
 export interface LeadAnalysis {
   p1: LeadSideAnalysis;
   p2: LeadSideAnalysis;
+  leadsPlayed?: true;
 }
 
 /** Sweep payload for the turn-0 slot. */
@@ -47,7 +51,7 @@ export function analyzeLeads(
     const options = result.perSide[key];
     const best = options[0] ?? null;
     const matched = matchLeadOption(options, played[key]);
-    const regret = matched && best ? Math.max(0, best.ev - matched.ev) : null;
+    const regret = matched && best && !matched.quickLook ? Math.max(0, best.ev - matched.ev) : null;
     let tier: VerdictTier | undefined;
     if (regret !== null) {
       if (regret >= TIER_THRESHOLDS.blunder) tier = 'blunder';
@@ -56,5 +60,5 @@ export function analyzeLeads(
     }
     return { played: matched, best, regret, ...(tier ? { tier } : {}) };
   };
-  return { p1: side('p1'), p2: side('p2') };
+  return { p1: side('p1'), p2: side('p2'), ...(result.leadsPlayed ? { leadsPlayed: true } : {}) };
 }

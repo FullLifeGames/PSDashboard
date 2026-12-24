@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import {
   type TurnSensitivity, type TurnVerification, type LeadEvalData, type ReplacementEvalData, type PlayedTurn, type RollFlip, perfReport, perfReset,
-  perfSpan, selectKeyTurns, type EvalPreferences, type EvalResult, type EvalSettings, teraKey,
+  perfSpan, searchBudget, selectKeyTurns, type EvalPreferences, type EvalResult, type EvalSettings, teraKey,
 } from '@fulllifegames/eval-engine';
 import { EvalWorkerClient, type AppEvalSettings } from '../../lib/eval/worker-client';
 import { evalStoreKey, loadStoredEval, loadStoredEvalsByPrefix, saveStoredEval } from '../../lib/eval-cache-store';
@@ -101,8 +101,10 @@ async function loadLeadResult(
   return hit?.result ?? null;
 }
 
+const playedLeadsOf = (env: SweepEnv): LeadEvalData['played'] => env.params.playedLeads ?? { p1: null, p2: null };
+
 async function searchLeadResult(
-  env: SweepEnv, leadSettings: AppEvalSettings, lead0: TurnEvalSettings, key: string, storeKey: string,
+  env: SweepEnv, leadSettings: AppEvalSettings, lead0: TurnEvalSettings, key: string, storeKey: string, playOut: boolean,
 ): Promise<'abort' | EvalResult | null> {
   try {
     const serialized = await env.params.acquirePreview!();
@@ -110,7 +112,7 @@ async function searchLeadResult(
     if (!serialized) return null;
     env.clientRef.current ??= new EvalWorkerClient();
     const client = env.clientRef.current;
-    const leadResult = await perfSpan('lead', () => client.evaluate(serialized, leadSettings));
+    const leadResult = await perfSpan('lead', () => client.evaluate(serialized, leadSettings, undefined, playOut ? { leads: playedLeadsOf(env) } : undefined));
     if (env.runRef.current !== env.runId) return 'abort';
     env.cacheRef.current.set(key, { result: leadResult, depth: lead0.depth, samples: lead0.samples, mode: lead0.mode, tera: env.params.tera });
     void saveStoredEval({
@@ -140,12 +142,12 @@ async function evaluateLead(
   if (cached === 'abort') return false;
   let leadResult = cached;
   if (!leadResult) {
-    const searched = await searchLeadResult(env, leadSettings, lead0, key, storeKey);
+    const searched = await searchLeadResult(env, leadSettings, lead0, key, storeKey, mode === 'auto' && searchBudget().lead.played);
     if (searched === 'abort') return false;
     leadResult = searched;
   }
   if (leadResult) {
-    env.data.lead = { result: leadResult, played: env.params.playedLeads ?? { p1: null, p2: null } };
+    env.data.lead = { result: leadResult, played: playedLeadsOf(env) };
     paintFinal(true);
   }
   return true;
