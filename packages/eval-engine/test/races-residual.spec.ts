@@ -6,6 +6,7 @@ import { statusResidual } from '../src/score/races';
 import { singleMoveFraction } from '../src/score/threat';
 import { FixedDice } from '../src/sim-ask';
 import { inGame } from './dice-sweep-support';
+import { averageRolls } from './damage-board';
 import { set } from './move-oracle';
 import { battleOf, fingerprint } from './power-oracle';
 
@@ -128,9 +129,7 @@ function lastPair(format: string, level: number, { species, ability, acid, tick 
     side.pokemonLeft = 1;
   }
   const [mon, foe] = battle.sides.map(side => side.active[0]);
-  (battle as { debugMode: boolean }).debugMode = false;
-  battle.randomizer = damage => damage;
-  battle.prng = new FixedDice({ quantile: 0.9999, chance: false });
+  averageRolls(battle);
   const state = (id: string) => battle.initEffectState({ id, target: mon });
   Object.assign(mon, { status: 'brn', statusState: state('brn') });
   if (acid) mon.volatiles['gastroacid'] = state('gastroacid');

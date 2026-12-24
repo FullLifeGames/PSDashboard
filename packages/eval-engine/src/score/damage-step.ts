@@ -9,13 +9,29 @@ type Target = DexMove['target'];
 const SPREAD: ReadonlySet<Target> = new Set(['allAdjacentFoes', 'allAdjacent']);
 const UNDER_16_BITS = 40_000;
 
-interface Answers { targets: Map<string, Target>; factors: Map<string, number> }
+interface Answers { targets: Map<string, Target>; factors: Map<string, number>; roll?: number }
 const byDex = new WeakMap<object, Answers>();
 
 function answersOf({ battle }: DamageContext): Answers {
   let answers = byDex.get(battle.dex);
   if (!answers) byDex.set(battle.dex, answers = { targets: new Map(), factors: new Map() });
   return answers;
+}
+
+const EARLY_ROLL = 236 / 255;
+
+function rolledMean(battle: Battle): number {
+  const roll = (battle.dex.data.Scripts as Partial<Battle>).randomizer ?? (Object.getPrototypeOf(battle) as Battle).randomizer;
+  let sum = 0;
+  for (let die = 0; die < 16; die++) sum += roll.call(only({ trunc: battle.trunc, random: () => die }) as Battle, UNDER_16_BITS);
+  return sum / 16 / UNDER_16_BITS;
+}
+
+/** The mean damage roll as a share of the top one; Gens 1 and 2 roll random(217, 256) / 255 inside getDamage. */
+export function averageRoll(context: DamageContext, move: DexMove): number {
+  const { battle } = context;
+  if (battle.gen < 3) return (move as { noDamageVariance?: boolean }).noDamageVariance ? 1 : EARLY_ROLL;
+  return answersOf(context).roll ??= rolledMean(battle);
 }
 
 const relayed = (_event: string, _target: unknown, _source: unknown, _move: unknown, relay: unknown): unknown => relay;

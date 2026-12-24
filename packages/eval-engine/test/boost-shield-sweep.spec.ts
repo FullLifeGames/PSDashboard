@@ -102,7 +102,7 @@ describe.each(MODES)('every move that raises Defense or Special Defense, played 
           const priced = boostedFraction(threat, view(foe, stages.foeHitting), view(mine, stages.mineDefending));
           const slack = 2 / mine.maxhp;
           checked++;
-          if (played < 0.84 * priced - slack || played > priced + slack) {
+          if (played < 0.84 / 0.925 * priced - slack || played > priced / 0.925 + slack) {
             problems.push(`${move.id} ${stat}+${mine.boosts[stat]} seed ${seed}: the race prices ${priced.toFixed(3)}, the simulator played ${played.toFixed(3)}`);
           }
         }

@@ -590,7 +590,7 @@ describe('the prover reads the look-ahead shifts of its own root rows alone', ()
   };
 
   test.each([
-    ['gen9customgame', [80, 320]], ['gen9doublescustomgame', [47, 331]],
+    ['gen9customgame', [80, 332]], ['gen9doublescustomgame', [47, 331]],
   ] as [string, [number, number]][])('%s: the grades lift a fourth tied row over Beak Blast, and its proof stands in both paths', async (format, hp) => {
     const serialized = board(format, hp);
     for (const result of [searchPosition(serialized, settings), await searchOrchestrated(createLocalExecutor(serialized), settings)]) {

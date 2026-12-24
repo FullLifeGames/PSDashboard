@@ -95,7 +95,9 @@ describe('boostsBiting, singles', () => {
   test('two healers, a foe that heals past the third boosted hit: 0; the same foe without its heal: in full', () => {
     const read = (foeMoves: string[]) => {
       const battle = battleOf(SINGLES, [set('Garchomp', ['crunch', 'recover'])], [clefable('No Ability', foeMoves)]);
-      battle.sides[0].active[0]!.boosts.atk = 2;
+      const [attacker, foe] = [battle.sides[0].active[0]!, battle.sides[1].active[0]!];
+      attacker.boosts.atk = 2;
+      foe.sethp(biteHp(battle, attacker, foe, 5.6));
       return evalFeatures(battle);
     };
     const [heals, control] = [read(['softboiled', 'splash']), read(['splash'])];
@@ -175,7 +177,9 @@ describe('boostsBiting, doubles', () => {
   test('two healers in front of each other, a foe that heals past the third boosted hit: 0 for that foe', () => {
     const read = (foeMoves: string[]) => {
       const battle = battleOf(DOUBLES, [set('Garchomp', ['crunch', 'recover']), splash('Snorlax')], [clefable('No Ability', foeMoves), clefable('Unaware')]);
-      battle.sides[0].active[0]!.boosts.atk = 2;
+      const [attacker, foe] = [battle.sides[0].active[0]!, battle.sides[1].active[0]!];
+      attacker.boosts.atk = 2;
+      foe.sethp(biteHp(battle, attacker, foe, 5.6));
       return evalFeatures(battle);
     };
     const [heals, control] = [read(['softboiled', 'splash']), read(['splash'])];
@@ -328,7 +332,7 @@ describe('a burn or a lowered stat never raises its own side through the credit'
   const ALONE = { ability: 'No Ability' };
   const CHAMPION = { ...ALONE, level: 50, evs: { hp: 32, atk: 32, def: 0, spa: 0, spd: 0, spe: 2 } };
   const BOARDS = [[SINGLES, ALONE], [DOUBLES, ALONE], [CHAMPIONS, CHAMPION], [CHAMPIONS_DOUBLES, CHAMPION]] as const;
-  const MOVES: Record<string, string[]> = { Kingambit: ['ironhead', 'kowtowcleave'], Garchomp: ['earthquake', 'dragonclaw'], Snorlax: ['bodyslam', 'earthquake'] };
+  const MOVES: Record<string, string[]> = { Kingambit: ['ironhead', 'kowtowcleave'], Garchomp: ['earthquake', 'dragonclaw'], Snorlax: ['bodyslam', 'earthquake'], Vaporeon: ['bodyslam'] };
   const credit = (battle: Battle) => evalFeatures(battle).boostsBiting;
   const sick = (pokemon: Pokemon, status = 'brn') => { expect(pokemon.setStatus(status, null, null, true)).toBe(true); };
 
@@ -375,7 +379,7 @@ describe('a burn or a lowered stat never raises its own side through the credit'
   });
 
   test.each(BOARDS)('a holder that needs its boost only when it is burned gets no credit for it (%s)', (format, extra) => {
-    const [battle, mine] = pair(format, extra, ['Garchomp', 'Snorlax'], [0.5, 0.25], 1);
+    const [battle, mine] = pair(format, extra, ['Garchomp', 'Vaporeon'], [0.5, 0.25], 1);
     expect(credit(battle)).toBe(0);
     sick(mine);
     expect(credit(battle)).toBe(0);
@@ -390,7 +394,7 @@ describe('a burn or a lowered stat never raises its own side through the credit'
   });
 
   test.each(BOARDS)('Guts gains by the burn: the boost that needs it counts, with the discount (%s)', (format, extra) => {
-    const [battle, mine] = pair(format, { ...extra, ability: 'Guts' }, ['Kingambit', 'Kingambit'], [0.25, 0.5], 2);
+    const [battle, mine] = pair(format, { ...extra, ability: 'Guts' }, ['Kingambit', 'Kingambit'], [0.25, 0.45], 2);
     expect(credit(battle)).toBe(0);
     sick(mine);
     expect(credit(battle)).toBe(stageValue(mine, 'atk', 2));

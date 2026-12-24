@@ -7,6 +7,7 @@ import { detectRolls } from '../src/dice-events';
 import { foeActsBefore } from '../src/score/unanswered';
 import { forcedWinSides } from '../src/search/forced-win';
 import { rolledSides } from '../src/turn-analysis/luck';
+import { PAIR_BOARDS, pairBoard } from './damage-board';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 
@@ -194,5 +195,12 @@ describe.each(RULES)('$name: who acts first, the reading against the simulator',
       }
     }
     expect(rows).toEqual([]);
+  });
+});
+
+describe('a sweep is not decided on a knockout that 2 of 16 rolls bring', () => {
+  test.each(PAIR_BOARDS)('$name', ({ format, few, most }) => {
+    expect(unansweredMons(pairBoard(format, few.hp).battle).decided?.species).toBe('Snorlax');
+    expect(unansweredMons(pairBoard(format, most.hp).battle).decided?.species).toBe('Garchomp');
   });
 });

@@ -19,7 +19,7 @@ function sideValue(battle: Battle): number {
   return boostBiteValue(battle.sides[0], 0, battle, threatGetter(battle, createMatchupCache('standard')));
 }
 
-function shielded(foe: PokemonSet, hpShare = 0.7, boosts: Record<string, number> = { def: 1, spd: 1 }): Battle {
+function shielded(foe: PokemonSet, hpShare = 0.45, boosts: Record<string, number> = { def: 1, spd: 1 }): Battle {
   const battle = battleOf(SINGLES, [WALL()], [foe, set('Landorus-Therian', ['earthquake', 'uturn'])]);
   const mine = battle.sides[0].active[0]!;
   for (const [stat, stage] of Object.entries(boosts)) mine.boosts[stat as 'def'] = stage;
@@ -37,7 +37,7 @@ describe('the simulator: with the stage the Rhydon never KOs Clefable, without i
     const battle = battleOf(SINGLES, [WALL()], [BRUISER()]);
     const mine = battle.sides[0].active[0]!;
     if (boosts) { mine.boosts.def = 1; mine.boosts.spd = 1; }
-    mine.sethp(Math.floor(mine.maxhp * 0.7));
+    mine.sethp(Math.floor(mine.maxhp * 0.45));
     let turns = 0;
     while (!mine.fainted && turns < 12) {
       battle.choose('p1', move);
@@ -80,7 +80,7 @@ describe('the stage bites a foe it takes the win from', () => {
   });
 
   test('a stage on a stat the foe\'s hits do not read (Attack against a physical Rhydon): 0', () => {
-    expect(sideValue(shielded(BRUISER(), 0.7, { atk: 2 }))).toBe(0);
+    expect(sideValue(shielded(BRUISER(), 0.45, { atk: 2 }))).toBe(0);
   });
 });
 
@@ -95,7 +95,7 @@ describe('doubles and the other families', () => {
     const mine = battle.sides[0].active[0]!;
     mine.boosts.def = 1;
     mine.boosts.spd = 1;
-    mine.sethp(Math.floor(mine.maxhp * 0.7));
+    mine.sethp(Math.floor(mine.maxhp * 0.45));
     return battle;
   }
 

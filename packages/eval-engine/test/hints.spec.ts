@@ -8,6 +8,7 @@ import { DamageContext } from '../src/score/damage-context';
 import { moveFractionNow, singleMoveFraction } from '../src/score/threat';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
+import { meanShare } from './damage-board';
 
 // A Tera option is hinted on the body the click makes (Terapagos-Terastal becomes Terapagos-Stellar).
 
@@ -199,8 +200,9 @@ describe('the hint of a damaging move reads the stages of both bodies', () => {
     const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
     const move = battle.dex.getActiveMove('aquajet');
     move.willCrit = false;
+    const share = meanShare(battle);
     battle.randomizer = damage => damage;
-    return Number(battle.actions.getDamage(user, foe, move)) / foe.maxhp;
+    return share * Number(battle.actions.getDamage(user, foe, move)) / foe.maxhp;
   };
   const AZUMARILL = () => set('Azumarill', ['aquajet', 'splash'], { ability: 'Thick Fat' });
   const clicks = [

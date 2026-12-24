@@ -1,6 +1,7 @@
 import { toID, type ActiveMove, type Battle, type Pokemon } from '@pkmn/sim';
 import { FixedDice } from '../src/sim-ask';
 import { inGame } from './dice-sweep-support';
+import { singleMoveFraction } from '../src/score/threat';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 
@@ -88,9 +89,21 @@ export function movesFor(battle: Battle, entry: Entry, samples: ReadonlyMap<stri
 
 export interface Board { battle: Battle; seats: Record<Seat, Pokemon | undefined>; reset(): void }
 
-export function topRolls(battle: Battle): void {
-  battle.randomizer = damage => damage;
-  battle.prng = new FixedDice({ quantile: 0.9999, chance: false });
+const SHARES = new WeakMap<Battle, number>();
+
+function meanRoll(battle: Battle, damage: number): number {
+  const roll = (Object.getPrototypeOf(battle) as Battle).randomizer;
+  let sum = 0;
+  for (let die = 0; die < 16; die++) sum += roll.call({ trunc: battle.trunc, random: () => die } as unknown as Battle, damage);
+  return sum / 16;
+}
+
+export const meanShare = (battle: Battle): number => meanRoll(battle, 40_000) / 40_000;
+
+export function averageRolls(battle: Battle): void {
+  if (battle.gen > 2) SHARES.set(battle, meanShare(battle));
+  battle.randomizer = damage => Math.round(meanRoll(battle, damage));
+  battle.prng = new FixedDice({ quantile: battle.gen > 2 ? 0.9999 : 0.5, chance: false });
   (battle as { debugMode: boolean }).debugMode = false;
 }
 
@@ -102,7 +115,7 @@ export function boardOf(view: View): Board {
   const seats = { user: p1.active[0], foe: p2.active[0], userAlly: p1.active[1], foeAlly: p2.active[1] };
   const bodies = [...p1.active, ...p2.active];
   const plain = { species: bodies[0].species, baseSpecies: bodies[0].baseSpecies };
-  topRolls(battle);
+  averageRolls(battle);
   // Gen 2 rolls a stat over above 1023.
   const stats = battle.gen > 2 ? { atk: 800, def: 200, spa: 800, spd: 200, spe: 100 } : { atk: 240, def: 60, spa: 240, spd: 60, spe: 100 };
   const reset = () => {
@@ -139,6 +152,20 @@ export function place({ battle, seats }: Board, { kind, id }: Entry, seat: Seat,
 }
 
 export function simDamage(battle: Battle, user: Pokemon, foe: Pokemon, moveId: string): number {
+  const share = SHARES.get(battle);
+  if (share === undefined) return dealt(battle, user, foe, moveId);
+  const averaged = battle.randomizer;
+  let rolled = false;
+  battle.randomizer = damage => {
+    rolled = true;
+    return damage;
+  };
+  const top = dealt(battle, user, foe, moveId);
+  battle.randomizer = averaged;
+  return rolled ? top * share : top;
+}
+
+function dealt(battle: Battle, user: Pokemon, foe: Pokemon, moveId: string): number {
   const move: ActiveMove = battle.dex.getActiveMove(moveId);
   const kept = [user, foe].map(body => ({ body, item: body.item, itemState: body.itemState, volatiles: { ...body.volatiles }, hp: body.hp, boosts: { ...body.boosts }, stellarBoostedTypes: [...body.stellarBoostedTypes], ability: { ...body.abilityState } }));
   battle.setActiveMove(move, user, foe);
@@ -194,4 +221,55 @@ export function typedMoves(battle: Battle): string[] {
   const own = dex.moves.all().filter(move => inGame(dex, move) && !move.isZ && !move.isMax && move.category !== 'Status' && move.basePower > 0 && !move.flags.futuremove && !move.multihit && !move.willCrit &&
     (move.ignoreAbility || move.ignoreImmunity || move.onEffectiveness || move.overrideOffensiveStat || move.overrideDefensiveStat || move.overrideOffensivePokemon)).map(move => move.id as string);
   return [...new Set([...types, ...['sound', 'bullet', 'wind', 'powder'].map(flag => samples.get(flag)), ...own])].filter(id => id !== undefined);
+}
+
+export const PAIR_BOARDS = [
+  { name: 'singles', format: 'gen9customgame', ruleset: 'standard', few: { hp: 96, rolls: 2 }, most: { hp: 87, rolls: 11 } },
+  { name: 'Doubles OU', format: 'gen9doublesou', ruleset: 'standard', few: { hp: 96, rolls: 2 }, most: { hp: 87, rolls: 11 } },
+  { name: 'VGC', format: 'gen9vgc2025regi', ruleset: 'vgc', few: { hp: 96, rolls: 2 }, most: { hp: 87, rolls: 11 } },
+  { name: 'Champions OU', format: 'gen9championscustomgame', ruleset: 'champions', few: { hp: 113, rolls: 2 }, most: { hp: 102, rolls: 12 } },
+  { name: 'Champions VGC', format: 'gen9championsvgc2026regmb', ruleset: 'champions', few: { hp: 113, rolls: 2 }, most: { hp: 102, rolls: 12 } },
+] as const;
+
+export function pairBoard(format: string, foeHp: number): { battle: Battle; mine: Pokemon; theirs: Pokemon } {
+  const mon = (species: string, move: string) => set(species, [move], { ability: 'No Ability', level: 50, evs: { hp: 0, atk: 32, def: 0, spa: 32, spd: 0, spe: 0 } });
+  const bench = /customgame/.test(format) ? [] : [0, 1, 2].map(() => mon('Blissey', 'splash'));
+  const battle = battleOf(format, [mon('Garchomp', 'dragonclaw'), ...bench], [mon('Snorlax', 'bodyslam'), ...bench]);
+  if (battle.requestState === 'teampreview') battle.makeChoices('default', 'default');
+  for (const side of battle.sides) {
+    for (const body of side.pokemon.slice(1)) Object.assign(body, { hp: 0, fainted: true });
+    side.pokemonLeft = 1;
+  }
+  const [mine, theirs] = battle.sides.map(side => side.active[0]!);
+  mine.sethp(Math.round(mine.maxhp / 10));
+  theirs.sethp(foeHp);
+  return { battle, mine, theirs };
+}
+
+const ROLLED: [move: string, user: string, strikes: number][] = [['bodyslam', 'Tauros', 1], ['psychic', 'Alakazam', 1], ['doublekick', 'Tauros', 2]];
+
+function meanDamage(battle: Battle, user: Pokemon, foe: Pokemon, move: string): number {
+  const steps = battle.gen > 2 ? 16 : 39;
+  let sum = 0;
+  for (let step = 0; step < steps; step++) {
+    battle.prng = new FixedDice({ quantile: (step + 0.5) / steps, chance: false });
+    sum += simDamage(battle, user, foe, move);
+  }
+  return sum / steps;
+}
+
+export function offTheMean(format: string, doubles: boolean): string[] {
+  const rolled = [...ROLLED];
+  if (!format.startsWith('gen1')) rolled.push(['seismictoss', 'Alakazam', 1]);
+  if (format.startsWith('gen2')) rolled.push(['flail', 'Tauros', 1]);
+  return rolled.flatMap(([move, species, strikes]) => {
+    const team = (name: string) => [name, ...(doubles ? ['Blissey'] : [])].map(each => set(each, ['splash'], { level: 100, evs: { hp: 32, atk: 32, def: 0, spa: 2, spd: 0, spe: 0 } }));
+    const battle = battleOf(format, team(species), team('Snorlax'));
+    (battle as { debugMode: boolean }).debugMode = false;
+    const [user, foe] = [battle.sides[0].active[0]!, battle.sides[1].active[0]!];
+    if (move === 'flail') user.hp = 1;
+    const own = singleMoveFraction(user, foe, move, battle) * foe.maxhp;
+    const game = meanDamage(battle, user, foe, move) * strikes;
+    return game && Math.abs(own - game) <= 0.025 * game + 1 ? [] : [`${move}: static ${own.toFixed(1)}, mean of the rolls ${game.toFixed(1)}`];
+  });
 }
