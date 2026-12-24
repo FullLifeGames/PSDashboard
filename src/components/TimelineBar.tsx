@@ -1,6 +1,5 @@
 import { sliderMax, variationTip } from '../lib/timeline';
 import type { TimelinePosition, VariationSpan, ViewLine } from '../lib/timeline';
-import { mainLineTarget } from './timeline-target';
 
 interface TimelineBarProps {
   viewT0: boolean;
@@ -12,12 +11,10 @@ interface TimelineBarProps {
   atEndPosition: boolean;
   viewingVariation: boolean;
   variationEnded?: boolean;
-  branching: boolean;
-  /** A new game's tip waiting for its replacement: the slider counts it, the variation's chrome stays away. */
+  /** A new game's tip waiting for its replacement: the slider counts it, the variation's stripe stays away. */
   idle?: boolean;
   onNavigate: (position: TimelinePosition) => void;
   onGraphSelectLine: (turn: number) => void;
-  onDiscard: () => void;
 }
 
 function VariationStripe({ variationSpan, maxTurn }: { variationSpan: VariationSpan; maxTurn: number }) {
@@ -51,27 +48,6 @@ function TimelinePositionLabel({ viewT0, viewTurn, variationSpan, maxTurn, endSn
           T<strong style={{ color: '#fff' }}>{viewTurn}</strong>/{total}
         </>
       )}
-    </span>
-  );
-}
-
-function TimelineLineChip({ viewTurn, variationSpan, maxTurn, viewingVariation, onNavigate }: Pick<TimelineBarProps,
-  'viewTurn' | 'maxTurn' | 'viewingVariation' | 'onNavigate'> & { variationSpan: VariationSpan }) {
-  return (
-    <span className="ps-line-chip" role="group" aria-label="Line selector">
-      <button
-        type="button"
-        className={!viewingVariation ? 'on-main' : ''}
-        onClick={() => onNavigate(mainLineTarget(viewTurn, maxTurn))}
-      >Main line</button>
-      <button
-        type="button"
-        className={viewingVariation ? 'on-vari' : ''}
-        onClick={() => onNavigate({
-          turn: Math.min(Math.max(viewTurn, variationSpan.startTurn + 1), variationTip(variationSpan)),
-          line: 'variation',
-        })}
-      >Variation</button>
     </span>
   );
 }
@@ -122,7 +98,7 @@ function TimelineBackControls({ viewT0, viewTurn, viewLine, onNavigate, onGraphS
 }
 
 export function TimelineBar(props: TimelineBarProps) {
-  const { viewT0, viewTurn, viewLine, variationSpan, maxTurn, branching, idle = false, onNavigate, onGraphSelectLine, onDiscard } = props;
+  const { viewT0, viewTurn, viewLine, variationSpan, maxTurn, idle = false, onNavigate, onGraphSelectLine } = props;
   return (
     <div className="ps-branch-bar">
       <span style={{ fontSize: 11, fontWeight: 'bold', whiteSpace: 'nowrap', color: '#cde' }}>Timeline</span>
@@ -145,29 +121,6 @@ export function TimelineBar(props: TimelineBarProps) {
         viewingVariation={props.viewingVariation}
         variationEnded={props.variationEnded}
       />
-      {/* The chip stays put while a variation exists: hiding it outside the covered turns made the bar jump. */}
-      {(variationSpan !== null || branching) && !idle && (
-        <div className="ps-branch-bar-vari">
-          {variationSpan !== null && (
-            <TimelineLineChip
-              viewTurn={viewTurn}
-              variationSpan={variationSpan}
-              maxTurn={maxTurn}
-              viewingVariation={props.viewingVariation}
-              onNavigate={onNavigate}
-            />
-          )}
-          <button
-            type="button"
-            className="ps-btn ps-btn-red"
-            onClick={onDiscard}
-            title="Drops every played variation move."
-            style={{ padding: '3px 10px', fontSize: 11 }}
-          >
-            Discard variation
-          </button>
-        </div>
-      )}
     </div>
   );
 }

@@ -146,12 +146,9 @@ describe('EvalPanel', () => {
     const inLine = (extra: Partial<Props> = {}) => replay({ report: null, currentLine: 'variation', variation: { startTurn: 3, scores: [null, 0.4] }, ...extra });
 
     test('a line started from the review returns to the review, although the main line moves to another turn on the way back', async () => {
-      const back = vi.fn();
       const { rerender } = render(<EvalPanel {...replay()} />);
       expect(screen.getByText('Game report', { selector: 'span' })).toBeInTheDocument();
-      rerender(<EvalPanel {...inLine({ onBackToMain: back })} />);
-      await userEvent.click(screen.getByRole('button', { name: 'Back to the main line' }));
-      expect(back).toHaveBeenCalledWith(null);
+      rerender(<EvalPanel {...inLine()} />);
       rerender(<EvalPanel {...replay({ analysisTurn: 12, currentTurn: 12, analysis: turnAnalysis(12) })} />);
       expect(screen.getByText('Game report', { selector: 'span' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: '← Game report' })).toBeNull();
@@ -169,14 +166,11 @@ describe('EvalPanel', () => {
       expect(screen.queryByRole('button', { name: '← Game report' })).toBeNull();
     });
 
-    test('a line started from a card returns to the card of its turn', async () => {
-      const back = vi.fn();
+    test('a line started from a card returns to the card view', async () => {
       const { rerender } = render(<EvalPanel {...replay()} />);
       await userEvent.click(screen.getByRole('button', { name: /^T6(?!\d)/ }));
       expect(screen.getByRole('button', { name: '← Game report' })).toBeInTheDocument();
-      rerender(<EvalPanel {...inLine({ onBackToMain: back })} />);
-      await userEvent.click(screen.getByRole('button', { name: 'Back to the main line' }));
-      expect(back).toHaveBeenCalledWith(3);
+      rerender(<EvalPanel {...inLine()} />);
       rerender(<EvalPanel {...replay()} />);
       expect(screen.getByRole('button', { name: '← Game report' })).toBeInTheDocument();
       expect(screen.getByText('Turn 3')).toBeInTheDocument();

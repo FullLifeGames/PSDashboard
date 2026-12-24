@@ -53,7 +53,7 @@ test('Gen 9 OU: paste, Start at Team Preview, pick leads, play a turn by hand, r
   await pickMove(page, 'p2a', 'Protect');
   await page.locator('.ps-dock .ps-execute-btn').click();
   await expect(page.getByText('T2/')).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByText(/Variation tip: Turn/)).toHaveCount(0);
+  await expect(page.locator('.ps-topbar-position')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Discard variation' })).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByText('Variation moves')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ps-replay-interceptor:games') ?? '[]').length)).toBe(1);
@@ -221,7 +221,7 @@ test('the Game menu copies a game\'s link at Team Preview and on the main line; 
     await expect(page.getByRole('button', { name: 'Discard variation' })).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByRole('group', { name: 'Line selector' })).toHaveCount(0);
     await expect(page.getByText('Variation moves')).toHaveCount(0);
-    await expect(page.getByText(/Variation tip: Turn/)).toHaveCount(0);
+    await expect(page.locator('.ps-topbar-position')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Copy Share Link' })).toHaveCount(0);
   };
   await noChrome();

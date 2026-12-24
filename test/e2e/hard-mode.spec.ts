@@ -93,7 +93,7 @@ async function clickEngineMove(page: Page, guard: SearchGuard, turn: number): Pr
   guard.pause();
   const panel = page.locator('.ps-main-right .ps-eval-panel');
   await panel.locator('.ps-eval-column').first().locator('button.ps-eval-choice').first().click();
-  await expect(page.getByText(/Variation tip: Turn/)).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('.ps-topbar-position')).toBeVisible({ timeout: 90_000 });
   const history = variationPanel(page);
   await expect(history).toContainText(`Turn ${turn}`, { timeout: 90_000 });
   return (await history.textContent()) ?? '';

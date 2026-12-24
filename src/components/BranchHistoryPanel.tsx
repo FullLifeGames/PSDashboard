@@ -22,6 +22,7 @@ interface Props {
   onNavigate?: (position: TimelinePosition) => void;
   ended?: boolean;
   slots?: BranchHistorySlots;
+  children?: ReactNode;
 }
 
 const cellReset = {
@@ -191,7 +192,7 @@ function HistoryList({ branchStartTurn, history, snapshots, currentPosition, onN
 }
 
 /** The caller keys it by the variation's start turn: each variation starts closed. */
-export function BranchHistoryPanel({ ended = false, slots, ...props }: Props) {
+export function BranchHistoryPanel({ ended = false, slots, children, ...props }: Props) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const { history, onNavigate } = props;
@@ -201,7 +202,8 @@ export function BranchHistoryPanel({ ended = false, slots, ...props }: Props) {
     slots?.onOpenChange?.(!open);
   };
   return (
-    <div className="ps-panel" style={{ marginTop: 8, flex: '0 0 auto' }}>
+    <div className="ps-panel ps-variation-panel" style={{ marginTop: 8, flex: '0 0 auto' }}>
+      {children}
       <div className="ps-history-line">
         <button
           type="button" className="ps-eval-analysis-toggle ps-history-toggle" aria-expanded={open} aria-controls={bodyId}
@@ -209,7 +211,6 @@ export function BranchHistoryPanel({ ended = false, slots, ...props }: Props) {
         >
           {open ? '▾' : '▸'} Variation moves{turnEntries > 0 && ` · ${turnEntries} ${turnEntries === 1 ? 'turn' : 'turns'}`}
         </button>
-        {slots && <span className="ps-history-actions">{slots.actions}</span>}
       </div>
       {slots?.status(open)}
       <div id={bodyId} hidden={!open}>
