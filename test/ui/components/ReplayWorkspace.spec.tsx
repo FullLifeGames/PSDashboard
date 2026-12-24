@@ -7,7 +7,7 @@ import type { AppController } from '../../../src/hooks/useAppController';
 import { replayData, type ReplayKind } from '../fixtures/replay';
 import { stubReplayFetch } from '../fixtures/network';
 import { realReplayWorkerClient } from '../fixtures/worker';
-import { keepVariation, loadKeptVariation } from '../../../src/lib/kept-variation-store';
+import { historyOfKept, keepVariation, loadKeptVariation } from '../../../src/lib/kept-variation-store';
 
 const worker = vi.hoisted(() => ({ current: null as null | ReturnType<typeof import('../fixtures/worker').realReplayWorkerClient> }));
 vi.mock('../../../src/hooks/useReplayWorker', () => ({ useReplayWorker: () => worker.current!.client }));
@@ -90,6 +90,40 @@ describe('ReplayWorkspace: the kept variation', () => {
     await waitFor(() => expect(bar()).toBeNull());
     expect(app().board.timeline.variationSpan).toMatchObject({ startTurn: 2, length: turns });
   }, 120_000);
+
+  test.each([
+    ['singles', 2, ['Swords Dance'], ['Sucker Punch']],
+    ['doubles', 1, ['Protect', 'Protect'], ['Protect', 'Protect']],
+  ] as const)('%s: Restore over another open variation asks first; Cancel leaves both as they were', async (kind, start, p1, p2) => {
+    const replay = replayData(kind);
+    const entryAt = (turnNumber: number) => ({ turnNumber, kind: 'turn' as const, p1SlotChoices: p1.map(move), p2SlotChoices: p2.map(move) });
+    keepVariation(replay.id, {
+      version: 1, startTurn: start, entries: [entryAt(start)], turns: 1, updatedAt: 0, logLength: replay.log.length, tipHp: '',
+    });
+    const { app } = await mountLoaded(kind);
+    const stored = loadKeptVariation(replay.id);
+    await act(async () => {
+      await app().board.deviation.restoreVariation({
+        startTurn: 1, history: historyOfKept([entryAt(1), entryAt(2)]), prefill: { p1Choices: [], p2Choices: [] }, pinnedTeams: null,
+      });
+    });
+    await waitFor(() => expect(app().ctx.branch.history).toHaveLength(2), { timeout: 60_000 });
+    const open = app().ctx.branch.history;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Restore variation' }));
+    const question = screen.getByRole('alertdialog');
+    expect(question).toHaveTextContent('Restore variation: replace the existing variation from turn 1 (2 turns)?');
+    await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(app().ctx.branch.history).toBe(open);
+    expect(loadKeptVariation(replay.id)).toEqual(stored);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Restore variation' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Replace' }));
+    await waitFor(() => expect(app().ctx.branch.history).toHaveLength(1), { timeout: 60_000 });
+    expect(app().board.timeline.variationSpan).toMatchObject({ startTurn: start, length: 1 });
+    await waitFor(() => expect(bar()).toBeNull());
+  }, 180_000);
 
   test('Discard on the bar asks first, then deletes', async () => {
     keep(2);

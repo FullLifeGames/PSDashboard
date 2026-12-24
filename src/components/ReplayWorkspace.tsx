@@ -11,6 +11,7 @@ import { ConfirmBanner } from './ConfirmBanner';
 import { KeptVariationBar } from './KeptVariationBar';
 import { useLayoutHeight } from '../hooks/useLayoutHeight';
 import { useDiscardAsk } from '../hooks/useDiscardAsk';
+import { replaceVariationMessage } from '../hooks/useAskReplace';
 import { turnEntryCount } from '../lib/variation-turns';
 import { WorkspaceEvalColumn } from './WorkspaceEvalColumn';
 import type { AppController } from '../hooks/useAppController';
@@ -228,17 +229,27 @@ function KeptVariationSlot({ app }: { app: AppController }) {
   const { restore, note } = app.board.keptRestore;
   const discard = useDiscardAsk(offer?.turns ?? 0, drop);
   const { usageStats, setAssumptions } = app.ctx.smogon;
+  const open = idleTip(app) ? null : app.board.timeline.variationSpan;
+  const [asked, setAsked] = useState(false);
+  if (asked && !(offer && open)) setAsked(false);
   return (
     <>
       {offer && (
         <KeptVariationBar
           record={offer}
           disabled={app.board.deviation.branchPreparing || usageStats.loading || setAssumptions.loading}
-          onRestore={restore}
+          onRestore={open ? () => setAsked(true) : restore}
           onDiscard={discard.request}
         />
       )}
       {discard.question && <ConfirmBanner message={discard.question.message} proceedLabel="Discard variation" onProceed={discard.question.proceed} onCancel={discard.question.cancel} />}
+      {asked && open && (
+        <ConfirmBanner
+          message={replaceVariationMessage('Restore variation', open)}
+          onProceed={() => { setAsked(false); restore(); }}
+          onCancel={() => setAsked(false)}
+        />
+      )}
       {note && <WorkspaceAlert text={note} />}
     </>
   );

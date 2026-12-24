@@ -4,7 +4,7 @@ import type { KeptGuard } from './useKeptVariation';
 
 type Span = { startTurn: number; length: number } | null;
 
-function replaceVariationMessage(leadIn: string, span: { startTurn: number; length: number }): string {
+export function replaceVariationMessage(leadIn: string, span: { startTurn: number; length: number }): string {
   const turnCount = span.length;
   return `${leadIn}: replace the existing variation ` +
     `from turn ${span.startTurn} (${turnCount} ${turnCount === 1 ? 'turn' : 'turns'})?`;
