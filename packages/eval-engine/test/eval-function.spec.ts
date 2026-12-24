@@ -251,7 +251,7 @@ describe('evaluatePosition', () => {
     trickroom.field.addPseudoWeather('trickroom', trickroom.sides[0].active[0]!);
 
     expect(evaluatePosition(hazardous)).toBeCloseTo(0.7446947493564187, 6);
-    expect(evaluatePosition(races)).toBeCloseTo(0.9722131704913529, 6);
+    expect(evaluatePosition(races)).toBeCloseTo(0.9706021608569212, 6);
     expect(evaluatePosition(trickroom)).toBeCloseTo(0.1243530017715962, 6);
   });
 

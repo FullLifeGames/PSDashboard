@@ -5,6 +5,7 @@ import { createMatchupCache, expectedHit, pairThreat, threatGetter, boostedFract
 import { battleOf, powerInTurn } from './power-oracle';
 import { combinedOptionHints } from '../src/search/hints';
 import { ScriptedPRNG } from '../src/forward/scripted-prng';
+import { meanShare } from './damage-board';
 import { active, set } from './move-oracle';
 import { doublesRoot } from './pair-battles';
 import { hazardEntryFraction } from '../src/score/hazards';
@@ -339,7 +340,7 @@ function simDamage(format: string, attacker: PokemonSet[], defender: PokemonSet[
   const before = target.hp;
   battle.choose('p1', p1);
   battle.choose('p2', p2);
-  return before - target.hp;
+  return (before - target.hp) * meanShare(battle);
 }
 
 // The static's formula skips the sim's rounding steps, so the fraction is near the sim's damage, not equal.

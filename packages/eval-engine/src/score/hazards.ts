@@ -36,8 +36,7 @@ function hazardLayers(side: Side): { hasRocks: boolean; spikesLayers: number; ha
   return { hasRocks, spikesLayers, hasToxicSpikes, hasWeb };
 }
 
-// The sim's grounding, except that a benched Levitate mon counts as airborne (the sim ignores an inactive ability,
-// but entry pricing is about the moment it becomes active).
+// Unlike the sim, which ignores an inactive ability, entry pricing reads a benched Levitate mon as airborne.
 function entryGrounded(pokemon: Pokemon, battle: Battle): boolean {
   const gravityActive = !!battle.field.pseudoWeather['gravity'];
   return !!pokemon.isGrounded() &&

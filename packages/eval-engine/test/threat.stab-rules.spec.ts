@@ -3,6 +3,7 @@ import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { singleMoveFraction, pairThreat as pairThreatFromThreatRetype } from '../src/score/threat';
 import { landedMove } from '../src/score/move-facts';
 import { ScriptedPRNG } from '../src/forward/scripted-prng';
+import { meanShare } from './damage-board';
 import { active, set, clickTera, singles } from './move-oracle';
 import { battleOf } from './power-oracle';
 import { createMatchupCache, evaluatePosition, type StaticRuleset, pairThreat, unansweredMons } from '../src/eval-function';
@@ -26,7 +27,7 @@ function turns(format: string, attacker: PokemonSet, defender: PokemonSet, id: s
     const before = target.hp;
     battle.choose('p1', choice);
     battle.choose('p2', 'move 1');
-    const dealt = before - target.hp;
+    const dealt = (before - target.hp) * meanShare(battle);
     target.hp = target.maxhp;
     return [ours, dealt];
   });
@@ -86,7 +87,7 @@ describe('STAB by the rules after a Tera click', () => {
     battle.choose('p2', 'move 1');
     const firstHit = battle.log.slice(from).find(line => line.startsWith('|-damage|p2a'))!;
     // A hit of a few HP: the sim's integer steps weigh more than 3 %, the 60 floor would read four times as much.
-    expect(Math.abs(perHit - (target.maxhp - Number(firstHit.split('|')[3].split('/')[0])))).toBeLessThan(2);
+    expect(Math.abs(perHit - (target.maxhp - Number(firstHit.split('|')[3].split('/')[0])) * meanShare(battle))).toBeLessThan(2);
   });
 
   test('doubles: Tera Ground High Horsepower into one foe of two', () => {
@@ -102,7 +103,7 @@ describe('STAB by the rules after a Tera click', () => {
     const before = target.hp;
     battle.choose('p1', 'move 1 1 terastallize, move 1');
     battle.choose('p2', 'move 1, move 1');
-    expectNear([ours, before - target.hp], 'doubles Tera Ground High Horsepower');
+    expectNear([ours, (before - target.hp) * meanShare(battle)], 'doubles Tera Ground High Horsepower');
   });
 });
 

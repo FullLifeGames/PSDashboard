@@ -14,6 +14,10 @@ _Avoid_: roll (outside "damage roll"), RNG call
 The die that sets a hit's damage to one step between 85 and 100 percent: 16 steps from Gen 3 on, 39 in Gens 1 and 2.
 _Avoid_: roll
 
+**Average hit**:
+A hit at the mean of its damage roll, without a chance crit: what the static evaluation counts for every damaging move that rolls.
+_Avoid_: expected damage, mean roll
+
 **Logged dice**:
 The dice of a replay turn as its log shows them, among them each hit of a multi-accuracy chain, the random target and the drag. The reconstruction forces them, so a rebuilt turn shows what the log shows.
 _Avoid_: logged rolls

@@ -24,13 +24,13 @@ import { battleOf } from './power-oracle';
 const SETTINGS: EvalSettings = { depth: 1, samples: 3, tera: false, prove: false };
 const PROBE_SETTINGS: EvalSettings = { depth: 1, samples: 1, tera: false };
 
-const scene = (p1Moves: string[]): string => {
-  const p1 = [set('Gengar', p1Moves)];
+const scene = (p1Moves: string[], gengar: Partial<PokemonSet> = {}): string => {
+  const p1 = [set('Gengar', p1Moves, gengar)];
   const p2: PokemonSet[] = [set('Magikarp', ['splash']), set('Skarmory', ['roost', 'bravebird']), set('Skarmory', ['roost', 'bravebird'])];
   return JSON.stringify(State.serializeBattle(battleOf('gen9customgame', p1, p2)));
 };
 const ROLLING = scene(['focusblast', 'substitute']);
-const SURE = scene(['hex', 'substitute']);
+const SURE = scene(['hex', 'substitute'], { nature: 'Modest' });
 
 type Trend = (ctx: { root: ReturnType<typeof createRootPosition>; cache: ReturnType<typeof createMatchupCache>; p1Choice: string; p2Choice: string; value: number; first: ReturnType<typeof createRootPosition> }) => number;
 
@@ -91,8 +91,8 @@ describe('the trend probe reads the cell from its base draws', () => {
     expect(cell.baseDraws).toEqual([{ index: 0 }]);
     const searched = evs(searchPosition(SURE, SETTINGS));
     expect(searched).toHaveLength(old.after.length);
-    expect(old.after[0]).toBeCloseTo(0.6442830097942294, 9);
-    expect(searched[0]).toBeCloseTo(0.6429979102678209, 9);
+    expect(old.after[0]).toBeCloseTo(0.5786855909546673, 9);
+    expect(searched[0]).toBeCloseTo(0.5775629425099719, 9);
   });
 
   test('a cell priced by its dice probes its seed\'s child against that child\'s own leaf', () => {

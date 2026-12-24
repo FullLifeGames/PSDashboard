@@ -4,6 +4,10 @@ import { createMatchupCache, evaluatePosition } from '../src/eval-function';
 import { matchupTerms } from '../src/score/matchup';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { advancePosition, createRootPosition, type SimPosition } from '../src/forward-model';
+import { boundaryEvent } from '../src/ko-odds';
+import { lastPairRace, lastPairValue } from '../src/score/last-pair';
+import { unansweredMons } from '../src/score/unanswered';
+import { PAIR_BOARDS, pairBoard } from './damage-board';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 import { readManifest, readSerialized, reviveBattle, SWEEP_SEED } from './relation-checks';
@@ -118,5 +122,47 @@ describe('a weaker Great Tusk never stands better against a Dondozo that rests',
     const [before, after] = [read(healthy), read(weak)];
     expect(after.coverage).toBeLessThanOrEqual(before.coverage + TOLERANCE);
     expect(after.value).toBeLessThanOrEqual(before.value + TOLERANCE);
+  });
+});
+
+describe.each(PAIR_BOARDS)('a knockout counts in the race when at least half the damage rolls bring it: $name', ({ format, ruleset, few, most }) => {
+  const read = ({ hp, rolls }: { hp: number; rolls: number }) => {
+    const { battle, mine, theirs } = pairBoard(format, hp);
+    expect(boundaryEvent(battle, mine, theirs, 'dragonclaw')?.normalKillRolls).toBe(rolls);
+    const cache = createMatchupCache(ruleset);
+    const race = lastPairRace(battle, cache)!;
+    return { matchup: matchupTerms(battle, cache).matchup, lastPair: lastPairValue(race), unanswered: unansweredMons(battle, cache) };
+  };
+
+  test('the pair is Snorlax\'s where 2 of 16 rolls take it', () => {
+    const { matchup, lastPair, unanswered } = read(few);
+    expect(matchup).toBeLessThan(0);
+    expect(lastPair).toBeLessThan(0);
+    expect([unanswered.p1, unanswered.p2]).toEqual([[], ['Snorlax']]);
+  });
+
+  test(`the pair is Garchomp's where ${most.rolls} of 16 rolls take Snorlax`, () => {
+    const { matchup, lastPair, unanswered } = read(most);
+    expect(matchup).toBeGreaterThan(0);
+    expect(lastPair).toBeGreaterThan(0);
+    expect([unanswered.p1, unanswered.p2]).toEqual([['Garchomp'], []]);
+  });
+});
+
+describe('a tracked pair alone on the board reads the winner the dice give', () => {
+  test.each([
+    ['VGC 2629783504 turn 3, Flutter Mane takes Lunala with 4 of 16 rolls', 'gen9vgc2026regi-2629783504-t3', 'Flutter Mane', 'Lunala', -1],
+    ['Doubles OU 2660802611 turn 2, Landorus beats Ogerpon-Hearthflame', 'gen9doublesou-2660802611-t2', 'Landorus', 'Ogerpon-Hearthflame', 1],
+    ['Champions VGC 2634199230 turn 5, Grimmsnarl falls to Maushold', 'gen9championsvgc2026regmbbo3-2634199230-t5', 'Grimmsnarl', 'Maushold-Four', -1],
+  ] as const)('%s', (_scene, file, mine, theirs, winner) => {
+    const entry = readManifest().find(each => each.file === `positions/${file}.json`)!;
+    const battle = reviveBattle(readSerialized(entry), entry.ruleset);
+    [mine, theirs].forEach((species, index) => {
+      const side = battle.sides[index]!;
+      for (const body of side.pokemon) if (body.species.name !== species) Object.assign(body, { hp: 0, fainted: true });
+      side.pokemonLeft = 1;
+      expect(side.pokemon.filter(body => !body.fainted)).toHaveLength(1);
+    });
+    expect(Math.sign(matchupTerms(battle, createMatchupCache(entry.ruleset)).matchup)).toBe(winner);
   });
 });

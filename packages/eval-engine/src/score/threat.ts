@@ -4,7 +4,7 @@ import { shiftsPriority } from '../sim-ask/index.ts';
 import { DamageContext, groundedIn } from './damage-context.ts';
 import { landingChance } from './move-accuracy.ts';
 import { damageModifiers } from './damage-modifiers.ts';
-import { damageStep, secondStrike, stepKey } from './damage-step.ts';
+import { averageRoll, damageStep, secondStrike, stepKey } from './damage-step.ts';
 import {
   abilityStab, keyedAnswers, landedKey, landedOrCatalog, stagedLanded, stagedPower, traitsOf, type Landed,
 } from './move-facts.ts';
@@ -186,7 +186,7 @@ function landedFraction(attacker: Pokemon, defender: Pokemon, move: DexMove, use
     ? level * 60
     : level * use.basePower * (use.powerMult ?? 1) * asked.power;
   const damage = ((powered * atk / def) * asked.stat * asked.early * before / 50 + 2) * stab * 2 ** typeMod * asked.late * after * (use.landing ?? 1);
-  return damage / defender.maxhp;
+  return damage * averageRoll(context, move) / defender.maxhp;
 }
 
 /** The threat of one direction; threatGetter passes what the memo key already read (`known`, usable slots). */

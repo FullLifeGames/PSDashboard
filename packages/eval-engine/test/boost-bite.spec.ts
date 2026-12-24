@@ -95,7 +95,9 @@ describe('boostsBiting, singles', () => {
   test('two healers, a foe that heals past the third boosted hit: 0; the same foe without its heal: in full', () => {
     const read = (foeMoves: string[]) => {
       const battle = battleOf(SINGLES, [set('Garchomp', ['crunch', 'recover'])], [clefable('No Ability', foeMoves)]);
-      battle.sides[0].active[0]!.boosts.atk = 2;
+      const [attacker, foe] = [battle.sides[0].active[0]!, battle.sides[1].active[0]!];
+      attacker.boosts.atk = 2;
+      foe.sethp(biteHp(battle, attacker, foe, 5.6));
       return evalFeatures(battle);
     };
     const [heals, control] = [read(['softboiled', 'splash']), read(['splash'])];
@@ -175,7 +177,9 @@ describe('boostsBiting, doubles', () => {
   test('two healers in front of each other, a foe that heals past the third boosted hit: 0 for that foe', () => {
     const read = (foeMoves: string[]) => {
       const battle = battleOf(DOUBLES, [set('Garchomp', ['crunch', 'recover']), splash('Snorlax')], [clefable('No Ability', foeMoves), clefable('Unaware')]);
-      battle.sides[0].active[0]!.boosts.atk = 2;
+      const [attacker, foe] = [battle.sides[0].active[0]!, battle.sides[1].active[0]!];
+      attacker.boosts.atk = 2;
+      foe.sethp(biteHp(battle, attacker, foe, 5.6));
       return evalFeatures(battle);
     };
     const [heals, control] = [read(['softboiled', 'splash']), read(['splash'])];

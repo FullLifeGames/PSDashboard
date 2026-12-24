@@ -4,7 +4,7 @@ import { loadSimMods } from '../src/forward/sim-mods';
 import { damageHooks } from '../src/score/damage-hooks';
 import { axisFraction, boostedFraction, createMatchupCache, pairThreat, singleMoveFraction, threatGetter, type MatchupCache } from '../src/score/threat';
 import {
-  abilitiesOf, allOf, BEST_STATS, boardOf, entriesOf, holding, movesFor, place, sampleMoves, simDamage, slotsOf, sourceOf, topRolls, typedMoves, VIEWS, waysPast,
+  abilitiesOf, allOf, BEST_STATS, boardOf, entriesOf, holding, movesFor, place, offTheMean, sampleMoves, simDamage, slotsOf, sourceOf, averageRolls, typedMoves, VIEWS, waysPast,
   type Board, type Entry, type Seat, type Way,
 } from './damage-board';
 import { categoryAtUse, FixedDice, picksItsCategory } from '../src/sim-ask';
@@ -182,7 +182,7 @@ const ROWS: Row[] = [
 describe('reported scenes, against the simulator\'s own damage', () => {
   test.each(ROWS)('$title', ({ format, mine, foes, move, factor, set: setUp, against }) => {
     const battle = battleOf(format, mine, foes);
-    topRolls(battle);
+    averageRolls(battle);
     const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
     setUp?.(battle);
     const hits = () => [singleMoveFraction(user, foe, move, battle) * foe.maxhp, simDamage(battle, user, foe, move)];
@@ -479,7 +479,7 @@ const CATEGORY_AND_BOND: Scene9[] = [
 
 function sceneOf({ user, foe, partner, set: setUp }: Scene9, format: string): Battle {
   const battle = battleOf(format, [user, partner ?? splash('Blissey')], [foe, splash('Blissey')]);
-  topRolls(battle);
+  averageRolls(battle);
   setUp?.(battle);
   return battle;
 }
@@ -598,7 +598,7 @@ describe('a move that hits several Pokémon', () => {
     { ...board, move: 'earthquake', fallen: 'a foe' as const, share: 0.75 }, { ...board, move: 'earthquake', fallen: 'a foe and the ally' as const, share: 1 },
   ]))('$name: $move with $fallen fallen reads $share of the full hit, as the simulator deals it', ({ format, move, fallen, share }) => {
     const battle = doublesBoard(format);
-    topRolls(battle);
+    averageRolls(battle);
     const [[user, ally], [foe, foeAlly]] = battle.sides.map(side => side.active);
     const cache = createMatchupCache('standard');
     user.moveSlots = [{ id: move, pp: 5 }] as Pokemon['moveSlots'];
@@ -629,11 +629,17 @@ describe('a move that hits several Pokémon', () => {
 
   test.each([['Scarlet/Violet', 'gen9customgame'], ['Champions', 'gen9championscustomgame']])('singles, %s: Heat Wave and Earthquake read the whole hit', (_name, format) => {
     const battle = battleOf(format, [splash('Charizard'), splash('Garchomp')], [splash('Venusaur'), splash('Garchomp')]);
-    topRolls(battle);
+    averageRolls(battle);
     const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
     for (const move of ['heatwave', 'earthquake']) {
       const [own, game] = [singleMoveFraction(user, foe, move, battle) * foe.maxhp, simDamage(battle, user, foe, move)];
       expect(Math.abs(own - game) / game).toBeLessThan(0.05);
     }
+  });
+});
+
+describe('the static hit is the average of the simulator\'s own damage rolls', () => {
+  test.each([{ name: 'gen 1 singles', format: 'gen1customgame', doubles: false }, ...VIEWS])('$name', ({ format, doubles }) => {
+    expect(offTheMean(format, doubles)).toEqual([]);
   });
 });

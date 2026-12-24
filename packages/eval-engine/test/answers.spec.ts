@@ -319,7 +319,7 @@ describe('a round that changes the best row sends the new row through one more v
     const trees = await Promise.all([0, 1].map(offset => mctsTreeSearch(position.serialized, settings, offset)));
     const merged = mergeMctsTrees(trees);
     const choices = merged.matrix!.p1Choices!;
-    const target = choices.indexOf('move uturn 1, move earthpower 1');
+    const target = choices.indexOf('move uturn 2, move terastarstorm');
     expect(merged.perSide.p1[0].choice).not.toBe(choices[target]);
     const lead = { ...merged, perSide: { ...merged.perSide, p1: [merged.perSide.p1.find(entry => entry.choice === choices[target])!] } };
     expect(starvedSupportCells(trees, lead, {}).some(job => job.i === target)).toBe(true);
