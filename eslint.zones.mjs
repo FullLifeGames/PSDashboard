@@ -40,7 +40,7 @@ export const importZones = [
   {
     ...zone(['test/regression/**/*.ts'], '^(\\.\\./)+packages/',
       'Root specs import the packages by name (@fulllifegames/replay-core, @fulllifegames/eval-engine); only the measurement chains read package internals.'),
-    ignores: ['test/regression/eval-calibration.spec.ts', 'test/regression/eval-fit.spec.ts', 'test/regression/fit-families.ts',
+    ignores: ['test/regression/eval-calibration.spec.ts', 'test/regression/eval-fit.spec.ts', 'test/regression/fit-families.ts', 'test/regression/fit-families.spec.ts',
       'test/regression/endgame-truth.spec.ts',
       'test/regression/eval-sim-fast-setting.spec.ts', 'test/regression/forced-reconstruction.spec.ts',
       'test/regression/forced-reconstruction-support.ts', 'test/regression/bank-reconstruction-rows.spec.ts',

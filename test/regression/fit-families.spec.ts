@@ -23,7 +23,11 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-
+import type { Battle } from '@pkmn/sim';
+import { createMatchupCache, EVAL_WEIGHTS, evalFeatures, type StaticRuleset } from '../../packages/eval-engine/src/eval-function';
+import { battleFaintedFraction, leafValue } from '../../packages/eval-engine/src/search/leaf';
+import { set } from '../../packages/eval-engine/test/move-oracle';
+import { battleOf } from '../../packages/eval-engine/test/power-oracle';
 
 const K = { singles: { k0: 2.28, k1: 1.49 }, doubles: { k0: 2.98, k1: 0.88 } };
 const leaf = (tanh: number, doubles: boolean, ff: number) => {
@@ -320,6 +324,77 @@ describe('fit families', () => {
       expect(liftHolds(hold, ['boosts'])).toEqual({ shared: ['trickRoom', 'choiceMismatch'], doubles: [] });
       expect(liftHolds(hold, [])).toEqual(hold);
       expect(liftHolds(hold, ['pairFocus'])).toEqual(hold);
+    });
+  });
+});
+
+function capturedRow(format: string, ruleset: StaticRuleset, id: string, faintedPerSide: number): string {
+  const mon = (species: string, extra = {}) => set(species, ['splash', 'tackle'], extra);
+  const battle: Battle = battleOf(format,
+    [mon('Gliscor', { ability: 'Poison Heal', item: 'Toxic Orb' }), mon('Garchomp'), mon('Clefable'), mon('Blissey')],
+    [mon('Garchomp'), mon('Snorlax'), mon('Toxapex'), mon('Clefable')]);
+  battle.sides[0].pokemon[0].setStatus('tox', null, null, true);
+  for (const side of battle.sides) {
+    for (const lost of side.pokemon.slice(side.pokemon.length - faintedPerSide)) {
+      lost.hp = 0;
+      lost.fainted = true;
+    }
+  }
+  const cache = createMatchupCache(ruleset);
+  const features = evalFeatures(battle, cache);
+  const scale = EVAL_WEIGHTS.scale / (4 * (EVAL_WEIGHTS.alive + EVAL_WEIGHTS.hp));
+  return JSON.stringify({
+    id, turn: 2 + faintedPerSide, tranche: 'fit-ladder', phase: 'early', gameType: battle.gameType === 'doubles' ? 'doubles' : 'singles',
+    score: leafValue(battle, cache), faintedFraction: battleFaintedFraction(battle), p1Won: true, lastPair: false,
+    g: FIT_FEATURE_KEYS.map(key => features[key] * scale),
+  });
+}
+
+function dumpedRows(...lines: string[]): FamilySample[] {
+  const dump = join(mkdtempSync(join(tmpdir(), 'fit-families-')), 'merged.jsonl');
+  writeFileSync(dump, `${lines.join('\n')}\n`);
+  return dumpSamples([dump], () => ['a', 'b']);
+}
+
+describe('standard singles starts from the phase form of its static', () => {
+  const options = { seeds: 1, folds: 2, draws: 2, minGames: 20 };
+  const singles = (faintedPerSide: number) => capturedRow('gen9customgame', 'standard', 'gen9ou-1', faintedPerSide);
+  const doubles = (faintedPerSide: number) => capturedRow('gen9doublescustomgame', 'standard', 'gen9doublesou-1', faintedPerSide);
+
+  test('captured rows of both game types pass the identity check at fainted share 0 and 0.5', () => {
+    const rows = dumpedRows(singles(0), singles(2), doubles(0), doubles(2));
+    expect(rows.map(row => row.faintedFraction)).toEqual([0, 0.5, 0, 0.5]);
+    expect(rows[0].g[FIT_FEATURE_KEYS.indexOf('statusFix')]).not.toBe(0);
+    const reports = familyReports(rows, FIT_FEATURE_KEYS, fitFamilies(), () => K, options, leaf);
+    expect(reports.identity).toEqual({ samples: 4, off: 0 });
+  });
+
+  test('the phase K report scores today\'s static of those rows as the engine does', () => {
+    const rows = dumpedRows(singles(0), singles(2));
+    const many = Array.from({ length: 100 }, (_, i) => ({ ...rows[i % 2], set: `s${i}`, p1Won: i % 4 < 2 }));
+    const report = phaseKReports(many, fitFamilies(), () => K, 2)['standard-singles'];
+    if (!('buckets' in report)) throw new Error('no report');
+    const brier = (row: FamilySample) => (((row.score + 1) / 2 - 1) ** 2 + ((row.score + 1) / 2) ** 2) / 2;
+    expect(report.buckets.early.brierToday).toBeCloseTo(brier(rows[0]), 12);
+    expect(report.buckets.late.brierToday).toBeCloseTo(brier(rows[1]), 12);
+  });
+
+  test('the refit prices both halves of each phase term and gives the form back with statusFix tied to bodies', () => {
+    const random = mulberry32(73);
+    const rows: FamilySample[] = Array.from({ length: 200 }, (_, i) => ({
+      game: `gen9ou-${i >> 1}`, set: `gen9ou-${i >> 1}`, gameType: 'singles', ruleset: 'standard',
+      g: Array.from({ length: FIT_FEATURE_KEYS.length }, () => (random() - 0.5) / 100), p1Won: random() < 0.5,
+      faintedFraction: random() * 0.8, score: 0, wp: true, lastPair: false, search: true,
+    }));
+    const entry = familyReports(rows, FIT_FEATURE_KEYS, fitFamilies(), () => K, { ...options, hold: FIT_HOLD }, leaf).families['standard-singles'];
+    if (!('weights' in entry)) throw new Error('no report');
+    const row = (name: string) => entry.weights.find(weight => weight.table === 'shared' && weight.name === name);
+    expect([row('bodies'), row('bodies@phase'), row('matchup'), row('matchup@phase')].map(weight => weight?.hand)).toEqual([148, 232, 137, 327]);
+    expect(row('statusFix')).toMatchObject({ hand: 0, free: false });
+    const proposed = entry.proposed.singles;
+    expect(entry.form).toEqual({
+      base: { bodies: proposed.bodies, matchup: proposed.matchup, statusFix: proposed.bodies },
+      phase: { bodies: proposed['bodies@phase'], matchup: proposed['matchup@phase'], statusFix: proposed['bodies@phase'] },
     });
   });
 });

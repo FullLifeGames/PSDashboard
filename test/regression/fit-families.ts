@@ -7,6 +7,7 @@ import {
   CHAMPIONS_DOUBLES_FEATURE_WEIGHTS, CHAMPIONS_FEATURE_WEIGHTS, DOUBLES_FEATURE_WEIGHTS, FEATURE_WEIGHTS,
   VGC_DOUBLES_FEATURE_WEIGHTS, type EvalFeatures,
 } from '../../packages/eval-engine/src/eval-function';
+import { phaseFormOf, staticFormOn, type PhaseForm } from '../../packages/eval-engine/src/score/phase-form';
 
 export type Ruleset = 'standard' | 'vgc' | 'champions';
 export type FamilyName = `${Ruleset}-${'singles' | 'doubles'}`;
@@ -104,14 +105,22 @@ export function withoutUnratedLadder<T extends { source?: 'tournament' | 'ladder
   return { kept, dropped: samples.length - kept.length };
 }
 
-export interface FamilyTables { name: string; singles: number[]; doubles: number[] }
+export interface FamilyTables {
+  name: string;
+  singles: number[];
+  doubles: number[];
+  /** The phase form of the family's static, which the singles table alone does not give. */
+  form?: PhaseForm;
+}
 
 export const FIT_FEATURE_KEYS = Object.keys(FEATURE_WEIGHTS) as (keyof EvalFeatures)[];
 
-/** The families the fit harness refits, each with today's tables. */
+/** The families the fit harness refits, each with today's tables and phase form. */
 export function fitFamilies(): FamilyTables[] {
-  const tables = (name: FamilyName, singles: Record<keyof EvalFeatures, number>, doubles: Record<keyof EvalFeatures, number>) =>
-    ({ name, singles: FIT_FEATURE_KEYS.map(key => singles[key]), doubles: FIT_FEATURE_KEYS.map(key => doubles[key]) });
+  const tables = (name: FamilyName, singles: Record<keyof EvalFeatures, number>, doubles: Record<keyof EvalFeatures, number>) => {
+    const form = staticFormOn() ? phaseFormOf(name.endsWith('-doubles'), rulesetOfFamily(name)) : null;
+    return { name, singles: FIT_FEATURE_KEYS.map(key => singles[key]), doubles: FIT_FEATURE_KEYS.map(key => doubles[key]), ...(form ? { form } : {}) };
+  };
   return [
     tables('standard-singles', FEATURE_WEIGHTS, DOUBLES_FEATURE_WEIGHTS),
     tables('standard-doubles', FEATURE_WEIGHTS, DOUBLES_FEATURE_WEIGHTS),
@@ -122,6 +131,51 @@ export function fitFamilies(): FamilyTables[] {
 }
 
 export const FIT_HOLD = { shared: ['trickRoom', 'choiceMismatch', 'boosts'], doubles: ['boosts'] };
+
+// The form gives these terms one weight (phase-form.spec.ts holds the tie), so one column fits both.
+const TIED: Partial<Record<keyof EvalFeatures, keyof EvalFeatures>> = { statusFix: 'bodies' };
+
+const tiedTerms = (form: PhaseForm) => (Object.keys(TIED) as (keyof EvalFeatures)[]).filter(key => key in form.phase).map(key => [key, TIED[key]!] as const);
+
+const freeTerms = (form: PhaseForm) => (Object.keys(form.phase) as (keyof EvalFeatures)[]).filter(key => !(key in TIED));
+
+// The base of a phase term stands in the term's column, its addend in `<term>@phase`.
+function withPhaseForm(family: FamilyTables, names: string[], samples: FamilySample[]) {
+  const { form } = family;
+  if (!form) return { names, singles: family.singles, doubles: family.doubles, samples };
+  for (const [from, into] of tiedTerms(form)) {
+    if (form.base[from] !== form.base[into] || form.phase[from] !== form.phase[into]) throw new Error(`phase form: ${from} is no longer tied to ${into}`);
+  }
+  const columns = [...names, ...freeTerms(form).map(key => `${key}@phase`).filter(name => !names.includes(name))];
+  const at = (name: string) => {
+    const index = columns.indexOf(name);
+    if (index < 0) throw new Error(`phase form: no feature named ${name}`);
+    return index;
+  };
+  const singles = columns.map((_, j) => family.singles[j] ?? 0);
+  const doubles = columns.map((_, j) => family.doubles[j] ?? 0);
+  for (const [key, base] of Object.entries(form.base)) singles[at(key)] = base;
+  for (const key of freeTerms(form)) singles[at(`${key}@phase`)] = form.phase[key]!;
+  for (const [from] of tiedTerms(form)) singles[at(from)] = 0;
+  const formed = (sample: FamilySample) => {
+    const g = columns.map((_, j) => sample.g[j] ?? 0);
+    for (const [from, into] of tiedTerms(form)) {
+      g[at(into)] += g[at(from)];
+      g[at(from)] = 0;
+    }
+    for (const key of freeTerms(form)) g[at(`${key}@phase`)] = g[at(key)] * sample.faintedFraction;
+    return { ...sample, g };
+  };
+  return { names: columns, singles, doubles, samples: samples.map(formed) };
+}
+
+function proposedForm(form: PhaseForm, proposed: Record<string, number>): PhaseForm {
+  const terms = [...freeTerms(form).map(key => [key, key] as const), ...tiedTerms(form)];
+  return {
+    base: Object.fromEntries(terms.map(([key, from]) => [key, proposed[from]])),
+    phase: Object.fromEntries(terms.map(([key, from]) => [key, proposed[`${from}@phase`]])),
+  };
+}
 
 type Refit = ReturnType<typeof refitAtKReport>;
 export function liftHolds(hold: { shared: string[]; doubles: string[] }, lifted: string[]): { shared: string[]; doubles: string[] } {
@@ -168,11 +222,11 @@ export function withModelForms(
   };
 }
 
-type FamilyReport = Refit | (Refit & { first: Refit; secondPassHeld: string[] }) | { skipped: string; games: number };
+type FamilyReport = ((Refit | (Refit & { first: Refit; secondPassHeld: string[] })) & { form?: PhaseForm }) | { skipped: string; games: number };
 
 function refitWithSecondPass(
-  atK: AtKSample[], names: string[], family: FamilyTables, k: GameTypeK, options: AtKReportOptions,
-): FamilyReport {
+  atK: AtKSample[], names: string[], family: { singles: number[]; doubles: number[] }, k: GameTypeK, options: AtKReportOptions,
+) {
   const first = refitAtKReport(atK, names, family.singles, family.doubles, k, options);
   const flagged = first.verdict.flagged;
   if (flagged.length === 0) return first;
@@ -194,9 +248,10 @@ export function familyReports(
   let skipped = 0;
   const reports: Record<string, FamilyReport> = {};
   for (const family of families) {
-    const subset = samples.filter(sample => familyOf(sample) === family.name);
-    const asCaptured = (table: number[]) => table.map((weight, j) => options.captured?.[names[j]] ?? weight);
-    const { layout, start } = layoutOf(asCaptured(family.singles), asCaptured(family.doubles));
+    const formed = withPhaseForm(family, names, samples.filter(sample => familyOf(sample) === family.name));
+    const subset = formed.samples;
+    const asCaptured = (table: number[]) => table.map((weight, j) => options.captured?.[formed.names[j]] ?? weight);
+    const { layout, start } = layoutOf(asCaptured(formed.singles), asCaptured(formed.doubles));
     const atK: AtKSample[] = subset.map(sample => ({
       g: sample.g, won: sample.p1Won, doubles: sample.gameType === 'doubles', faintedFraction: sample.faintedFraction, game: sample.set,
     }));
@@ -212,9 +267,12 @@ export function familyReports(
       if (Math.abs(expected - sample.score) > 1e-9) off++;
     });
     const games = new Set(atK.map(sample => sample.game)).size;
-    reports[family.name] = games < options.minGames
-      ? { skipped: games === 0 ? 'no games' : `${games} sets, below ${options.minGames}`, games }
-      : refitWithSecondPass(atK, names, family, kOf(rulesetOfFamily(family.name)), options);
+    if (games < options.minGames) {
+      reports[family.name] = { skipped: games === 0 ? 'no games' : `${games} sets, below ${options.minGames}`, games };
+      continue;
+    }
+    const report = refitWithSecondPass(atK, formed.names, formed, kOf(rulesetOfFamily(family.name)), options);
+    reports[family.name] = family.form ? { ...report, form: proposedForm(family.form, report.proposed.singles) } : report;
   }
   if (off > 0) throw new Error(`identity: ${off} of ${checked} captured scores differ from the start tables`);
   return { identity: { samples: checked, off, ...(skipped > 0 ? { skipped } : {}) }, families: reports };
@@ -229,12 +287,13 @@ export function phaseKReports(
 ): Record<string, PhaseKReport | { skipped: string }> {
   const reports: Record<string, PhaseKReport | { skipped: string }> = {};
   for (const family of families) {
-    const subset = samples.filter(sample => familyOf(sample) === family.name && !sample.lastPair);
+    const formed = withPhaseForm(family, FIT_FEATURE_KEYS, samples.filter(sample => familyOf(sample) === family.name && !sample.lastPair));
+    const subset = formed.samples;
     if (subset.length < 100) {
       reports[family.name] = { skipped: `${subset.length} samples, below 100` };
       continue;
     }
-    const { layout, start } = layoutOf(family.singles, family.doubles);
+    const { layout, start } = layoutOf(formed.singles, formed.doubles);
     const doubles = family.name.endsWith('-doubles');
     const outcome = subset.map(sample => ({
       score: atKScore({ g: sample.g, won: sample.p1Won, doubles, faintedFraction: sample.faintedFraction, game: sample.set }, start, layout),
