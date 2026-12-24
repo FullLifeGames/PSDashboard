@@ -42,6 +42,22 @@ describe('LeadPanel', () => {
       expect(wired.onStart).toHaveBeenCalledWith({ p1: ['Heatran'], p2: ['Weavile'] });
     });
 
+    test.each([['singles', singles, 1, null], ['VGC', doubles, 2, 4]] as const)('%s: the button under the sentence hands the current picks over, and stands disabled with its reason', async (_kind, sides, leadsPerSide, bringCount) => {
+      const onUse = vi.fn();
+      const wired = props({ ...sides, leadsPerSide, bringCount, engineLeads: { onUse, note: 'P1’s best two leads are level.' } });
+      const { rerender } = render(<LeadPanel {...wired} />);
+      const button = screen.getByRole('button', { name: "Use engine's leads" });
+      expect(button.closest('.ps-dock-status')).toHaveTextContent('P1’s best two leads are level.');
+      await userEvent.click(button);
+      expect(onUse).toHaveBeenCalledWith({ p1: sides.p1Options.slice(0, bringCount ? 3 : 1).map(o => o.species), p2: sides.p2Options.slice(0, bringCount ? 4 : 1).map(o => o.species) });
+      expect(wired.onStart).not.toHaveBeenCalled();
+      rerender(<LeadPanel {...wired} engineLeads={{ onUse: null, note: 'Analyze game ranks the leads first.' }} />);
+      expect(screen.getByRole('button', { name: "Use engine's leads" })).toBeDisabled();
+      expect(screen.getByText('Analyze game ranks the leads first.')).toBeInTheDocument();
+      rerender(<LeadPanel {...wired} engineLeads={null} />);
+      expect(screen.queryByRole('button', { name: "Use engine's leads" })).toBeNull();
+    });
+
     test('doubles: two leads per side in slot order with a, b badges', async () => {
       const wired = props({ ...doubles, leadsPerSide: 2 });
       render(<LeadPanel {...wired} />);

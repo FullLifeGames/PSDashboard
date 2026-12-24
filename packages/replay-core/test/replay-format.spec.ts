@@ -19,6 +19,7 @@ import {
   getReplayBringCount,
   getReplayDisplayFormat,
   getReplayGeneration,
+  hasTeamPreview,
   inferOpponentTeam,
   parsePastedTeam,
   parseReplayLog,
@@ -457,6 +458,12 @@ describe('header-facts', () => {
     test('singles: Battle Stadium Singles brings three, also under an id the Dex does not know', () => {
       const log = headerLog('|gametype|singles', '|gen|9', '|tier|[Gen 9] Mystery Singles', '|clearpoke', '|teampreview|3');
       expect(getReplayBringCount({ id: 'gen9mysterysingles-1', formatid: 'gen9mysterysingles', log })).toBe(3);
+    });
+
+    test('a log has a Team Preview only when it carries the |teampreview line', () => {
+      expect(hasTeamPreview(headerLog('|gametype|doubles', '|gen|9', '|clearpoke', '|teampreview|4'))).toBe(true);
+      expect(hasTeamPreview(headerLog('|gametype|singles', '|gen|9', '|clearpoke', '|teampreview'))).toBe(true);
+      expect(hasTeamPreview(headerLog('|gametype|singles', '|gen|4'))).toBe(false);
     });
 
     test('a bare |teampreview| says no limit, so the format name still decides', () => {

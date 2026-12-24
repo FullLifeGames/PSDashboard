@@ -1,10 +1,11 @@
 import { LEAD_TIE_MARGIN, leadSpeciesOf, type EvalResult, type LeadAnalysis } from '@fulllifegames/eval-engine';
-import { speciesBaseId, type GameRules } from '@fulllifegames/replay-core';
+import { hasTeamPreview, speciesBaseId, type GameRules } from '@fulllifegames/replay-core';
 import type { LeadOption } from './lead-options';
 import type { BringSide as Side } from './bring-list-host';
 
 export type LeadPicks = Partial<Record<Side, string[]>>;
 type BySide<T> = Record<Side, T>;
+export type LeadFill = LeadPicks & { seq: number };
 
 const SIDES: Side[] = ['p1', 'p2'];
 
@@ -46,4 +47,34 @@ export function levelLeads(result: EvalResult): Side[] {
     const [best, next] = result.perSide[side];
     return next !== undefined && !next.quickLook && best.ev - next.ev <= LEAD_TIE_MARGIN;
   });
+}
+
+export interface EngineLeadsControl {
+  /** Takes the picker's current picks; null while there is no lead result. */
+  onUse: ((current: BySide<string[]>) => void) | null;
+  note: string | null;
+}
+
+function levelNote(sides: Side[]): string | null {
+  if (sides.length === 0) return null;
+  const names = sides.map(side => `${side.toUpperCase()}’s`).join(' and ');
+  return `${names} best two leads are level.`;
+}
+
+export function engineLeadsControl({ log, result, leads, options, bringOnlyLists, maxPicks, rules, onFill }: {
+  log: string;
+  result: EvalResult | null;
+  leads: LeadAnalysis | null;
+  options: BySide<LeadOption[]>;
+  bringOnlyLists: BySide<string[]> | null;
+  maxPicks: number;
+  rules: GameRules;
+  onFill: (picks: LeadPicks) => void;
+}): EngineLeadsControl | null {
+  if (!hasTeamPreview(log)) return null;
+  if (!result || !leads || (!leads.p1.best && !leads.p2.best)) return { onUse: null, note: 'Analyze game ranks the leads first.' };
+  return {
+    onUse: current => onFill(engineLeadPicks({ options, leads, bringOnlyLists, current, maxPicks, rules })),
+    note: levelNote(levelLeads(result)),
+  };
 }
