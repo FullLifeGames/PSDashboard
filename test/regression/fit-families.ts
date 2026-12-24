@@ -3,7 +3,10 @@ import {
   atKScore, bootstrapPhaseK, brierScore, fitPhaseK, layoutOf, logLossScore, phaseBucket, refitAtKReport,
   type AtKReportOptions, type AtKSample, type GameTypeK, type PhaseK, type PhaseKSpread,
 } from './fit-helpers';
-
+import {
+  CHAMPIONS_DOUBLES_FEATURE_WEIGHTS, CHAMPIONS_FEATURE_WEIGHTS, DOUBLES_FEATURE_WEIGHTS, FEATURE_WEIGHTS,
+  VGC_DOUBLES_FEATURE_WEIGHTS, type EvalFeatures,
+} from '../../packages/eval-engine/src/eval-function';
 
 export type Ruleset = 'standard' | 'vgc' | 'champions';
 export type FamilyName = `${Ruleset}-${'singles' | 'doubles'}`;
@@ -102,6 +105,23 @@ export function withoutUnratedLadder<T extends { source?: 'tournament' | 'ladder
 }
 
 export interface FamilyTables { name: string; singles: number[]; doubles: number[] }
+
+export const FIT_FEATURE_KEYS = Object.keys(FEATURE_WEIGHTS) as (keyof EvalFeatures)[];
+
+/** The families the fit harness refits, each with today's tables. */
+export function fitFamilies(): FamilyTables[] {
+  const tables = (name: FamilyName, singles: Record<keyof EvalFeatures, number>, doubles: Record<keyof EvalFeatures, number>) =>
+    ({ name, singles: FIT_FEATURE_KEYS.map(key => singles[key]), doubles: FIT_FEATURE_KEYS.map(key => doubles[key]) });
+  return [
+    tables('standard-singles', FEATURE_WEIGHTS, DOUBLES_FEATURE_WEIGHTS),
+    tables('standard-doubles', FEATURE_WEIGHTS, DOUBLES_FEATURE_WEIGHTS),
+    tables('vgc-doubles', FEATURE_WEIGHTS, VGC_DOUBLES_FEATURE_WEIGHTS),
+    tables('champions-singles', CHAMPIONS_FEATURE_WEIGHTS, CHAMPIONS_DOUBLES_FEATURE_WEIGHTS),
+    tables('champions-doubles', CHAMPIONS_FEATURE_WEIGHTS, CHAMPIONS_DOUBLES_FEATURE_WEIGHTS),
+  ];
+}
+
+export const FIT_HOLD = { shared: ['trickRoom', 'choiceMismatch', 'boosts'], doubles: ['boosts'] };
 
 type Refit = ReturnType<typeof refitAtKReport>;
 export function liftHolds(hold: { shared: string[]; doubles: string[] }, lifted: string[]): { shared: string[]; doubles: string[] } {

@@ -445,6 +445,7 @@ export function refitAtKReport(
   for (const name of options.hold?.shared ?? []) free[column(name)] = false;
   for (const name of options.hold?.doubles ?? []) {
     const override = layout.overrides.indexOf(column(name));
+    if (laid.layout.held.has(column(name))) continue;
     if (override < 0) throw new Error(`hold: ${name} has no doubles override (the doubles table shares the singles weight)`);
     free[layout.columns + override] = false;
   }

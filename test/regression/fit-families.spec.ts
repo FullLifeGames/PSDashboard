@@ -3,6 +3,9 @@ import {
   dumpSamples,
   familyOf,
   familyReports,
+  FIT_FEATURE_KEYS,
+  FIT_HOLD,
+  fitFamilies,
   liftHolds,
   parseKTable,
   parseModelForms,
@@ -318,6 +321,34 @@ describe('fit families', () => {
       expect(liftHolds(hold, [])).toEqual(hold);
       expect(liftHolds(hold, ['pairFocus'])).toEqual(hold);
     });
+  });
+});
+
+describe('the harness\'s own five families under its own holds', () => {
+  const width = FIT_FEATURE_KEYS.length;
+
+  function searchedRows(prefix: string, gameType: 'singles' | 'doubles'): FamilySample[] {
+    const random = mulberry32(71);
+    return Array.from({ length: 100 }, (_, i) => ({
+      game: `${prefix}-${i >> 1}`, set: `${prefix}-${i >> 1}`, gameType, ruleset: rulesetOfId(prefix),
+      g: Array.from({ length: width }, () => (random() - 0.5) / 100), p1Won: random() < 0.5, faintedFraction: random() * 0.8,
+      score: 0, wp: true, lastPair: false, search: true,
+    }));
+  }
+
+  test.each([
+    ['standard-singles', 'gen9ou', 'singles'],
+    ['standard-doubles', 'gen9doublesou', 'doubles'],
+    ['vgc-doubles', 'gen9vgc2026regi', 'doubles'],
+    ['champions-singles', 'gen9championsou', 'singles'],
+    ['champions-doubles', 'gen9championsvgc2026regmc', 'doubles'],
+  ] as const)('%s gives a result and holds its stage weight at today\'s value', (family, prefix, gameType) => {
+    const options = { seeds: 1, folds: 2, draws: 2, minGames: 20, hold: FIT_HOLD };
+    const entry = familyReports(searchedRows(prefix, gameType), FIT_FEATURE_KEYS, fitFamilies(), () => K, options, leaf).families[family];
+    if (!('weights' in entry)) throw new Error('no report');
+    const boosts = entry.weights.filter(weight => weight.name === 'boosts');
+    expect(boosts.length).toBeGreaterThan(0);
+    for (const weight of boosts) expect(weight).toMatchObject({ free: false, fit: weight.hand });
   });
 });
 

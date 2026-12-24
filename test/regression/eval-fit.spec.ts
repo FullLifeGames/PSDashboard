@@ -16,7 +16,7 @@ import {
   mulberry32, phaseBucket,
 } from './fit-helpers';
 import {
-  dumpSamples, familyOf, familyReports, liftHolds, parseKTable, parseModelForms, parseWeightSet, phaseKReports, rootScaleReports, rulesetOfId, withModelForms, withoutHoldout, withoutUnratedLadder,
+  dumpSamples, familyOf, familyReports, FIT_HOLD, fitFamilies, liftHolds, parseKTable, parseModelForms, parseWeightSet, phaseKReports, rootScaleReports, rulesetOfId, withModelForms, withoutHoldout, withoutUnratedLadder,
   type FamilySample, type Ruleset,
 } from './fit-families';
 import { holdoutSets } from './bank-universe';
@@ -74,23 +74,10 @@ function writeSamples(manifest: Manifest, samples: FitSample[]): string {
   return path;
 }
 
-const tables = (singles: Record<keyof EvalFeatures, number>, doubles: Record<keyof EvalFeatures, number>) =>
-  ({ singles: FEATURE_KEYS.map(key => singles[key]), doubles: FEATURE_KEYS.map(key => doubles[key]) });
-
-const FAMILIES = [
-  { name: 'standard-singles', ...tables(FEATURE_WEIGHTS, DOUBLES_FEATURE_WEIGHTS) },
-  { name: 'standard-doubles', ...tables(FEATURE_WEIGHTS, DOUBLES_FEATURE_WEIGHTS) },
-  { name: 'vgc-doubles', ...tables(FEATURE_WEIGHTS, VGC_DOUBLES_FEATURE_WEIGHTS) },
-  { name: 'champions-singles', ...tables(CHAMPIONS_FEATURE_WEIGHTS, CHAMPIONS_DOUBLES_FEATURE_WEIGHTS) },
-  { name: 'champions-doubles', ...tables(CHAMPIONS_FEATURE_WEIGHTS, CHAMPIONS_DOUBLES_FEATURE_WEIGHTS) },
-];
-
 const familiesToFit = () => {
   const names = (process.env.EVAL_FIT_FAMILIES ?? '').split(',').map(name => name.trim()).filter(Boolean);
-  return names.length === 0 ? FAMILIES : FAMILIES.filter(family => names.includes(family.name));
+  return names.length === 0 ? fitFamilies() : fitFamilies().filter(family => names.includes(family.name));
 };
-
-const HOLD = { shared: ['trickRoom', 'choiceMismatch', 'boosts'], doubles: ['boosts'] };
 
 const listOf = (name: string) => (process.env[name] ?? '').split(',').map(part => part.trim()).filter(Boolean);
 
@@ -141,7 +128,7 @@ function writeRefitReport(samples: FitSample[]) {
   const draws = Number(process.env.EVAL_FIT_DRAWS ?? 200);
   const formed = withModelForms(familySamplesOf(samples), FEATURE_KEYS, familiesToFit(), parseModelForms(process.env.EVAL_FIT_FORMS ?? ''));
   const options = {
-    seeds: 20, folds: 5, draws, minGames: 20, hold: liftHolds(HOLD, listOf('EVAL_FIT_LIFT')),
+    seeds: 20, folds: 5, draws, minGames: 20, hold: liftHolds(FIT_HOLD, listOf('EVAL_FIT_LIFT')),
     ...(process.env.EVAL_FIT_ONLY ? { only: listOf('EVAL_FIT_ONLY') } : {}), set: parseWeightSet(process.env.EVAL_FIT_SET ?? ''),
     captured: parseWeightSet(process.env.EVAL_FIT_CAPTURED ?? ''),
   };
