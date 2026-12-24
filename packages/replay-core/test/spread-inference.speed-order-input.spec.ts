@@ -130,6 +130,14 @@ describe('a race is read at the Speed effects the log proves', () => {
     expect(solved.get('p1:walkingwake')?.itemReason).toBeUndefined();
   });
 
+  test.each(['gen9ou', 'gen9doublesou'])('%s: a forme that needs its own item gets no Scarf, however fast the body it beat', formatid => {
+    const sets = { p1: [set('Dragapult', 'Jolly', 252)], p2: [set('Zamazenta-Crowned', 'Jolly', 252, 'Rusted Shield')] };
+    const order = race(['p2', 'Zamazenta-Crowned'], ['p1', 'Dragapult'], {});
+    const solved = inferSpreads([], sets, formatid, [order], knowledge(['p1:dragapult']));
+    expect(solved.get('p2:zamazentacrowned')?.item).toBeUndefined();
+    expect(solved.get('p2:zamazentacrowned')?.itemReason).toBeUndefined();
+  });
+
   test('a loser under Tailwind gives the winner Choice Scarf (VGC)', () => {
     const sets = { p1: [set('Garchomp', 'Jolly', 252)], p2: [set('Kingambit', 'Hardy', 252)] };
     const order = race(['p1', 'Garchomp'], ['p2', 'Kingambit'], {});
