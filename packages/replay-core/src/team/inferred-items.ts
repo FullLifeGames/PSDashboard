@@ -1,7 +1,7 @@
 import type { PokemonSet } from '@pkmn/sim';
 import type { SmogonUsageStats } from '../smogon/stats-types.ts';
 import type { SmogonSetAssumptions } from '../smogon/sets-lookup.ts';
-import { editedNatureOf, getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
+import { editedNatureOf, getItemUsageStats, getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
 import type { SpeedKnowledgeMap } from '../spreads/scarf.ts';
 import type { SpreadCandidate } from '../spreads/ladder.ts';
 import { dexOf, formatRules, simFormats, type RulesDex } from '../rules-dex.ts';
@@ -9,6 +9,8 @@ import { boostItemIds } from '../spreads/boost-items.ts';
 import { findUserMatch, resolveItemWithout } from './set-resolvers.ts';
 import type { KnowledgeSource, OpponentTeamInfo } from '../types.ts';
 import { toId } from '../ids.ts';
+import { itemSetValue } from '../team-info.ts';
+import { usageItem } from './item-clause.ts';
 
 type SideInfos = { p1: OpponentTeamInfo; p2: OpponentTeamInfo };
 type SideTeams = { p1: PokemonSet[] | null; p2: PokemonSet[] | null };
@@ -46,7 +48,7 @@ export function speedKnowledgeFor(
         itemKnown: !!sheet || KNOWN_SOURCES.has(mon.item.source),
         scarfRuledOut: (mon.ruledOut?.items ?? []).includes('choicescarf'),
         spreadKnown: (!!sheet && hasEvs(sheet)) || KNOWN_SOURCES.has(mon.evs.source),
-        spreads: (getSpeciesUsageStats(mon.species, usageStats)?.spreads ?? [])
+        spreads: (getItemUsageStats(mon.species, usageStats, usageItem(mon, usageStats, itemSetValue(mon.item.value), sheet), mon.ruledOut)?.spreads ?? [])
           .filter(spread => !nature || toId(spread.nature) === toId(nature))
           .map(spread => ({ nature: spread.nature, evs: spread.evs, probability: spread.probability })),
         ...(nature ? { nature } : {}),
@@ -108,7 +110,6 @@ export function carryPreSolve(solved: Map<string, SpreadCandidate>, preSolved: M
   }
 }
 
-// The next guess after a dropped Scarf or boost item is no evidence for that guess.
 const PROOFS = new Set<SpreadCandidate['itemReason']>(['moved-first', 'moved-second-room', 'boost']);
 
 const DROPS = new Set<SpreadCandidate['itemReason']>(['moved-second', 'moved-first-room', 'no-boost']);

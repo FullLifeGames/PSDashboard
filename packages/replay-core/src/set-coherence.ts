@@ -46,7 +46,6 @@ function defenseBoost(move: DexMove): boolean {
 
 const TRICK_FAMILY = new Set(['trick', 'switcheroo']);
 
-// A boost contradiction only matters on moves whose damage is the point.
 const BOOST_VETO_MIN_BP = 70;
 
 interface MoveFacts {
@@ -96,8 +95,8 @@ export interface CuratedEvidence {
   usageProbability: (moveId: string) => number;
   /** An item the log already points to (the Boots tell, the panel's guess): the first replacement after a rule-out. */
   guessedItem?: string;
-  /** The most used item the log still allows: the replacement after that ('' without usage data). */
-  usageItem?: string;
+  /** The most used item the log still allows a body of the set that lists `item` ('' without usage): the one after. */
+  usageItem?: (item: string) => string;
 }
 
 const UNSEEN_MOVE_PROBABILITY = 0.01;
@@ -116,7 +115,6 @@ function candidateIds(dex: RulesDex, candidate: PokemonSetAssumption): Candidate
   };
 }
 
-// Two points per move slot a revealed move fills (one per slot), per revealed item and per revealed ability.
 function fitScore(candidate: PokemonSetAssumption, ids: CandidateIds, evidence: CuratedEvidence): number {
   let fit = 2 * filledSlots(evidence.dex, candidate.moves, evidence.revealedMoves.map(name => slotMoveKey(evidence.dex, name))).size;
   if (evidence.revealedItem && ids.itemIds.includes(evidence.revealedItem)) fit += 2;
@@ -124,13 +122,11 @@ function fitScore(candidate: PokemonSetAssumption, ids: CandidateIds, evidence: 
   return fit;
 }
 
-// They rank the sets that clear the floor and never lift one over it: a set that misses the revealed moves stays out.
 function openFit(candidate: PokemonSetAssumption, evidence: CuratedEvidence): number {
   const fills = (open: OpenMove) => candidate.moves.some(slot => (slot.options ?? [slot.value]).some(option => fillsOpenMove(evidence.dex, open, option)));
   return 2 * (evidence.openMoves ?? []).filter(fills).length;
 }
 
-// `itemRuleOuts` false reads the item rule-outs as if the log had shown none.
 function bestCandidate(
   candidates: PokemonSetAssumption[], evidence: CuratedEvidence, itemRuleOuts: boolean,
 ): PokemonSetAssumption | null {
@@ -165,7 +161,6 @@ export function selectCuratedSet(
   const best = bestCandidate(candidates, evidence, true);
   const unruled = bestCandidate(candidates, evidence, false);
   if (!best) {
-    // Every set that fits the moves lists only ruled-out items: it stays the pick and plays the replacement, if any.
     const replaced = unruled ? withItemAfterRuleOut(withSlotsResolved(unruled, evidence), unruled, evidence) : null;
     return replaced?.itemReplaced ? replaced : null;
   }
@@ -179,7 +174,7 @@ function withItemAfterRuleOut(
 ): CuratedSetAssumption {
   const allowed = (item: string | undefined): item is string =>
     !!item && !evidence.ruledOutItems.includes(evidence.dex.items.get(item).id as string);
-  const replacement = [evidence.guessedItem, evidence.usageItem].find(allowed);
+  const replacement = [evidence.guessedItem, evidence.usageItem?.(set.item?.value ?? '')].find(allowed);
   if (!replacement) return set;
   const why = replacement === evidence.guessedItem ? `${replacement} guessed from the log` : 'most used other item';
   const listed = (unruled.item?.options ?? [unruled.item?.value]).join(' and ');
@@ -219,19 +214,16 @@ interface DamagingKeeps {
   damagingKept: Set<MoveCandidate>;
 }
 
-// Two moves the Dex calls contradicting: one reads a user stat the other lowers (Body Press beside Close Combat).
 function contradicts(a: MoveFacts, b: MoveFacts): boolean {
   return (!!a.readsOwn && b.lowersOwn.includes(a.readsOwn)) || (!!b.readsOwn && a.lowersOwn.includes(b.readsOwn));
 }
 
-// No row may veto a seen damaging move or one of the chosen set, wherever the pool lists it.
 function protectedDamaging(dex: RulesDex, candidates: MoveCandidate[]): MoveFacts[] {
   return candidates.filter(candidate => !candidate.guessed || candidate.fromSet)
     .map(candidate => factsOf(dex, candidate.name))
     .filter((facts): facts is MoveFacts => !!facts && facts.category !== 'Status');
 }
 
-// Pass 1 decides rows 1 and 2, so a status rule can ask what the kept attacks scale with.
 function keepDamagingMoves(dex: RulesDex, candidates: MoveCandidate[], served: Set<string>): DamagingKeeps {
   const keptDamageTypes = new Set<string>();
   const keptScalings = new Set<string>();

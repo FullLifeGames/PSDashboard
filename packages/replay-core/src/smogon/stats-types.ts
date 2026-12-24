@@ -21,6 +21,8 @@ export interface PokemonUsageStats {
   spreads: UsageSpread[];
   /** Teammates, most common first; `probability` is the share of this species' teams that carry the teammate. */
   teammates?: UsageProbability[];
+  /** What `usageForGame` merged: the entry of each item id that makes a battle forme, '' for the species' own. */
+  parts?: { item: string; count: number; entry: PokemonUsageStats }[];
 }
 
 /** The usage statistics of one format and month, by species id. */
@@ -29,6 +31,10 @@ export interface SmogonUsageStats {
   month: string;
   source: string;
   pokemon: Record<string, PokemonUsageStats>;
+  /** What `usageForGame` sets apart: a battle forme by its id, a preview's open forme as `<species id>-*`. */
+  formes?: Record<string, PokemonUsageStats>;
+  /** Set where a second Mega Stone on a team is the exception in the file: a team then guesses one. */
+  stoneLimit?: 1;
 }
 
 /** The top usage pick per slot for one species, with the source label. */

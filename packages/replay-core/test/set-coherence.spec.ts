@@ -291,7 +291,7 @@ const evidence = (over: Partial<CuratedEvidence>): CuratedEvidence => ({
 
 describe('selectCuratedSet: every item of every published set is ruled out', () => {
   test('the set that fits the moves stays the pick, with the most used allowed item, marked as a guess', () => {
-    const picked = selectCuratedSet([special(), physical()], evidence({ usageItem: 'Leftovers' }));
+    const picked = selectCuratedSet([special(), physical()], evidence({ usageItem: () => 'Leftovers' }));
     expect(picked?.moves.map(move => move.value)).toEqual(['Swords Dance', 'Spirit Break', 'Close Combat', 'Shadow Sneak']);
     expect(picked?.spread?.nature).toBe('Jolly');
     expect(picked?.item).toMatchObject({ value: 'Leftovers', sourceDetail: 'Booster Energy ruled out, most used other item' });
@@ -299,12 +299,12 @@ describe('selectCuratedSet: every item of every published set is ruled out', () 
   });
 
   test('a guess the log supports comes before the usage majority', () => {
-    const picked = selectCuratedSet([physical()], evidence({ guessedItem: 'Covert Cloak', usageItem: 'Leftovers' }));
+    const picked = selectCuratedSet([physical()], evidence({ guessedItem: 'Covert Cloak', usageItem: () => 'Leftovers' }));
     expect(picked?.item).toMatchObject({ value: 'Covert Cloak', sourceDetail: 'Booster Energy ruled out, Covert Cloak guessed from the log' });
   });
 
   test('a set that contradicts the moves still gives way: no candidate fits, no pick', () => {
-    expect(selectCuratedSet([special()], evidence({ usageItem: 'Leftovers' }))).toBeNull();
+    expect(selectCuratedSet([special()], evidence({ usageItem: () => 'Leftovers' }))).toBeNull();
   });
 
   test('without any replacement item there is no pick (the marginal assembly decides, as before)', () => {
@@ -312,12 +312,12 @@ describe('selectCuratedSet: every item of every published set is ruled out', () 
   });
 
   test('a replacement the log rules out is none', () => {
-    expect(selectCuratedSet([physical()], evidence({ ruledOutItems: ['boosterenergy', 'leftovers'], usageItem: 'Leftovers' }))).toBeNull();
+    expect(selectCuratedSet([physical()], evidence({ ruledOutItems: ['boosterenergy', 'leftovers'], usageItem: () => 'Leftovers' }))).toBeNull();
   });
 
   test('a set with an allowed item is still preferred and returned as published (the same object)', () => {
     const allowedItem = { ...physical(), item: { value: 'Leftovers', sourceDetail: 's' } };
-    expect(selectCuratedSet([special(), allowedItem], evidence({ usageItem: 'Choice Band' }))).toBe(allowedItem);
+    expect(selectCuratedSet([special(), allowedItem], evidence({ usageItem: () => 'Choice Band' }))).toBe(allowedItem);
   });
 });
 
