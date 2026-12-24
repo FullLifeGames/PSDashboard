@@ -579,7 +579,7 @@ describe('KO-before-acting speed evidence', () => {
     expect(boostedVictim.speedOrders).toEqual([{
       firstSide: 'p1', firstSpecies: 'Noivern',
       secondSide: 'p2', secondSpecies: 'Iron Valiant',
-      turn: 1, knockOut: true, secondSpeed: [{}, { volatile: 'quarkdrive' }],
+      turn: 1, knockOut: true, secondSpeed: [{ volatile: 'quarkdrive' }],
     }]);
     const boostedAttacker = parseReplayLogWithObservations(koLog([
       '|-activate|p1a: Fast|ability: Protosynthesis',
@@ -592,7 +592,7 @@ describe('KO-before-acting speed evidence', () => {
     expect(boostedAttacker.speedOrders).toEqual([{
       firstSide: 'p1', firstSpecies: 'Noivern',
       secondSide: 'p2', secondSpecies: 'Iron Valiant',
-      turn: 1, knockOut: true, firstSpeed: [{}, { volatile: 'protosynthesis' }],
+      turn: 1, knockOut: true, firstSpeed: [{ volatile: 'protosynthesis' }],
     }]);
   });
 });

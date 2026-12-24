@@ -378,13 +378,13 @@ describe('the parser records the Speed effects the loser stood under', () => {
     expect(races).toEqual([pair('Zamazenta', 'Gholdengo'), pair('Zamazenta', 'Kingambit')]);
   });
 
-  test('the loser\'s partner sets Tailwind before the first mover acted: two entries, read at the slower', () => {
+  test('the loser\'s partner sets Tailwind before the first mover acted: from Generation 8 on the loser raced with it', () => {
     const races = racesOf(doubles([
       '|move|p2b: Gho|Tailwind|p2b: Gho', '|-sidestart|p2: Bob|move: Tailwind',
       '|move|p1a: Zam|Close Combat|p2a: King', '|-damage|p2a: King|50/100',
       '|move|p2a: King|Iron Head|p1a: Zam', '|-damage|p1a: Zam|60/100',
     ]));
-    expect(races).toEqual([pair('Gholdengo', 'Zamazenta'), pair('Zamazenta', 'Kingambit', { secondSpeed: [{}, { sideConditions: ['tailwind'] }] })]);
+    expect(races).toEqual([pair('Gholdengo', 'Zamazenta'), pair('Zamazenta', 'Kingambit', { secondSpeed: [{ sideConditions: ['tailwind'] }] })]);
   });
 
   test.each(KINDS)('a Speed stage on the loser enters its race: %s', kind => {
@@ -459,13 +459,13 @@ describe('the parser records the Speed effects the winner stood under', () => {
     expect(duel('doubles', ['|-sidestart|p1: Alice|move: Tailwind'], zamFirst)).toEqual([race({ firstSpeed: [{ sideConditions: ['tailwind'] }] })]);
   });
 
-  test('a winner\'s partner sets Tailwind before the winner acted: two entries, read at the faster (VGC)', () => {
+  test('a winner\'s partner sets Tailwind before the winner acted: from Generation 8 on the winner raced with it (VGC)', () => {
     const races = duel('doubles', [], [
       '|move|p1b: Gar|Tailwind|p1b: Gar', '|-sidestart|p1: Alice|move: Tailwind', ...zamFirst,
     ]);
     expect(races).toEqual([
       { firstSide: 'p1', firstSpecies: 'Garchomp', secondSide: 'p2', secondSpecies: 'Kingambit', turn: 1 },
-      race({ firstSpeed: [{}, { sideConditions: ['tailwind'] }] }),
+      race({ firstSpeed: [{ sideConditions: ['tailwind'] }] }),
     ]);
   });
 
