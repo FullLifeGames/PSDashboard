@@ -9,6 +9,7 @@ import {
   liftHolds,
   parseKTable,
   parseModelForms,
+  parseShrink,
   parseWeightSet,
   phaseKReports,
   rootScaleReports,
@@ -18,7 +19,7 @@ import {
   withoutUnratedLadder,
   type FamilySample,
 } from './fit-families';
-import { mulberry32 } from './fit-helpers';
+import { assignFolds, fitWeightsAtK, layoutOf, mulberry32, scoreAtK, type AtKSample } from './fit-helpers';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -424,6 +425,63 @@ describe('the harness\'s own five families under its own holds', () => {
     const boosts = entry.weights.filter(weight => weight.name === 'boosts');
     expect(boosts.length).toBeGreaterThan(0);
     for (const weight of boosts) expect(weight).toMatchObject({ free: false, fit: weight.hand });
+  });
+});
+
+describe('a shrunk refit goes part of the way from today\'s weights to the fit', () => {
+  const names = ['bodies', 'matchup'];
+  const options = { seeds: 2, folds: 5, draws: 4, minGames: 20 };
+
+  test.each([['singles', 'gen9ou', 'standard-singles'], ['doubles', 'gen9doublesou', 'standard-doubles']] as const)(
+    'in the proposed table and in every fold (%s)', (gameType, prefix, family) => {
+      const samples = synthetic(prefix, gameType, [3, 1], 220, 1);
+      const at = (shrink?: number) => {
+        const families = [{ name: family, singles: [2, 2], doubles: [2, 2] }];
+        const entry = familyReports(samples, names, families, () => K, { ...options, ...(shrink === undefined ? {} : { shrink }) }, leaf).families[family];
+        if (!('proposed' in entry)) throw new Error('no report');
+        const side = gameType === 'doubles' ? entry.proposed.doubles : entry.proposed.singles;
+        return { entry, table: [side.bodies, side.matchup] };
+      };
+      const full = at();
+      expect(at(1)).toEqual({ ...full, entry: { ...full.entry, options: { ...options, shrink: 1 } } });
+      const none = at(0);
+      expect(none.table).toEqual([2, 2]);
+      for (const run of none.entry.cv) expect(run.fit).toEqual(run.hand);
+      expect(none.entry.inSample.fit).toEqual(none.entry.inSample.hand);
+      expect(none.entry.verdict.adopt).toBe(false);
+      const half = at(0.5);
+      half.table.forEach((weight, j) => expect(weight).toBeCloseTo((2 + full.table[j]) / 2, 12));
+      expect(half.entry.weights.map(weight => weight.fit)).toEqual(full.entry.weights.map(weight => weight.fit));
+
+      const atK: AtKSample[] = samples.map(sample => ({
+        g: sample.g, won: sample.p1Won, doubles: gameType === 'doubles', faintedFraction: sample.faintedFraction, game: sample.set,
+      }));
+      const { layout, start } = layoutOf([2, 2], [2, 2]);
+      for (const run of half.entry.cv) {
+        const folds = assignFolds([...new Set(atK.map(sample => sample.game))], 5, run.seed);
+        let logLoss = 0;
+        for (let fold = 0; fold < 5; fold++) {
+          const fit = fitWeightsAtK(atK.filter(sample => folds.get(sample.game) !== fold), start, layout, K, [true, true]);
+          const scored = scoreAtK(atK.filter(sample => folds.get(sample.game) === fold), fit.map((value, m) => (start[m] + value) / 2), layout, K);
+          logLoss += scored.logLoss * scored.n;
+        }
+        expect(run.fit.logLoss).toBeCloseTo(logLoss / atK.length, 12);
+      }
+    });
+
+  test('at 0 the standard singles form comes back as it is today', () => {
+    const rows = synthetic('gen9ou', 'singles', [3, 1], 220, 1).map(sample => ({
+      ...sample, g: FIT_FEATURE_KEYS.map((_, j) => (sample.g[j % 2] * (j + 1)) % 0.01), search: true,
+    }));
+    const [standard] = fitFamilies();
+    const entry = familyReports(rows, FIT_FEATURE_KEYS, [standard], () => K, { ...options, shrink: 0 }, leaf).families['standard-singles'];
+    if (!('proposed' in entry)) throw new Error('no report');
+    expect(entry.form).toEqual(standard.form);
+  });
+
+  test('the lever takes a share from 0 to 1 and stops on anything else', () => {
+    expect([parseShrink('0'), parseShrink('0.5'), parseShrink('1')]).toEqual([0, 0.5, 1]);
+    for (const text of ['half', '-0.5', '1.5', ' ']) expect(() => parseShrink(text), text).toThrow(/EVAL_FIT_SHRINK/);
   });
 });
 

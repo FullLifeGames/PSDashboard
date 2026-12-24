@@ -200,6 +200,12 @@ export function parseWeightSet(text: string): Record<string, number> {
   }));
 }
 
+export function parseShrink(text: string): number {
+  const shrink = text.trim() ? Number(text) : NaN;
+  if (!(shrink >= 0 && shrink <= 1)) throw new Error(`EVAL_FIT_SHRINK: ${text} (expected a number from 0 to 1)`);
+  return shrink;
+}
+
 const formValue = (kind: ModelForm['kind'], value: number, faintedFraction: number): number =>
   kind === 'phase' ? value * faintedFraction : Math.sign(value) * Math.sqrt(Math.abs(value));
 

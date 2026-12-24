@@ -16,7 +16,7 @@ import {
   mulberry32, phaseBucket,
 } from './fit-helpers';
 import {
-  dumpSamples, familyOf, familyReports, FIT_HOLD, fitFamilies, liftHolds, parseKTable, parseModelForms, parseWeightSet, phaseKReports, rootScaleReports, rulesetOfId, withModelForms, withoutHoldout, withoutUnratedLadder,
+  dumpSamples, familyOf, familyReports, FIT_HOLD, fitFamilies, liftHolds, parseKTable, parseModelForms, parseShrink, parseWeightSet, phaseKReports, rootScaleReports, rulesetOfId, withModelForms, withoutHoldout, withoutUnratedLadder,
   type FamilySample, type Ruleset,
 } from './fit-families';
 import { holdoutSets } from './bank-universe';
@@ -131,6 +131,7 @@ function writeRefitReport(samples: FitSample[]) {
     seeds: 20, folds: 5, draws, minGames: 20, hold: liftHolds(FIT_HOLD, listOf('EVAL_FIT_LIFT')),
     ...(process.env.EVAL_FIT_ONLY ? { only: listOf('EVAL_FIT_ONLY') } : {}), set: parseWeightSet(process.env.EVAL_FIT_SET ?? ''),
     captured: parseWeightSet(process.env.EVAL_FIT_CAPTURED ?? ''),
+    ...(process.env.EVAL_FIT_SHRINK ? { shrink: parseShrink(process.env.EVAL_FIT_SHRINK) } : {}),
   };
   const report = familyReports(formed.samples, formed.names, formed.families, kOf, options, wpUnits);
   const out = process.env.EVAL_FIT_OUT ?? join(SAMPLES_DIR ?? CACHE_DIR, 'fit-report.json');
