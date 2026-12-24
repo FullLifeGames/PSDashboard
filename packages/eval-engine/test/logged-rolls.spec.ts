@@ -29,7 +29,7 @@ const SCENES: Scene[] = [
   { label: 'VGC (Regulation I 2630181744 turn 3, High Horsepower replaced)', fixture: 'gen9vgc2026regi-2630181744', turn: 3, changed: { side: 'p2', slot: 0, click: 'move 2 1' }, kept: ['p1b:astralbarrage', 'p1a:sunsteelstrike'], onSeedPlace: true },
   { label: 'VGC (Regulation I 2630181744 turn 6, Psychic replaced, Calyrex of the foe faints before it moves)', fixture: 'gen9vgc2026regi-2630181744', turn: 6, changed: { side: 'p1', slot: 1, click: 'move 1' }, kept: ['p2b:heavyslam'], onSeedPlace: false },
   { label: 'Champions OU (2693832490 turn 2, Shadow Ball replaced)', fixture: 'champions/gen9championsou-2693832490', turn: 2, changed: { side: 'p2', slot: 0, click: 'move 1' }, kept: ['p1a:weatherball'], onSeedPlace: true },
-  { label: 'Champions VGC (2679053861 turn 3, Twin Beam replaced)', fixture: 'champions/gen9championsvgc2026regmbbo3-2679053861', turn: 3, changed: { side: 'p2', slot: 1, click: 'move 4 1' }, kept: ['p2a:sacredsword', 'p1b:psychic'], marker: /^|-crit|p1a: Penny Parker/, onSeedPlace: true },
+  { label: 'Champions VGC (2679053861 turn 3, Twin Beam replaced)', fixture: 'champions/gen9championsvgc2026regmbbo3-2679053861', turn: 3, changed: { side: 'p2', slot: 1, click: 'move 4 1' }, kept: ['p2a:sacredsword', 'p1b:psychic'], marker: /^|-crit|p1a: Penny Parker/, onSeedPlace: false },
 ];
 
 async function play(scene: Scene, replaced: boolean, plainSeed = false) {
