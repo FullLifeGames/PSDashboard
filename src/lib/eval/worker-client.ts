@@ -1,7 +1,7 @@
 import {
-  blendValues, blendWorlds, searchOrchestrated, searchTreesOrchestrated, forcedWinPossible,
+  blendValues, blendWorlds, searchLeads, searchOrchestrated, searchTreesOrchestrated, forcedWinPossible,
   type SearchExecutor, type TreeExecutor, type EvalCellValue, type EvalResult, type EvalSettings, type EvalWorkerRequest,
-  type BringRanking, type BringRankingRequest, type EvalWorkerResponse, type MctsTreeStats, type SearchProgress, type StaticRuleset, type WinPaths, type WinPathsRequest,
+  type BringRanking, type BringRankingRequest, type EvalWorkerResponse, type LeadEvalData, type MctsTreeStats, type SearchProgress, type StaticRuleset, type WinPaths, type WinPathsRequest,
 } from '@fulllifegames/eval-engine';
 import { evalPoolSize } from './pool-size';
 import { selectedEngine } from './engine-setting';
@@ -24,6 +24,8 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 
 // A caller without a rule set is refused, never priced with the standard table (the worker refuses too).
 const MISSING_RULESET = 'evaluation without a rule set';
+
+interface EvalRunOptions { exclusive?: boolean; leads?: LeadEvalData['played'] }
 
 export type AppEvalSettings = EvalSettings & { ruleset: StaticRuleset };
 
@@ -134,7 +136,7 @@ export class EvalWorkerClient {
     serializedBattle: string,
     settings: AppEvalSettings,
     handlers?: EvalRunHandlers,
-    opts?: { exclusive?: boolean },
+    opts?: EvalRunOptions,
   ): Promise<EvalResult> {
     const worlds = selectedEngine() ? null : worldPositionsOf(serializedBattle);
     if (!worlds) return this.evaluateOne(serializedBattle, settings, handlers, opts);
@@ -145,7 +147,7 @@ export class EvalWorkerClient {
     worlds: readonly WorldPosition[],
     settings: AppEvalSettings,
     handlers: EvalRunHandlers | undefined,
-    opts: { exclusive?: boolean } | undefined,
+    opts: EvalRunOptions | undefined,
   ): Promise<EvalResult> {
     // The first world's call bumps the generation when exclusive, so the loop reads it right after.
     const first = this.evaluateOne(worlds[0].position, settings, handlers && { ...handlers, onProgress: this.worldProgress(handlers, 0, worlds.length) }, opts);
@@ -156,7 +158,7 @@ export class EvalWorkerClient {
       if (generation !== this.generation) throw new Error('cancelled');
       try {
         const progress = handlers?.onProgress && { onProgress: this.worldProgress(handlers, index, worlds.length) };
-        results.push(await this.evaluateOne(worlds[index].position, settings, progress, { exclusive: false }));
+        results.push(await this.evaluateOne(worlds[index].position, settings, progress, { ...opts, exclusive: false }));
         weights.push(worlds[index].weight);
       } catch (error) {
         if (generation !== this.generation) throw error;
@@ -175,7 +177,7 @@ export class EvalWorkerClient {
     serializedBattle: string,
     settings: AppEvalSettings,
     handlers?: EvalRunHandlers,
-    opts?: { exclusive?: boolean },
+    opts?: EvalRunOptions,
   ): Promise<EvalResult> {
     const ruleset = settings.ruleset;
     if (!ruleset) return Promise.reject(new Error(MISSING_RULESET));
@@ -197,6 +199,7 @@ export class EvalWorkerClient {
       return engineEvaluate().then(({ evaluateWithEngine }) =>
         evaluateWithEngine(engine, serializedBattle, this.createPooledExecutor(serializedBattle, ruleset), settings, live));
     }
+    if (opts?.leads) return searchLeads(this.createPooledExecutor(serializedBattle, ruleset), settings, opts.leads, callbacks);
     if (settings.mode === 'mcts') {
       return searchTreesOrchestrated(this.createPooledTreeExecutor(serializedBattle, live, ruleset), settings, callbacks);
     }

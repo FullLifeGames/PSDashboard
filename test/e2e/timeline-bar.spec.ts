@@ -28,9 +28,9 @@ interface BarReading {
 async function readBar(page: Page): Promise<BarReading> {
   return page.evaluate(() => {
     const bar = document.querySelector('.ps-branch-bar') as HTMLElement;
-    const parts = [...bar.children].flatMap(element => (element.matches('.ps-branch-bar-vari') ? [...element.children] : [element])) as HTMLElement[];
+    const parts = [...bar.children] as HTMLElement[];
     const nameOf = (element: HTMLElement) => (element.matches('.ps-timeline-track') ? 'slider'
-      : element.matches('.ps-line-chip') ? 'chip' : (element.textContent ?? '').trim().slice(0, 20) || element.tagName);
+      : (element.textContent ?? '').trim().slice(0, 20) || element.tagName);
     const items = parts.map(element => {
       const rect = element.getBoundingClientRect();
       return { name: nameOf(element), top: rect.top, bottom: rect.bottom, mid: rect.top + rect.height / 2, width: rect.width };
@@ -99,14 +99,6 @@ async function readLadder(page: Page, scene: string, variation: boolean): Promis
     const where = `${scene}, ${variation ? 'with' : 'without'} a variation, ${width} px`;
     const reading = await readAt(page, width);
     expectBar(reading, width, where);
-    if (!variation || width <= 640) continue;
-    // The one-row slider falls under 200 px from 1051 to about 1161 px and between 641 and about 765 px.
-    const arrow = reading.items.find(item => item.name === '◀')!;
-    const secondRow = [1100, 1051, 700, 641].includes(width);
-    for (const name of ['chip', 'Discard variation']) {
-      const item = reading.items.find(candidate => candidate.name === name)!;
-      expect(item.top >= arrow.bottom - 1, `${where}: ${name} on the ${secondRow ? 'second' : 'first'} row`).toBe(secondRow);
-    }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 }

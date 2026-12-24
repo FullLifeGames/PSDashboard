@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { BranchHistoryPanel } from '../../../src/components/BranchHistoryPanel';
+import { VariationPanel } from '../../../src/components/VariationPanel';
 import { useBranchSaveShare } from '../../../src/components/useBranchSaveShare';
 import { decodeBranchShare, readShare, savedBranchKey } from '../../../src/lib/branch-share';
 import type { GameSharePayload } from '../../../src/lib/new-game/share';
@@ -16,7 +16,12 @@ function Panel({ branchHistory = history, finalLog = '|turn|3', data = replayDat
   branchHistory?: BranchHistoryEntry[]; finalLog?: string; data?: typeof replayData; game?: Parameters<typeof useBranchSaveShare>[0]['game'];
 }) {
   const slots = useBranchSaveShare({ replayData: data, branchTurn: 2, history: branchHistory, finalLog, game });
-  return <BranchHistoryPanel branchStartTurn={2} history={branchHistory} snapshots={snapshots} slots={slots} />;
+  return (
+    <VariationPanel
+      branchStartTurn={2} history={branchHistory} snapshots={snapshots} slots={slots}
+      span={null} viewTurn={2} maxTurn={10} viewingVariation={false} playOut={null} onDiscard={() => {}}
+    />
+  );
 }
 const toggle = () => screen.getByRole('button', { name: /Variation moves/ });
 const openPanel = () => userEvent.click(toggle());
@@ -31,14 +36,14 @@ afterEach(() => {
 
 const SAVED_NOTICE = 'Saved. The saved branches are listed under Variation moves.';
 
-describe('the save and share buttons of the history panel', () => {
-  test('both buttons stand on the toggle line with their explanation in the tooltip, and no Save / Share panel remains', () => {
+describe('the save and share buttons of the variation panel', () => {
+  test('both buttons stand in the control row above the move list, with their explanation in the tooltip, and no Save / Share panel remains', () => {
     render(<Panel />);
-    const line = toggle().parentElement!;
+    const row = toggle().parentElement!.previousElementSibling!;
     const save = screen.getByRole('button', { name: 'Save Branch' });
     const share = screen.getByRole('button', { name: 'Copy Share Link' });
-    expect(line).toContainElement(save);
-    expect(line).toContainElement(share);
+    expect(row).toContainElement(save);
+    expect(row).toContainElement(share);
     expect(toggle()).not.toContainElement(save);
     expect(save).toHaveAttribute('title', 'Stores the replay id, branch turn, choices and final branch log in this browser.');
     expect(share).toHaveAttribute('title', 'Copies a link that opens this branch read-only.');

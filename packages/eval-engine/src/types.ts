@@ -70,10 +70,7 @@ export interface EvalPreferences {
    * no search setting, score, grade or report reads it. Absent: off.
    */
   hardMode?: boolean;
-  /**
-   * Tera enumeration: 'auto' = only when the replay terastallized (in draft/custom formats, only the Pokémon that did);
-   * 'revealed' forces the per-Pokémon restriction for any format.
-   */
+  /** 'auto': only if the replay terastallized (draft: only the Pokémon that did); 'revealed': only those, always. */
   tera: 'auto' | 'on' | 'off' | 'revealed';
 }
 
@@ -143,6 +140,8 @@ export interface RankedChoice {
   line?: { p1: string; p2: string; replacement?: 'p1' | 'p2' | 'both' }[];
   /** Analytic kill odds of this option's move vs the pre-turn opposing active; only if 0 < killFraction < 1. */
   koOdds?: KoOddsInfo;
+  /** A lead whose turn 1 was not played (`searchLeads`): its values do not compare with those of a played row. */
+  quickLook?: true;
 }
 
 /** The result of one search: the score, each side's ranking and the evidence behind them. */
@@ -157,6 +156,8 @@ export interface EvalResult {
   perSide: { p1: RankedChoice[]; p2: RankedChoice[] };
   /** The solved root matrix (≤ 16×16, wp-units, p1 perspective) with the equilibrium mixes, for the Read lens. */
   matrix?: EvalMatrix;
+  /** The Team Preview leads were ranked by turn 1 played out (`searchLeads`), not by the board they stand on. */
+  leadsPlayed?: true;
   /** Boundary cells whose analytic classes went unsampled within the probe budget (advisory; cells renormalize). */
   koDiagnostics?: KoOddsMismatch[];
   /** Root-position mons the OTHER side has no live race answer to (per side, species); absent when empty. */

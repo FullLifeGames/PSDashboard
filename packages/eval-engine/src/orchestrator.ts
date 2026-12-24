@@ -26,7 +26,6 @@ export interface SearchExecutor {
   choices(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean): Promise<ChoicesInfo>;
   /** The root list of a doubles search, for its trees to share; null in singles. An executor may omit it. */
   rootList?(settings: EvalSettings): Promise<RootList | null>;
-  /** Evaluates all cells; reports incremental completion via onDone(completedCount). */
   evalCells(jobs: CellJob[], onDone?: (completed: number) => void): Promise<CellValue[]>;
   subSearch(job: SubSearchJob): Promise<EvalResult>;
   prove(input: ForcedWinInput): Promise<ForcedWinOutcome | null>;

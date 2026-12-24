@@ -1,4 +1,3 @@
-import type { BranchSimState } from '../hooks/useBranch';
 import { LoaderMenu } from './LoaderMenu';
 import { MatchTitle } from './MatchTitle';
 import { SetupMenu } from './SetupMenu';
@@ -11,7 +10,7 @@ interface AppTopBarProps {
   branchPreparing: boolean;
   branchProgress: { turn: number; target: number } | null;
   showBranch: boolean;
-  simState: BranchSimState | null;
+  viewed: { turn: number; variation: boolean };
   animateBranchTurns: boolean;
   branchDivergence: string | null;
   onCancelPreparation: () => void;
@@ -44,8 +43,8 @@ function TopBarMatchInfo({ replayData, usageStats, setAssumptions, newGame }: Pi
 }
 
 function TopBarBranchStatus({
-  branchPreparing, branchProgress, showBranch, simState, branchDivergence, onCancelPreparation,
-}: Pick<AppTopBarProps, 'branchPreparing' | 'branchProgress' | 'showBranch' | 'simState' | 'branchDivergence' | 'onCancelPreparation'>) {
+  branchPreparing, branchProgress, showBranch, viewed, branchDivergence, onCancelPreparation,
+}: Pick<AppTopBarProps, 'branchPreparing' | 'branchProgress' | 'showBranch' | 'viewed' | 'branchDivergence' | 'onCancelPreparation'>) {
   return (
     <>
       {branchPreparing && (
@@ -66,8 +65,8 @@ function TopBarBranchStatus({
       )}
       {showBranch && !branchPreparing && (
         <>
-          <span style={{ fontSize: 11, fontWeight: 'bold', color: '#8cf', whiteSpace: 'nowrap' }}>
-            Variation tip: Turn {simState ? simState.turnNumber + (simState.p1ForceSwitch || simState.p2ForceSwitch ? 1 : 0) : '…'}
+          <span className="ps-topbar-position" style={{ fontSize: 11, fontWeight: 'bold', color: '#8cf', whiteSpace: 'nowrap' }}>
+            Turn {viewed.turn} · {viewed.variation ? 'Variation' : 'Main line'}
           </span>
           {branchDivergence && (
             <span className="ps-topbar-divergence" title={branchDivergence}>
@@ -90,7 +89,7 @@ export function AppTopBar(props: AppTopBarProps) {
           branchPreparing={props.branchPreparing}
           branchProgress={props.branchProgress}
           showBranch={props.showBranch}
-          simState={props.simState}
+          viewed={props.viewed}
           branchDivergence={props.branchDivergence}
           onCancelPreparation={props.onCancelPreparation}
         />

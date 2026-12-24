@@ -181,11 +181,6 @@ button.ps-eval-choice:hover,
   align-self: center;
   text-align: left;
 }
-.ps-history-actions {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 4px;
-}
 .ps-eval-report {
   gap: 4px;
 }

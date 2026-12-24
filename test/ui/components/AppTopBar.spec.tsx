@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AppTopBar } from '../../../src/components/AppTopBar';
-import { simState } from '../fixtures/sim-state';
 import { savedRecord } from '../fixtures/saved-game';
 
 type Props = Parameters<typeof AppTopBar>[0];
@@ -11,7 +10,7 @@ function props(overrides: Partial<Props> = {}): Props {
   return {
     replayData: { format: '[Gen 9] OU', players: ['Alice', 'Bob'] },
     usageStats: { loading: false, error: null }, setAssumptions: { loading: false, error: null },
-    branchPreparing: false, branchProgress: null, showBranch: false, simState: null, animateBranchTurns: true,
+    branchPreparing: false, branchProgress: null, showBranch: false, viewed: { turn: 1, variation: false }, animateBranchTurns: true,
     branchDivergence: null, onCancelPreparation: vi.fn(), onAnimateChange: vi.fn(), onEditSide: vi.fn(), onOpenSets: vi.fn(),
     embed: false, onReportIssue: vi.fn(),
     ...overrides,
@@ -145,28 +144,21 @@ describe('AppTopBar', () => {
     expect(wired.onCancelPreparation).toHaveBeenCalledTimes(1);
   });
 
-  test.each(['singles', 'doubles'] as const)('%s: the live branch status reads "Variation tip: Turn N", and a preparing branch keeps its progress words', kind => {
-    const { rerender } = render(<AppTopBar {...props({ showBranch: true, simState: simState(kind, { turnNumber: 33 }) })} />);
-    expect(screen.getByText('Variation tip: Turn 33')).toBeInTheDocument();
+  test('with a branch the status names the viewed turn and its line, and a preparing branch keeps its progress words', () => {
+    const { rerender } = render(<AppTopBar {...props({ showBranch: true, viewed: { turn: 33, variation: true } })} />);
+    expect(screen.getByText('Turn 33 · Variation')).toBeInTheDocument();
     expect(screen.queryByText(/Branching/)).toBeNull();
-    rerender(<AppTopBar {...props({ showBranch: true, simState: null })} />);
-    expect(screen.getByText('Variation tip: Turn …')).toBeInTheDocument();
-    rerender(<AppTopBar {...props({ showBranch: true, branchPreparing: true, branchProgress: { turn: 3, target: 12 }, simState: simState(kind, { turnNumber: 33 }) })} />);
+    rerender(<AppTopBar {...props({ showBranch: true, viewed: { turn: 0, variation: false } })} />);
+    expect(screen.getByText('Turn 0 · Main line')).toBeInTheDocument();
+    rerender(<AppTopBar {...props({ showBranch: true, branchPreparing: true, branchProgress: { turn: 3, target: 12 }, viewed: { turn: 33, variation: true } })} />);
     expect(screen.getByText('Preparing branch... (turn 3/12)')).toBeInTheDocument();
-    expect(screen.queryByText(/Variation tip/)).toBeNull();
+    expect(screen.queryByText(/ · (Variation|Main line)/)).toBeNull();
   });
 
-  test.each(['singles', 'doubles'] as const)('%s: a tip that waits for a replacement reads the turn the timeline shows for it, one past the turn the simulator still plays', kind => {
-    const forced = kind === 'doubles' ? { p1ForceSwitch: true, p1ForceSwitches: [true, true] } : { p2ForceSwitch: true };
-    render(<AppTopBar {...props({ showBranch: true, simState: simState(kind, { turnNumber: 7, ...forced }) })} />);
-    expect(screen.getByText('Variation tip: Turn 8')).toBeInTheDocument();
-  });
-
-  test('a live branch shows its tip turn and the divergence notice; the animate toggle sits in the Setup menu', async () => {
-    const wired = props({ showBranch: true, simState: simState('singles', { turnNumber: 7, ended: true, winner: 'Alice' }), branchDivergence: 'The simulated replay diverged' });
+  test('a live branch shows the viewed turn and the divergence notice; the animate toggle sits in the Setup menu', async () => {
+    const wired = props({ showBranch: true, viewed: { turn: 7, variation: true }, branchDivergence: 'The simulated replay diverged' });
     render(<AppTopBar {...wired} />);
-    expect(screen.getByText('Variation tip: Turn 7')).toBeInTheDocument();
-    expect(screen.queryByText(/Alice wins/)).toBeNull();
+    expect(screen.getByText('Turn 7 · Variation')).toBeInTheDocument();
     expect(screen.getByTitle('The simulated replay diverged')).toHaveTextContent('⚠ The simulated replay diverged');
     await userEvent.click(screen.getByRole('button', { name: 'Setup' }));
     const toggle = screen.getByRole('checkbox', { name: 'Animate branch turns' });

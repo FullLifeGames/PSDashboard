@@ -67,7 +67,7 @@ test.describe('PS Dashboard', () => {
   test('saving player edits mid-branch preserves branch progress and pending choices', async ({ page }) => {
     await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
     await startVariationAt(page, 1, { p1Move: 'Swords Dance' });
-    await expect(page.getByText(/Variation tip: Turn 2/)).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.ps-topbar-position')).toHaveText('Turn 2 · Variation', { timeout: 15000 });
     await expect(page.locator('.ps-panel', { hasText: 'Variation moves' })).toContainText('Turn 1');
 
     const p2Move = await pickMove(page, 'p2a');
@@ -81,7 +81,7 @@ test.describe('PS Dashboard', () => {
     await garchompCard.getByPlaceholder('Add move...').press('Enter');
     await editor.locator('button', { hasText: /^Save$/ }).click();
 
-    await expect(page.getByText(/Variation tip.*Turn 2/)).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.ps-topbar-position')).toHaveText('Turn 2 · Variation', { timeout: 15000 });
     await expect(page.locator('.ps-panel', { hasText: 'Variation moves' })).toContainText('Turn 1');
     await expect(async () => {
       const tray = await openTray(page, 'p1a', { timeout: 3000 });
@@ -120,7 +120,7 @@ test.describe('PS Dashboard', () => {
     await expect(whatIf).toHaveValue('Flamethrower');
     await tray.locator('button', { hasText: 'Load move' }).click();
 
-    await expect(page.getByText(/Variation tip.*Turn/)).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.ps-topbar-position')).toBeVisible({ timeout: 15000 });
     await expect(dockChip(page, 'p1a')).toContainText('Flamethrower', { timeout: 15000 });
     await expect(async () => {
       const reopened = await openTrayMore(page, 'p1a', { timeout: 3000 });

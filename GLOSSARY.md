@@ -113,13 +113,16 @@ The bodies a player brought to a bring-limited game, fielded ones first, guesses
 The Turn 0 card's ranking of a player's bring sets against the opponent's bring list, with the lead and the two in the back for each row (`BringRanking`). It uses hindsight and gives no grade.
 _Avoid_: bring list (that is the bodies a player brought)
 
+**Quick look**:
+The value of a lead or a bring set read from the board at the start of turn 1, before anybody moves. It picks which ones get turn 1 played, and it never stands in one order with a played value (`RankedChoice.quickLook`).
+
 ### Lines and games
 
 **Main line**:
 The turns of the replay, or the turns played in a game. The pointer sits on the main line or on the variation.
 
 **Variation**:
-The one line the user plays from a turn of the main line, by a different choice, by a click on a line, or by Let it play out. At most one exists (ADR 0015). The top bar names the variation's last position its **tip** ("Variation tip: Turn 33"), whichever turn the slider shows; a game's main line has a tip too, its last played position. `Discard variation` asks first once the variation holds a played turn.
+The one line the user plays from a turn of the main line, by a different choice, by a click on a line, or by Let it play out. At most one exists (ADR 0015). Its last position is its **tip**; a game's main line has a tip too, its last played position. While a variation is open, one panel under the timeline holds its controls and its moves, and the top bar names the turn on screen and its line ("Turn 14 · Variation"). `Discard variation` asks first once the variation holds a played turn.
 
 **Kept variation**:
 The variation as the browser's storage holds it (`ps-replay-interceptor:variation:<id>`): the choices of every turn, no board. It is written after each played turn and offered under the timeline while that variation is not open (`Restore variation`, `Discard variation`). One per replay or game, for the 20 with the newest; a start that would replace it asks first.

@@ -4,6 +4,7 @@ import { EvalMatrixView } from '../EvalMatrixView';
 import { MiniBar } from '../EvalTurnAnalysis';
 import { exploreTitle, readsReply } from './turn-copy';
 import { rowLineTail } from '../../lib/row-line';
+import { QuickLookLeads } from './QuickLookLeads';
 import { floorReplyUnlisted } from '../../lib/unlisted-floor';
 
 const BAR_TITLE = "The bar shows the search's value for this position; the lines below show the checked table of choices, and the two can sit a few points apart.";
@@ -66,7 +67,7 @@ function ChoiceList({
   const best = choices[0];
   return (
     <div className="ps-eval-column">
-      {choices.slice(0, 3).map((choice, index) => {
+      {choices.filter(choice => !choice.quickLook).slice(0, 3).map((choice, index) => {
         const read = readsReply(opponentReads, { result, side }, choice)?.reply.label;
         const unlisted = floorReplyUnlisted(result, side, choice);
         const tooltip = choiceTooltip(choice, !!onPickChoice, unlisted, faintedFraction, opponentReads, read);
@@ -87,6 +88,7 @@ function ChoiceList({
           </div>
         );
       })}
+      <QuickLookLeads choices={choices} />
     </div>
   );
 }
@@ -102,7 +104,7 @@ function SettingsLine({ result, resultSettings }: {
           ? (resultSettings.mode === 'mcts'
             ? 'MCTS'
             : `depth ${resultSettings.depth} · ${resultSettings.samples} sample${resultSettings.samples > 1 ? 's' : ''}`)
-          : `depth ${result.depthCompleted}`}
+          : result.leadsPlayed ? 'turn 1 played' : `depth ${result.depthCompleted}`}
       </span>
       {result.interval > 0.25 && (
         <span style={{ color: '#b6a46a' }} title="No safe line exists: the outcome hinges on out-predicting the opponent.">

@@ -357,6 +357,7 @@ jobs:
               packages/eval-engine/test/identity-reconstruction.spec.ts
               packages/eval-engine/test/ko-odds-guard-census.spec.ts
               packages/eval-engine/test/ko-odds.spec.ts
+              packages/eval-engine/test/lead-search.spec.ts
               packages/eval-engine/test/likeliest-dice-sweep.spec.ts
               packages/eval-engine/test/line-pass.spec.ts
               packages/eval-engine/test/luck.ledger.spec.ts
