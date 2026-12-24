@@ -45,7 +45,7 @@ function WorkspaceTopBar({ app, replayData, onNewGame }: WorkspaceProps) {
       branchPreparing={branchPreparing}
       branchProgress={branchProgress}
       showBranch={app.analysis.showBranch && !idleTip(app)}
-      simState={app.ctx.branch.simState}
+      viewed={{ turn: app.board.timeline.viewT0 ? 0 : app.board.timeline.viewTurn, variation: app.board.timeline.viewingVariation && !app.board.timeline.viewT0 }}
       animateBranchTurns={app.ctx.animateBranchTurns}
       branchDivergence={branchDivergence}
       onCancelPreparation={cancelPreparation}
