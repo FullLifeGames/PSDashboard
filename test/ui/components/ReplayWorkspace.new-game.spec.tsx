@@ -9,6 +9,7 @@ import { realReplayWorkerClient } from '../fixtures/worker';
 import { SIX, picks, startedRecord } from '../fixtures/new-game';
 import { readShare } from '../../../src/lib/branch-share';
 import { loadGame } from '../../../src/lib/new-game/store';
+import { loadKeptVariation } from '../../../src/lib/kept-variation-store';
 
 const worker = vi.hoisted(() => ({ current: null as null | ReturnType<typeof import('../fixtures/worker').realReplayWorkerClient> }));
 vi.mock('../../../src/hooks/useReplayWorker', () => ({ useReplayWorker: () => worker.current!.client }));
@@ -253,3 +254,35 @@ describe('a reload while a replacement is pending keeps the played turn', () => 
     await act(async () => {});
   }, 300_000);
 });
+
+describe('a new game keeps a variation beside its main line across a reload', () => {
+  async function reopen(id: string) {
+    cleanup();
+    const latest = { current: null as AppController | null };
+    render(<Workspace latestRef={latest} />);
+    await act(async () => { await latest.current!.ctx.newGame.openRecord(loadGame(id)!); });
+    await waitFor(() => expect(latest.current!.ctx.replay.replayData?.id).toBe(id), { timeout: 30_000 });
+    return () => latest.current!;
+  }
+
+  test.each(CASES)('$name: the variation is offered again and Restore plays it', async ({ format, leads }) => {
+    const app = await openVariation(format, leads);
+    const id = app().ctx.newGame.record!.id;
+    await waitFor(() => expect(loadKeptVariation(id)).toMatchObject({ startTurn: 1, turns: 1 }));
+    const again = await reopen(id);
+    expect(screen.getByRole('status', { name: 'Kept variation' })).toHaveTextContent('Your variation from turn 1 (1 turn)');
+    await userEvent.click(screen.getByRole('button', { name: 'Restore variation' }));
+    await waitFor(() => expect(again().ctx.branch.history.length).toBeGreaterThan(0), { timeout: 60_000 });
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Kept variation' })).toBeNull());
+  }, 300_000);
+
+  test.each(CASES)('$name: a turn that waits for its replacement at the tip is the next turn and is not kept', async ({ format, leads }) => {
+    const { app, record } = await mountGame(format);
+    await playKnockoutTurn(app, leads);
+    await waitFor(() => expect(loadGame(record.id)?.pending).toBeTruthy());
+    expect(loadKeptVariation(record.id)).toBeNull();
+    await reopen(record.id);
+    expect(screen.queryByRole('status', { name: 'Kept variation' })).toBeNull();
+  }, 300_000);
+});
+

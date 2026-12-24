@@ -13,6 +13,7 @@ interface Inputs {
   editTeams: (teams: Teams) => Promise<{ kept: number; error: string | null } | null>;
   variationOpen: boolean;
   stopBranch: () => void;
+  dropKept: () => void;
   close: () => void;
 }
 
@@ -29,7 +30,7 @@ export interface TeamEditConfirm {
   cancel: () => void;
 }
 
-export function useGameTeamEdit({ record, planTeams, editTeams, variationOpen, stopBranch, close }: Inputs) {
+export function useGameTeamEdit({ record, planTeams, editTeams, variationOpen, stopBranch, dropKept, close }: Inputs) {
   const [notice, setNotice] = useState<string | null>(null);
   const [asked, setAsked] = useState<{ teams: Teams; message: string; close: () => void } | null>(null);
   /** True from the click until the edit applies, fails or is cancelled: the editor stays open but hidden. */
@@ -38,13 +39,14 @@ export function useGameTeamEdit({ record, planTeams, editTeams, variationOpen, s
     setHold(false);
     closeEditor();
     stopBranch();
+    dropKept();
     setNotice(null);
     void editTeams(teams).then(outcome => {
       if (outcome?.error) {
         setNotice(`The edited team cannot play every turn. The game keeps ${keptTurns(outcome.kept)}: ${outcome.error}`);
       }
     }, (failure: unknown) => setNotice(`The edit could not be applied: ${failure instanceof Error ? failure.message : String(failure)}`));
-  }, [editTeams, stopBranch]);
+  }, [editTeams, stopBranch, dropKept]);
   /** A null side keeps the record's own sets; false when no game is open; an edit that cuts played turns asks first. */
   const editSides = useCallback((next: { p1: OpponentTeamInfo | null; p2: OpponentTeamInfo | null }, closeEditor: () => void = close): boolean => {
     if (!record) return false;
