@@ -1,5 +1,6 @@
 import type { PokemonSet } from '@pkmn/sim';
-import type { TeraAllowance } from './types.ts';
+import { LEAD_TIE_MARGIN, leadSpeciesOf } from './leads.ts';
+import type { EvalResult, TeraAllowance } from './types.ts';
 
 // Free of simulator imports: the main chunk ranks the readings its workers send (`bring-readings.ts`).
 
@@ -75,11 +76,25 @@ function setsToPlay(request: BringRankingRequest, first: BringReading[]): number
   return [...new Set([...best, ...request.always.slice(0, BRING_CUT.always)])];
 }
 
-/** Ranks every set, played ones first; `onPartial` gets each step, `playing` rows first in first-pass order. */
+function readingOfLeads(request: BringRankingRequest, leads: EvalResult | null | undefined, first: BringReading[]): BringReading | null {
+  if (!leads?.leadsPlayed || leads.gameValue === undefined || request.always.length !== 1) return null;
+  const quick = first.find(reading => reading.set === request.always[0]);
+  if (!quick) return null;
+  const rows = leads.perSide[request.side].map(row => ({ value: row.ev, names: leadSpeciesOf(row.label).sort((a, b) => quick.bodies.indexOf(a) - quick.bodies.indexOf(b)) }));
+  if (rows.length === 0 || rows.some(row => row.names.some(name => !quick.bodies.includes(name)))) return null;
+  const [best, ...rest] = rows;
+  return {
+    set: quick.set, pass: 'played', bodies: quick.bodies, value: request.side === 'p1' ? leads.gameValue : -leads.gameValue,
+    lead: best.names, close: rest.filter(row => best.value - row.value <= LEAD_TIE_MARGIN).map(row => row.names),
+  };
+}
+
+/** Played sets first, the brought one read off `leads` (Turn 0); `onPartial` gets each step, `playing` rows first. */
 export async function bringRanking(
   request: BringRankingRequest,
   read: (share: BringShare, onReading: (reading: BringReading) => void) => Promise<BringReading[]>,
   onPartial?: (ranking: BringRanking) => void,
+  leads?: EvalResult | null,
 ): Promise<BringRanking> {
   const { side, count } = request;
   const sets = bringSets(request.teams[side].length, count).map((_, set) => set);
@@ -89,13 +104,15 @@ export async function bringRanking(
   const rowOf = ({ set, bodies, value, lead, close }: BringReading): BringSetValue => ({ set, bodies, first: firstOf.get(set)!, value, lead, close });
   const waiting = first.filter(reading => toPlay.includes(reading.set)).sort(byValue).map(({ set, bodies, value }) => ({ set, bodies, first: value }));
   const rest = first.filter(reading => !toPlay.includes(reading.set)).sort(byValue).map(({ set, bodies, value }) => ({ set, bodies, first: value }));
-  const done = new Map<number, BringSetValue>();
+  const known = readingOfLeads(request, leads, first);
+  const done = new Map<number, BringSetValue>(known ? [[known.set, rowOf(known)]] : []);
   const partial = (): BringRanking => ({ side, count, playing: waiting.length, sets: [...waiting.map(row => done.get(row.set) ?? row), ...rest] });
   onPartial?.(partial());
-  const played = await read({ pass: 'played', sets: toPlay }, reading => {
+  const fresh = await read({ pass: 'played', sets: toPlay.filter(set => set !== known?.set) }, reading => {
     if (!onPartial || reading.pass !== 'played') return;
     done.set(reading.set, rowOf(reading));
     onPartial(partial());
   });
-  return { side, count, sets: [...[...played].sort(byValue).map(rowOf), ...rest] };
+  const played = known ? [...fresh, known] : fresh;
+  return { side, count, sets: [...played.sort(byValue).map(rowOf), ...rest] };
 }

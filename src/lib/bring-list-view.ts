@@ -69,7 +69,7 @@ function leadLines(row: BringSetValue, bare: boolean, cards: Cards): Pick<BringR
 }
 
 /** The sentences and rows of one player's list, from the engine's ranking and the request that made it. */
-export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: string; foe: string; cards?: Cards }): BringListView {
+export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: string; foe: string; cards?: Cards; leadsPlayed?: boolean }): BringListView {
   const own = ask.always.length === 1 ? 'brought' : 'possible';
   const running = ranking.playing !== undefined;
   const head = ranking.playing ?? ranking.sets.filter(row => row.value !== undefined).length;
@@ -97,7 +97,7 @@ export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: st
     rest: rest.length > 0
       ? { title: `${rest.length} more sets`, reason: 'The quick look puts these sets lower, so the engine did not play turn 1 for them.', sets: rest.map(row => row.bodies.join(', ')) }
       : null,
-    foot: `The list plays turn 1 before it reads a set. ${own === 'brought' ? 'The brought set' : 'A possible set'} can therefore read differently from the bar above.`,
+    foot: names.leadsPlayed ? 'The list plays turn 1 before it reads a set, as the lead rows above do.' : `The list plays turn 1 before it reads a set. ${own === 'brought' ? 'The brought set' : 'A possible set'} can therefore read differently from the bar above.`,
   };
 }
 

@@ -57,7 +57,7 @@ export function useLinesHost(app: AppController, replayData: ReplayData): LinesH
     hasLeadResult: !liveEvalView && app.analysis.leadAnalysisData !== null,
     viewingVariation: viewingVariation || variationSpan !== null,
     externalEngine: app.ctx.engines.selected.source !== 'builtin',
-  }));
+  }), app.ctx.evaluation.graph.lead?.result ?? null);
   const earlyLines = app.analysis.earlyLines ?? null;
   const lineComing = app.analysis.lineComing;
   const hardMode = !!app.ctx.evaluation.prefs.hardMode;

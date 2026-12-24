@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { PokemonSet } from '@pkmn/sim';
 import {
-  analyzeLeads, createLocalExecutor, loadSimMods, searchLeads, serializePreviewPosition,
-  type EvalResult, type EvalSettings, type StaticRuleset,
+  analyzeLeads, bringRanking, createLocalExecutor, loadSimMods, readBringSets, searchLeads, serializePreviewPosition,
+  type BringRankingRequest, type EvalResult, type EvalSettings, type StaticRuleset,
 } from '../src/index';
 import { LEADS_PLAYED } from '../src/lead-search';
 import { leadSpeciesOf } from '../src/leads';
@@ -140,4 +140,27 @@ describe('Doubles OU, where a side brings its whole team', () => {
     expect(result.matrix!.p2Labels).toHaveLength(3);
     expect(analyzeLeads(result, DOUBLES_OU.led).p1.played!.quickLook).toBeUndefined();
   }, 600_000);
+});
+
+describe('the bring list takes the brought set from the Turn 0 result', () => {
+  test.each([['Champions VGC, player 2', CHAMPIONS_VGC, ['p2']], ['Battle Stadium Singles, both sides', { ...SINGLES, format: 'gen9bssregi', level: 50, p1: SINGLES.p1.slice(0, 3), p2: SINGLES.p2.slice(0, 3) }, ['p1', 'p2']]] as const)(
+    '%s: the row is the one the list would play itself', async (_title, scene, sides) => {
+      const result = await searchOf(scene);
+      const teams = { p1: scene.p1.map(body => setOf(scene, body)), p2: scene.p2.map(body => setOf(scene, body)) };
+      for (const side of sides) {
+        const list = scene[side === 'p1' ? 'p2' : 'p1'].map(([species]) => species);
+        const request: BringRankingRequest = { side, count: 3, format: scene.format, teams, foe: [{ list, guessed: 0, weight: 1 }], always: [0], tera: scene.tera, sleepClause: false };
+        const asked: string[] = [];
+        const read = (share: Parameters<typeof readBringSets>[2]) => {
+          asked.push(...share.sets.map(set => `${share.pass}:${set}`));
+          return readBringSets(request, scene.ruleset, share);
+        };
+        const own = await bringRanking(request, read);
+        expect(asked.splice(0)).toEqual(['first:0', 'played:0']);
+        expect(await bringRanking(request, read, undefined, result), side).toEqual(own);
+        expect(asked.splice(0)).toEqual(['first:0']);
+        await bringRanking(request, read, undefined, { ...result, leadsPlayed: undefined });
+        expect(asked).toEqual(['first:0', 'played:0']);
+      }
+    }, 300_000);
 });
