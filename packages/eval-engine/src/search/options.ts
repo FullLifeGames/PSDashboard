@@ -271,7 +271,6 @@ interface ListOptions {
   tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean; played?: EvalSettings['keepPlayed']; root?: boolean;
   /** The root's rows when another part of the same search made them (choices); one unknown choice voids them. */
   given?: readonly string[];
-  /** Both sides' pairs as a small game played elsewhere ordered them; empty lists: the hints alone. */
   order?: RootList | null;
   cache?: MatchupCache;
 }

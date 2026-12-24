@@ -2,8 +2,6 @@ import { perfCount } from '../perf-trace.ts';
 import { solveMatrixGame } from '../rank.ts';
 import type { RootList } from '../types.ts';
 
-/** The rounds of the small game that orders the pairs of a doubles root; pure, so any realm can drive it. */
-
 const START = 6;
 const JOIN = 3;
 const SUPPORT = 3;
@@ -14,10 +12,8 @@ type Two<T> = readonly [T, T];
 interface Rated { index: number; value: number }
 interface Share { index: number; share: number }
 
-/** A pair of side 1 against a pair of side 2, by their places in the two pools. */
-export type PairCell = readonly [number, number];
-/** Hands out the cells it needs, takes their values in the same order, and ends with both pools, best pair first. */
-export type SmallGame = Generator<PairCell[], RootList, number[]>;
+type PairCell = readonly [number, number];
+type SmallGame = Generator<PairCell[], RootList, number[]>;
 
 const byValue = (rated: Rated[]): number[] => [...rated].sort((a, b) => b.value - a.value).map(entry => entry.index);
 
@@ -28,7 +24,6 @@ function heaviest(indices: number[], mix: number[]): Share[] {
   return kept.map(({ index, share }) => ({ index, share: share / total }));
 }
 
-// One of two pairs that share a click often never gets to its other one: Trick Room beside Protect under a knock-out.
 function sameTurns(choices: readonly string[], values: number[][]): Set<number> {
   const clicks = choices.map(choice => choice.split(',').map(part => part.trim()));
   const same = new Set<number>();
@@ -55,7 +50,7 @@ function inTurn(answers: number[], first: number[], same: Set<number>): number[]
   return [...placed];
 }
 
-/** The game over both sides' pools, each in the order of its hints. */
+/** Yields cells as [p1 pair, p2 pair], takes their values in that order, and returns both pools, best pair first. */
 export function* smallGame({ p1, p2 }: RootList): SmallGame {
   const cells = new Map<number, number>();
   const at = (i: number, j: number): number => cells.get(i * p2.length + j)!;

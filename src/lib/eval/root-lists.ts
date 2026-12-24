@@ -1,6 +1,5 @@
 import type { EvalSettings, EvalWorkerRequest, EvalWorkerResponse, SearchExecutor, StaticRuleset } from '@fulllifegames/eval-engine';
 
-/** A worker message without the id the pool gives it. */
 export type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 type RootList = NonNullable<EvalSettings['rootList']>;

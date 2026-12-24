@@ -10,10 +10,10 @@ import type { StaticRuleset } from './score/weights.ts';
 /** Which Pokémon may Terastallize in the search: all or none, or per-side species allow-lists (draft leagues). */
 export type TeraAllowance = boolean | { p1: string[]; p2: string[] };
 
-/** Engine settings sent to the worker. */
 /** The rows a doubles root reads, by side: choices of the board the search was given. */
 export interface RootList { p1: string[]; p2: string[] }
 
+/** Engine settings sent to the worker. */
 export interface EvalSettings {
   /** Turns ahead. 1 = full joint matrix only. */
   depth: 1 | 2 | 3;

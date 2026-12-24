@@ -26,14 +26,11 @@ type SubSearchJob = EvalSubSearchJob;
 export interface SearchExecutor {
   /** `order`: the small game's order of both sides' pairs; empty: the hints alone; absent: the executor plays it. */
   choices(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean, order?: RootList | null): Promise<ChoicesInfo>;
-  /** The pairs the small game of a doubles root plays, best hint first; null where no list is cut. */
   rootPools?(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean): Promise<RootList | null>;
-  /** The root list of a doubles search, for its trees to share; null in singles. */
   rootList?(settings: EvalSettings, order: RootList | null): Promise<RootList | null>;
   evalCells(jobs: CellJob[], onDone?: (completed: number) => void): Promise<CellValue[]>;
   subSearch(job: SubSearchJob): Promise<EvalResult>;
   prove(input: ForcedWinInput): Promise<ForcedWinOutcome | null>;
-  /** Replays the trees' lines for the rows a turn shows; an executor without it sends no lines. */
   lines?(input: LinesInput): Promise<EvalLine[]>;
 }
 
@@ -102,7 +99,6 @@ interface Orchestration extends DeepeningState {
   rules: GameRules | undefined;
   p1: EvalChoiceOption[];
   p2: EvalChoiceOption[];
-  /** cellKey → the base draws behind a cell of more than one draw. */
   baseDraws: Map<number, CellDraw[]>;
   ranked: Ranked;
 }

@@ -248,7 +248,6 @@ export function deepenVerifiedCell(
   value.deepened = groups.reduce((sum, group, index) => sum + group.share * values[index], 0);
 }
 
-/** A sampled cell as the answer to its job. */
 export function cellValueOf(job: EvalCellJob, cell: Omit<EvalCellValue, 'i' | 'j'>): EvalCellValue {
   return {
     i: job.i, j: job.j, value: cell.value, ended: cell.ended,

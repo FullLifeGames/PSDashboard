@@ -96,7 +96,6 @@ async function pairPlanBoundary(
 
 export interface Verified { result: EvalResult; values: Map<number, EvalCellValue>; focus: VerifyFocus }
 
-// Re-prices thin cells with the multi-seed sampler; the score stays the visit mean, only rankings sharpen.
 async function verifiedMerge(
   executor: TreeExecutor, trees: MctsTreeStats[], settings: EvalSettings, callbacks?: OrchestratorCallbacks,
 ): Promise<Verified> {
@@ -211,7 +210,6 @@ export async function answerRound(
   }
 }
 
-// A refinement: no job, an empty list or a failed replay leave the result as is; nothing scores from `lines`.
 async function withLines(executor: TreeExecutor, trees: MctsTreeStats[], result: EvalResult, settings: EvalSettings): Promise<EvalResult> {
   if (!executor.lines) return result;
   const requests = lineRequests(trees, result, settings);

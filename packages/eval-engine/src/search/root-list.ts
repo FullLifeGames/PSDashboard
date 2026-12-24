@@ -5,10 +5,9 @@ import { leafValue } from './leaf.ts';
 import { cellSeeds } from './root-quantile.ts';
 import { smallGame } from './small-game.ts';
 
-// Slot 0 prices the root cell: a list picked on the draw that later grades it would favour that draw's luck.
 const DRAW_SLOT = 7;
 
-/** The static value one draw of the pairs' turn leaves, as the small game reads a cell. */
+/** One draw of the turn in a slot of its own: a list picked on slot 0, the root cell's, would favour its luck. */
 export function listDraw(position: SimPosition, p1Choice: string, p2Choice: string, cache: MatchupCache): number {
   const child = advancePosition(position, p1Choice, p2Choice, cellSeeds(position, p1Choice, p2Choice)[DRAW_SLOT]);
   return leafValue(positionBattle(child), cache);
@@ -20,7 +19,6 @@ export function putsOff(dex: ReturnType<typeof positionBattle>['dex'], choice: s
   return moves.length > 0 && moves.every(([, id]) => dex.moves.get(id).stallingMove === true);
 }
 
-/** Both pools in the order the small game gives them, played here and now. */
 export function smallGameOrder(position: SimPosition, pools: RootList, cache: MatchupCache): RootList {
   const game = smallGame(pools);
   let step = game.next();

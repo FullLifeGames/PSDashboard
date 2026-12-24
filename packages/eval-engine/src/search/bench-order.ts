@@ -14,7 +14,6 @@ export interface BenchOrder {
   readonly serialized: string;
   /** Per side, the given board's slot index of each canonical slot index (0-based). */
   readonly toGiven: readonly [readonly number[], readonly number[]];
-  /** Per side, the canonical slot index of each given slot index (0-based). */
   readonly toCanonical: readonly [readonly number[], readonly number[]];
   readonly preview: { readonly leads: number; readonly pick: number } | null;
 }
