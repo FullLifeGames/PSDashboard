@@ -180,15 +180,55 @@ describe('ReplayWorkspace', () => {
     expect(document.querySelector('.ps-log')).toHaveTextContent('|turn|2');
   }, 90_000);
 
+  test.each([
+    ['singles', ['Swords Dance'], ['Sucker Punch']],
+    ['doubles', ['Protect', 'Protect'], ['Protect', 'Protect']],
+  ] as const)('%s: an open variation keeps its controls in one panel under the timeline, and the header names the viewed turn', async (kind, p1, p2) => {
+    const move = (moveName: string) => ({ kind: 'move' as const, moveId: toId(moveName), moveName });
+    const entryAt = (turnNumber: number) => ({ turnNumber, kind: 'turn' as const, p1SlotChoices: p1.map(move), p2SlotChoices: p2.map(move) });
+    const { app } = await mountLoaded(kind);
+    const playOut = () => screen.getByRole('button', { name: /Let it play out/ });
+    const panel = () => document.querySelector<HTMLElement>('.ps-variation-panel');
+    expect(panel()).toBeNull();
+    expect(playOut().closest('.ps-main-right')).not.toBeNull();
+
+    await act(async () => {
+      await app().board.deviation.restoreVariation({
+        startTurn: 1, history: historyOfKept([entryAt(1), entryAt(2)]), prefill: { p1Choices: [], p2Choices: [] }, pinnedTeams: null,
+      });
+    });
+    await waitFor(() => expect(app().ctx.branch.history).toHaveLength(2), { timeout: 60_000 });
+    expect(panel()!.previousElementSibling).toHaveClass('ps-branch-bar');
+    const held = within(panel()!);
+    expect(held.getByText('Variation from turn 1 · 2 turns')).toBeInTheDocument();
+    expect(held.getByRole('group', { name: 'Line selector' })).toBeInTheDocument();
+    for (const name of [/Let it play out/, 'Discard variation', 'Save Branch', 'Copy Share Link', /Variation moves/]) {
+      expect(screen.getAllByRole('button', { name })).toHaveLength(1);
+      expect(held.getByRole('button', { name })).toBeInTheDocument();
+    }
+
+    act(() => app().board.timeline.navigateTo({ turn: 2, line: 'variation' }));
+    expect(document.querySelector('.ps-topbar')).toHaveTextContent('Turn 2 · Variation');
+    await userEvent.click(held.getByRole('button', { name: 'Main line' }));
+    expect(document.querySelector('.ps-topbar')).toHaveTextContent(`Turn ${Math.min(2, app().board.timeline.maxTurn)} · Main line`);
+
+    await userEvent.click(held.getByRole('button', { name: 'Discard variation' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard variation' }));
+    await waitFor(() => expect(panel()).toBeNull());
+    expect(playOut().closest('.ps-main-right')).not.toBeNull();
+    expect(document.querySelector('.ps-topbar')).not.toHaveTextContent('· Main line');
+  }, 180_000);
+
   test('a variation opens the branch panels; its first executed turn swaps the frame to the branch simulation; a pending confirm shows its banner', async () => {
     const { app } = await mountLoaded('singles');
     act(() => app().board.timeline.navigateTo({ turn: 2, line: 'main' }));
     act(() => app().board.deviation.requestDeviation(null));
     await waitFor(() => expect(app().analysis.showBranch).toBe(true), { timeout: 60_000 });
     expect(screen.getByRole('button', { name: /Variation moves/ })).toHaveAttribute('aria-expanded', 'false');
-    const line = screen.getByRole('button', { name: /Variation moves/ }).parentElement!;
+    const line = screen.getByRole('button', { name: /Variation moves/ }).parentElement!.previousElementSibling!;
     expect(line).toContainElement(screen.getByRole('button', { name: 'Save Branch' }));
     expect(line).toContainElement(screen.getByRole('button', { name: 'Copy Share Link' }));
+    expect(line).toContainElement(screen.getByRole('button', { name: /Let it play out/ }));
     expect(screen.queryByText('Save / Share Branch')).toBeNull();
     // The engine fill starts a run at the variation's tip by itself, so the entry reads Cancel while it goes.
     expect(screen.getByRole('button', { name: /^(Evaluate|Cancel|Re-evaluate)$/ })).toBeInTheDocument();

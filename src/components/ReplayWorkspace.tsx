@@ -1,9 +1,10 @@
 import { PSReplayFrame } from './PSReplayFrame';
 import { isGameId } from '../lib/new-game/record';
-import { gameShareLink, idleTip, unsavedVariation, variationOpen } from './game-tip';
+import { gameShareLink, idleTip, unsavedVariation, variationOpen, variationPanelOpen } from './game-tip';
 import { DockRegion } from './dock/DockRegion';
 import { LeadPanel } from './LeadPanel';
-import { BranchHistoryPanel } from './BranchHistoryPanel';
+import { VariationPanel } from './VariationPanel';
+import { playOutProps } from './play-out-props';
 import { useBranchSaveShare } from './useBranchSaveShare';
 import { AppTopBar } from './AppTopBar';
 import { TimelineBar } from './TimelineBar';
@@ -194,8 +195,8 @@ function LeadSlot({ app, replayData, nearSide }: WorkspaceProps & { nearSide: Fr
   );
 }
 
-function BranchSidePanels({ app, replayData }: WorkspaceProps) {
-  const { viewTurn, viewT0, viewingVariation, variationSpan, navigateTo } = app.board.timeline;
+function BranchSidePanels({ app, replayData, onDiscard }: WorkspaceProps & { onDiscard: () => void }) {
+  const { viewTurn, viewT0, viewingVariation, variationSpan, maxTurn, navigateTo } = app.board.timeline;
   const { history } = app.ctx.branch;
   const { snapshots } = app.ctx.replay;
   const branchStartTurn = variationSpan?.startTurn ?? viewTurn;
@@ -203,8 +204,14 @@ function BranchSidePanels({ app, replayData }: WorkspaceProps) {
   const game = record ? { record, view: { turn: viewTurn, line: viewingVariation ? 'variation' as const : 'main' as const, ...(viewT0 ? { t0: true } : {}) } } : null;
   const slots = useBranchSaveShare({ replayData, branchTurn: branchStartTurn, history, finalLog: app.analysis.simLog, game });
   return (
-    <BranchHistoryPanel
+    <VariationPanel
       key={branchStartTurn}
+      span={variationSpan}
+      viewTurn={viewTurn}
+      maxTurn={maxTurn}
+      viewingVariation={viewingVariation}
+      playOut={playOutProps(app)}
+      onDiscard={onDiscard}
       branchStartTurn={branchStartTurn}
       history={history}
       snapshots={snapshots}
@@ -258,7 +265,6 @@ function KeptVariationSlot({ app }: { app: AppController }) {
 function WorkspaceLeft({ app, replayData, onNewGame }: WorkspaceProps) {
   const { branchDivergence, variationNotice } = app.board.deviation;
   const { variationSpan } = app.board.timeline;
-  const branching = app.ctx.branch.branching && !idleTip(app);
   const { nearSide, onSideChange } = useNearSide(frameIdentity(app, replayData), replayData.viewpoint);
   const discard = useDiscardAsk(turnEntryCount(app.ctx.branch.history), app.board.discardVariation);
   return (
@@ -275,17 +281,15 @@ function WorkspaceLeft({ app, replayData, onNewGame }: WorkspaceProps) {
         atEndPosition={app.board.timeline.atEndPosition}
         viewingVariation={app.board.timeline.viewingVariation}
         variationEnded={app.ctx.branch.simState?.ended ?? false}
-        branching={branching}
         idle={idleTip(app)}
         onNavigate={app.board.timeline.navigateTo}
         onGraphSelectLine={app.board.timeline.handleGraphSelectLine}
-        onDiscard={discard.request}
       />
       {discard.question && <ConfirmBanner message={discard.question.message} proceedLabel="Discard variation" onProceed={discard.question.proceed} onCancel={discard.question.cancel} />}
       <KeptVariationSlot app={app} />
       {branchDivergence && !app.analysis.showBranch && <WorkspaceAlert text={`⚠ ${branchDivergence}`} />}
       {variationNotice && <WorkspaceAlert text={variationNotice} />}
-      {(branching || variationSpan !== null) && !idleTip(app) && <BranchSidePanels app={app} replayData={replayData} />}
+      {variationPanelOpen(app) && <BranchSidePanels app={app} replayData={replayData} onDiscard={discard.request} />}
       <LeadSlot app={app} replayData={replayData} nearSide={nearSide} />
       <DockRegion app={app} replayId={replayData.id} nearSide={nearSide} />
     </div>

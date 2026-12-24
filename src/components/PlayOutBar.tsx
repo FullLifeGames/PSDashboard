@@ -1,7 +1,7 @@
 import type { SearchBudget } from '@fulllifegames/eval-engine';
 import { readSearchBudget, treeThresholdText } from '../lib/eval/search-budget-setting';
 
-interface PlayOutBarProps {
+export interface PlayOutBarProps {
   /** `stopping` is set after Stop with a turn in flight: the run ends when that turn landed. */
   playOut: { active: boolean; stopping?: unknown } | null;
   playOutNotice: { text: string; watchTurn: number } | null;
@@ -50,68 +50,81 @@ const startTitle = (joinsGame: boolean | undefined): string =>
       ? 'The new turns join the game: press play in the battle window to see them. Stop any time; played turns stay in the game.'
       : 'When it stops, press Watch to see the new turns. Stop any time; played turns stay in the variation.'}`;
 
-function StartRow({ viewTurn, atTurnZero, joinsGame, startDisabled, fastPlayOut, onStartPlayOut, onFastPlayOutChange }: Pick<PlayOutBarProps,
-  'viewTurn' | 'atTurnZero' | 'joinsGame' | 'startDisabled' | 'fastPlayOut' | 'onStartPlayOut' | 'onFastPlayOutChange'>) {
+type StartProps = Pick<PlayOutBarProps,
+  'viewTurn' | 'atTurnZero' | 'joinsGame' | 'startDisabled' | 'fastPlayOut' | 'onStartPlayOut' | 'onFastPlayOutChange'>;
+
+function StartButton({ joinsGame, startDisabled, onStartPlayOut }: StartProps) {
+  return (
+    <button
+      type="button"
+      className="ps-btn"
+      onClick={onStartPlayOut}
+      disabled={startDisabled}
+      title={startTitle(joinsGame)}
+      style={{ padding: '3px 10px', fontSize: 11, borderColor: 'rgba(240,199,107,0.5)' }}
+    >
+      &#9658; Let it play out
+    </button>
+  );
+}
+
+function FastOption({ startDisabled, fastPlayOut, onFastPlayOutChange }: StartProps) {
+  return (
+    <label title={fastTitle(readSearchBudget())} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: '#aabbcc' }}>
+      <input
+        type="checkbox"
+        checked={fastPlayOut}
+        onChange={event => onFastPlayOutChange(event.target.checked)}
+        disabled={startDisabled}
+      />
+      Fast play-out
+    </label>
+  );
+}
+
+export function PlayOutControl({ hint = false, ...props }: PlayOutBarProps & { hint?: boolean }) {
+  const { playOut, ended = false, viewTurn, atTurnZero, fastPlayOut, onStopPlayOut } = props;
+  if (playOut?.active) return <RunningRow fastPlayOut={fastPlayOut} stopping={!!playOut.stopping} onStopPlayOut={onStopPlayOut} />;
+  if (ended) return <span style={{ fontSize: 11, color: '#8fa3bd' }}>The game ended at this position: nothing left to play out.</span>;
   return (
     <>
-      <button
-        type="button"
-        className="ps-btn"
-        onClick={onStartPlayOut}
-        disabled={startDisabled}
-        title={startTitle(joinsGame)}
-        style={{ padding: '3px 10px', fontSize: 11, borderColor: 'rgba(240,199,107,0.5)' }}
-      >
-        &#9658; Let it play out
-      </button>
-      <span style={{ fontSize: 10, color: '#8fa3bd' }}>
-        {atTurnZero
-          ? 'engine plays the game from turn 0 with the leads picked above'
-          : `engine finishes the game from turn ${viewTurn}; watch the result from here afterwards`}
-      </span>
-      <label title={fastTitle(readSearchBudget())} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: '#aabbcc' }}>
-        <input
-          type="checkbox"
-          checked={fastPlayOut}
-          onChange={event => onFastPlayOutChange(event.target.checked)}
-          disabled={startDisabled}
-        />
-        Fast play-out
-      </label>
+      <StartButton {...props} />
+      {hint && (
+        <span style={{ fontSize: 10, color: '#8fa3bd' }}>
+          {atTurnZero
+            ? 'engine plays the game from turn 0 with the leads picked above'
+            : `engine finishes the game from turn ${viewTurn}; watch the result from here afterwards`}
+        </span>
+      )}
+      <FastOption {...props} />
     </>
   );
 }
 
-export function PlayOutBar({
-  playOut, playOutNotice, hasVariation, ended = false, viewTurn, atTurnZero = false, joinsGame, startDisabled, fastPlayOut,
-  onStartPlayOut, onStopPlayOut, onWatchFrom, onFastPlayOutChange,
-}: PlayOutBarProps) {
+export function WatchButton({ playOut, playOutNotice, hasVariation, onWatchFrom }: PlayOutBarProps) {
+  if (!playOutNotice || playOut?.active || !hasVariation) return null;
+  return (
+    <button
+      type="button"
+      className="ps-btn"
+      onClick={() => onWatchFrom(playOutNotice.watchTurn)}
+      title="Seek the battle window to where the play-out started and play it."
+      style={{ padding: '3px 10px', fontSize: 11 }}
+    >
+      &#9658; Watch from turn {playOutNotice.watchTurn}
+    </button>
+  );
+}
+
+export function PlayOutBar(props: PlayOutBarProps) {
+  const { playOut, playOutNotice } = props;
   return (
     <div className="ps-panel" style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-      {playOut?.active
-        ? <RunningRow fastPlayOut={fastPlayOut} stopping={!!playOut.stopping} onStopPlayOut={onStopPlayOut} />
-        : ended
-        ? <span style={{ fontSize: 11, color: '#8fa3bd' }}>The game ended at this position: nothing left to play out.</span>
-        : (
-          <StartRow
-            viewTurn={viewTurn} atTurnZero={atTurnZero} joinsGame={joinsGame} startDisabled={startDisabled} fastPlayOut={fastPlayOut}
-            onStartPlayOut={onStartPlayOut} onFastPlayOutChange={onFastPlayOutChange}
-          />
-        )}
+      <PlayOutControl {...props} hint />
       {playOutNotice && !playOut?.active && (
         <span role="status" style={{ fontSize: 10, color: '#d4f5e0', display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {playOutNotice.text}
-          {hasVariation && (
-            <button
-              type="button"
-              className="ps-btn"
-              onClick={() => onWatchFrom(playOutNotice.watchTurn)}
-              title="Seek the battle window to where the play-out started and play it."
-              style={{ padding: '1px 8px', fontSize: 10 }}
-            >
-              &#9658; Watch from turn {playOutNotice.watchTurn}
-            </button>
-          )}
+          <WatchButton {...props} />
         </span>
       )}
     </div>
