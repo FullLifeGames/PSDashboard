@@ -17,7 +17,6 @@ function tileFor(name: string, options: LeadOption[], rules: GameRules): string 
   return same.length === 1 ? same[0].species : null;
 }
 
-/** One side's tile names: `lead`, then `rest`, then `kept`, cut to `maxPicks`; null when a lead has no tile. */
 export function picksFor(options: LeadOption[], lead: string[], rest: string[], kept: string[], maxPicks: number, rules: GameRules): string[] | null {
   const leads = lead.map(name => tileFor(name, options, rules));
   if (leads.includes(null)) return null;
@@ -50,7 +49,6 @@ export function levelLeads(result: EvalResult): Side[] {
 }
 
 export interface EngineLeadsControl {
-  /** Takes the picker's current picks; null while there is no lead result. */
   onUse: ((current: BySide<string[]>) => void) | null;
   note: string | null;
 }

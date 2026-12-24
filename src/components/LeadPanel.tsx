@@ -22,7 +22,6 @@ interface Props {
   /** False for a format without Team Preview (Gens 1 to 4); a replay keeps the default. */
   teamPreview?: boolean;
   fill?: LeadFill | null;
-  /** The engine-leads button; null for a log without Team Preview. */
   engineLeads?: EngineLeadsControl | null;
 }
 

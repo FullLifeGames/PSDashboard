@@ -206,7 +206,6 @@ function withRules(base: string, rawLog: string | undefined, defaults: string[] 
   return rules.size ? `${base}@@@${[...rules].join(',')}` : base;
 }
 
-/** Whether the log opens with a Team Preview. */
 export const hasTeamPreview = (log: string): boolean => readHeader(log).teamPreviewCount !== null;
 
 /** How many Pokémon each side brings at team preview (VGC: 4 of 6), null for formats that bring the full team. */
