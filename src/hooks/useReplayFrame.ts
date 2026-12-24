@@ -170,11 +170,10 @@ export interface SeekRequest {
   play?: boolean;
 }
 
-/** Seeks on navigation or watch requests; returns the last one sent since mount, which the opening seek must not undo. */
+/** Seeks on navigation or watch requests; returns the last one sent since mount: the opening seek must not undo it. */
 export function useSeekRequests(iframeRef: FrameRef, seekRequest: SeekRequest | null) {
   const seenSeekSeqRef = useRef<number | null>(seekRequest?.seq ?? null);
   const sentRef = useRef<SeekRequest | null>(null);
-  // A document that is still loading hears no message; its ready report is the first moment it does.
   useEffect(() => {
     const handler = (event: MessageEvent) => {
       const sent = sentRef.current;
