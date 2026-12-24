@@ -178,4 +178,16 @@ describe('raceClocks reads the duel the simulator plays with fixed damage, both 
       expect(readWinner(fighters, 0), `read: ${title}`).toBe(winner);
     }
   }, 120_000);
+
+  test.each(['gen9customgame', 'gen9doublescustomgame', 'gen9championscustomgame'])('two bodies with five Recovers each (%s): the loser heals on, and the clock read is the length played', format => {
+    const HITS_TAKEN = [[0.46, 0.54], [0.46, 0.46], [0.55, 0.3], [0.1, 0.35]];
+    const apart: string[] = [];
+    for (const hits of HITS_TAKEN) {
+      const fighters = hits.map(hit => ({ hit, heal: 'recover', pp: 5 })) as [Fighter, Fighter];
+      const { turnsA, turnsB } = raceClocks(sideOf(fighters[0]), sideOf(fighters[1]));
+      const [read, { turns }] = [Math.min(turnsA, turnsB), playDuel(format, fighters, 0)];
+      if (read > 1.5 * turns || turns > 1.5 * read) apart.push(`${hits.join(' against ')}: read ${read}, played ${turns}`);
+    }
+    expect(apart).toEqual([]);
+  }, 120_000);
 });

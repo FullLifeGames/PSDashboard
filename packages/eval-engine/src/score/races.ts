@@ -147,7 +147,7 @@ export interface RaceSide {
   acted?: boolean;
 }
 
-interface Run { turns: number; pace: number; foeHeals?: number }
+interface Run { turns: number; pace: number; foeHeals?: number; ownHeals?: number }
 type Runs = [Run, Run];
 
 export interface RaceClocks {
@@ -183,8 +183,8 @@ function sparePace(side: RaceSide, foe: RaceSide): number {
   return side.healRate > 0 && incoming > 0 ? side.frac * Math.max(0, 1 - incoming / side.healRate) : side.frac;
 }
 
-// `even` lands the KO no later than a foe that attacks every turn, `sure` a turn before it.
-interface Plan { pace: number; heals: number; even: Run | null; sure: Run | null }
+// `even` lands the KO no later than a foe that attacks every turn, `sure` a turn before it, `through` past its heals
+interface Plan { pace: number; heals: number; even: Run | null; sure: Run | null; through: Run | null }
 
 function settled(a: Plan, b: Plan, long: Runs, bothHeal: boolean): Runs {
   const winsA = !b.even || (a.sure && (!bothHeal || long[0].turns <= long[1].turns));
@@ -193,29 +193,35 @@ function settled(a: Plan, b: Plan, long: Runs, bothHeal: boolean): Runs {
   if (winsA) return won(a, long[1]);
   if (winsB) return swap(won(b, long[0]));
   const turns = Math.min(a.even!.turns, b.even!.turns);
+  if (a.through && b.through) {
+    const through = Math.min(a.through.turns, b.through.turns);
+    if (through > turns && through < Infinity) return [{ ...a.through, turns: through }, { ...b.through, turns: through }];
+  }
   return [{ ...a.even!, turns, foeHeals: b.heals }, { ...b.even!, turns, foeHeals: a.heals }];
 }
 
 const swap = ([a, b]: Runs): Runs => [b, a];
 
 function won(plan: Plan, loser: Run): Runs {
-  const run = (plan.sure ?? plan.even)!;
+  const attacked = (plan.sure ?? plan.even)!;
+  const run = plan.through && plan.through.turns > attacked.turns ? plan.through : attacked;
   return [run, { ...loser, turns: Math.max(loser.turns, run.turns + 1) }];
 }
 
 const EPS = 1e-9;
 
 function planOf(side: RaceSide, foe: RaceSide, charge: Run, foeCharge: Run): Plan {
-  if (side.healRate <= 0) return { pace: side.frac, heals: 0, even: charge.turns < Infinity ? charge : null, sure: null };
+  if (side.healRate <= 0) return { pace: side.frac, heals: 0, even: charge.turns < Infinity ? charge : null, sure: null, through: null };
   const lost = lostToFirst(foe, side.frac);
   const pressure = side.frac + foe.residual;
   const hits = Math.max(lost < 0 || foe.hp <= 0 ? 1 : 0, (foe.hp + lost) / pressure);
   const turnsWith = (heals: number): number => Math.ceil(hits + heals * side.frac / pressure - EPS);
   const [even, sure] = [true, false].map(movesFirst => fewestHeals(side, foe, movesFirst, turnsWith));
-  if (!even) return { pace: 0, heals: 0, even: null, sure: null };
+  if (!even) return { pace: 0, heals: 0, even: null, sure: null, through: null };
   return {
     pace: side.frac * hits / (hits + even.heals), heals: even.heals, even: even.run,
     sure: sure?.run ?? (foeCharge.turns === Infinity ? even.run : null),
+    through: foe.healRate > 0 && even.run.turns > 1 ? { turns: charge.turns + even.heals, pace: charge.pace, ownHeals: even.heals } : null,
   };
 }
 
@@ -245,9 +251,10 @@ export function lastBlows(a: RaceSide, b: RaceSide, { turnsA, turnsB, runs }: Ra
   };
 }
 
-function lastBlow(attacker: RaceSide, { turns, pace, foeHeals }: Run, defender: RaceSide): LastBlow {
-  if (turns <= 1) return openingBlow(attacker, defender);
-  if (turns === Infinity) return NEVER;
+function lastBlow(attacker: RaceSide, { turns: length, pace, foeHeals, ownHeals = 0 }: Run, defender: RaceSide): LastBlow {
+  if (length <= 1) return openingBlow(attacker, defender);
+  if (length === Infinity) return NEVER;
+  const turns = length - ownHeals;
   const pressure = pace + defender.residual;
   const incoming = attacker.frac + defender.residual;
   const lost = lostToFirst(defender, attacker.frac);

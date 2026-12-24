@@ -146,6 +146,17 @@ describe('raceClocks: a pinned healer attacks when attacking wins it the race', 
     expect(clocks.effFracB).toBe(0.55);
   });
 
+  test('a healer that loses heals on: the winner needs the hits of its whole healing and its own heals, on either seat', () => {
+    const [winner, loser] = [healer({ frac: 0.55, healAbsorb: 3.5 }), healer({ frac: 0.2, healAbsorb: 3.5 })];
+    expect(raceClocks(winner, loser).turnsA).toBe(8);
+    expect(raceClocks(loser, winner).turnsB).toBe(8);
+    expect(raceClocks(winner, loser).turnsB).toBeGreaterThan(8);
+  });
+
+  test('a healer that the first hit takes down heals nothing: clock 1', () => {
+    expect(raceClocks(healer({ frac: 0.55 }), healer({ hp: 0.5, frac: 0.2 })).turnsA).toBe(1);
+  });
+
   test('a pinned healer falls to the sequence of the simulator, a hit then a heal: n hits take 1 + (n - 1) heals (before: the held PP counted at rate/incoming, 8 turns)', () => {
     const attacker = (frac: number) => side({ hp: 0.05, frac });
     const shoreUp = (partial: Partial<RaceSide> = {}) => side({ hp: 1, frac: 0, healRate: 0.5, healAbsorb: 4, ppBudget: 16, ...partial });
