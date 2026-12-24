@@ -4,7 +4,8 @@ import type { Battle, PokemonSet } from '@pkmn/sim';
 import { createRootPosition, positionBattle } from '../src/forward-model';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { combinedOptionHints, singlesOptionHints } from '../src/search/hints';
-import { singleMoveFraction } from '../src/score/threat';
+import { DamageContext } from '../src/score/damage-context';
+import { moveFractionNow, singleMoveFraction } from '../src/score/threat';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 
@@ -84,7 +85,7 @@ describe('Tera hints read the clicked body', () => {
     const clicked = singlesBoard();
     clicked.choose('p1', 'move 1 terastallize');
     clicked.choose('p2', 'move 1');
-    expect(singlesHint).toBeCloseTo(singleMoveFraction(clicked.sides[0].active[0], clicked.sides[1].active[0], 'ivycudgel', clicked), 10);
+    expect(singlesHint).toBeCloseTo(moveFractionNow(clicked.sides[0].active[0], clicked.sides[1].active[0], 'ivycudgel', new DamageContext(clicked)), 10);
 
     const doublesBoard = () => battleOf('gen9doublescustomgame',
       [OGERPON(['splash', 'ivycudgel']), splash('Pikachu')], [splash('Blissey'), splash('Chansey')]);
@@ -94,7 +95,7 @@ describe('Tera hints read the clicked body', () => {
     doublesClicked.choose('p1', 'move 1 terastallize, move 1');
     doublesClicked.choose('p2', 'move 1, move 1');
     const mon = doublesClicked.sides[0].active[0];
-    expect(doublesHint - SUPPORT_FLOOR).toBeCloseTo(singleMoveFraction(mon, doublesClicked.sides[1].active[0], 'ivycudgel', doublesClicked), 10);
+    expect(doublesHint - SUPPORT_FLOOR).toBeCloseTo(moveFractionNow(mon, doublesClicked.sides[1].active[0], 'ivycudgel', new DamageContext(doublesClicked)), 10);
   });
 
   test('a click that keeps the forme prices as before (singles and doubles)', () => {
@@ -191,4 +192,34 @@ describe('a spread hint counts who stands', () => {
     battle.field.setTerrain('psychicterrain', user);
     expect(hintOf(battle, 'expandingforce 1')).toBeCloseTo(foes.reduce((sum, foe) => sum + singleMoveFraction(user, foe, 'expandingforce', battle), 0), 10);
   });
+});
+
+describe('the hint of a damaging move reads the stages of both bodies', () => {
+  // getDamage's roll at the top (`randomizer`), without a critical hit: the hint reads the top roll too.
+  const dealt = (battle: Battle): number => {
+    const [user, foe] = [battle.sides[0].active[0], battle.sides[1].active[0]];
+    const move = battle.dex.getActiveMove('aquajet');
+    move.willCrit = false;
+    battle.randomizer = damage => damage;
+    return Number(battle.actions.getDamage(user, foe, move)) / foe.maxhp;
+  };
+  const AZUMARILL = () => set('Azumarill', ['aquajet', 'splash'], { ability: 'Thick Fat' });
+  const clicks = [
+    ['gen9customgame', false], ['gen9championscustomgame', false],
+    ['gen9doublesou', true], ['gen9vgc2025regi', true], ['gen9championsdoublescustomgame', true],
+  ] as const;
+
+  test.each(clicks.flatMap(([format, doubles]) => ([[-2, 0], [2, 0], [0, 2], [0, -1], [-1, 1]] as const).map(([atk, def]) => ({ format, doubles, atk, def }))))(
+    '$format: Aqua Jet at $atk Attack into $def Defense', ({ format, doubles, atk, def }) => {
+      const battle = doubles
+        ? battleOf(format, [AZUMARILL(), splash('Pikachu')], [splash('Garchomp'), splash('Chansey')])
+        : battleOf(format, [AZUMARILL()], [splash('Garchomp')]);
+      battle.sides[0].active[0].boosts.atk = atk;
+      battle.sides[1].active[0].boosts.def = def;
+      const root = rootOf(battle);
+      const hint = doubles
+        ? combinedOptionHints(root, 'p1', [option('move aquajet 1, move splash')])[0] - SUPPORT_FLOOR
+        : singlesOptionHints(root, 'p1', [option('move aquajet')])[0];
+      expect(Math.abs(hint / dealt(battle) - 1)).toBeLessThan(0.05);
+    });
 });
