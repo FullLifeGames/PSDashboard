@@ -199,6 +199,26 @@ for (const game of BRING_GAMES) {
     await expect(panel).toContainText(`Ranked against the ${game.word} ${second} brought.`);
     guard.assertClean();
 
+    const lead = game.word === 'four' ? 2 : 1;
+    const picked = page.locator('.ps-lead-side').first();
+    const tiles = () => picked.locator('button[aria-pressed="true"]').evaluateAll(buttons => buttons.map(button =>
+      `${button.querySelector('.ps-switchbtn-name')?.textContent} ${(button.querySelector('.ps-lead-slot')?.textContent ?? 'a').replace(/[34]/, 'back')}`).sort());
+    await page.getByRole('button', { name: "Use engine's leads" }).click();
+    const brought = await tiles();
+    expect(brought).toHaveLength(lead + 2);
+    await list.locator('li', { hasText: 'brought' }).locator('button').click();
+    expect(await tiles()).toEqual(brought);
+    const other = list.locator('li', { hasNotText: 'brought' }).locator('button').first();
+    for (const width of [1366, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await other.click();
+      await expect.poll(tiles, `at ${width} px`).not.toEqual(brought);
+      expect(await tiles()).toHaveLength(lead + 2);
+      await page.getByRole('button', { name: "Use engine's leads" }).click();
+      await expect.poll(tiles, `back at ${width} px`).toEqual(brought);
+    }
+    await page.setViewportSize({ width: 1366, height: 900 });
+
     for (const width of [1366, 390]) {
       await page.setViewportSize({ width, height: 900 });
       const fits = await page.evaluate(() => {

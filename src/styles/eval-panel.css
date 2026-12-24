@@ -314,5 +314,6 @@ button.ps-eval-choice:hover,
 .ps-winpaths-entry .ps-btn { align-self: flex-start; }
 .bring-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
 .bring-list .ps-eval-choice { box-sizing: border-box; }
+.bring-list button.ps-eval-choice { font-family: inherit; color: inherit; cursor: pointer; }
 .bring-percent { display: inline-block; min-width: 3.2ch; text-align: right; }
 .bring-slot { display: inline-block; min-width: 7em; color: #778; }

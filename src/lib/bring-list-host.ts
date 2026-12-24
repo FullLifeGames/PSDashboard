@@ -11,6 +11,11 @@ export interface BringListRun {
   ranking: BringRanking | null;
 }
 
+export interface BringRowPicks {
+  lead: string[];
+  back: string[];
+}
+
 export interface BringListHost {
   count: number | null;
   offered: Record<BringSide, boolean>;
@@ -18,4 +23,5 @@ export interface BringListHost {
   runs: Record<BringSide, BringListRun | null>;
   start(side: BringSide): void;
   stop(side: BringSide): void;
+  onTake?: (side: BringSide, picks: BringRowPicks) => void;
 }

@@ -110,7 +110,7 @@ _Avoid_: team selection, pick
 The bodies a player brought to a bring-limited game, fielded ones first, guesses last (see Short side).
 
 **Bring ranking**:
-The Turn 0 card's ranking of a player's bring sets against the opponent's bring list, with the lead and the two in the back for each row (`BringRanking`). It uses hindsight and gives no grade.
+The Turn 0 card's ranking of a player's bring sets against the opponent's bring list, with the lead and the two in the back for each row (`BringRanking`). It uses hindsight and gives no grade. A click on a played row picks that set in the lead picker.
 _Avoid_: bring list (that is the bodies a player brought)
 
 **Quick look**:
