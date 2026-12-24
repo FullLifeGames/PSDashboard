@@ -7,6 +7,7 @@ import { inferOpponentTeam } from '../src/opponent-inferrer';
 import { buildCalcPokemon, calcBaseStats, type SpeciesDex } from '../src/calc-build';
 import { calcGenerationFor } from '../src/calc-gen';
 import type { SmogonUsageStats } from '../src/smogon/stats-types';
+import type { SmogonSetAssumptions } from '../src/smogon/sets-lookup';
 import type { DamageObservation, PokemonEvs } from '../src/types';
 import { Dex } from '@pkmn/sim';
 import * as championsMod from '@pkmn/mods/champions';
@@ -233,5 +234,47 @@ describe('a dropped boost item with no other item to take its place leaves the i
     expect(shown.value).toBe('');
     expect(shown.source).toBe('unknown');
     expect(shown.sourceDetail).toBe(NO_BOOST_ITEM_DETAIL);
+  });
+});
+
+describe('the published sets offer their boost items after the usage list', () => {
+  const published = (...options: string[]): SmogonSetAssumptions => ({
+    format: 'gen9doublesou', source: 'test',
+    pokemon: {
+      gengar: {
+        species: 'Gengar', sourceDetail: 'test', moves: [],
+        item: { value: options[0], sourceDetail: 'test', options },
+        spread: { value: 'test', sourceDetail: 'test', nature: 'Timid', evs: evs({ spa: 252, spe: 252, hp: 4 }) },
+      },
+    },
+  });
+  const noEntry = (): SmogonUsageStats => {
+    const usageStats = stats([]);
+    delete usageStats.pokemon.gengar;
+    return usageStats;
+  };
+  const singles = () => [
+    '|player|p1|Alice|', '|player|p2|Bob|', '|gametype|singles', '|gen|9', '|tier|[Gen 9] OU',
+    '|poke|p1|Alakazam, M|', '|poke|p2|Gengar, M|', '|start', '|switch|p1a: Alakazam|Alakazam, M|100/100', '|switch|p2a: Gengar|Gengar, M|100/100', '|turn|1',
+  ].join('\n');
+
+  test.each([['singles', singles, false], ['doubles', () => logOf(), true]] as const)('%s: a species the usage file does not list takes the published boost item', (_type, log, doubles) => {
+    const options = { usageStats: noEntry(), setAssumptions: published('Leftovers', 'Choice Specs') };
+    const hit = { ...knockout(), doubles };
+    expect(buildTeamsFromReplay(log(), options).p2Team.find(set => set.species === 'Gengar')?.item).toBe('Leftovers');
+    const solved = solveReplaySpreads(log(), [hit, hit], options);
+    expect(solved.get('p2:gengar')?.item).toBe('Choice Specs');
+    expect(solved.get('p2:gengar')?.itemReason).toBe('boost');
+    expect(buildTeamsFromReplay(log(), { ...options, inferredSpreads: solved }).p2Team.find(set => set.species === 'Gengar')?.item).toBe('Choice Specs');
+  });
+
+  test('the usage list comes first, an alternative set\'s item counts, and a ruled-out one does not', () => {
+    const usageStats = stats(['Leftovers', 'Life Orb']);
+    const setAssumptions = published('Choice Specs', 'Life Orb');
+    setAssumptions.pokemon.gengar.alternatives = [published('Wise Glasses').pokemon.gengar];
+    const log = lockedLog();
+    const teams = { p1: inferOpponentTeam(log, 'p1'), p2: inferOpponentTeam(log, 'p2') };
+    const offers = speedKnowledgeFor(teams, { p1: null, p2: null }, usageStats, undefined, setAssumptions).get('p2:gengar')?.itemOffers;
+    expect(offers).toEqual(['Leftovers', 'Life Orb', 'Wise Glasses']);
   });
 });

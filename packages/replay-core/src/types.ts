@@ -211,7 +211,7 @@ export interface SpeedOrderObservation {
   /** The mover was transformed: it raced on this Pokémon's Speed with its own item (Transform copies stats). */
   firstCopied?: { side: 'p1' | 'p2'; species: string };
   secondCopied?: { side: 'p1' | 'p2'; species: string };
-  /** The mover's effects at the turn's start and at the first mover's action (one entry if equal); absent if none. */
+  /** The mover's effects at the first mover's action, up to Gen 7 also at the turn's start; absent if none. */
   firstSpeed?: RaceSpeedEffects[];
   secondSpeed?: RaceSpeedEffects[];
   /** Trick Room stood at the turn's start and at both actions: the slower Speed moved first. */
