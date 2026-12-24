@@ -7,6 +7,9 @@ import type { NewGameRecord } from '../lib/new-game/record';
 import type { BranchSlotChoice } from '@fulllifegames/eval-engine';
 import { classifyDeviation, keptEntries, variationTip, type TimelinePosition } from '../lib/timeline';
 import { turnEntryCount } from '../lib/variation-turns';
+import type { KeptGuard } from './useKeptVariation';
+import { gameTipTurn } from './useNewGame';
+import { useAskReplace } from './useAskReplace';
 import { snapshotAt, type TeamBuildSources } from '../lib/eval-acquire';
 import { divergenceNoticeFor, keptHistorySlice, prepareBranchInputs } from '../lib/branch-build';
 import { buildLeadOptions, defaultLeadSelectionFor } from '../lib/lead-options';
@@ -45,6 +48,7 @@ export interface DeviationInputs {
   onDeviate?: () => void;
   gameSeed?: string;
   gameRecord?: NewGameRecord | null;
+  kept?: KeptGuard;
 }
 
 // The HANDLES object is render-stable (state reads go through the ref), so the refresh effect does not cancel itself.
@@ -147,16 +151,10 @@ export async function executeRebuild(
   }
 }
 
-function replaceVariationMessage(leadIn: string, span: { startTurn: number; length: number }): string {
-  const turnCount = span.length;
-  return `${leadIn}: replace the existing variation ` +
-    `from turn ${span.startTurn} (${turnCount} ${turnCount === 1 ? 'turn' : 'turns'})?`;
-}
-
 export function useDeviation(inputs: DeviationInputs) {
   const {
     replayData, snapshots, observations, sources, bringOnlyLists, bringCount, replayGameType,
-    timeline, branch, acquireRuntime, branchWindowOpenRef, setPendingConfirm, draftChoices, setDraftChoices, onDeviate, gameSeed, gameRecord,
+    timeline, branch, acquireRuntime, branchWindowOpenRef, setPendingConfirm, draftChoices, setDraftChoices, onDeviate, gameSeed, gameRecord, kept,
   } = inputs;
   const { branchPreparing, branchProgress, branchSession, handles: session } = useBranchSession();
   const [branchDivergence, setBranchDivergence] = useState<string | null>(null);
@@ -193,7 +191,7 @@ export function useDeviation(inputs: DeviationInputs) {
   ]);
 
   const requests = useDeviationRequests({
-    timeline, rebuildAt, branch, setPendingConfirm, setBranchDivergence, setVariationNotice, branchWindowOpenRef,
+    timeline, rebuildAt, branch, setPendingConfirm, setBranchDivergence, setVariationNotice, branchWindowOpenRef, kept, gameRecord,
   });
 
   const handleSetChoice = useCallback((side: 'p1' | 'p2', choice: BranchSlotChoice, activeSlot?: number) => {
@@ -270,9 +268,12 @@ function useDeviationRequests(args: {
   setBranchDivergence: (notice: string | null) => void;
   setVariationNotice: (notice: string | null) => void;
   branchWindowOpenRef: MutableRefObject<boolean>;
+  kept?: KeptGuard;
+  gameRecord?: NewGameRecord | null;
 }) {
-  const { timeline, rebuildAt, branch, setPendingConfirm, setBranchDivergence } = args;
+  const { timeline, rebuildAt, branch, setPendingConfirm, setBranchDivergence, kept, gameRecord } = args;
   const { variationSpan } = timeline;
+  const askReplace = useAskReplace(variationSpan, setPendingConfirm, kept);
 
   const undoRefusedDeviation = useUndoRefusedDeviation({ ...args, variationSpan });
 
@@ -300,15 +301,10 @@ function useDeviationRequests(args: {
         await undoRefusedDeviation(position, error);
       });
     };
-    if (kind === 'replace' && variationSpan) {
-      setPendingConfirm({
-        message: replaceVariationMessage(`You are on the main line (turn ${position.turn})`, variationSpan),
-        proceed: () => { setPendingConfirm(null); run(); },
-      });
-      return;
-    }
-    run();
-  }, [timeline, variationSpan, rebuildAt, branch, setPendingConfirm, setBranchDivergence, undoRefusedDeviation]);
+    const joinsGame = !!gameRecord && position.line === 'main' && position.turn === gameTipTurn(gameRecord);
+    if (kind === 'open' || kind === 'replace') askReplace(`You are on the main line (turn ${position.turn})`, joinsGame, run);
+    else run();
+  }, [timeline, variationSpan, rebuildAt, branch, setBranchDivergence, undoRefusedDeviation, askReplace, gameRecord]);
 
   const startLeadVariation = useCallback((leads: LeadSelection, opts?: { onStart?: () => void }) => {
     const run = () => {
@@ -317,15 +313,8 @@ function useDeviationRequests(args: {
       timeline.followNextTip();
       void rebuildAt({ turn: 0, line: 'main' }, null, leads);
     };
-    if (variationSpan) {
-      setPendingConfirm({
-        message: replaceVariationMessage('Start a new game from turn 0', variationSpan),
-        proceed: () => { setPendingConfirm(null); run(); },
-      });
-      return;
-    }
-    run();
-  }, [timeline, variationSpan, rebuildAt, setPendingConfirm]);
+    askReplace('Start a new game from turn 0', !!gameRecord && gameTipTurn(gameRecord) === 0, run);
+  }, [timeline, rebuildAt, askReplace, gameRecord]);
 
   return { requestDeviation, startLeadVariation };
 }

@@ -8,6 +8,7 @@ import { useBranchSaveShare } from './useBranchSaveShare';
 import { AppTopBar } from './AppTopBar';
 import { TimelineBar } from './TimelineBar';
 import { ConfirmBanner } from './ConfirmBanner';
+import { KeptVariationBar } from './KeptVariationBar';
 import { useLayoutHeight } from '../hooks/useLayoutHeight';
 import { useDiscardAsk } from '../hooks/useDiscardAsk';
 import { turnEntryCount } from '../lib/variation-turns';
@@ -222,6 +223,27 @@ function WorkspaceAlert({ text }: { text: string }) {
   );
 }
 
+function KeptVariationSlot({ app }: { app: AppController }) {
+  const { offer, drop } = app.board.kept;
+  const { restore, note } = app.board.keptRestore;
+  const discard = useDiscardAsk(offer?.turns ?? 0, drop);
+  const { usageStats, setAssumptions } = app.ctx.smogon;
+  return (
+    <>
+      {offer && (
+        <KeptVariationBar
+          record={offer}
+          disabled={app.board.deviation.branchPreparing || usageStats.loading || setAssumptions.loading}
+          onRestore={restore}
+          onDiscard={discard.request}
+        />
+      )}
+      {discard.question && <ConfirmBanner message={discard.question.message} proceedLabel="Discard variation" onProceed={discard.question.proceed} onCancel={discard.question.cancel} />}
+      {note && <WorkspaceAlert text={note} />}
+    </>
+  );
+}
+
 function WorkspaceLeft({ app, replayData, onNewGame }: WorkspaceProps) {
   const { branchDivergence, variationNotice } = app.board.deviation;
   const { variationSpan } = app.board.timeline;
@@ -249,6 +271,7 @@ function WorkspaceLeft({ app, replayData, onNewGame }: WorkspaceProps) {
         onDiscard={discard.request}
       />
       {discard.question && <ConfirmBanner message={discard.question.message} proceedLabel="Discard variation" onProceed={discard.question.proceed} onCancel={discard.question.cancel} />}
+      <KeptVariationSlot app={app} />
       {branchDivergence && !app.analysis.showBranch && <WorkspaceAlert text={`⚠ ${branchDivergence}`} />}
       {variationNotice && <WorkspaceAlert text={variationNotice} />}
       {(branching || variationSpan !== null) && !idleTip(app) && <BranchSidePanels app={app} replayData={replayData} />}

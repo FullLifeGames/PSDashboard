@@ -253,7 +253,9 @@ describe('useTimelineController', () => {
       expect(result.current.ctx.branch.history).toHaveLength(0);
 
       await act(async () => { await result.current.ctx.replay.loadReplay(replay.id); });
-      await branchAt(result, start);
+      act(() => result.current.board.timeline.navigateTo({ turn: start, line: 'main' }));
+      act(() => result.current.board.deviation.requestDeviation(null));
+      expect(result.current.transients.pendingConfirm?.message).toContain(`from turn ${start} (1 turn)?`);
       expect(kept()).toMatchObject({ startTurn: start, turns: 1 });
     }, 180_000);
 
