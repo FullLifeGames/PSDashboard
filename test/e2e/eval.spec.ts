@@ -97,8 +97,8 @@ test.describe('PS Dashboard', () => {
     await expect(panel.locator('.ps-eval-bar')).toBeVisible({ timeout: 120_000 });
 
     await panel.locator('.ps-eval-column').first().locator('button.ps-eval-choice').first().click();
-    await expect(page.getByText(/Variation tip: Turn/)).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText(/Variation tip: Turn 2/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('.ps-topbar-position')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('.ps-topbar-position')).toHaveText('Turn 2 · Variation', { timeout: 60_000 });
 
     await expect(panel.locator('.ps-eval-bar')).toBeVisible({ timeout: 120_000 });
     await expect(panel.locator('.ps-eval-column').first().locator('button.ps-eval-choice').first())
@@ -124,8 +124,8 @@ test.describe('PS Dashboard', () => {
 
     await panel.locator('button.ps-eval-matrix-toggle').click();
     await panel.locator('table td button').first().click();
-    await expect(page.getByText(/Variation tip: Turn/)).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText(/Variation tip: Turn 2/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('.ps-topbar-position')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('.ps-topbar-position')).toHaveText('Turn 2 · Variation', { timeout: 60_000 });
   });
 
   test('evaluates a position with the MCTS mode', async ({ page }) => {
@@ -158,14 +158,14 @@ test.describe('PS Dashboard', () => {
     await page.reload();
     await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
     await startVariationAt(page, 1);
-    await expect(page.getByText(/Variation tip: Turn 2/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('.ps-topbar-position')).toHaveText('Turn 2 · Variation', { timeout: 60_000 });
 
     const panel = page.locator('.ps-eval-panel');
     await panel.locator('button', { hasText: /^Evaluate$|^Re-evaluate$/ }).click();
     await expect(panel.locator('.ps-eval-bar')).toBeVisible({ timeout: 120_000 });
 
     await panel.locator('.ps-eval-column').nth(0).locator('.ps-eval-choice').first().click();
-    await expect(page.getByText(/Variation tip: Turn 3/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('.ps-topbar-position')).toHaveText('Turn 3 · Variation', { timeout: 60_000 });
   });
 
   test('evaluates a doubles replay position with combined choices', async ({ page }) => {
