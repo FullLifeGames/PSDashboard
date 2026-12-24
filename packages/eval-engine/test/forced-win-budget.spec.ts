@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { State } from '@pkmn/sim';
 import { describe, expect, test } from 'vitest';
 import { endgameChildren } from '../src/endgame/children';
-import { ForcedWinProver, PROVER_BUDGET } from '../src/endgame/prover';
+import { ForcedWinProver, proveForcedWin, PROVER_BUDGET } from '../src/endgame/prover';
 import { createRootPosition, positionBattle } from '../src/forward-model';
 import { loadSimMods, loadSimModsFor } from '../src/forward/sim-mods';
 import type { StaticRuleset } from '../src/eval-function';
@@ -54,6 +54,21 @@ describe('the budget scenes: the third root candidate finds its cells again', ()
     ['VGC 2532857804 turn 7', 'gen9vgc2026regf-2532857804-t7'],
     ['singles 2663113106 turn 20', 'gen9ou-2663113106-t20'],
   ])('%s', async (_title, name) => expectProof(name));
+});
+
+describe('a first candidate that needs all the cells does not hide a sure win of a later one', () => {
+  test.each([
+    ['singles, Champions OU 2693645983 turn 22: Dragon Claw first, Flare Blitz wins', 'first-pass-gen9championsou-2693645983-t22', 'move flareblitz'],
+    ['Doubles OU 2661746817 turn 8: the second pair of moves wins', 'scout-miss-gen9doublesou-2661746817-t8', 'move flareblitz 1, move bloodmoon 1'],
+  ])('%s', { timeout: 240_000 }, async (_title, name, winner) => {
+    const board = rankedScene(name);
+    await loadSimModsFor(board.serialized);
+    const { mass, turns, cells, rootChoice } = proveForcedWin(board.serialized, board);
+    expect(mass).toBe(1);
+    expect(turns).toBeLessThanOrEqual(2);
+    expect(cells).toBeLessThanOrEqual(PROVER_BUDGET.cells);
+    expect(rootChoice).toBe(winner);
+  });
 });
 
 describe('a cell the cap of 48 plays prices on first-play estimates', () => {
