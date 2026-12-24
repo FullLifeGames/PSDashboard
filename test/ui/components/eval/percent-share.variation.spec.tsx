@@ -115,6 +115,7 @@ describe('the workspace feeds the variation board shares from the branch history
       board: {
         liveEvalStatus: 'done',
         deviation: { branchPreparing: false },
+        kept: { offer: null, release: vi.fn() },
         timeline: {
           viewTurn: TURN, viewingVariation: true, liveEvalView: true, liveSimTurn: TURN, analyzableTurns: 10, analysisTurn: TURN - 1,
           handleGraphSelectLine: vi.fn(), variationSpan: { startTurn: TURN - 1, length: 1 }, variationScores: variationScores(),
