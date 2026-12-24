@@ -16,7 +16,8 @@ export interface TimelineInputs {
   interruptPlayOut: () => void;
   onNavigate: () => void;
   variationEnded?: boolean;
-  executing?: boolean;
+  /** A play-out runs: the pointer keeps its turn while the tip moves on. */
+  playingOut?: boolean;
 }
 
 function usePointerState() {
@@ -112,41 +113,30 @@ interface NavArgs {
   branching: boolean;
   interruptPlayOut: () => void;
   onNavigate: () => void;
-  executing: boolean;
+  playingOut: boolean;
   variationEnded: boolean;
   setAnalysisTurn: (turn: number) => void;
 }
 
 type SeekIntentRef = { current: { turn: number; until: number } | null };
-type FrameTurnRef = { current: number | null };
 
 // The bound outlasts a new frame document's load (over four seconds under the full e2e suite).
 const PLAY_IN_GUARD_MS = 20_000;
 
-// `toFrame`: the pointer takes a turn the frame shows, seeking only past it; `true`: the last turn any frame reported,
-// a number: the turn the frame is about to show (Watch from turn N).
+// `toFrame`: the turn the frame is about to show (Watch from turn N); the pointer takes it without a seek.
 type Navigate = (
   position: TimelinePosition,
-  opts?: { seek?: boolean; internal?: boolean; followPlay?: boolean; toFrame?: true | number },
+  opts?: { seek?: boolean; internal?: boolean; followPlay?: boolean; toFrame?: number },
 ) => void;
 
-function navigationSeeks(
-  opts: Parameters<Navigate>[1], frameTurn: number | null, atFrame: number | null, span: VariationSpan | null, ended: boolean,
-): boolean {
-  if (atFrame === null) return opts?.seek !== false;
-  if (opts?.toFrame !== true || frameTurn === null || span === null || frameTurn >= atFrame) return false;
-  return !(ended && atFrame === variationTip(span));
-}
-
-function useNavigateTo(args: NavArgs, seekIntentRef: SeekIntentRef, frameTurnRef: FrameTurnRef) {
+function useNavigateTo(args: NavArgs, seekIntentRef: SeekIntentRef) {
   const { pointer, derived, interruptPlayOut, onNavigate, variationEnded } = args;
   const { setViewTurn, setViewLine, setViewT0, setNavSeek, setFollowedPlay } = pointer;
   const { maxTurn, variationSpan } = derived;
 
   const navigateTo = useCallback<Navigate>((position, opts) => {
     if (!opts?.internal) interruptPlayOut();
-    const frameTurn = opts?.toFrame === true ? frameTurnRef.current : opts?.toFrame ?? null;
-    const atFrame = pointerAtFrame(frameTurn, variationSpan, variationEnded);
+    const atFrame = pointerAtFrame(opts?.toFrame ?? null, variationSpan, variationEnded);
     const next = atFrame !== null ? { turn: atFrame, line: 'variation' as const } : normalizePosition(position, maxTurn, variationSpan);
     setViewT0(false);
     setViewTurn(next.turn);
@@ -158,13 +148,13 @@ function useNavigateTo(args: NavArgs, seekIntentRef: SeekIntentRef, frameTurnRef
       : position.line;
     setViewLine(sticky);
     onNavigate();
-    if (navigationSeeks(opts, frameTurn, atFrame, variationSpan, variationEnded)) {
+    if (atFrame === null && opts?.seek !== false) {
       setNavSeek(prev => ({ turn: next.turn, seq: (prev?.seq ?? 0) + 1 }));
       seekIntentRef.current = { turn: next.turn, until: Date.now() + 4000 };
     } else if (atFrame !== null) {
       seekIntentRef.current = null;
     }
-  }, [maxTurn, variationSpan, variationEnded, setViewTurn, setViewLine, setViewT0, setNavSeek, setFollowedPlay, interruptPlayOut, onNavigate, seekIntentRef, frameTurnRef]);
+  }, [maxTurn, variationSpan, variationEnded, setViewTurn, setViewLine, setViewT0, setNavSeek, setFollowedPlay, interruptPlayOut, onNavigate, seekIntentRef]);
 
   return { navigateTo, ...useTipFollow(args, seekIntentRef, navigateTo) };
 }
@@ -172,12 +162,11 @@ function useNavigateTo(args: NavArgs, seekIntentRef: SeekIntentRef, frameTurnRef
 // A rebuild that keeps the span (a set edit replays the same turns into new objects) is no executed turn.
 // The key names the span, so a variation that ended and a new one with the same tip follows again.
 function useTipFollow(args: NavArgs, seekIntentRef: SeekIntentRef, navigateTo: Navigate) {
-  const { pointer, derived, branching, executing, variationEnded } = args;
+  const { pointer, derived, branching, playingOut, variationEnded } = args;
+  const { viewTurn, viewT0 } = pointer;
   const { setViewTurn, setViewLine, setViewT0, setNavSeek, setFollowedPlay } = pointer;
   const { variationSpan, tipTurn } = derived;
   const followedKeyRef = useRef<string | null>(null);
-  const executingRef = useRef(false);
-  const holdFollowRef = useRef(false);
   const restorePointer = useCallback((position: TimelinePosition, span: VariationSpan | null) => {
     followedKeyRef.current = span ? `${span.startTurn}:${variationTip(span)}` : null;
     setViewT0(false);
@@ -203,24 +192,17 @@ function useTipFollow(args: NavArgs, seekIntentRef: SeekIntentRef, navigateTo: N
       return;
     }
     followedKeyRef.current = key;
-    if (holdFollowRef.current) {
-      holdFollowRef.current = false;
+    // The turn on screen stays; in a variation it reads as the variation's own.
+    if (playingOut) {
+      if (!viewT0) navigateTo({ turn: viewTurn, line: 'variation' }, { seek: false, internal: true });
       return;
     }
     // The frame plays the turn in from the one before the tip; its reports until it lands are the app's own.
     // An ended tip has no turn of its own: the frame lands on the last played turn, and that landing ends the guard.
     seekIntentRef.current = { turn: variationEnded ? tipTurn - 1 : tipTurn, until: Date.now() + PLAY_IN_GUARD_MS };
     navigateTo({ turn: tipTurn, line: 'variation' }, { seek: false, internal: true, followPlay: true });
-  }, [branching, tipTurn, variationSpan, variationEnded, navigateTo, seekIntentRef]);
-  useEffect(() => {
-    executingRef.current = executing;
-    if (!executing) holdFollowRef.current = false;
-  }, [executing]);
-  const holdTipFollow = useCallback(() => {
-    if (executingRef.current) holdFollowRef.current = true;
-  }, []);
-
-  return { restorePointer, holdTipFollow, followNextTip };
+  }, [branching, tipTurn, variationSpan, variationEnded, playingOut, viewTurn, viewT0, navigateTo, seekIntentRef]);
+  return { restorePointer, followNextTip };
 }
 
 // A held landing (`landOnTurn`) also ends on the last turn of a finished game: its frame stops one turn before the end.
@@ -252,12 +234,9 @@ function useTimelineNav(args: NavArgs) {
   const { endSnapshotTurn } = derived;
   // Programmatic seeks race the embed's echoes: stale reports are ignored until it confirms or the window lapses.
   const seekIntentRef = useRef<{ turn: number; until: number } | null>(null);
-  const frameTurnRef = useRef<number | null>(null);
-  const { navigateTo, restorePointer, holdTipFollow, followNextTip } = useNavigateTo(args, seekIntentRef, frameTurnRef);
+  const { navigateTo, restorePointer, followNextTip } = useNavigateTo(args, seekIntentRef);
 
   const handleReplayTurn = useCallback((turn: number) => {
-    // Remembered before the guards drop it: a tracker posts a turn only on change, so a dropped report never returns.
-    frameTurnRef.current = turn;
     if (turn < 1) return;
     if (frameReportIsEcho(seekIntentRef, turn, endSnapshotTurn)) return;
     if (derived.viewingVariation) {
@@ -308,11 +287,11 @@ function useTimelineNav(args: NavArgs) {
     handleGraphSelect(turn);
   }, [navigateTo, handleGraphSelect, setViewLine]);
 
-  return { navigateTo, restorePointer, holdTipFollow, followNextTip, handleReplayTurn, handleGraphSelect, handleGraphSelectLine, seekIntentRef };
+  return { navigateTo, restorePointer, followNextTip, handleReplayTurn, handleGraphSelect, handleGraphSelectLine, seekIntentRef };
 }
 
 export function useTimeline(inputs: TimelineInputs) {
-  const { replayId, snapshots, branching, variationStartTurn, history, interruptPlayOut, onNavigate, variationEnded = false, executing = false } = inputs;
+  const { replayId, snapshots, branching, variationStartTurn, history, interruptPlayOut, onNavigate, variationEnded = false, playingOut = false } = inputs;
   void replayId; // reset runs through resetPointer from the app's load effect
   const pointer = usePointerState();
   const derived = useTimelineDerived({ pointer, snapshots, branching, variationStartTurn, history });
@@ -329,7 +308,7 @@ export function useTimeline(inputs: TimelineInputs) {
     }
   }
 
-  const nav = useTimelineNav({ pointer, derived, atVariationEnd, branching, interruptPlayOut, onNavigate, executing, variationEnded, setAnalysisTurn });
+  const nav = useTimelineNav({ pointer, derived, atVariationEnd, branching, interruptPlayOut, onNavigate, playingOut, variationEnded, setAnalysisTurn });
   const { seekIntentRef, ...navRest } = nav;
   const landing = useLanding(seekIntentRef, nav.handleGraphSelect, pointer.resetPointer);
   return { ...pointer, ...derived, ...navRest, ...landing, analysisTurn, atVariationEnd };

@@ -182,6 +182,7 @@ value ENDGAME_MAX_BODIES
 value ENGINE_PROTOCOL
 value KEY_MOMENT_SWING
 value KEY_TURN_SWING
+value LEAD_TIE_MARGIN
 value MIN_FORCED_MASS
 value PAYOFF_WINDOW
 value PROVER_BUDGET
@@ -216,6 +217,7 @@ value buildEngineRequest
 value buildGameReport
 value calcSingleDamageRange
 value captureSerializedPosition
+value caughtWords
 value cellKey
 value chainCount
 value chainResults
@@ -316,6 +318,7 @@ value rowCompletedCells
 value runOnRequestJob
 value searchBudget
 value searchBudgetTag
+value searchLeads
 value searchOrchestrated
 value searchPosition
 value searchTreesOrchestrated

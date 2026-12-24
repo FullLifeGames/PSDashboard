@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { BranchChoiceErrorLog, BranchSimState, BranchSlotChoice } from '@fulllifegames/eval-engine';
 import type { BattleStream, BranchEngineModule, BranchHistoryEntry, BranchRefs, PlayerStreams } from './branch/shared';
 import { useBranchExecute } from './branch/execute';
@@ -22,6 +22,19 @@ function useReportingExecutor(run: () => Promise<void>, lastErrorRef: React.RefO
   }, [run, lastErrorRef]);
 }
 
+function usePlayedCount(afterTurnRef: React.RefObject<(() => Promise<void>) | null> | undefined) {
+  const [played, setPlayed] = useState({ count: 0, at: 0 });
+  const markPlayed = useCallback(() => setPlayed(previous => ({ count: previous.count + 1, at: Date.now() })), []);
+  const countingRef = useRef<(() => Promise<void>) | null>(null);
+  useEffect(() => {
+    countingRef.current = async () => {
+      await afterTurnRef?.current?.();
+      markPlayed();
+    };
+  }, [afterTurnRef, markPlayed]);
+  return { played, markPlayed, countingRef };
+}
+
 /** The branch simulator; `bench` filters what the pickers offer, `engineSimState` is the unfiltered state. */
 export function useBranch(bench: Bench | null = null, afterTurnRef?: React.RefObject<(() => Promise<void>) | null>) {
   const [branching, setBranching] = useState(false);
@@ -42,9 +55,10 @@ export function useBranch(bench: Bench | null = null, afterTurnRef?: React.RefOb
   const p1ChoicesRef = useRef<(BranchSlotChoice | null)[]>([]);
   const p2ChoicesRef = useRef<(BranchSlotChoice | null)[]>([]);
   const startLogLengthRef = useRef(0);
+  const { played, markPlayed, countingRef } = usePlayedCount(afterTurnRef);
   const refs = useMemo<BranchRefs>(() => ({
-    executingRef, branchEngineRef, streamsRef, battleStreamRef, logRef, choiceErrorsRef, p1ChoicesRef, p2ChoicesRef, startLogLengthRef, afterTurnRef,
-  }), [afterTurnRef, executingRef, branchEngineRef, streamsRef, battleStreamRef, logRef, choiceErrorsRef, p1ChoicesRef, p2ChoicesRef, startLogLengthRef]);
+    executingRef, branchEngineRef, streamsRef, battleStreamRef, logRef, choiceErrorsRef, p1ChoicesRef, p2ChoicesRef, startLogLengthRef, afterTurnRef: countingRef,
+  }), [countingRef, executingRef, branchEngineRef, streamsRef, battleStreamRef, logRef, choiceErrorsRef, p1ChoicesRef, p2ChoicesRef, startLogLengthRef]);
   const setters = useMemo(() => ({
     setSimState, setHistory, setExecuteError, setExecuting, setBranching, setVariationStartTurn, setStartSerialized,
   }), [setHistory, setVariationStartTurn]);
@@ -79,13 +93,13 @@ export function useBranch(bench: Bench | null = null, afterTurnRef?: React.RefOb
   const executeTurn = useReportingExecutor(runTurn, lastExecuteErrorRef);
   const executePending = useReportingExecutor(runPending, lastExecuteErrorRef);
   const { startBranch: startBranchRaw, getBattle, stopBranch } = useBranchSession(refs, setters, clearChoices, updateState);
-  const startBranch = useLeadPromotion(startBranchRaw, afterTurnRef);
+  const startBranch = useLeadPromotion(startBranchRaw, countingRef);
   const newGameAccess = useNewGameAccess(refs, { historyRef, startTurnRef, setHistory, setVariationStartTurn, setStartSerialized });
 
   return {
     ...newGameAccess,
     branching, simState, engineSimState: rawSimState, history, executeError, executing,
-    variationStartTurn, startSerialized,
+    variationStartTurn, startSerialized, played, markPlayed,
     startBranch, setChoice, recordChoice, executeTurn, executePending, stopBranch, getBattle, getChoices,
   };
 }

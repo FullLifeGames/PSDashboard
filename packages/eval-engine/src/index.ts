@@ -3,7 +3,7 @@
 export {
   analyzeTurn, PAYOFF_WINDOW, REGRET_THRESHOLD, TIER_THRESHOLDS, decidedSeenKey, forcedWinSeenKey, unansweredSeenKey,
   actedLabel, diffChoices, hiddenSlots, matchPlayedSide, phantomStayIn, playedSetupMove, referenceForSide, standInSlots, standsIn, swingStandsIn,
-  tiedReferenceRows, heldWords,
+  tiedReferenceRows, caughtWords, heldWords,
 } from './analysis.ts';
 export type {
   AnalyzeTurnParams, HeldSlot, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
@@ -67,7 +67,8 @@ export { ENDGAME_MAX_BODIES, MIN_FORCED_MASS, SPOKEN_MASS } from './types.ts';
 export { BLUNDER_SWING, KEY_TURN_SWING, computeBlunders, selectKeyTurns } from './graph.ts';
 export { summarizeAlignment } from './hax-alignment.ts';
 export type { AlignmentScore, TurnAlignmentRecord, AlignmentSummary } from './hax-alignment.ts';
-export { analyzeLeads } from './leads.ts';
+export { searchLeads } from './lead-search.ts';
+export { LEAD_TIE_MARGIN, analyzeLeads } from './leads.ts';
 export type { LeadSideAnalysis, LeadAnalysis, LeadEvalData } from './leads.ts';
 export { replacementRounds } from './replacement-rounds.ts';
 export type { ReplacementRound } from './replacement-rounds.ts';

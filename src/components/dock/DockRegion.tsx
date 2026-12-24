@@ -43,6 +43,12 @@ function dockProps(app: AppController, replayId: string): TurnDockProps {
   };
 }
 
+function rawLog(props: TurnDockProps, app: AppController): string[] | null {
+  if (!props.simState) return null;
+  if (props.simState.log.length > 0) return props.simState.log;
+  return props.endOfGame ? app.ctx.replay.replayData?.log.split('\n') ?? null : null;
+}
+
 // The per-turn picker would keep switching, and a click mid-run would corrupt the loop.
 function PlayOutStandIn() {
   return (
@@ -65,10 +71,11 @@ export function DockRegion({ app, replayId, nearSide }: { app: AppController; re
   );
   if (playOut?.active) return <>{banner}<PlayOutStandIn /></>;
   const props = dockProps(app, replayId);
+  const log = rawLog(props, app);
   return (
     <>
       {banner}
-      {props.simState && <div className="ps-dock-log"><RawLogToggle log={props.simState.log} /></div>}
+      {log && <div className="ps-dock-log"><RawLogToggle log={log} /></div>}
       <TurnDock {...props} nearSide={nearSide} />
     </>
   );

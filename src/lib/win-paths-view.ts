@@ -1,4 +1,4 @@
-import { actedLabel, heldWords, type ForcedWinCaveat, type HeldSlot, type NoChoiceSlot, type WinStep } from '@fulllifegames/eval-engine';
+import { actedLabel, caughtWords, heldWords, type ForcedWinCaveat, type HeldSlot, type NoChoiceSlot, type WinStep } from '@fulllifegames/eval-engine';
 import type { WinPathsRun } from './win-paths-host';
 import { activeNamesAt, lineBlocks, rankWords, type LineBlockView, type LinesHost } from './line-view';
 
@@ -107,6 +107,7 @@ function standInWords(ctx: WinPathsViewContext, names: readonly string[] | undef
     const name = names?.[entry.slot] || 'Its partner';
     const hold = held.find(candidate => candidate.slot === entry.slot);
     if (hold) return heldWords(hold, name);
+    if (entry.reason === 'caught') return caughtWords((entry as NoChoiceSlot).move!, name);
     return `${name} was ${entry.reason === 'fell' ? 'knocked out before it moved' : 'cut off by the end of the game'}`;
   });
   return `${words.join(' and ')}, so the log shows no choice${words.length > 1 ? 's' : ''}`;

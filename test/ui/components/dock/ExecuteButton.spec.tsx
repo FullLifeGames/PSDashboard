@@ -2,7 +2,9 @@ import { describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ExecuteButton } from '../../../../src/components/dock/ExecuteButton';
+import { loadSimMods } from '../../../../src/lib/lazy/branch-engine';
 import { RawLogToggle } from '../../../../src/components/dock/RawLogToggle';
+import { diceBattle, setOf } from '../../fixtures/dice-battle';
 
 describe('ExecuteButton', () => {
   test('waits for every slot and names what is missing, runs the turn, and shows the running turn', async () => {
@@ -47,5 +49,19 @@ describe('RawLogToggle', () => {
     expect(log.textContent).not.toMatch(/\|c\||\|split\||\|t:\|/);
     await userEvent.click(screen.getByRole('button', { name: 'Hide Raw Protocol Log' }));
     expect(screen.queryByText(/\|turn\|1/)).toBeNull();
+  });
+
+  test.each([
+    ['singles', 'gen9championscustomgame', 1],
+    ['doubles', 'gen9championsdoublescustomgame', 2],
+  ] as const)('leaves out the |debug| lines a %s Champions game writes', async (_, format, slots) => {
+    await loadSimMods(format);
+    const team = ['Snorlax', 'Blissey'].slice(0, slots).map(species => setOf(species, ['protect']));
+    const battle = diceBattle({ p1: team, p2: team, format });
+    for (let turn = 0; turn < 2; turn++) for (const side of ['p1', 'p2'] as const) battle.choose(side, team.map(() => 'move protect').join(', '));
+    expect(battle.log.some(line => line.startsWith('|debug|'))).toBe(true);
+    render(<RawLogToggle log={battle.log} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show Raw Protocol Log' }));
+    expect(screen.getByText(/\|turn\|3/).textContent).not.toContain('|debug|');
   });
 });

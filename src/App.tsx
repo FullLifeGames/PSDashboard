@@ -77,7 +77,7 @@ function AppModals({ app }: { app: AppController }) {
   } = app.ctx.knowledge;
   const { replayGen } = app.ctx.meta;
   const { record, editTeams, planTeams } = app.ctx.newGame;
-  const gameEdit = useGameTeamEdit({ record, planTeams, editTeams, variationOpen: variationOpen(app), stopBranch: app.board.discardVariation, close: () => setEditorSide(null) });
+  const gameEdit = useGameTeamEdit({ record, planTeams, editTeams, variationOpen: variationOpen(app), stopBranch: app.board.discardVariation, dropKept: app.board.kept.drop, close: () => setEditorSide(null) });
   const onSave = (side: 'p1' | 'p2', info: Parameters<typeof saveTeam>[1]) => { if (!gameEdit.edit(side, info)) saveTeam(side, info); };
   const editorInfo = editorSide === 'p2' ? statsP2Info : statsP1Info;
   return (

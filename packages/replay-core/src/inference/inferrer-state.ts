@@ -10,6 +10,7 @@ import type { ScreenWatch } from './screen-evidence.ts';
 import type { FieldWatch } from './field-evidence.ts';
 import type { HitWalk } from './hits.ts';
 import type { BlockedWatch } from './blocked-effects.ts';
+import type { StruggleWatch } from './struggle.ts';
 import type { ItemTell } from './contact-tell.ts';
 import { arg, type LogLine } from './log-line.ts';
 
@@ -20,7 +21,7 @@ export interface InferrerState {
   // Latest move target per ident: resolves Rocky Helmet in video-reconstructed logs that drop [of].
   lastMoveTarget: Map<string, string>;
   // Bare `|-damage|` lines attribute to it only until an action boundary; a stale one would prove an immune move hit.
-  pendingMove: { attacker: string; moveName: string } | null;
+  pendingMove: { attacker: string; moveName: string; called?: boolean } | null;
   identSpecies: Map<string, string>;
   // Plain moves per opponent ident since it entered; `[from]` lines (Sleep Talk, Dancer) never count (not its choice).
   plainMovesSince: Map<string, Set<string>>;
@@ -39,6 +40,7 @@ export interface InferrerState {
   fieldWatch?: FieldWatch;
   hitWalk?: HitWalk;
   blockedWatch?: BlockedWatch;
+  struggles?: StruggleWatch;
   itemTells?: Map<RevealedPokemonInfo, ItemTell>;
 }
 

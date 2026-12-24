@@ -14,7 +14,8 @@ interface PlayOutState {
   executed: number;
   turns: number;
   startTurn: number;
-  stopping?: { text: string; navigated: boolean } | null;
+  joinsGame?: boolean;
+  stopping?: { text: string } | null;
 }
 
 export interface PlayOutInputs {
@@ -22,8 +23,8 @@ export interface PlayOutInputs {
   setPlayOut: Dispatch<SetStateAction<PlayOutState | null>>;
   setPlayOutNotice: (notice: { text: string; watchTurn: number } | null) => void;
   playOutProcessedRef: MutableRefObject<EvalResult | null>;
-  playOutRef: MutableRefObject<{ active: boolean; stopping?: { navigated: boolean } | null } | null>;
-  stopPlayOutRef: MutableRefObject<((opts?: { navigated?: boolean }) => void) | null>;
+  playOutRef: MutableRefObject<{ active: boolean } | null>;
+  stopPlayOutRef: MutableRefObject<(() => void) | null>;
   evaluation: Evaluation;
   fastPlayOut: boolean;
   /** The live sim's position, which the loop plays on whatever the pointer shows (null: no variation yet). */
@@ -34,9 +35,8 @@ export interface PlayOutInputs {
   atEndPosition: boolean;
   viewT0: boolean;
   viewTurn: number;
-  tipTurn: number | null;
-  holdTipFollow: () => void;
-  navigateTo: (position: { turn: number; line: 'main' | 'variation' }, opts?: { seek?: boolean; internal?: boolean; toFrame?: true | number }) => void;
+  joinsGame: boolean;
+  navigateTo: (position: { turn: number; line: 'main' | 'variation' }, opts?: { seek?: boolean; internal?: boolean; toFrame?: number }) => void;
   setNavSeek: Dispatch<SetStateAction<{ turn: number; seq: number; play?: boolean } | null>>;
   executing: boolean;
   executeError: string | null;
@@ -52,39 +52,34 @@ export interface PlayOutInputs {
   setVariationNotice: (notice: string | null) => void;
 }
 
+function stoppedText({ turns, joinsGame }: PlayOutState): string {
+  const played = turns === 1 ? '1 turn played (it stays' : `${turns} turns played (they stay`;
+  return `Play-out stopped: ${played} in the ${joinsGame ? 'game' : 'variation'}).`;
+}
+
 function usePlayOutFinish(args: PlayOutInputs) {
-  const { evaluation, setPlayOut, setPlayOutNotice, playOutRef, navigateTo, setNavSeek, tipTurn, playOut, holdTipFollow, executing } = args;
-  const finishPlayOut = useCallback((current: PlayOutState, text: string, opts?: { navigated?: boolean }) => {
+  const { evaluation, setPlayOut, setPlayOutNotice, playOutRef, navigateTo, setNavSeek, playOut, executing } = args;
+  const finishPlayOut = useCallback((current: PlayOutState, text: string) => {
     evaluation.setEngineOverride(null);
     playOutRef.current = null;
-    holdTipFollow();
     setPlayOut(null);
     setPlayOutNotice({ text, watchTurn: current.startTurn });
-    if (!opts?.navigated && current.turns > 0) {
-      navigateTo({ turn: tipTurn ?? current.startTurn, line: 'variation' }, { seek: false, internal: true, toFrame: true });
-    }
-  }, [evaluation, setPlayOut, setPlayOutNotice, playOutRef, navigateTo, holdTipFollow, tipTurn]);
+  }, [evaluation, setPlayOut, setPlayOutNotice, playOutRef]);
 
-  const stopPlayOut = useCallback((opts?: { navigated?: boolean }) => {
-    if (!playOut) return;
-    const navigated = !!opts?.navigated;
-    if (playOut.stopping) {
-      if (navigated && !playOut.stopping.navigated) setPlayOut({ ...playOut, stopping: { ...playOut.stopping, navigated } });
-      return;
-    }
-    const text = `Play-out stopped: ${playOut.turns} turn${playOut.turns === 1 ? '' : 's'} played (they stay in the variation).`;
+  const stopPlayOut = useCallback(() => {
+    if (!playOut || playOut.stopping) return;
+    const text = stoppedText(playOut);
+    // The turn in flight still belongs to the run: it ends once that turn landed.
     if (executing) {
-      // The turn in flight lands after the click: hold the tip follow so it lands where the user is not looking.
-      holdTipFollow();
-      setPlayOut({ ...playOut, stopping: { text, navigated } });
+      setPlayOut({ ...playOut, stopping: { text } });
       return;
     }
-    finishPlayOut(playOut, text, opts);
-  }, [playOut, executing, holdTipFollow, setPlayOut, finishPlayOut]);
+    finishPlayOut(playOut, text);
+  }, [playOut, executing, setPlayOut, finishPlayOut]);
 
   const stopping = playOut?.stopping ?? null;
   useEffect(() => {
-    if (playOut && stopping && !executing) finishPlayOut(playOut, stopping.text, { navigated: stopping.navigated });
+    if (playOut && stopping && !executing) finishPlayOut(playOut, stopping.text);
   }, [playOut, stopping, executing, finishPlayOut]);
 
   const watchFrom = useCallback((turn: number) => {
@@ -101,7 +96,7 @@ function useStartPlayOut(args: PlayOutInputs) {
   const {
     evaluation, fastPlayOut, setPlayOut, setPlayOutNotice, playOutProcessedRef,
     viewT0, startLeadVariation, leadPicksRef, setVariationNotice,
-    liveTip, viewingVariation, atEndPosition, requestDeviation, handleEvaluate, viewTurn,
+    liveTip, viewingVariation, atEndPosition, requestDeviation, handleEvaluate, viewTurn, joinsGame,
   } = args;
   return useCallback(() => {
     const pinEngine = () => evaluation.setEngineOverride(fastPlayOut ? FAST_PLAY_OUT_SETTINGS : null);
@@ -109,7 +104,7 @@ function useStartPlayOut(args: PlayOutInputs) {
       pinEngine();
       playOutProcessedRef.current = null;
       setPlayOutNotice(null);
-      setPlayOut({ active: true, executed: 0, turns: 0, startTurn });
+      setPlayOut({ active: true, executed: 0, turns: 0, startTurn, ...(joinsGame && { joinsGame }) });
     };
     // Turn 0 includes the lead decision: branching at the shared turn-1 prefix gave a variation without its turn 0.
     if (viewT0) {
@@ -136,7 +131,7 @@ function useStartPlayOut(args: PlayOutInputs) {
     handleEvaluate();
   }, [
     viewT0, startLeadVariation, leadPicksRef, setVariationNotice, liveTip,
-    viewingVariation, atEndPosition, requestDeviation, evaluation, fastPlayOut, handleEvaluate, viewTurn,
+    viewingVariation, atEndPosition, requestDeviation, evaluation, fastPlayOut, handleEvaluate, viewTurn, joinsGame,
     setPlayOut, setPlayOutNotice, playOutProcessedRef,
   ]);
 }
@@ -152,8 +147,8 @@ function usePlayOutLoop(args: PlayOutInputs, finishPlayOut: ReturnType<typeof us
   const reachedTipRef = useRef(false);
   useEffect(() => {
     if (!playOut?.active) reachedTipRef.current = false;
-    else if (liveTip) reachedTipRef.current = true;
-  }, [playOut?.active, liveTip]);
+    else if (liveTip || playOut.startTurn === 0) reachedTipRef.current = true;
+  }, [playOut?.active, playOut?.startTurn, liveTip]);
   // Branch mode resets the eval to 'idle', which the auto-eval effect (stale only) never picks up; a play-out armed
   // before its rebuild ends would show "0 turns played" forever without this kick.
   useEffect(() => {
@@ -220,7 +215,7 @@ function applyLoopStep(args: {
   playOut: PlayOutState;
   playOutRef: PlayOutInputs['playOutRef'];
   forcedPendingRef: MutableRefObject<boolean>;
-  finishPlayOut: (current: PlayOutState, text: string, opts?: { navigated?: boolean }) => void;
+  finishPlayOut: (current: PlayOutState, text: string) => void;
   applyEvalChoice: PlayOutInputs['applyEvalChoice'];
   setPlayOut: PlayOutInputs['setPlayOut'];
   executeTurn: PlayOutInputs['executeTurn'];
@@ -239,9 +234,8 @@ function applyLoopStep(args: {
     setPlayOut({ ...playOut, executed: playOut.executed + 1, turns: playOut.turns + (interlude ? 0 : 1) });
     // Not evaluated here: a call would use the closure of the turn before and tag the result with the old position.
     void executeTurn().then(error => {
-      const live = playOutRef.current;
-      if (error && live?.active) {
-        finishPlayOut(playOut, `Play-out stopped after ${playOut.turns} turn${playOut.turns === 1 ? '' : 's'}: the turn could not be played (${withoutFullStop(error)}).`, { navigated: !!live.stopping?.navigated });
+      if (error && playOutRef.current?.active) {
+        finishPlayOut(playOut, `Play-out stopped after ${playOut.turns} turn${playOut.turns === 1 ? '' : 's'}: the turn could not be played (${withoutFullStop(error)}).`);
       }
     });
     return;

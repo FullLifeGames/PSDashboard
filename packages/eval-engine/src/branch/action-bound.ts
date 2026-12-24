@@ -2,6 +2,7 @@ import type { SimBattle, SimPokemon } from './types.ts';
 import { isChampionsMod, sideIndex, toId, type GameRules } from '@fulllifegames/replay-core';
 import { queuePlace, activated } from '../sim-ask/index.ts';
 import type { FellMark, HeldMark, LoggedMove, PlayedBounds, PlayedTurn, SlotBound } from '../played.ts';
+import { runsAheadOfSwitch } from '../played-marks.ts';
 
 
 /** One action the log shows: its move's priority and its body's action speed (null: the body is off the field). */
@@ -43,7 +44,7 @@ export function ruledOutMoves(battle: SimBattle, body: SimPokemon, mark: FellMar
     const { priority, speed } = queuePlace(battle, body, id, chance);
     if (actions.some(action => certainlyFirst(priority, speed, action, bySpeed))) out.add(id);
   }
-  return { moves: [...out], switchOut: mark.before.some(({ move }) => !runsAheadOfSwitch(battle, move)) };
+  return { moves: [...out], switchOut: mark.before.some(({ move }) => !runsAheadOfSwitch(battle.dex, move)) };
 }
 
 function heldBound(battle: SimBattle, body: SimPokemon, mark: HeldMark): SlotBound {
@@ -66,9 +67,6 @@ function heldBound(battle: SimBattle, body: SimPokemon, mark: HeldMark): SlotBou
   });
   return { moves, switchOut: true, gimmick };
 }
-
-const runsAheadOfSwitch = (battle: SimBattle, move: string): boolean =>
-  Object.keys(battle.dex.moves.get(move).condition ?? {}).some(key => key.endsWith('BeforeSwitchOut'));
 
 export const rulesOfBattle = (battle: SimBattle): GameRules => ({
   gen: battle.gen, mod: isChampionsMod(battle.dex.currentMod) ? battle.dex.currentMod : undefined,

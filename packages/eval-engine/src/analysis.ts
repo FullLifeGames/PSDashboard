@@ -20,7 +20,7 @@ export {
   actedLabel, diffChoices, findConsistentOptions, findPlayedOption, matchPlayedChoice, matchPlayedSide,
   hiddenSlots, phantomStayIn, playedSetupMove, referenceForSide, splitCombinedLabel, standInSlots, standsIn, swingStandsIn,
 } from './turn-analysis/played-match.ts';
-export { heldWords } from './prose/held-words.ts';
+export { caughtWords, heldWords } from './prose/held-words.ts';
 export { tiedReferenceRows } from './ranking/ties.ts';
 
 function analyzeSide(params: AnalyzeTurnParams, key: Side): SideAnalysis {

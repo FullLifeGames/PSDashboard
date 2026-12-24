@@ -4,7 +4,8 @@ import type { SmogonSetAssumptions } from '../smogon/sets-lookup.ts';
 import { editedNatureOf, getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
 import type { SpeedKnowledgeMap } from '../spreads/scarf.ts';
 import type { SpreadCandidate } from '../spreads/ladder.ts';
-import { simFormats, type RulesDex } from '../rules-dex.ts';
+import { dexOf, formatRules, simFormats, type RulesDex } from '../rules-dex.ts';
+import { boostItemIds } from '../spreads/boost-items.ts';
 import { findUserMatch, resolveItemWithout } from './set-resolvers.ts';
 import type { KnowledgeSource, OpponentTeamInfo } from '../types.ts';
 import { toId } from '../ids.ts';
@@ -58,8 +59,7 @@ export function speedKnowledgeFor(
   return knowledge;
 }
 
-/** A dropped Scarf ('' from the solver) becomes the build's next item choice, so panel and sim agree. */
-export function resolveInferredItems(
+function resolveInferredItems(
   dex: RulesDex, inferred: Map<string, SpreadCandidate>, infos: SideInfos,
   usageStats: SmogonUsageStats | null | undefined, setAssumptions: SmogonSetAssumptions | null | undefined,
 ): Map<string, SpreadCandidate> {
@@ -72,4 +72,53 @@ export function resolveInferredItems(
     resolved.set(key, { ...candidate, item: resolveItemWithout(dex, info, usageStats, setAssumptions, 'choicescarf') });
   }
   return resolved;
+}
+
+export function resolveSolvedItems(
+  solved: Map<string, SpreadCandidate>, infos: SideInfos, formatHint: string,
+  usageStats: SmogonUsageStats | null | undefined, setAssumptions: SmogonSetAssumptions | null | undefined,
+): Map<string, SpreadCandidate> {
+  const drops = new Map<string, SpreadCandidate>();
+  for (const [key, candidate] of solved) {
+    const [side, speciesId] = key.split(':') as ['p1' | 'p2', string];
+    const info = infos[side].pokemon.find(mon => toId(mon.species) === speciesId);
+    // A species with no item left in the build's lists keeps '': the Scarf resolver must not hand the boost item back.
+    if (candidate.itemReason === 'no-boost' && info) {
+      drops.set(key, { ...candidate, item: resolveItemWithout(dexOf(formatRules(formatHint)), info, usageStats, setAssumptions, droppedItems(dexOf(formatRules(formatHint)), candidate)) });
+    }
+  }
+  const rest = resolveInferredItems(dexOf(formatRules(formatHint)), new Map([...solved].filter(([key]) => !drops.has(key))), infos, usageStats, setAssumptions);
+  return new Map([...solved].map(([key, candidate]) => [key, drops.get(key) ?? rest.get(key) ?? candidate]));
+}
+
+// A mon the full solve forfeits: without the pre-solve's entry the build would reach past it to the usage guess.
+export function carryPreSolve(solved: Map<string, SpreadCandidate>, preSolved: Map<string, SpreadCandidate> | undefined) {
+  for (const [key, candidate] of preSolved ?? []) {
+    const entry = solved.get(key);
+    if (!entry) solved.set(key, candidate);
+    else {
+      const decided = candidate.item !== undefined && entry.item === undefined;
+      const restored = candidate.ivs !== undefined && entry.ivs === undefined;
+      if (decided || restored) {
+        solved.set(key, {
+          ...entry, ...(decided ? { item: candidate.item, itemReason: candidate.itemReason } : {}), ...(restored ? { ivs: candidate.ivs } : {}),
+        });
+      }
+    }
+  }
+}
+
+// The next guess after a dropped Scarf or boost item is no evidence for that guess.
+const PROOFS = new Set<SpreadCandidate['itemReason']>(['moved-first', 'moved-second-room', 'boost']);
+
+const DROPS = new Set<SpreadCandidate['itemReason']>(['moved-second', 'moved-first-room', 'no-boost']);
+
+export const droppedItems = (dex: RulesDex, solved: SpreadCandidate | undefined): string[] =>
+  (solved?.itemReason === 'no-boost' ? ['choicescarf', ...boostItemIds(dex)] : solved?.item === '' || DROPS.has(solved?.itemReason) ? ['choicescarf'] : []);
+
+export const provenItem = (solved: SpreadCandidate | undefined): string => (solved?.item && PROOFS.has(solved.itemReason) ? solved.item : '');
+
+export function solvedWithout(solved: SpreadCandidate | undefined, lost: readonly string[]): SpreadCandidate | undefined {
+  if (!solved?.item || !lost.includes(toId(solved.item))) return solved;
+  return DROPS.has(solved.itemReason) ? { ...solved, item: '' } : { ...solved, item: undefined, itemReason: undefined };
 }

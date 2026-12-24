@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { HIDDEN_FROM_FRAME } from '../../lib/branch-log';
+
+const HIDDEN = [...HIDDEN_FROM_FRAME, '|t:|'];
 
 export function RawLogToggle({ log }: { log: string[] }) {
   const [showLog, setShowLog] = useState(false);
@@ -14,7 +17,7 @@ export function RawLogToggle({ log }: { log: string[] }) {
       {showLog && (
         <div className="ps-log" style={{ marginTop: 6 }}>
           {log
-            .filter(l => l && !l.startsWith('|split|') && !l.startsWith('|c|') && !l.startsWith('|t:|'))
+            .filter(line => line && !HIDDEN.some(prefix => line.startsWith(prefix)))
             .join('\n')}
         </div>
       )}

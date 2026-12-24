@@ -123,6 +123,12 @@ describe('the win-path words', () => {
       expect(singles.headline).toContain('What Tzon played, Thunder Wave (Taunt stopped Thunder Wave), wins in 20 % of the dice.');
     });
 
+    test('a caught slot beside a held one reads that the move caught it', () => {
+      const caught = { slot: 0, reason: 'caught' as const, move: 'Pursuit' };
+      const [view] = winStepViews([found(0.04)], doubles({ playedLabel: 'Protect + Protect', playedNoChoice: [caught], playedHeld: [{ slot: 1, reason: 'flinch' }] }));
+      expect(view.headline).toContain('Pursuit caught Rillaboom on its way out and Zamazenta flinched');
+    });
+
     test.each([
       ['a fallen slot and a held one', [fell(0)], [{ slot: 1, reason: 'recharge' }], 'Rillaboom was knocked out before it moved and Zamazenta had to recharge, so the log shows no choices; staying in wins in 4 % of the dice.'],
       ['both slots held', [], [{ slot: 0, reason: 'flinch' }, { slot: 1, reason: 'flinch' }], 'Rillaboom flinched and Zamazenta flinched, so the log shows no choices; staying in wins in 4 % of the dice.'],

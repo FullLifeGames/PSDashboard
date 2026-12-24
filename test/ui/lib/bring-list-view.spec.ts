@@ -60,9 +60,11 @@ describe('the bring list view', () => {
     expect(bringView({ ...VGC, sets: VGC.sets.slice(0, 4) }, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben' }).rest).toBeNull();
   });
 
-  test('the foot says the list plays turn 1 first and the brought set can read differently from the bar', () => {
+  test('the foot says the list plays turn 1 first; the brought set can read differently from a bar whose leads did not play it', () => {
     expect(bringView(VGC, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben' }).foot)
       .toBe('The list plays turn 1 before it reads a set. The brought set can therefore read differently from the bar above.');
+    expect(bringView(VGC, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben', leadsPlayed: true }).foot)
+      .toBe('The list plays turn 1 before it reads a set, as the lead rows above do.');
   });
 
   test('Battle Stadium Singles: one lead, three of a team, the number words follow the count', () => {

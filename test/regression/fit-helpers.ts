@@ -351,8 +351,11 @@ export function scoreAtK(samples: AtKSample[], theta: number[], layout: WeightLa
   return scorer.scores();
 }
 
+export const shrunkWeights = (start: number[], fit: number[], shrink: number): number[] =>
+  shrink === 1 ? fit : start.map((today, m) => today + shrink * (fit[m] - today));
+
 export function crossValidateAtK(
-  samples: AtKSample[], folds: number, seed: number, start: number[], layout: WeightLayout, k: GameTypeK, free: boolean[],
+  samples: AtKSample[], folds: number, seed: number, start: number[], layout: WeightLayout, k: GameTypeK, free: boolean[], shrink = 1,
 ): { hand: AtKScores; fit: AtKScores } {
   const assignment = assignFolds([...new Set(samples.map(sample => sample.game))], folds, seed);
   const hand = atKScorer(layout, k);
@@ -361,7 +364,7 @@ export function crossValidateAtK(
     const train = samples.filter(sample => assignment.get(sample.game) !== fold);
     const test = samples.filter(sample => assignment.get(sample.game) === fold);
     if (train.length === 0 || test.length === 0) continue;
-    const theta = fitWeightsAtK(train, start, layout, k, free);
+    const theta = shrunkWeights(start, fitWeightsAtK(train, start, layout, k, free), shrink);
     for (const sample of test) {
       hand.add(sample, start);
       fit.add(sample, theta);
@@ -406,6 +409,8 @@ export interface AtKReportOptions {
   set?: Record<string, number>;
   /** The weights of the capture where they differ from today's tables; only the identity check starts from them. */
   captured?: Record<string, number>;
+  /** 0 to 1, default 1: the share of the way from the start weights to the fit that the table and each fold go. */
+  shrink?: number;
 }
 
 const meanOf = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -445,18 +450,20 @@ export function refitAtKReport(
   for (const name of options.hold?.shared ?? []) free[column(name)] = false;
   for (const name of options.hold?.doubles ?? []) {
     const override = layout.overrides.indexOf(column(name));
+    if (laid.layout.held.has(column(name))) continue;
     if (override < 0) throw new Error(`hold: ${name} has no doubles override (the doubles table shares the singles weight)`);
     free[layout.columns + override] = false;
   }
   const fit = fitWeightsAtK(samples, start, layout, k, free);
   const bands = bootstrapWeightsAtK(samples, options.draws, 64, start, layout, k, free);
+  const shrunk = shrunkWeights(start, fit, options.shrink ?? 1);
   const weights = start.map((hand, m) => {
     const column = m < layout.columns ? m : layout.overrides[m - layout.columns];
     const band = bands[m];
     const flagged = free[m] && ((hand !== 0 && Math.sign(fit[m]) !== Math.sign(hand)) || band.hi - band.lo > 2 * Math.abs(fit[m]));
     return { name: names[column], table: m < layout.columns ? 'shared' : 'doubles', hand, fit: fit[m], free: free[m], ...band, flagged };
   });
-  const cv = Array.from({ length: options.seeds }, (_, i) => ({ seed: i + 1, ...crossValidateAtK(samples, options.folds, i + 1, start, layout, k, free) }));
+  const cv = Array.from({ length: options.seeds }, (_, i) => ({ seed: i + 1, ...crossValidateAtK(samples, options.folds, i + 1, start, layout, k, free, options.shrink) }));
   const summary = cvSummary(cv);
   const params = columnParams(layout);
   const adopt = summary.pooled.logLossWins === options.seeds && summary.pooled.meanBrierDelta <= 0;
@@ -467,13 +474,13 @@ export function refitAtKReport(
     doubles: samples.filter(sample => sample.doubles).length,
     options,
     weights,
-    inSample: { hand: scoreAtK(samples, start, layout, k), fit: scoreAtK(samples, fit, layout, k) },
+    inSample: { hand: scoreAtK(samples, start, layout, k), fit: scoreAtK(samples, shrunk, layout, k) },
     cv,
     summary,
     verdict: { adopt, flagged: weights.filter(weight => weight.flagged).map(weight => `${weight.table}:${weight.name}`) },
     proposed: {
-      singles: Object.fromEntries(names.map((name, j) => [name, fit[params.singles[j]]])),
-      doubles: Object.fromEntries(names.map((name, j) => [name, fit[params.doubles[j]]])),
+      singles: Object.fromEntries(names.map((name, j) => [name, shrunk[params.singles[j]]])),
+      doubles: Object.fromEntries(names.map((name, j) => [name, shrunk[params.doubles[j]]])),
     },
   };
 }

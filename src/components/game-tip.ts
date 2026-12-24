@@ -17,6 +17,10 @@ export function idleTip(app: AppController): boolean {
   });
 }
 
+export function variationPanelOpen(app: AppController): boolean {
+  return (app.ctx.branch.branching || app.board.timeline.variationSpan !== null) && !idleTip(app);
+}
+
 /** A branch with a played turn that is no idle tip of a game; a replay's branch always counts. */
 export function variationOpen(app: AppController): boolean {
   return app.ctx.branch.history.length > 0 && !idleTip(app);

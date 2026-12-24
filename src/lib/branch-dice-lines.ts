@@ -69,15 +69,18 @@ function firstFrom(log: readonly string[], from: number, match: (line: string) =
   return found < 0 ? log.length : found;
 }
 
+const idOf = (text: string | undefined): string => (text ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const isMoveOf = (line: string, name: DieName): boolean => {
+  const fields = line.split('|');
+  return fields[1] === 'move' && !line.includes('|[from]') && (fields[2] ?? '').split(':')[0] === name.slot && idOf(fields[3]) === name.moveId;
+};
+
 // A count the game cut short is read next to "The Pokémon was hit 1 time!", not behind the end-of-turn lines.
 function afterHitCount(window: TurnWindow, name: DieName): number | undefined {
   if (name.kind !== 'hit-count') return undefined;
   const { shownLog, shownStart } = window;
-  const idOf = (text: string | undefined): string => (text ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const move = shownLog.findIndex((line, index) => {
-    const fields = line.split('|');
-    return index >= shownStart && fields[1] === 'move' && !line.includes('|[from]') && (fields[2] ?? '').split(':')[0] === name.slot && idOf(fields[3]) === name.moveId;
-  });
+  const move = shownLog.findIndex((line, index) => index >= shownStart && isMoveOf(line, name));
   if (move < 0) return undefined;
   for (let index = move + 1; index < shownLog.length && !startsAction(shownLog[index]); index++) {
     if (shownLog[index].split('|')[1] === '-hitcount') return index + 1;
@@ -119,6 +122,25 @@ export function withDieLines(log: readonly string[], lines: readonly DieLine[]):
 
 type Battle = LiveHit['battle'];
 
+function bodyAtMove(shown: readonly string[], move: number, slot: string): string | undefined {
+  for (let index = move - 1; index >= 0; index--) {
+    const [, type, ident] = shown[index].split('|');
+    if ((type === 'switch' || type === 'drag' || type === 'replace') && ident.startsWith(`${slot}: `)) return ident.slice(slot.length + 2);
+  }
+  return undefined;
+}
+
+function aimedIn(battle: Battle, shown: readonly string[], shownStart: number, words: DieWords): (name: DieName) => string | undefined {
+  return name => {
+    const { slot, moveId, targetSlot } = name;
+    if (!targetSlot || targetSlot === slot || !moveId || battle.sides[0].active.length < 2) return undefined;
+    const move = shown.findIndex((line, index) => index >= shownStart && isMoveOf(line, name));
+    const spread = battle.dex.moves.get(moveId).target.startsWith('allAdjacent') || (move >= 0 && shown[move].includes('|[spread]'));
+    if (!spread) return undefined;
+    return bodyAtMove(shown, move < 0 ? shownStart : move, targetSlot) ?? words.slot(targetSlot);
+  };
+}
+
 export interface TurnStart { battleStart: number; shownStart: number; words: DieWords }
 
 export const turnStart = (battle: Battle, shown: readonly string[]): TurnStart =>
@@ -131,6 +153,6 @@ export function entryDice(
   if (!report) return {};
   const complete = !waiting || shown.some((line, index) => index >= start.shownStart && line.startsWith('|upkeep'));
   const lines = dieLines(report, { battleLog: battle.log, battleStart: start.battleStart, shownLog: shown, shownStart: start.shownStart, complete }, start.words);
-  const marks = diceMarksOf(report, start.words);
+  const marks = diceMarksOf(report, start.words, aimedIn(battle, shown, start.shownStart, start.words));
   return { diceReport: report, ...(lines.length > 0 ? { dieLines: lines } : {}), ...(marks ? { diceMarks: marks } : {}) };
 }

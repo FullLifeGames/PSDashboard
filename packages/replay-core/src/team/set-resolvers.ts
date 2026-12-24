@@ -13,6 +13,7 @@ import { toId } from '../ids.ts';
 import { evBudget, evsOfSet, type EvBudget } from '../spreads/ev-budget.ts';
 import { firstAllowedAbility } from './dex-legal.ts';
 import { slotMoveKey } from './move-slots.ts';
+import { lockItemFor, strugglingPool } from './struggle-fills.ts';
 import { settleOpenMoves, unfilledOpenMoves } from './open-moves.ts';
 
 type SmogonSet = ReturnType<typeof getSpeciesSetAssumption>;
@@ -125,7 +126,6 @@ export function buildSheetSet(
   };
 }
 
-/** Scores every published set against the revealed evidence; the winner fills the unrevealed slots as one unit. */
 export function selectCuratedFor(dex: RulesDex, info: RevealedPokemonInfo, smogonSet: SmogonSet, usageSet: SpeciesUsageSet | null): CuratedSet | null {
   const seen = info.moves.filter(move => move.source === 'revealed' || move.source === 'manual');
   return smogonSet ? selectCuratedSet([smogonSet, ...(smogonSet.alternatives ?? [])], {
@@ -144,7 +144,6 @@ export function selectCuratedFor(dex: RulesDex, info: RevealedPokemonInfo, smogo
   }) : null;
 }
 
-/** The item by precedence: known, move-order inference, the protocol's tell, then the curated set and usage. */
 export function resolveItem(
   info: RevealedPokemonInfo, curated: CuratedSet | null, usageSet: SpeciesUsageSet | null, smogonSet: SmogonSet, inferredItem = '',
   tellItem = '',
@@ -170,7 +169,7 @@ export function resolveItemWithout(
   };
   const usageSet = getSpeciesUsageSet(usageStats, info.species, ruledOut, USAGE_MOVE_POOL);
   const smogonSet = getSpeciesSetAssumption(setAssumptions, info.species);
-  return resolveItem(stripped, selectCuratedFor(dex, stripped, smogonSet, usageSet), usageSet, smogonSet);
+  return resolveItem(stripped, selectCuratedFor(dex, stripped, smogonSet, usageSet), usageSet, smogonSet) || lockItemFor(dex, stripped);
 }
 
 /** The moves in offer order: known (immune to vetoes), curated set, guesses, usage, tail; vetoes drop fills. */
@@ -196,7 +195,7 @@ export function assembleMoves(
   for (const fill of usageTail) offer(fill.value, { guessed: true, tail: true });
   const assemble = (candidates: MoveCandidate[]) =>
     applyCoherenceVetoes(candidates, { dex, itemId: toId(item), itemFromSet: itemFromChosenSet(dex, curated, item) }).slice(0, 4);
-  return settleOpenMoves(dex, pool, info.openMoves, assemble).map(candidate => candidate.name);
+  return settleOpenMoves(dex, strugglingPool(dex, info, item, pool), info.openMoves, assemble).map(candidate => candidate.name);
 }
 
 export function resolveAbility(
@@ -298,7 +297,6 @@ function cleanItem(replayItem: string, fallback: string): string {
   return itemSetValue(replayItem) || fallback;
 }
 
-// `primary` defines the set; `fill` only tops it up to four moves.
 function mergeMoveLists(fill: string[], primary: string[]): string[] {
   const result = [...primary];
   for (const move of fill) {

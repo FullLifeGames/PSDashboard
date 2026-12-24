@@ -3,7 +3,7 @@ import { Battle, Teams } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
 import {
   serializeLiveBattle, type BringMeter, type BringPass, type BringRanking, type BringRankingRequest, type BringReading,
-  type EvalWorkerRequest, type EvalWorkerResponse, type WinPaths, type WinPathsMeter, type WinPathsRequest, type WinStep,
+  type EvalResult, type EvalWorkerRequest, type EvalWorkerResponse, type WinPaths, type WinPathsMeter, type WinPathsRequest, type WinStep,
 } from '@fulllifegames/eval-engine';
 import { EvalWorkerClient } from '../../../src/lib/eval/worker-client';
 
@@ -340,6 +340,20 @@ describe('the bring-ranking job in the client', () => {
     const ranking = await run;
     expect(ranking.sets).toHaveLength(SETS);
     expect(poolWorkers().filter(worker => worker.posted.length > 0)).toHaveLength(0);
+    client.dispose();
+  });
+
+  test('with the Turn 0 result the brought set is not played again: its row reads that result', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    cores(12);
+    const client = new EvalWorkerClient();
+    const row = { choice: 'team 12', label: 'Lead m2', worstCase: 0.1, expected: 0.3, ev: 0.3, punishedBy: null };
+    const leads: EvalResult = { score: 0.3, gameValue: 0.3, interval: 0, depthCompleted: 2, leadsPlayed: true, perSide: { p1: [row], p2: [] } };
+    const run = client.bringRanking(request(), 'vgc', { leads });
+    const answered = new Set<FakeWorker>();
+    await answerPass('first', answered);
+    expect((await answerPass('played', answered)).flat().sort((a, b) => a - b)).toEqual([0, 1, 3, 4, 5]);
+    expect((await run).sets.find(set => set.set === 2)).toEqual({ set: 2, bodies: ['m2'], first: 0.2, value: 0.3, lead: ['m2'], close: [] });
     client.dispose();
   });
 

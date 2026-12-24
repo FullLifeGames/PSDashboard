@@ -16,7 +16,7 @@ import {
 } from '@fulllifegames/replay-core';
 import {
   buildChoiceLockContext,
-  buildChoiceLockTrails,
+  buildChoiceLockTrails, buildProtocolHeldItems,
   corroborateChoiceItem,
   protocolChoiceLock,
   type ItemCorroboration,
@@ -60,6 +60,22 @@ describe('protocol choice-lock trails', () => {
     expect(protocolChoiceLock(trails, 'p1', 4, rulesDex(9))).toBeNull();
     expect(protocolChoiceLock(trails, 'p1', 1, rulesDex(9))).toBeNull();
     expect(protocolChoiceLock(trails, 'p2', 3, rulesDex(9))).toBeNull();
+  });
+
+  test('singles: a Struggle is no second move, the body stays locked in its Choice move', () => {
+    const trails = buildChoiceLockTrails(log([
+      '|switch|p1a: Xerneas|Xerneas|100/100', '|turn|1', '|move|p1a: Xerneas|Moonblast|p2a: Arceus', '|-start|p1a: Xerneas|Disable|Moonblast',
+      '|turn|2', '|move|p1a: Xerneas|Struggle|p2a: Zygarde', '|turn|3',
+    ]));
+    expect(protocolChoiceLock(trails, 'p1', 3, rulesDex(7))).toEqual({ species: 'Xerneas', moveId: 'moonblast' });
+  });
+
+  test('doubles: a Struggle is no first move a handed Choice item locks', () => {
+    const held = buildProtocolHeldItems(log([
+      '|switch|p1a: Audino|Audino|100/100', '|switch|p1b: Raichu|Raichu|100/100', '|turn|1', '|move|p1a: Audino|Struggle|p2a: Zygarde',
+      '|move|p1b: Raichu|Fake Out|p2a: Zygarde', '|turn|2',
+    ]));
+    expect(held.get(2)!.map(body => body.firstMove)).toEqual([null, 'fakeout']);
   });
 
   test('a re-entry resets the trail', () => {

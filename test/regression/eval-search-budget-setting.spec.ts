@@ -29,11 +29,11 @@ test('a stamped message configures the worker, an unstamped one leaves it alone'
 test('cache keys: unchanged at the default, tagged under a form', () => {
   const plain = evalStoreKey('r:1:x', 1, 1, 'matrix', true);
   const prefix = evalStorePrefix('r');
-  expect(plain.startsWith('v87|')).toBe(true);
-  expect(prefix).toBe('v87|r:');
+  expect(plain.startsWith('v89|')).toBe(true);
+  expect(prefix).toBe('v89|r:');
   configureSearchBudget({ ...SEARCH_BUDGET_DEFAULT, trees: 8 });
-  expect(evalStoreKey('r:1:x', 1, 1, 'matrix', true)).toBe(plain.replace(/^v87\|/, 'v87~t8-i600-s1.3.0.25-d1.1.0-l1.1|'));
-  expect(evalStorePrefix('r')).toBe('v87~t8-i600-s1.3.0.25-d1.1.0-l1.1|r:');
+  expect(evalStoreKey('r:1:x', 1, 1, 'matrix', true)).toBe(plain.replace(/^v89\|/, 'v89~t8-i600-s1.3.0.25-d1.1.0-l1.1|'));
+  expect(evalStorePrefix('r')).toBe('v89~t8-i600-s1.3.0.25-d1.1.0-l1.1|r:');
 });
 
 test('the team-preview lead keeps its own matrix under auto, whatever the tree thresholds and early splits', () => {
@@ -41,7 +41,7 @@ test('the team-preview lead keeps its own matrix under auto, whatever the tree t
   const early = { earlyDepth: 2, earlySamples: 3, treeFrom: 0.25 } as const;
   configureSearchBudget({ ...SEARCH_BUDGET_DEFAULT, singles: early, doubles: early });
   expect(resolveAutoLeadSettings()).toEqual({ depth: 1, samples: 1, mode: 'matrix' });
-  configureSearchBudget({ ...SEARCH_BUDGET_DEFAULT, lead: { depth: 2, samples: 3 } });
+  configureSearchBudget({ ...SEARCH_BUDGET_DEFAULT, lead: { depth: 2, samples: 3, played: true } });
   expect(resolveAutoLeadSettings()).toEqual({ depth: 2, samples: 3, mode: 'matrix' });
 });
 

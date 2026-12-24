@@ -1,7 +1,8 @@
 import { test, expect, type Frame, type Page } from '@playwright/test';
 import { readFileSync } from 'fs';
 import {
-  dockChip, fixturePath, installReplayEmbedCache, moveTimeline, pickMove, routeOfflineFixtures, type ReplayWindow,
+  dockChip, fixturePath, installReplayEmbedCache, moveTimeline, pickMove, routeOfflineFixtures, startVariationAt,
+  type ReplayWindow,
 } from './helpers';
 import { lightEngine } from './dock-helpers';
 
@@ -155,5 +156,27 @@ test.describe('the dock on the inner turns of a variation with a replacement', (
     expect(await slider(page)).toMatchObject({ max: 29 + 2 });
 
     await expectDockMatchesFrame(page, 30, 'singles double knockout');
+  });
+});
+
+test.describe('a kept variation', () => {
+  test('VGC: a reload, Restore variation, and one more turn', async ({ page }) => {
+    test.setTimeout(300_000);
+    await lightEngine(page);
+    await load(page, DOUBLES);
+    await startVariationAt(page, 1);
+    const moves = page.getByRole('button', { name: /Variation moves · \d+ turns?/ });
+    const played = await moves.innerText();
+
+    await load(page, DOUBLES);
+    const bar = page.getByRole('status', { name: 'Kept variation' });
+    await expect(bar).toContainText('Your variation from turn 1 (1 turn)', { timeout: 30_000 });
+    await bar.getByRole('button', { name: 'Restore variation' }).click();
+    await expect(moves).toHaveText(played, { timeout: 120_000 });
+    await expect(bar).toHaveCount(0);
+
+    for (const slot of ['p1a', 'p1b', 'p2a', 'p2b'] as const) await pickMove(page, slot);
+    await page.locator('.ps-execute-btn').click();
+    await expect(moves).toContainText('2 turns', { timeout: 60_000 });
   });
 });

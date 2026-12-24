@@ -33,7 +33,7 @@ test.describe('PS Dashboard', () => {
     await pickMove(page, 'p1a');
     await pickMove(page, 'p2a');
     await page.locator('.ps-execute-btn').click();
-    await expect(page.getByText(/Variation tip: Turn 5[6-9]/)).toBeVisible({ timeout: 120_000 });
+    await expect(page.locator('.ps-topbar-position')).toHaveText(/^Turn 5[6-9] · Variation$/, { timeout: 120_000 });
     await expect(page.getByText(/already ended|wedged at turn/)).toHaveCount(0);
 
     await discardVariation(page);
@@ -42,7 +42,7 @@ test.describe('PS Dashboard', () => {
     await expect(page.locator('button', { hasText: 'Let it play out' })).toHaveCount(0);
     await expect(page.getByText('The game ended at this position: nothing left to play out.')).toBeVisible();
     await expect(page.getByText(/Engine is playing both sides/)).toHaveCount(0);
-    await expect(page.getByText(/Variation tip: Turn/)).toHaveCount(0);
+    await expect(page.locator('.ps-topbar-position')).toHaveCount(0);
   });
 
   test('the draft t56 play-out wins for p2 without crawling', async ({ page }) => {
@@ -80,7 +80,8 @@ test.describe('PS Dashboard', () => {
         if (p2Part.startsWith('→ ')) p2Switches.push(p2Part.slice(2).trim());
       }
     });
-    const lastTurn = Number(/Variation tip: Turn (\d+)/.exec(await page.getByText(/Variation tip: Turn \d+/).innerText())?.[1]);
+    const [, start, turns] = /Variation from turn (\d+) · (\d+) turns?/.exec(await page.locator('.ps-variation-title').innerText()) ?? [];
+    const lastTurn = Number(start) + Number(turns);
     const line = `ended at turn ${lastTurn}, p2 switches: ${p2Switches.join(', ')}`;
     await page.getByRole('button', { name: 'End of the variation: the game is over here' }).click();
     await expect(page.locator('.ps-branch-ended'), line).toContainText('Bene wins this variation.');
@@ -111,7 +112,7 @@ test.describe('PS Dashboard', () => {
     await expect(page.getByText('puffelmaedchen', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
     await page.locator('.ps-branch-bar button[title^="Turn 0"]').click();
     await page.locator('.ps-execute-btn', { hasText: 'Play from turn 0' }).click();
-    await expect(page.getByText(/Variation tip: Turn 1/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('.ps-topbar-position')).toHaveText('Turn 1 · Variation', { timeout: 60_000 });
 
     const history = page.locator('.ps-panel', { hasText: 'Variation moves' });
     await pickMove(page, 'p1a', 'U-turn');
@@ -149,7 +150,7 @@ test.describe('PS Dashboard', () => {
     await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
     await startVariationAt(page, 1);
 
-    await expect(page.getByText(/Variation tip: Turn/)).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.ps-topbar-position')).toBeVisible({ timeout: 15000 });
     await expect(page.locator('button', { hasText: 'Discard variation' })).toBeVisible();
 
     await expect(page.locator('iframe[title="Branch Simulation"]')).toBeVisible({ timeout: 10000 });
@@ -336,6 +337,15 @@ test.describe('PS Dashboard', () => {
     await expect(page.locator('input[aria-label="Branch share link"]')).toHaveValue(/#branch=/);
   });
 
+  test('at 390 px Let it play out and Discard variation stand on one screen, the move list open', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
+    await startVariationAt(page, 1);
+    await page.getByRole('button', { name: /Variation moves/ }).click();
+    const top = async (name: string | RegExp) => (await page.getByRole('button', { name }).boundingBox())!.y;
+    expect(Math.abs(await top('Discard variation') - await top(/Let it play out/))).toBeLessThan(200);
+  });
+
   test('Discard variation drops the variation and returns to the replay', async ({ page }) => {
     await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();
     await startVariationAt(page, 1);
@@ -343,9 +353,39 @@ test.describe('PS Dashboard', () => {
     await discardVariation(page, { confirm: false });
     await expect(page.locator('.ps-panel', { hasText: 'Variation moves' })).toContainText('Turn 1');
     await discardVariation(page);
-    await expect(page.getByText(/Variation tip: Turn/)).toHaveCount(0);
+    await expect(page.locator('.ps-topbar-position')).toHaveCount(0);
     await expect(page.locator('iframe[title="PS Replay"]')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('.ps-branch-bar input[type="range"]')).toBeVisible();
+  });
+
+});
+
+test.describe('a kept variation', () => {
+  test.beforeEach(async ({ page }) => {
+    await routeOfflineFixtures(page);
+    await page.goto('/');
+  });
+
+  test('a reload keeps the variation: Restore plays it again and play goes on', async ({ page }) => {
+    const load = page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ });
+    await load.click();
+    await startVariationAt(page, 2, { p1Move: 'Swords Dance' });
+    const moves = page.getByRole('button', { name: /Variation moves · \d+ turns?/ });
+    const played = await moves.innerText();
+
+    await page.goto('/');
+    await load.click();
+    const bar = page.getByRole('status', { name: 'Kept variation' });
+    await expect(bar).toContainText('Your variation from turn 2 (1 turn)', { timeout: 30_000 });
+    await bar.getByRole('button', { name: 'Restore variation' }).click();
+    await expect(moves).toHaveText(played, { timeout: 120_000 });
+    await expect(bar).toHaveCount(0);
+    await expect(page.locator('iframe[title="Branch Simulation"]')).toBeVisible();
+
+    await pickMove(page, 'p1a');
+    await pickMove(page, 'p2a');
+    await page.locator('.ps-execute-btn').click();
+    await expect(moves).toContainText('2 turns', { timeout: 60_000 });
   });
 });
 

@@ -41,6 +41,14 @@ describe('lead (turn 0) analysis', () => {
     expect(analysis.p2.tier).toBeUndefined();
   });
 
+  test('a led pair with a quick look alone gets no grade: its value does not compare with the played rows', () => {
+    const { p1, p2 } = leadResult.perSide;
+    const result: EvalResult = { ...leadResult, leadsPlayed: true, perSide: { p1: [p1[0], p1[1], { ...p1[2], quickLook: true }], p2 } };
+    const { p1: grade } = analyzeLeads(result, { p1: ['Sneasler', 'Eelektross'], p2: null });
+    expect(grade).toMatchObject({ played: { choice: 'team 23' }, best: { choice: 'team 12' }, regret: null });
+    expect(grade.tier).toBeUndefined();
+  });
+
   test('parseLeadSpecies reads the leads from the start block only', () => {
     const log = [
       '|player|p1|Alice|', '|player|p2|Bob|', '|gametype|doubles', '|start',

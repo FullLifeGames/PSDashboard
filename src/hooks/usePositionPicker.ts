@@ -60,12 +60,13 @@ export function usePositionPicker(args: {
     replayData, sources, replayGenNumber, getExact, exactPositionsVersion, bench,
   ]);
 
+  const shownPlayed = usePlayedOfShown(played, standIn !== null);
   const { pickerSeed, pickerSimState } = useEffectivePicker(shownState, positionPicker, played, draftChoices);
 
   const pickerBattle = positionPicker?.battle ?? null;
   const getPickerBattle = useCallback(() => pickerBattle, [pickerBattle]);
   const pickerReplayLog = pickerBattle && !viewingVariation ? replayData?.log : undefined;
-  return { positionPicker, pickerSimState, pickerSeed, pickerStale: standIn !== null, getPickerBattle: pickerBattle ? getPickerBattle : undefined, pickerReplayLog };
+  return { positionPicker, pickerSimState, pickerSeed, pickerStale: standIn !== null, shownPlayed, getPickerBattle: pickerBattle ? getPickerBattle : undefined, pickerReplayLog };
 }
 
 // The seed reads the resolved picker only: a stand-in belongs to another position.
@@ -102,6 +103,12 @@ function useStandIn(
   if (shownNow !== null && shownNow !== shownLast) setShownLast(shownNow);
   if (shownNow !== null) return null;
   return shownLast === 'live' ? liveSimState : lastPicker?.simState ?? null;
+}
+
+function usePlayedOfShown(played: PlayedAtPosition | null | undefined, stale: boolean): PlayedAtPosition | null {
+  const [kept, setKept] = useState(played);
+  if (!stale && kept !== played) setKept(played);
+  return (stale ? kept : played) ?? null;
 }
 
 async function resolvePickerState(args: {
@@ -177,7 +184,7 @@ export function playedFromLines(
 
 type PlayedAction = {
   kind: 'move' | 'switch'; name: string; species?: string;
-  tera?: boolean; mega?: boolean; ultra?: boolean; targetLoc?: number | null;
+  tera?: boolean; mega?: boolean; ultra?: boolean; targetLoc?: number | null; caughtBy?: string;
 };
 export type PlayedActions = {
   p1: PlayedAction | null;
@@ -188,7 +195,7 @@ export type PlayedActions = {
 };
 
 function fromAction(action: PlayedAction | null): PlayedPick | null {
-  if (!action) return null;
+  if (!action || action.caughtBy) return null;
   const modifier = action.tera ? 'terastallize' : action.mega ? 'mega' : action.ultra ? 'ultra' : undefined;
   return {
     kind: action.kind, name: action.name,
