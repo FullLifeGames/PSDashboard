@@ -76,3 +76,7 @@
   .ps-variation-discard,
   .ps-variation-actions { margin-left: 0; }
 }
+
+@media (min-width: 641px) {
+  .ps-topbar:has(.ps-topbar-position) > .ps-topbar-match { flex-basis: auto; }
+}
