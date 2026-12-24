@@ -13,6 +13,7 @@ const REPLAYS = [
 const notice = (page: Page) => page.getByText(/Play-out (finished|stopped)/);
 const branchIframe = (page: Page) => page.locator('iframe[title="Branch Simulation"]');
 const replayIframe = (page: Page) => page.locator('iframe[title="PS Replay"]');
+const turnZeroLabel = (page: Page) => page.locator('.ps-branch-bar strong', { hasText: /^T0$/ });
 
 async function load(page: Page, file: string) {
   const replay = JSON.parse(readFileSync(fixturePath(file), 'utf-8')) as { id: string };
@@ -174,21 +175,25 @@ test.describe('the end of a play-out', () => {
 
 test.describe('a play-out from turn 0', () => {
   for (const [name, file] of REPLAYS) {
-    test(`${name}: the notice offers Watch from turn 0 and the frame plays the leads in while the slider reads T1`, async ({ page }) => {
+    test(`${name}: the view stays on Turn 0 and Watch from turn 0 plays the leads in`, async ({ page }) => {
       test.setTimeout(240_000);
       await load(page, file);
       await page.locator('.ps-branch-bar button[title^="Turn 0"]').click();
       await expect(page.getByText(/team preview: pick each side|pick both leads per side/)).toBeVisible();
       await page.getByLabel('Fast play-out').check();
       await page.locator('button', { hasText: 'Let it play out' }).click();
-      await expect(page.locator('.ps-playout-progress')).toContainText('from turn 0', { timeout: 60_000 });
+      await expect(page.locator('.ps-playout-progress')).toContainText(/from turn 0\. [1-9]\d* turns? played/, { timeout: 120_000 });
+      await expect(turnZeroLabel(page), 'during the run').toBeVisible();
       await expect(notice(page)).toBeVisible({ timeout: 180_000 });
       const watch = page.getByRole('button', { name: /Watch from turn 0/ });
       await expect(watch).toBeVisible();
-      await expect(page.locator('.ps-line-chip button.on-vari')).toBeVisible();
+      await expect(turnZeroLabel(page)).toBeVisible();
+      await expect(branchIframe(page)).toHaveCount(0);
+      await expect(page.locator('.ps-line-chip button', { hasText: 'Variation' })).toBeVisible();
+      await expect(page.locator('.ps-panel', { hasText: 'Variation moves' })).toContainText('lead');
 
-      const frame = await branchFrame(page);
       await watch.click();
+      const frame = await branchFrame(page);
       await expect.poll(async () => (await frameState(frame)).turn, { timeout: 10_000, intervals: [50] }).toBe(0);
       expect(await sliderTurn(page)).toBe(1);
       const log = await frame.evaluate(() => ((window as ReplayWindow).Replays?.battle as { stepQueue?: string[] } | undefined)?.stepQueue ?? []);

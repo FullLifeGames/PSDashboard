@@ -258,7 +258,10 @@ test.describe('PS Dashboard', () => {
       const stop = page.locator('.ps-btn', { hasText: 'Stop' });
       if (await stop.isVisible()) await stop.click();
       await expect(page.getByText(/Play-out (finished|stopped)/)).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByRole('button', { name: /Watch from turn 0/ })).toBeVisible();
+      await expect(page.locator('.ps-branch-bar strong', { hasText: /^T0$/ })).toBeVisible();
+      await expect(page.locator('iframe[title="Branch Simulation"]')).toHaveCount(0);
+      await page.getByRole('button', { name: /Watch from turn 0/ }).click();
+      await expect(page.locator('iframe[title="Branch Simulation"]')).toBeVisible();
       await expect(page.locator('.ps-line-chip button.on-vari')).toBeVisible();
     });
 
