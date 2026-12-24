@@ -1,6 +1,5 @@
 import { test, expect, describe } from 'vitest';
 import { Battle, Dex, Teams, toID, type PokemonSet } from '@pkmn/sim';
-import { Protocol } from '@pkmn/protocol';
 import * as championsMod from '@pkmn/mods/champions';
 import { inferOpponentTeam } from '../src/opponent-inferrer';
 import { isSitrusBerry, sitrusEatsAt, sitrusKeptAt } from '../src/inference/item-triggers';
@@ -197,27 +196,45 @@ describe('Weakness Policy is spent by a super-effective hit', () => {
   });
 });
 
-describe('the shown HP bounds the real HP, so Sitrus Berry is judged only where rounding cannot hide it', () => {
+describe('the shown HP bounds the real HP: Sitrus Berry is judged eaten and kept exactly where the display settles it', () => {
   const mod = championsMod as unknown as NonNullable<Parameters<typeof Dex.mod>[1]>;
   Dex.mod('champions', mod);
 
-  test.each(['gen9ou', 'gen6ou', 'gen5ou', 'gen9championsou'])('%s: a berry judged to eat at the shown HP eats at every real HP that shows it', formatid => {
-    const battle = new Battle({ formatid: toID(formatid), seed: '1,2,3,4', p1: { name: 'A', team: Teams.pack([set('Blissey', 'Sitrus Berry', 'Natural Cure', ['Splash'])]) }, p2: { name: 'B', team: Teams.pack([set('Chansey', 'Leftovers', 'Natural Cure', ['Splash'])]) } });
+  test.each([
+    'gen3ou', 'gen4ou', 'gen5ou', 'gen6ou', 'gen7ou', 'gen8ou', 'gen9ou', 'gen9championsou', 'gen9championsregmbdoublescustomgame',
+  ])('%s: eaten when every body showing the text is at half or under, kept when every one is above', formatid => {
+    const team = Teams.pack([set('Blissey', 'Leftovers', 'Natural Cure', ['Splash'])]);
+    const battle = new Battle({ formatid: toID(formatid), seed: '1,2,3,4', p1: { name: 'A', team }, p2: { name: 'B', team } });
     if (battle.requestState === 'teampreview') { battle.choose('p1', 'team 1'); battle.choose('p2', 'team 1'); }
     const mon = battle.p1.active[0];
-    const gen = battle.gen;
-    let judged = 0;
-    for (let hp = 1; hp <= mon.maxhp; hp++) {
-      mon.hp = hp;
-      const shown = mon.getHealth().shared;
-      if (sitrusEatsAt(rulesDex(gen), shown)) {
-        judged++;
-        expect(hp <= mon.maxhp / 2, `${formatid} hp ${hp}/${mon.maxhp} shown ${shown}`).toBe(true);
+    const dex = battle.dex as unknown as Parameters<typeof sitrusEatsAt>[0];
+    const sitrus = dex.items.get('sitrusberry') as unknown as { onUpdate?: unknown };
+    const read = !!sitrus.onUpdate;
+    const bars = battle.gen < 7 ? (['shared', 'pixels', 'secret'] as const) : (['shared', 'secret'] as const);
+    for (const form of bars) {
+      if (form === 'pixels') battle.reportPercentages = false;
+      const seen = new Map<string, { under: boolean; over: boolean }>();
+      for (let maxhp = 150; maxhp <= 450; maxhp++) {
+        for (let hp = 1; hp <= maxhp; hp++) {
+          mon.maxhp = maxhp;
+          mon.hp = hp;
+          const text = mon.getHealth()[form === 'secret' ? 'secret' : 'shared'];
+          const entry = seen.get(text) ?? { under: false, over: false };
+          if (hp <= maxhp / 2) entry.under = true; else entry.over = true;
+          seen.set(text, entry);
+        }
       }
+      const wrong = [...seen].filter(([text, { under, over }]) =>
+        sitrusEatsAt(dex, text) !== (read && under && !over) || sitrusKeptAt(dex, text) !== (read && over && !under));
+      expect(wrong.map(([text]) => text).slice(0, 8), `${formatid} ${form}`).toEqual([]);
     }
-    expect(judged).toBeGreaterThan(0);
-    expect(Protocol.parseHealth('0 fnt').fainted).toBe(true);
-    expect(sitrusEatsAt(rulesDex(gen), '0 fnt')).toBe(false);
+    expect(sitrusEatsAt(dex, '0 fnt')).toBe(false);
+  });
+
+  test.each(FORMATS)('%s: a holder left at a shown 50 of 100 without the line has no Sitrus Berry', format => {
+    const scene: Scene = { attacker: { moves: ['Super Fang', 'Splash'] }, turns: [hit('superfang')] };
+    expect(play(scene, format, NEUTRAL)).toMatch(/\|-damage\|p2a: Blissey\|50\/100/);
+    expect(read(scene, format, 'Sitrus Berry')).toEqual({ shown: true, out: true });
   });
 });
 
