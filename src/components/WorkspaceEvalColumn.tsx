@@ -7,7 +7,7 @@ import { PlayOutBar } from './PlayOutBar';
 import { resultPositionLabel } from './eval/turn-copy';
 import { BattleStatsPanel } from './BattleStatsPanel';
 import type { AppController } from '../hooks/useAppController';
-import { gameTipTurn } from '../hooks/useNewGame';
+import { gameTipTurn, playOutJoinsGame } from '../hooks/useNewGame';
 import { idleTip } from './game-tip';
 import { variationBoardShares } from '../lib/variation-shares';
 import type { ReplayData } from '@fulllifegames/replay-core';
@@ -136,6 +136,7 @@ export function WorkspaceEvalColumn({ app, replayData }: WorkspaceColumnProps) {
           ended={viewingVariation ? atVariationEnd : atEndPosition}
           viewTurn={viewTurn}
           atTurnZero={viewT0}
+          joinsGame={playOutJoinsGame(app.ctx.newGame.record, app.board.timeline)}
           startDisabled={branchPreparing || usageStats.loading || setAssumptions.loading}
           fastPlayOut={fastPlayOut}
           onStartPlayOut={startPlayOut}

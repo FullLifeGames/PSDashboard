@@ -163,6 +163,9 @@
   scrollbar-width: thin;
 }
 .ps-tray-roomy { max-height: min(560px, calc(70 * var(--ps-vh))); }
+@media (min-width: 701px) {
+  .ps-tray:not(.ps-tray-roomy) { max-height: min(256px, var(--ps-tray-room, 256px)); }
+}
 .ps-tray-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ps-tray-title { font-size: 12px; }
 .ps-tray-hp { color: var(--ps-switch-sub); font-size: 10px; }

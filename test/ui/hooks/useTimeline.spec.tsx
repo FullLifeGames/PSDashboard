@@ -111,42 +111,21 @@ describe('useTimeline', () => {
     expect(result.current).toMatchObject({ viewTurn: 5, viewLine: 'variation', followedPlay: true });
   });
 
-  describe('a turn that lands after the view was handed back', () => {
-    const running = (history: BranchHistoryEntry[], executing: boolean, base: TimelineInputs): TimelineInputs =>
-      ({ ...base, branching: true, variationStartTurn: 2, history, executing });
+  describe('a turn that lands during a play-out', () => {
+    const running = (history: BranchHistoryEntry[], playingOut: boolean, base: TimelineInputs): TimelineInputs =>
+      ({ ...base, branching: true, variationStartTurn: 2, history, playingOut });
 
-    test('stays out of the pointer once, then a turn played by hand follows again', () => {
+    test('leaves the pointer on its turn, and a turn played by hand follows again', () => {
       const { result, rerender, base } = setup();
-      rerender(running([entry(2), entry(3)], true, base));
-      expect(result.current.viewTurn).toBe(4);
-      act(() => {
-        result.current.holdTipFollow();
-        result.current.navigateTo({ turn: 3, line: 'variation' }, { seek: true, internal: true });
-      });
-      rerender(running([entry(2), entry(3), entry(4)], false, base));
+      rerender(running([entry(2), entry(3)], false, base));
+      act(() => result.current.navigateTo({ turn: 3, line: 'variation' }));
+      rerender(running([entry(2), entry(3), entry(4)], true, base));
       expect(result.current).toMatchObject({ viewTurn: 3, viewLine: 'variation', followedPlay: false, tipTurn: 5 });
+      rerender(running([entry(2), entry(3), entry(4)], false, base));
+      expect(result.current.viewTurn).toBe(3);
 
       rerender(running([entry(2), entry(3), entry(4), entry(5)], false, base));
       expect(result.current).toMatchObject({ viewTurn: 6, viewLine: 'variation', followedPlay: true });
-    });
-
-    test('with nothing in flight the hold is void: the next played turn follows', () => {
-      const { result, rerender, base } = setup();
-      rerender(running([entry(2)], false, base));
-      act(() => result.current.holdTipFollow());
-      rerender(running([entry(2)], true, base));
-      rerender(running([entry(2), entry(3)], false, base));
-      expect(result.current).toMatchObject({ viewTurn: 4, followedPlay: true });
-    });
-
-    test('a turn that fails after the hold clears it', () => {
-      const { result, rerender, base } = setup();
-      rerender(running([entry(2)], true, base));
-      act(() => result.current.holdTipFollow());
-      rerender(running([entry(2)], false, base));
-      rerender(running([entry(2)], true, base));
-      rerender(running([entry(2), entry(3)], false, base));
-      expect(result.current).toMatchObject({ viewTurn: 4, followedPlay: true });
     });
   });
 
@@ -423,62 +402,7 @@ describe('useTimeline.frame', () => {
     const variation = (length: number, base: TimelineInputs, extra: Partial<TimelineInputs> = {}) => ({
       ...base, branching: true, variationStartTurn: 2, history: Array.from({ length }, (_, index) => entry(2 + index)), ...extra,
     });
-    const toFrame = { toFrame: true as const, seek: false, internal: true };
-
-    test('frame reports the play-in guard dropped are remembered, and the move to the frame spends the guard', () => {
-      const { result, rerender, base } = setup();
-      rerender(variation(3, base)); // start 2, tip 5, guard on turn 5
-      const navSeek = result.current.navSeek;
-      act(() => result.current.handleReplayTurn(3));
-      expect(result.current.viewTurn).toBe(5);
-      act(() => result.current.navigateTo({ turn: 5, line: 'variation' }, toFrame));
-      expect(result.current).toMatchObject({ viewTurn: 3, viewLine: 'variation', viewingVariation: true, followedPlay: false });
-      expect(result.current.navSeek).toBe(navSeek);
-
-      act(() => result.current.handleReplayTurn(4));
-      expect(result.current.viewTurn).toBe(4);
-    });
-
-    test('a frame on the start turn gives the first covered turn; a frame past the tip gives the tip', () => {
-      const { result, rerender, base } = setup();
-      rerender(variation(3, base));
-      act(() => result.current.handleReplayTurn(2));
-      act(() => result.current.navigateTo({ turn: 5, line: 'variation' }, toFrame));
-      expect(result.current).toMatchObject({ viewTurn: 3, viewingVariation: true });
-
-      rerender(variation(3, base));
-      act(() => result.current.handleReplayTurn(9));
-      act(() => result.current.navigateTo({ turn: 3, line: 'variation' }, toFrame));
-      expect(result.current.viewTurn).toBe(5);
-    });
-
-    test('a frame on the start turn, which may stand before a replacement, gets a seek to the first covered turn', () => {
-      const { result, rerender, base } = setup();
-      rerender(variation(3, base)); // start 2, tip 5
-      const navSeek = result.current.navSeek;
-      act(() => result.current.handleReplayTurn(2));
-      act(() => result.current.navigateTo({ turn: 5, line: 'variation' }, toFrame));
-      expect(result.current.viewTurn).toBe(3);
-      expect(result.current.navSeek).toEqual({ turn: 3, seq: (navSeek?.seq ?? 0) + 1 });
-    });
-
-    test('an ended variation with the frame on the last played turn keeps the pointer on the end position', () => {
-      const { result, rerender, base } = setup();
-      rerender(variation(2, base, { variationEnded: true })); // start 2, tip 4, frame lands on 3
-      expect(result.current).toMatchObject({ viewTurn: 4, atVariationEnd: true });
-      const navSeek = result.current.navSeek;
-      act(() => result.current.handleReplayTurn(3));
-      act(() => result.current.navigateTo({ turn: 4, line: 'variation' }, toFrame));
-      expect(result.current).toMatchObject({ viewTurn: 4, viewingVariation: true, atVariationEnd: true });
-      expect(result.current.navSeek).toBe(navSeek);
-    });
-
-    test('without a report the pointer takes the position it was given', () => {
-      const { result, rerender, base } = setup();
-      rerender(variation(3, base));
-      act(() => result.current.navigateTo({ turn: 5, line: 'variation' }, toFrame));
-      expect(result.current).toMatchObject({ viewTurn: 5, viewLine: 'variation', viewingVariation: true });
-    });
+    const toFrame = { seek: false, internal: true };
 
     test('a number names the turn the frame is about to show (Watch from turn N), the lead variation reads T1 for turn 0', () => {
       const { result, rerender, base } = setup();

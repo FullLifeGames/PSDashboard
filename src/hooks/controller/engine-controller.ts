@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { playOutJoinsGame } from '../useNewGame';
 import { logRules } from '@fulllifegames/replay-core';
 import { useEvalAcquire } from '../useEvalAcquire';
 import { usePlayedAtView, usePositionPicker } from '../usePositionPicker';
@@ -57,7 +58,7 @@ function useAcquireLayer(ctx: ReplayContext, transients: Transients, board: Boar
     history: ctx.branch.history, snapshots, doubles: ctx.meta.evalIsDoubles,
     parseSingles, parseDoubles,
   });
-  const { positionPicker, pickerSimState, pickerSeed, pickerStale, getPickerBattle, pickerReplayLog } = usePositionPicker({
+  const { positionPicker, pickerSimState, pickerSeed, pickerStale, shownPlayed, getPickerBattle, pickerReplayLog } = usePositionPicker({
     replayData, snapshots, sources: teamSources, bench, replayGenNumber,
     liveTip, viewingVariation, serializedAtView, viewTurn, variationStartTurn, startSerialized,
     getExact: acquire.getExact, exactPositionsVersion: acquire.exactPositionsVersion, draftChoices,
@@ -68,7 +69,7 @@ function useAcquireLayer(ctx: ReplayContext, transients: Transients, board: Boar
     const kept = dropStaleDraft(draftChoices, resolvedForView);
     if (kept !== draftChoices) transients.setDraftChoices(kept);
   }
-  return { acquire, smogonPending, positionPicker, pickerSimState, pickerSeed, pickerStale, getPickerBattle, pickerReplayLog, playedAtView };
+  return { acquire, smogonPending, positionPicker, pickerSimState, pickerSeed, pickerStale, getPickerBattle, pickerReplayLog, playedAtView: shownPlayed };
 }
 
 function useEvalViewLayer(
@@ -139,9 +140,10 @@ function usePlayLayer(
     pendingConfirm, fastPlayOut, leadPicksRef,
   } = transients;
   const {
-    liveTip, viewingVariation, atEndPosition, viewT0, viewTurn, tipTurn,
-    holdTipFollow, navigateTo, setNavSeek, evalViewKey, tip,
+    liveTip, viewingVariation, atEndPosition, viewT0, viewTurn,
+    navigateTo, setNavSeek, evalViewKey, tip,
   } = board.timeline;
+  const joinsGame = playOutJoinsGame(ctx.newGame.record, board.timeline);
   const {
     branchPreparing, handleSetChoice, requestDeviation, setBranchDivergence, startLeadVariation, setVariationNotice,
   } = board.deviation;
@@ -164,7 +166,7 @@ function usePlayLayer(
   const playOutControls = usePlayOut({
     playOut, setPlayOut, setPlayOutNotice, playOutProcessedRef, playOutRef, stopPlayOutRef,
     evaluation, fastPlayOut, tip, tipEvalStatus: board.tipEvalStatus, liveTip, viewingVariation, atEndPosition, viewT0,
-    viewTurn, tipTurn, holdTipFollow, navigateTo, setNavSeek,
+    viewTurn, joinsGame, navigateTo, setNavSeek,
     executing, executeError, branchPreparing, getBattle, executeTurn, handleEvaluate, applyEvalChoice: walk.applyEvalChoice,
     requestDeviation, startLeadVariation, leadPicksRef, setVariationNotice,
   });

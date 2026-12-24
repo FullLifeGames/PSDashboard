@@ -60,12 +60,13 @@ export function usePositionPicker(args: {
     replayData, sources, replayGenNumber, getExact, exactPositionsVersion, bench,
   ]);
 
+  const shownPlayed = usePlayedOfShown(played, standIn !== null);
   const { pickerSeed, pickerSimState } = useEffectivePicker(shownState, positionPicker, played, draftChoices);
 
   const pickerBattle = positionPicker?.battle ?? null;
   const getPickerBattle = useCallback(() => pickerBattle, [pickerBattle]);
   const pickerReplayLog = pickerBattle && !viewingVariation ? replayData?.log : undefined;
-  return { positionPicker, pickerSimState, pickerSeed, pickerStale: standIn !== null, getPickerBattle: pickerBattle ? getPickerBattle : undefined, pickerReplayLog };
+  return { positionPicker, pickerSimState, pickerSeed, pickerStale: standIn !== null, shownPlayed, getPickerBattle: pickerBattle ? getPickerBattle : undefined, pickerReplayLog };
 }
 
 // The seed reads the resolved picker only: a stand-in belongs to another position.
@@ -102,6 +103,12 @@ function useStandIn(
   if (shownNow !== null && shownNow !== shownLast) setShownLast(shownNow);
   if (shownNow !== null) return null;
   return shownLast === 'live' ? liveSimState : lastPicker?.simState ?? null;
+}
+
+function usePlayedOfShown(played: PlayedAtPosition | null | undefined, stale: boolean): PlayedAtPosition | null {
+  const [kept, setKept] = useState(played);
+  if (!stale && kept !== played) setKept(played);
+  return (stale ? kept : played) ?? null;
 }
 
 async function resolvePickerState(args: {

@@ -1,7 +1,20 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { installReplayEmbedCache, readDepth, routeOfflineFixtures, startVariationAt } from './helpers';
 
 test.beforeAll(installReplayEmbedCache);
+
+async function expectPercentBesideChoice(page: Page, panel: Locator) {
+  const size = page.viewportSize()!;
+  for (const width of [412, 430, 460]) {
+    await page.setViewportSize({ width, height: 900 });
+    const wrapped = await panel.locator('.ps-eval-choice-main').evaluateAll(rows => rows.filter(row => {
+      const [, label, percent] = [...row.children].map(child => child.getBoundingClientRect());
+      return percent.top >= label.bottom;
+    }).length);
+    expect(wrapped, `rows with the percent on its own line at ${width} px`).toBe(0);
+  }
+  await page.setViewportSize(size);
+}
 
 test.describe('PS Dashboard', () => {
   test.beforeEach(async ({ page }) => {
@@ -57,6 +70,7 @@ test.describe('PS Dashboard', () => {
     expect(await panel.locator('.ps-eval-column').count()).toBe(2);
     await expect(panel.locator('.ps-eval-choice-main').first()).toContainText(/\d+%/);
     await expect(panel.locator('.ps-eval-choice').first()).toHaveAttribute('title', /guaranteed at least/);
+    await expectPercentBesideChoice(page, panel);
 
     await panel.locator('button.ps-eval-matrix-toggle').click();
     const matrix = panel.locator('table');
@@ -174,6 +188,7 @@ test.describe('PS Dashboard', () => {
     await expect(panel.locator('.ps-eval-bar')).toBeVisible({ timeout: 120_000 });
     await expect(panel.locator('.ps-eval-bar-p1')).toContainText('%');
     await expect(panel.locator('.ps-eval-choice').first()).toContainText('+');
+    await expectPercentBesideChoice(page, panel);
 
     await expect(page.locator('.ps-stats-tag', { hasText: 'Light Ball' })).toBeVisible();
     await expect(page.locator('.ps-stats-tag', { hasText: 'Light Ball' })).toContainText('sheet');
