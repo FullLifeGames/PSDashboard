@@ -75,7 +75,7 @@ describe('a race is read with the Choice Scarf the mover held that turn', () => 
       '|move|p2b: D|Spore|p1a: A',
       '|turn|3',
     ].join('\n');
-    expect(annotated(log)).toEqual(['t2 Latias+S>Lopunny-S', 't2 Lopunny-S>Amoonguss']);
+    expect(annotated(log)).toEqual(['t2 Latias+S>Lopunny-S', 't2 Latias+S>Amoonguss', 't2 Lopunny-S>Amoonguss']);
   });
 });
 

@@ -123,7 +123,7 @@ function expectedRaces(gen: number, turns: TurnRecord[], log: string): string[] 
   turns.forEach((record, turn) => {
     record.movers.forEach((first, i) => {
       for (const second of record.movers.slice(i + 1)) {
-        if (first.key.slice(0, 2) === second.key.slice(0, 2) || first.priority !== 0 || second.priority !== 0) continue;
+        if (first.priority !== 0 || second.priority !== 0) continue;
         if (!firstOk(first.at, first.key) || slowDrops(record, first.at, second.at, second.key)) continue;
         race(turn, first.key, second.key, first.at, record);
       }
