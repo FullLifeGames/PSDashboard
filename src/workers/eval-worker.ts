@@ -66,7 +66,6 @@ scope.onmessage = async (event: MessageEvent<EvalWorkerRequest | ReplayJobReques
             post({ type: 'progress', id: message.id, progress });
           }
         },
-        // Tree 0 streams its interim result (every 150 iterations); the others ask for none.
         ...(message.partials && { onPartial: partial => post({ type: 'partial', id: message.id, result: partial }) }),
       });
       settle({ type: 'mctsTreeResult', id: message.id, tree });

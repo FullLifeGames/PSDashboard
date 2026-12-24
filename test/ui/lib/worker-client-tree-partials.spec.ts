@@ -139,6 +139,22 @@ describe('the root list of a tree search', () => {
     for (const tree of treeMessages()) expect(tree.settings.rootList).toEqual(made.list);
   });
 
+  test('doubles: the tree search of a turn takes the list its matrix search made, and other settings do not', async () => {
+    configureSearchBudget(parseSearchBudget('trees=2,iterations=200'));
+    onTestFinished(() => configureSearchBudget(null));
+    vi.stubGlobal('Worker', RealWorker);
+    const client = new EvalWorkerClient();
+    const settings = { depth: 1, samples: 1, tera: false, ruleset: 'standard', prove: false } as const;
+    await client.evaluate(BATTLES.doubles, { ...settings, mode: 'matrix' });
+    const matrix = answered.find(message => message.type === 'choicesResult')!;
+    await client.evaluate(BATTLES.doubles, { ...settings, mode: 'mcts' });
+    expect(posted.filter(request => request.type === 'rootlist')).toEqual([]);
+    for (const tree of treeMessages()) expect(tree.settings.rootList!.p1).toEqual(matrix.info.p1.map(option => option.choice));
+    await client.evaluate(BATTLES.doubles, { ...settings, mode: 'mcts', sleepClause: true });
+    expect(posted.filter(request => request.type === 'rootlist')).toHaveLength(1);
+    client.dispose();
+  });
+
   test('singles: no worker is asked', async () => {
     await evaluate(BATTLES.singles);
     expect(posted.filter(request => request.type === 'rootlist')).toEqual([]);

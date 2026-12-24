@@ -8,6 +8,7 @@ import { selectedEngine } from './engine-setting';
 import { searchBudgetStamp } from './search-budget-setting';
 import { simFastLevers } from './sim-fast-setting';
 import { OnRequestJobs, type BringHandlers, type WinPathsHandlers } from './on-request-jobs';
+import { RootLists } from './root-lists';
 import { spawnWorker, type WorkerHandle } from './worker-handle';
 import { worldPositionsOf, type WorldPosition } from './world-positions';
 
@@ -40,6 +41,7 @@ export class EvalWorkerClient {
   private nextId = 1;
   private generation = 0;
   private jobs = new OnRequestJobs();
+  private rootLists = new RootLists();
 
   private ensureWorkers(): WorkerHandle[] {
     while (this.workers.length < evalPoolSize()) {
@@ -72,10 +74,14 @@ export class EvalWorkerClient {
       choices: async (tera, keepPlayed, sleepClause) => {
         const response = await this.rpc(this.pickWorker(), { type: 'choices', serializedBattle, tera, keepPlayed, sleepClause, ruleset });
         if (response.type !== 'choicesResult') throw new Error('unexpected worker response');
-        return response.info;
+        const { info } = response;
+        this.rootLists.keep(serializedBattle, { tera, keepPlayed, sleepClause, ruleset }, info);
+        return info;
       },
       rootList: async settings => {
         if (!serializedBattle.includes('"gameType":"doubles"')) return null;
+        const made = this.rootLists.find(serializedBattle, { ...settings, ruleset });
+        if (made) return made;
         const response = await this.rpc(this.pickWorker(), { type: 'rootlist', serializedBattle, settings, ruleset });
         if (response.type !== 'rootListResult') throw new Error('unexpected worker response');
         return response.list;
