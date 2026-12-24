@@ -120,14 +120,12 @@ describe('every move of each active body stands in at least one root row of a do
   });
 
   const cases = GAMES.flatMap(rules => Array.from({ length: BOARDS_PER_GAME }, (_, index) => ({ game: rules.name, rules, seed: 1000 + 17 * index })));
-  test.each(cases)('$game, seeded board $seed: every move stands, every cut row stays, one added row per missing move', ({ rules, seed }) => {
+  test.each(cases)('$game, seeded board $seed: every move stands, at most one row per move behind the 16', ({ rules, seed }) => {
     const root = randomBoard(rules, seed);
     for (const side of SIDES) {
-      const cut = searchOptions(root, side, { tera: true });
       const rows = rootRows(root, side);
       expect(missingMoves(root, side, rows), side).toEqual([]);
-      expect(cut.every(option => rows.includes(option) || rows.some(row => row.choice === option.choice)), side).toBe(true);
-      expect(rows.length - cut.length, side).toBeLessThanOrEqual(missingMoves(root, side, cut).length);
+      expect(rows.length, side).toBeLessThanOrEqual(16 + movesOffered(root, side, 0).length + movesOffered(root, side, 1).length);
     }
   });
 
@@ -148,9 +146,11 @@ describe('a held slot keeps its bound in the root rows', () => {
     battle.choose('p2', 'move tailwind, move protect');
     const played = parsePlayedActionsDoubles(battle.log.slice(mark));
     expect(played.held?.p2?.[0]).toBeTruthy();
-    const cut = searchOptions(root, 'p2', { tera: true, keep: played.p2Slots, played });
     const rows = searchOptions(root, 'p2', { tera: true, keep: played.p2Slots, played, root: true });
-    const added = rows.filter(row => !cut.some(option => option.choice === row.choice));
+    // The cut comes in the order of the legal list; a row behind it is an added one.
+    const legal = legalChoices(root, 'p2', { tera: true, partner: played.p2Slots }).map(option => option.choice);
+    const places = rows.map(row => legal.indexOf(row.choice));
+    const added = rows.slice(places.findIndex((place, index) => index > 0 && place < places[index - 1]));
     const bound = playedBoundsOf(positionBattle(root), played)!.p2!;
     expect(added.length).toBeGreaterThan(0);
     expect(rowsWithinBounds(added, played.p2Slots!, bound)).toEqual(added);

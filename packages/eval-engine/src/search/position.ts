@@ -204,7 +204,7 @@ function searchOn(
   }
 
   const rootValue = leafValue(battle, matchupCache);
-  const { p1Options, p2Options } = rootOptions(root, settings, restrictCandidates);
+  const { p1Options, p2Options } = rootOptions(root, settings, restrictCandidates, matchupCache);
   const progress = { done: 0, total: Math.max(p1Options.length * p2Options.length, 1) };
 
   const matrix = buildMatrix(root, p1Options, p2Options, settings.samples, 1, callbacks, progress, matchupCache, !restrictCandidates);
@@ -277,8 +277,9 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
     async choices(tera, keepPlayed, sleepClause) {
       const battle = positionBattle(root);
       // Pivot pairs expand here as in searchPosition, or the worker-pool matrix shows a bare "U-turn" row.
-      const p1 = expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause, played: keepPlayed, root: true }));
-      const p2 = expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause, played: keepPlayed, root: true }));
+      const shared = { tera, sleepClause, played: keepPlayed, root: true, cache: matchupCache };
+      const p1 = expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { ...shared, keep: keepPlayed?.p1Slots }));
+      const p2 = expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { ...shared, keep: keepPlayed?.p2Slots }));
       const playedBounds = playedBoundsOf(battle, keepPlayed);
       return {
         p1, p2,

@@ -57,8 +57,9 @@ export function makeNode(
 ): Node {
   const battle = positionBattle(position);
   const ended = battle.ended;
-  const p1Options = ended ? [] : searchOptions(position, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause, played: keepPlayed, root });
-  const p2Options = ended ? [] : searchOptions(position, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause, played: keepPlayed, root });
+  const shared = { tera, sleepClause, played: keepPlayed, root, cache: matchupCache };
+  const p1Options = ended ? [] : searchOptions(position, 'p1', { ...shared, keep: keepPlayed?.p1Slots });
+  const p2Options = ended ? [] : searchOptions(position, 'p2', { ...shared, keep: keepPlayed?.p2Slots });
   return {
     kind: 'decision',
     position,

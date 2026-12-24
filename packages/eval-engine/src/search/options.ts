@@ -4,9 +4,11 @@ import { findConsistentOptions, findPlayedOption } from '../analysis.ts';
 import { rowsWithinBounds, withinBounds } from '../turn-analysis/played-match.ts';
 import { playedBoundsOf } from '../branch/action-bound.ts';
 import { isPivotMove } from '../pivot-moves.ts';
-import type { PlayedAction, PlayedTurn, SlotBound } from '../played.ts';
-import type { TeraAllowance } from '../types.ts';
-import { combinedOptionHints, isCombined, singlesOptionHints } from './hints.ts';
+import type { PlayedAction, SlotBound } from '../played.ts';
+import type { MatchupCache } from '../eval-function.ts';
+import type { EvalSettings, TeraAllowance } from '../types.ts';
+import { isCombined, optionHints, singlesOptionHints } from './hints.ts';
+import { SMALL_GAME_POOL, smallGameOrder } from './root-list.ts';
 import { sideIndex } from '@fulllifegames/replay-core';
 import { refusedByBody } from '../sim-ask/index.ts';
 
@@ -17,23 +19,64 @@ const RESTRICT_K_DOUBLES = 16;
 const BASE_CORE_BUDGET = 12;
 const GIMMICK_CORE_BUDGET = 4;
 const EVOLVE_TOKENS = new Set(['mega', 'ultra']);
+// Keeps the versions of one pair in their hint order below the step of 1 between two pairs.
+const VERSION_STEP = 1e-3;
 
 interface ScoredOption { option: ChoiceOption; index: number; value: number }
+
+interface RankedOptions { scored: ScoredOption[]; cores: ScoredOption[][] }
+
+function rankByHint(position: SimPosition, side: 'p1' | 'p2', options: ChoiceOption[]): RankedOptions {
+  const hints = optionHints(position, side, options);
+  const scored = options.map((option, index) => ({ option, index, value: hints[index] }));
+  const cores = versionsByCore(scored).sort((a, b) => bestValue(b) - bestValue(a) || a[0].index - b[0].index);
+  return { scored, cores };
+}
+
+const bestValue = (group: ScoredOption[]): number => Math.max(...group.map(entry => entry.value));
+
+// The game's order goes into the values, above every hint: the rows added behind the cut read it too.
+function rankByGame({ scored, cores }: RankedOptions, order: readonly number[]): RankedOptions {
+  const top = bestValue(scored) + 1;
+  const first = order.map(index => cores[index]);
+  for (const [rank, group] of first.entries()) {
+    const best = bestValue(group);
+    for (const entry of group) entry.value = top + order.length - rank + (entry.value - best) * VERSION_STEP;
+  }
+  return { scored, cores: [...first, ...cores.slice(order.length)] };
+}
+
+const smallGames = new WeakMap<SimPosition, Map<string, readonly (readonly number[])[]>>();
+
+function gameOrder(position: SimPosition, side: 'p1' | 'p2', opts: ListOptions): readonly number[] | null {
+  const keeps = { p1: opts.played?.p1Slots, p2: opts.played?.p2Slots, [side]: opts.keep };
+  const key = JSON.stringify([opts.tera, opts.sleepClause, keeps.p1, keeps.p2]);
+  const games = smallGames.get(position) ?? new Map<string, readonly (readonly number[])[]>();
+  smallGames.set(position, games);
+  let orders = games.get(key);
+  if (!orders) {
+    const pool = (who: 'p1' | 'p2'): string[] =>
+      rankByHint(position, who, legalList(position, who, { ...opts, keep: keeps[who] })).cores
+        .slice(0, SMALL_GAME_POOL).map(group => (mainVersion(group) ?? group[0]).option.choice);
+    const pools = [pool('p1'), pool('p2')] as const;
+    orders = pools.every(choices => choices.length > 0) ? smallGameOrder(position, pools, opts.cache) : [];
+    games.set(key, orders);
+  }
+  return orders[sideIndex(side)] ?? null;
+}
 
 function restrictCombined(
   position: SimPosition,
   side: 'p1' | 'p2',
   options: ChoiceOption[],
-  keep?: (PlayedAction | null)[],
-  bounds?: (SlotBound | null)[],
-  root = false,
+  bounds: (SlotBound | null)[] | undefined,
+  opts: ListOptions,
 ): ChoiceOption[] {
   if (options.length <= RESTRICT_K_DOUBLES) return options;
-  const hints = combinedOptionHints(position, side, options);
-  const scored = options.map((option, index) => ({ option, index, value: hints[index] }));
-  const rankedCores = versionsByCore(scored).sort((a, b) =>
-    Math.max(...b.map(entry => entry.value)) - Math.max(...a.map(entry => entry.value)) ||
-    a[0].index - b[0].index);
+  const { keep, root = false } = opts;
+  const byHint = rankByHint(position, side, options);
+  const order = root ? gameOrder(position, side, opts) : null;
+  const { scored, cores: rankedCores } = order ? rankByGame(byHint, order) : byHint;
 
   const selection: ScoredOption[] = [];
   for (const group of rankedCores.slice(0, BASE_CORE_BUDGET)) {
@@ -206,19 +249,23 @@ function dropRefusedParts(battle: ReturnType<typeof positionBattle>, side: 'p1' 
   return kept.length > 0 ? kept : options;
 }
 
-export function searchOptions(
-  position: SimPosition,
-  side: 'p1' | 'p2',
-  opts?: {
-    tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean; played?: Pick<PlayedTurn, 'fell' | 'ended' | 'held'> | null; root?: boolean;
-  },
-): ChoiceOption[] {
-  const options = legalChoices(position, side, { tera: opts?.tera, partner: opts?.keep });
-  if (isCombined(options)) {
-    const bounds = opts?.keep?.some(action => action === null) ? playedBoundsOf(positionBattle(position), opts.played)?.[side] : undefined;
-    return restrictCombined(position, side, dropRefusedParts(positionBattle(position), side, options, opts?.sleepClause), opts?.keep, bounds, opts?.root);
-  }
-  return dropNoopMoves(positionBattle(position), side, options, opts?.sleepClause);
+interface ListOptions {
+  tera?: TeraAllowance; keep?: (PlayedAction | null)[]; sleepClause?: boolean; played?: EvalSettings['keepPlayed']; root?: boolean;
+  /** The search's threat memo, which the small game of a doubles root fills. */
+  cache?: MatchupCache;
+}
+
+function legalList(position: SimPosition, side: 'p1' | 'p2', opts: ListOptions): ChoiceOption[] {
+  const options = legalChoices(position, side, { tera: opts.tera, partner: opts.keep });
+  const refuse = isCombined(options) ? dropRefusedParts : dropNoopMoves;
+  return refuse(positionBattle(position), side, options, opts.sleepClause);
+}
+
+export function searchOptions(position: SimPosition, side: 'p1' | 'p2', opts: ListOptions = {}): ChoiceOption[] {
+  const options = legalList(position, side, opts);
+  if (!isCombined(options)) return options;
+  const bounds = opts.keep?.some(action => action === null) ? playedBoundsOf(positionBattle(position), opts.played)?.[side] : undefined;
+  return restrictCombined(position, side, options, bounds, opts);
 }
 
 /** Root singles only: a pivot move plus its incoming Pokémon is one option; the battle's Dex says which moves pivot. */

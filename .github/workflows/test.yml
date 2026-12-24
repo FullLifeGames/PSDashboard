@@ -263,7 +263,6 @@ jobs:
               packages/eval-engine/test/report.key-moments-dice.spec.ts
               packages/eval-engine/test/residuals.spec.ts
               packages/eval-engine/test/reviving-reader.spec.ts
-              packages/eval-engine/test/root-coverage-sweep.spec.ts
               packages/eval-engine/test/runtime.active-correction.spec.ts
               packages/eval-engine/test/runtime.identity-choices.spec.ts
               packages/eval-engine/test/secondary-classes-paths.spec.ts
@@ -382,6 +381,8 @@ jobs:
               packages/eval-engine/test/report.spec.ts
               packages/eval-engine/test/risk.spec.ts
               packages/eval-engine/test/rooms-oracle.spec.ts
+              packages/eval-engine/test/root-coverage-sweep.spec.ts
+              packages/eval-engine/test/root-list.spec.ts
               packages/eval-engine/test/root-quantile.spec.ts
               packages/eval-engine/test/row-lines.spec.ts
               packages/eval-engine/test/runtime.spec.ts
