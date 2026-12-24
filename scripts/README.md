@@ -273,7 +273,7 @@ node scripts/fresh-holdout.mjs --family doublesou2 --listing <file> --round 94 [
 node scripts/fresh-holdout.mjs --family singles1 --formats gen9ou:300:1500-1700,gen9uu:100 --fetch-listing
 ```
 
-Draws a holdout family of rated ladder games that no measurement has read. `FAMILIES` names the families of round 94 with their formats, quotas and rating bands: `doublesou2` (Doubles OU), `championsou2` (Champions OU), `championsvgcmc` and `championsvgcmd` (Champions VGC Reg M-C and Reg M-D, two families so that each has its own tranche). `vgc2` keeps the table of round 86 (`FRESH_FORMATS`). Any other family, singles included, is named on the command line with `--formats format:quota[:min-max],...`; no code changes.
+Draws a holdout family of rated ladder games that no measurement has read. `FAMILIES` names the families of round 94 with their formats, quotas and rating bands: `doublesou2` (Doubles OU), `championsou2` (Champions OU), `championsvgcmc` and `championsvgcmd` (Champions VGC Reg M-C and Reg M-D, two families so that each has its own tranche), and `vgc3` (the eight Scarlet/Violet VGC rule sets of the corpus, drawn with `--sort rating`). `vgc2` keeps the table of round 86 (`FRESH_FORMATS`). Any other family, singles included, is named on the command line with `--formats format:quota[:min-max],...`; no code changes.
 
 The draw rule:
 
