@@ -1,6 +1,6 @@
 import { type SmogonUsageStats, toId } from '@fulllifegames/replay-core';
 import { dataPkmnStatsUrl, parseSmogonChaosStats } from './smogon/stats-parse';
-import { nationalDexDoublesFormat, ouFallbackFormat, vgcYearFormat } from './smogon/format-fallback';
+import { nationalDexDoublesFormat, nationalDexFiles, ouFallbackFormat, vgcYearFormat } from './smogon/format-fallback';
 import { fetcherMemo } from './smogon/fetcher-memo';
 import { withSmogonFallback, type SmogonFetch } from './smogon/hosts';
 
@@ -25,7 +25,7 @@ export function buildSmogonStatsUrls(
   formatId: string | undefined,
 ): { month: string; format: string; url: string }[] {
   const format = getSmogonStatsFormat(formatId);
-  const candidates = [format];
+  const candidates = [format, ...nationalDexFiles(format)];
   const gen = format.match(/^gen\d+/)?.[0];
   if (gen) {
     // A file does not list every species: VGC fills from the doubles ladder, all from the gen's OU, banned from Ubers.
