@@ -6,7 +6,7 @@ import { moveOption, switchOption } from '../../fixtures/sim-state';
 
 function slot(over: Partial<DockSlotModel>): DockSlotModel {
   return {
-    side: 'p1', slot: 0, label: 'P1A', name: 'Greninja', species: 'Greninja', hpPercent: 80, fainted: false, moves: [], switches: [],
+    side: 'p1', slot: 0, label: 'P1A', name: 'Greninja', species: 'Greninja', head: 'Greninja', hpPercent: 80, fainted: false, moves: [], switches: [],
     forceSwitch: false, nobodyLeft: false, waits: false, pending: null, blockedSwitchKeys: new Set(), gimmick: { modifier: null },
     played: null, pickText: '', placeholder: 'choose', wait: null, origin: null, deferred: null, ...over,
   } as unknown as DockSlotModel;

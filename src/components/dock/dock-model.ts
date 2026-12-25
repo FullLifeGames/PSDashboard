@@ -21,6 +21,8 @@ export interface DockSlotModel {
   label: string;
   name: string;
   species: string;
+  /** The body the chip's head names: the species as it stands, the sim's name only where it has none. */
+  head: string;
   hpPercent: number;
   fainted: boolean;
   moves: BranchMoveOption[];
@@ -169,7 +171,7 @@ function slotModel(side: Side, slot: number, view: SideView, args: DockModelArgs
   const commanding = !!active?.commanding && !identity.activeFainted && !view.required[slot];
   const pick = playedIn(side, played, slot);
   return {
-    side, slot, label: identity.label, name: identity.activeName, species: identity.activeSpecies,
+    side, slot, label: identity.label, name: identity.activeName, species: identity.activeSpecies, head: identity.head,
     hpPercent: active?.hpPercent ?? 0, fainted: identity.activeFainted,
     moves, switches, forceSwitch, nobodyLeft, waits: commanding || slotWaits(view, slot),
     pending, blockedSwitchKeys: blockedSwitchKeys(view.choices, view.required, slot),
