@@ -477,4 +477,19 @@ describe('damage-gen', () => {
       expect(rain.maxPercent / clear.maxPercent).toBeGreaterThan(1.4);
     });
   });
+
+  describe('damage calc gives a move with a damage handler no range of power 1', () => {
+    test.each([1, 2, 9])('Generation %i: Psywave, Super Fang and Counter read nothing', generation => {
+      const chansey = mon({ species: 'Chansey' });
+      const snorlax = mon({ species: 'Snorlax' });
+      for (const name of ['Psywave', 'Super Fang', 'Counter']) {
+        expect(calcSingleDamageRange(chansey, snorlax, move(name, 'Normal'), { gen: generation }).maxPercent, name).toBe(0);
+      }
+    });
+
+    test('Generation 1 Seismic Toss reads the level', () => {
+      const range = calcSingleDamageRange(mon({ species: 'Chansey' }), mon({ species: 'Snorlax' }), move('Seismic Toss', 'Fighting'), { gen: 1 });
+      expect([range.minPercent, range.maxPercent]).toEqual([33.3, 33.3]);
+    });
+  });
 });

@@ -114,21 +114,12 @@ function axisKey(context: DamageContext, attacker: Pokemon, defender: Pokemon, s
 
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
 
-// Level moves deal the user's level, halving moves half the target's HP; the reactive family and self-sacrifice stay 0.
-function fixedDamage(move: DexMove, attacker: Pokemon, hp: number): number {
-  if (HALVING_MOVES.has(move.id)) return Math.floor(hp / 2);
-  switch (move.id) {
-    case 'seismictoss':
-    case 'nightshade':
-    case 'psywave':
-      return attacker.level;
-    case 'dragonrage':
-      return 40;
-    case 'sonicboom':
-      return 20;
-    default:
-      return 0;
-  }
+function fixedDamage({ id, damage }: DexMove, attacker: Pokemon, hp: number): number {
+  if (damage) return damage === 'level' ? attacker.level : damage;
+  if (HALVING_MOVES.has(id)) return Math.floor(hp / 2);
+  if (id !== 'psywave') return 0;
+  // mods/gen1 psywave draws 1 to floor(1.5 level) - 1, data/moves.ts around the level.
+  return attacker.battle.gen === 1 ? Math.floor(attacker.level * 1.5) / 2 : attacker.level;
 }
 
 /** Expected damage of one move as a fraction of the defender's max HP; 0 for status, reactive and immune moves. */
@@ -172,7 +163,7 @@ function landedFraction(attacker: Pokemon, defender: Pokemon, move: DexMove, use
   const { battle } = context;
   const typeMod = typeModOf(context, attacker, defender, move, use);
   if (typeMod === null) return 0;
-  if (!use.basePower) return (use.simDamage ?? fixedStrikes(context, attacker, defender, move).reduce((sum, hit) => sum + hit, 0)) / defender.maxhp;
+  if (!use.basePower || move.damage || move.damageCallback) return (use.simDamage ?? fixedStrikes(context, attacker, defender, move).reduce((sum, hit) => sum + hit, 0)) / defender.maxhp;
   const stab = stabMultiplier(attacker, defender, move, use.type, battle);
   const physical = use.category === 'Physical';
   const defense = defenseStat(move, physical);
