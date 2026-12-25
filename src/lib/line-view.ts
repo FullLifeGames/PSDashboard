@@ -1,4 +1,4 @@
-import { actedLabel, dieKey, dieLabel, replacesText, winPctText, type DieWords, type ForcedDie, type EvalLine, type EvalResult, type LineChoice, type LineDie, type LineStep, type NoChoiceSlot } from '@fulllifegames/eval-engine';
+import { actedLabel, dieKey, dieLabel, replacesText, shownTarget, splitCombinedLabel, winPctText, type DieWords, type ForcedDie, type EvalLine, type EvalResult, type LineChoice, type LineDie, type LineStep, type NoChoiceSlot } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
 import { wordsOf } from './branch-dice';
 import type { WinPathsHost } from './win-paths-host';
@@ -163,8 +163,14 @@ const tooltipText = (entry: LineDie, words: DieWords): string => {
   return outcome ? `${dieLabel(entry.die, words)} (${outcome.text} in ${outcome.rolls} of ${entry.ko!.of} rolls)` : dieText(entry, words);
 };
 
-function wordsOfDie(entry: LineDie, step: LineStep, words: DieWords): DieWords {
+function alliedWords(words: DieWords, actives: Actives, own: string): DieWords {
+  const foes = actives[own.startsWith('p1') ? 'p2' : 'p1'];
+  return { ...words, slot: slot => (slot !== own && slot.slice(0, 2) === own.slice(0, 2) ? shownTarget(words.slot(slot), -1, foes) : words.slot(slot)) };
+}
+
+function wordsOfDie(entry: LineDie, step: LineStep, actives: Actives, stood: DieWords): DieWords {
   const { name } = entry.die;
+  const words = alliedWords(stood, actives, name.slot);
   if (!name.targetSlot || !name.moveId) return words;
   const sameDie = (other: LineDie) => other.die.name.slot === name.slot && other.die.name.moveId === name.moveId
     && other.die.name.kind === name.kind && other.die.name.effectId === name.effectId && other.die.name.hit === name.hit;
@@ -176,8 +182,11 @@ function wordsOfDie(entry: LineDie, step: LineStep, words: DieWords): DieWords {
 function actAfter(actives: Actives, step: LineStep): Actives {
   const next: Actives = { p1: [...actives.p1], p2: [...actives.p2] };
   for (const side of ['p1', 'p2'] as const) {
-    (side === 'p1' ? step.p1 : step.p2).slots.forEach((slot, index) => {
-      if (slot?.kind === 'switch') next[side][index] = slot.pokemonName;
+    const { label, slots } = side === 'p1' ? step.p1 : step.p2;
+    const named = splitCombinedLabel(label).filter(part => part.startsWith('→ '));
+    let came = 0;
+    slots.forEach((slot, index) => {
+      if (slot?.kind === 'switch') next[side][index] = named[came++]?.slice(2) ?? slot.pokemonName;
     });
   }
   return next;
@@ -215,6 +224,7 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
     return mover?.choice.slots.some(slot => slot?.kind === 'move' && slot.moveId === die.name.moveId) ? mover.view : null;
   };
   line.steps.forEach((step, index) => {
+    actives = actAfter(actives, step);
     const words = wordsFor(ctx.rules, actives);
     const label = !step.replacement || index === 0 ? `T${turn++}` : '';
     const sides = (step.replacement === 'p1' ? ['p1'] : step.replacement === 'p2' ? ['p2'] : ['p1', 'p2']) as Side[];
@@ -223,7 +233,7 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
       const chips: string[] = [];
       for (const die of choice.slots.flatMap(slot => slot?.dice ?? [])) {
         const entry = step.dice.find(candidate => dieKey(candidate.die.name) === dieKey(die.name));
-        if (entry?.shown) ((step.replacement && rowOf(die)?.chips) || chips).push(chipText(entry, wordsOfDie(entry, step, words)));
+        if (entry?.shown) ((step.replacement && rowOf(die)?.chips) || chips).push(chipText(entry, wordsOfDie(entry, step, actives, words)));
       }
       const noChoice = index === 0 && side === line.side && line.for.includes('played') ? ctx.noChoice?.[side] : undefined;
       const shown = noChoice ? actedLabel(choice.label, noChoice.slots) : choice.label;
@@ -231,10 +241,9 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
     });
     if (!step.replacement) clicked = Object.fromEntries(views.map(view => [view.side, { view, choice: step[view.side] }]));
     // A replacement inside a turn plays on in the turn before it: its dice belong to that turn's number.
-    for (const entry of step.dice) every.push(`${label || `T${turn - 1}`}: ${tooltipText(entry, wordsOfDie(entry, step, words))}`);
+    for (const entry of step.dice) every.push(`${label || `T${turn - 1}`}: ${tooltipText(entry, wordsOfDie(entry, step, actives, words))}`);
     if (ctx.doubles) views.forEach((view, at) => rows.push({ key: `${index}-${view.side}`, turn: at === 0 ? label : '', sides: [view], first: index === 0 }));
     else rows.push({ key: String(index), turn: label, sides: views, first: index === 0 });
-    actives = actAfter(actives, step);
   });
   return { rows, every };
 }

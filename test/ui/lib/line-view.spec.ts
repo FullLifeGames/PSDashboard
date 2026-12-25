@@ -284,6 +284,44 @@ describe('the note under a line names what the click cannot force', () => {
   });
 });
 
+describe('the names a line\'s dice give a body that came in during the line', () => {
+  const clicked = (label: string, ...slots: LineStep['p1']['slots']) => ({ choice: label, label, slots });
+  const into = (pokemonName: string, species: string) => ({ kind: 'switch' as const, speciesId: species.toLowerCase().replace(/[^a-z]/g, ''), pokemonName });
+  const used = (moveId: string, moveName: string, ...dice: ForcedDie[]) => ({ kind: 'move' as const, moveId, moveName, dice });
+  const miss = (slot: string, moveId: string, targetSlot: string): ForcedDie => ({ name: { slot, moveId, targetSlot, kind: 'accuracy' }, result: { happens: false } });
+  const tie: ForcedDie = { name: { slot: 'p2a', moveId: '', targetSlot: 'p1a', kind: 'speed-tie' }, result: { first: 'p1a' } };
+  const stepOf = (p1: LineStep['p1'], p2: LineStep['p2'], ...dice: ForcedDie[]): LineStep => ({ p1, p2, dice: dice.map(die => ({ die, shown: true })) });
+  const tooltip = (ctx: LineViewContext, ...steps: LineStep[]) => lineBlocks([{ ...singlesLine, steps }], ctx)[0].tooltip.split('\n').slice(1);
+
+  test('singles: a nicknamed body that came in is named as the row that brought it in names it', () => {
+    const steps = [
+      stepOf(clicked('→ Urshifu-Rapid-Strike', into('Fists', 'Urshifu-Rapid-Strike')), clicked('Splash', used('splash', 'Splash'))),
+      stepOf(clicked('Splash', used('splash', 'Splash')), clicked('Splash', used('splash', 'Splash', tie)), tie),
+    ];
+    expect(tooltip({ ...singles, actives: { p1: ['Snorlax'], p2: ['Slowbro'] } }, ...steps)).toEqual(['T21: Speed tie: Urshifu-Rapid-Strike first']);
+  });
+
+  const spread = [miss('p2a', 'rockslide', 'p1a'), miss('p2a', 'rockslide', 'p1b')];
+  const slide = clicked('Rock Slide + Splash', used('rockslide', 'Rock Slide', ...spread), used('splash', 'Splash'));
+  const idle = clicked('Splash + Splash', used('splash', 'Splash'), used('splash', 'Splash'));
+  const actives = { p1: ['Snorlax', 'Amoonguss'], p2: ['Urshifu', 'Rillaboom'] };
+
+  test('doubles: a body hit on a later turn, or on the turn it came in, is named by the species it came in with', () => {
+    const arrive = stepOf(clicked('Splash + → Mamoswine', used('splash', 'Splash'), into('Big', 'Mamoswine')), idle);
+    const named = ['Rock Slide → Snorlax: misses', 'Rock Slide → Mamoswine: misses'];
+    expect(tooltip({ ...doubles, actives }, arrive, stepOf(idle, slide, ...spread))).toEqual(named.map(text => `T5: ${text}`));
+    expect(tooltip({ ...doubles, actives }, stepOf(arrive.p1, slide, ...spread))).toEqual(named.map(text => `T4: ${text}`));
+  });
+
+  test('doubles: a replacement brings a body in too, and a partner that reads as a foe reads "ally"', () => {
+    const replaced: LineStep = { p1: clicked('→ Rillaboom', null, into('Drum', 'Rillaboom')), p2: clicked('(waiting)', null, null), dice: [], replacement: 'p1' };
+    const hits = [miss('p1a', 'earthquake', 'p1b'), miss('p1a', 'earthquake', 'p2b')];
+    const quake = clicked('Earthquake + Splash', used('earthquake', 'Earthquake', ...hits), used('splash', 'Splash'));
+    expect(tooltip({ ...doubles, actives }, stepOf(idle, idle), replaced, stepOf(quake, idle, ...hits)))
+      .toEqual(['T5: Earthquake → ally Rillaboom: misses', 'T5: Earthquake → Rillaboom: misses']);
+  });
+});
+
 describe('why a line ends', () => {
   test.each([['singles', singlesLine, singles, 1], ['doubles', doublesLine, doubles, 2]] as const)('%s: a line whose last step is a replacement names the body in its turn and shows no stop', (_type, line, ctx, slots) => {
     const step: LineStep = {
