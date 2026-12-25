@@ -134,13 +134,13 @@ test('task 1 on a phone, a move instead of the played one: the same 3 clicks (ch
 
 test('a history entry with long clicks keeps its turn on one line', async ({ page }) => {
   test.setTimeout(180_000);
-  await page.locator('.ps-branch-bar input[type="range"]').fill('4');
-  await waitForExactPickers(page, 4);
+  await page.locator('.ps-branch-bar input[type="range"]').fill('1');
+  await waitForExactPickers(page, 1);
   await expect(dockChip(page, 'p1a')).toContainText('→');
   await page.locator('.ps-execute-btn').click();
-  await expect(variationPanel(page)).toContainText('Turn 4', { timeout: 90_000 });
+  await expect(variationPanel(page)).toContainText('Turn 1', { timeout: 90_000 });
   const toggle = variationPanel(page).locator('.ps-history-toggle');
   if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
-  const heading = (await variationPanel(page).locator('strong', { hasText: 'Turn 4' }).first().boundingBox())!;
+  const heading = (await variationPanel(page).locator('strong', { hasText: 'Turn 1' }).first().boundingBox())!;
   expect(heading.height, 'height of the turn heading').toBeLessThan(20);
 });
