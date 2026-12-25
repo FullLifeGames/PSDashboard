@@ -130,4 +130,8 @@ test('task 1 on a phone, a move instead of the played one: the same 3 clicks (ch
   expect(clicks.count).toBe(3);
   await expect(variationPanel(page)).toContainText(`Turn ${TURN}`, { timeout: 90_000 });
   await expect(variationPanel(page)).toContainText(name);
+  const toggle = variationPanel(page).locator('.ps-history-toggle');
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  const heading = (await variationPanel(page).locator('strong', { hasText: `Turn ${TURN}` }).first().boundingBox())!;
+  expect(heading.height, 'the turn of a history entry stands on one line').toBeLessThan(20);
 });
