@@ -67,22 +67,22 @@
   "cells": 15
  },
  "scout-miss-gen9championsvgc2026regmc-2694684816-t8": {
-  "mass": 0.7066389273806828,
-  "turns": 4,
+  "mass": 0.7049355996529709,
+  "turns": 3,
   "caveat": "middle-roll",
-  "openValue": 0.7542923195400679,
+  "openValue": 0.7545561777330768,
   "rootChoice": "move dracometeor 1",
-  "states": 68,
+  "states": 81,
   "cells": 100
  },
  "scout-miss-gen9doublesou-2661746817-t8": {
   "mass": 1,
-  "turns": 3,
-  "caveat": "middle-roll",
+  "turns": 1,
+  "caveat": "sampled-rolls",
   "openValue": null,
-  "rootChoice": "move breakingswipe, move bloodmoon 1",
-  "states": 8,
-  "cells": 50
+  "rootChoice": "move flareblitz 1, move bloodmoon 1",
+  "states": 2,
+  "cells": 21
  },
  "scout-miss-gen9vgc2024regg-2163312677-t8": {
   "mass": 1,

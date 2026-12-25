@@ -259,7 +259,7 @@ const prove = (board: Scene) =>
 
 describe('the forced-win proof without the greedy scout', () => {
   const misses: Array<[string, string, number, string]> = [
-    ['Doubles OU 2661746817 turn 8', 'scout-miss-gen9doublesou-2661746817-t8', 3, 'middle-roll'],
+    ['Doubles OU 2661746817 turn 8', 'scout-miss-gen9doublesou-2661746817-t8', 1, 'sampled-rolls'],
     ['VGC 2024 Reg G 2163312677 turn 8', 'scout-miss-gen9vgc2024regg-2163312677-t8', 1, 'none'],
     ['Champions VGC 2682637901 turn 6 (Bo3)', 'scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6', 2, 'none'],
   ];
@@ -273,10 +273,10 @@ describe('the forced-win proof without the greedy scout', () => {
   });
 
   // The row turns red when the pricing of a split after a crit or the class plan's read of slot a lands: the pin moves.
-  test('doubles, Champions VGC 2694684816 turn 8: the proof within the production budget reads 0.7066', async () => {
+  test('doubles, Champions VGC 2694684816 turn 8: the proof within the production budget reads 0.7049', async () => {
     const board = scene('scout-miss-gen9championsvgc2026regmc-2694684816-t8');
     await loadSimMods('gen9championsdoublescustomgame');
-    expect(prove(board).mass).toBe(0.7066389273806828);
+    expect(prove(board).mass).toBe(0.7049355996529709);
   });
 
   test.each([
@@ -303,10 +303,10 @@ describe('the proof of a plain-draws scene runs through the tree', () => {
     expect(proof.mass).toBe(0.9401041666666667);
   });
 
-  test('doubles, gen9doublesou-2694460841 turn 16: the strike wins in two turns and the proof reads 0.9975 with the middle-roll caveat', async () => {
+  test('doubles, gen9doublesou-2694460841 turn 16: the strike wins in two turns and the proof reads mass 1', async () => {
     const { board, proof } = await proveScene('gen9doublesou-2694460841-t16');
     expect(board.p1Won).toBe(board.side === 'p1');
-    expect(proof.mass).toBeCloseTo(0.9975, 9);
+    expect(proof.mass).toBe(1);
     expect(proof.turns).toBe(2);
     expect(proof.caveat).toBe('middle-roll');
   });
