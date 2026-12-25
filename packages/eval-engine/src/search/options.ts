@@ -191,12 +191,16 @@ function keepPlayedCore(
       ? withinBounds(consistent, keep, bounds).reduce((a, b) => ((valueOf.get(b) ?? 0) > (valueOf.get(a) ?? 0) ? b : a))
       : null);
   if (played) {
-    const playedCore = coreOf(played.choice);
+    const playedCore = withoutOpenTargets(played.choice, keep);
     for (const option of options) {
-      if (coreOf(option.choice) === playedCore && !restricted.includes(option)) restricted.push(option);
+      if (withoutOpenTargets(option.choice, keep) === playedCore && !restricted.includes(option)) restricted.push(option);
     }
   }
 }
+
+const withoutOpenTargets = (choice: string, keep: (PlayedAction | null)[]): string => coreOf(choice).split(', ')
+  .map((part, slot) => keep[slot]?.kind === 'move' && keep[slot].targetLoc == null ? part.replace(/ -?\d+$/, '') : part)
+  .join(', ');
 
 /** Layers at which a layered hazard refuses another; only `onSideRestart` code says it, no Dex field. */
 // oracle: packages/eval-engine/test/noop-moves-oracle.spec.ts

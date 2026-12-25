@@ -104,8 +104,50 @@ describe('a small game of single draws picks the pairs of a doubles root', () =>
   }, PATIENT);
 });
 
+const HIDDEN_TARGETS = [
+  {
+    game: 'Champions VGC', board: 'gen9championsvgc2026regmc-2695803506-t9', side: 'p2', slot: 1, shown: 1,
+    kept: 'Last Respects→Sinistcha + Sucker Punch→Sinistcha', other: 'Last Respects→Sinistcha + Sucker Punch→Delphox-Mega',
+  },
+  {
+    game: 'Doubles OU', board: 'gen9doublesou-2663093831-t1', side: 'p2', slot: 1, shown: 1,
+    kept: 'U-turn→Orthworm + Tera + Meteor Beam→Ting-Lu', other: 'U-turn→Orthworm + Tera + Meteor Beam→Orthworm',
+  },
+  {
+    game: 'VGC', board: 'gen9vgc2026regi-2629703929-t1', side: 'p1', slot: 1, shown: 1,
+    kept: 'Tailwind + Solar Beam→Groudon', other: 'Tailwind + Solar Beam→Jumpluff',
+  },
+] as const;
+
+function withTarget(board: Board, side: 'p1' | 'p2', slot: number, targetLoc: number): Board {
+  const keepPlayed = structuredClone(board.keepPlayed)!;
+  keepPlayed[`${side}Slots`]![slot]!.targetLoc = targetLoc;
+  return { ...board, keepPlayed };
+}
+
+describe('a click whose target the log leaves open stands in the root list with every target', () => {
+  const labelsOf = (board: Board, side: 'p1' | 'p2'): string[] =>
+    searchOptions(rootOf(board), side, optionsOf(board, side, true)).map(option => option.label);
+
+  test.each(HIDDEN_TARGETS)('$game $board, $side: both targets; a target the log shows stands alone', ({ board: name, side, slot, shown, kept, other }) => {
+    const board = boardOf(name);
+    expect(labelsOf(board, side)).toEqual(expect.arrayContaining([kept, other]));
+    const named = labelsOf(withTarget(board, side, slot, shown), side);
+    expect(named).toContain(kept);
+    expect(named).not.toContain(other);
+  }, PATIENT);
+
+  test('singles has one foe and cuts no list: every legal move stands once', () => {
+    const team = () => ['Kingambit', 'Snorlax'].map(species => set(species, ['suckerpunch', 'tackle', 'protect', 'toxic']));
+    const root = createRootPosition(textOf(battleOf('gen9ou', team(), team())));
+    const keep = [{ kind: 'move' as const, name: 'Sucker Punch', targetLoc: null }];
+    const rows = searchOptions(root, 'p1', { tera: false, root: true, keep }).map(option => option.choice);
+    expect(rows).toEqual(legalChoices(root, 'p1', { tera: false }).map(option => option.choice));
+  });
+});
+
 describe('who plays no small game', () => {
-  test.each(HEAVIEST_MISSED_PAIRS)('$game: the list of a tree node', ({ board: name }) => {
+  test.each(HEAVIEST_MISSED_PAIRS)('$game: the list of a tree node',({ board: name }) => {
     const board = boardOf(name);
     const root = rootOf(board);
     expect(playsOf(() => { for (const side of SIDES) searchOptions(root, side, optionsOf(board, side, false)); })).toBe(0);
