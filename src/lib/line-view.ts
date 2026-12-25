@@ -5,6 +5,7 @@ import type { WinPathsHost } from './win-paths-host';
 import type { BringListHost } from './bring-list-host';
 import { unforcedNote, unforcedParts } from './line-draws';
 import { sameAnswer, type WorstLookup } from './worst-reply';
+import { endBoard, endNote, stopHelp, stopRow } from './line-stop';
 
 
 type Side = 'p1' | 'p2';
@@ -89,15 +90,13 @@ export function differsSentences(blocks: readonly Pick<LineBlockView, 'differs' 
   return differing.some(block => block.row === '100%' || block.row === '0%') ? [LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE] : [LINE_DIFFERS_SENTENCE];
 }
 
-export const STOP_HELP = 'A line that stops before a replacement ends on the board before the switch-in.';
-
 export const READS_FOLD_LABEL = 'Lines if the opponent reads the move';
 
 export const READS_FOLD_SENTENCE = 'Each line meets the reply that hurts its choice most, with each die at its likeliest result.';
 
-export function lineHelp(blocks: readonly Pick<LineBlockView, 'differs' | 'row' | 'stop' | 'note'>[]): string[] {
+export function lineHelp(blocks: readonly Pick<LineBlockView, 'differs' | 'row' | 'note' | 'line'>[]): string[] {
   const notes = [...new Set(blocks.flatMap(block => (block.note ? [block.note] : [])))];
-  return [LINE_DIFFERS_SENTENCE, ...differsSentences(blocks).filter(sentence => sentence !== LINE_DIFFERS_SENTENCE), ...(blocks.some(block => block.stop) ? [STOP_HELP] : []), ...notes];
+  return [LINE_DIFFERS_SENTENCE, ...differsSentences(blocks).filter(sentence => sentence !== LINE_DIFFERS_SENTENCE), ...stopHelp(blocks.map(block => block.line)), ...notes];
 }
 
 /** The slots of a side without a choice and the words that say why. */
@@ -182,19 +181,6 @@ function actAfter(actives: Actives, step: LineStep): Actives {
     });
   }
   return next;
-}
-
-function endNote(line: EvalLine, playerNames: [string, string]): string | null {
-  if (!line.awaits) return null;
-  const who = line.awaits === 'both' ? `${playerNames[0]} and ${playerNames[1]} send in their replacements` : `${playerNames[SIDE_INDEX[line.awaits]]} sends in a replacement`;
-  return `The line stops before ${who}. Its end is the board before the switch-in.`;
-}
-
-export const STOP_TITLE = 'Its end is the board before the switch-in.';
-
-function stopRow(line: EvalLine, playerNames: [string, string]): string | null {
-  if (!line.awaits) return null;
-  return line.awaits === 'both' ? `stops before ${playerNames[0]}'s and ${playerNames[1]}'s replacements` : `stops before ${playerNames[SIDE_INDEX[line.awaits]]}'s replacement`;
 }
 
 const roleShortText = (line: EvalLine, neverActed = false): string => {
@@ -328,7 +314,7 @@ function shortHead(line: EvalLine, parts: ReplyParts | null, row: string | null,
   const draws = unforcedParts(line);
   const read = readRowOf(line, parts, ctx);
   return {
-    roleShort: roleShortText(line, ctx.neverActed?.[line.side]), tag: tagOf(parts), stop: stopRow(line, ctx.playerNames), stopTitle: STOP_TITLE,
+    roleShort: roleShortText(line, ctx.neverActed?.[line.side]), tag: tagOf(parts), stop: stopRow(line, ctx.playerNames), stopTitle: endBoard(line),
     seed: draws && `seed decides: ${draws.words}`, readRow: read?.text ?? null, readTitle: read?.title ?? null,
     numbers: cell ? `at worst ${cell} · line ends ${endPct}` : row === null ? `line ends ${endPct}` : `row ${row} · line ends ${endPct}`,
     numbersTitle: cell ? READ_NUMBERS_TITLE : LINE_DIFFERS_SENTENCE,

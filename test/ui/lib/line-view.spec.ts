@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { DIE_KINDS, winPctText, type EvalLine, type ForcedDie, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
 import type { TurnSnapshot } from '@fulllifegames/replay-core';
-import { activeNamesAt, LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, RANK_TITLE, REPLY_OFF_TOP_TITLE, STOP_HELP, differsSentences, lineBlocks, lineHelp, type LineViewContext } from '../../../src/lib/line-view';
+import { activeNamesAt, LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, RANK_TITLE, REPLY_OFF_TOP_TITLE, differsSentences, lineBlocks, lineHelp, type LineViewContext } from '../../../src/lib/line-view';
+import { REVIVAL_HELP, STOP_HELP } from '../../../src/lib/line-stop';
 import { bothRolesLine, doublesLine, DOUBLES_NAMES, playedLine, singlesLine, SINGLES_NAMES } from '../fixtures/lines';
 
 const singles: LineViewContext = { turn: 20, playerNames: SINGLES_NAMES, doubles: false, rules: { gen: 9, mod: undefined } };
@@ -300,6 +301,19 @@ describe('why a line ends', () => {
     const [pair] = lineBlocks([{ ...doublesLine, awaits: 'p2' }], doubles);
     expect(pair.endNote).toBe(`The line stops before ${DOUBLES_NAMES[1]} sends in a replacement. Its end is the board before the switch-in.`);
     expect(lineBlocks([{ ...singlesLine, awaits: 'both' }], singles)[0].endNote).toBe(`The line stops before ${SINGLES_NAMES[0]} and ${SINGLES_NAMES[1]} send in their replacements. Its end is the board before the switch-in.`);
+  });
+
+  test.each([['singles', singlesLine, singles], ['doubles', doublesLine, doubles]] as const)('%s: a line that ends at a revival says who revives a Pokémon, in the note, the short row and the help', (_type, line, ctx) => {
+    const [first, second] = ctx.playerNames;
+    const [block] = lineBlocks([{ ...line, awaits: 'p1', revives: 'p1' }], ctx);
+    expect(block.endNote).toBe(`The line stops before ${first} revives a Pokémon. Its end is the board before the revival.`);
+    expect([block.stop, block.stopTitle]).toEqual([`stops before ${first} revives a Pokémon`, 'Its end is the board before the revival.']);
+    expect(lineHelp([block])).toContain(REVIVAL_HELP);
+    expect(lineHelp([block])).not.toContain(STOP_HELP);
+    const [mixed] = lineBlocks([{ ...line, awaits: 'both', revives: 'p2' }], ctx);
+    expect(mixed.stop).toBe(`stops before ${first}'s replacement and ${second} revives a Pokémon`);
+    expect(mixed.endNote).toBe(`The line stops before ${first} sends in a replacement and ${second} revives a Pokémon. Its end is the board before either.`);
+    expect(lineHelp([mixed])).toEqual(expect.arrayContaining([STOP_HELP, REVIVAL_HELP]));
   });
 
   test('a line that ends for another reason has no such note', () => {

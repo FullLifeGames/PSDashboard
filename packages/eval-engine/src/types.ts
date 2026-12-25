@@ -214,6 +214,8 @@ export interface EvalLine {
   cut?: string;
   /** The side (or both) that must send a body in after the last step, where the engine named none. */
   awaits?: 'p1' | 'p2' | 'both';
+  /** The side of `awaits` (or both) that picks a fainted Pokémon to revive, not a replacement. */
+  revives?: 'p1' | 'p2' | 'both';
   /** What the seed decides (a die or draw without a name, a random target); a target's `slot` counts from 0. */
   unforced?: string[];
   unforcedTargets?: { side: 'p1' | 'p2'; slot: number; move: string }[];
