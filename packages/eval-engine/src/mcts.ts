@@ -28,7 +28,6 @@ export const MCTS_ITERATIONS = SEARCH_BUDGET_DEFAULT.iterations;
 const PARTIAL_EVERY = 150;
 export { WIDENING_BASE, WIDENING_VISITS_PER_SLOT, wideningWindow } from './search/mcts-node.ts';
 
-/** Progress, partial-result and stop hooks of one search run. */
 export interface MctsCallbacks {
   onProgress?(progress: SearchProgress): void;
   onPartial?(result: EvalResult): void;
@@ -98,6 +97,7 @@ function runMcts(
   callbacks?: MctsCallbacks,
   seedOffset = 0,
   trees?: number,
+  iterations = searchBudget().iterations,
 ): { root: Node; maxDepth: number; result: EvalResult; koOdds?: RootKoOdds; rootClassKeys: Map<number, string>; rootClassWeights: Map<number, number>; ctx?: ExpansionContext } {
   const matchupCache = createMatchupCache(settings.ruleset);
   const tera = settings.tera ?? true;
@@ -126,7 +126,6 @@ function runMcts(
   book.quantiles = treeQuantiles(serializedBattle, seedOffset, trees);
 
   let maxDepth = 1;
-  const iterations = searchBudget().iterations;
   for (let iteration = 0; iteration < iterations; iteration++) {
     if (callbacks?.shouldStop?.()) break;
     const { path, leaf, depth } = selectAndExpand(root, iteration, seedOffset, ctx, book);
@@ -140,19 +139,20 @@ function runMcts(
   return { root, maxDepth, result, koOdds, rootClassKeys: book.keys, rootClassWeights: book.weights, ctx };
 }
 
-/** Runs the tree on the board with its bench in canonical order and names its choices in the given board's slots. */
+/** Runs one tree on the board with its bench in canonical order and names its choices in the given board's slots. */
 export function mctsSearch(
   serializedBattle: string,
   settings: EvalSettings,
   callbacks?: MctsCallbacks,
+  iterations?: number,
 ): EvalResult {
   const order = benchOrder(serializedBattle);
-  if (!order) return mctsSearchOn(serializedBattle, settings, callbacks);
-  return resultToGiven(order, mctsSearchOn(order.serialized, settingsToCanonical(order, settings), callbacksToGiven(order, callbacks)));
+  if (!order) return mctsSearchOn(serializedBattle, settings, callbacks, iterations);
+  return resultToGiven(order, mctsSearchOn(order.serialized, settingsToCanonical(order, settings), callbacksToGiven(order, callbacks), iterations));
 }
 
-function mctsSearchOn(serializedBattle: string, settings: EvalSettings, callbacks?: MctsCallbacks): EvalResult {
-  const { result } = runMcts(serializedBattle, settings, callbacks);
+function mctsSearchOn(serializedBattle: string, settings: EvalSettings, callbacks?: MctsCallbacks, iterations?: number): EvalResult {
+  const { result } = runMcts(serializedBattle, settings, callbacks, 0, undefined, iterations);
   if (settings.prove !== false) {
     applyForcedWin(result, perfSync('prover', () => forcedWinFor(createRootPosition(serializedBattle, settings.ruleset), forcedWinInput(result, settings))));
   }

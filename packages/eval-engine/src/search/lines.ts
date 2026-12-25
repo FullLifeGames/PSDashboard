@@ -126,7 +126,6 @@ function replayDonor(root: SimPosition, donor: readonly TreeLineStep[], input: L
   return out;
 }
 
-/** One die as the line shows it: chance, whether it earns a chip, and for a roll whether it decides a knock-out. */
 export function lineDie(battle: Battle, play: (b: Battle) => void, forced: readonly ForcedDie[], entry: LikeliestDie, at: number): LineDie {
   const decides = entry.die.name.kind === 'damage-roll' ? rollDecides(battle, play, forced, at) : null;
   const chance = decides ? decides.chance : entry.chance;

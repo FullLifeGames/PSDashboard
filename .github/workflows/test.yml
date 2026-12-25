@@ -241,6 +241,7 @@ jobs:
               packages/eval-engine/test/identity-scenes.spec.ts
               packages/eval-engine/test/last-pair-priority-sweep.spec.ts
               packages/eval-engine/test/line-donors.spec.ts
+              packages/eval-engine/test/line-replacement.spec.ts
               packages/eval-engine/test/locked-moves.spec.ts
               packages/eval-engine/test/logged-rolls.spec.ts
               packages/eval-engine/test/luck.unpriced.spec.ts
