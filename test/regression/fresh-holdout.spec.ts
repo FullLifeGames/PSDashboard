@@ -296,6 +296,14 @@ describe('the manifest', () => {
   });
 });
 
+describe('the keys of the committed manifest', () => {
+  test('no key holds a readable name', () => {
+    const { sets } = JSON.parse(readFileSync(resolve('test/regression/fixtures/fit-holdout-manifest.json'), 'utf8')) as { sets: { key: string; family: string }[] };
+    expect(sets.filter(set => !new RegExp(`^${set.family}\\|[0-9a-f]{12}$`).test(set.key)).length).toBe(0);
+    expect(new Set(sets.map(set => set.key)).size).toBe(sets.length);
+  });
+});
+
 describe('build-fit-holdout.mjs keeps what it does not draw', () => {
   test('a rebuild drops nothing of vgc2 and rewrites the four families of the corpus', () => {
     const root = mkdtempSync(join(tmpdir(), 'fresh-holdout-'));
@@ -319,6 +327,13 @@ describe('build-fit-holdout.mjs keeps what it does not draw', () => {
       expect(rebuilt.drawn).toEqual({ vgc2: 'Round 86: test draw.' });
       expect(rebuilt.sets.some((set: { key: string }) => set.key === 'vgc|stale|set')).toBe(false);
       expect(rebuilt.sets.some((set: { family: string }) => set.family === 'doublesou')).toBe(true);
+      const own = rebuilt.sets.filter((set: { family: string }) => set.family === 'doublesou') as { key: string; ids: string[] }[];
+      for (const set of own) {
+        const index = Number(set.ids[0].split('-')[1]) - 1;
+        const redrawn = appendFamily({ sets: [], drawn: {} }, 'doublesou', [{ id: `${A}-12`, players: [`Beta${index}`, `Alpha${index}`] }], 'x');
+        expect(set.key).toBe(redrawn.sets[0].key);
+      }
+      expect(() => appendFamily(rebuilt, 'doublesou', [{ id: `${A}-12`, players: ['Beta0', 'Alpha0'] }], 'x')).toThrow(/doublesou is already drawn/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
