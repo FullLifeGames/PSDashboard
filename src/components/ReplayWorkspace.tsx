@@ -2,7 +2,7 @@ import { PSReplayFrame } from './PSReplayFrame';
 import { isGameId } from '../lib/new-game/record';
 import { gameShareLink, idleTip, unsavedVariation, variationOpen, variationPanelOpen } from './game-tip';
 import { DockRegion } from './dock/DockRegion';
-import { LeadPanel } from './LeadPanel';
+import { LeadSlot } from './LeadSlot';
 import { VariationPanel } from './VariationPanel';
 import { playOutProps } from './play-out-props';
 import { useBranchSaveShare } from './useBranchSaveShare';
@@ -152,48 +152,6 @@ function BattleFrame({ app, replayData, onSideChange }: WorkspaceProps & { onSid
 
 const mainFrameKey = (replayData: { id: string; log: string }) =>
   isGameId(replayData.id) ? `${replayData.id}:original:${replayData.log.length}` : `${replayData.id}:original`;
-
-function LeadRegion({ app, replayData, nearSide }: WorkspaceProps & { nearSide: FrameSide }) {
-  const { variationSpan } = app.board.timeline;
-  const { executing, history } = app.ctx.branch;
-  const { branchPreparing, leadOptions, startLeadVariation } = app.board.deviation;
-  const { replayGameType, bringCount } = app.ctx.meta;
-  const { setLeadPicks } = app.transients;
-  const withBring = (leads: { p1: string[]; p2: string[] }) => (bringCount !== null ? { ...leads, bring: true } : leads);
-  return (
-    <LeadPanel
-      key={`${replayData.id}:${leadOptions.p1.length}`}
-      playerNames={[replayData.players[0], replayData.players[1]]}
-      p1Options={leadOptions.p1}
-      p2Options={leadOptions.p2}
-      leadsPerSide={replayGameType === 'doubles' ? 2 : 1}
-      bringCount={bringCount}
-      pickedLeads={variationSpan?.startTurn === 0 ? history[0]?.leadChoices ?? null : null}
-      executing={executing || branchPreparing}
-      onStart={leads => startLeadVariation(withBring(leads))}
-      onPicksChange={picks => setLeadPicks(picks && withBring(picks))}
-      nearSide={nearSide}
-      teamPreview={app.ctx.newGame.record?.teamPreview}
-    />
-  );
-}
-
-function LeadSlot({ app, replayData, nearSide }: WorkspaceProps & { nearSide: FrameSide }) {
-  const { pendingConfirm, setPendingConfirm, playOut } = app.transients;
-  if (!app.board.timeline.viewT0 || playOut?.active) return null;
-  return (
-    <>
-      {pendingConfirm && (
-        <ConfirmBanner
-          message={pendingConfirm.message}
-          onProceed={pendingConfirm.proceed}
-          onCancel={() => { setPendingConfirm(null); app.engine.walk.clearPendingPick(); }}
-        />
-      )}
-      <LeadRegion app={app} replayData={replayData} nearSide={nearSide} />
-    </>
-  );
-}
 
 function BranchSidePanels({ app, replayData, onDiscard }: WorkspaceProps & { onDiscard: () => void }) {
   const { viewTurn, viewT0, viewingVariation, variationSpan, maxTurn, navigateTo } = app.board.timeline;

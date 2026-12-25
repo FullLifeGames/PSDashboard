@@ -25,7 +25,7 @@ export { withStandIns, missingBodies, generatesTeam } from './team/stand-ins.ts'
 export { parseReplayLog, parseReplayLogWithObservations } from './protocol-parser.ts';
 export {
   splitReplayPassword, getReplayGameType, inferReplayFormatId, getReplayDisplayFormat, getReplayGeneration,
-  getReplayBringCount, speciesBaseId, broughtSpeciesFor, replayBringOnly, replayBringList, formatEnforcesSleepClause, replayRuleset,
+  getReplayBringCount, hasTeamPreview, speciesBaseId, broughtSpeciesFor, replayBringOnly, replayBringList, formatEnforcesSleepClause, replayRuleset,
   getBranchSimulatorFormat, replayRules, teamSizes,
 } from './replay-format.ts';
 export { replayLinkId } from './replay-link.ts';

@@ -1,6 +1,6 @@
 import { bringSets, type LeadAnalysis } from '@fulllifegames/eval-engine';
-import type { BringListHost, BringListRun, BringSide } from '../../lib/bring-list-host';
-import { BRING_FAILED, bringProgress, bringQuestion, bringView, type BringListView, type BringRowView } from '../../lib/bring-list-view';
+import type { BringListHost, BringListRun, BringRowPicks, BringSide } from '../../lib/bring-list-host';
+import { BRING_FAILED, bringProgress, bringQuestion, bringView, countWord, type BringListView, type BringRowView } from '../../lib/bring-list-view';
 import { CardToggle } from './CardToggle';
 import { MiniBar } from './analysis-bits';
 
@@ -24,10 +24,15 @@ function Label({ row }: { row: BringRowView }) {
   );
 }
 
-function Row({ row }: { row: BringRowView }) {
+interface Take {
+  title: string;
+  onTake: (picks: BringRowPicks) => void;
+}
+
+function RowBody({ row }: { row: BringRowView }) {
   const lines = [row.back, row.close, row.note].filter((line): line is string => line !== null);
   return (
-    <li className="ps-eval-choice">
+    <>
       <span className="ps-eval-choice-main">
         <span style={{ color: '#778' }}>{row.rank === null ? '•' : `${row.rank}.`}</span>
         <span style={{ color: '#cde', flex: '1 1 8em', minWidth: 0 }}>
@@ -42,16 +47,28 @@ function Row({ row }: { row: BringRowView }) {
       {lines.length > 0
         ? <span className="ps-eval-line">{lines.join(' · ')}</span>
         : row.waiting !== null && <span className="ps-eval-line" aria-hidden="true">{'\u00a0'}</span>}
+    </>
+  );
+}
+
+function Row({ row, take }: { row: BringRowView; take: Take | null }) {
+  const { picks } = row;
+  if (!take || !picks) return <li className="ps-eval-choice"><RowBody row={row} /></li>;
+  return (
+    <li>
+      <button type="button" className="ps-eval-choice" title={take.title} onClick={() => take.onTake(picks)}>
+        <RowBody row={row} />
+      </button>
     </li>
   );
 }
 
-function Ranked({ view }: { view: BringListView }) {
+function Ranked({ view, take }: { view: BringListView; take: Take | null }) {
   return (
     <>
       <span className="ps-eval-line">{view.intro}</span>
       {view.note && <span className="ps-eval-line">{view.note}</span>}
-      <ol className="bring-list">{view.rows.map((row, index) => <Row key={index} row={row} />)}</ol>
+      <ol className="bring-list">{view.rows.map((row, index) => <Row key={index} row={row} take={take} />)}</ol>
       {view.rest && (
         <div className="ps-eval-lines">
           <CardToggle label={view.rest.title} lazy>
@@ -82,14 +99,15 @@ function Running({ run }: { run: BringListRun }) {
   );
 }
 
-function Body({ run, players, side, leads }: { run: BringListRun; players: [string, string]; side: BringSide; leads: LeadAnalysis | null | undefined }) {
+function Body({ run, players, side, leads, onTake }: { run: BringListRun; players: [string, string]; side: BringSide; leads: LeadAnalysis | null | undefined; onTake: BringListHost['onTake'] }) {
   if (run.status === 'failed') return <span className="ps-eval-line">{BRING_FAILED}</span>;
   const [own, foe] = side === 'p1' ? players : [players[1], players[0]];
   const view = run.ranking && bringView(run.ranking, run.request, { own, foe, cards: cardPairs(leads, side), leadsPlayed: leads?.leadsPlayed });
+  const take = onTake ? { title: `Pick this ${countWord(run.request.count)} for ${own}`, onTake: (picks: BringRowPicks) => onTake(side, picks) } : null;
   return (
     <>
       {run.status === 'running' && <Running run={run} />}
-      {view && <Ranked view={view} />}
+      {view && <Ranked view={view} take={take} />}
     </>
   );
 }
@@ -112,7 +130,7 @@ export function BringListEntry({ host, playerNames, leads }: { host: BringListHo
               label={bringQuestion(playerNames[side === 'p1' ? 0 : 1], count)} lazy open={run !== null} disabled={!!host.unavailable && !run}
               title={host.unavailable ?? 'Rank every set the player could have brought against the bring list of the game'} onToggle={toggle}
             >
-              <div className="ps-winpaths">{run && <Body run={run} players={playerNames} side={side} leads={leads} />}</div>
+              <div className="ps-winpaths">{run && <Body run={run} players={playerNames} side={side} leads={leads} onTake={host.onTake} />}</div>
             </CardToggle>
           </div>
         );

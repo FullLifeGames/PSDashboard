@@ -4,6 +4,7 @@ import { useLeadSelection } from '../hooks/useLeadSelection';
 import { LeadSide } from './LeadSide';
 import type { LeadOption } from '../lib/lead-options';
 import type { Side } from './dock/dock-model';
+import type { EngineLeadsControl, LeadFill } from '../lib/engine-leads';
 
 interface Props {
   playerNames: [string, string];
@@ -20,6 +21,8 @@ interface Props {
   nearSide?: Side;
   /** False for a format without Team Preview (Gens 1 to 4); a replay keeps the default. */
   teamPreview?: boolean;
+  fill?: LeadFill | null;
+  engineLeads?: EngineLeadsControl | null;
 }
 
 function panelIntro(bringCount: number | null, leadsPerSide: number, teamPreview: boolean): string {
@@ -42,9 +45,9 @@ function startLabel({ executing, ready, maxPicks, p1Picked, p2Picked }: { execut
   return `Pick ${maxPicks - (p1Picked < maxPicks ? p1Picked : p2Picked)} more for ${p1Picked < maxPicks ? 'P1' : 'P2'}`;
 }
 
-export function LeadPanel({ playerNames, p1Options, p2Options, leadsPerSide, bringCount, pickedLeads, executing, onStart, onPicksChange, nearSide = 'p1', teamPreview = true }: Props) {
+export function LeadPanel({ playerNames, p1Options, p2Options, leadsPerSide, bringCount, pickedLeads, executing, onStart, onPicksChange, nearSide = 'p1', teamPreview = true, fill, engineLeads }: Props) {
   const maxPicks = bringCount ?? leadsPerSide;
-  const { p1Leads, p2Leads, toggleP1, toggleP2 } = useLeadSelection({ p1Options, p2Options, pickedLeads, maxPicks });
+  const { p1Leads, p2Leads, toggleP1, toggleP2 } = useLeadSelection({ p1Options, p2Options, pickedLeads, maxPicks, fill });
   const reportHeight = useDockHeight();
   const ready = p1Leads.length === maxPicks && p2Leads.length === maxPicks;
   useEffect(() => {
@@ -64,7 +67,17 @@ export function LeadPanel({ playerNames, p1Options, p2Options, leadsPerSide, bri
   const sides: Side[] = nearSide === 'p2' ? ['p2', 'p1'] : ['p1', 'p2'];
   return (
     <div className="ps-dock ps-lead" ref={reportHeight}>
-      <div className="ps-dock-status">{panelIntro(bringCount, leadsPerSide, teamPreview)}</div>
+      <div className="ps-dock-status">
+        <span>{panelIntro(bringCount, leadsPerSide, teamPreview)}</span>
+        {engineLeads && (
+          <>
+            <button type="button" className="ps-btn ps-lead-engine" disabled={!engineLeads.onUse} onClick={() => engineLeads.onUse?.({ p1: p1Leads, p2: p2Leads })}>
+              Use engine&apos;s leads
+            </button>
+            {engineLeads.note && <span>{engineLeads.note}</span>}
+          </>
+        )}
+      </div>
       <div className="ps-dock-anchor">
         <div className="ps-dock-bar">
           <div className="ps-lead-rows">

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { LeadOption } from '../lib/lead-options';
+import type { LeadFill } from '../lib/engine-leads';
 
 /** A recorded variation choice wins over the real game's; a click past the limit replaces the oldest pick. */
 export function useLeadSelection(args: {
@@ -7,8 +8,9 @@ export function useLeadSelection(args: {
   p2Options: LeadOption[];
   pickedLeads?: { p1: string[]; p2: string[] } | null;
   maxPicks: number;
+  fill?: LeadFill | null;
 }) {
-  const { p1Options, p2Options, pickedLeads, maxPicks } = args;
+  const { p1Options, p2Options, pickedLeads, maxPicks, fill = null } = args;
   const fromPicked = (options: LeadOption[], picked: string[] | undefined) => {
     const known = new Set(options.map(option => option.species));
     const kept = (picked ?? []).filter(species => known.has(species)).slice(0, maxPicks);
@@ -31,6 +33,13 @@ export function useLeadSelection(args: {
       if (p1) setP1Leads(p1);
       if (p2) setP2Leads(p2);
     }
+  }
+
+  const [seenFill, setSeenFill] = useState(fill?.seq);
+  if (fill && fill.seq !== seenFill) {
+    setSeenFill(fill.seq);
+    if (fill.p1) setP1Leads(fill.p1);
+    if (fill.p2) setP2Leads(fill.p2);
   }
 
   const toggle = (setter: typeof setP1Leads) => (species: string) => {

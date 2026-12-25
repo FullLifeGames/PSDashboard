@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { BranchSlotChoice, EvalResult } from '@fulllifegames/eval-engine';
 import type { LeadSelection } from '../useDeviation';
+import type { LeadFill, LeadPicks } from '../../lib/engine-leads';
 
 export interface PlayOutState {
   active: boolean;
@@ -26,6 +27,8 @@ export function useTransients(replayId: string | undefined) {
   const playOutProcessedRef = useRef<EvalResult | null>(null);
   const leadPicksRef = useRef<LeadSelection | null>(null);
   const setLeadPicks = useCallback((picks: LeadSelection | null) => { leadPicksRef.current = picks; }, []);
+  const [leadFill, setLeadFill] = useState<LeadFill | null>(null);
+  const fillLeads = useCallback((picks: LeadPicks) => { setLeadFill(previous => ({ ...picks, seq: (previous?.seq ?? 0) + 1 })); }, []);
   /** Session option, never stored; it survives a replay change. */
   const [fastPlayOut, setFastPlayOut] = useState(false);
 
@@ -40,6 +43,7 @@ export function useTransients(replayId: string | undefined) {
     setPendingConfirm(null);
     setPlayOut(null);
     setPlayOutNotice(null);
+    setLeadFill(null);
   }
 
   const interruptPlayOut = useCallback(() => {
@@ -53,7 +57,7 @@ export function useTransients(replayId: string | undefined) {
 
   return {
     playOutRef, stopPlayOutRef, playOut, setPlayOut, playOutNotice, setPlayOutNotice,
-    playOutProcessedRef, leadPicksRef, setLeadPicks, fastPlayOut, setFastPlayOut, draftChoices, setDraftChoices, pendingConfirm, setPendingConfirm,
+    playOutProcessedRef, leadPicksRef, setLeadPicks, leadFill, fillLeads, fastPlayOut, setFastPlayOut, draftChoices, setDraftChoices, pendingConfirm, setPendingConfirm,
     interruptPlayOut, clearDraftChoices,
   };
 }

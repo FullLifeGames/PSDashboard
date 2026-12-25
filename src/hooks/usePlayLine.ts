@@ -4,10 +4,12 @@ import type { EvalLine } from '@fulllifegames/eval-engine';
 import type { AppController } from './useAppController';
 import { lineHistory } from '../lib/line-history';
 import { snapshotAt } from '../lib/eval-acquire';
+import type { BringListHost } from '../lib/bring-list-host';
 import { lineAnchor, type LineConfirm, type LinePlace, type LinesHost } from '../lib/line-view';
 import { useWinPaths } from './useWinPaths';
 import { useBringRanking } from './useBringRanking';
 import { bringListAllowed } from '../lib/bring-list-view';
+import { picksFor } from '../lib/engine-leads';
 
 const replaceMessage = (turn: number, span: { startTurn: number; length: number }) =>
   `Play this line from turn ${turn}: replace the existing variation from turn ${span.startTurn} ` +
@@ -65,6 +67,12 @@ export function useLinesHost(app: AppController, replayData: ReplayData): LinesH
   const earlyLines = app.analysis.earlyLines ?? null;
   const lineComing = app.analysis.lineComing;
   const hardMode = !!app.ctx.evaluation.prefs.hardMode;
+  const { leadOptions } = app.board.deviation;
+  const { fillLeads } = app.transients;
+  const takeBring = useCallback<NonNullable<BringListHost['onTake']>>((side, { lead, back }) => {
+    const picks = picksFor(leadOptions[side], lead, back, [], lead.length + back.length, replayRules(replayData));
+    if (picks) fillLeads({ [side]: picks });
+  }, [leadOptions, fillLeads, replayData]);
   return useMemo(() => ({
     rules: replayRules(replayData),
     snapshot: analysisTurn !== null && analysisTurn >= 1 ? snapshotAt(snapshots, analysisTurn) : null,
@@ -72,9 +80,9 @@ export function useLinesHost(app: AppController, replayData: ReplayData): LinesH
     onPlay,
     confirm,
     winPaths,
-    bring,
+    bring: { ...bring, onTake: takeBring },
     earlyLines,
     lineComing,
     ...(hardMode ? { hardMode } : {}),
-  }), [replayData, snapshots, analysisTurn, onPlay, confirm, winPaths, bring, earlyLines, lineComing, hardMode]);
+  }), [replayData, snapshots, analysisTurn, onPlay, confirm, winPaths, bring, takeBring, earlyLines, lineComing, hardMode]);
 }

@@ -45,6 +45,15 @@ describe('the bring list view', () => {
     });
   });
 
+  test('a row whose turn 1 was played hands over its lead, in the card\'s order, and its back two; a "quick look" row hands over nothing', () => {
+    const cards = [['Rillaboom', 'Incineroar']];
+    const view = bringView(VGC, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben', cards });
+    expect(view.rows[0].picks).toEqual({ lead: ['Rillaboom', 'Incineroar'], back: ['Urshifu-Rapid-Strike', 'Zamazenta-Crowned'] });
+    expect(view.rows[2]).toMatchObject({ badge: 'brought', picks: { lead: ['Rillaboom', 'Zamazenta-Crowned'], back: ['Calyrex-Shadow', 'Urshifu-Rapid-Strike'] } });
+    const running: BringRanking = { side: 'p1', count: 4, playing: 1, sets: [{ set: 0, bodies: ['A', 'B', 'C', 'D'], first: 0 }] };
+    expect(bringView(running, request(4, [], FOUR), { own: 'Ava', foe: 'Ben' }).rows[0].picks).toBeNull();
+  });
+
   test('rows with the same shown percent share the rank number, and the next one skips', () => {
     const view = bringView(VGC, request(4, [2], FOUR), { own: 'Ava', foe: 'Ben' });
     expect(view.rows.map(row => row.rank)).toEqual([1, 2, 3, 3]);

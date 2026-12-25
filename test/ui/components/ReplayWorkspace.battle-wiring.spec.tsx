@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { analyzeLeads } from '@fulllifegames/eval-engine';
 import { useEffect } from 'react';
 import type { AppController } from '../../../src/hooks/useAppController';
 import { replayData, type ReplayKind } from '../fixtures/replay';
@@ -20,16 +22,31 @@ vi.mock('../../../src/components/dock/TurnDock', () => ({
 const { useAppController } = await import('../../../src/hooks/useAppController');
 const { ReplayWorkspace } = await import('../../../src/components/ReplayWorkspace');
 
+const ranked = vi.hoisted(() => ({ current: null as null | { p1: string[]; p2: string[] } }));
+
+function withRankedLeads(app: AppController): AppController {
+  if (!ranked.current) return app;
+  const row = (names: string[]) => [{ choice: 'lead', label: `Lead ${names.join(' + ')}`, ev: 0.2, expected: 0.2, worstCase: 0.2, punishedBy: null }];
+  const result = { score: 0, interval: 0, depthCompleted: 1, perSide: { p1: row(ranked.current.p1), p2: row(ranked.current.p2) } };
+  const graph = { ...app.ctx.evaluation.graph, lead: { result, played: { p1: null, p2: null } } };
+  return {
+    ...app,
+    ctx: { ...app.ctx, evaluation: { ...app.ctx.evaluation, graph } },
+    analysis: { ...app.analysis, leadAnalysisData: analyzeLeads(result, { p1: null, p2: null }) },
+  };
+}
+
 function Workspace({ latestRef }: { latestRef: { current: AppController | null } }) {
   const app = useAppController();
   useEffect(() => { latestRef.current = app; });
   const replay = app.ctx.replay.replayData;
-  return replay ? <ReplayWorkspace app={app} replayData={replay} /> : <p>No replay loaded</p>;
+  return replay ? <ReplayWorkspace app={withRankedLeads(app)} replayData={replay} /> : <p>No replay loaded</p>;
 }
 
 beforeEach(() => {
   worker.current = realReplayWorkerClient();
   panel.props.length = 0;
+  ranked.current = null;
   window.history.replaceState(null, '', '/');
   let counter = 0;
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => `blob:test/${++counter}`), revokeObjectURL: vi.fn() }));
@@ -76,4 +93,25 @@ describe('ReplayWorkspace hands the battle to the picker', () => {
       }
     }, 90_000);
   }
+});
+
+describe('ReplayWorkspace hands the engine’s leads to the picker', () => {
+  test.each([['singles', 1], ['vgc', 4]] as const)('%s: Use engine’s leads fills the picks a play-out reads', async (kind, picks) => {
+    const app = await mountLoaded(kind);
+    act(() => app().board.timeline.handleGraphSelect(0));
+    const published = () => app().transients.leadPicksRef.current;
+    await waitFor(() => expect(published()).not.toBeNull());
+    expect(screen.getByRole('button', { name: "Use engine's leads" })).toBeDisabled();
+    const lead = (side: 'p1' | 'p2') => (kind === 'vgc'
+      ? app().ctx.meta.bringOnlyLists![side].slice(-2)
+      : [app().board.deviation.leadOptions[side].at(-1)!.species]);
+    ranked.current = { p1: lead('p1'), p2: lead('p2') };
+    act(() => app().transients.setFastPlayOut(true));
+    await userEvent.click(screen.getByRole('button', { name: "Use engine's leads" }));
+    for (const side of ['p1', 'p2'] as const) {
+      await waitFor(() => expect(published()![side].slice(0, ranked.current![side].length)).toEqual(ranked.current![side]));
+      expect(published()![side]).toHaveLength(picks);
+    }
+    expect(app().ctx.branch.history).toHaveLength(0);
+  }, 90_000);
 });

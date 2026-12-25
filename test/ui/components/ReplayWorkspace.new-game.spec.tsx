@@ -10,6 +10,7 @@ import { SIX, picks, startedRecord } from '../fixtures/new-game';
 import { readShare } from '../../../src/lib/branch-share';
 import { loadGame } from '../../../src/lib/new-game/store';
 import { loadKeptVariation } from '../../../src/lib/kept-variation-store';
+import { analyzeLeads } from '@fulllifegames/eval-engine';
 
 const worker = vi.hoisted(() => ({ current: null as null | ReturnType<typeof import('../fixtures/worker').realReplayWorkerClient> }));
 vi.mock('../../../src/hooks/useReplayWorker', () => ({ useReplayWorker: () => worker.current!.client }));
@@ -18,15 +19,30 @@ vi.mock('../../../src/lib/pokemon-options', () => ({ getMovePool: async () => ['
 const { useAppController } = await import('../../../src/hooks/useAppController');
 const { ReplayWorkspace } = await import('../../../src/components/ReplayWorkspace');
 
+const ranked = vi.hoisted(() => ({ current: null as null | string[] }));
+
+function withRankedLeads(app: AppController): AppController {
+  if (!ranked.current) return app;
+  const row = [{ choice: 'lead', label: `Lead ${ranked.current.join(' + ')}`, ev: 0.2, expected: 0.2, worstCase: 0.2, punishedBy: null }];
+  const result = { score: 0, interval: 0, depthCompleted: 1, perSide: { p1: row, p2: row } };
+  const graph = { ...app.ctx.evaluation.graph, lead: { result, played: { p1: null, p2: null } } };
+  return {
+    ...app,
+    ctx: { ...app.ctx, evaluation: { ...app.ctx.evaluation, graph } },
+    analysis: { ...app.analysis, leadAnalysisData: analyzeLeads(result, { p1: null, p2: null }) },
+  };
+}
+
 function Workspace({ latestRef }: { latestRef: { current: AppController | null } }) {
   const app = useAppController();
   useEffect(() => { latestRef.current = app; });
   const replay = app.ctx.replay.replayData;
-  return replay ? <ReplayWorkspace app={app} replayData={replay} onNewGame={() => {}} /> : <p>No game open</p>;
+  return replay ? <ReplayWorkspace app={withRankedLeads(app)} replayData={replay} onNewGame={() => {}} /> : <p>No game open</p>;
 }
 
 beforeEach(() => {
   localStorage.clear();
+  ranked.current = null;
   worker.current = realReplayWorkerClient();
   stubReplayFetch([]);
   window.history.replaceState(null, '', '/');
@@ -286,3 +302,17 @@ describe('a new game keeps a variation beside its main line across a reload', ()
   }, 300_000);
 });
 
+
+describe('ReplayWorkspace: a new game at Team Preview', () => {
+  test.each([
+    { name: 'VGC', format: 'gen9vgc2025regi', lead: ['Garchomp', 'Snorlax'], after: 'Pick 4 per side' },
+    { name: 'singles', format: 'gen9ou', lead: ['Garchomp'], after: 'Play from turn 0' },
+  ])('$name: Use engine’s leads fills the leads; no four is known yet', async ({ format, lead, after }) => {
+    ranked.current = lead;
+    const { app } = await mountGame(format);
+    act(() => app().board.timeline.handleGraphSelect(0));
+    await userEvent.click(await screen.findByRole('button', { name: "Use engine's leads" }));
+    expect(screen.getByRole('button', { name: after })).toBeInTheDocument();
+    expect(document.querySelectorAll('.ps-lead-side button[aria-pressed="true"]')).toHaveLength(2 * lead.length);
+  }, 90_000);
+});

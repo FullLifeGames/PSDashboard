@@ -206,6 +206,8 @@ function withRules(base: string, rawLog: string | undefined, defaults: string[] 
   return rules.size ? `${base}@@@${[...rules].join(',')}` : base;
 }
 
+export const hasTeamPreview = (log: string): boolean => readHeader(log).teamPreviewCount !== null;
+
 /** How many Pokémon each side brings at team preview (VGC: 4 of 6), null for formats that bring the full team. */
 export function getReplayBringCount(source: ReplayFormatSource): number | null {
   const formatid = inferReplayFormatId(source);

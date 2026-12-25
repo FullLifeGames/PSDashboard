@@ -175,6 +175,27 @@ describe('BringListEntry', () => {
     expect(rows[0]).toHaveTextContent('back: B, C');
   });
 
+  test.each([[4, 'four', ['A', 'B'], ['C', 'D']], [3, 'three', ['A'], ['B', 'C']]] as const)('a click on a ranked row of %i hands over the side and its names; a "quick look" row and the fold hold no button', async (count, word, lead, back) => {
+    const onTake = vi.fn();
+    render(<BringListEntry host={host({ count, onTake, runs: { p1: null, p2: finished('p2', count, 6) } })} playerNames={names} />);
+    await userEvent.click(screen.getByRole('button', { name: '1 more sets' }));
+    const rows = screen.getAllByRole('listitem');
+    const button = within(rows[0]).getByRole('button');
+    expect(button).toHaveAttribute('title', `Pick this ${word} for Ben`);
+    await userEvent.click(button);
+    expect(onTake).toHaveBeenCalledWith('p2', { lead, back });
+    expect(within(screen.getByText('I, J, K, L'.slice(0, count * 3 - 2)).parentElement!).queryByRole('button')).toBeNull();
+  });
+
+  test('a row still at "quick look" is text', () => {
+    const run: BringListRun = {
+      status: 'running', request: request('p1', 4, 6, [1]), meter: null,
+      ranking: { side: 'p1', count: 4, playing: 1, sets: [{ set: 0, bodies: ['A', 'B', 'C', 'D'], first: 0 }] },
+    };
+    render(<BringListEntry host={host({ onTake: vi.fn(), runs: { p1: run, p2: null } })} playerNames={names} />);
+    expect(within(screen.getByRole('listitem')).queryByRole('button')).toBeNull();
+  });
+
   test('a failed list says so and a click starts it again', async () => {
     const start = vi.fn();
     const failed: BringListRun = { status: 'failed', request: request('p1', 4, 6, [1]), meter: null, ranking: null };

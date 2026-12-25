@@ -1,5 +1,5 @@
 import { BRING_CUT, type BringRanking, type BringRankingRequest, type BringSetValue } from '@fulllifegames/eval-engine';
-import type { BringProgressMeter } from './bring-list-host';
+import type { BringProgressMeter, BringRowPicks } from './bring-list-host';
 
 export const BRING_FAILED = 'The list could not be built.';
 
@@ -16,6 +16,7 @@ export interface BringRowView {
   back: string | null;
   close: string | null;
   note: string | null;
+  picks: BringRowPicks | null;
 }
 
 export interface BringListView {
@@ -28,30 +29,38 @@ export interface BringListView {
 
 const WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six'];
 const ORDINALS = ['', 'firsts', 'seconds', 'thirds', 'fourths', 'fifths', 'sixths'];
-const word = (count: number): string => WORDS[count] ?? String(count);
+export const countWord = (count: number): string => WORDS[count] ?? String(count);
 
-export const bringQuestion = (player: string, count: number): string => `Which ${word(count)} should ${player} have brought?`;
+export const bringQuestion = (player: string, count: number): string => `Which ${countWord(count)} should ${player} have brought?`;
 
 const percentOf = (value: number): number => Math.round((value + 1) * 50);
 type Cards = readonly (readonly string[])[] | undefined;
 
-const joined = (names: readonly string[], cards: Cards = []): string => {
+const inCardOrder = (names: readonly string[], cards: Cards = []): readonly string[] => {
   const key = [...names].sort().join('|');
-  return (cards.find(card => [...card].sort().join('|') === key) ?? names).join(' + ');
+  return cards.find(card => [...card].sort().join('|') === key) ?? names;
 };
+
+const joined = (names: readonly string[], cards: Cards): string => inCardOrder(names, cards).join(' + ');
+
+function rowPicks(row: BringSetValue, cards: Cards): BringRowPicks | null {
+  const { lead } = row;
+  if (row.value === undefined || !lead) return null;
+  return { lead: [...inCardOrder(lead, cards)], back: row.bodies.filter(body => !lead.includes(body)) };
+}
 
 function shortNotes(ranking: BringRanking, ask: BringAsk, names: { own: string; foe: string }): string | null {
   const notes: string[] = [];
   if (ask.always.length > 1) {
     const held = ask.always.map(set => ranking.sets.find(row => row.set === set)?.bodies ?? []);
     const fielded = held[0].filter(body => held.every(bodies => bodies.includes(body))).sort((a, b) => a.localeCompare(b));
-    notes.push(`The log shows ${word(fielded.length)} of ${names.own}'s ${word(ask.count)}: ${fielded.join(', ')}. The rows marked possible hold ${fielded.length === 2 ? 'both' : `all ${word(fielded.length)}`}.`);
+    notes.push(`The log shows ${countWord(fielded.length)} of ${names.own}'s ${countWord(ask.count)}: ${fielded.join(', ')}. The rows marked possible hold ${fielded.length === 2 ? 'both' : `all ${countWord(fielded.length)}`}.`);
   }
   const guessed = Math.max(0, ...ask.foe.map(foe => foe.guessed));
   if (guessed > 0) {
     const named = [...new Set(ask.foe.flatMap(foe => foe.list.slice(foe.list.length - foe.guessed)))];
     const noun = guessed === 1 ? ORDINALS[ask.count] ?? 'guesses' : 'guesses';
-    notes.push(`The log shows ${word(ask.count - guessed)} of ${names.foe}'s ${word(ask.count)}. The list plays the likeliest ${noun} (${named.join(', ')}) and blends them by usage.`);
+    notes.push(`The log shows ${countWord(ask.count - guessed)} of ${names.foe}'s ${countWord(ask.count)}. The list plays the likeliest ${noun} (${named.join(', ')}) and blends them by usage.`);
   }
   return notes.length > 0 ? notes.join(' ') : null;
 }
@@ -87,11 +96,12 @@ export function bringView(ranking: BringRanking, ask: BringAsk, names: { own: st
       waiting: row.value === undefined ? 'quick look' : null,
       badge: flagged ? own : null,
       note: brought ? 'the lead rows at the top of the card rank this set\'s leads' : null,
+      picks: rowPicks(row, names.cards),
     };
   });
   const rest = ranking.sets.slice(head);
   return {
-    intro: `Ranked against the ${word(ask.count)} ${names.foe} brought. ${names.own} could not see them at Team Preview.`,
+    intro: `Ranked against the ${countWord(ask.count)} ${names.foe} brought. ${names.own} could not see them at Team Preview.`,
     note: shortNotes(ranking, ask, names),
     rows,
     rest: rest.length > 0

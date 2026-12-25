@@ -77,4 +77,25 @@ describe('useLeadSelection', () => {
     expect(result.current.p1Leads).toEqual(['Garchomp']);
     expect(result.current.p2Leads).toEqual(['Weavile']);
   });
+
+  test.each([['singles', singles, 1, ['Heatran'], ['Toxapex']], ['VGC', doubles, 4, ['Urshifu', 'Flutter Mane', 'Incineroar', 'Amoonguss'], ['Kingambit', 'Ogerpon', 'Rillaboom', 'Tornadus']]] as const)(
+    '%s: a fill replaces the picks, one side alone leaves the other, a hand pick stays, and a remount ignores an old fill',
+    (_kind, options, maxPicks, p1, p2) => {
+      type Fill = { seq: number; p1?: string[]; p2?: string[] } | null;
+      const hook = (fill: Fill) => renderHook((next: Fill) => useLeadSelection({ ...options, maxPicks, fill: next }), { initialProps: fill });
+      const { result, rerender } = hook(null);
+      const before = result.current.p2Leads;
+      rerender({ seq: 1, p1: [...p1] });
+      expect(result.current.p1Leads).toEqual(p1);
+      expect(result.current.p2Leads).toEqual(before);
+      rerender({ seq: 2, p1: [...p1], p2: [...p2] });
+      expect(result.current.p2Leads).toEqual(p2);
+      act(() => result.current.toggleP2(p2[0]));
+      rerender({ seq: 2, p1: [...p1], p2: [...p2] });
+      expect(result.current.p2Leads).toEqual(p2.slice(1));
+      rerender({ seq: 3, p2: [...p2] });
+      expect(result.current.p2Leads).toEqual(p2);
+      expect(hook({ seq: 3, p1: [...p1], p2: [...p2] }).result.current.p2Leads).toEqual(before);
+    },
+  );
 });

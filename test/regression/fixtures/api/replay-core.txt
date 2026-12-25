@@ -116,6 +116,7 @@ value getSpeciesSetAssumption
 value getSpeciesUsageSet
 value getSpeciesUsageStats
 value guessedFieldFromUsage
+value hasTeamPreview
 value hazardConditions
 value historyPower
 value inferOpponentTeam
