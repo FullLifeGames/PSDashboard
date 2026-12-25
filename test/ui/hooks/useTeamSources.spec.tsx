@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { useEffect } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { SmogonUsageStats, SpreadCandidate } from '@fulllifegames/replay-core';
@@ -19,6 +19,21 @@ const EXPORT = [
 
 const usage = (stats: SmogonUsageStats | null = null, loading = false): ReturnType<typeof useSmogonUsageStats> => ({ stats, loading, error: null });
 const sets = (loading = false): ReturnType<typeof useSmogonSetAssumptions> => ({ assumptions: null, loading, error: null });
+
+async function rejectionsWithoutWindow(settle: () => void): Promise<unknown[]> {
+  const unhandled: unknown[] = [];
+  const collect = (reason: unknown) => { unhandled.push(reason); };
+  process.on('unhandledRejection', collect);
+  vi.stubGlobal('window', undefined);
+  try {
+    settle();
+    await new Promise(resolve => setTimeout(resolve, 100));
+  } finally {
+    vi.unstubAllGlobals();
+    process.off('unhandledRejection', collect);
+  }
+  return unhandled;
+}
 
 describe('useTeamPaste', () => {
   test('starts empty, reads a Showdown export, and remembers it for the next visit', () => {
@@ -65,6 +80,13 @@ describe('useHpResolver', () => {
     await waitFor(() => expect(result.current.hpResolverFor('p1')).toBeDefined());
     expect(result.current.hpResolverFor('p1')!('Manectric')).toBe('Hidden Power Grass');
     expect(result.current.hpResolverFor('p2')!('Manectric')).toBe('Hidden Power Ice');
+  });
+
+  test('a resolver module that arrives after the page is gone sets no state', async () => {
+    await import('../../../src/lib/lazy/hidden-power');
+    const { unmount } = renderHook(() => useHpResolver(gen6, [], usage(manectric)));
+    unmount();
+    expect(await rejectionsWithoutWindow(() => {})).toEqual([]);
   });
 
   test('without a replay the generation defaults to 9 and nothing loads', () => {

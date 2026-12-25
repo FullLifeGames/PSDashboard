@@ -61,7 +61,11 @@ export function useHpResolver(
     void import('../lib/lazy/team-builder');
     void import('../lib/lazy/branch-engine');
     // The HP-type resolver pulls @pkmn/sim's Dex: keep it out of the main chunk.
-    void import('../lib/lazy/hidden-power').then(module => setHpModule(module));
+    let stale = false;
+    void import('../lib/lazy/hidden-power').then(module => {
+      if (!stale) setHpModule(module);
+    });
+    return () => { stale = true; };
   }, [replayData]);
 
   const replayGenNumber = parseInt(replayData?.log.match(/^\|gen\|(\d)/m)?.[1] ?? '9', 10);
