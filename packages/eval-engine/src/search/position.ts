@@ -15,14 +15,15 @@ import { cellSeeds } from './root-quantile.ts';
 import { sampleCell, type CellSample } from './cell-sampler.ts';
 import { treeCellSample } from './tree-cell.ts';
 import { probeDraw } from './trend-probe.ts';
-import { deepenVerifiedCell, lightOptions, VERIFY_CHEAP, VERIFY_DEEPEN_COVER, VERIFY_LIGHT, VERIFY_PLAIN_DRAWS, type CheapDeepening } from './verify-cell.ts';
+import { cellValueOf, deepenVerifiedCell, lightOptions, VERIFY_CHEAP, VERIFY_DEEPEN_COVER, VERIFY_LIGHT, VERIFY_PLAIN_DRAWS, type CheapDeepening } from './verify-cell.ts';
 import { isCombined } from './hints.ts';
-import { expandPivotPairs, searchOptions } from './options.ts';
+import { rootPools, searchOptions } from './options.ts';
+import { listDraw } from './root-list.ts';
 import { attachRootPayload, type RootPayload } from './root-payload.ts';
 import { FORCED_ROOT_LEVEL, deepenWholeLevel, recordDeepenedCell, withStaticPicks, type DeepeningState } from './deepening.ts';
 import { deepenForcedRoot, isForcedRoot } from './forced-root.ts';
 import { forcedWinFor } from './forced-win.ts';
-import { rootOptions, rootPayload } from './root-setup.ts';
+import { rootListOf, rootOptions, rootPayload } from './root-setup.ts';
 import { applyForcedWin, forcedWinInput } from './forced-win-apply.ts';
 import { perfCount, perfSync } from '../perf-trace.ts';
 import { buildMatrix, cellValueMemo, guaranteedValues, maximinRows, minimaxColumns, type Matrix, type SearchCallbacks } from './matrix.ts';
@@ -204,7 +205,7 @@ function searchOn(
   }
 
   const rootValue = leafValue(battle, matchupCache);
-  const { p1Options, p2Options } = rootOptions(root, settings, restrictCandidates);
+  const { p1Options, p2Options } = rootOptions(root, settings, restrictCandidates, matchupCache);
   const progress = { done: 0, total: Math.max(p1Options.length * p2Options.length, 1) };
 
   const matrix = buildMatrix(root, p1Options, p2Options, settings.samples, 1, callbacks, progress, matchupCache, !restrictCandidates);
@@ -251,16 +252,8 @@ function deepenVerifyJob(
   deepenVerifiedCell(value, cell, full, VERIFY_DEEPEN_COVER[gameType], cheap);
 }
 
-function cellValueOf(job: EvalCellJob, cell: CellSample): CellValue {
-  return {
-    i: job.i, j: job.j, value: cell.value, ended: cell.ended,
-    ...(cell.blend ? { blend: cell.blend } : {}),
-    ...(cell.diagnostic ? { diagnostic: { ...cell.diagnostic, i: job.i, j: job.j } } : {}),
-    ...(cell.baseDraws ? { baseDraws: cell.baseDraws } : {}),
-  };
-}
-
 function plainValue(root: SimPosition, job: EvalCellJob, matchupCache: MatchupCache): { value: number; ended: boolean } {
+  if (job.listDraw) return { value: listDraw(root, job.p1Choice, job.p2Choice, matchupCache), ended: false };
   const child = advancePosition(root, job.p1Choice, job.p2Choice, cellSeeds(root, job.p1Choice, job.p2Choice)[0]);
   const battle = positionBattle(child);
   const tree = job.deepen === undefined ? treeCellSample(root, job.p1Choice, job.p2Choice, matchupCache, () => child) : null;
@@ -274,11 +267,9 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
   const matchupCache = createMatchupCache(ruleset);
   const root = createRootPosition(serializedBattle, ruleset);
   return {
-    async choices(tera, keepPlayed, sleepClause) {
+    async choices(tera, keepPlayed, sleepClause, order) {
       const battle = positionBattle(root);
-      // Pivot pairs expand here as in searchPosition, or the worker-pool matrix shows a bare "U-turn" row.
-      const p1 = expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { tera, keep: keepPlayed?.p1Slots, sleepClause, played: keepPlayed, root: true }));
-      const p2 = expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { tera, keep: keepPlayed?.p2Slots, sleepClause, played: keepPlayed, root: true }));
+      const { p1Options: p1, p2Options: p2 } = rootOptions(root, { depth: 1, samples: 1, tera, keepPlayed, sleepClause }, false, matchupCache, order);
       const playedBounds = playedBoundsOf(battle, keepPlayed);
       return {
         p1, p2,
@@ -294,6 +285,8 @@ function localExecutorOn(serializedBattle: string, ruleset: StaticRuleset): Sear
         ...(isForcedRoot(root) ? { forced: true } : {}),
       };
     },
+    rootPools: async (tera, played, sleepClause) => rootPools(root, { tera, sleepClause, played }),
+    rootList: async (settings, order) => rootListOf(root, settings, matchupCache, order),
     async evalCells(jobs, onDone) {
       const out: CellValue[] = [];
       const rootFainted = countFainted(positionBattle(root));

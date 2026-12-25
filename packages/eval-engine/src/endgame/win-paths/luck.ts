@@ -3,7 +3,7 @@ import { otherResults, otherRollGroup, playTurnWith, rollBoundary, type Likelies
 import { dieKey } from '../../dice/types.ts';
 import { createRootPosition, type ChoiceOption, type SimPosition } from '../../forward-model.ts';
 import { forkBattle, toPosition } from '../../forward/position.ts';
-import { searchOptions } from '../../search/options.ts';
+import { legalList } from '../../search/options.ts';
 import { copyOf } from '../../sim-ask/copy.ts';
 import type { WinPathsRequest, WinStep } from './types.ts';
 import { LUCK_FLOOR, WinMeter } from './budget.ts';
@@ -83,7 +83,7 @@ export function positionOf(battle: Battle): SimPosition {
 export function rootChoice(root: SimPosition, request: WinPathsRequest, side: 'p1' | 'p2'): ChoiceOption | undefined {
   const choice = request.first?.[side];
   if (!choice) return undefined;
-  const found = searchOptions(root, side, { tera: request.tera, sleepClause: request.sleepClause, root: true }).find(option => option.choice === choice);
+  const found = legalList(root, side, { tera: request.tera, sleepClause: request.sleepClause }).find(option => option.choice === choice);
   return found ?? { choice, label: choice };
 }
 

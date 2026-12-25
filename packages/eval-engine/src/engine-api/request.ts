@@ -2,7 +2,8 @@ import { extractChannelMessages } from '@pkmn/sim';
 import { refreshRequestsFromLiveState } from '../branch/corrections.ts';
 import { deserializeBattleExact } from '../forward-model.ts';
 import { createRootPosition, type ChoiceOption } from '../forward/position.ts';
-import { expandPivotPairs, searchOptions } from '../search/options.ts';
+import { benchOrder, optionsToGiven } from '../search/bench-order.ts';
+import { rootOptions } from '../search/root-setup.ts';
 import type { TeraAllowance } from '../types.ts';
 import { ENGINE_PROTOCOL, type EngineOption, type EngineRequest } from './protocol.ts';
 
@@ -45,9 +46,11 @@ export function buildEngineRequest(
 
 /** A request with the options the dashboard's own matrix ranks here (pivot pairs too), for engine authors. */
 export function engineRequestFor(serialized: string, budgetMs = 5000, tera: TeraAllowance = true, format?: string): EngineRequest {
-  const root = createRootPosition(serialized);
+  const order = benchOrder(serialized);
+  const root = createRootPosition(order?.serialized ?? serialized);
+  const { p1Options, p2Options } = rootOptions(root, { depth: 1, samples: 1, tera }, false);
   return buildEngineRequest(serialized, {
-    p1: expandPivotPairs(root, 'p1', searchOptions(root, 'p1', { tera, root: true })),
-    p2: expandPivotPairs(root, 'p2', searchOptions(root, 'p2', { tera, root: true })),
+    p1: order ? optionsToGiven(order, 'p1', p1Options) : p1Options,
+    p2: order ? optionsToGiven(order, 'p2', p2Options) : p2Options,
   }, budgetMs, { format });
 }

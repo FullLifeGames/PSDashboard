@@ -10,6 +10,9 @@ import type { StaticRuleset } from './score/weights.ts';
 /** Which Pokémon may Terastallize in the search: all or none, or per-side species allow-lists (draft leagues). */
 export type TeraAllowance = boolean | { p1: string[]; p2: string[] };
 
+/** The rows a doubles root reads, by side: choices of the board the search was given. */
+export interface RootList { p1: string[]; p2: string[] }
+
 /** Engine settings sent to the worker. */
 export interface EvalSettings {
   /** Turns ahead. 1 = full joint matrix only. */
@@ -34,6 +37,10 @@ export interface EvalSettings {
   } | null;
   /** false skips the forced-win prover after the root search (the graph sweep's sketch pass). */
   prove?: boolean;
+  /** A matrix search that takes the root list the hints alone give (the graph's sketch pass); no small game. */
+  hintList?: true;
+  /** Trees of one search only: the root list the search made; absent, a tree makes it from the position. */
+  rootList?: RootList;
   /** The rows whose lines the search replays as the engine's lines, by label per side; absent: the best rows. */
   lineRows?: { p1?: string[]; p2?: string[] };
   /** The answers the host's card ranks first, by the side whose lines they are (`p1`: player 2's labels). */
@@ -428,7 +435,9 @@ interface RulesetStamp { ruleset?: StaticRuleset }
 export type EvalWorkerRequest = (
   | { type: 'search'; id: number; serializedBattle: string; settings: EvalSettings }
   | { type: 'mctstree'; id: number; serializedBattle: string; settings: EvalSettings; seedOffset: number; partials?: true }
-  | { type: 'choices'; id: number; serializedBattle: string; tera: TeraAllowance; keepPlayed?: EvalSettings['keepPlayed']; sleepClause?: boolean }
+  | { type: 'choices'; id: number; serializedBattle: string; tera: TeraAllowance; keepPlayed?: EvalSettings['keepPlayed']; sleepClause?: boolean; order?: RootList | null }
+  | { type: 'rootpools'; id: number; serializedBattle: string; tera: TeraAllowance; keepPlayed?: EvalSettings['keepPlayed']; sleepClause?: boolean }
+  | { type: 'rootlist'; id: number; serializedBattle: string; settings: EvalSettings; order: RootList | null }
   | { type: 'cells'; id: number; serializedBattle: string; jobs: EvalCellJob[] }
   | { type: 'subsearch'; id: number; serializedBattle: string; job: EvalSubSearchJob }
   | { type: 'prove'; id: number; serializedBattle: string; input: ForcedWinInput }
@@ -443,6 +452,7 @@ export type EvalWorkerResponse = (
   | { type: 'result'; id: number; result: EvalResult }
   | { type: 'mctsTreeResult'; id: number; tree: MctsTreeStats }
   | { type: 'choicesResult'; id: number; info: EvalChoicesInfo }
+  | { type: 'rootListResult'; id: number; list: RootList | null }
   | { type: 'cellsResult'; id: number; values: EvalCellValue[] }
   | { type: 'proveResult'; id: number; outcome: ForcedWinOutcome | null }
   | { type: 'linesResult'; id: number; lines: EvalLine[] }

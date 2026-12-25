@@ -2,7 +2,7 @@ import type { Battle } from '@pkmn/sim';
 import { playTurnWith, type PinnedTurn } from '../../dice/likeliest.ts';
 import { createRootPosition, type ChoiceOption, type SimPosition } from '../../forward-model.ts';
 import { forkBattle } from '../../forward/position.ts';
-import { searchOptions } from '../../search/options.ts';
+import { legalList } from '../../search/options.ts';
 import { WinMeter } from './budget.ts';
 import { FirstChoice } from './first-choice.ts';
 import { firstChoiceChooser, positionOf } from './luck.ts';
@@ -116,7 +116,7 @@ class MistakeSearch {
     const taken = base[this.foe].choice;
     const given = base.atRoot ? this.request.foeRanking : undefined;
     if (given && given.length > 0) {
-      const legal = searchOptions(this.root, this.foe, { tera: this.request.tera, sleepClause: this.request.sleepClause, root: true });
+      const legal = legalList(this.root, this.foe, { tera: this.request.tera, sleepClause: this.request.sleepClause });
       const best = (given.find(row => row.choice === taken) ?? given[0]).ev;
       return given.flatMap((row, index) => {
         const option = legal.find(item => item.choice === row.choice);

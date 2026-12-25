@@ -125,6 +125,7 @@ async function runFreshEvaluation(
     // exclusive: false, because pipelined turns share the pool and must not cancel each other.
     client.evaluate(serialized, {
       depth, samples, mode, tera: env.params.tera, keepPlayed, sleepClause: env.params.sleepClause, ruleset: env.params.ruleset, ...sketchFields(engine),
+      ...(engine.prove === false ? { hintList: true } : {}),
     }, undefined, { exclusive: false }));
   if (aborted(env)) return false;
   data.scores[turn - 1] = result.score;

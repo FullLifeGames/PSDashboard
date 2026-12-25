@@ -171,9 +171,9 @@ describe('the odds note reads the real keys of the pair plan', () => {
   test('against a click where the spread hit lands the cell lists the own event of the claim, and the claim stays', () => {
     const lands = against([
       { kind: 'move', name: 'Pollen Puff', targetLoc: 1 },
-      { kind: 'move', name: 'Body Press', targetLoc: 2 },
+      { kind: 'move', name: 'Heavy Slam', targetLoc: 1 },
     ]);
-    expect(lands.p2.played?.label).toBe('Pollen Puff→Rillaboom + Body Press→Terapagos-Stellar');
+    expect(lands.p2.played?.label).toBe('Pollen Puff→Rillaboom + Heavy Slam→Rillaboom');
     const row = tree.p1Options.findIndex(option => option.label === lands.p1.played!.label);
     const column = tree.p2Options.findIndex(option => option.label === lands.p2.played!.label);
     const cell = result.matrix!.cells![row][column];

@@ -1,8 +1,8 @@
 import type { BoostsTable, Pokemon } from '@pkmn/sim';
-import { boostedFraction, pairThreat, singleMoveFraction } from '../eval-function.ts';
+import { boostedFraction, pairThreat } from '../eval-function.ts';
 import { takenTogether } from '../score/field-pair.ts';
 import { firstBlow, firstHit } from '../score/first-hit.ts';
-import { bestMoveId } from '../score/threat.ts';
+import { bestMoveId, moveFractionNow } from '../score/threat.ts';
 import { DamageContext } from '../score/damage-context.ts';
 import { isSpread, targetAtUse } from '../score/damage-step.ts';
 import { positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
@@ -37,7 +37,7 @@ const threatOf = (damage: DamageContext, attacker: Pokemon, defender: Pokemon) =
   pairThreat(attacker, defender, damage.battle, undefined, undefined, damage);
 
 function clickedHit(damage: DamageContext, attacker: Pokemon, defender: Pokemon, moveId: string): { hit: number; blow: number } {
-  return asFirst(damage, attacker, defender, moveId, singleMoveFraction(attacker, defender, moveId, damage.battle, damage));
+  return asFirst(damage, attacker, defender, moveId, moveFractionNow(attacker, defender, moveId, damage));
 }
 
 function asFirst(damage: DamageContext, attacker: Pokemon, defender: Pokemon, moveId: string | null, hit: number): { hit: number; blow: number } {

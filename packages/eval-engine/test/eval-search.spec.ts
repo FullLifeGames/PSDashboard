@@ -361,7 +361,6 @@ describe('mcts hint-ordered expansion with progressive widening', () => {
   test('early iterations open only hint-favored root options (no forced full sweep)', () => {
     const serialized = wideSerialized();
     const root = createRootPosition(serialized);
-    const options = searchOptions(root, 'p1', { tera: false });
     let done = 0;
     const stats = mctsTreeSearch(serialized, { depth: 1, samples: 1, tera: false }, 0, {
       onProgress: progress => { done = progress.done; },
@@ -369,8 +368,7 @@ describe('mcts hint-ordered expansion with progressive widening', () => {
     });
     expect(stats.p1Options.length).toBeGreaterThan(WIDENING_BASE);
     expect(stats.p1N.filter(n => n === 0).length).toBeGreaterThan(0);
-    expect(stats.p1Options.length).toBe(options.length);
-    const hints = optionHints(root, 'p1', options);
+    const hints = optionHints(root, 'p1', stats.p1Options);
     const order = hints.map((value, index) => ({ value, index }))
       .sort((a, b) => b.value - a.value || a.index - b.index)
       .map(entry => entry.index);

@@ -36,6 +36,8 @@ export interface EvalCellJob {
   deepen?: EvalSettings;
   /** The cell over its dice tree, else its first seed's play (always, with `deepen`); no pair plan, no class blend. */
   plain?: boolean;
+  /** With `plain`: the small game's own draw of the turn, never the one that prices a root cell. */
+  listDraw?: boolean;
   everyAction?: boolean;
 }
 

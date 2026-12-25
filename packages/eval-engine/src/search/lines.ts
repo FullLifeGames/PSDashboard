@@ -17,7 +17,7 @@ import { copyOf } from '../sim-ask/copy.ts';
 import type { StaticRuleset } from '../score/weights.ts';
 import type { EvalLine, LineDie, LineRequest, LinesInput, LineStep, TreeLineStep } from '../types.ts';
 import { battleFaintedFraction, leafValue } from './leaf.ts';
-import { searchOptions } from './options.ts';
+import { legalList, searchOptions } from './options.ts';
 
 const REPLAY_SEED = '1,2,3,4';
 
@@ -56,10 +56,10 @@ const onlyChoiceSlots = (position: SimPosition, side: 'p1' | 'p2', chosen: Choic
 
 function resolveStep(root: SimPosition, battle: Battle, index: number, wanted: TreeLineStep, input: LinesInput): Resolved | string {
   const position = index === 0 ? root : toPosition(copyOf(battle));
-  const options = (side: 'p1' | 'p2') => searchOptions(position, side, {
-    tera: input.tera ?? true, keep: index === 0 ? input.keepPlayed?.[side === 'p1' ? 'p1Slots' : 'p2Slots'] : undefined, sleepClause: input.sleepClause,
-    played: index === 0 ? input.keepPlayed : undefined, root: index === 0,
-  }).find(option => option.label === labelOf(wanted, side));
+  const base = { tera: input.tera ?? true, sleepClause: input.sleepClause };
+  const options = (side: 'p1' | 'p2') => (index === 0
+    ? legalList(position, side, { ...base, keep: input.keepPlayed?.[`${side}Slots`] })
+    : searchOptions(position, side, base)).find(option => option.label === labelOf(wanted, side));
   const o1 = options('p1');
   const o2 = options('p2');
   if (!o1 || !o2) return `step ${index + 1}: ${!o1 ? `p1 ${wanted.p1}` : `p2 ${wanted.p2}`} is not legal after the likeliest dice`;

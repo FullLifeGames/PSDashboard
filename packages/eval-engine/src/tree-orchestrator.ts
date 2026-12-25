@@ -1,6 +1,6 @@
 import { mctsTreeSearch } from './mcts.ts';
 import { mergeMctsTrees } from './mcts-merge.ts';
-import type { OrchestratorCallbacks, SearchExecutor } from './orchestrator.ts';
+import { rootOrder, type OrchestratorCallbacks, type SearchExecutor } from './orchestrator.ts';
 import { perfAdd, perfCount, perfSync } from './perf-trace.ts';
 import { cellKey } from './rank.ts';
 import { searchBudget } from './search/budget.ts';
@@ -39,6 +39,14 @@ function interim(offset: number, completed: MctsTreeStats[], callbacks?: Orchest
   const listener = callbacks?.onPartial;
   if (offset !== 0 || !listener) return undefined;
   return result => { if (completed.length === 0 && !stopped(callbacks)) listener(result); };
+}
+
+async function withRootList(executor: TreeExecutor, settings: EvalSettings): Promise<EvalSettings> {
+  if (settings.rootList || !executor.rootList) return settings;
+  const started = Date.now();
+  const rootList = await executor.rootList(settings, await rootOrder(executor, settings));
+  perfAdd('root-list', Date.now() - started);
+  return rootList ? { ...settings, rootList } : settings;
 }
 
 function runTrees(executor: TreeExecutor, settings: EvalSettings, callbacks?: OrchestratorCallbacks): Promise<MctsTreeStats[]> {
@@ -88,7 +96,6 @@ async function pairPlanBoundary(
 
 export interface Verified { result: EvalResult; values: Map<number, EvalCellValue>; focus: VerifyFocus }
 
-// Re-prices thin cells with the multi-seed sampler; the score stays the visit mean, only rankings sharpen.
 async function verifiedMerge(
   executor: TreeExecutor, trees: MctsTreeStats[], settings: EvalSettings, callbacks?: OrchestratorCallbacks,
 ): Promise<Verified> {
@@ -203,7 +210,6 @@ export async function answerRound(
   }
 }
 
-// A refinement: no job, an empty list or a failed replay leave the result as is; nothing scores from `lines`.
 async function withLines(executor: TreeExecutor, trees: MctsTreeStats[], result: EvalResult, settings: EvalSettings): Promise<EvalResult> {
   if (!executor.lines) return result;
   const requests = lineRequests(trees, result, settings);
@@ -224,7 +230,7 @@ async function withLines(executor: TreeExecutor, trees: MctsTreeStats[], result:
 export async function searchTreesOrchestrated(
   executor: TreeExecutor, settings: EvalSettings, callbacks?: OrchestratorCallbacks,
 ): Promise<EvalResult> {
-  const trees = await runTrees(executor, settings, callbacks);
+  const trees = await runTrees(executor, await withRootList(executor, settings), callbacks);
   const result = await answerRound(executor, trees, await verifiedMerge(executor, trees, settings, callbacks), settings, callbacks);
   if (stopped(callbacks) || settings.prove === false) return result;
   const started = Date.now();

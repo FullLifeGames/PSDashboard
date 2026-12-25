@@ -6,9 +6,10 @@ import {
 import { perfSpan, perfSync } from './perf-trace.ts';
 import type {
   CellBlend, CellDraw, EvalCellJob, EvalCellValue, EvalChoiceOption, EvalChoicesInfo, EvalLine, EvalResult, EvalSettings,
-  EvalSubSearchJob, ForcedWinInput, ForcedWinOutcome, KoOddsMismatch, LinesInput, SearchProgress, TeraAllowance,
+  EvalSubSearchJob, ForcedWinInput, ForcedWinOutcome, KoOddsMismatch, LinesInput, RootList, SearchProgress, TeraAllowance,
 } from './types.ts';
 import { applyForcedWin, forcedWinInput } from './search/forced-win-apply.ts';
+import { smallGame } from './search/small-game.ts';
 import { attachRootPayload, koOddsMapsFor, type RootPayload } from './search/root-payload.ts';
 import {
   FORCED_ROOT_LEVEL, liveCells, recordDeepenedCell, recordDeepenedLevel, recordTurnCell, turnSettings, type DeepeningState,
@@ -23,11 +24,13 @@ type SubSearchJob = EvalSubSearchJob;
 
 /** The sim side of the orchestrator: answers the root's choices and the cell, sub-search, prover and line jobs. */
 export interface SearchExecutor {
-  choices(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean): Promise<ChoicesInfo>;
+  /** `order`: the small game's order of both sides' pairs; empty: the hints alone; absent: the executor plays it. */
+  choices(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean, order?: RootList | null): Promise<ChoicesInfo>;
+  rootPools?(tera: TeraAllowance, keepPlayed?: EvalSettings['keepPlayed'], sleepClause?: boolean): Promise<RootList | null>;
+  rootList?(settings: EvalSettings, order: RootList | null): Promise<RootList | null>;
   evalCells(jobs: CellJob[], onDone?: (completed: number) => void): Promise<CellValue[]>;
   subSearch(job: SubSearchJob): Promise<EvalResult>;
   prove(input: ForcedWinInput): Promise<ForcedWinOutcome | null>;
-  /** Replays the trees' lines for the rows a turn shows; an executor without it sends no lines. */
   lines?(input: LinesInput): Promise<EvalLine[]>;
 }
 
@@ -36,6 +39,23 @@ export interface OrchestratorCallbacks {
   onProgress?(progress: SearchProgress): void;
   onPartial?(result: EvalResult): void;
   shouldStop?(): boolean;
+}
+
+/** The small game of a doubles root, its cells priced through the executor: each side's pool in the game's order. */
+export async function rootOrder(executor: SearchExecutor, settings: EvalSettings): Promise<RootList | null> {
+  if (settings.hintList) return { p1: [], p2: [] };
+  const pools = await executor.rootPools?.(settings.tera ?? true, settings.keepPlayed, settings.sleepClause);
+  if (!pools) return null;
+  const { p1, p2 } = pools;
+  const game = smallGame(pools);
+  let step = game.next();
+  while (!step.done) {
+    const cells = step.value;
+    const values = await executor.evalCells(cells.map(([i, j]) => ({ i, j, p1Choice: p1[i], p2Choice: p2[j], samples: 1, plain: true, listDraw: true })));
+    const byCell = new Map(values.map(cell => [cellKey(cell.i, cell.j), cell.value]));
+    step = game.next(cells.map(([i, j]) => byCell.get(cellKey(i, j))!));
+  }
+  return step.value;
 }
 
 function cellJobs(p1: EvalChoiceOption[], p2: EvalChoiceOption[], samples: number): CellJob[] {
@@ -79,7 +99,6 @@ interface Orchestration extends DeepeningState {
   rules: GameRules | undefined;
   p1: EvalChoiceOption[];
   p2: EvalChoiceOption[];
-  /** cellKey → the base draws behind a cell of more than one draw. */
   baseDraws: Map<number, CellDraw[]>;
   ranked: Ranked;
 }
@@ -211,7 +230,8 @@ export async function searchOrchestrated(
   callbacks?: OrchestratorCallbacks,
 ): Promise<EvalResult> {
   const tera = settings.tera ?? true;
-  const info = await executor.choices(tera, settings.keepPlayed, settings.sleepClause);
+  const order = await rootOrder(executor, settings);
+  const info = await executor.choices(tera, settings.keepPlayed, settings.sleepClause, order);
   if (info.rootEnded) {
     return { score: info.rootValue, interval: 0, depthCompleted: settings.depth, perSide: { p1: [], p2: [] } };
   }
