@@ -13,12 +13,12 @@ export {
   notationSlotChoice, notationSideLabel, notationDice, switchChoiceKey, switchOptionKey, requiredChoicesForActiveSlots,
   branchSideChoicesReady, evalChoiceToSlotChoices, branchChoiceActive,
 } from './branch-choices.ts';
-export { clickText, unnamedTarget } from './click-text.ts';
+export { clickText, displayName, unnamedTarget } from './click-text.ts';
 export type { BranchChoiceActive, BranchMoveModifier, BranchSlotChoice } from './branch-choices.ts';
 export {
   applyTargetCorrections, reconstructionReached, validateBranchRuntime, correctActivesFromProtocol,
   captureSerializedPosition, createBranchState, createBranchStateFromBattle, serializePreviewPosition,
-  annotateNicknames, executeBranchChoices, resolveSideChoices, withTargetNames, reconstructBranchRuntime, adoptSerializedRuntime,
+  annotateNicknames, executeBranchChoices, resolveSideChoices, withShownNames, reconstructBranchRuntime, adoptSerializedRuntime,
 } from './branch-engine.ts';
 export type {
   BranchChoiceErrorLog, BranchDiceTurn, BranchExecuteResult, BranchFieldState, BranchMoveOption, BranchRuntime, BranchSimState,

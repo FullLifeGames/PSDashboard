@@ -9,3 +9,8 @@ export const clickText = (move: string, modifier?: BranchMoveModifier | null, ta
   `${modifier ? `${GIMMICK_WORDS[modifier]} ` : ''}${move}${target ? `→${target}` : ''}`;
 
 export const unnamedTarget = (targetLoc: number): string => (targetLoc > 0 ? `foe ${targetLoc}` : `ally ${-targetLoc}`);
+
+export function displayName(name: string, species: string): string {
+  if (!name || name === species) return species || name;
+  return `${name} (${species})`;
+}

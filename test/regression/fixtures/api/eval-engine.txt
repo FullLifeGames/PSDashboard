@@ -244,6 +244,7 @@ value diceEventTurns
 value dieKey
 value dieLabel
 value diffChoices
+value displayName
 value endgameScope
 value engineOptions
 value engineRequestFor
@@ -360,5 +361,5 @@ value winPaths
 value winPctText
 value winPercent
 value winProbability
-value withTargetNames
+value withShownNames
 value worstAnswer

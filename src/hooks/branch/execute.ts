@@ -21,9 +21,12 @@ function resolveBothSides(
 }
 
 const namedChoices = (branchEngine: BranchEngineModule, battle: LiveBattle, refs: BranchRefs) => ({
-  p1: branchEngine.withTargetNames(battle, 'p1', refs.p1ChoicesRef.current),
-  p2: branchEngine.withTargetNames(battle, 'p2', refs.p2ChoicesRef.current),
+  p1: branchEngine.withShownNames(battle, 'p1', refs.p1ChoicesRef.current),
+  p2: branchEngine.withShownNames(battle, 'p2', refs.p2ChoicesRef.current),
 });
+
+const shownForced = (branchEngine: BranchEngineModule, battle: LiveBattle | null | undefined, side: SideId, choices: (BranchSlotChoice | null)[]) =>
+  battle ? branchEngine.withShownNames(battle, side, choices) : choices;
 
 function useExecuteTurn(refs: BranchRefs, setters: BranchSetters, clearChoices: () => void) {
   const { streamsRef, battleStreamRef, branchEngineRef, choiceErrorsRef, executingRef, logRef, p1ChoicesRef, p2ChoicesRef } = refs;
@@ -110,6 +113,7 @@ function useExecuteForcedSide(refs: BranchRefs, setters: BranchSetters) {
       const turnNumber = battleStream.battle?.turn ?? 0;
       const battle = battleStream.battle;
       const start = battle ? turnStart(battle, logRef.current) : null;
+      const named = shownForced(branchEngine, battle, side, slotChoices);
       // A turn that paused for this switch keeps its dice on the battle: the replacement plays the rest with them.
       const result = await branchEngine.executeBranchChoices({
         streams,
@@ -135,7 +139,7 @@ function useExecuteForcedSide(refs: BranchRefs, setters: BranchSetters) {
         ...makeHistoryEntry(turnNumber, side === 'p1' ? command : '—', side === 'p2' ? command : '—', nextState),
         kind: 'forced' as const,
         forcedSide: side,
-        ...(side === 'p1' ? { p1SlotChoices: slotChoices } : { p2SlotChoices: slotChoices }),
+        ...(side === 'p1' ? { p1SlotChoices: named } : { p2SlotChoices: named }),
         ...(battle && start ? entryDice(result.dice, start, battle, logRef.current, nextState.p1ForceSwitch || nextState.p2ForceSwitch) : {}),
         serializedPosition: branchEngine.captureSerializedPosition(battleStream.battle),
       }]);

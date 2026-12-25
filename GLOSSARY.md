@@ -136,7 +136,7 @@ _Avoid_: forced replacement (in the lists; the code's `forced` entry kind keeps 
 What one Pokémon was told to do, as the app writes it: the gimmick before its move, an arrow and the target's Pokémon ("Tera Wood Hammer→Calyrex-Ice"), or an arrow and the Pokémon that comes in ("→ Dragonite"). A plus joins the two Pokémon of a doubles side and nothing else; the turns of a line written as text follow after ", then".
 
 **Shown name**:
-What a Pokémon is printed as. The engine's rows and lines, the cards and the turn dock's chip name the species of the body as it stands, its forme included ("→ Dragalge-Mega"). The lead picker, the dock's tray, the What-if section and the history's board cells print "Nickname (Species)" (`displayName`), and the species alone where the two read the same. The click text of the history and of a shared branch keeps the name its choice carries, which for a switch is the nickname.
+What a Pokémon is printed as. The engine's rows and lines, the cards and the turn dock's chip name the species of the body as it stands, its forme included ("→ Dragalge-Mega"). The lead picker, the dock's tray, the What-if section and the history's board cells print "Nickname (Species)" (`displayName`), and the species alone where the two read the same. The click text of the history and of a shared branch prints a switch the same way ("→ Nickname (Species)"), with the species the body had when it was clicked; a record without it prints the nickname.
 _Avoid_: the nickname alone for a switch in a line, a card or the dock's chip; "Dragalge (Mega)"
 
 **Line**:

@@ -68,8 +68,8 @@ export async function replayHistoryEntry(
   if (!resolved.ok) return resolved;
 
   const start = turnStart(battle, runtime.log);
-  const p1SlotChoices = entry.p1SlotChoices && branchEngine.withTargetNames(battle, 'p1', entry.p1SlotChoices);
-  const p2SlotChoices = entry.p2SlotChoices && branchEngine.withTargetNames(battle, 'p2', entry.p2SlotChoices);
+  const p1SlotChoices = entry.p1SlotChoices && branchEngine.withShownNames(battle, 'p1', entry.p1SlotChoices);
+  const p2SlotChoices = entry.p2SlotChoices && branchEngine.withShownNames(battle, 'p2', entry.p2SlotChoices);
   const result = await branchEngine.executeBranchChoices({
     streams: runtime.streams,
     log: runtime.log,
