@@ -2,7 +2,7 @@ import type { Battle, Pokemon } from '@pkmn/sim';
 import { boundaryEvent, randomCallMoves, type BoundaryEvent } from './ko-odds.ts';
 import { pairKoOdds } from './pair/odds.ts';
 import { accuracyRollReached } from './search/event-reach.ts';
-import { eventDefender, moveIdOf, type EventDefender } from './cell-defender.ts';
+import { eventDefender, moveIdOf, standingBody, standingSlot, type EventDefender } from './cell-defender.ts';
 import { shieldOf } from './pair/snapshot.ts';
 import { stopsHits } from './dex-facts/protect.ts';
 import { hitStaysOnVolatile } from './sim-ask/index.ts';
@@ -12,6 +12,7 @@ import { sideIndex, type RulesDex } from '@fulllifegames/replay-core';
 
 export interface CellEvent {
   side: 'p1' | 'p2';
+  slot: string;
   moveId: string;
   /** Protocol ident of the event's defender, e.g. "p2a: Medicham" (nickname). */
   defenderIdent: string;
@@ -51,14 +52,14 @@ function unpricedMovePlan(dex: RulesDex, move: DexMove): SideEventPlan {
   return { kind: 'skip' };
 }
 
-function pricedEvent(battle: Battle, side: 'p1' | 'p2', moveId: string, defender: Pokemon, event: BoundaryEvent, behindSubstitute: boolean): SideEventPlan {
-  const secondary = behindSubstitute ? [] : eventSecondaries(battle, `${side}a`, moveId, defender);
+function pricedEvent(battle: Battle, { side, slot }: Pick<CellEvent, 'side' | 'slot'>, moveId: string, defender: Pokemon, event: BoundaryEvent, behindSubstitute: boolean): SideEventPlan {
+  const secondary = behindSubstitute ? [] : eventSecondaries(battle, slot, moveId, defender);
   if (secondary === null) return { kind: 'fail' };
   const priced = !!secondary?.length && event.killFraction < 1;
   if (event.accuracy < 1 || (event.killFraction > 0 && event.killFraction < 1) || priced) {
     return {
       kind: 'event',
-      event: { side, moveId, defenderIdent: `${defender.side.id}a: ${defender.name}`, event, ...(secondary?.length ? { secondary } : {}) },
+      event: { side, slot, moveId, defenderIdent: `${standingSlot(defender.side)}: ${defender.name}`, event, ...(secondary?.length ? { secondary } : {}) },
     };
   }
   return { kind: 'skip' };
@@ -68,8 +69,8 @@ interface Hit { board: Battle; hitter: Pokemon; behindSubstitute: boolean }
 
 function hitFor(battle: Battle, own: number, attacker: Pokemon, moveId: string, found: EventDefender): Hit | null {
   const board = found.board ?? battle;
-  const hitter = found.board ? found.board.sides[own].active[0] : attacker;
-  if (!hitter || hitter.fainted) return null;
+  const hitter = found.board ? standingBody(found.board.sides[own]) : attacker;
+  if (!hitter) return null;
   const behindSubstitute = found.board !== undefined && !!found.body.volatiles['substitute'];
   const shielded = behindSubstitute ? !hitStaysOnVolatile(board, hitter, found.body, moveId, 'substitute') : defenderShielded(board, hitter, found.body, moveId);
   return shielded ? null : { board, hitter, behindSubstitute };
@@ -79,9 +80,8 @@ function planSideEvent(battle: Battle, side: 'p1' | 'p2', choice: string, oppCho
   const moveId = moveIdOf(choice)!;
   const own = sideIndex(side);
   const oppIndex = own === 0 ? 1 : 0;
-  const attacker = battle.sides[own].active[0];
-  if (!attacker || attacker.fainted) return { kind: 'fail' };
-  if (attackerPrevented(attacker)) return { kind: 'fail' };
+  const attacker = standingBody(battle.sides[own]);
+  if (!attacker || attackerPrevented(attacker)) return { kind: 'fail' };
 
   const found = eventDefender(battle, oppIndex, oppChoice, [attacker, moveId]);
   const hit = found && hitFor(battle, own, attacker, moveId, found);
@@ -96,7 +96,7 @@ function planSideEvent(battle: Battle, side: 'p1' | 'p2', choice: string, oppCho
     const [p1Choice, p2Choice] = side === 'p1' ? [choice, oppChoice] : [oppChoice, choice];
     if (!accuracyRollReached(battle, side, move.id, p1Choice, p2Choice)) return { kind: 'skip' };
   }
-  return pricedEvent(board, side, move.id, found.body, event, behindSubstitute);
+  return pricedEvent(board, { side, slot: attacker.getSlot() }, move.id, found.body, event, behindSubstitute);
 }
 
 export function planCellEvents(battle: Battle, p1Choice: string, p2Choice: string): CellEventPlan {
@@ -124,7 +124,7 @@ export function planCellEvents(battle: Battle, p1Choice: string, p2Choice: strin
 function eventMoveIndices(log: string[], events: CellEvent[]): Map<'p1' | 'p2', number> | null {
   const moveIndex = new Map<'p1' | 'p2', number>();
   for (const ev of events) {
-    const prefix = `|move|${ev.side}a:`;
+    const prefix = `|move|${ev.slot}:`;
     let found: number | null = null;
     for (let index = 0; index < log.length; index++) {
       if (log[index].startsWith(prefix)) {
@@ -161,7 +161,7 @@ function sideOutcome(
   ev: CellEvent,
   index: number,
 ): EventOutcome {
-  const missPrefix = `|-miss|${ev.side}a:`;
+  const missPrefix = `|-miss|${ev.slot}:`;
   if (log.some((line, at) => at > index && line.startsWith(missPrefix))) return 'miss';
   const other = events.find(entry => entry.side !== ev.side);
   const otherIndex = other ? moveIndex.get(other.side) : undefined;
@@ -172,7 +172,7 @@ function sideOutcome(
 function cutSides(log: string[], events: CellEvent[]): Map<'p1' | 'p2', string> | null {
   const cut = new Map<'p1' | 'p2', string>();
   for (const ev of events) {
-    const cants = log.filter(line => line.startsWith(`|cant|${ev.side}a:`));
+    const cants = log.filter(line => line.startsWith(`|cant|${ev.slot}:`));
     if (cants.length === 0) continue;
     const reason = cants[0].split('|')[3];
     const other = events.find(entry => entry.side !== ev.side);
@@ -214,13 +214,12 @@ export function classifyChild(log: string[], events: CellEvent[], dice?: readonl
 
 /** The first mover across the sampled children (a lone mover votes first: kill truncation); null on disagreement. */
 export function observeOrder(logs: string[][], events: CellEvent[]): 'p1' | 'p2' | null {
-  const sides = events.map(ev => ev.side);
   let vote: 'p1' | 'p2' | null = null;
   for (const log of logs) {
     let first: 'p1' | 'p2' | null = null;
     let firstIndex = Infinity;
-    for (const side of sides) {
-      const prefix = `|move|${side}a:`;
+    for (const { side, slot } of events) {
+      const prefix = `|move|${slot}:`;
       const index = log.findIndex(line => line.startsWith(prefix));
       if (index !== -1 && index < firstIndex) {
         firstIndex = index;

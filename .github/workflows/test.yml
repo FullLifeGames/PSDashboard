@@ -405,6 +405,7 @@ jobs:
               packages/eval-engine/test/team-builder.spec.ts
               packages/eval-engine/test/tree-orchestrator.verify-scenes.spec.ts
               packages/eval-engine/test/trend-probe-draws.spec.ts
+              packages/eval-engine/test/weaker-attacker-sweep.spec.ts
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -593,11 +594,13 @@ jobs:
               packages/eval-engine/test/likeliest-dice-sweep.spec.ts
               packages/eval-engine/test/plain-repeated-die-sweep.spec.ts
               packages/eval-engine/test/prover-helping-secondary-sweep.spec.ts
+              packages/eval-engine/test/weaker-attacker-sweep.spec.ts
               packages/replay-core/test/blocked-effects-sweep-2.spec.ts
           - part: 8
             files: >-
               packages/eval-engine/test/first-move.spec.ts
               packages/eval-engine/test/new-game-formats.spec.ts
+              packages/eval-engine/test/races-heal-sim.spec.ts
               packages/eval-engine/test/scripted-dice-parity.spec.ts
               packages/eval-engine/test/status-fix.spec.ts
               packages/replay-core/test/field-evidence-sweep.spec.ts

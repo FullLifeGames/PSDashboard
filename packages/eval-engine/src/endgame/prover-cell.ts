@@ -1,5 +1,6 @@
 import type { Battle } from '@pkmn/sim';
 import { sideIndex } from '@fulllifegames/replay-core';
+import { standingBody } from '../cell-defender.ts';
 import { positionBattle } from '../forward-model.ts';
 import type { ForcedWinCaveat } from '../types.ts';
 import type { EndgameChild } from './children.ts';
@@ -21,7 +22,7 @@ function survivedHit(root: Battle, cell: Cell, proofs: Proven[]): boolean {
   for (const side of ['p1', 'p2'] as const) {
     const choice = side === 'p1' ? cell.p1Choice : cell.p2Choice;
     if (!critable(root, choice)) continue;
-    const defender = root.sides[sideIndex(other(side))].active[0];
+    const defender = standingBody(root.sides[sideIndex(other(side))]);
     if (!defender) continue;
     for (const [index, child] of cell.children.entries()) {
       if (proofs[index].mass === 0) continue;

@@ -32,10 +32,28 @@ export function onlyHelpsMover(unfired: Battle, fired: Battle, mover: Side): boo
   }));
 }
 
-const tokensOf = (outcome: string, event: CellEvent): string[] => splitOutcome(outcome, event.secondary).tokens;
+function hpGap(unfired: Battle, fired: Battle, mover: Side): number {
+  const gaps = unfired.sides.flatMap((side, index) => side.pokemon.map((body, slot) => {
+    const change = fired.sides[index].pokemon[slot].hp - body.hp;
+    return index === sideIndex(mover) ? change : -change;
+  }));
+  return gaps.some(gap => gap < 0) ? Infinity : gaps.reduce((sum, gap) => sum + gap, 0);
+}
+
+type ClassKey = NonNullable<ReturnType<typeof splitClassKey>>;
+
+function effectsUnfired(fired: ClassKey, unfired: ClassKey, events: CellEvent[], side: Side): number | null {
+  if (unfired.order !== fired.order || unfired.outcomes.length !== fired.outcomes.length) return null;
+  const differing = fired.outcomes.flatMap((outcome, at) => (outcome === unfired.outcomes[at] ? [] : [at]));
+  if (differing.length !== 1 || events[differing[0]].side !== side) return null;
+  const [mine, plain] = [fired, unfired].map(({ outcomes }) => splitOutcome(outcomes[differing[0]], events[differing[0]].secondary));
+  const extra = mine.tokens.filter(token => !plain.tokens.includes(token));
+  if (mine.base !== 'hit-nokill' || plain.base !== 'hit-nokill' || extra.length === 0 || extra.length !== mine.tokens.length - plain.tokens.length) return null;
+  return plain.tokens.length;
+}
 
 /** Per child, the index of the child whose proof it takes over, or -1 when proven on its own; plain cells take none. */
-export function helpedSources(cell: Pick<EndgameChildren, 'children' | 'events'>, side: Side): number[] {
+export function helpedSources(cell: Pick<EndgameChildren, 'children' | 'events' | 'tree'>, side: Side): number[] {
   const sources = cell.children.map(() => -1);
   const parsed = cell.children.map(child => (child.key === undefined ? null : splitClassKey(child.key)));
   cell.children.forEach((child, index) => {
@@ -43,20 +61,16 @@ export function helpedSources(cell: Pick<EndgameChildren, 'children' | 'events'>
     if (!mine || mine.outcomes.length !== cell.events.length) return;
     let best = -1;
     let fewest = Infinity;
+    let nearest = Infinity;
+    const firedBattle = positionBattle(child.position);
     cell.children.forEach((sibling, other) => {
-      const theirs = parsed[other];
-      if (other === index || !theirs || theirs.order !== mine.order || theirs.outcomes.length !== mine.outcomes.length) return;
-      const differing = mine.outcomes.flatMap((outcome, at) => (outcome === theirs.outcomes[at] ? [] : [at]));
-      if (differing.length !== 1) return;
-      const event = cell.events[differing[0]];
-      if (event.side !== side) return;
-      const [fired, plain] = [splitOutcome(mine.outcomes[differing[0]], event.secondary), splitOutcome(theirs.outcomes[differing[0]], event.secondary)];
-      const extra = tokensOf(mine.outcomes[differing[0]], event).filter(token => !tokensOf(theirs.outcomes[differing[0]], event).includes(token));
-      if (fired.base !== 'hit-nokill' || plain.base !== 'hit-nokill' || extra.length === 0 || extra.length !== fired.tokens.length - plain.tokens.length) return;
-      if (plain.tokens.length >= fewest) return;
-      const firedBattle = positionBattle(child.position);
-      if (foeReadsStages(firedBattle, side) || !onlyHelpsMover(positionBattle(sibling.position), firedBattle, side)) return;
-      [best, fewest] = [other, plain.tokens.length];
+      const effects = parsed[other] && effectsUnfired(mine, parsed[other], cell.events, side);
+      if (effects === null || effects > fewest) return;
+      const unfiredBattle = positionBattle(sibling.position);
+      const gap = cell.tree ? hpGap(unfiredBattle, firedBattle, side) : 0;
+      if (gap === Infinity || (effects === fewest && gap >= nearest)) return;
+      if (foeReadsStages(firedBattle, side) || !onlyHelpsMover(unfiredBattle, firedBattle, side)) return;
+      [best, fewest, nearest] = [other, effects, gap];
     });
     sources[index] = best;
   });
