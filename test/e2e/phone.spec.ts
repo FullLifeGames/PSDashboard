@@ -141,6 +141,10 @@ test('a history entry with long clicks keeps its turn on one line', async ({ pag
   await expect(variationPanel(page)).toContainText('Turn 1', { timeout: 90_000 });
   const toggle = variationPanel(page).locator('.ps-history-toggle');
   if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
-  const heading = (await variationPanel(page).locator('strong', { hasText: 'Turn 1' }).first().boundingBox())!;
-  expect(heading.height, 'height of the turn heading').toBeLessThan(20);
+  const lines = await variationPanel(page).getByText('Turn 1', { exact: true }).evaluate(element => {
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    return new Set([...text.getClientRects()].map(rect => Math.round(rect.top))).size;
+  });
+  expect(lines, 'text lines of the turn heading').toBe(1);
 });
