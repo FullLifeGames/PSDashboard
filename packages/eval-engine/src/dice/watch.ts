@@ -173,7 +173,7 @@ function watchPicks(
     const before = watch.aim;
     const slot = slotOf(args[0]);
     watch.aim = slot === undefined ? null : { slot, moveId: moveIdOf(args[1]) };
-    if (watch.aim) watch.aimed.set(dieKey({ ...watch.aim, kind: 'random-target' }), String((args[1] as { target?: string } | null)?.target));
+    if (watch.aim) watch.aimed.set(dieKey({ ...watch.aim, kind: 'random-target' }), watch.battle.dex.moves.get(args[1] as string).target ?? '');
     return () => { watch.aim = before; };
   }));
   wrap(watch.battle, 'getRandomSwitchable', scoped('getRandomSwitchable'));
