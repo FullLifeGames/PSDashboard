@@ -129,13 +129,13 @@ describe.each(SIDES)('doubles, seen from %s: a claim is stopped when its attacke
   const name = side === 'p1' ? names[0] : names[1];
   const foe = side === 'p1' ? 'p2' : 'p1';
 
-  test('the premise: both claims stand without cell facts', () => {
+  test('the premise: both claims stand without cell facts and the note says their one text once', () => {
     const text = summaryOf(turn(doubles(), side, SEEN, SEEN));
     expect(text).toContain(`${name}'s U-turn→Zamazenta-Crowned + Tera Starstorm was an inaccuracy`);
-    expect(text).toContain('(True odds: Tera Starstorm→Zamazenta-Crowned kills ~4% of the time; Tera Starstorm→Zamazenta-Crowned kills ~4% of the time.)');
+    expect(text).toContain('(True odds: Tera Starstorm→Zamazenta-Crowned kills ~4% of the time.)');
   });
 
-  test('plain cells (the Wide Guard turns Tera Starstorm away, the turn-7 cells) drop the whole note (red before: said twice)', () => {
+  test('plain cells (the Wide Guard turns Tera Starstorm away, the turn-7 cells) drop the whole note', () => {
     const analysis = turn(doubles(), side, PLAIN, PLAIN);
     expect(analysis[side].hitStopped).toEqual({ played: true, best: true });
     expect(summaryOf(analysis)).not.toContain('True odds');
@@ -161,7 +161,9 @@ describe.each(SIDES)('doubles, seen from %s: a claim is stopped when its attacke
 
   test('one claim stopped, the other kept: the note names only the claim that still stands', () => {
     const kept = events(eventKey(side, 'b', 'terastarstorm', 'b', 'hit-nokill'), eventKey(side, 'b', 'terastarstorm', 'b', 'hit-kill'));
-    const text = summaryOf(turn(doubles(), side, kept, PLAIN));
+    const analysis = turn(doubles(), side, kept, PLAIN);
+    expect(analysis[side].hitStopped).toEqual({ played: true });
+    const text = summaryOf(analysis);
     expect(text).toContain('(True odds: Tera Starstorm→Zamazenta-Crowned kills ~4% of the time.)');
     expect(text.match(/Tera Starstorm→Zamazenta-Crowned kills/g)).toHaveLength(1);
   });

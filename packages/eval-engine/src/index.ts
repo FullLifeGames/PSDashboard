@@ -3,7 +3,7 @@
 export {
   analyzeTurn, PAYOFF_WINDOW, REGRET_THRESHOLD, TIER_THRESHOLDS, decidedSeenKey, forcedWinSeenKey, unansweredSeenKey,
   actedLabel, diffChoices, hiddenSlots, matchPlayedSide, phantomStayIn, playedSetupMove, referenceForSide, standInSlots, standsIn, swingStandsIn,
-  tiedReferenceRows, caughtWords, heldWords,
+  splitCombinedLabel, tiedReferenceRows, caughtWords, heldWords,
 } from './analysis.ts';
 export type {
   AnalyzeTurnParams, HeldSlot, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
@@ -13,11 +13,12 @@ export {
   notationSlotChoice, notationSideLabel, notationDice, switchChoiceKey, switchOptionKey, requiredChoicesForActiveSlots,
   branchSideChoicesReady, evalChoiceToSlotChoices, branchChoiceActive,
 } from './branch-choices.ts';
+export { clickText, displayName, shownTarget, unnamedTarget } from './click-text.ts';
 export type { BranchChoiceActive, BranchMoveModifier, BranchSlotChoice } from './branch-choices.ts';
 export {
   applyTargetCorrections, reconstructionReached, validateBranchRuntime, correctActivesFromProtocol,
   captureSerializedPosition, createBranchState, createBranchStateFromBattle, serializePreviewPosition,
-  annotateNicknames, executeBranchChoices, resolveSideChoices, reconstructBranchRuntime, adoptSerializedRuntime,
+  annotateNicknames, executeBranchChoices, resolveSideChoices, withShownNames, reconstructBranchRuntime, adoptSerializedRuntime,
 } from './branch-engine.ts';
 export type {
   BranchChoiceErrorLog, BranchDiceTurn, BranchExecuteResult, BranchFieldState, BranchMoveOption, BranchRuntime, BranchSimState,

@@ -1,4 +1,5 @@
 import type { BranchSlotChoice } from '../branch-choices.ts';
+import { livingNames, shownTarget } from '../click-text.ts';
 import type { BranchChoiceErrorLog, BranchExecuteResult, BranchRuntime, SimBattle, SimPokemon } from './types.ts';
 import type { PendingTurn } from '../dice/turn.ts';
 import type { DiceReport } from '../dice/types.ts';
@@ -76,6 +77,14 @@ function switchRank(battle: SimBattle, pokemon: SimPokemon, choice: Extract<Bran
   return exactName ? 3 : sameName ? 4 : -1;
 }
 
+function benchPick(battle: SimBattle, bench: readonly SimPokemon[], choice: Extract<BranchSlotChoice, { kind: 'switch' }>): number {
+  const ranked = bench.flatMap((pokemon, index) => {
+    const rank = pokemon.isActive || pokemon.fainted ? -1 : switchRank(battle, pokemon, choice);
+    return rank >= 0 ? [{ index, rank }] : [];
+  });
+  return ranked.reduce<{ index: number; rank: number } | undefined>((best, entry) => (!best || entry.rank < best.rank ? entry : best), undefined)?.index ?? -1;
+}
+
 function resolveSwitchSlotChoice(
   battle: SimBattle,
   side: 'p1' | 'p2',
@@ -87,12 +96,8 @@ function resolveSwitchSlotChoice(
   const held = heldBody(battle, sideIdx, activeSlot);
   if (held) return { ok: false, error: `${describePokemon(held)} is trapped and cannot switch out right now.` };
 
-  const ranked = bench.flatMap((pokemon, index) => {
-    const rank = pokemon.isActive || pokemon.fainted ? -1 : switchRank(battle, pokemon, choice);
-    return rank >= 0 ? [{ index, rank }] : [];
-  });
-  const picked = ranked.reduce<{ index: number; rank: number } | undefined>((best, entry) => (!best || entry.rank < best.rank ? entry : best), undefined);
-  if (picked) return { ok: true, command: `switch ${picked.index + 1}` };
+  const picked = benchPick(battle, bench, choice);
+  if (picked >= 0) return { ok: true, command: `switch ${picked + 1}` };
   const named = findByName(bench, pokemon => pokemon.name, choice.pokemonName);
   return { ok: false, error: `${named ? describePokemon(named) : choice.pokemonName} is no longer available to switch in.` };
 }
@@ -117,6 +122,21 @@ export function annotateNicknames(message: string, battle: SimBattle | null | un
     }
   }
   return annotated;
+}
+
+export function withShownNames(battle: SimBattle, side: 'p1' | 'p2', choices: readonly (BranchSlotChoice | null)[]): (BranchSlotChoice | null)[] {
+  const { active, pokemon } = battle.sides[sideIndex(side)];
+  return choices.map((choice, slot) => {
+    if (choice?.kind === 'switch') {
+      const body = pokemon[benchPick(battle, pokemon, choice)];
+      return body ? { ...choice, species: body.species.name } : choice;
+    }
+    if (choice?.kind !== 'move' || choice.targetLoc === undefined) return choice;
+    const target = active[slot]?.getAtLoc(choice.targetLoc);
+    if (!target) return choice;
+    const foes = livingNames(battle.sides[sideIndex(side)].foe.active);
+    return { ...choice, targetName: shownTarget(target.species.name, choice.targetLoc, foes) };
+  });
 }
 
 /** Resolves slot choices by identity (move ids, switch species) into the sim's index commands on the live request. */

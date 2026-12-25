@@ -484,7 +484,7 @@ const tray = () => within(document.querySelector('.ps-tray') as HTMLElement);
 describe('TurnDock, doubles', () => {
   test('a seeded position shows one chip per slot with the played choice and its origin', () => {
     render(<Harness base={simState('doubles')} played={DOUBLES_PLAYED} spies={{}} />);
-    expect(chip('P1A')).toHaveTextContent('Fake Out → P2B');
+    expect(chip('P1A')).toHaveTextContent('Fake Out→Tornadus');
     expect(chip('P1A')).toHaveAttribute('data-origin', 'played');
     expect(chip('P1B')).toHaveTextContent('Spore');
     expect(chip('P2A')).toHaveTextContent('→ Kingambit');

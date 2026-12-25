@@ -1,4 +1,4 @@
-import { actedLabel, dieKey, dieLabel, replacesText, winPctText, type DieWords, type EvalLine, type EvalResult, type LineChoice, type LineDie, type LineStep, type NoChoiceSlot } from '@fulllifegames/eval-engine';
+import { actedLabel, dieKey, dieLabel, replacesText, winPctText, type DieWords, type ForcedDie, type EvalLine, type EvalResult, type LineChoice, type LineDie, type LineStep, type NoChoiceSlot } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
 import { wordsOf } from './branch-dice';
 import type { WinPathsHost } from './win-paths-host';
@@ -223,20 +223,27 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
   const every: string[] = [];
   let actives: Actives = ctx.actives ?? { p1: [], p2: [] };
   let turn = ctx.turn;
+  let clicked: Partial<Record<Side, { view: LineSideView; choice: LineChoice }>> = {};
+  const rowOf = (die: ForcedDie) => {
+    const mover = clicked[die.name.slot.slice(0, 2) as Side];
+    return mover?.choice.slots.some(slot => slot?.kind === 'move' && slot.moveId === die.name.moveId) ? mover.view : null;
+  };
   line.steps.forEach((step, index) => {
     const words = wordsFor(ctx.rules, actives);
     const label = !step.replacement || index === 0 ? `T${turn++}` : '';
     const sides = (step.replacement === 'p1' ? ['p1'] : step.replacement === 'p2' ? ['p2'] : ['p1', 'p2']) as Side[];
     const views = sides.map((side): LineSideView => {
       const choice = side === 'p1' ? step.p1 : step.p2;
-      const chips = choice.slots.flatMap(slot => slot?.dice ?? []).flatMap(die => {
+      const chips: string[] = [];
+      for (const die of choice.slots.flatMap(slot => slot?.dice ?? [])) {
         const entry = step.dice.find(candidate => dieKey(candidate.die.name) === dieKey(die.name));
-        return entry?.shown ? [chipText(entry, wordsOfDie(entry, step, words))] : [];
-      });
+        if (entry?.shown) ((step.replacement && rowOf(die)?.chips) || chips).push(chipText(entry, wordsOfDie(entry, step, words)));
+      }
       const noChoice = index === 0 && side === line.side && line.for.includes('played') ? ctx.noChoice?.[side] : undefined;
       const shown = noChoice ? actedLabel(choice.label, noChoice.slots) : choice.label;
       return { side, player: ctx.playerNames[SIDE_INDEX[side]], text: `${step.replacement ? replacesText([choice.label]) : shown}${onlyChoiceNote(choice)}`, chips };
     });
+    if (!step.replacement) clicked = Object.fromEntries(views.map(view => [view.side, { view, choice: step[view.side] }]));
     // A replacement inside a turn plays on in the turn before it: its dice belong to that turn's number.
     for (const entry of step.dice) every.push(`${label || `T${turn - 1}`}: ${tooltipText(entry, wordsOfDie(entry, step, words))}`);
     if (ctx.doubles) views.forEach((view, at) => rows.push({ key: `${index}-${view.side}`, turn: at === 0 ? label : '', sides: [view], first: index === 0 }));

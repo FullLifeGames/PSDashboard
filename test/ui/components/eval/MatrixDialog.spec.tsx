@@ -307,7 +307,7 @@ describe('MatrixDialogButton', () => {
   });
 
   describe('a floor whose reply the table lists no column for', () => {
-    const unlisted = 'Tera + Precipice Blades + Sleep Powder → Calyrex-Shadow';
+    const unlisted = 'Tera Precipice Blades + Sleep Powder → Calyrex-Shadow';
     const withUnlisted = (scene: { result: EvalResult; analysis: TurnAnalysis }, side: 'p1' | 'p2', index: number) => {
       const { result, analysis } = scene;
       const rows = result.perSide[side].map((row, i) => (i === index ? { ...row, worstCase: -0.55, punishedBy: unlisted } : row));

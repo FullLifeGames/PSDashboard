@@ -119,13 +119,13 @@ export type StaticRuleset = 'standard' | 'vgc' | 'champions';
 
 /** Champions OU (singles), fitted on its own games; `boostsBiting` replaces `boosts`. */
 export const CHAMPIONS_FEATURE_WEIGHTS: Record<keyof EvalFeatures, number> = {
-  bodies: 121,
+  bodies: 160,
   boosts: 0,
-  hazards: 1.13,
+  hazards: 1.12,
   screens: 5,
   tailwind: 8,
   trickRoom: 10,
-  matchup: 210,
+  matchup: 221,
   coverage: 40,
   choiceMismatch: 40,
   sweepFastKo: 0,
@@ -134,7 +134,7 @@ export const CHAMPIONS_FEATURE_WEIGHTS: Record<keyof EvalFeatures, number> = {
   sweepSlowChip: 0,
   pairFocus: 0,
   pairRedirect: 0,
-  boostsBiting: 102,
+  boostsBiting: 141,
   statusFix: 0,
 };
 

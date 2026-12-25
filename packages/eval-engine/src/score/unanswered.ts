@@ -12,7 +12,7 @@ import {
   expectedHit, livingMons, moveFractionNow, threatGetter, usableSlots,
   type MatchupCache, type ThreatGetter,
 } from './threat.ts';
-import { absorbed, healProfile, lastBlows, lostToFirst, ppBudget, raceClocks, statusResidual, type HealProfile, type RaceClocks, type RaceSide } from './races.ts';
+import { healProfile, hitFinishes, lastBlows, lostToFirst, ppBudget, raceClocks, statusResidual, type HealProfile, type RaceClocks, type RaceSide } from './races.ts';
 
 
 interface ProfileContext {
@@ -54,15 +54,6 @@ export function flinchChip(battle: Battle, standing: Pokemon, enemy: Pokemon): n
   return best;
 }
 
-// A KO that needs the foe's burn or poison tick is no first hit: the tick comes after both moves.
-function firstTakesTie(sideA: RaceSide, sideB: RaceSide, clocks: RaceClocks, first: boolean): boolean {
-  if (!first || clocks.turnsA === Infinity) return false;
-  if (sideB.residual <= 0) return true;
-  const absorb = absorbed(sideB, sideA.frac + sideB.residual);
-  const earlier = (clocks.turnsA - 1) * (clocks.effFracA + sideB.residual);
-  return earlier + clocks.effFracA >= sideB.hp + lostToFirst(sideB, sideA.frac) + absorb - 1e-9;
-}
-
 function actsFirst(ctx: ProfileContext, mine: Pokemon, enemy: Pokemon, sideS: RaceSide, sideE: RaceSide, clocks: RaceClocks): boolean {
   const edge = priorityEdge({ threat: ctx.threat, a: mine, b: enemy, expected: true }, lastBlows(sideS, sideE, clocks));
   return movesFirst(mine, enemy, edge.a, edge.b, ctx.battle);
@@ -79,7 +70,7 @@ function beatsEntry(ctx: ProfileContext, standing: Pokemon, enemy: Pokemon): boo
   const clocks = raceClocks(sideS, sideE);
   if (clocks.turnsA < clocks.turnsB) return true;
   if (clocks.turnsB < clocks.turnsA) return false;
-  return firstTakesTie(sideS, sideE, clocks, actsFirst(ctx, standing, enemy, sideS, sideE, clocks));
+  return hitFinishes(sideS, sideE, clocks) && actsFirst(ctx, standing, enemy, sideS, sideE, clocks);
 }
 
 function sideProfile(ctx: ProfileContext, mine: Pokemon[], theirs: Pokemon[]): { full: string[]; entry: EntryUnanswered[] } {
@@ -107,7 +98,7 @@ function sweepClocks(ctx: ProfileContext, mon: Pokemon, theirs: Pokemon[], fresh
     const clocks = raceClocks(sideS, sideE);
     const first = actsFirst(ctx, mon, enemy, sideS, sideE, clocks);
     const wins = clocks.turnsA < clocks.turnsB ||
-      (clocks.turnsA === clocks.turnsB && firstTakesTie(sideS, sideE, clocks, first));
+      (clocks.turnsA === clocks.turnsB && first && hitFinishes(sideS, sideE, clocks));
     if (!wins) return { turns, chip, blocked: true };
     const hits = Math.max(0, clocks.turnsA - (first ? 1 : 0));
     turns += clocks.turnsA;

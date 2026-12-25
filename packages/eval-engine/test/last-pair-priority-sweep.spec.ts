@@ -97,11 +97,11 @@ function cacheOf(scene: Scene, threat: (attacker: Pokemon) => PairThreat): Match
   return Object.assign(createMatchupCache('standard'), { get: (key: string) => bySide[key.startsWith('p1:') ? 0 : 1] });
 }
 
-interface Frame { name: string; rates: Rates; foeExtra?: string[]; foeHp?: number; stage?: number; yesOrNo?: true; twoFoes?: true; laterTurns?: true; read: (scene: Scene, threat: (attacker: Pokemon) => PairThreat) => unknown }
+interface Frame { name: string; rates: Rates; foeExtra?: string[]; foeHp?: number; stage?: number; yesOrNo?: true; evenClocks?: true; twoFoes?: true; laterTurns?: true; read: (scene: Scene, threat: (attacker: Pokemon) => PairThreat) => unknown }
 
 const MATCHUP_FRAMES: Frame[] = [
   { name: 'the tie of a pair', rates: { user: 2, foe: 2 }, yesOrNo: true, read: (scene, threat) => matchupTerms(scene.battle, cacheOf(scene, threat)).matchup },
-  { name: 'a healer taken down before it heals', rates: { user: 0.4, foe: 0.6 }, foeExtra: ['softboiled'], foeHp: 0.3, read: (scene, threat) => matchupTerms(scene.battle, cacheOf(scene, threat)) },
+  { name: 'a healer taken down before it heals', rates: { user: 0.4, foe: 0.6 }, foeExtra: ['softboiled'], foeHp: 0.3, evenClocks: true, read: (scene, threat) => matchupTerms(scene.battle, cacheOf(scene, threat)) },
   { name: 'a sweep that rests on the tie', rates: { user: 0.7, foe: 1 }, stage: 1, read: (scene, threat) => sweepCells(scene.userSide, scene.battle, threat, new Set()) },
   { name: 'the fast cell of a sweep', rates: { user: 0.42, foe: 0.6 }, stage: 3, read: (scene, threat) => sweepCells(scene.userSide, scene.battle, threat, new Set()) },
 ];
@@ -225,9 +225,13 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
 
     function problemsOf(frame: Frame): string[] {
       return scenesOf.filter(({ id, acted }) => (!acted || view.doubles || !frame.twoFoes) && (acted || !frame.laterTurns || !firstTurnOnly(view.dex, id))).flatMap(({ id, against, userSide, acted }) => {
-        const scene = pairScene(view, id, against, userSide, ['splash'], frame.foeExtra ?? [], acted);
-        if (frame.stage) for (const body of scene.battle.sides[userSide].active) body!.boosts.atk = frame.stage;
-        if (frame.foeHp) for (const body of scene.battle.sides[1 - userSide].active) body!.sethp(Math.floor(body!.maxhp * frame.foeHp));
+        const boardOf = (): Scene => {
+          const built = pairScene(view, id, against, userSide, ['splash'], frame.foeExtra ?? [], acted);
+          if (frame.stage) for (const body of built.battle.sides[userSide].active) body!.boosts.atk = frame.stage;
+          if (frame.foeHp) for (const body of built.battle.sides[1 - userSide].active) body!.sethp(Math.floor(body!.maxhp * frame.foeHp));
+          return built;
+        };
+        const scene = boardOf();
         const foeMoves = against.filter(reply => moves.includes(reply));
         const foeFinishes = foeMoves.length > 0 && frame.rates.foe >= 1;
         const read = (flags: [Flags, Flags]): string => JSON.stringify(frame.read(scene, scene.threatWith(flags, frame.rates)));
@@ -237,7 +241,13 @@ describe('a priority move that waits on the foe\'s choice is a guess, held to th
         const guess = verdict === 'waits' && !foeFinishes;
         const lead = foeFinishes ? leadOver(id, foeMoves) : 1;
         const [firm, spent] = flagged(verdict, lead, foeFinishes);
-        const expected = guess && frame.yesOrNo ? '0' : firm ? read([FIRM, NONE]) : spent ? read([NONE, FIRM]) : slow;
+        const speedTie = (): string => {
+          const tied = boardOf();
+          pace(tied.battle, userSide, 'tied', false);
+          return JSON.stringify(frame.read(tied, tied.threatWith([NONE, NONE], frame.rates)));
+        };
+        const guessed = frame.yesOrNo ? () => '0' : frame.evenClocks && !foeMoves.length ? speedTie : undefined;
+        const expected = guess && guessed ? guessed() : firm ? read([FIRM, NONE]) : spent ? read([NONE, FIRM]) : slow;
         const got = read([[id], foeMoves]);
         return got === expected ? [] : [`${id} of side ${userSide}${acted ? ' after its first turn' : ''} against ${against.join('+')}: ${got} instead of ${expected}`];
       });

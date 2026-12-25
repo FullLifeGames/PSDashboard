@@ -226,6 +226,7 @@ value chanceGapText
 value chanceRolled
 value checkEngine
 value checkGameTeams
+value clickText
 value computeBlunders
 value computeRead
 value configureSearchBudget
@@ -243,6 +244,7 @@ value diceEventTurns
 value dieKey
 value dieLabel
 value diffChoices
+value displayName
 value endgameScope
 value engineOptions
 value engineRequestFor
@@ -329,6 +331,7 @@ value selectProbeCombos
 value serializeLiveBattle
 value serializePreviewPosition
 value shownAttribution
+value shownTarget
 value sightedHp
 value sightedHpAt
 value simFastStatus
@@ -337,6 +340,7 @@ value snapshotMoveTypes
 value snapshotSimFacts
 value solveEndgame
 value speciesAfterTeraClick
+value splitCombinedLabel
 value standInSlots
 value standsIn
 value startGameLog
@@ -352,6 +356,7 @@ value teraKey
 value tieName
 value tiedReferenceRows
 value unansweredSeenKey
+value unnamedTarget
 value validateBranchRuntime
 value validateEngineResponse
 value winDeltaText
@@ -359,4 +364,5 @@ value winPaths
 value winPctText
 value winPercent
 value winProbability
+value withShownNames
 value worstAnswer

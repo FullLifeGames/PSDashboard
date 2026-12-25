@@ -95,6 +95,7 @@ export interface SideAnalysis {
   prevented?: string;
   /** KO'd before it acted: `played` is a charitable stand-in ("stayed in"); risk framing stays off. */
   neverActed?: boolean;
+  fallenName?: string;
   /** Doubles: the per-slot actions this side actually took. */
   playedSlots?: (PlayedAction | null)[];
   /** Doubles: the slots with no logged action and why; `played` fills them with a stand-in, never a play. */

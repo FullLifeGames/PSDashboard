@@ -2,7 +2,7 @@
 export {
   applyTargetCorrections, reconstructionReached, validateBranchRuntime, correctActivesFromProtocol,
   captureSerializedPosition, createBranchState, createBranchStateFromBattle, serializePreviewPosition,
-  annotateNicknames, executeBranchChoices, resolveSideChoices, reconstructBranchRuntime, adoptSerializedRuntime,
+  annotateNicknames, executeBranchChoices, resolveSideChoices, withShownNames, reconstructBranchRuntime, adoptSerializedRuntime,
   loadSimMods, loadSimModsFor, startGameLog, checkGameTeams, bringRequestOf, loggedDiceAt, loggedTurnDice, offeredDice, offeredEndDice, offeredOrderDice, secondariesIn,
 } from '@fulllifegames/eval-engine';
 export type {

@@ -1,6 +1,7 @@
 import { test, expect, describe } from 'vitest';
 import { fetchSmogonSetAssumptions } from '../../src/lib/smogon-sets';
 import { collectGarbage } from './collect-garbage';
+import natDexResponses from './fixtures/smogon-natdex.json';
 import { enrichPokemonInfo, unknownEvs, type RevealedPokemonInfo } from '@fulllifegames/replay-core';
 
 const sampleInfo: RevealedPokemonInfo = {
@@ -325,5 +326,43 @@ describe('Smogon set assumptions', () => {
       'Ice Spinner',
       'Close Combat',
     ]);
+  });
+
+});
+
+describe('the set files of a National Dex format', () => {
+  const asked = async (formatId: string) => {
+    const files: string[] = [];
+    await fetchSmogonSetAssumptions({
+      formatId, species: ['Kyurem'],
+      fetcher: async (url: string) => {
+        files.push(url.replace(/^.*\/sets\/|\.json$/g, ''));
+        return { ok: false, status: 404, json: async () => { throw new Error('404'); } } as unknown as Response;
+      },
+    });
+    return files;
+  };
+  const natDex = (gen: string) => [`${gen}nationaldex`, `${gen}nationaldexubers`, `${gen}ou`, `${gen}ubers`];
+
+  test.each([
+    ['gen9natdexdraft', ['gen9natdexdraft', ...natDex('gen9')]],
+    ['gen8natdexdraft', ['gen8natdexdraft', ...natDex('gen8')]],
+    ['gen9nationaldex', natDex('gen9')],
+    ['gen7nationaldex', natDex('gen7')],
+    ['gen9nationaldexubers', ['gen9nationaldexubers', 'gen9nationaldex', 'gen9ou', 'gen9ubers']],
+    ['gen9nationaldexdoubles', ['gen9nationaldexdoubles', 'gen9nationaldex', 'gen9nationaldexubers', 'gen9doublesubers']],
+    ['gen9natdexdoublesdraft', ['gen9nationaldexdoubles', 'gen9nationaldex', 'gen9nationaldexubers', 'gen9doublesubers']],
+  ])('%s asks the National Dex sets of its generation before OU and Ubers', async (formatId, files) => {
+    expect(await asked(formatId)).toEqual(files);
+  });
+
+  test('a National Dex format reads the published set of a species Generation 9 left out', async () => {
+    const fetcher = async (url: string) => {
+      const file = (natDexResponses as Record<string, unknown>)[url.replace('https://data.pkmn.cc/', '')];
+      return { ok: !!file, status: file ? 200 : 404, json: async () => file } as unknown as Response;
+    };
+    const assumptions = await fetchSmogonSetAssumptions({ formatId: 'gen9natdexdraft', species: ['Zygarde'], fetcher });
+    expect(assumptions?.pokemon.zygarde?.sourceDetail).toBe('Smogon sets gen9nationaldexubers');
+    expect(assumptions?.pokemon.zygarde?.moves.map(move => move.value)).toEqual(['Coil', 'Glare', 'Thousand Arrows', 'Rest']);
   });
 });

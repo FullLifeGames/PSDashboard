@@ -42,12 +42,12 @@ describe('the engine protocol ("1a 2a 3a 4a 5a 6a")', () => {
       { choice: 'move closecombat', label: 'Close Combat' },
       { choice: 'switch 5', label: '→ Mandibuzz' },
       { choice: 'move uturn > switch 3', label: 'U-turn → Kyurem' },
-      { choice: 'move 1 1 terastallize, move 2 -1', label: 'Tera + Heat Wave → Rillaboom + Protect' },
+      { choice: 'move 1 1 terastallize, move 2 -1', label: 'Tera Heat Wave → Rillaboom + Protect' },
     ])).toEqual([
       { id: 'move closecombat', label: 'Close Combat', command: 'move closecombat' },
       { id: 'switch 5', label: '→ Mandibuzz', command: 'switch 5' },
       { id: 'move uturn > switch 3', label: 'U-turn → Kyurem', command: 'move uturn', then: 'switch 3' },
-      { id: 'move 1 1 terastallize, move 2 -1', label: 'Tera + Heat Wave → Rillaboom + Protect', command: 'move 1 1 terastallize, move 2 -1' },
+      { id: 'move 1 1 terastallize, move 2 -1', label: 'Tera Heat Wave → Rillaboom + Protect', command: 'move 1 1 terastallize, move 2 -1' },
     ]);
   });
 

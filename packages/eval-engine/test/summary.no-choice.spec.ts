@@ -98,3 +98,41 @@ describe('a turn whose slot was held names the Pokémon from the slot names', ()
     expect(summarizeTurn(analysis, NAMES)).toContain('(Its partner flinched; graded on the visible slot.)');
   });
 });
+
+describe('the card of a singles side that fell before it moved names its Pokémon', () => {
+  const stayIn = choice('move toxic', 'stayed in (KO’d before acting)', -0.2);
+  const better = choice('move grassyglide', 'Grassy Glide', 0.1);
+  const names = { p1: ['Rillaboom'], p2: ['Medicham-Mega'] };
+  const fallen = (fields: Partial<SideAnalysis>) => side({ played: stayIn, best: better, neverActed: true, ...fields });
+
+  test('smogtours-gen9ou-751543 turn 25: the inaccuracy', () => {
+    const text = summarizeTurn(turn(fallen({ tier: 'inaccuracy', regret: 0.28 }), side(), 'quiet'), NAMES, names);
+    expect(text).toContain('Rillaboom was knocked out before it moved, so the log shows no choice; staying in 41%, Grassy Glide was slightly better (55%).');
+    expect(text).not.toContain(stayIn.label);
+  });
+
+  test('smogtours-gen6ou-649664 turn 23: the equilibrium sentence', () => {
+    const text = summarizeTurn(turn(side(), fallen({ forcedMix: { label: 'Zen Headbutt', weight: 0.95 } }), 'quiet'), NAMES, names);
+    expect(text).toContain('here (95%), but Medicham-Mega was knocked out before it moved, so the log shows no choice.');
+    expect(text).not.toContain('Beta was knocked out');
+  });
+
+  test.each([
+    ['Doubles OU', ['Orthworm', 'Incineroar']],
+    ['VGC', ['Orthworm', 'Calyrex-Ice']],
+    ['Champions VGC', ['Orthworm', 'Sinistcha']],
+  ])('%s: a fallen slot keeps the words it had', (_game, slots) => {
+    const doubles = side({
+      played: choice('move protect, move protect', 'Protect', -0.2), noChoiceSlots: [{ slot: 0, reason: 'fell' }],
+      forcedMix: { label: 'Tailwind + Protect', weight: 0.9 },
+    });
+    const text = summarizeTurn(turn(doubles, side()), NAMES, { p1: slots });
+    expect(text).toContain('but Protect came instead (Orthworm was knocked out before it moved, so the log shows no choice).');
+  });
+
+  test('a Champions OU side that moved keeps its words', () => {
+    const moved = side({ played: choice('move surf', 'Surf', -0.2), best: better, regret: 0.28, tier: 'inaccuracy' });
+    const text = summarizeTurn(turn(moved, side(), 'quiet'), NAMES, names);
+    expect(text).toContain("komeiji5's Surf was an inaccuracy; Grassy Glide was slightly better (55% vs 41%).");
+  });
+});

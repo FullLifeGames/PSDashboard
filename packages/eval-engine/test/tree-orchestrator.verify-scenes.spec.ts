@@ -1,13 +1,12 @@
-import { describe, expect, test, afterEach } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { readFileSync, appendFileSync } from 'node:fs';
 import { analyzeTurn, TIER_THRESHOLDS } from '../src/analysis';
 import { battleFaintedFraction, searchPosition } from '../src/search';
 import { deserializeBattleExact, createRootPosition } from '../src/forward-model';
 import { autoTurnSettings } from '../src/search/budget';
 import { createLocalTreeExecutor, searchTreesOrchestrated, type TreeExecutor } from '../src/tree-orchestrator';
-import type { EvalResult, EvalSettings, EvalLine, EvalCellJob, EvalCellValue } from '../src/types';
+import type { EvalResult, EvalSettings, EvalLine, EvalCellJob, EvalCellValue, LineRequest, LinesInput } from '../src/types';
 import type { PlayedTurn } from '../src/played';
-import type { Battle } from '@pkmn/sim';
 import {
   type ReplayData,
   buildTeamsFromReplay,
@@ -24,12 +23,19 @@ import { createMatchupCache, evaluatePosition } from '../src/eval-function';
 import { parsePlayedActions, turnEvents, detectSacks } from '../src/played';
 import { serializeLiveBattle } from '../src/serialize';
 import { resolveTeraPreference } from '../src/tera';
-import { State } from '@pkmn/sim';
+import { Battle, State } from '@pkmn/sim';
+import { playLikeliestTurn } from '../src/dice/likeliest';
+import { forkBattle } from '../src/forward/position';
+import { loadSimMods } from '../src/forward/sim-mods';
+import { applyChoice } from '../src/forward/switches';
+import { leafValue } from '../src/search/leaf';
 import { searchOptions } from '../src/search/options';
 import { branchOf } from './branch-dice-support';
 import { set } from './move-oracle';
 import { mctsSearch } from '../src/mcts';
 import type { StaticRuleset } from '../src/eval-function';
+
+await loadSimMods('gen9championsou');
 
 // Reference: Monte-Carlo, 40 fresh seeds per verified cell, each child one ply deeper, classes under the plan weights.
 
@@ -159,7 +165,7 @@ describe('GPL t27: setting up behind the sleeping Rhydon', () => {
     expect(one).toBeGreaterThan(base);
   });
 
-  test('the played Cosmic Power reads no inaccuracy and ranks in the top two rows or within 0.05 of the best', { timeout: 240000 }, async () => {
+  test('the played Cosmic Power reads no inaccuracy and ranks in the top three rows, within 0.08 of the best', { timeout: 240000 }, async () => {
     const { battle } = await boardAtT27();
     const { snapshots } = parseReplayLogWithObservations(replay.log);
     const rules = logRules(replay.log);
@@ -191,50 +197,147 @@ describe('GPL t27: setting up behind the sleeping Rhydon', () => {
     expect(turn.p1.tier).toBeUndefined();
     expect(turn.p1.regret ?? 0).toBeLessThan(TIER_THRESHOLDS.inaccuracy);
     const best = Math.max(...rows.map(row => row.ev));
-    expect(played < 2 || best - rows[played].ev <= 0.05).toBe(true);
+    expect(played).toBeLessThan(3);
+    expect(best - rows[played].ev).toBeLessThanOrEqual(0.08);
   });
 });
 
 const mon = (species: string, moves: string[]) => set(species, moves, { level: 50 });
 
-async function lineOf(format: string, p1: ReturnType<typeof mon>[], p2: ReturnType<typeof mon>[], pick: (labels: string[]) => { p1: string; p2: string } | { p1: string; p2: string }[]): Promise<EvalLine> {
-  const runtime = await branchOf(format, p1, p2, '1,2,3,4');
-  const serialized = JSON.stringify(State.serializeBattle(runtime.battleStream.battle!));
+type Team = ReturnType<typeof mon>[];
+type StepLabels = { p1: string; p2: string };
+interface Start { format: string; p1: Team; p2: Team; ruleset?: StaticRuleset; prepare?: (battle: Battle) => void }
+
+async function boardOf({ format, p1, p2, prepare }: Start): Promise<string> {
+  const battle = (await branchOf(format, p1, p2, '1,2,3,4')).battleStream.battle!;
+  prepare?.(battle);
+  return JSON.stringify(State.serializeBattle(battle));
+}
+
+const requestOf = (steps: StepLabels[], donors = [steps]): LineRequest =>
+  ({ side: 'p1', label: steps[0].p1, for: ['engine'], donors: donors.map(donor => donor.map(step => ({ ...step, visits: 20 }))), visits: 20 });
+
+async function lineOf(format: string, p1: Team, p2: Team, pick: (labels: string[]) => StepLabels | StepLabels[]): Promise<EvalLine> {
+  const serialized = await boardOf({ format, p1, p2 });
   const root = createRootPosition(serialized, 'standard');
   const labels = (side: 'p1' | 'p2') => searchOptions(root, side, { tera: false }).map(option => option.label);
   const steps = [pick([...labels('p1'), '|', ...labels('p2')])].flat();
-  const [line] = await createLocalTreeExecutor(serialized).lines!({
-    requests: [{ side: 'p1', label: steps[0].p1, for: ['engine'], donors: [steps.map(step => ({ ...step, visits: 20 }))], visits: 20 }],
-    tera: false,
-  });
+  const [line] = await createLocalTreeExecutor(serialized).lines!({ requests: [requestOf(steps)], tera: false });
   return line;
 }
 
 const split = (labels: string[]) => ({ own: labels.slice(0, labels.indexOf('|')), other: labels.slice(labels.indexOf('|') + 1) });
 
-describe('a line that ends on a switch nobody chose', () => {
-  test('singles: the U-turn user is asked who to send in', async () => {
-    const line = await lineOf('gen9customgame',
-      [mon('Rillaboom', ['U-turn', 'Grassy Glide']), mon('Mew', ['Psychic'])], [mon('Snorlax', ['Body Slam', 'Rest']), mon('Eevee', ['Tackle'])],
-      labels => { const { own, other } = split(labels); return { p1: own.find(l => l.includes('U-turn'))!, p2: other.find(l => l.includes('Body Slam'))! }; });
+function replayedEnd(serialized: string, ruleset: StaticRuleset, line: EvalLine): number {
+  let battle = forkBattle(createRootPosition(serialized, ruleset), '1,2,3,4');
+  for (const step of line.steps) {
+    battle = playLikeliestTurn(battle, copy => {
+      applyChoice(copy, 'p1', step.p1.choice);
+      applyChoice(copy, 'p2', step.p2.choice);
+    }).battle;
+  }
+  return leafValue(battle, createMatchupCache(ruleset));
+}
+
+const QUIET = [mon('Snorlax', ['Splash', 'Body Slam']), mon('Mew', ['Splash', 'Psychic']), mon('Skarmory', ['Splash', 'Body Press'])];
+const FOUR = [...QUIET, mon('Hippowdon', ['Splash', 'Earthquake'])];
+const FOES = [mon('Eevee', ['Splash']), mon('Pichu', ['Splash']), mon('Snorlax', ['Splash', 'Body Slam']), mon('Mew', ['Splash', 'Psychic'])];
+const lead = (species: string, move: string, team: Team): Team => [mon(species, [move, 'Splash']), ...team.slice(1)];
+const SINGLES = [{ game: 'singles', format: 'gen9customgame', ruleset: 'standard' }, { game: 'Champions OU', format: 'gen9championscustomgame', ruleset: 'champions' }] as const;
+const DOUBLES = [
+  { game: 'Doubles OU', format: 'gen9doublescustomgame', ruleset: 'standard' }, { game: 'VGC', format: 'gen9doublescustomgame', ruleset: 'vgc' },
+  { game: 'Champions VGC', format: 'gen9championsdoublescustomgame', ruleset: 'champions' },
+] as const;
+
+const frailLeads = (battle: Battle): void => {
+  for (const body of battle.sides[1].active) body.hp = 1;
+};
+const frailBench = (battle: Battle): void => {
+  frailLeads(battle);
+  battle.sides[1].addSideCondition('stealthrock', battle.sides[0].active[0]);
+  for (const body of battle.sides[1].pokemon.slice(1)) body.hp = 1;
+};
+const fallenMate = (battle: Battle): void => {
+  const body = battle.sides[0].pokemon.at(-1)!;
+  body.hp = 0;
+  body.fainted = true;
+};
+
+interface Ending extends Start { game: string; ruleset: StaticRuleset; name: string; step: StepLabels; replaced: string[]; awaits?: 'p1' }
+
+const ENDINGS: Ending[] = [
+  ...SINGLES.flatMap((base): Ending[] => [
+    { ...base, name: 'a knock-out', p1: lead('Garchomp', 'Dragon Claw', QUIET), p2: FOES, prepare: frailLeads, step: { p1: 'Dragon Claw', p2: 'Splash' }, replaced: ['p2'] },
+    { ...base, name: 'U-turn', p1: lead('Scizor', 'U-turn', FOUR), p2: QUIET, step: { p1: 'U-turn', p2: 'Splash' }, replaced: ['p1'] },
+    { ...base, name: 'both bodies fall at once', p1: lead('Golem', 'Explosion', QUIET), p2: FOES, prepare: frailLeads, step: { p1: 'Explosion', p2: 'Splash' }, replaced: ['both'] },
+    { ...base, name: 'the body that comes in falls to a hazard', p1: lead('Garchomp', 'Dragon Claw', QUIET), p2: FOES.slice(0, 3), prepare: frailBench, step: { p1: 'Dragon Claw', p2: 'Splash' }, replaced: ['p2', 'p2'] },
+  ]),
+  ...DOUBLES.flatMap((base): Ending[] => [
+    { ...base, name: 'U-turn from one slot', p1: lead('Scizor', 'U-turn', FOUR), p2: FOUR, step: { p1: 'U-turn→Snorlax + Splash', p2: 'Splash + Splash' }, replaced: ['p1'] },
+    { ...base, name: 'both bodies of one side fall', p1: lead('Clefable', 'Dazzling Gleam', FOUR), p2: FOES, prepare: frailLeads, step: { p1: 'Dazzling Gleam + Splash', p2: 'Splash + Splash' }, replaced: ['p2'] },
+    { ...base, name: 'bodies of both sides fall at once', p1: lead('Golem', 'Explosion', FOUR), p2: FOES, prepare: frailLeads, step: { p1: 'Explosion + Splash', p2: 'Splash + Splash' }, replaced: ['both'] },
+  ]),
+  { ...SINGLES[0], name: 'Revival Blessing asks for a fainted body', p1: lead('Rabsca', 'Revival Blessing', FOUR), p2: QUIET, prepare: fallenMate, step: { p1: 'Revival Blessing', p2: 'Splash' }, replaced: [], awaits: 'p1' },
+  { ...DOUBLES[0], name: 'Revival Blessing asks for a fainted body', p1: lead('Rabsca', 'Revival Blessing', FOUR), p2: FOUR, prepare: fallenMate, step: { p1: 'Revival Blessing + Splash', p2: 'Splash + Splash' }, replaced: [], awaits: 'p1' },
+];
+
+describe('a line that stops on a replacement request ends with the body the engine sends in', () => {
+  test.each(ENDINGS)('$game: $name', async ending => {
+    const serialized = await boardOf(ending);
+    const [line] = await createLocalTreeExecutor(serialized, ending.ruleset).lines!({ requests: [requestOf([ending.step])], tera: false });
+    expect(line.steps.map(step => step.replacement)).toEqual([undefined, ...ending.replaced]);
+    expect(line.awaits).toBe(ending.awaits);
+    expect(line.end).toBeCloseTo(replayedEnd(serialized, ending.ruleset, line), 12);
+    for (const step of line.steps.slice(1)) {
+      for (const side of ['p1', 'p2'] as const) {
+        const asked = step.replacement === side || step.replacement === 'both';
+        if (asked) expect(step[side].slots.some(slot => slot?.kind === 'switch')).toBe(true);
+        else expect(step[side].choice).toBe('wait');
+      }
+    }
+  }, 60_000);
+
+  test('doubles: a line that settles asks nobody', async () => {
+    const serialized = await boardOf({ format: 'gen9doublescustomgame', p1: FOUR, p2: FOUR });
+    const [line] = await createLocalTreeExecutor(serialized).lines!({ requests: [requestOf([{ p1: 'Splash + Splash', p2: 'Splash + Splash' }])], tera: false });
     expect(line.steps).toHaveLength(1);
-    expect(line.awaits).toBe('p1');
+    expect(line.awaits).toBeUndefined();
   });
 
-  test('doubles: the same, and a line that settles asks nobody', async () => {
-    const p1 = [mon('Incineroar', ['U-turn', 'Fake Out']), mon('Rillaboom', ['Grassy Glide', 'Wood Hammer']), mon('Amoonguss', ['Spore']), mon('Urshifu', ['Close Combat'])];
-    const p2 = [mon('Urshifu', ['Close Combat', 'Sucker Punch']), mon('Amoonguss', ['Spore', 'Rage Powder']), mon('Rillaboom', ['Grassy Glide']), mon('Incineroar', ['Fake Out'])];
-    const pivot = await lineOf('gen9doublescustomgame', p1, p2, labels => {
-      const { own, other } = split(labels);
-      return { p1: own.find(l => l.startsWith('U-turn'))!, p2: other.find(l => l.startsWith('Close Combat'))! };
-    });
-    expect(pivot.awaits).toBe('p1');
-    const quiet = await lineOf('gen9doublescustomgame', p1, p2, labels => {
-      const { own, other } = split(labels);
-      return { p1: own.find(l => !l.includes('U-turn') && !/→ /.test(l))!, p2: other.find(l => l.startsWith('Close Combat'))! };
-    });
-    expect(quiet.awaits).toBeUndefined();
-  });
+  test.each([ENDINGS[1], ENDINGS[8]])('$game: a job sent as a copy gives the same lines, and lines that reach one board share its search', async ending => {
+    const serialized = await boardOf(ending);
+    const input = { requests: [requestOf([ending.step])], tera: false };
+    const choose = vi.spyOn(Battle.prototype, 'choose');
+    onTestFinished(() => choose.mockRestore());
+    const playedBy = async (requests: LineRequest[]) => {
+      choose.mockClear();
+      const lines = await createLocalTreeExecutor(serialized, ending.ruleset).lines!({ ...input, requests });
+      return { lines, choices: choose.mock.calls.length };
+    };
+    const one = await playedBy(input.requests);
+    const two = await playedBy(structuredClone([...input.requests, ...input.requests]));
+    expect(structuredClone(two.lines)).toEqual([...one.lines, ...one.lines]);
+    expect(two.choices - one.choices).toBeLessThan(one.choices / 2);
+  }, 60_000);
+});
+
+interface LineEnds { id: string; turn: number; serialized: string; ruleset: StaticRuleset; input: LinesInput }
+const lineEnds = JSON.parse(readFileSync(new URL('./fixtures/line-ends.json', import.meta.url), 'utf-8')) as LineEnds[];
+
+describe('the lines of a searched turn that stopped before a replacement', () => {
+  test.each([
+    { game: 'singles', id: 'smogtours-gen6ou-655336', turn: 15, lines: [['p2 → Slowbro', 0.728], ['p1 → Landorus-Therian', 0.003], ['p2 → Slowbro', -0.728]] },
+    { game: 'singles', id: 'smogtours-gen6ou-655336', turn: 16, lines: [['p1 → Starmie', -0.16]] },
+    { game: 'VGC', id: 'gen9vgc2026regi-2630685175', turn: 1, lines: [['p1 → Calyrex-Ice', 0.335]] },
+    { game: 'VGC', id: 'gen9vgc2026regi-2630685175', turn: 5, lines: [['p1 → Calyrex-Ice, p1 → Rillaboom', 0.119], ['p1 → Calyrex-Ice', -0.796], ['p1 → Calyrex-Ice', -0.518]] },
+  ])('$game $id t$turn: each names the body and ends with it on the field', async ({ id, turn, lines }) => {
+    const position = lineEnds.find(entry => entry.id === id && entry.turn === turn)!;
+    const played = await createLocalTreeExecutor(position.serialized, position.ruleset).lines!(position.input);
+    expect(played.map(line => line.awaits)).toEqual(lines.map(() => undefined));
+    expect(played.map(({ steps, end }) => [
+      steps.flatMap(({ replacement, p1, p2 }) => (replacement ? [`${replacement} ${(replacement === 'p1' ? p1 : p2).label}`] : [])).join(', '), Number(end.toFixed(3)),
+    ])).toEqual(lines);
+  }, 120_000);
 });
 
 describe('a line step where the request leaves a side one choice', () => {

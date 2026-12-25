@@ -1,4 +1,5 @@
 import { Battle, BattleStreams, Teams } from '@pkmn/sim';
+import { livingNames, shownTarget } from '../click-text.ts';
 import type { ID, PokemonSet } from '@pkmn/sim';
 import type { BranchSlotChoice } from '../branch-choices.ts';
 import { serializeBattleStable } from '../forward-model.ts';
@@ -121,6 +122,7 @@ function buildTargetOptions(
         activeSlot: target.position,
         name: target.name,
         species: target.species.name,
+        shown: shownTarget(target.species.name, targetLoc, livingNames(active.side.foe.active)),
         hpPercent: shownPercent(target),
       };
     })

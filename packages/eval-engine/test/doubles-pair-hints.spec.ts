@@ -7,7 +7,8 @@ import { coreOf } from '../src/rank';
 import { combinedOptionHints, redirectsFoes, shieldsFromHits, singlesOptionHints } from '../src/search/hints';
 import { searchOptions } from '../src/search/options';
 import { lightOptions } from '../src/search/verify-cell';
-import { boostedFraction, pairThreat, singleMoveFraction } from '../src/score/threat';
+import { DamageContext } from '../src/score/damage-context';
+import { boostedFraction, moveFractionNow, pairThreat, singleMoveFraction } from '../src/score/threat';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 
@@ -231,8 +232,8 @@ const GARCHOMP = () => mon('Garchomp', ['Dragon Claw', 'Earthquake', 'Rock Slide
 const hits = (battle: Battle, id: string, spread: boolean) => {
   const [body, foes] = [battle.sides[0].active[0]!, battle.sides[1].active];
   return spread
-    ? foes.reduce((sum, foe) => sum + singleMoveFraction(body, foe!, id, battle), 0)
-    : singleMoveFraction(body, foes[0]!, id, battle);
+    ? foes.reduce((sum, foe) => sum + moveFractionNow(body, foe!, id, new DamageContext(battle)), 0)
+    : moveFractionNow(body, foes[0]!, id, new DamageContext(battle));
 };
 const board = () => battleOf(CHAMPIONS_DOUBLES,
   [CHARIZARD(), GHOLDENGO(), SNEASLER(), GARCHOMP()],

@@ -148,7 +148,8 @@ describe.each(ROWS)('a Node caller of buildTeamsFromReplay: $label', ({ id, miss
   });
 
   test('with randomSets it builds the stand-ins the app builds', () => {
-    const built = buildTeamsFromReplay(game.log, { randomSets: game.randomSets });
+    const { observations, speedOrders } = parseReplayLogWithObservations(game.log);
+    const built = buildTeamsFromReplay(game.log, { randomSets: game.randomSets, observations, speedOrders });
     const app = buildAppTeams(game.log, seed, { usageStats: null, setAssumptions });
     expect(built.p1Team).toHaveLength(6);
     expect(built.p2Team).toHaveLength(6);

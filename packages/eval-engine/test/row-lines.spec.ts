@@ -112,7 +112,7 @@ describe('the line of a root row', () => {
     forced.p1Options = [{ choice: 'wait', label: '(waiting)' }];
     const root = node(['Surf'], ['Moonblast'], [{ i: 0, j: 0, visits: 30, child: forced }]);
     expect(principalVariation(root)).toEqual([{ p1: 'Surf', p2: 'Moonblast' }, { p1: '(waiting)', p2: '→ Gyarados', replacement: 'p2' }]);
-    expect(formatLine(principalVariation(root), ['Alpha', 'Beta'])).toBe('Surf · Moonblast → Beta replaces: → Gyarados');
+    expect(formatLine(principalVariation(root), ['Alpha', 'Beta'])).toBe('Surf · Moonblast, then Beta replaces: → Gyarados');
   });
 
   test('doubles: a forced-switch node where both sides pick is marked both, one that waits names the other side', () => {
@@ -123,7 +123,7 @@ describe('the line of a root row', () => {
     expect(principalVariation(root).map(step => step.replacement)).toEqual([undefined, 'both']);
     both.children.set(cellKey(0, 0), Object.assign(alone, { visits: 12 }));
     expect(principalVariation(root).map(step => step.replacement)).toEqual([undefined, 'both', 'p2']);
-    expect(formatLine(principalVariation(root), ['Alpha', 'Beta'])).toBe('Fake Out + Flare Blitz · Spore + Protect → Alpha replaces: → Rillaboom and Beta replaces: → Amoonguss + → Incineroar, Beta replaces: → Zamazenta-Crowned');
+    expect(formatLine(principalVariation(root), ['Alpha', 'Beta'])).toBe('Fake Out + Flare Blitz · Spore + Protect, then Alpha replaces: → Rillaboom and Beta replaces: → Amoonguss + → Incineroar, then Beta replaces: → Zamazenta-Crowned');
   });
 
   test('a boundary node reads no mark, so the visits walk keeps its steps as they were', () => {

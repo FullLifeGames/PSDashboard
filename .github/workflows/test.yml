@@ -241,6 +241,7 @@ jobs:
               packages/eval-engine/test/identity-scenes.spec.ts
               packages/eval-engine/test/last-pair-priority-sweep.spec.ts
               packages/eval-engine/test/line-donors.spec.ts
+              packages/eval-engine/test/line-replacement.spec.ts
               packages/eval-engine/test/locked-moves.spec.ts
               packages/eval-engine/test/logged-rolls.spec.ts
               packages/eval-engine/test/luck.unpriced.spec.ts
@@ -263,7 +264,6 @@ jobs:
               packages/eval-engine/test/report.key-moments-dice.spec.ts
               packages/eval-engine/test/residuals.spec.ts
               packages/eval-engine/test/reviving-reader.spec.ts
-              packages/eval-engine/test/root-coverage-sweep.spec.ts
               packages/eval-engine/test/runtime.active-correction.spec.ts
               packages/eval-engine/test/runtime.identity-choices.spec.ts
               packages/eval-engine/test/secondary-classes-paths.spec.ts
@@ -383,6 +383,8 @@ jobs:
               packages/eval-engine/test/report.spec.ts
               packages/eval-engine/test/risk.spec.ts
               packages/eval-engine/test/rooms-oracle.spec.ts
+              packages/eval-engine/test/root-coverage-sweep.spec.ts
+              packages/eval-engine/test/root-list.spec.ts
               packages/eval-engine/test/root-quantile.spec.ts
               packages/eval-engine/test/row-lines.spec.ts
               packages/eval-engine/test/runtime.spec.ts
@@ -405,6 +407,7 @@ jobs:
               packages/eval-engine/test/team-builder.spec.ts
               packages/eval-engine/test/tree-orchestrator.verify-scenes.spec.ts
               packages/eval-engine/test/trend-probe-draws.spec.ts
+              packages/eval-engine/test/weaker-attacker-sweep.spec.ts
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -593,11 +596,13 @@ jobs:
               packages/eval-engine/test/likeliest-dice-sweep.spec.ts
               packages/eval-engine/test/plain-repeated-die-sweep.spec.ts
               packages/eval-engine/test/prover-helping-secondary-sweep.spec.ts
+              packages/eval-engine/test/weaker-attacker-sweep.spec.ts
               packages/replay-core/test/blocked-effects-sweep-2.spec.ts
           - part: 8
             files: >-
               packages/eval-engine/test/first-move.spec.ts
               packages/eval-engine/test/new-game-formats.spec.ts
+              packages/eval-engine/test/races-heal-sim.spec.ts
               packages/eval-engine/test/scripted-dice-parity.spec.ts
               packages/eval-engine/test/status-fix.spec.ts
               packages/replay-core/test/field-evidence-sweep.spec.ts

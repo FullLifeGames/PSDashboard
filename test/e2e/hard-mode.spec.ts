@@ -32,12 +32,9 @@ const namesOf = (replay: ReplayData): Names => {
   return names;
 };
 
-const GIMMICKS = new Set(['Tera', 'Mega', 'Ultra']);
-
 const partsOf = (label: string, names: Names): string[] => label.split(' + ')
   .map(part => part.trim())
   .map(part => {
-    if (GIMMICKS.has(part)) return `(${part})`;
     if (part.startsWith('→')) {
       const species = part.slice(1).trim();
       return `→ ${names.get(species) ?? species}`;

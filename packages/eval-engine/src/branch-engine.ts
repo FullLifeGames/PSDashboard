@@ -10,7 +10,7 @@ export { correctActivesFromProtocol } from './branch/corrections.ts';
 export {
   captureSerializedPosition, createBranchState, createBranchStateFromBattle, serializePreviewPosition,
 } from './branch/state.ts';
-export { annotateNicknames, executeBranchChoices, resolveSideChoices } from './branch/execute.ts';
+export { annotateNicknames, executeBranchChoices, resolveSideChoices, withShownNames } from './branch/execute.ts';
 export type { BranchDiceTurn, ResolvedSideCommand } from './branch/execute.ts';
 export { reconstructBranchRuntime } from './branch/runtime.ts';
 export type { ReconstructParams, ReplacementPoint } from './branch/runtime.ts';

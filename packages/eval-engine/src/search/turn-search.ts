@@ -17,7 +17,7 @@ export function turnSearch(serializedBattle: string, settings: EvalSettings, mat
   const root = createRootPosition(order?.serialized ?? serializedBattle, settings.ruleset);
   const battle = positionBattle(root);
   if (battle.ended || isForcedRoot(root)) return null;
-  const { p1Options, p2Options } = rootOptions(root, settings, false);
+  const { p1Options, p2Options } = rootOptions(root, settings, false, matchupCache);
   if (p1Options.length === 0 || p2Options.length === 0) return null;
 
   const cellValue = cellValueMemo(root, countFainted(battle), p1Options, p2Options, settings.samples, matchupCache, true);

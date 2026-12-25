@@ -31,3 +31,21 @@ describe('the stats file of a doubles format', () => {
     expect(getSmogonStatsFormat('gen9championsvgc2026regmb')).toBe('gen9championsvgc2026');
   });
 });
+
+const walk = (id: string) => buildSmogonStatsUrls(id).map(candidate => candidate.format);
+const natDex = (gen: string) => [`${gen}nationaldex`, `${gen}nationaldexubers`, `${gen}ou`, `${gen}ubers`];
+
+describe('the stats files of a National Dex format', () => {
+  test.each([
+    ['gen9natdexdraft', ['gen9natdexdraft', ...natDex('gen9')]],
+    ['gen9nationaldexdraft', ['gen9nationaldexdraft', ...natDex('gen9')]],
+    ['gen8natdexdraft', ['gen8natdexdraft', ...natDex('gen8')]],
+    ['gen9nationaldex', natDex('gen9')],
+    ['gen7nationaldex', natDex('gen7')],
+    ['gen9nationaldexubers', ['gen9nationaldexubers', 'gen9nationaldex', 'gen9ou', 'gen9ubers']],
+    ['gen9nationaldexdoubles', ['gen9nationaldexdoubles', ...natDex('gen9')]],
+    ['gen9natdexdoublesdraft', ['gen9nationaldexdoubles', ...natDex('gen9')]],
+  ])('%s reads the National Dex files of its generation before OU and Ubers', (id, files) => {
+    expect(walk(id)).toEqual(files);
+  });
+});

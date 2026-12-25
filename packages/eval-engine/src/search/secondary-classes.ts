@@ -1,4 +1,5 @@
 import type { Battle, Pokemon } from '@pkmn/sim';
+import { standingSlot } from '../cell-defender.ts';
 import { secondaryChances } from '../dice/secondaries.ts';
 
 export interface EventSecondary {
@@ -27,7 +28,7 @@ export function eventSecondaries(battle: Battle, userSlot: string, moveId: strin
   if (battle.dex.moves.get(moveId).category === 'Status') return [];
   const incoming = defender.isActive ? undefined : defender.side.pokemon.indexOf(defender);
   try {
-    return secondaryChances(battle, userSlot, moveId, incoming === undefined ? defender.getSlot() : `${defender.side.id}a`, incoming).map(entry => ({ ...entry, truncates: truncates(battle.dex, entry.effectId) }));
+    return secondaryChances(battle, userSlot, moveId, incoming === undefined ? defender.getSlot() : standingSlot(defender.side), incoming).map(entry => ({ ...entry, truncates: truncates(battle.dex, entry.effectId) }));
   } catch {
     return null;
   }

@@ -1,19 +1,20 @@
 import { alternativeItems } from './smogon-stats';
 import type { SensitivityTarget } from '@fulllifegames/eval-engine';
 import {
-  getSpeciesSetAssumption, getSpeciesUsageStats, isInferredItemDetail, isRuledOutItemDetail, type OpponentTeamInfo,
+  getSpeciesSetAssumption, getSpeciesUsageStats, isInferredItemDetail, isRuledOutItemDetail, KNOCKOUT_BOOST_ITEM_DETAIL, type OpponentTeamInfo,
 } from '@fulllifegames/replay-core';
 import { digest } from './eval-cache-store';
 import type { SmogonSetAssumptions } from './smogon-sets';
 
-/** An item the move order inferred is not probed (its alternatives contradict the evidence); a dropped Scarf stays. */
+/** An item the move order or a knockout decided is not probed (its alternatives contradict the log). */
 export function buildSensitivityTargets(
   info: OpponentTeamInfo | null,
   stats: Parameters<typeof alternativeItems>[0],
 ): SensitivityTarget[] {
   if (!info) return [];
   return info.pokemon
-    .filter(mon => mon.item.source === 'guessed' && mon.item.value && !isInferredItemDetail(mon.item.sourceDetail))
+    .filter(mon => mon.item.source === 'guessed' && mon.item.value &&
+      !isInferredItemDetail(mon.item.sourceDetail) && mon.item.sourceDetail !== KNOCKOUT_BOOST_ITEM_DETAIL)
     .map(mon => ({
       species: mon.species,
       items: alternativeItems(stats, mon.species, mon.item.value, isRuledOutItemDetail(mon.item.sourceDetail)

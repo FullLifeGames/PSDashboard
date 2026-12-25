@@ -234,7 +234,8 @@ describe('the forme that raced, after Ally Switch, mid-turn changes and Ultra Bu
     ], [['move 1, move 1', 'move 1, move 1'], ['move 2 1, move 1 mega', 'move 1, move 1']]);
     expect(movers(battle, 2)).toEqual(['p1a: Meowstic', 'p2a: Garchomp', 'p1b: Kangaskhan', 'p2b: Shuckle']);
     expect(sorted(ordersOf(battle, 2))).toEqual(sorted([
-      'p1 Meowstic > p2 Garchomp', 'p1 Meowstic > p2 Shuckle', 'p2 Garchomp > p1 Kangaskhan', 'p1 Kangaskhan > p2 Shuckle',
+      'p1 Meowstic > p2 Garchomp', 'p1 Meowstic > p1 Kangaskhan', 'p1 Meowstic > p2 Shuckle', 'p2 Garchomp > p1 Kangaskhan', 'p2 Garchomp > p2 Shuckle',
+      'p1 Kangaskhan > p2 Shuckle',
     ]));
   });
   test('singles: a second mover that changes forme after the first mover acted raced in its old forme (Gen 9, Eiscue)', () => {
@@ -258,7 +259,8 @@ describe('the forme that raced, after Ally Switch, mid-turn changes and Ultra Bu
     ], [['move 1 1, move 1', 'move 1, move 1']]);
     expect(movers(battle, 1)).toEqual(['p1a: Garchomp', 'p2a: Eiscue', 'p1b: Rotom', 'p2b: Shuckle']);
     expect(sorted(ordersOf(battle, 1))).toEqual(sorted([
-      'p1 Garchomp > p2 Eiscue', 'p1 Garchomp > p2 Shuckle', 'p2 Eiscue-Noice > p1 Rotom-Wash', 'p1 Rotom-Wash > p2 Shuckle',
+      'p1 Garchomp > p2 Eiscue', 'p1 Garchomp > p1 Rotom-Wash', 'p1 Garchomp > p2 Shuckle', 'p2 Eiscue-Noice > p1 Rotom-Wash', 'p2 Eiscue-Noice > p2 Shuckle',
+      'p1 Rotom-Wash > p2 Shuckle',
     ]));
   });
   for (const format of ['gen7customgame', 'gen7doublescustomgame']) {

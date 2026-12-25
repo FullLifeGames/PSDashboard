@@ -92,6 +92,18 @@ describe('boostsBiting, singles', () => {
     expect(read.boostsBiting).toBe(0);
   });
 
+  test('two healers, a foe that heals past the third boosted hit: 0; the same foe without its heal: in full', () => {
+    const read = (foeMoves: string[]) => {
+      const battle = battleOf(SINGLES, [set('Garchomp', ['crunch', 'recover'])], [clefable('No Ability', foeMoves)]);
+      battle.sides[0].active[0]!.boosts.atk = 2;
+      return evalFeatures(battle);
+    };
+    const [heals, control] = [read(['softboiled', 'splash']), read(['splash'])];
+    expect(heals.boosts).toBeGreaterThan(0);
+    expect(heals.boostsBiting).toBe(0);
+    expect(control.boostsBiting).toBeCloseTo(control.boosts, 12);
+  });
+
   test('a boost no move of the mon reads: 0 (Attack on a mon with a special attack only)', () => {
     const features = evalFeatures(duel(clefable('No Ability'), [set('Garchomp', ['dragonpulse', 'splash'])]));
     expect(features.boosts).toBeGreaterThan(0);
@@ -158,6 +170,17 @@ describe('boostsBiting, doubles', () => {
     const features = evalFeatures(battle);
     expect(features.boosts).toBeGreaterThan(0);
     expect(features.boostsBiting).toBeCloseTo(0.5 * features.boosts, 12);
+  });
+
+  test('two healers in front of each other, a foe that heals past the third boosted hit: 0 for that foe', () => {
+    const read = (foeMoves: string[]) => {
+      const battle = battleOf(DOUBLES, [set('Garchomp', ['crunch', 'recover']), splash('Snorlax')], [clefable('No Ability', foeMoves), clefable('Unaware')]);
+      battle.sides[0].active[0]!.boosts.atk = 2;
+      return evalFeatures(battle);
+    };
+    const [heals, control] = [read(['softboiled', 'splash']), read(['splash'])];
+    expect(heals.boostsBiting).toBe(0);
+    expect(control.boostsBiting).toBeCloseTo(0.5 * control.boosts, 12);
   });
 
   test('a board with no stage reads 0', () => {
@@ -328,7 +351,7 @@ describe('inert at weight 0', () => {
   // VGC doubles 16); standard doubles keeps `boosts` and the key at 0 (REPLACEMENT in 0 of 20 seeds).
   test.each([
     ['standard singles', false, 'standard' as const, 0, 95],
-    ['champions singles', false, 'champions' as const, 0, 102],
+    ['champions singles', false, 'champions' as const, 0, 141],
     ['champions doubles', true, 'champions' as const, 0, 61],
     ['standard doubles', true, 'standard' as const, 27, 0],
     ['vgc doubles', true, 'vgc' as const, 0, 16],

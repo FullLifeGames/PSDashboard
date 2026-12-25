@@ -8,8 +8,8 @@ export interface WorstAnswer { label: string; choice: string; basis: 'cell' | 'p
 
 /** The reply that hurts `row` most, or null (the caller falls back to the other side's best row). */
 export function worstAnswer(result: Pick<EvalResult, 'matrix' | 'perSide'>, side: Side, row: Pick<RankedChoice, 'choice' | 'label' | 'punishedBy'>): WorstAnswer | null {
-  // Trusted cells only (`cellSolid`: a result without cell statistics trusts every cell), the first of equals; only a
-  // reply the other side's ranked list holds counts, a waiting side is none. Without one: the row's own floor.
+  // Trusted cells only (`cellSolid`: without cell statistics every cell), of equals the best ranked; only
+  // a reply the other side's ranked list holds counts, a waiting side is none. Without one: the row's own floor.
   const other: Side = side === 'p1' ? 'p2' : 'p1';
   const ranked = result.perSide[other];
   const cell = result.matrix ? lowestTrustedCell(result.matrix, side, row, ranked) : null;
@@ -40,10 +40,10 @@ function lowestTrustedCell(
   if (at < 0 || !choices) return null;
   const options = view.against.flatMap((label, index) => {
     const { cell, value } = view.at(at, index);
-    const listed = choices[index] !== 'wait' && ranked.some(entry => entry.choice === choices[index] && entry.label === label);
-    return listed && cellSolid(cell) ? [{ label, choice: choices[index], value }] : [];
+    const rank = choices[index] === 'wait' ? -1 : ranked.findIndex(entry => entry.choice === choices[index] && entry.label === label);
+    return rank >= 0 && cellSolid(cell) ? [{ label, choice: choices[index], value, rank }] : [];
   });
-  const lowest = options.reduce<(typeof options)[number] | null>((best, option) => (best === null || option.value < best.value ? option : best), null);
+  const lowest = options.reduce<(typeof options)[number] | null>((best, option) => (best === null || option.value < best.value || (option.value === best.value && option.rank < best.rank) ? option : best), null);
   return lowest ? { label: lowest.label, choice: lowest.choice } : null;
 }
 

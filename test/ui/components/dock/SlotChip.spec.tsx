@@ -70,3 +70,17 @@ describe('the empty chip', () => {
     expect(chip).toHaveAttribute('data-empty', 'true');
   });
 });
+
+describe('the pick line', () => {
+  test('its text stands whole in the title, beside the badge and not around it', () => {
+    for (const [model, text] of [
+      [moveSlot(undefined, { pickText: 'Volt Switch→Zamazenta-Crowned', origin: 'played' }), 'Volt Switch→Zamazenta-Crowned'],
+      [slot({ placeholder: 'played: Volt Switch · choose' }), 'played: Volt Switch · choose'],
+    ] as const) {
+      const line = chipOf(model).querySelector('.ps-dock-text');
+      expect(line).toHaveAttribute('title', text);
+      expect(line).toHaveTextContent(text);
+      expect(line!.querySelector('.ps-dock-origin')).toBeNull();
+    }
+  });
+});

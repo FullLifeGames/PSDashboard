@@ -1,8 +1,10 @@
 import type { TurnSnapshot, SideId } from '@fulllifegames/replay-core';
-import type { BranchSlotChoice, DiceReport, SimPokemonInfo } from '@fulllifegames/eval-engine';
+import { displayName, type BranchSlotChoice, type DiceReport, type SimPokemonInfo } from '@fulllifegames/eval-engine';
 import type { DieLine } from './branch-dice-lines';
 import type { DiceMarks } from './branch-dice-marks';
 import { interludesAfter, isInterlude } from './variation-turns';
+
+export { displayName };
 
 export interface BranchHistoryEntry {
   turnNumber: number;
@@ -31,12 +33,6 @@ export interface BranchHistoryEntry {
   p2ActiveSlots: (SimPokemonInfo | null)[];
   p1Pokemon: SimPokemonInfo[];
   p2Pokemon: SimPokemonInfo[];
-}
-
-/** "Shinyhead (Toxtricity)": nickname and species together; a body without a nickname shows its species alone. */
-export function displayName(name: string, species: string): string {
-  if (!name || name === species) return species || name;
-  return `${name} (${species})`;
 }
 
 export interface SideSummary {

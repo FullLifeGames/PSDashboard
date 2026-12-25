@@ -158,7 +158,7 @@ describe('horizon-trend tiebreak', () => {
     const matrix: ValueMatrix = {
       p1Options: [
         { choice: 'move seismictoss', label: 'Seismic Toss' },
-        { choice: 'move seismictoss terastallize', label: 'Tera + Seismic Toss' },
+        { choice: 'move seismictoss terastallize', label: 'Tera Seismic Toss' },
       ],
       p2Options: [{ choice: 'move x', label: 'X' }],
       values: [[0.1], [0.1]],
@@ -175,7 +175,7 @@ describe('horizon-trend tiebreak', () => {
     const matrix: ValueMatrix = {
       p1Options: [
         { choice: 'move a', label: 'A' },
-        { choice: 'move a terastallize', label: 'Tera + A' },
+        { choice: 'move a terastallize', label: 'Tera A' },
         { choice: 'move b', label: 'B' },
       ],
       p2Options: [{ choice: 'move x', label: 'X' }],

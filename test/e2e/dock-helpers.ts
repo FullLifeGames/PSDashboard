@@ -110,6 +110,8 @@ export interface LoggedAction {
   name: string;
   /** The slot a single-target move names when it is another slot's; null for a self-target, spread or no target. */
   target: DockSlotKey | null;
+  /** The species in the target slot. */
+  targetName?: string;
   tera: boolean;
   mega: boolean;
 }
@@ -129,10 +131,17 @@ export function loggedTurn(replay: ReplayData, turn: number): LoggedAction[] {
   const actions = new Map<DockSlotKey, LoggedAction>();
   const fainted = new Set<DockSlotKey>();
   const gimmick = new Map<DockSlotKey, 'tera' | 'mega'>();
+  const standing = new Map<DockSlotKey, string>();
+  const stand = (parts: string[]) => {
+    const at = asSlot(parts[2]);
+    if (at && ['switch', 'drag', 'replace', 'detailschange', '-formechange'].includes(parts[1])) standing.set(at, parts[3].split(',')[0]);
+  };
+  for (const line of lines.slice(0, start)) stand(line.split('|'));
   for (const line of lines.slice(start + 1, end < 0 ? undefined : end)) {
     const parts = line.split('|');
     const slot = asSlot(parts[2]);
     if (!slot) continue;
+    stand(parts);
     if (parts[1] === 'faint') fainted.add(slot);
     else if (parts[1] === '-terastallize') gimmick.set(slot, 'tera');
     else if (parts[1] === '-mega') gimmick.set(slot, 'mega');
@@ -140,7 +149,7 @@ export function loggedTurn(replay: ReplayData, turn: number): LoggedAction[] {
     else if (parts[1] === 'move' && !line.includes('[from]')) {
       const target = asSlot(parts[4]);
       const single = doubles && target !== null && target !== slot && !line.includes('[spread]');
-      actions.set(slot, { slot, kind: 'move', name: parts[3], target: single ? target : null, tera: gimmick.get(slot) === 'tera', mega: gimmick.get(slot) === 'mega' });
+      actions.set(slot, { slot, kind: 'move', name: parts[3], target: single ? target : null, ...(single ? { targetName: standing.get(target) } : {}), tera: gimmick.get(slot) === 'tera', mega: gimmick.get(slot) === 'mega' });
     } else if (parts[1] === 'switch' && !line.includes('[from]')) {
       actions.set(slot, { slot, kind: 'switch', name: parts[3].split(',')[0], target: null, tera: false, mega: false });
     }
@@ -156,9 +165,9 @@ export async function expectChipsShowLoggedTurn(page: Page, actions: LoggedActio
   for (const action of actions) {
     const chip = dockChip(page, action.slot);
     await expect(chip, `${action.slot} chip`).toContainText(action.kind === 'switch' ? `→ ${action.name}` : action.name);
-    if (action.target) await expect(chip, `${action.slot} target`).toContainText(`→ ${action.target.toUpperCase()}`);
-    if (action.tera) await expect(chip, `${action.slot} Tera`).toContainText('· Tera');
-    if (action.mega) await expect(chip, `${action.slot} Mega`).toContainText('· Mega');
+    if (action.target) await expect(chip, `${action.slot} target`).toContainText(`→${action.targetName}`);
+    if (action.tera) await expect(chip, `${action.slot} Tera`).toContainText(`Tera ${action.name}`);
+    if (action.mega) await expect(chip, `${action.slot} Mega`).toContainText(`Mega ${action.name}`);
     await expect(chip, `${action.slot} origin`).toHaveAttribute('data-origin', 'played');
   }
 }
@@ -188,8 +197,10 @@ export async function expectExecutedLoggedTurn(page: Page, replay: ReplayData, t
   }
   const tera = actions.filter(action => action.tera).length;
   const mega = actions.filter(action => action.mega).length;
-  if (tera > 0) await expect(variationPanel(page)).toContainText('(Tera)');
-  if (mega > 0) await expect(variationPanel(page)).toContainText('(Mega)');
+  for (const action of actions) {
+    if (action.tera) await expect(variationPanel(page)).toContainText(`Tera ${action.name}`);
+    if (action.mega) await expect(variationPanel(page)).toContainText(`Mega ${action.name}`);
+  }
 
   const entries = await branchFrameEntries(page);
   const logLines = replay.log.split('\n');

@@ -68,7 +68,7 @@ describe('doubles: the slot that fell before it acted (replay 2710981835 turn 7)
   });
 
   test('a tera or mega marker does not hide the move id', () => {
-    const marked = [option('move extremespeed 1 mega, move flashcannon 1', 'Mega + Extreme Speed→Floette + Flash Cannon→Floette', 0.99), ...options.slice(3)];
+    const marked = [option('move extremespeed 1 mega, move flashcannon 1', 'Mega Extreme Speed→Floette + Flash Cannon→Floette', 0.99), ...options.slice(3)];
     expect(matchPlayedSlots(marked, slots, [bound, null]).played?.choice).toBe('move dragonpulse 1, move flashcannon 1');
   });
 
@@ -478,7 +478,7 @@ describe('doubles: a slot that Fake Out held (the order bound of a held slot)', 
   const options = [
     option('switch 3, move protect', '→ Charizard + Protect', 0.6),
     option('move protect, move protect', 'Protect + Protect', 0.58),
-    option('move moonblast 1 terastallize, move protect', 'Tera + Moonblast→Rillaboom + Protect', 0.55),
+    option('move moonblast 1 terastallize, move protect', 'Tera Moonblast→Rillaboom + Protect', 0.55),
     option('move moonblast 1, move protect', 'Moonblast→Rillaboom + Protect', 0.4),
     option('move tailwind, move protect', 'Tailwind + Protect', 0.3),
   ];
@@ -491,7 +491,7 @@ describe('doubles: a slot that Fake Out held (the order bound of a held slot)', 
 
   test('the fill carries exactly the gimmick the log showed', () => {
     const tera: SlotBound = { ...held, gimmick: { tera: true, mega: false, ultra: false } };
-    expect(matchPlayedSlots(options, slots, [tera, null]).played?.label).toBe('Tera + Moonblast→Rillaboom + Protect');
+    expect(matchPlayedSlots(options, slots, [tera, null]).played?.label).toBe('Tera Moonblast→Rillaboom + Protect');
   });
 
   test('the record names the held slot and its reason; a slot that fell or moved is no held slot', () => {

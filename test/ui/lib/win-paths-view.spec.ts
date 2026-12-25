@@ -164,9 +164,12 @@ describe('the win-path words', () => {
   test.each([
     ['a switch', '→ Corviknight', 'a switch to Corviknight'],
     ['a move with a target', 'Heat Wave→Ursaluna', 'Heat Wave on Ursaluna'],
-    ['a Tera move', 'Tera + Hydro Pump', 'Terastallize and Hydro Pump'],
+    ['a Tera move', 'Tera Hydro Pump', 'Tera Hydro Pump'],
+    ['a Tera move whose own name starts with Tera', 'Tera Tera Blast→Ursaluna + Protect', 'Tera Tera Blast on Ursaluna + Protect'],
     ['a doubles pair', 'Fake Out→Rillaboom + Protect', 'Fake Out on Rillaboom + Protect'],
-    ['a Mega move', 'Mega + Flare Blitz', 'Mega Evolve and Flare Blitz'],
+    ['a pivot', 'U-turn → Latias', 'U-turn, then Latias comes in'],
+    ['a doubles pivot with a target', 'U-turn→Rillaboom → Latias + Protect', 'U-turn on Rillaboom, then Latias comes in + Protect'],
+    ['a Mega move', 'Mega Flare Blitz', 'Mega Flare Blitz'],
   ])('the played choice is written in Showdown\'s words: %s', (_name, label, words) => {
     const [view] = winStepViews([step('stronger', 'found', { chance: 0.5, played: 0.25, line: line() })], ctx({ playedLabel: label }));
     expect(view.headline).toContain(`What Pepitopalotin played, ${words}, wins in 25 % of the dice.`);

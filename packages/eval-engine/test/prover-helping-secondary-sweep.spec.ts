@@ -44,6 +44,7 @@ function drawCell(battle: Battle, mode: Mode, move: DexMove): Cell {
   return { battle, cell, order: 'p1' };
 }
 
+const hpOf = (battle: Battle): string => battle.sides.map(side => side.pokemon.map(body => body.hp).join()).join('|');
 const bodies = (battle: Battle) => battle.sides.flatMap(side => side.pokemon);
 const stagesOf = (battle: Battle, side: 0 | 1): Record<string, number> => ({ ...battle.sides[side].active[0]!.boosts });
 
@@ -115,6 +116,7 @@ describe.each(SWEEP_CASES)('$name: the fired class against the unfired class', (
         const standingBefore = [standing(unfired), standing(firedBattle)];
         expect(`${move.id} ${child.key} ${onlyHelpsMover(unfired, firedBattle, 'p1')}`).toBe(`${move.id} ${child.key} ${helps}`);
         expect(`${move.id} ${child.key} ${sources[index] >= 0}`).toBe(`${move.id} ${child.key} ${helps}`);
+        if (cell.tree && helps) expect(`${move.id} ${child.key} ${hpOf(positionBattle(cell.children[sources[index]].position))}`).toBe(`${move.id} ${child.key} ${hpOf(firedBattle)}`);
         expect([standing(unfired), standing(firedBattle)]).toEqual(standingBefore);
         witnessed += 1;
       }
@@ -327,11 +329,21 @@ test('a class key splits at its first colon, the effect id holds its own', () =>
   expect(splitClassKey('none')).toBeNull();
 });
 
-test('the older rule reads a class key with a colon in its effect id: a missed foe move inherits from the drawn hit', () => {
+test('a class key with a colon in its effect id: the side\'s own knock-out inherits from the drawn hit, a missed foe move does not', () => {
   const events = [{ side: 'p1' }, { side: 'p2' }] as never;
-  expect(dominates('p1:hit-nokill+boosts:spd|hit-nokill', 'p1:hit-nokill+boosts:spd|miss', events, 'p1')).toBe(true);
+  expect(dominates('p1:hit-nokill+boosts:spd|hit-nokill', 'p1:hit-nokill+boosts:spd|miss', events, 'p1')).toBe(false);
   expect(dominates('p1:hit-nokill+boosts:spd|miss', 'p1:hit-nokill+boosts:spd|hit-nokill', events, 'p1')).toBe(false);
   expect(dominates('p1:hit-nokill|hit-nokill', 'p1:hit-kill|hit-nokill', events, 'p1')).toBe(true);
   expect(dominates('p1:hit-kill|hit-nokill', 'p1:hit-nokill|hit-nokill', events, 'p1')).toBe(false);
   expect(dominates('p1:hit-nokill|hit-nokill', 'p2:hit-nokill|miss', events, 'p1')).toBe(false);
+});
+
+test('doubles, Champions VGC 2688023429 turn 8: a drop beside a normal hit reads the class of the normal hit, not of the crit', async () => {
+  await loadSimMods('gen9championsdoublescustomgame');
+  const { serialized, input } = JSON.parse(readFileSync(new URL('./fixtures/forced-win/budget-gen9championsvgc2026regmbbo3-2688023429-t8.json', import.meta.url), 'utf-8')) as { serialized: string; input: { ruleset: 'champions' } };
+  const { children, events } = endgameChildren(createRootPosition(serialized, input.ruleset), 'move thunderbolt 2', 'move earthpower 2', 6);
+  const sources = helpedSources({ children, events, tree: true }, 'p2');
+  const helped = sources.flatMap((source, index) => (source >= 0 ? [[children[index], children[source]]] : []));
+  expect(helped.length).toBe(4);
+  expect(helped.map(([, source]) => hpOf(positionBattle(source.position)))).toEqual(helped.map(([fired]) => hpOf(positionBattle(fired.position))));
 });

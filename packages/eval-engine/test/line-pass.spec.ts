@@ -53,8 +53,8 @@ describe.each(BOARDS)('the line pass of a %s tree', (_name, serialized) => {
     expect(on.p2W).toEqual(off.p2W);
   });
 
-  test('a best row whose line stops after the graded turn holds two turns after the pass (a thin tree of 100 iterations)', () => {
-    configureSearchBudget(parseSearchBudget('iterations=100'));
+  test('a best row whose line stops after the graded turn holds two turns after the pass (a thin tree of 200 iterations)', () => {
+    configureSearchBudget(parseSearchBudget('iterations=200'));
     try {
       const thin = mctsTreeSearch(serialized, { ...BASE, linePass: 0 }, 0);
       const passed = mctsTreeSearch(serialized, { ...BASE, linePass: 300 }, 0);

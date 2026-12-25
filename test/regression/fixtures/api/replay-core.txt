@@ -107,6 +107,7 @@ value formatRules
 value generatesTeam
 value generationsFor
 value getBranchSimulatorFormat
+value getItemUsageStats
 value getReplayBringCount
 value getReplayDisplayFormat
 value getReplayGameType
@@ -169,5 +170,6 @@ value typedHiddenPowerId
 value umbrellaWeathers
 value undisguisedLog
 value unknownEvs
+value usageForGame
 value withHiddenPowerType
 value withStandIns

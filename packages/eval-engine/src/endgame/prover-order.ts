@@ -1,6 +1,7 @@
 import type { Battle } from '@pkmn/sim';
 import { sideIndex } from '@fulllifegames/replay-core';
 import { planCellEvents, type CellEvent } from '../cell-blend.ts';
+import { standingBody } from '../cell-defender.ts';
 import type { MatchupCache } from '../eval-function.ts';
 import { positionBattle, type ChoiceOption } from '../forward-model.ts';
 import { boundaryEvent } from '../ko-odds.ts';
@@ -78,13 +79,13 @@ export function orderByRanking(options: ChoiceOption[], rootOrder: string[]): Ch
 
 /** Inner nodes: kill odds first (certain kills top), then damaging moves by base power, status, switches. */
 export function orderByOdds(battle: Battle, side: Side, options: ChoiceOption[]): ChoiceOption[] {
-  const attacker = battle.sides[sideIndex(side)].active[0];
-  const defender = battle.sides[sideIndex(other(side))].active[0];
+  const attacker = standingBody(battle.sides[sideIndex(side)]);
+  const defender = standingBody(battle.sides[sideIndex(other(side))]);
   const score = (option: ChoiceOption): number => {
     const id = firstMoveId(option.choice);
     if (!id) return 0;
     const move = battle.dex.moves.get(id);
-    const event = attacker && defender && !attacker.fainted && !defender.fainted ? boundaryEvent(battle, attacker, defender, id) : null;
+    const event = attacker && defender ? boundaryEvent(battle, attacker, defender, id) : null;
     if (event) return 3 + event.pKill;
     return move.exists && move.basePower > 0 ? 2 + move.basePower / 1000 : 1;
   };
@@ -125,7 +126,7 @@ export function openFields(root: Battle, side: Side, cells: CellProof[], cache: 
   return { ...(open ? { open } : {}), openValue: sum / weight };
 }
 
-/** A drawn class dominates an unseen one differing in one event: the foe's move MISSED or the side's KNOCKED OUT. */
+/** A drawn class dominates an unseen one that differs in one event: the side's own move knocked the target out. */
 export function dominates(drawnKey: string, missingKey: string, events: CellEvent[], side: Side): boolean {
   const [drawnClass, missingClass] = [splitClassKey(drawnKey), splitClassKey(missingKey)];
   if (!drawnClass || !missingClass || drawnClass.order !== missingClass.order) return false;
@@ -138,7 +139,5 @@ export function dominates(drawnKey: string, missingKey: string, events: CellEven
     differing = index;
   }
   if (differing < 0) return false;
-  const event = events[differing];
-  if (event.side !== side) return missing[differing] === 'miss' && drawn[differing].startsWith('hit');
-  return missing[differing] === 'hit-kill' && drawn[differing] === 'hit-nokill';
+  return events[differing].side === side && missing[differing] === 'hit-kill' && drawn[differing] === 'hit-nokill';
 }

@@ -6,43 +6,17 @@ import { leafValue } from '../search/leaf.ts';
 import { searchOptions } from '../search/options.ts';
 import { MIN_FORCED_MASS, PROVER_ROOT_ROWS, type ForcedWinCaveat, type ForcedWinProof, type TeraAllowance } from '../types.ts';
 import { endgameChildren, type EndgameChild } from './children.ts';
+import { FIRST_PASS_DEPTH, INNER_CANDIDATES, PASSES, PROVER_BUDGET, PROVER_DRAW_BUDGET, PROVER_INNER_DRAW_BUDGET, type Pass, type ProverBudget, type ProveRequest } from './prover-budget.ts';
 import { cellProof, worse } from './prover-cell.ts';
-import { CellBook } from './prover-cells.ts';
+import { CellBook, type RowDraw } from './prover-cells.ts';
 import { proveChildren } from './prover-children.ts';
 import { NONE, OPEN, SURE, WON, openFields, orderByOdds, orderByRanking, minWithin, other, proofCaveat, proofTurns, wonBy, type Cell, type CellProof, type Proven, type Side } from './prover-order.ts';
 import { cachedStrike, rootChoiceFields } from './prover-strike.ts';
 
+export { PROVER_BUDGET, type ProverBudget, type ProveRequest } from './prover-budget.ts';
 export { dominates } from './prover-order.ts';
 
 /** The forced-win prover: an AND/OR proof search; design in EVALUATION.md "The forced-win prover" and ADR 0026. */
-
-export interface ProverBudget {
-  states: number;
-  /** Matrix cells drawn per position. */
-  cells: number;
-  depth: number;
-}
-/** The default budget of `proveForcedWin`. */
-export const PROVER_BUDGET: ProverBudget = { states: 200, cells: 100, depth: 12 };
-// Forced draws per class cell, retries included; a class beyond the cap stays open and its share leaves the mass.
-const PROVER_DRAW_BUDGET = 6;
-const PROVER_INNER_DRAW_BUDGET = 3;
-const INNER_CANDIDATES = 2;
-interface Pass { depth: number; wide?: boolean }
-// A wide pass runs only while nothing is proved, and its inner nodes read on past a candidate that proves nothing.
-const PASSES: Pass[] = [{ depth: 2 }, { depth: 3 }, { depth: 3, wide: true }, { depth: 5 }, { depth: 7 }];
-
-/** What `proveForcedWin` needs besides the position: the side, the root order, the rules and the budget. */
-export interface ProveRequest {
-  side: 'p1' | 'p2';
-  /** Root candidates best first (choice ids from the ranking); empty means odds order. */
-  rootOrder: string[];
-  tera?: TeraAllowance;
-  sleepClause?: boolean;
-  ruleset?: StaticRuleset;
-  budget?: Partial<ProverBudget>;
-  spent?: { states: number; cells: number };
-}
 
 interface Memo extends Proven { remaining: number; wide: boolean }
 interface Book { proofs: Map<string, Memo>; reach: Map<string, number> }
@@ -50,19 +24,20 @@ const newBook = (): Book => ({ proofs: new Map(), reach: new Map() });
 export interface ProofPlan { own: ChoiceOption; reply: ChoiceOption }
 interface ReplyProof { proven: Proven; cells: CellProof[]; plan?: ProofPlan; choice?: string }
 /** The defaults are the production path. */
-export interface ProverExtras { floor?: number; plan?: boolean; onWork?: (share: number) => void }
+export interface ProverExtras { floor?: number; plan?: boolean; onWork?: (share: number) => void; firstPassOf?: ForcedWinProver }
 interface ProverOptions { tera?: TeraAllowance; sleepClause?: boolean; ruleset?: StaticRuleset }
 
 export class ForcedWinProver {
   /** Swapped for a fresh book during a lazy pass: a lazy mass must never answer the full pass. */
   private book = newBook();
   private lazy = false;
-  private readonly drawn = new CellBook();
+  private readonly drawn: CellBook;
   private readonly entered = new Set<string>();
   private readonly inProgress = new Set<string>();
-  private readonly strikes = new WeakMap<SimPosition, ChoiceOption | null>();
+  private readonly strikes: WeakMap<SimPosition, ChoiceOption | null>;
   private readonly cache: MatchupCache;
   private readonly side: Side;
+  private readonly first: boolean;
   private readonly opts: ProverOptions;
   private budget: ProverBudget;
   private depth: number;
@@ -79,7 +54,10 @@ export class ForcedWinProver {
   constructor(side: Side, opts: ProverOptions, budget: ProverBudget, spent: { states: number; cells: number }, extras: ProverExtras = {}) {
     this.side = side;
     this.opts = opts;
-    this.cache = createMatchupCache(opts.ruleset);
+    this.first = extras.firstPassOf !== undefined;
+    this.drawn = extras.firstPassOf?.drawn ?? new CellBook();
+    this.strikes = extras.firstPassOf?.strikes ?? new WeakMap();
+    this.cache = extras.firstPassOf?.cache ?? createMatchupCache(opts.ruleset);
     this.budget = budget;
     this.depth = budget.depth;
     this.states = spent.states;
@@ -127,12 +105,8 @@ export class ForcedWinProver {
     return true;
   }
 
-  private strikeFor(position: SimPosition, own: ChoiceOption[]): ChoiceOption | null {
-    return cachedStrike(this.strikes, position, this.side, own, this.opts.tera);
-  }
-
   private candidatesOf(position: SimPosition, own: ChoiceOption[], order: (options: ChoiceOption[]) => ChoiceOption[], limit: number): ChoiceOption[] {
-    const strike = this.strikeFor(position, own);
+    const strike = cachedStrike(this.strikes, position, this.side, own, this.opts.tera);
     const today = order(strike ? own.filter(option => option.choice !== strike.choice) : own).slice(0, limit);
     return strike ? [strike, ...today] : today;
   }
@@ -201,7 +175,10 @@ export class ForcedWinProver {
   private rootLoop(position: SimPosition, ply: number, candidates: ChoiceOption[], replies: ChoiceOption[]): ReplyProof {
     let best: ReplyProof = { proven: NONE, cells: [] };
     let passed = false;
-    for (const candidate of candidates) {
+    const ranked = this.strikes.get(position) ? 1 : 0;
+    for (const [index, candidate] of candidates.entries()) {
+      const early = index === ranked ? this.firstPass(position, candidates.slice(ranked), replies, ply) : null;
+      if (early) return early;
       const { lazy, attempt } = this.passes(position, candidate, replies, ply);
       if (lazy.proven.mass < this.floor) continue;
       passed = true;
@@ -216,6 +193,17 @@ export class ForcedWinProver {
       if (best.proven.mass >= 1) break;
     }
     return best;
+  }
+
+  private firstPass(position: SimPosition, candidates: ChoiceOption[], replies: ChoiceOption[], ply: number): ReplyProof | null {
+    if (candidates.length < 2) return null;
+    const pass = new ForcedWinProver(this.side, this.opts, { ...this.budget, depth: FIRST_PASS_DEPTH }, this, { floor: SURE, firstPassOf: this });
+    for (const { choice } of candidates) {
+      const attempt = pass.replies(position, choice, replies, ply);
+      [this.states, this.cells] = [pass.states, pass.cells];
+      if (attempt.proven.mass >= SURE) return { ...attempt, choice };
+    }
+    return null;
   }
 
   // The sure strike runs on cells of its own, given back unless it ends the root: the candidates meet the full budget.
@@ -270,25 +258,29 @@ export class ForcedWinProver {
     return this.pass(position, ownChoice, this.replyChoices(position), 0, lazy).proven;
   }
 
-  private draw(position: SimPosition, ownChoice: string, replies: ChoiceOption[], drawBudget: number): Cell[] | null {
-    if (this.cells + replies.length > this.budget.cells) {
-      this.capped = true;
-      return null;
-    }
-    const cells = replies.map((reply): Cell => {
-      const [p1Choice, p2Choice] = this.side === 'p1' ? [ownChoice, reply.choice] : [reply.choice, ownChoice];
-      this.cells += 1;
-      this.work();
-      return { reply, p1Choice, p2Choice, ...endgameChildren(position, p1Choice, p2Choice, drawBudget) };
-    });
-    const worth = new Map(cells.map(cell => [cell, this.ownStatic(cell)]));
-    return cells.sort((a, b) => worth.get(a)! - worth.get(b)!);
+  private rowDraw(position: SimPosition, ownChoice: string, replies: ChoiceOption[], drawBudget: number): RowDraw {
+    return {
+      replies,
+      fits: count => {
+        if (this.cells + count > this.budget.cells) this.capped = true;
+        return this.cells + count <= this.budget.cells;
+      },
+      draw: reply => {
+        const [p1Choice, p2Choice] = this.side === 'p1' ? [ownChoice, reply.choice] : [reply.choice, ownChoice];
+        this.cells += 1;
+        this.work();
+        return { reply, p1Choice, p2Choice, ...endgameChildren(position, p1Choice, p2Choice, drawBudget) };
+      },
+      worth: cell => this.ownStatic(cell),
+    };
   }
 
   private replies(position: SimPosition, ownChoice: string, replies: ChoiceOption[], ply: number): ReplyProof {
     const battle = positionBattle(position);
     const drawBudget = ply === 0 ? PROVER_DRAW_BUDGET : PROVER_INNER_DRAW_BUDGET;
-    const cells = this.drawn.row(position, ownChoice, drawBudget, () => this.draw(position, ownChoice, replies, drawBudget));
+    const key = `${this.drawn.keyOf(position)}|${ownChoice}|${drawBudget}`;
+    const ask = this.rowDraw(position, ownChoice, replies, drawBudget);
+    const cells = this.first ? this.drawn.oneByOne(key, ask) : this.drawn.wholeRow(key, ask);
     if (!cells) return { proven: OPEN, cells: [] };
     const proofs: CellProof[] = [];
     let mass = 1;
@@ -297,6 +289,7 @@ export class ForcedWinProver {
     let caveat: ForcedWinCaveat = 'none';
     let delay: string | undefined;
     for (const cell of cells) {
+      if (!cell) return { proven: OPEN, cells: [] };
       const proof = this.cell(battle, cell, ply);
       proofs.push(proof);
       mass = Math.min(mass, proof.proven.mass);

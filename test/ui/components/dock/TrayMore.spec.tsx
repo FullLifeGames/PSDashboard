@@ -33,7 +33,7 @@ describe('ChoicePicker (All choices)', () => {
     const switches = doubles.p1SwitchesBySlot[0];
     render(<ChoicePicker side="p1" label="P1" moves={doubles.p1MovesBySlot[0]} switches={switches} blockedSwitchKeys={new Set([switchOptionKey(switches[0])])} onPick={onPick} />);
     const picker = screen.getByRole('combobox', { name: 'Choice picker for P1' });
-    expect(within(picker).getByRole('option', { name: 'Flare Blitz → P2B Tornadus' })).toBeInTheDocument();
+    expect(within(picker).getByRole('option', { name: 'Flare Blitz→Tornadus' })).toBeInTheDocument();
     await userEvent.selectOptions(picker, 'move:2:2');
     expect(onPick).toHaveBeenLastCalledWith('move:2:2');
     await userEvent.selectOptions(picker, 'switch:4');

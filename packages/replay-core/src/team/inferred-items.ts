@@ -1,7 +1,7 @@
 import type { PokemonSet } from '@pkmn/sim';
 import type { SmogonUsageStats } from '../smogon/stats-types.ts';
-import type { SmogonSetAssumptions } from '../smogon/sets-lookup.ts';
-import { editedNatureOf, getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
+import { getSpeciesSetAssumption, type SmogonSetAssumptions } from '../smogon/sets-lookup.ts';
+import { editedNatureOf, getItemUsageStats, getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
 import type { SpeedKnowledgeMap } from '../spreads/scarf.ts';
 import type { SpreadCandidate } from '../spreads/ladder.ts';
 import { dexOf, formatRules, simFormats, type RulesDex } from '../rules-dex.ts';
@@ -9,6 +9,8 @@ import { boostItemIds } from '../spreads/boost-items.ts';
 import { findUserMatch, resolveItemWithout } from './set-resolvers.ts';
 import type { KnowledgeSource, OpponentTeamInfo } from '../types.ts';
 import { toId } from '../ids.ts';
+import { itemSetValue } from '../team-info.ts';
+import { usageItem } from './item-clause.ts';
 
 type SideInfos = { p1: OpponentTeamInfo; p2: OpponentTeamInfo };
 type SideTeams = { p1: PokemonSet[] | null; p2: PokemonSet[] | null };
@@ -32,10 +34,19 @@ export function itemClauseLimit(log: string): number | undefined {
   }
 }
 
+function listedItems(species: string, usageStats: SmogonUsageStats | null | undefined, setAssumptions: SmogonSetAssumptions | null | undefined): string[] {
+  const published = getSpeciesSetAssumption(setAssumptions, species);
+  return [...new Set([
+    ...(getSpeciesUsageStats(species, usageStats)?.items ?? []).map(entry => entry.value),
+    ...(published ? [published, ...(published.alternatives ?? [])] : []).flatMap(set => set.item?.options ?? set.item?.value ?? []),
+  ])];
+}
+
 // Open Team Sheets omit EVs, so a sheet fixes the spread only when it carries them.
 /** What the solver may assume per mon: a sheet or pasted set fixes the item, evidence and edits what they revealed. */
 export function speedKnowledgeFor(
   infos: SideInfos, knownTeams: SideTeams, usageStats: SmogonUsageStats | null | undefined, itemLimit?: number,
+  setAssumptions?: SmogonSetAssumptions | null, itemsFree?: boolean,
 ): SpeedKnowledgeMap {
   const knowledge: SpeedKnowledgeMap = new Map();
   for (const side of ['p1', 'p2'] as const) {
@@ -46,13 +57,14 @@ export function speedKnowledgeFor(
         itemKnown: !!sheet || KNOWN_SOURCES.has(mon.item.source),
         scarfRuledOut: (mon.ruledOut?.items ?? []).includes('choicescarf'),
         spreadKnown: (!!sheet && hasEvs(sheet)) || KNOWN_SOURCES.has(mon.evs.source),
-        spreads: (getSpeciesUsageStats(mon.species, usageStats)?.spreads ?? [])
+        spreads: (getItemUsageStats(mon.species, usageStats, usageItem(mon, usageStats, itemSetValue(mon.item.value), sheet), mon.ruledOut)?.spreads ?? [])
           .filter(spread => !nature || toId(spread.nature) === toId(nature))
           .map(spread => ({ nature: spread.nature, evs: spread.evs, probability: spread.probability })),
         ...(nature ? { nature } : {}),
-        itemOffers: (getSpeciesUsageStats(mon.species, usageStats)?.items ?? []).map(entry => entry.value)
+        itemOffers: listedItems(mon.species, usageStats, setAssumptions)
           .filter(name => !!name && !(mon.ruledOut?.items ?? []).includes(toId(name))),
         ...(itemLimit === undefined ? {} : { itemLimit }),
+        itemsFree,
       });
     }
   }
@@ -108,7 +120,6 @@ export function carryPreSolve(solved: Map<string, SpreadCandidate>, preSolved: M
   }
 }
 
-// The next guess after a dropped Scarf or boost item is no evidence for that guess.
 const PROOFS = new Set<SpreadCandidate['itemReason']>(['moved-first', 'moved-second-room', 'boost']);
 
 const DROPS = new Set<SpreadCandidate['itemReason']>(['moved-second', 'moved-first-room', 'no-boost']);

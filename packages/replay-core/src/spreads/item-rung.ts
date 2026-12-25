@@ -1,6 +1,6 @@
 import { dexOfCalc } from '../rules-dex.ts';
 import { toId } from '../ids.ts';
-import { belongsToOthers, changesSpeed, isBoostItem, requiresItem } from './boost-items.ts';
+import { belongsToOthers, changesSpeed, isBoostItem, needsOwnItem, requiresItem } from './boost-items.ts';
 import { keyOf, setOf, type SolveContext } from './fit.ts';
 
 /** The usage-listed boost items that belong to the species and that no teammate is known to hold (Item Clause). */
@@ -12,9 +12,11 @@ export function itemOffers(ctx: SolveContext, key: string, hasSpeedObs: boolean)
   const dex = dexOfCalc(ctx.gen);
   if (set.item && (isBoostItem(dex, set.item) || requiresItem(dex, set.species, set.item) || (hasSpeedObs && changesSpeed(dex, set.item)))) return [];
   const held = heldBy(ctx, side, set.species);
+  const bound = !know.itemsFree && needsOwnItem(dex, set.species);
   return know.itemOffers.filter(name => {
     const id = toId(name);
     return id !== toId(set.item ?? '') && isBoostItem(dex, name) && !belongsToOthers(dex, set.species, name) &&
+      (!bound || requiresItem(dex, set.species, name)) &&
       (know.itemLimit === undefined || (held.get(id) ?? 0) < know.itemLimit);
   });
 }

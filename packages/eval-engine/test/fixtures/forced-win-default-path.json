@@ -6,7 +6,7 @@
   "openValue": null,
   "rootChoice": "move diamondstorm, move followme",
   "states": 5,
-  "cells": 18
+  "cells": 14
  },
  "budget gen9vgc2026regf-2532857804-t7": {
   "mass": 1,
@@ -16,8 +16,8 @@
   "openValue": null,
   "rootChoice": "move dragonpulse 1",
   "delayName": "Detect",
-  "states": 4,
-  "cells": 24
+  "states": 7,
+  "cells": 36
  },
  "plain-dice-gen9championsvgc2026regmbbo3-2679549596-t7": {
   "mass": 1,
@@ -36,7 +36,7 @@
   "caveat": "middle-roll",
   "openValue": 0.5660828491161094,
   "rootChoice": "move protect",
-  "states": 36,
+  "states": 37,
   "cells": 68
  },
  "scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6": {
@@ -67,22 +67,29 @@
   "cells": 15
  },
  "scout-miss-gen9championsvgc2026regmc-2694684816-t8": {
-  "mass": 0.7066389273806828,
-  "turns": 4,
+  "mass": 0.7134423707877828,
+  "turns": 3,
   "caveat": "middle-roll",
-  "openValue": 0.7542923195400679,
+  "open": {
+   "side": "p1",
+   "moveId": "dracometeor",
+   "label": "Draco Meteor",
+   "odds": 0.041666666666666664,
+   "kind": "kill"
+  },
+  "openValue": 0.753207129038828,
   "rootChoice": "move dracometeor 1",
-  "states": 68,
+  "states": 108,
   "cells": 100
  },
  "scout-miss-gen9doublesou-2661746817-t8": {
   "mass": 1,
-  "turns": 3,
-  "caveat": "middle-roll",
+  "turns": 1,
+  "caveat": "sampled-rolls",
   "openValue": null,
-  "rootChoice": "move breakingswipe, move bloodmoon 1",
-  "states": 8,
-  "cells": 50
+  "rootChoice": "move flareblitz 1, move bloodmoon 1",
+  "states": 2,
+  "cells": 21
  },
  "scout-miss-gen9vgc2024regg-2163312677-t8": {
   "mass": 1,

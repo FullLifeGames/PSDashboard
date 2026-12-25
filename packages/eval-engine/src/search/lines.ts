@@ -4,7 +4,7 @@ import { createBranchStateFromBattle } from '../branch/state.ts';
 import type { SimBattle } from '../branch/types.ts';
 import { seedWords } from '../dice/duration.ts';
 import { chipShown, playLikeliestTurn, rollDecides } from '../dice/likeliest.ts';
-import type { LikeliestDie } from '../dice/likeliest.ts';
+import type { LikeliestDie, LikeliestTurn } from '../dice/likeliest.ts';
 import type { ForcedDie } from '../dice/types.ts';
 import { createMatchupCache, type MatchupCache } from '../eval-function.ts';
 import { createRootPosition, positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
@@ -17,7 +17,8 @@ import { copyOf } from '../sim-ask/copy.ts';
 import type { StaticRuleset } from '../score/weights.ts';
 import type { EvalLine, LineDie, LineRequest, LinesInput, LineStep, TreeLineStep } from '../types.ts';
 import { battleFaintedFraction, leafValue } from './leaf.ts';
-import { searchOptions } from './options.ts';
+import type { ReplacementPicker } from './line-replacement.ts';
+import { legalList, searchOptions } from './options.ts';
 
 const REPLAY_SEED = '1,2,3,4';
 
@@ -45,7 +46,23 @@ export function withDice(p1: (BranchSlotChoice | null)[], p2: (BranchSlotChoice 
   }
 }
 
-interface Replay { steps: LineStep[]; unforced: Set<string>; cut?: string; battle: Battle; turns: number }
+interface Replay { steps: LineStep[]; played: LikeliestTurn[]; cut?: string; battle: Battle }
+
+export function seedFields(turns: readonly LikeliestTurn[]): Pick<EvalLine, 'unforced' | 'unforcedTargets'> {
+  const unforced = new Set<string>();
+  const targets = new Map<string, NonNullable<EvalLine['unforcedTargets']>[number]>();
+  for (const turn of turns) {
+    for (const word of [...turn.unforced, ...seedWords(turn)]) unforced.add(word);
+    for (const { slot, moveId } of turn.targets) {
+      const side = slot.startsWith('p1') ? 'p1' : 'p2';
+      targets.set(`${slot}:${moveId}`, { side, slot: slot[2] === 'b' ? 1 : 0, move: turn.battle.dex.moves.get(moveId).name });
+    }
+  }
+  return {
+    ...(unforced.size > 0 ? { unforced: [...unforced] } : {}),
+    ...(targets.size > 0 ? { unforcedTargets: [...targets.values()] } : {}),
+  };
+}
 
 const labelOf = (line: TreeLineStep, side: 'p1' | 'p2'): string => (side === 'p1' ? line.p1 : line.p2);
 
@@ -56,63 +73,80 @@ const onlyChoiceSlots = (position: SimPosition, side: 'p1' | 'p2', chosen: Choic
 
 function resolveStep(root: SimPosition, battle: Battle, index: number, wanted: TreeLineStep, input: LinesInput): Resolved | string {
   const position = index === 0 ? root : toPosition(copyOf(battle));
-  const options = (side: 'p1' | 'p2') => searchOptions(position, side, {
-    tera: input.tera ?? true, keep: index === 0 ? input.keepPlayed?.[side === 'p1' ? 'p1Slots' : 'p2Slots'] : undefined, sleepClause: input.sleepClause,
-    played: index === 0 ? input.keepPlayed : undefined, root: index === 0,
-  }).find(option => option.label === labelOf(wanted, side));
+  const base = { tera: input.tera ?? true, sleepClause: input.sleepClause };
+  const options = (side: 'p1' | 'p2') => (index === 0
+    ? legalList(position, side, { ...base, keep: input.keepPlayed?.[`${side}Slots`] })
+    : searchOptions(position, side, base)).find(option => option.label === labelOf(wanted, side));
   const o1 = options('p1');
   const o2 = options('p2');
   if (!o1 || !o2) return `step ${index + 1}: ${!o1 ? `p1 ${wanted.p1}` : `p2 ${wanted.p2}`} is not legal after the likeliest dice`;
+  return resolvedOn(battle, position, o1, o2) ?? `step ${index + 1}: the choices do not map onto the slots`;
+}
+
+function resolvedOn(battle: Battle, position: SimPosition, o1: ChoiceOption, o2: ChoiceOption): Resolved | null {
   const s1 = slotChoicesOf(battle, 'p1', o1.choice, o1.label);
   const s2 = slotChoicesOf(battle, 'p2', o2.choice, o2.label);
   const only = { p1: onlyChoiceSlots(position, 'p1', o1), p2: onlyChoiceSlots(position, 'p2', o2) };
-  return s1 && s2 ? { o1, o2, s1, s2, only } : `step ${index + 1}: the choices do not map onto the slots`;
+  return s1 && s2 ? { o1, o2, s1, s2, only } : null;
+}
+
+function playStep(out: Replay, { o1, o2, s1, s2, only }: Resolved): void {
+  const { battle } = out;
+  const replacement = battle.requestState === 'switch' ? replacementSides(o1.choice, o2.choice) : undefined;
+  const play = (b: Battle): void => {
+    perfCount('lines-sim-turns');
+    applyChoice(b, 'p1', o1.choice);
+    applyChoice(b, 'p2', o2.choice);
+  };
+  const turn = playLikeliestTurn(battle, play);
+  const kept = turn.dice.filter(entry => entry.chance !== 1);
+  const forced = kept.map(entry => entry.die);
+  const dice = kept.map((entry, at) => lineDie(battle, play, forced, entry, at));
+  withDice(s1, s2, forced);
+  out.steps.push({
+    p1: { choice: o1.choice, label: o1.label, slots: s1, ...(only.p1.length > 0 ? { onlyChoice: only.p1 } : {}) },
+    p2: { choice: o2.choice, label: o2.label, slots: s2, ...(only.p2.length > 0 ? { onlyChoice: only.p2 } : {}) },
+    ...(replacement ? { replacement } : {}),
+    dice,
+  });
+  out.played.push(turn);
+  out.battle = turn.battle;
 }
 
 function replayDonor(root: SimPosition, donor: readonly TreeLineStep[], input: LinesInput): Replay {
-  let battle = forkBattle(root, REPLAY_SEED);
-  const out: Replay = { steps: [], unforced: new Set(), battle, turns: 0 };
+  const out: Replay = { steps: [], played: [], battle: forkBattle(root, REPLAY_SEED) };
   for (const [index, wanted] of donor.entries()) {
-    if (battle.ended) break;
-    const resolved = resolveStep(root, battle, index, wanted, input);
+    if (out.battle.ended) break;
+    const resolved = resolveStep(root, out.battle, index, wanted, input);
     if (typeof resolved === 'string') {
       out.cut = resolved;
       break;
     }
-    const { o1, o2, s1, s2, only } = resolved;
-    const replacement = battle.requestState === 'switch' ? replacementSides(o1.choice, o2.choice) : undefined;
-    const play = (b: Battle): void => {
-      perfCount('lines-sim-turns');
-      applyChoice(b, 'p1', o1.choice);
-      applyChoice(b, 'p2', o2.choice);
-    };
-    let turn;
     try {
-      turn = playLikeliestTurn(battle, play);
+      playStep(out, resolved);
     } catch (error) {
       out.cut = `step ${index + 1}: ${String((error as Error)?.message ?? error).slice(0, 120)}`;
       break;
     }
-    const kept = turn.dice.filter(entry => entry.chance !== 1);
-    const forced = kept.map(entry => entry.die);
-    const dice = kept.map((entry, at) => lineDie(battle, play, forced, entry, at));
-    withDice(s1, s2, forced);
-    out.steps.push({
-      p1: { choice: o1.choice, label: o1.label, slots: s1, ...(only.p1.length > 0 ? { onlyChoice: only.p1 } : {}) },
-      p2: { choice: o2.choice, label: o2.label, slots: s2, ...(only.p2.length > 0 ? { onlyChoice: only.p2 } : {}) },
-      ...(replacement ? { replacement } : {}),
-      dice,
-    });
-    for (const kind of turn.unforced) out.unforced.add(kind);
-    for (const word of seedWords(turn)) out.unforced.add(word);
-    out.turns += 1;
-    battle = turn.battle;
   }
-  out.battle = battle;
   return out;
 }
 
-/** One die as the line shows it: chance, whether it earns a chip, and for a roll whether it decides a knock-out. */
+const REPLACEMENT_ROUNDS = 6;
+
+function sendReplacements(out: Replay, input: LinesInput, pick: ReplacementPicker): void {
+  for (let round = 0; round < REPLACEMENT_ROUNDS && awaitsOf(out.battle); round++) {
+    try {
+      const picked = pick(out.battle, input);
+      const resolved = picked && resolvedOn(out.battle, picked.position, picked.p1, picked.p2);
+      if (!resolved) return;
+      playStep(out, resolved);
+    } catch {
+      return;
+    }
+  }
+}
+
 export function lineDie(battle: Battle, play: (b: Battle) => void, forced: readonly ForcedDie[], entry: LikeliestDie, at: number): LineDie {
   const decides = entry.die.name.kind === 'damage-roll' ? rollDecides(battle, play, forced, at) : null;
   const chance = decides ? decides.chance : entry.chance;
@@ -146,12 +180,12 @@ function lineOf(request: LineRequest, replay: Replay, perspective: 1 | -1, match
     ...(request.versus ? { versus: request.versus } : {}),
     ...(replay.cut ? { cut: replay.cut } : {}),
     ...(awaits ? { awaits } : {}),
-    ...(replay.unforced.size > 0 ? { unforced: [...replay.unforced] } : {}),
+    ...seedFields(replay.played),
   };
 }
 
 /** The lines of a search: per request the first donor that replays whole, else the one that kept most. */
-export function playLines(serializedBattle: string, ruleset: StaticRuleset, input: LinesInput): EvalLine[] {
+export function playLines(serializedBattle: string, ruleset: StaticRuleset, input: LinesInput, pick: ReplacementPicker): EvalLine[] {
   const root = createRootPosition(serializedBattle, ruleset);
   if (positionBattle(root).ended) return [];
   const matchupCache = createMatchupCache(ruleset);
@@ -160,12 +194,14 @@ export function playLines(serializedBattle: string, ruleset: StaticRuleset, inpu
     let best: Replay | null = null;
     for (const donor of request.donors) {
       const replay = replayDonor(root, donor, input);
-      perfCount('lines-turns', replay.turns);
+      perfCount('lines-turns', replay.played.length);
       if (replay.steps.length === 0) continue;
       if (!best || replay.steps.length > best.steps.length) best = replay;
       if (!replay.cut) break;
     }
-    if (best) lines.push(lineOf(request, best, request.side === 'p1' ? 1 : -1, matchupCache));
+    if (!best) continue;
+    sendReplacements(best, input, pick);
+    lines.push(lineOf(request, best, request.side === 'p1' ? 1 : -1, matchupCache));
   }
   return lines;
 }

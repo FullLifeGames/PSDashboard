@@ -128,3 +128,38 @@ describe.each(['doubles', 'singles'] as const)('worker client tree partials (%s)
     expect(answered.some(message => message.type === 'partial' && posted.find(request => request.id === message.id)?.type === 'mctstree')).toBe(false);
   });
 });
+
+describe('the root list of a tree search', () => {
+  test('doubles: one worker makes the list before the first tree, and every tree carries it', async () => {
+    await evaluate(BATTLES.doubles);
+    const types = posted.map(request => request.type);
+    expect(types.indexOf('rootlist')).toBeGreaterThanOrEqual(0);
+    expect(types.indexOf('rootlist')).toBeLessThan(types.indexOf('mctstree'));
+    expect(posted.filter(request => request.type === 'rootlist')).toHaveLength(1);
+    const asked = posted.find(request => request.type === 'rootlist')!;
+    const made = answered.find(message => message.type === 'rootListResult' && message.id === asked.id) as { list: { p1: string[]; p2: string[] } };
+    expect(made.list.p1.length).toBeGreaterThan(0);
+    for (const tree of treeMessages()) expect(tree.settings.rootList).toEqual(made.list);
+  });
+
+  test('doubles: the sketch of a turn plays no small game, its trees price the game over the pool', async () => {
+    configureSearchBudget(parseSearchBudget('trees=2,iterations=200'));
+    onTestFinished(() => configureSearchBudget(null));
+    vi.stubGlobal('Worker', RealWorker);
+    const client = new EvalWorkerClient();
+    const settings = { depth: 1, samples: 1, tera: false, ruleset: 'standard', prove: false } as const;
+    const draws = () => posted.flatMap(request => (request.type === 'cells' ? request.jobs : [])).filter(job => job.listDraw);
+    await client.evaluate(BATTLES.doubles, { ...settings, mode: 'matrix', hintList: true });
+    expect(posted.map(request => request.type)).not.toContain('rootpools');
+    expect(draws()).toEqual([]);
+    await client.evaluate(BATTLES.doubles, { ...settings, mode: 'mcts' });
+    expect(posted.filter(request => request.type === 'rootpools')).toHaveLength(1);
+    client.dispose();
+  });
+
+  test('singles: no worker is asked', async () => {
+    await evaluate(BATTLES.singles);
+    expect(posted.filter(request => request.type === 'rootlist')).toEqual([]);
+    for (const tree of treeMessages()) expect(tree.settings.rootList).toBeUndefined();
+  });
+});

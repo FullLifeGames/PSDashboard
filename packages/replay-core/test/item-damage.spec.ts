@@ -482,3 +482,34 @@ describe('singles: the same decision from a simulated game', () => {
     expect({ panel, built }).toEqual({ panel: 'Choice Specs', built: 'Choice Specs' });
   });
 });
+
+describe('an item the log\'s silence told stays through a hit that only a boost explains against a guessed spread', () => {
+  const PLAIN = { nature: 'Jolly', evs: { atk: 252, spe: 252, hp: 4 } };
+  const weavile = () => set('Weavile', 'Protective Pads', 'Pressure', ['Throat Chop'], PLAIN);
+
+  test.each([false, true])('doubles %s: the Pads a shown Rocky Helmet told stay in the panel and the build', doubles => {
+    const partner = doubles ? [set('Blissey', 'Leftovers', 'Natural Cure', ['Soft-Boiled'], BULKY)] : [];
+    const tauros = set('Tauros', 'Leftovers', 'Intimidate', ['Body Slam'], PLAIN);
+    const idle = doubles ? ', move softboiled' : '';
+    const turns: [string, string][] = doubles
+      ? [['move bodyslam 1, move softboiled', 'move splash, move softboiled'], ['switch 3, move softboiled', 'move splash, move softboiled'],
+        ['move throatchop 1' + idle, 'move splash, move softboiled'], ['move throatchop 1' + idle, 'switch 3, move softboiled']]
+      : [['move bodyslam', 'move splash'], ['switch 2', 'move splash'], ['move throatchop', 'move splash'], ['move throatchop', 'switch 2']];
+    const helmet = set('Corviknight', 'Rocky Helmet', 'Pressure', ['Splash'], BULKY);
+    const frail = set('Mew', 'Leftovers', 'Synchronize', ['Splash'], { nature: 'Hardy', evs: { hp: 252 } });
+    const log = play([tauros, ...partner, weavile()], [helmet, ...partner, frail], turns, doubles, 'customgame');
+    const usageStats: SmogonUsageStats = {
+      format: 'gen9ou', month: 'latest', source: 'test', pokemon: {
+        weavile: usage('Weavile', [['Choice Band', 0.6], ['Leftovers', 0.2]], [['Throat Chop', 1]], [['Jolly', evs(4, 252, 0, 0, 0, 252), 1]]),
+        mew: usage('Mew', [['Leftovers', 1]], [['Splash', 1]], [['Bold', evs(252, 0, 252, 0, 4, 0), 1]]),
+      },
+    };
+    const raw = { p1: inferOpponentTeam(log, 'p1'), p2: inferOpponentTeam(log, 'p2') };
+    const enriched = enrichTeamInfos(raw, usageStats, null, {}, judgeItemsByDamage);
+    const shown = enriched.p1.pokemon.find(mon => mon.species === 'Weavile')!;
+    expect(shown.ruledOut?.items).toContain('leftovers');
+    expect(shown.item).toMatchObject({ value: 'Protective Pads', source: 'guessed' });
+    const built = buildTeamsFromReplay(log, { p1Info: enriched.p1, p2Info: enriched.p2, usageStats });
+    expect(built.p1Team.find(entry => entry.species === 'Weavile')?.item).toBe('Protective Pads');
+  });
+});

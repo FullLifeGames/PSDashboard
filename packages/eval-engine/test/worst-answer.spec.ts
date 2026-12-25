@@ -62,6 +62,19 @@ describe('worstAnswer', () => {
     expect(worstAnswer(pruned, 'p1', pruned.perSide.p1[0])?.label).toBe('→ Mew');
   });
 
+  test.each([
+    ['singles', ['Surf', 'Ice Beam'], ['Draining Kiss', 'Moonblast', '→ Mew']],
+    ['doubles', ['Surf + Protect', 'Ice Beam + Protect'], ['Draining Kiss + Spore', 'Moonblast + Spore', '→ Mew + Spore']],
+  ])('%s: among exactly equal cells the reply the ranking puts first, for either side', (_type, own, replies) => {
+    const tied = board([[-0.4, -0.4, 0.1], [-0.4, 0.3, -0.1]], undefined, own, replies);
+    tied.perSide = { p1: [...tied.perSide.p1].reverse(), p2: [...tied.perSide.p2].reverse() };
+    const row = (side: 'p1' | 'p2', label: string) => tied.perSide[side].find(entry => entry.label === label)!;
+    expect(worstAnswer(tied, 'p1', row('p1', own[0]))?.label).toBe(replies[1]);
+    expect(worstAnswer(tied, 'p2', row('p2', replies[0]))?.label).toBe(own[1]);
+    tied.matrix!.values[0][1] = -0.4 + 1e-12;
+    expect(worstAnswer(tied, 'p1', row('p1', own[0]))?.label, 'a cell above the lowest by any amount does not tie').toBe(replies[0]);
+  });
+
   test('doubles: a joint answer is one column like any other', () => {
     const p1 = ['Fake Out + Spore', 'Flare Blitz + Spore'];
     const p2 = ['Close Combat + Protect', 'Sucker Punch + Spore'];

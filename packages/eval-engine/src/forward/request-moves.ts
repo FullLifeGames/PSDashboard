@@ -18,6 +18,9 @@ export function requestMoveKey(move: RequestMove): string {
   return move.id || toId(move.move);
 }
 
+// pokemon.js getMoves appends the base power a move reads off the user: "Return 102", "Frustration null".
+export const requestMoveName = (move: RequestMove): string => move.move.replace(/ (\d+|null)$/, '');
+
 /** A locked entry: the sim keeps the target itself (side.js:480-492, lastMoveTargetLoc). */
 export function isLockedEntry(move: RequestMove): boolean {
   return !('target' in move);

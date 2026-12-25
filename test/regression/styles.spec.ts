@@ -223,7 +223,7 @@ describe('the chip (variant A)', () => {
   });
 
   test('every chip keeps the same left edge and padding, so the empty chip keeps its box', () => {
-    expect(chip).toMatch(/padding:\s*4px 10px 4px 8px/);
+    expect(chip).toMatch(/padding:\s*3px 10px 3px 8px/);
   });
 
   test('the sprite is 32 px, which fits the 46 px row with the chip\'s padding', () => {

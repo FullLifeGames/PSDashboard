@@ -3,7 +3,7 @@ import type { RulesDex } from '../rules-dex.ts';
 import type { SmogonUsageStats, SpeciesUsageSet, UsageProbability } from '../smogon/stats-types.ts';
 import { getSpeciesSetAssumption, type SmogonSetAssumptions } from '../smogon/sets-lookup.ts';
 import {
-  editedNatureOf, getSpeciesUsageSet, getSpeciesUsageStats, spreadOfNature, usageSpreadOfNature,
+  editedNatureOf, getItemUsageStats, getSpeciesUsageSet, spreadOfNature, usageSpreadOfNature,
 } from '../smogon/usage-lookup.ts';
 import { applyCoherenceVetoes, itemFromChosenSet, publishedIvs, selectCuratedSet, type MoveCandidate } from '../set-coherence.ts';
 import { itemSetValue } from '../team-info.ts';
@@ -25,18 +25,15 @@ const ALL_31: PokemonSet['ivs'] = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, 
 export const USAGE_MOVE_POOL = 10;
 
 /** The usage moves past USAGE_MOVE_POOL: the last refill of a pool the vetoes left short. */
-export function usageMoveTail(usageStats: SmogonUsageStats | null | undefined, species: string): UsageProbability[] {
-  return getSpeciesUsageStats(species, usageStats)?.moves.slice(USAGE_MOVE_POOL) ?? [];
+export function usageMoveTail(usageStats: SmogonUsageStats | null | undefined, info: RevealedPokemonInfo, item: string): UsageProbability[] {
+  return getItemUsageStats(info.species, usageStats, item, info.ruledOut)?.moves.slice(USAGE_MOVE_POOL) ?? [];
 }
 
 /** User-edited or in-game-revealed spread fields: they outrank every guess and every sheet. */
 export interface EditedFields {
   editedEvs: PokemonEvs | null;
   editedNature: PokemonSet['nature'] | null;
-  /**
-   * The nature the info shows beside EVs the user set: the panel keeps it, so the build plays it
-   * (the solver's nature is fitted to the solver's own EVs).
-   */
+  /** The nature shown beside EVs the user set: the panel keeps it, so the build plays it, not the solver's. */
   shownNature: PokemonSet['nature'] | null;
   editedIvs: PokemonSet['ivs'] | null;
 }
@@ -126,7 +123,9 @@ export function buildSheetSet(
   };
 }
 
-export function selectCuratedFor(dex: RulesDex, info: RevealedPokemonInfo, smogonSet: SmogonSet, usageSet: SpeciesUsageSet | null): CuratedSet | null {
+export function selectCuratedFor(
+  dex: RulesDex, info: RevealedPokemonInfo, smogonSet: SmogonSet, usageSet: SpeciesUsageSet | null, usageStats: SmogonUsageStats | null | undefined,
+): CuratedSet | null {
   const seen = info.moves.filter(move => move.source === 'revealed' || move.source === 'manual');
   return smogonSet ? selectCuratedSet([smogonSet, ...(smogonSet.alternatives ?? [])], {
     dex,
@@ -140,7 +139,7 @@ export function selectCuratedFor(dex: RulesDex, info: RevealedPokemonInfo, smogo
     usageProbability: moveId =>
       usageSet?.moves.find(move => toId(move.value) === moveId)?.probability ?? 0,
     guessedItem: info.item.source === 'guessed' ? itemSetValue(info.item.value) : '',
-    usageItem: usageSet?.item?.value ?? '',
+    usageItem: item => getSpeciesUsageSet(usageStats, info.species, info.ruledOut, USAGE_MOVE_POOL, item)?.item?.value ?? '',
   }) : null;
 }
 
@@ -169,7 +168,7 @@ export function resolveItemWithout(
   };
   const usageSet = getSpeciesUsageSet(usageStats, info.species, ruledOut, USAGE_MOVE_POOL);
   const smogonSet = getSpeciesSetAssumption(setAssumptions, info.species);
-  return resolveItem(stripped, selectCuratedFor(dex, stripped, smogonSet, usageSet), usageSet, smogonSet) || lockItemFor(dex, stripped);
+  return resolveItem(stripped, selectCuratedFor(dex, stripped, smogonSet, usageSet, usageStats), usageSet, smogonSet) || lockItemFor(dex, stripped);
 }
 
 /** The moves in offer order: known (immune to vetoes), curated set, guesses, usage, tail; vetoes drop fills. */
@@ -186,7 +185,6 @@ export function assembleMoves(
   };
   const known = info.moves.filter(move => move.source === 'revealed' || move.source === 'manual');
   for (const move of known) offer(move.name, { guessed: false });
-  // A guess the enrichment took from the usage tail stays a tail move (its boost serves nothing).
   const tailKeys = new Set(usageTail.map(fill => slotMoveKey(dex, fill.value)));
   for (const fill of curated?.moves ?? []) offer(fill.value, { guessed: true, fromSet: true });
   for (const move of info.moves) offer(move.name, { guessed: true, tail: tailKeys.has(slotMoveKey(dex, move.name)) || undefined });
