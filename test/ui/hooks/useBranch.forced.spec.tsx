@@ -563,7 +563,7 @@ describe.each(SCENES)('a turn that pauses for a switch, $kind', scene => {
       const html = await blobs[0].text();
       expect(html).toContain('|-message|Forced: Volt Switch hits');
       expect(html).toContain('|-message|Forced: Scald burn');
-      expect(screen.getByRole('group', { name: 'Forced dice, turn 1' })).toHaveTextContent('P1 Volt Switch: hitsP2 Scald: burn');
+      expect(screen.getByRole('group', { name: 'Forced dice, turn 1' })).toHaveTextContent('P1 Volt Switch: hits · P2 Scald: burn');
     } finally {
       vi.unstubAllGlobals();
     }
