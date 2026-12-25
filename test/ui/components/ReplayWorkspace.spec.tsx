@@ -83,7 +83,7 @@ describe('ReplayWorkspace: the kept variation', () => {
   test.each([[1, '1 turn'], [2, '2 turns']] as const)('a kept variation of %s is offered; Restore plays it and the bar goes', async (turns, words) => {
     keep(turns);
     const { app } = await mountLoaded('singles');
-    expect(bar()).toHaveTextContent(`Your variation from turn 2 (${words}), played on 21 December, is still here.`);
+    expect(bar()).toHaveTextContent(`Your variation from turn 2 (${words}), played on 21 Dec 2026, 12:00, is still here.`);
     expect(app().ctx.branch.history).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Restore variation' }));
     await waitFor(() => expect(app().ctx.branch.history).toHaveLength(turns), { timeout: 60_000 });

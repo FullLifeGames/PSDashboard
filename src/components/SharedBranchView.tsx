@@ -5,6 +5,7 @@ import { PSReplayFrame } from './PSReplayFrame';
 import type { BranchSharePayload } from '../lib/branch-share';
 import { REPLAY_FRAME_HEIGHT } from '../lib/replay-html';
 import { isGameId } from '../lib/new-game/record';
+import { dateText } from '../lib/date-text';
 
 function SharedBranchTopbar({
   branch,
@@ -128,7 +129,7 @@ export function SharedBranchView({
           <div style={{ fontSize: 11, color: '#aebdd0', lineHeight: 1.5 }}>
             Replay id: <strong style={{ color: '#fff' }}>{branch.replayId}</strong>
             <br />
-            Created: {new Date(branch.createdAt).toLocaleString()}
+            Created: {dateText(branch.createdAt)}
           </div>
         </div>
       </div>

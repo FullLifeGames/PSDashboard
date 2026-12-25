@@ -6,7 +6,7 @@ import type { BranchSharePayload } from '../../../src/lib/branch-share';
 
 const branch: BranchSharePayload = {
   version: 1, replayId: 'gen9ou-1', format: '[Gen 9] OU', formatid: 'gen9ou', players: ['Alice', 'Bob'], branchTurn: 3,
-  createdAt: '2026-09-05T20:00:00.000Z',
+  createdAt: new Date(2026, 8, 5, 20, 3).toISOString(),
   choices: [{ turnNumber: 3, p1Choice: 'move earthquake', p2Choice: 'move leechseed' }],
   finalLog: '|player|p1|Alice|\n|player|p2|Bob|\n|turn|1\n|turn|2\n|turn|3',
 };
@@ -30,6 +30,7 @@ describe('SharedBranchView', () => {
     expect(screen.getByText('Branch started from turn 3. This read-only view replays the shared alternate line.')).toBeInTheDocument();
     expect(screen.getByText('Turn 3: P1 move earthquake / P2 move leechseed')).toBeInTheDocument();
     expect(screen.getByText('gen9ou-1')).toBeInTheDocument();
+    expect(screen.getByText(/^Replay id:/)).toHaveTextContent('Created: 5 Sep 2026, 20:03');
 
     await userEvent.click(screen.getByRole('button', { name: 'Load Original Replay' }));
     expect(onLoadOriginal).toHaveBeenCalledWith('gen9ou-1');

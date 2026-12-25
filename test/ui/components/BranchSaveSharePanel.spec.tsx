@@ -95,11 +95,11 @@ describe('the save and share buttons of the variation panel', () => {
     const stored = JSON.parse(localStorage.getItem(savedBranchKey(replayData.id))!) as unknown[];
     expect(stored).toHaveLength(1);
     expect(screen.getByText(SAVED_NOTICE)).toBeVisible();
-    expect(screen.getByText(/Turn 2 branch, 1 choices/)).not.toBeVisible();
+    expect(screen.getByText(/Turn 2 branch, 1 choice\b/)).not.toBeVisible();
 
     await openPanel();
     expect(screen.queryByText(SAVED_NOTICE)).toBeNull();
-    expect(screen.getByText(/Turn 2 branch, 1 choices/)).toBeVisible();
+    expect(screen.getByText(/Turn 2 branch, 1 choice\b/)).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(window.location.hash).toMatch(/^#branch=/);
@@ -114,7 +114,7 @@ describe('the save and share buttons of the variation panel', () => {
     render(<Panel />);
     await openPanel();
     await userEvent.click(screen.getByRole('button', { name: 'Save Branch' }));
-    expect(screen.getByText(/Turn 2 branch, 1 choices/)).toBeVisible();
+    expect(screen.getByText(/Turn 2 branch, 1 choice\b/)).toBeVisible();
     expect(screen.queryByText(SAVED_NOTICE)).toBeNull();
   });
 
@@ -123,24 +123,25 @@ describe('the save and share buttons of the variation panel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save Branch' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save Branch' }));
     await openPanel();
-    expect(screen.getAllByText(/Turn 2 branch, 1 choices/)).toHaveLength(2);
+    expect(screen.getAllByText(/Turn 2 branch, 1 choice\b/)).toHaveLength(2);
     expect(JSON.parse(localStorage.getItem(savedBranchKey(replayData.id))!)).toHaveLength(2);
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Delete saved branch from turn 2' })[0]);
-    expect(screen.getAllByText(/Turn 2 branch, 1 choices/)).toHaveLength(1);
+    expect(screen.getAllByText(/Turn 2 branch, 1 choice\b/)).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem(savedBranchKey(replayData.id))!)).toHaveLength(1);
   });
 
   test('saved branches of the replay show up on mount, in the body, and with no notice', async () => {
     localStorage.setItem(savedBranchKey(replayData.id), JSON.stringify([{
       version: 1, replayId: replayData.id, format: replayData.format, formatid: replayData.formatid, players: replayData.players,
-      branchTurn: 4, createdAt: '2026-09-05T20:00:00.000Z', choices: [], finalLog: '|turn|4',
+      branchTurn: 4, createdAt: new Date(2026, 8, 5, 20, 3).toISOString(), choices: [], finalLog: '|turn|4',
     }]));
     render(<Panel branchHistory={[]} finalLog="" />);
     expect(screen.getByText(/Turn 4 branch, 0 choices/)).not.toBeVisible();
     expect(screen.queryByText(SAVED_NOTICE)).toBeNull();
     await openPanel();
     expect(screen.getByText(/Turn 4 branch, 0 choices/)).toBeVisible();
+    expect(screen.getByText(/Turn 4 branch, 0 choices/)).toHaveTextContent('Turn 4 branch, 0 choices 5 Sep 2026, 20:03');
   });
 });
 
@@ -179,7 +180,7 @@ describe('a new game in the history panel', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ version: 2, gameId: record.id });
     await openPanel();
-    expect(screen.getByText(/Turn 2 branch, 1 choices/)).toBeVisible();
+    expect(screen.getByText(/Turn 2 branch, 1 choice\b/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Open' }));
     const hash = window.location.hash;
     expect(hash).toMatch(/^#branch=/);

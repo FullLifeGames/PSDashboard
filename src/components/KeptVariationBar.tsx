@@ -1,3 +1,4 @@
+import { dateText } from '../lib/date-text';
 import type { KeptVariation } from '../lib/kept-variation-store';
 
 interface KeptVariationBarProps {
@@ -6,8 +7,6 @@ interface KeptVariationBarProps {
   onRestore: () => void;
   onDiscard: () => void;
 }
-
-const day = (at: number) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
 export function KeptVariationBar({ record, disabled, onRestore, onDiscard }: KeptVariationBarProps) {
   return (
@@ -18,7 +17,7 @@ export function KeptVariationBar({ record, disabled, onRestore, onDiscard }: Kep
       style={{ marginTop: 6, padding: '7px 10px', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', fontSize: 11 }}
     >
       <span style={{ flex: '1 1 16em' }}>
-        Your variation from turn {record.startTurn} ({record.turns} {record.turns === 1 ? 'turn' : 'turns'}), played on {day(record.updatedAt)}, is still here.
+        Your variation from turn {record.startTurn} ({record.turns} {record.turns === 1 ? 'turn' : 'turns'}), played on {dateText(record.updatedAt)}, is still here.
       </span>
       <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
         <button type="button" className="ps-btn" disabled={disabled} onClick={onRestore}>Restore variation</button>

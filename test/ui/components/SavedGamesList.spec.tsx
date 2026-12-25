@@ -30,6 +30,10 @@ describe('the saved games list', () => {
     expect(rows()[0]).toHaveTextContent('[Gen 9] OU');
     expect(rows()[0]).toHaveTextContent('5 turns played');
     expect(rows()[0]).toHaveTextContent('Seed 5,5,5,5');
+    const saved = new Date(listGames()[0].updatedAt);
+    const clock = [saved.getHours(), saved.getMinutes()].map(part => String(part).padStart(2, '0')).join(':');
+    expect(rows()[0].querySelector('.ps-newgame-date')!.textContent)
+      .toBe(`${saved.getDate()} ${saved.toLocaleString('en-US', { month: 'short' })} ${saved.getFullYear()}, ${clock}`);
     expect(rows()[2]).toHaveTextContent('Eve');
     await userEvent.click(screen.getByRole('button', { name: 'Show all 5 saved games' }));
     expect(rows()).toHaveLength(5);
