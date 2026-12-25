@@ -13,7 +13,7 @@ await loadSimMods('gen9championscustomgame');
 const SINGLES = 'gen9customgame';
 const WALL = () => set('Clefable', ['cosmicpower', 'moonlight', 'moonblast'], { evs: { hp: 252, atk: 0, def: 0, spa: 252, spd: 4, spe: 0 } });
 const BRUISER = (extra: Partial<PokemonSet> = {}) =>
-  set('Rhydon', ['earthquake', 'rest', 'sleeptalk'], { evs: { hp: 252, atk: 0, def: 4, spa: 0, spd: 252, spe: 0 }, ...extra });
+  set('Rhydon', ['earthquake', 'rest', 'sleeptalk'], { evs: { hp: 252, atk: 128, def: 4, spa: 0, spd: 252, spe: 0 }, item: 'Life Orb', ...extra });
 
 function sideValue(battle: Battle): number {
   return boostBiteValue(battle.sides[0], 0, battle, threatGetter(battle, createMatchupCache('standard')));
@@ -47,8 +47,9 @@ describe('the simulator: with the stage the Rhydon never KOs Clefable, without i
     return turns;
   };
 
-  test('an attacking Clefable is KOed within three turns; behind +1/+1 it heals the Earthquake away for twelve', () => {
+  test('without the stage Clefable falls within three turns, healing or not; behind +1/+1 it heals for twelve', () => {
     expect(lives(false, 'move 3')).toBeLessThanOrEqual(3);
+    expect(lives(false, 'move 2')).toBeLessThanOrEqual(3);
     expect(lives(true, 'move 2')).toBe(12);
   });
 });
@@ -67,7 +68,7 @@ describe('the stage bites a foe it takes the win from', () => {
   });
 
   test('a Rhydon that can click Haze takes the stages away: still 0', () => {
-    expect(sideValue(shielded(set('Rhydon', ['earthquake', 'haze', 'sleeptalk'])))).toBe(0);
+    expect(sideValue(shielded(BRUISER({ moves: ['earthquake', 'haze', 'sleeptalk'] })))).toBe(0);
   });
 
   test('an Unaware foe reads no stage of the holder: still 0', () => {
@@ -75,7 +76,7 @@ describe('the stage bites a foe it takes the win from', () => {
   });
 
   test('a foe with no hit the stage reduces: 0 (the stage made no difference)', () => {
-    expect(sideValue(shielded(set('Rhydon', ['rest', 'sleeptalk', 'splash'])))).toBe(0);
+    expect(sideValue(shielded(BRUISER({ moves: ['rest', 'sleeptalk', 'splash'] })))).toBe(0);
   });
 
   test('a stage on a stat the foe\'s hits do not read (Attack against a physical Rhydon): 0', () => {
@@ -90,7 +91,7 @@ describe('doubles and the other families', () => {
   const splash = (species: string) => set(species, ['splash']);
 
   function doublesBoard(): Battle {
-    const battle = battleOf(DOUBLES, [WALL(), splash('Snorlax')], [BRUISER({ moves: ['highhorsepower', 'rest', 'sleeptalk'] }), splash('Snorlax')]);
+    const battle = battleOf(DOUBLES, [WALL(), splash('Snorlax')], [BRUISER({ moves: ['highhorsepower', 'rest', 'sleeptalk'], evs: { hp: 252, atk: 252, def: 4, spa: 0, spd: 252, spe: 0 } }), splash('Snorlax')]);
     const mine = battle.sides[0].active[0]!;
     mine.boosts.def = 1;
     mine.boosts.spd = 1;
@@ -119,7 +120,7 @@ describe('doubles and the other families', () => {
 
   test('a Champions singles board (weight 141): the shielded Clefable bites the Rhydon, the stat points of the mode', () => {
     const wall = set('Clefable', ['cosmicpower', 'moonlight', 'moonblast'], { evs: { hp: 32, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, level: 50 });
-    const foe = set('Rhydon', ['earthquake', 'rest', 'sleeptalk'], { evs: SP, level: 50 });
+    const foe = set('Rhydon', ['earthquake', 'rest', 'sleeptalk'], { evs: SP, level: 50, item: 'Life Orb' });
     const battle = battleOf(CHAMPIONS, [wall], [foe, set('Landorus-Therian', ['earthquake', 'uturn'], { evs: SP, level: 50 })]);
     const mine = battle.sides[0].active[0]!;
     mine.boosts.def = 1;
