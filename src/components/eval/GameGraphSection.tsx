@@ -204,18 +204,28 @@ export interface GameGraphSectionProps extends TurnViewProps {
 
 const graphShares = ({ faintedShares, graph }: GameGraphSectionProps) => faintedShares ?? graph.faintedFractions;
 
-function GraphMarksLegend({ marks, playerNames }: { marks: ReturnType<typeof reviewMarks>; playerNames: [string, string] }) {
+const GLYPH = { fontSize: 14, lineHeight: 1 } as const;
+
+function GraphMarksLegend({ marks, playerNames, leadScore }: {
+  marks: ReturnType<typeof reviewMarks>; playerNames: [string, string]; leadScore: number | null;
+}) {
   const sides = (['p1', 'p2'] as const).filter(side => marks.some(mark => mark.side === side));
-  if (sides.length === 0) return null;
+  if (sides.length === 0 && leadScore === null) return null;
   return (
     <div data-testid="graph-marks-legend" style={{ fontSize: 10, color: '#778', marginTop: 2 }}>
       {sides.map((side, index) => (
         <span key={side}>
           {index > 0 ? ' · ' : ''}
-          <span aria-hidden style={{ color: REVIEW_COLORS[side] }}>{side === 'p1' ? '○' : '□'}</span> {playerNames[side === 'p1' ? 0 : 1]}
+          <span aria-hidden style={{ ...GLYPH, color: REVIEW_COLORS[side] }}>{side === 'p1' ? '○' : '□'}</span> {playerNames[side === 'p1' ? 0 : 1]}
         </span>
       ))}
-      : graded turns (an inaccuracy, a mistake or a blunder), listed in the Game review
+      {sides.length > 0 && ': graded turns (an inaccuracy, a mistake or a blunder), listed in the Game review'}
+      {leadScore !== null && (
+        <span>
+          {sides.length > 0 ? ' · ' : ''}
+          <span aria-hidden style={{ ...GLYPH, color: leadScore >= 0 ? '#8ac' : '#c8a' }}>◆</span> turn 0: the leads
+        </span>
+      )}
     </div>
   );
 }
@@ -240,7 +250,7 @@ function GraphView(props: GameGraphSectionProps) {
         maxTurn={graphMaxTurn}
         reviewMarks={marks}
       />
-      <GraphMarksLegend marks={marks} playerNames={playerNames} />
+      <GraphMarksLegend marks={marks} playerNames={playerNames} leadScore={graph.lead?.result.score ?? null} />
     </>
   );
 }

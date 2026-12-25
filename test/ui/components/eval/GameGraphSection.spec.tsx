@@ -405,6 +405,18 @@ describe('graph-marks-legend', () => {
       expect(screen.getByTestId('graph-marks-legend')).not.toHaveTextContent('Bob');
     });
 
+    test('the lead diamond at turn 0 is named, beside the marks and without any', () => {
+      const led = { ...graph, lead: { result: evalResult(kind, { score: 0.1 }) } } as typeof graph;
+      const withLead = (reviewAnalyses: ReturnType<typeof turnAnalysis>[]) => (
+        <GameGraphSection {...section(reviewAnalyses).props} graph={led} />
+      );
+      const { unmount } = render(withLead([turnAnalysis(3, { p1: misplayedSide('mistake') })]));
+      expect(screen.getByTestId('graph-marks-legend')).toHaveTextContent('listed in the Game review · ◆ turn 0: the leads');
+      unmount();
+      render(withLead([turnAnalysis(3)]));
+      expect(screen.getByTestId('graph-marks-legend')).toHaveTextContent(/^◆ turn 0: the leads$/);
+    });
+
     test('no mark, no legend', () => {
       render(section([turnAnalysis(3)]));
       expect(screen.queryByTestId('graph-marks-legend')).toBeNull();
