@@ -18,6 +18,11 @@ function useDwellReconstruction(args: {
   const { exactKeyFor, hasStored, hasFailed, markFailed, acquireExact } = source;
   const [exactAcquiringTurn, setExactAcquiringTurn] = useState<number | null>(null);
   const exactAcquireBusyRef = useRef(false);
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   useEffect(() => {
     if (!replayData || !dwellEnabled || smogonPending) return;
     const key = exactKeyFor(viewTurn);
@@ -32,11 +37,11 @@ function useDwellReconstruction(args: {
       void acquireExact(turn, () => {})
         .catch(() => {
           // The approximation stays usable; remember the failure so a diverging replay does not re-run every render.
-          markFailed(key);
+          if (mountedRef.current) markFailed(key);
         })
         .finally(() => {
           exactAcquireBusyRef.current = false;
-          setExactAcquiringTurn(current => (current === turn ? null : current));
+          if (mountedRef.current) setExactAcquiringTurn(current => (current === turn ? null : current));
         });
     }, 900);
     return () => window.clearTimeout(timer);
