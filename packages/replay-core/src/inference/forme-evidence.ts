@@ -24,7 +24,7 @@ function formeItems(dex: RulesDex, species: string): FormeItem[] {
     items = new Map();
     for (const forme of dex.species.all()) {
       const item = forme.requiredItem ? dex.items.get(forme.requiredItem) : undefined;
-      const change = item && formeChange(item);
+      const change = item && item.gen <= dex.gen && formeChange(item);
       if (!change) continue;
       // A stone's table names the forme that clicks: a Zygarde evolves only once it is Complete.
       const origins = Object.keys(item!.megaStone ?? {});

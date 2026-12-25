@@ -4,7 +4,6 @@ import { Dex, type Battle, type PokemonSet } from '@pkmn/sim';
 import { battleOrigins, customGameOf, enrichTeamInfo, inferOpponentTeam, manualField, rulesDex, toId, type RulesDex, type SmogonUsageStats } from '../src/index';
 import { battleIn, mon, type SimView } from './sim-views';
 
-// The generations and mods of the corpus that hold an item with such a forme.
 const REALMS: [string, RulesDex][] = [
   ['Generation 6', rulesDex(6)], ['Generation 7', rulesDex(7)], ['Champions', rulesDex(9, 'champions')], ['Champions Regulation M-B', rulesDex(9, 'championsregmb')],
 ];
@@ -28,8 +27,7 @@ const read = (battle: Battle, name = 'Subject') => inferOpponentTeam(shownLog(ba
 
 type Clicks = (request: { canMegaEvo?: boolean; canUltraBurst?: boolean }, turn: number) => string;
 
-// Returns on how many turns the simulator offered the subject a change it did not click.
-function play(view: SimView, battle: Battle, turns: number, clicks: Clicks = () => 'move 1', partner: Clicks = () => 'move 1'): number {
+function playAndCountOffers(view: SimView, battle: Battle, turns: number, clicks: Clicks = () => 'move 1', partner: Clicks = () => 'move 1'): number {
   let offered = 0;
   for (let turn = 1; turn <= turns; turn++) {
     const request = battle.p2.active[0].getMoveRequestData();
@@ -56,7 +54,7 @@ describe.each(VIEWS)('$name', view => {
     for (const holder of clicked) {
       const battle = start(view, team(subject(holder)));
       let offered = 0;
-      const noted = [1, 2].map(() => { offered += play(view, battle, 1); return [offered, read(battle).idleStones?.includes(holder.id) ?? false]; });
+      const noted = [1, 2].map(() => { offered += playAndCountOffers(view, battle, 1); return [offered, read(battle).idleStones?.includes(holder.id) ?? false]; });
       if (noted.some(([turns, told]) => told !== (Number(turns) >= 2))) wrong.push(`${holder.origin} @ ${holder.item}: ${JSON.stringify(noted)}`);
       if (offered < 2) refused.add(holder.origin);
     }
@@ -66,7 +64,7 @@ describe.each(VIEWS)('$name', view => {
 
   test('a body that evolves on its third turn shows its stone', () => {
     const battle = start(view, team(subject(first)));
-    play(view, battle, 3, (request, turn) => (turn === 3 ? evolve(request) : 'move 1'));
+    playAndCountOffers(view, battle, 3, (request, turn) => (turn === 3 ? evolve(request) : 'move 1'));
     const info = read(battle);
     expect([info.item, info.idleStones]).toEqual([expect.objectContaining({ value: first.item, source: 'revealed' }), undefined]);
   });
@@ -88,7 +86,7 @@ describe.each(VIEWS)('$name', view => {
   test('Struggle offers no change', () => {
     const battle = start(view, team(subject(first)));
     battle.p2.active[0].moveSlots[0].pp = 0;
-    const offered = play(view, battle, 2);
+    const offered = playAndCountOffers(view, battle, 2);
     expect(shownLog(battle)).toContain('|move|p2a: Subject|Struggle');
     expect([offered, read(battle).idleStones]).toEqual([0, undefined]);
   });
@@ -98,10 +96,10 @@ describe.each(VIEWS)('$name', view => {
     const second = subject(mate, ['Splash'], { name: 'Second' });
     const battle = start(view, view.doubles ? [subject(first), second] : [subject(first), second]);
     if (view.doubles) {
-      const offered = play(view, battle, 3, undefined, (request, turn) => (turn === 2 ? evolve(request) : 'move 1'));
+      const offered = playAndCountOffers(view, battle, 3, undefined, (request, turn) => (turn === 2 ? evolve(request) : 'move 1'));
       expect([offered, read(battle).idleStones]).toEqual([2, undefined]);
     } else {
-      play(view, battle, 1);
+      playAndCountOffers(view, battle, 1);
       for (const click of ['switch 2', evolve({}), 'switch 2', 'move 1', 'move 1']) {
         expect(battle.choose('p2', click), battle.p2.choice.error).toBe(true);
         battle.choose('p1', 'move 1');
@@ -144,7 +142,7 @@ describe('an idle stone yields to the next item, in singles and doubles', () => 
   const usageOf = (items: Record<string, number>): SmogonUsageStats => ({ format: 'gen6ou', month: 'latest', source: 's', pokemon: { gyarados: entry(items) } });
   const guess = (view: SimView, items: Record<string, number>, edit = {}) => {
     const battle = start(view, view.doubles ? [mon('Gyarados', ['Splash'], { name: 'Subject' }), PARTNER] : [mon('Gyarados', ['Splash'], { name: 'Subject' })]);
-    play(view, battle, 2);
+    playAndCountOffers(view, battle, 2);
     const info = inferOpponentTeam(shownLog(battle), 'p2');
     return enrichTeamInfo({ ...info, pokemon: info.pokemon.map(body => ({ ...body, ...edit })) }, usageOf(items)).pokemon[0].item.value;
   };

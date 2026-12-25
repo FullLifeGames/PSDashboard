@@ -352,17 +352,11 @@ export interface RevealedPokemonInfo {
   ivs?: PokemonEvsInfo;
   level: number;
   gender: string;
-  /**
-   * The name the replay gave this body (first `switch`, `drag` or `replace` line, else an Open Team Sheet's). Unset if
-   * it is the species' own or another body's (a lookup by name would find the wrong one), or never given.
-   */
+  /** The name the replay gave this body; unset when it is the species' own, another body's or never given. */
   nickname?: string;
   /** The shiny flag of the details lines, the sheet or a Champions preview; unset when none showed it. */
   shiny?: boolean;
-  /**
-   * The log showed the body with no gender although its species has one: the game ran it as genderless (set `N`).
-   * A set without a gender makes the simulator draw one, so the build says `N` for such a body.
-   */
+  /** The log showed no gender though the species has one: the set says `N`, or the simulator draws a gender. */
   noGender?: boolean;
   /** Values DISPROVEN by protocol evidence (toId'd); rule-outs beat guesses, never revealed, manual or sheet values. */
   ruledOut?: { abilities: string[]; items: string[] };
@@ -370,10 +364,7 @@ export interface RevealedPokemonInfo {
   idleStones?: string[];
   struggles?: StruggleReading[];
   hits?: LoggedHit[];
-  /**
-   * A body the log never showed, guessed from the format's teammate statistics because `|teamsize|` says the side has
-   * more bodies (no team preview). The panel marks it "not revealed"; an edit drops the flag.
-   */
+  /** A body the log never showed, guessed from teammate statistics to fill the `|teamsize|`; an edit drops the flag. */
   standIn?: true;
 }
 
