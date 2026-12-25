@@ -67,12 +67,19 @@
   "cells": 15
  },
  "scout-miss-gen9championsvgc2026regmc-2694684816-t8": {
-  "mass": 0.7049355996529709,
+  "mass": 0.7134423707877828,
   "turns": 3,
   "caveat": "middle-roll",
-  "openValue": 0.7545561777330768,
+  "open": {
+   "side": "p1",
+   "moveId": "dracometeor",
+   "label": "Draco Meteor",
+   "odds": 0.041666666666666664,
+   "kind": "kill"
+  },
+  "openValue": 0.753207129038828,
   "rootChoice": "move dracometeor 1",
-  "states": 81,
+  "states": 108,
   "cells": 100
  },
  "scout-miss-gen9doublesou-2661746817-t8": {

@@ -272,11 +272,10 @@ describe('the forced-win proof without the greedy scout', () => {
     expect(proof.caveat).toBe(caveat);
   });
 
-  // The row turns red when the pricing of a split after a crit or the class plan's read of slot a lands: the pin moves.
-  test('doubles, Champions VGC 2694684816 turn 8: the proof within the production budget reads 0.7049', async () => {
+  test('doubles, Champions VGC 2694684816 turn 8: the proof within the production budget reads 0.7134', async () => {
     const board = scene('scout-miss-gen9championsvgc2026regmc-2694684816-t8');
     await loadSimMods('gen9championsdoublescustomgame');
-    expect(prove(board).mass).toBe(0.7049355996529709);
+    expect(prove(board).mass).toBe(0.7134423707877828);
   });
 
   test.each([
