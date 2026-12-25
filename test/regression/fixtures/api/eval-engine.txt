@@ -339,6 +339,7 @@ value snapshotMoveTypes
 value snapshotSimFacts
 value solveEndgame
 value speciesAfterTeraClick
+value splitCombinedLabel
 value standInSlots
 value standsIn
 value startGameLog

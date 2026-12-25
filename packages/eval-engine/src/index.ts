@@ -3,7 +3,7 @@
 export {
   analyzeTurn, PAYOFF_WINDOW, REGRET_THRESHOLD, TIER_THRESHOLDS, decidedSeenKey, forcedWinSeenKey, unansweredSeenKey,
   actedLabel, diffChoices, hiddenSlots, matchPlayedSide, phantomStayIn, playedSetupMove, referenceForSide, standInSlots, standsIn, swingStandsIn,
-  tiedReferenceRows, caughtWords, heldWords,
+  splitCombinedLabel, tiedReferenceRows, caughtWords, heldWords,
 } from './analysis.ts';
 export type {
   AnalyzeTurnParams, HeldSlot, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,

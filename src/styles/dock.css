@@ -92,7 +92,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 12 px for the name, two lines of 13 px and 8 px of frame fill the 46 px row. */
 .ps-dock-pick {
   display: flex;
   align-items: center;

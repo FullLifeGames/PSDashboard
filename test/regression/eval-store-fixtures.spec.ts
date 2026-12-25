@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Dex } from '@pkmn/sim';
-import { splitCombinedLabel } from '../../packages/eval-engine/src/turn-analysis/played-match';
+import { splitCombinedLabel } from '@fulllifegames/eval-engine';
 import {
   CAPTURE_COMMAND, EVAL_STORE_CAPTURES, EVAL_STORE_DIR, createSearchGuard, evalStoreFileName, isBringRecord, isWinPathsRecord, parseEvalStoreFile, rewriteCacheVersion, seedRecords, serializeEvalStoreFile,
   type EvalStoreFile,
@@ -213,7 +213,6 @@ describe('the captures that keep a bring list', () => {
   });
 });
 
-// A target is a species, and only a pivot move's click goes on to a bench body: a lost separator breaks one of the two.
 function readsAsOneSlot(part: string): boolean {
   const [click, bench, ...rest] = part.split(' → ');
   const [move, target] = click.split('→');
