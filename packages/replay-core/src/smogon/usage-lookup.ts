@@ -3,6 +3,7 @@ import type { PokemonFieldInfo, PokemonMoveInfo, RevealedPokemonInfo } from '../
 import type { PokemonUsageStats, SmogonUsageStats, SpeciesUsageSet, UsageProbability } from './stats-types.ts';
 import { dexOf, formatRules, type RulesDex } from '../rules-dex.ts';
 import { toId } from '../ids.ts';
+import { usageWithItem } from './forme-usage.ts';
 
 /** The source label of the usage statistics of one format and month. */
 export function sourceDetail(format: string, month: string): string {
@@ -10,8 +11,9 @@ export function sourceDetail(format: string, month: string): string {
 }
 
 function ownUsageStats(species: string, usageStats: SmogonUsageStats): PokemonUsageStats | undefined {
-  return usageStats.pokemon[toId(species)] ??
-    Object.values(usageStats.pokemon).find(entry => toId(entry.species) === toId(species));
+  const id = toId(species);
+  return (species.endsWith('-*') ? usageStats.formes?.[`${id}-*`] : undefined) ?? usageStats.pokemon[id] ?? usageStats.formes?.[id] ??
+    Object.values(usageStats.pokemon).find(entry => toId(entry.species) === id);
 }
 
 function battleAlikeBase(dex: RulesDex, species: string): string | null {
@@ -49,14 +51,23 @@ export function usageSpreadOfNature(usageSet: SpeciesUsageSet | null | undefined
   return !nature ? usageSet?.spread : usageSet?.spreads.find(spread => spreadOfNature(spread, nature));
 }
 
+/** The species' usage given its item: a held stone reads the forme it makes, any other item the species alone. */
+export function getItemUsageStats(
+  species: string, usageStats: SmogonUsageStats | null | undefined, item: string, ruledOut?: { items?: string[] },
+): PokemonUsageStats | undefined {
+  const stats = getSpeciesUsageStats(species, usageStats);
+  return stats && usageWithItem(stats, toId(item), ruledOut?.items);
+}
+
 /** The top usage pick per slot for a species, skipping what protocol evidence ruled out; null without a usage entry. */
 export function getSpeciesUsageSet(
   usageStats: SmogonUsageStats | null | undefined,
   species: string,
   ruledOut?: { abilities?: string[]; items?: string[] },
   moveCount = 4,
+  item = '',
 ): SpeciesUsageSet | null {
-  const stats = getSpeciesUsageStats(species, usageStats);
+  const stats = getItemUsageStats(species, usageStats, item, ruledOut);
   if (!stats || !usageStats) return null;
 
   // Protocol evidence can disprove the top pick (Stealth Rock damage rules out Magic Guard): fall to the next.

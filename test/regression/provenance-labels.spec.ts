@@ -147,6 +147,28 @@ describe('Choice Scarf inference reaches the build and the panel', () => {
     ] };
     expect(buildSensitivityTargets(info, usage)).toEqual([{ species: 'Garchomp', items: ['Rocky Helmet'] }]);
   });
+
+  test.each(['singles', 'doubles'])('%s: sensitivity probes skip a boost item a knockout decided', gametype => {
+    const slot = gametype === 'singles' ? 'p2a' : 'p2b';
+    const log = [
+      '|player|p1|Alice|', '|player|p2|Bob|', `|gametype|${gametype}`, '|gen|9', '|tier|[Gen 9] OU',
+      '|poke|p1|Magnezone|', '|poke|p2|Iron Bundle|', '|start', '|switch|p1a: Magnezone|Magnezone|100/100',
+      `|switch|${slot}: Iron Bundle|Iron Bundle|100/100`, '|turn|1',
+    ].join('\n');
+    const solved = new Map([['p2:ironbundle', { evs: { hp: 4, atk: 0, def: 0, spa: 252, spd: 0, spe: 252 }, nature: 'Timid', item: 'Choice Specs', itemReason: 'boost' as const }]]);
+    const info = applyInferredSpreads(inferOpponentTeam(log, 'p2'), 'p2', solved);
+    const usage: SmogonUsageStats = {
+      format: 'gen9ou', month: '2026-08', source: 'test',
+      pokemon: {
+        ironbundle: {
+          species: 'Iron Bundle', rawCount: 100, abilities: [], moves: [], spreads: [],
+          items: ['Booster Energy', 'Choice Specs', 'Focus Sash'].map((value, index) => ({ value, probability: 0.5 - index * 0.1, sourceDetail: 'test' })),
+        },
+      },
+    };
+    expect(info.pokemon[0].item.value).toBe('Choice Specs');
+    expect(buildSensitivityTargets(info, usage)).toEqual([]);
+  });
 });
 
 describe('stats panel display helpers', () => {

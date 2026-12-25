@@ -1,5 +1,5 @@
-import { formOf } from '../hp-display.ts';
-import { dexOf, type RulesDex } from '../rules-dex.ts';
+import { shownUnitsOf } from '../hp-display.ts';
+import { dexOf, isChampionsMod, type RulesDex } from '../rules-dex.ts';
 import { Protocol } from '@pkmn/protocol';
 import { type InferrerState } from './inferrer-state.ts';
 import { possibleAbilities, ruleOutUnknown } from './item-evidence.ts';
@@ -125,24 +125,20 @@ export function ppEaters(dex: RulesDex): ReadonlySet<string> {
 
 export const isSitrusBerry = (itemId: string): boolean => itemId === ('sitrusberry' satisfies Rule);
 
-/** Whether Sitrus Berry would have eaten at the shown HP, judged at the display's upper bound (49/100 eats). */
-export function sitrusEatsAt(dex: RulesDex, shown: string): boolean {
+function sitrusAt(dex: RulesDex, shown: string, bound: 'lowest' | 'highest'): boolean | null {
   const health = Protocol.parseHealth(shown as Protocol.PokemonHPStatus);
-  if (!health || health.fainted || !health.hp) return false;
+  if (!health || health.fainted || !health.hp) return null;
   const item = dex.items.get('sitrusberry') as unknown as { exists: boolean; gen: number; onUpdate?: ItemHandler };
-  return item.exists && item.gen <= dex.gen && eats(item.onUpdate, { hp: health.hp + 1, maxhp: health.maxhp });
+  // A generation whose Update handler eats at no HP (the Dex moves the berry to another event) says nothing about it.
+  if (!item.exists || item.gen > dex.gen || !eats(item.onUpdate, { hp: 1, maxhp: health.maxhp })) return null;
+  return eats(item.onUpdate, { hp: shownUnitsOf(health, isChampionsMod(dex.currentMod))[bound], maxhp: health.maxhp });
 }
 
+/** Whether the Sitrus Berry certainly ate at the shown HP: judged at the highest ratio the text allows. */
+export const sitrusEatsAt = (dex: RulesDex, shown: string): boolean => sitrusAt(dex, shown, 'highest') === true;
+
 /** Whether the Sitrus Berry certainly stays uneaten at the shown HP: judged at the lowest ratio the text allows. */
-export function sitrusKeptAt(dex: RulesDex, shown: string): boolean {
-  const health = Protocol.parseHealth(shown as Protocol.PokemonHPStatus);
-  if (!health || health.fainted || !health.hp) return false;
-  const item = dex.items.get('sitrusberry') as unknown as { exists: boolean; gen: number; onUpdate?: ItemHandler };
-  // The percentage and pixel bar hide up to one unit: judged one unit below in every mode, Champions included.
-  const lowest = formOf(health.maxhp, false) === 'exact' ? health.hp : health.hp - 1 + 1e-6;
-  // A generation whose Update handler eats at no HP (the Dex moves the berry to another event) says nothing about it.
-  return item.exists && item.gen <= dex.gen && eats(item.onUpdate, { hp: 1, maxhp: health.maxhp }) && !eats(item.onUpdate, { hp: lowest, maxhp: health.maxhp });
-}
+export const sitrusKeptAt = (dex: RulesDex, shown: string): boolean => sitrusAt(dex, shown, 'lowest') === false;
 
 const sideOf = (key: string) => key.slice(0, 2);
 const activeKeys = (watch: ItemTriggerWatch) => new Set([...watch.slots.values()].map(keyOf));

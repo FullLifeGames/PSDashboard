@@ -344,14 +344,14 @@ describe('speed-order evidence', () => {
   ].join('\n');
   const pairs = (log: string) => parseReplayLogWithObservations(log).speedOrders.map(o => `${o.firstSpecies}>${o.secondSpecies}`);
 
-  test('a doubles turn proves every opposite-side pair in action order', () => {
+  test('a doubles turn proves every pair of its movers in action order, teammates too', () => {
     expect(pairs(doublesLog([
       '|move|p1a: Fast|Air Slash|p2a: Val',
       '|move|p2a: Val|Moonblast|p1a: Fast',
       '|move|p2b: Ori|Revelation Dance|p1b: Slow',
       '|move|p1b: Slow|Body Slam|p2b: Ori',
       '|turn|2',
-    ]))).toEqual(['Noivern>Iron Valiant', 'Noivern>Oricorio', 'Iron Valiant>Snorlax', 'Oricorio>Snorlax']);
+    ]))).toEqual(['Noivern>Iron Valiant', 'Noivern>Oricorio', 'Noivern>Snorlax', 'Iron Valiant>Oricorio', 'Iron Valiant>Snorlax', 'Oricorio>Snorlax']);
   });
 
   test('a partner knocked out by a spread move is no speed evidence', () => {
@@ -579,7 +579,7 @@ describe('KO-before-acting speed evidence', () => {
     expect(boostedVictim.speedOrders).toEqual([{
       firstSide: 'p1', firstSpecies: 'Noivern',
       secondSide: 'p2', secondSpecies: 'Iron Valiant',
-      turn: 1, knockOut: true, secondSpeed: [{}, { volatile: 'quarkdrive' }],
+      turn: 1, knockOut: true, secondSpeed: [{ volatile: 'quarkdrive' }],
     }]);
     const boostedAttacker = parseReplayLogWithObservations(koLog([
       '|-activate|p1a: Fast|ability: Protosynthesis',
@@ -592,7 +592,7 @@ describe('KO-before-acting speed evidence', () => {
     expect(boostedAttacker.speedOrders).toEqual([{
       firstSide: 'p1', firstSpecies: 'Noivern',
       secondSide: 'p2', secondSpecies: 'Iron Valiant',
-      turn: 1, knockOut: true, firstSpeed: [{}, { volatile: 'protosynthesis' }],
+      turn: 1, knockOut: true, firstSpeed: [{ volatile: 'protosynthesis' }],
     }]);
   });
 });

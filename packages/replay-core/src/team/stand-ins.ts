@@ -59,7 +59,7 @@ function mateMap(stats: SmogonUsageStats, speciesId: string): Map<string, number
   }
   let map = byEntry.get(speciesId);
   if (!map) {
-    const rows = stats.pokemon[speciesId]?.teammates;
+    const rows = (stats.pokemon[speciesId] ?? stats.formes?.[speciesId])?.teammates;
     if (!rows) return undefined;
     map = new Map(rows.map(row => [toId(row.value), row.probability]));
     byEntry.set(speciesId, map);
