@@ -15,4 +15,4 @@ const stepText = (step: Step, playerNames: readonly [string, string]): string =>
 
 /** The line as text: a waiting side drops out, a replacement step reads "<player> replaces: ...". */
 export const formatLine = (line: Step[], playerNames: readonly [string, string]): string =>
-  line.map((step, index) => `${index === 0 ? '' : line[index - 1].replacement ? ', ' : ', then '}${stepText(step, playerNames)}`).join('');
+  line.map((step, index) => `${index === 0 ? '' : ', then '}${stepText(step, playerNames)}`).join('');
