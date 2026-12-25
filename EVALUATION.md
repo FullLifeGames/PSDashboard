@@ -152,7 +152,7 @@ Each rule set and game type reads its own static weight table, named from the re
 - Standard singles: the hand-set table (matchup 120, screens 5, tailwind 8, Trick Room 10), with a phase form on two terms ([`score/phase-form.ts`](./packages/eval-engine/src/score/phase-form.ts)): a weight that runs with the game reads `base + addend x the share of fainted bodies`, and standard singles takes it on bodies (148 + 232 x share) and matchup (137 + 327 x share). `statusFix` weighs what `bodies` weighs, so a body whose ability changes what a status costs is priced at the phase weight of bodies. The other families keep their tables, and `EVAL_STATIC_FORM=0` in Node gives the table's score back exactly.
 - Standard doubles (Doubles OU): fitted; screens 88, Tailwind 68, Trick Room 58, matchup 118.
 - VGC doubles (Scarlet/Violet VGC): fitted on its own games; Tailwind 0, because the matchup term already reads the doubled speed, Trick Room 54, screens 48, matchup 169.
-- Champions singles: a body counts 121 against 200 in standard singles, and a matchup 210 against 120.
+- Champions singles: fitted on its own games; a body counts 160 against 200 in standard singles, and a matchup 221 against 120.
 - Champions doubles and Champions VGC: fitted on rated Champions games; screens 83, matchup 96, Trick Room 87.
 
 ### Other engines

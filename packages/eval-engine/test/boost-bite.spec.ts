@@ -351,7 +351,7 @@ describe('inert at weight 0', () => {
   // VGC doubles 16); standard doubles keeps `boosts` and the key at 0 (REPLACEMENT in 0 of 20 seeds).
   test.each([
     ['standard singles', false, 'standard' as const, 0, 95],
-    ['champions singles', false, 'champions' as const, 0, 102],
+    ['champions singles', false, 'champions' as const, 0, 141],
     ['champions doubles', true, 'champions' as const, 0, 61],
     ['standard doubles', true, 'standard' as const, 27, 0],
     ['vgc doubles', true, 'vgc' as const, 0, 16],

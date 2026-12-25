@@ -912,6 +912,29 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * static basis for this mass; the next lever, if any, is search/
  * planning-side.
  *
+ * CHAMPIONS OU REFIT WITH THE HEALER RACE 2026-12-25 (round 94, lane W). The
+ * weights were fitted again on the engine that carries the round's damage,
+ * priority and healer changes. Fit captures of 25.12. (static, r94-wf-cs,
+ * r94-wf-cd, r94-hf-cs), one shrunk fit a family (half way, 20 seeds, folds by
+ * player pair), then paired bank runs on holdouts that never enter a fit.
+ * ADOPTED, Champions OU, all free terms with coverage held (901 positions, 301
+ * games; 20 of 20 seeds, Brier out of fold -14.6 bp): bodies 121 to 160,
+ * matchup 210 to 221, boostsBiting 102 to 141, hazards 1.13 to 1.12. Holdouts
+ * against the engine without the healer race: championsou2 reads +25 [+8, +42]
+ * with the old table (harm) and -10 [-51, +32] with the new one; championsou
+ * -21 [-58, +17]; both together (284 games) -16 [-43, +12], luck-adjusted -41
+ * [-71, -11]. NOT ADOPTED: Champions OU with matchup, coverage and
+ * boostsBiting alone (better in 1 of 20 seeds); Champions doubles, all terms
+ * (bodies 196 to 207, coverage 40 to 93, boostsBiting 61 to 82, matchup 96 to
+ * 82, screens 83 to 87; 20 of 20 seeds, -11.3 bp out of fold, but M-C and M-D
+ * together -4 [-18, +9] against a bar of 5 bp better with the band on the good
+ * side) and its matchup, tailwind, trickRoom form (5 of 20); Doubles OU with
+ * every stat drop counted in boosts (-8 [-24, +7], no harm in today's rule);
+ * standard singles (1,441 fit games read better than on 1.2.3, -14 [-28, -1])
+ * and VGC (vgc3, no harm) were not fitted. Read beside the fit, not merged:
+ * the healer race on the average hit, each engine with its own Champions OU
+ * table, +33 [+10, +55] on both holdouts.
+ *
  * ROUND 93 2026-12-15 to 2026-12-21 (improvement round 93, the wave of 1.2.3:
  * the 36 issues of milestone 1.2.3 are built or settled, and the pull request
  * closes the 31 that were still open; branch r93 from master e5914b82 with the

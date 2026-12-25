@@ -117,7 +117,7 @@ describe('doubles and the other families', () => {
     expect(evalFeatures(plain, createMatchupCache('vgc')).boostsBiting).toBe(0);
   });
 
-  test('a Champions singles board (weight 102): the shielded Clefable bites the Rhydon, the stat points of the mode', () => {
+  test('a Champions singles board (weight 141): the shielded Clefable bites the Rhydon, the stat points of the mode', () => {
     const wall = set('Clefable', ['cosmicpower', 'moonlight', 'moonblast'], { evs: { hp: 32, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, level: 50 });
     const foe = set('Rhydon', ['earthquake', 'rest', 'sleeptalk'], { evs: SP, level: 50 });
     const battle = battleOf(CHAMPIONS, [wall], [foe, set('Landorus-Therian', ['earthquake', 'uturn'], { evs: SP, level: 50 })]);
@@ -125,7 +125,7 @@ describe('doubles and the other families', () => {
     mine.boosts.def = 1;
     mine.boosts.spd = 1;
     mine.sethp(Math.floor(mine.maxhp * 0.7));
-    expect(featureWeights(false, 'champions').boostsBiting).toBe(102);
+    expect(featureWeights(false, 'champions').boostsBiting).toBe(141);
     expect(evalFeatures(battle, createMatchupCache('champions')).boostsBiting).toBeGreaterThan(0);
   });
 });
