@@ -173,7 +173,7 @@ export const oddsNote = (side: SideAnalysis): string => {
   const odds = clickOdds(side);
   if (odds && !standInFill(side, odds) && side.played!.choice !== side.best?.choice) parts.push(oddsPart(playedLabel(side), odds, 'was'));
   if (shownOdds && !side.hitStopped?.best) parts.push(oddsPart(shown.label, shownOdds, 'is'));
-  return parts.length > 0 ? ` (True odds: ${parts.join('; ')}.)` : '';
+  return parts.length > 0 ? ` (True odds: ${[...new Set(parts)].join('; ')}.)` : '';
 };
 
 export function conditionalNote(side: SideAnalysis): string {

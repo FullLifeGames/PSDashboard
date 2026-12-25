@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { SideAnalysis, TurnAnalysis } from '../src/analysis';
-import { sideClause } from '../src/prose/clauses';
+import { inaccuracyClause, sideClause } from '../src/prose/clauses';
 import { conditionalNote, hindsightLine, phrase, phraseReplies } from '../src/prose/phrases';
 import { summarizeTurn } from '../src/summary';
 import type { RankedChoice } from '../src/types';
@@ -121,5 +121,27 @@ describe('the card\'s hindsight and predictive sentences', () => {
     expect(summarizeTurn(card({
       predictiveRead: { expect: SINGLES_SWITCH, confidence: 0.7, response: 'Recover', gain: 0.25, over: 'Iron Head' },
     }), names)).toContain('If Alpha expects → Heatran (70% on the opponent model)');
+  });
+});
+
+describe('the odds note says each roll once', () => {
+  const odds = { accuracy: 1, killFraction: 0.04, label: 'Thunderbolt→Palafin-Hero' };
+  const graded = (tier: 'mistake' | 'inaccuracy', partner: string, played: typeof odds, best: typeof odds): SideAnalysis => ({
+    playedRaw: null, safe: null, regret: 0.2, tier,
+    played: ranked('move thunderbolt 1, move protect', `Thunderbolt→Palafin-Hero + ${partner}`, -0.1, { koOdds: played }),
+    best: ranked('move thunderbolt 1, move tailwind', 'Thunderbolt→Palafin-Hero + Tailwind', 0.3, { koOdds: best }),
+  });
+  const quietSide: SideAnalysis = { playedRaw: null, played: null, best: null, safe: null, regret: null };
+  const once = '(True odds: Thunderbolt→Palafin-Hero kills ~4% of the time.)';
+
+  test.each(['Doubles OU', 'VGC', 'Champions VGC (2688023429 turn 5)'])('%s: both rows carry the same move part', () => {
+    expect(inaccuracyClause('Alpha', graded('inaccuracy', 'Protect', odds, odds))).toContain(once);
+    expect(sideClause('Alpha', graded('mistake', 'Protect', odds, odds), quietSide)).toContain(once);
+  });
+
+  test('two different rolls both stay', () => {
+    const other = { accuracy: 1, killFraction: 0.5, label: 'Thunderbolt→Dondozo' };
+    expect(inaccuracyClause('Alpha', graded('inaccuracy', 'Protect', odds, other)))
+      .toContain('(True odds: Thunderbolt→Palafin-Hero kills ~4% of the time; Thunderbolt→Dondozo kills ~50% of the time.)');
   });
 });
