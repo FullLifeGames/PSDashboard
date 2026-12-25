@@ -73,7 +73,9 @@ function mistakeHeadline(step: WinStep, opponent: string, player: string): strin
 export function showdownWords(label: string): string {
   const words = (part: string): string => {
     const switched = /^→ (.+)$/.exec(part);
-    return switched ? `a switch to ${switched[1]}` : part.replace('→', ' on ');
+    if (switched) return `a switch to ${switched[1]}`;
+    const [click, incoming] = part.split(' → ');
+    return `${click.replace('→', ' on ')}${incoming ? `, then ${incoming} comes in` : ''}`;
   };
   return label.split(' + ').map(words).join(' + ');
 }
