@@ -119,7 +119,6 @@ export function annotateNicknames(message: string, battle: SimBattle | null | un
   return annotated;
 }
 
-/** The choices with each aimed move's target named, read before the turn plays. */
 export function withTargetNames(battle: SimBattle, side: 'p1' | 'p2', choices: readonly (BranchSlotChoice | null)[]): (BranchSlotChoice | null)[] {
   const actives = battle.sides[sideIndex(side)].active;
   return choices.map((choice, slot) => {

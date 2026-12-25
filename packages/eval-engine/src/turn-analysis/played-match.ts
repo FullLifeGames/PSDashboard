@@ -18,7 +18,6 @@ export function setupMoveClicked(side: Pick<SideAnalysis, 'playedSlots' | 'playe
 /** The setup move this side actually clicked, if any (display name), as the record carries it. */
 export const playedSetupMove = (side: Pick<SideAnalysis, 'setupMove'>): string | null => side.setupMove ?? null;
 
-/** A side's label, one part per slot. */
 export const splitCombinedLabel = (label: string): string[] => label.split(' + ');
 
 function slotMatches(choicePart: string, labelPart: string, action: PlayedAction): boolean {

@@ -36,7 +36,6 @@ export function chipPlaceholder({ forceSwitch, nobodyLeft, partnerSwitching, pla
   deferred?: Pick<PlayedPick, 'kind' | 'name'> | null;
   /** A Tatsugiri inside its Dondozo: the game asks the slot nothing this turn. */
   commanding?: boolean;
-  /** The other side, or the other slot, replaces first and this slot is asked nothing. */
   waits?: boolean;
   /** Another slot of the side must switch (pivot move, Parting Shot): the fainted slot's replacement follows. */
   partnerSwitching?: boolean;

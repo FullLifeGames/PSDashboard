@@ -1000,10 +1000,7 @@ describe('choice diffing (the condensed why)', () => {
       ranked('move closecombat 1, move protect', 'Close Combat→Politoed + Protect'),
       ranked('move closecombat 2, move protect', 'Close Combat→Incineroar + Protect'),
     )).toBe('only the target of Close Combat');
-    expect(diffChoices(
-      ranked('move terablast 1 terastallize, move protect', 'Tera Tera Blast→Politoed + Protect'),
-      ranked('move terablast 2 terastallize, move protect', 'Tera Tera Blast→Incineroar + Protect'),
-    )).toBe('only the target of Tera Blast');
+    const blast = (loc: number) => ranked(`move terablast ${loc} terastallize, move protect`, 'Tera Tera Blast + Protect'); expect(diffChoices(blast(1), blast(2))).toBe('only the target of Tera Blast');
   });
 
   test('one differing doubles slot condenses; a singles whole-action does not', async () => {

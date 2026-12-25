@@ -223,7 +223,6 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
   const every: string[] = [];
   let actives: Actives = ctx.actives ?? { p1: [], p2: [] };
   let turn = ctx.turn;
-  // A replacement step carries the dice that resolve after the switch-in: each belongs to the row that names its move.
   let clicked: Partial<Record<Side, { view: LineSideView; choice: LineChoice }>> = {};
   const rowOf = (die: ForcedDie) => {
     const mover = clicked[die.name.slot.slice(0, 2) as Side];

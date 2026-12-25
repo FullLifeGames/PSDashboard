@@ -20,7 +20,6 @@ function resolveBothSides(
   return { ok: true, p1: p1.command, p2: p2.command };
 }
 
-// Read before the turn plays: a target's location names another body after it.
 const namedChoices = (branchEngine: BranchEngineModule, battle: LiveBattle, refs: BranchRefs) => ({
   p1: branchEngine.withTargetNames(battle, 'p1', refs.p1ChoicesRef.current),
   p2: branchEngine.withTargetNames(battle, 'p2', refs.p2ChoicesRef.current),
