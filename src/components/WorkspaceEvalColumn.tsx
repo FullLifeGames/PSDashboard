@@ -37,6 +37,14 @@ const linesClickable = (liveEvalView: boolean, evalResultMatchesView: boolean) =
 const endedFor = (atVariationEnd: boolean, simState: AppController['ctx']['branch']['simState']) =>
   (atVariationEnd ? { winner: simState?.winner ?? null } : null);
 
+// The turn on screen while its slot still holds the move the What-if loader put there.
+function whatIfTurn(app: AppController): number | null {
+  const pick = app.transients.whatIf;
+  if (!pick || pick.turn !== app.board.timeline.viewTurn) return null;
+  const held = app.ctx.branch.simState?.[`${pick.side}Choices`][pick.slot];
+  return held?.kind === 'move' && held.moveId === pick.moveId ? pick.turn : null;
+}
+
 function idleReads(app: AppController, viewingVariation: boolean, resultTag: string | null) {
   const idle = idleTip(app);
   return { idle, viewingVariation: viewingVariation && !idle, resultTag: idle ? resultTag?.replace(/^variation:/, 'main:') ?? null : resultTag };
@@ -95,7 +103,7 @@ function EvalSection({ app, replayData }: WorkspaceColumnProps) {
       graph={evaluation.graph}
       onAnalyzeGame={handleAnalyzeGame}
       ended={endedFor(atVariationEnd, app.ctx.branch.simState)}
-      positionLabel={liveEvalView ? resultPositionLabel(reads.resultTag, { viewTurn, viewingVariation: reads.viewingVariation }, evaluation.resultReplacement) : null}
+      positionLabel={liveEvalView ? resultPositionLabel(reads.resultTag, { viewTurn, viewingVariation: reads.viewingVariation, whatIfTurn: whatIfTurn(app) }, evaluation.resultReplacement) : null}
       playOutProgress={playOut?.active ? { startTurn: playOut.startTurn, turns: playOut.turns, atTurn: liveSimTurn, fast: fastPlayOut, stopping: !!playOut.stopping, game: app.ctx.newGame.record !== null } : null}
       graphMaxTurn={analyzableTurns}
       analysisTurn={analysisTurn}

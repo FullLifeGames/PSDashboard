@@ -35,6 +35,8 @@ export function useTransients(replayId: string | undefined) {
   /** Draft choices for positions without the live sim; cleared on every navigation. */
   const [draftChoices, setDraftChoices] = useState<{ p1: (BranchSlotChoice | null)[]; p2: (BranchSlotChoice | null)[] }>({ p1: [], p2: [] });
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  /** The move the What-if loader last put into a slot, and the turn it stood on. */
+  const [whatIf, setWhatIf] = useState<{ turn: number; side: 'p1' | 'p2'; slot: number; moveId: string } | null>(null);
 
   const [transientsReplayId, setTransientsReplayId] = useState(replayId);
   if (transientsReplayId !== replayId) {
@@ -44,6 +46,7 @@ export function useTransients(replayId: string | undefined) {
     setPlayOut(null);
     setPlayOutNotice(null);
     setLeadFill(null);
+    setWhatIf(null);
   }
 
   const interruptPlayOut = useCallback(() => {
@@ -57,7 +60,7 @@ export function useTransients(replayId: string | undefined) {
 
   return {
     playOutRef, stopPlayOutRef, playOut, setPlayOut, playOutNotice, setPlayOutNotice,
-    playOutProcessedRef, leadPicksRef, setLeadPicks, leadFill, fillLeads, fastPlayOut, setFastPlayOut, draftChoices, setDraftChoices, pendingConfirm, setPendingConfirm,
+    playOutProcessedRef, leadPicksRef, setLeadPicks, leadFill, fillLeads, fastPlayOut, setFastPlayOut, draftChoices, setDraftChoices, pendingConfirm, setPendingConfirm, whatIf, setWhatIf,
     interruptPlayOut, clearDraftChoices,
   };
 }

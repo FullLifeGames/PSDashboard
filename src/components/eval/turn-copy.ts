@@ -146,12 +146,12 @@ export function rowValueTexts(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null |
 
 /** Names the run's position, never the pointer's; on an open replacement it names the turn the frame shows. */
 export function resultPositionLabel(
-  resultTag: string | null, screen: { viewTurn: number; viewingVariation: boolean }, replacement = false,
+  resultTag: string | null, screen: { viewTurn: number; viewingVariation: boolean; whatIfTurn?: number | null }, replacement = false,
 ): string {
   const match = resultTag === null ? null : /^(main|variation):(\d+)$/.exec(resultTag);
   const turn = match ? Number(match[2]) : screen.viewTurn;
   const variation = match ? match[1] === 'variation' : screen.viewingVariation;
-  const line = variation ? 'variation' : 'main line';
+  const line = variation ? 'variation' : turn === screen.whatIfTurn ? 'what if' : 'main line';
   return match && replacement ? `Replacement after turn ${turn - 1} · ${line}` : `Turn ${turn} · ${line}`;
 }
 
