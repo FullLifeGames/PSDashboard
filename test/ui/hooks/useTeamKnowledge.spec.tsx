@@ -490,6 +490,29 @@ describe.each(['singles', 'doubles'] as const)('an edited set survives a reload 
   });
 });
 
+describe.each(['singles', 'doubles'] as const)('reset to inferred sets, %s', kind => {
+  const fixture = replayFixture(kind);
+  const sides = { p1Info: inferOpponentTeam(fixture.replayData.log, 'p1'), opponentInfo: inferOpponentTeam(fixture.replayData.log, 'p2') };
+
+  test('deletes the stored edit and the import text, shows the inferred sets again and reports them', () => {
+    const wired = inputs({ ...fixture, ...sides });
+    const { result } = renderHook(() => useTeamKnowledge(wired));
+    const inferred = { p1: result.current.effectiveP1Info, p2: result.current.effectiveP2Info };
+    expect(result.current.hasEdits).toBe(false);
+    act(() => result.current.saveTeam('p2', { pokemon: inferred.p2!.pokemon.map(mon => ({ ...mon, item: { value: 'Safety Goggles', source: 'manual' as const } })) }));
+    localStorage.setItem(`ps-replay-interceptor:sets:${fixture.replayData.id}`, 'text');
+    expect(result.current.hasEdits).toBe(true);
+
+    act(() => result.current.resetTeams());
+    expect(result.current.hasEdits).toBe(false);
+    expect(result.current.editedP2Info).toBeNull();
+    expect(result.current.effectiveP2Info).toEqual(inferred.p2);
+    expect(localStorage.getItem(teamEditsKey(fixture.replayData.id))).toBeNull();
+    expect(localStorage.getItem(`ps-replay-interceptor:sets:${fixture.replayData.id}`)).toBeNull();
+    expect(wired.onTeamsEdited).toHaveBeenLastCalledWith({ p1: inferred.p1, p2: inferred.p2 });
+  });
+});
+
 describe('a browser storage that throws', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 

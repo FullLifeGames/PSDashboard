@@ -151,4 +151,23 @@ describe('a standard format keeps refusing both moves (singles and doubles)', ()
     await userEvent.type(adders[1], 'Thousand Arrows{Enter}');
     expect(screen.getAllByRole('alert').map(alert => alert.textContent)).toEqual(['"Fishious Rend" is not a known move.', '"Thousand Arrows" is not a known move.']);
   }, 90_000);
+
+  test('"Reset to inferred sets" stands only where there are edits, asks first, and Cancel keeps them', async () => {
+    const onReset = vi.fn();
+    const editor = (reset?: () => void) => (
+      <TeamEditor title="Edit Player" teamInfo={teamInfo('singles', 'p1')} gen={9} format="gen9ou" onSave={vi.fn()} onClose={vi.fn()} onReset={reset} />
+    );
+    const { rerender } = render(editor());
+    expect(screen.queryByRole('button', { name: 'Reset to inferred sets' })).toBeNull();
+    rerender(editor(onReset));
+    await userEvent.click(screen.getByRole('button', { name: 'Reset to inferred sets' }));
+    const question = screen.getByRole('alertdialog');
+    expect(question).toHaveTextContent('Reset both teams of this replay to the inferred sets? Your edits are deleted.');
+    await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onReset).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset to inferred sets' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
 });

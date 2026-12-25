@@ -84,3 +84,9 @@ export function saveImportText(replayId: string, text: string): void {
 export function forgetImportText(replayId: string): void {
   removeStored(importKey(replayId));
 }
+
+/** Drops the replay's saved edit and its import text. */
+export function deleteTeamEdits(replayId: string): void {
+  removeStored(teamEditsKey(replayId));
+  forgetImportText(replayId);
+}
