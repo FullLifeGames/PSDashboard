@@ -4,7 +4,7 @@ import { gameReplayData } from '../../src/lib/new-game/record';
 import { gameAdoptSnapshot, rebuildGame, restoreGamePositions } from '../../src/hooks/branch/game-rebuild';
 import { replayHistoryEntry } from '../../src/hooks/branch/replay-entry';
 import type { BranchHistoryEntry } from '../../src/lib/branch-history';
-import type { BranchSlotChoice } from '@fulllifegames/eval-engine';
+import { notationSideLabel, type BranchSlotChoice } from '@fulllifegames/eval-engine';
 import { FAMILIES, playRecord } from './new-game-play';
 
 function turnLines(log: readonly string[], turn: number): string[] {
@@ -13,6 +13,39 @@ function turnLines(log: readonly string[], turn: number): string[] {
   const next = log.findIndex((line, index) => index > from && line.startsWith('|turn|'));
   return log.slice(from, next < 0 ? undefined : next).filter(line => !line.startsWith('|t:|'));
 }
+
+describe('the history names a click\'s target', () => {
+  for (const family of FAMILIES) {
+    test(`${family.name}: every move aimed at a slot reads move, arrow, Pokemon`, async () => {
+      const record = await playRecord(family, 5, '1111,2222,3333,4444');
+      const positions = new Map<number, string>();
+      await restoreGamePositions(branchEngine, record, (turn, serialized) => positions.set(turn, serialized));
+      const labels: string[] = [];
+      let aimed = 0;
+      for (let turn = 1; turn <= 4; turn += 1) {
+        const runtime = branchEngine.adoptSerializedRuntime({
+          serialized: positions.get(turn)!, replayLog: gameReplayData(record).log, targetTurn: turn, snapshot: gameAdoptSnapshot(),
+        });
+        for (const entry of record.entries.filter(candidate => candidate.turnNumber === turn)) {
+          const outcome = await replayHistoryEntry(runtime, branchEngine, entry);
+          if (!outcome.ok) throw new Error(`turn ${turn}: ${outcome.error}`);
+          for (const choices of [outcome.entry.p1SlotChoices, outcome.entry.p2SlotChoices]) {
+            const label = notationSideLabel(choices, '');
+            labels.push(label);
+            for (const choice of choices ?? []) {
+              if (choice?.kind !== 'move' || choice.targetLoc === undefined) continue;
+              aimed += 1;
+              expect(label).toContain(`→${(choice as { targetName?: string }).targetName}`);
+            }
+          }
+        }
+      }
+      expect(labels.join(' | ')).not.toMatch(/ [+-]\d|→(undefined|foe \d|ally \d)/);
+      if (family.leads > 1) expect(aimed).toBeGreaterThanOrEqual(1);
+      else expect(aimed).toBe(0);
+    }, 240_000);
+  }
+});
 
 describe('a variation of a game at a past turn that repeats the game\'s choices rolls the game\'s dice', () => {
   for (const family of FAMILIES) {

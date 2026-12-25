@@ -289,7 +289,7 @@ describe('the tray of a slot', () => {
     const onSetChoice = vi.fn();
     const tera = [move('flareblitz', 'Flare Blitz', { targetLoc: 2, modifier: 'terastallize' }), move('spore', 'Spore')];
     render(<TurnDock {...props({ simState: seededDoubles({ p1Choices: tera, p1Choice: tera[0] }), onSetChoice })} />);
-    expect(chip('P1A')).toHaveTextContent('Flare Blitz → P2B · Tera');
+    expect(chip('P1A')).toHaveTextContent('Tera Flare Blitz→Tornadus');
     await userEvent.click(chip('P1A'));
     expect(screen.getByRole('button', { name: 'Tera (Fire)' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(tray().getByRole('button', { name: /Fake Out/ }));

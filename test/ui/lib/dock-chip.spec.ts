@@ -11,13 +11,13 @@ const flare = (extra: Partial<Extract<BranchSlotChoice, { kind: 'move' }>> = {})
   ({ kind: 'move', moveId: 'flareblitz', moveName: 'Flare Blitz', ...extra });
 
 describe('chipPickText', () => {
-  test('a move names its target by label, then the gimmick, then the dice', () => {
+  test('a move reads gimmick, move, arrow, target Pokemon, then the dice', () => {
     expect(chipPickText(flare(), moves)).toBe('Flare Blitz');
-    expect(chipPickText(flare({ targetLoc: 2 }), moves)).toBe('Flare Blitz → P2B');
-    expect(chipPickText(flare({ targetLoc: 2, modifier: 'terastallize' }), moves)).toBe('Flare Blitz → P2B · Tera');
-    expect(chipPickText(flare({ modifier: 'mega' }), moves)).toBe('Flare Blitz · Mega');
-    expect(chipPickText(flare({ modifier: 'ultra' }), moves)).toBe('Flare Blitz · Ultra Burst');
-    expect(chipPickText(flare({ modifier: 'zmove' }), moves)).toBe('Flare Blitz · Z-Move');
+    expect(chipPickText(flare({ targetLoc: 2 }), moves)).toBe('Flare Blitz→Tornadus');
+    expect(chipPickText(flare({ targetLoc: 2, modifier: 'terastallize' }), moves)).toBe('Tera Flare Blitz→Tornadus');
+    expect(chipPickText(flare({ modifier: 'mega' }), moves)).toBe('Mega Flare Blitz');
+    expect(chipPickText(flare({ modifier: 'ultra' }), moves)).toBe('Ultra Burst Flare Blitz');
+    expect(chipPickText(flare({ modifier: 'zmove' }), moves)).toBe('Z-Move Flare Blitz');
     const dice = [{ name: { kind: 'hit', slot: 'p1a', moveId: 'flareblitz' }, result: { happens: true } }] as never;
     expect(chipPickText(flare({ dice }), moves)).toBe('Flare Blitz · dice');
   });
@@ -28,7 +28,7 @@ describe('chipPickText', () => {
   });
 
   test('a target the move no longer lists falls back to the location', () => {
-    expect(chipPickText(flare({ targetLoc: -1 }), moves)).toBe('Flare Blitz → -1');
+    expect(chipPickText(flare({ targetLoc: -1 }), moves)).toBe('Flare Blitz→ally 1');
   });
 });
 

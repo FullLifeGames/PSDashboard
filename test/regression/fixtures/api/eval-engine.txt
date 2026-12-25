@@ -226,6 +226,7 @@ value chanceGapText
 value chanceRolled
 value checkEngine
 value checkGameTeams
+value clickText
 value computeBlunders
 value computeRead
 value configureSearchBudget
@@ -351,6 +352,7 @@ value teraKey
 value tieName
 value tiedReferenceRows
 value unansweredSeenKey
+value unnamedTarget
 value validateBranchRuntime
 value validateEngineResponse
 value winDeltaText
@@ -358,4 +360,5 @@ value winPaths
 value winPctText
 value winPercent
 value winProbability
+value withTargetNames
 value worstAnswer

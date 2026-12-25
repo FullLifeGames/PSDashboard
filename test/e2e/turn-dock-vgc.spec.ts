@@ -44,7 +44,7 @@ test.describe('Scarlet/Violet VGC, turn 3', () => {
     const tera = tray.getByRole('button', { name: /^Tera \(/ });
     await clicks.click(tera);
     await expect(tera).toHaveAttribute('aria-pressed', 'true');
-    await expect(dockChip(page, 'p1a')).toContainText('· Tera');
+    await expect(dockChip(page, 'p1a')).toContainText('Tera ');
     await expectDockLayout(page);
     await clicks.click(execute(page));
     expect(clicks.count).toBe(3);
@@ -85,7 +85,7 @@ test.describe('Champions VGC', () => {
     const mega = tray.getByRole('button', { name: 'Mega Evolve' });
     await clicks.click(mega);
     await expect(mega).toHaveAttribute('aria-pressed', 'true');
-    await expect(dockChip(page, 'p2a')).toContainText('· Mega');
+    await expect(dockChip(page, 'p2a')).toContainText('Mega ');
     await expectDockLayout(page);
     await clicks.click(execute(page));
     expect(clicks.count).toBe(3);

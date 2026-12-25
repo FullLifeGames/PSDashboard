@@ -1,7 +1,7 @@
 import type { BranchMoveOption, BranchSwitchOption } from './branch-engine.ts';
 import { splitCombinedLabel } from './analysis.ts';
 import { toId } from '@fulllifegames/replay-core';
-import { GIMMICK_WORDS, type BranchMoveModifier } from './click-text.ts';
+import { clickText, GIMMICK_WORDS, unnamedTarget, type BranchMoveModifier } from './click-text.ts';
 import { dieLabel, type DieWords } from './dice/die-label.ts';
 import { isCommanding } from './forward/request-moves.ts';
 import type { ForcedDie } from './dice/types.ts';
@@ -23,7 +23,7 @@ export function branchChoiceActive(pokemon: { fainted: boolean; volatiles: Recor
 
 /** One slot's choice by identity, never by position; `dice` are JSON-clean forced dice, keyed `name.slot`. */
 export type BranchSlotChoice =
-  | { kind: 'move'; moveId: string; moveName: string; targetLoc?: number; modifier?: BranchMoveModifier; dice?: ForcedDie[] }
+  | { kind: 'move'; moveId: string; moveName: string; targetLoc?: number; targetName?: string; modifier?: BranchMoveModifier; dice?: ForcedDie[] }
   | { kind: 'switch'; speciesId: string; pokemonName: string; dice?: ForcedDie[] };
 
 function formatTargetLoc(targetLoc: number): string {
@@ -42,9 +42,8 @@ export function describeSlotChoice(choice: BranchSlotChoice | null | undefined):
 export function notationSlotChoice(choice: BranchSlotChoice | null | undefined): string {
   if (!choice) return '';
   if (choice.kind === 'switch') return `→ ${choice.pokemonName}`;
-  const target = choice.targetLoc !== undefined ? ` ${formatTargetLoc(choice.targetLoc)}` : '';
-  const modifier = choice.modifier ? ` (${GIMMICK_WORDS[choice.modifier]})` : '';
-  return `${choice.moveName}${target}${modifier}`;
+  const target = choice.targetLoc !== undefined ? choice.targetName ?? unnamedTarget(choice.targetLoc) : undefined;
+  return clickText(choice.moveName, choice.modifier, target);
 }
 
 /** The labels of forced dice, one text per die; `words` names the game's rule set, else ids stand in. */

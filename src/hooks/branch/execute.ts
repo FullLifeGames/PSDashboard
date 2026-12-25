@@ -20,6 +20,12 @@ function resolveBothSides(
   return { ok: true, p1: p1.command, p2: p2.command };
 }
 
+// Read before the turn plays: a target's location names another body after it.
+const namedChoices = (branchEngine: BranchEngineModule, battle: LiveBattle, refs: BranchRefs) => ({
+  p1: branchEngine.withTargetNames(battle, 'p1', refs.p1ChoicesRef.current),
+  p2: branchEngine.withTargetNames(battle, 'p2', refs.p2ChoicesRef.current),
+});
+
 function useExecuteTurn(refs: BranchRefs, setters: BranchSetters, clearChoices: () => void) {
   const { streamsRef, battleStreamRef, branchEngineRef, choiceErrorsRef, executingRef, logRef, p1ChoicesRef, p2ChoicesRef } = refs;
   const { setExecuting, setExecuteError, setHistory, setSimState } = setters;
@@ -46,6 +52,7 @@ function useExecuteTurn(refs: BranchRefs, setters: BranchSetters, clearChoices: 
       }
 
       const start = turnStart(battle, logRef.current);
+      const named = namedChoices(branchEngine, battle, refs);
       const result = await branchEngine.executeBranchChoices({
         streams,
         log: logRef.current,
@@ -60,8 +67,6 @@ function useExecuteTurn(refs: BranchRefs, setters: BranchSetters, clearChoices: 
       }
 
       setExecuteError(null);
-      const p1SlotChoices = [...p1ChoicesRef.current];
-      const p2SlotChoices = [...p2ChoicesRef.current];
       clearChoices();
       const nextState = branchEngine.createBranchState(battleStream, logRef.current, {
         p1Choices: p1ChoicesRef.current,
@@ -70,8 +75,8 @@ function useExecuteTurn(refs: BranchRefs, setters: BranchSetters, clearChoices: 
       setHistory(prev => [...prev, {
         ...makeHistoryEntry(currentTurn, resolved.p1, resolved.p2, nextState),
         kind: 'turn' as const,
-        p1SlotChoices,
-        p2SlotChoices,
+        p1SlotChoices: named.p1,
+        p2SlotChoices: named.p2,
         ...entryDice(result.dice, start, battle, logRef.current, nextState.p1ForceSwitch || nextState.p2ForceSwitch),
         serializedPosition: branchEngine.captureSerializedPosition(battleStream.battle),
       }]);

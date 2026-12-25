@@ -1,27 +1,22 @@
 import { toId } from '@fulllifegames/replay-core';
-import { heldWords, type BranchMoveModifier, type BranchMoveOption, type BranchSlotChoice, type BranchSwitchOption, type HeldSlot } from '@fulllifegames/eval-engine';
+import { clickText, heldWords, unnamedTarget, type BranchMoveOption, type BranchSlotChoice, type BranchSwitchOption, type HeldSlot } from '@fulllifegames/eval-engine';
 import { shownType } from './move-damage-text';
 import type { PlayedPick } from './played-pick';
 
 
 export type ChipOrigin = 'played' | 'engine' | 'user';
 
-const MODIFIER_WORD: Record<BranchMoveModifier, string> = {
-  terastallize: 'Tera', mega: 'Mega', zmove: 'Z-Move', ultra: 'Ultra Burst',
-};
-
-function targetWord(choice: Extract<BranchSlotChoice, { kind: 'move' }>, moves: BranchMoveOption[]): string {
+function targetName(choice: Extract<BranchSlotChoice, { kind: 'move' }>, moves: BranchMoveOption[]): string | undefined {
+  if (choice.targetLoc === undefined) return undefined;
   const move = moves.find(option => toId(option.name) === choice.moveId);
-  return move?.targetOptions.find(option => option.targetLoc === choice.targetLoc)?.label ?? `${choice.targetLoc}`;
+  return move?.targetOptions.find(option => option.targetLoc === choice.targetLoc)?.species ?? unnamedTarget(choice.targetLoc);
 }
 
 export function chipPickText(choice: BranchSlotChoice | null | undefined, moves: BranchMoveOption[]): string {
   if (!choice) return '';
   const dice = choice.dice?.length ? ' · dice' : '';
   if (choice.kind === 'switch') return `→ ${choice.pokemonName}${dice}`;
-  const target = choice.targetLoc !== undefined ? ` → ${targetWord(choice, moves)}` : '';
-  const modifier = choice.modifier ? ` · ${MODIFIER_WORD[choice.modifier]}` : '';
-  return `${choice.moveName}${target}${modifier}${dice}`;
+  return `${clickText(choice.moveName, choice.modifier, targetName(choice, moves))}${dice}`;
 }
 
 /** The merge hands an untouched slot the seed's own object, so identity tells a seeded choice from a pick. */

@@ -1,5 +1,5 @@
 import type { BranchMoveOption, BranchSwitchOption } from '../../hooks/useBranch';
-import { switchOptionKey } from '@fulllifegames/eval-engine';
+import { clickText, switchOptionKey } from '@fulllifegames/eval-engine';
 import { toId } from '@fulllifegames/replay-core';
 import { ComboBox } from '../ComboBox';
 import { displayName } from '../../lib/branch-history';
@@ -30,7 +30,7 @@ export function ChoicePicker({ side, label, moves, switches, blockedSwitchKeys, 
           move.targetOptions.length > 0
             ? move.targetOptions.map(target => (
               <option key={`m-${move.slot}-${target.targetLoc}`} value={`move:${move.slot}:${target.targetLoc}`}>
-                {move.name} → {target.label} {target.name}
+                {clickText(move.name, null, target.species)}
               </option>
             ))
             : [
