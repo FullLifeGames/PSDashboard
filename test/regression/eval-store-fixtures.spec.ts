@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { Dex } from '@pkmn/sim';
+import { splitCombinedLabel } from '../../packages/eval-engine/src/turn-analysis/played-match';
 import {
   CAPTURE_COMMAND, EVAL_STORE_CAPTURES, EVAL_STORE_DIR, createSearchGuard, evalStoreFileName, isBringRecord, isWinPathsRecord, parseEvalStoreFile, rewriteCacheVersion, seedRecords, serializeEvalStoreFile,
   type EvalStoreFile,
@@ -208,5 +210,40 @@ describe('the saved files in the repository', () => {
 describe('the captures that keep a bring list', () => {
   it('are the VGC game and the Battle Stadium Singles game, one capture each', () => {
     expect(EVAL_STORE_CAPTURES.filter(entry => entry.bring).map(entry => entry.replay)).toEqual(['gen9vgc2026regi-2630452654', 'smogtours-gen9bssregi-986844']);
+  });
+});
+
+// A target is a species, and only a pivot move's click goes on to a bench body: a lost separator breaks one of the two.
+function readsAsOneSlot(part: string): boolean {
+  const [click, bench, ...rest] = part.split(' → ');
+  const [move, target] = click.split('→');
+  if (rest.length > 0) return false;
+  if (bench !== undefined && !Dex.moves.get(move.replace(/^(Tera|Mega) (?=\S)/, '')).selfSwitch) return false;
+  return !move || target === undefined || Dex.species.get(target.replace(/^ally /, '')).exists;
+}
+
+describe('the labels of the stored analyses', () => {
+  it('split into one part per slot of every doubles pair', () => {
+    const lost: string[] = [];
+    let pairs = 0;
+    for (const name of readdirSync(EVAL_STORE_DIR).filter(entry => entry.endsWith('.json'))) {
+      const paired = new Set<string>();
+      const stepped = new Set<string>();
+      const walk = (value: unknown): void => {
+        if (!value || typeof value !== 'object') return;
+        const { choice, label, p1, p2 } = value as Record<string, unknown>;
+        if (typeof choice === 'string' && typeof label === 'string' && choice.includes(', ')) {
+          pairs++;
+          if (splitCombinedLabel(label).length === choice.split(', ').length) paired.add(label);
+          else lost.push(`${name}: ${label}`);
+        }
+        for (const step of [p1, p2]) if (typeof step === 'string') stepped.add(step);
+        Object.values(value).forEach(walk);
+      };
+      walk(JSON.parse(readFileSync(join(EVAL_STORE_DIR, name), 'utf8')));
+      for (const label of [...paired, ...stepped]) if (!splitCombinedLabel(label).every(readsAsOneSlot)) lost.push(`${name}: ${label}`);
+    }
+    expect([...new Set(lost)]).toEqual([]);
+    expect(pairs, 'the store holds doubles pairs').toBeGreaterThan(0);
   });
 });
