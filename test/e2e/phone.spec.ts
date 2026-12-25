@@ -95,7 +95,8 @@ test('the dock: four chip rows of 46 px with the whole choice, Execute under the
   }
   for (const box of boxes) expect(Math.round(box.height)).toBe(46);
   for (const slot of DOUBLES_SLOTS) {
-    const cut = await dockChip(page, slot).locator('.ps-dock-pick').evaluate(element => element.scrollWidth - element.clientWidth);
+    const cut = await dockChip(page, slot).locator('.ps-dock-text').evaluate(element =>
+      Math.max(element.scrollWidth - element.clientWidth, element.scrollHeight - element.clientHeight));
     expect(cut, `the pick line of ${slot}`).toBeLessThanOrEqual(1);
   }
   const execute = (await page.locator('.ps-execute-btn').boundingBox())!;
