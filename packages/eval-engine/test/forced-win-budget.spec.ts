@@ -67,9 +67,9 @@ describe('the heaviest children prove first, so a small branch cannot take the c
   ])('%s', async (_title, name) => expectProof(name));
 });
 
-describe('the caveat of a proof that prices a capped cell on a first-play estimate', () => {
+describe('the caveat of a proof: sampled rolls where the tree gave a cell back, the middle roll where it priced every cell', () => {
   test.each([
-    ['Champions VGC 2688023429 turn 8 says sampled-rolls', 'gen9championsvgc2026regmbbo3-2688023429-t8', 'sampled-rolls'],
+    ['Champions VGC 2688023429 turn 8 says middle-roll', 'gen9championsvgc2026regmbbo3-2688023429-t8', 'middle-roll'],
     ['Doubles OU 2695084835 turn 8 is a two-turn proof that says sampled-rolls', 'gen9doublesou-2695084835-t8', 'sampled-rolls'],
   ])('%s', async (_title, name, caveat) => {
     const board = budgetScene(name);
