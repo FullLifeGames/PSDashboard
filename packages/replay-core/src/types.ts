@@ -359,10 +359,7 @@ export interface RevealedPokemonInfo {
   nickname?: string;
   /** The shiny flag of the details lines, the sheet or a Champions preview; unset when none showed it. */
   shiny?: boolean;
-  /**
-   * The log showed the body with no gender although its species has one: the game ran it as genderless (set `N`).
-   * A set without a gender makes the simulator draw one, so the build says `N` for such a body.
-   */
+  /** The log showed no gender though the species has one: the set says `N`, or the simulator draws a gender. */
   noGender?: boolean;
   /** Values DISPROVEN by protocol evidence (toId'd); rule-outs beat guesses, never revealed, manual or sheet values. */
   ruledOut?: { abilities: string[]; items: string[] };

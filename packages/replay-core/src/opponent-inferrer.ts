@@ -19,6 +19,7 @@ import { syncClientFacts } from './inference/client-facts.ts';
 import { watchBlockedEffects } from './inference/blocked-effects.ts';
 import { watchSilentItems } from './inference/silent-items.ts';
 import { rocksMayMiss } from './inference/rocks-tell.ts';
+import { watchPrimalEntries } from './inference/primal-entry.ts';
 import { applyItemTells, noteItemTell } from './inference/contact-tell.ts';
 import { arg, fromEffect, identOf, readLine, type LogLine } from './inference/log-line.ts';
 import { itemClauseLimit } from './team/inferred-items.ts';
@@ -163,6 +164,7 @@ export function inferOpponentTeam(rawLog: string, opponentSide: 'p1' | 'p2' = 'p
     recordMove(state, line);
     recordItem(state, line);
     recordItemDamage(state, line);
+    watchPrimalEntries(state, line);
     recordTera(state, line);
     recordGigantamax(state, line);
     recordAbilityAttribution(state, line);
