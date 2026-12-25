@@ -1,3 +1,4 @@
+import { readStored } from '../browser-storage';
 /** The worker-pool cap; 18 workers froze the page (about 350 MB each while an MCTS tree is alive). */
 export const POOL_MAX = 12;
 const POOL_GB_PER_WORKER = 0.6;
@@ -25,12 +26,8 @@ export function evalPoolSize(): number {
     ? (navigator as { hardwareConcurrency?: number; deviceMemory?: number })
     : undefined;
   let cap: number | undefined;
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_CAP_KEY) : null;
-    const parsed = raw ? parseInt(raw, 10) : NaN;
-    if (Number.isFinite(parsed)) cap = parsed;
-  } catch {
-    // Storage unavailable: no cap.
-  }
+  const raw = readStored(STORAGE_CAP_KEY);
+  const parsed = raw ? parseInt(raw, 10) : NaN;
+  if (Number.isFinite(parsed)) cap = parsed;
   return computePoolSize(nav?.hardwareConcurrency ?? 4, nav?.deviceMemory, cap);
 }

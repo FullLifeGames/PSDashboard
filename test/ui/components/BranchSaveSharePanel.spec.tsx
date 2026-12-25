@@ -110,6 +110,17 @@ describe('the save and share buttons of the variation panel', () => {
     expect(JSON.parse(localStorage.getItem(savedBranchKey(replayData.id)) ?? '[]')).toHaveLength(0);
   });
 
+  test('a browser that refuses the write says the branch is not saved and lists no row', async () => {
+    const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    render(<Panel />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save Branch' }));
+    expect(screen.getByText('Not saved: this browser refused to store the branch.')).toBeVisible();
+    expect(screen.queryByText(SAVED_NOTICE)).toBeNull();
+    await openPanel();
+    expect(screen.queryByText(/Turn 2 branch/)).toBeNull();
+    refuse.mockRestore();
+  });
+
   test('a save while the history is open shows the row and no notice', async () => {
     render(<Panel />);
     await openPanel();

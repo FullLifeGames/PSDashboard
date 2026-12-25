@@ -3,6 +3,7 @@ import type { ReplayData, SideId } from '@fulllifegames/replay-core';
 import { notationSideLabel } from '@fulllifegames/eval-engine';
 import { sideMarkTexts, turnDiceMarks } from './branch-dice-marks';
 import { isGameSharePayload, type GameSharePayload } from './new-game/share';
+import { readStored, writeStored } from './browser-storage';
 
 // The fields after the commands are optional, so format version 1 stays (a link without labels lists the commands).
 interface BranchShareChoice {
@@ -133,7 +134,7 @@ export function readShare(encoded: string): ReadShare {
 
 export function loadSavedBranches(replayId: string): SavedBranch[] {
   try {
-    const raw = localStorage.getItem(savedBranchKey(replayId));
+    const raw = readStored(savedBranchKey(replayId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -148,12 +149,11 @@ function uniqueSaveTime(existing: SavedBranch[]): string {
   return new Date(time).toISOString();
 }
 
-/** Stores the branch as a new row: the key is `createdAt` and `branchTurn`, so saving twice makes two rows. */
-export function saveBranchPayload(payload: SavedBranch): SavedBranch[] {
+/** Stores the branch as a new row, keyed by `createdAt` and `branchTurn`; null when the browser refuses. */
+export function saveBranchPayload(payload: SavedBranch): SavedBranch[] | null {
   const existing = loadSavedBranches(savedBranchOwner(payload));
   const next = [{ ...payload, createdAt: uniqueSaveTime(existing) }, ...existing].slice(0, 20);
-  localStorage.setItem(savedBranchKey(savedBranchOwner(payload)), JSON.stringify(next));
-  return next;
+  return writeStored(savedBranchKey(savedBranchOwner(payload)), JSON.stringify(next)) ? next : null;
 }
 
 /** Removes one row: the first whose key matches (an old saved row may share a key). */
@@ -161,6 +161,5 @@ export function deleteSavedBranch(payload: SavedBranch): SavedBranch[] {
   const rows = loadSavedBranches(savedBranchOwner(payload));
   const index = rows.findIndex(entry => entry.createdAt === payload.createdAt && entry.branchTurn === payload.branchTurn);
   const next = index < 0 ? rows : rows.filter((_, position) => position !== index);
-  localStorage.setItem(savedBranchKey(savedBranchOwner(payload)), JSON.stringify(next));
-  return next;
+  return writeStored(savedBranchKey(savedBranchOwner(payload)), JSON.stringify(next)) ? next : rows;
 }

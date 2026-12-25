@@ -1,4 +1,5 @@
 import { UI_SCALE_STEPS, type UiScaleSetting } from './ui-scale';
+import { readStored, removeStored, writeStored } from './browser-storage';
 
 export const UI_SCALE_STORAGE_KEY = 'ps-replay-interceptor:ui-scale';
 
@@ -8,18 +9,10 @@ export function parseUiScale(raw: string | null | undefined): UiScaleSetting {
 }
 
 export function readUiScale(): UiScaleSetting {
-  try {
-    return parseUiScale(typeof localStorage !== 'undefined' ? localStorage.getItem(UI_SCALE_STORAGE_KEY) : null);
-  } catch {
-    return 'auto';
-  }
+  return parseUiScale(readStored(UI_SCALE_STORAGE_KEY));
 }
 
 export function writeUiScale(setting: UiScaleSetting): void {
-  try {
-    if (setting === 'auto') localStorage.removeItem(UI_SCALE_STORAGE_KEY);
-    else localStorage.setItem(UI_SCALE_STORAGE_KEY, String(setting));
-  } catch {
-    // Storage unavailable: the choice holds for this page only.
-  }
+  if (setting === 'auto') removeStored(UI_SCALE_STORAGE_KEY);
+  else writeStored(UI_SCALE_STORAGE_KEY, String(setting));
 }

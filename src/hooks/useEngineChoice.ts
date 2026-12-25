@@ -4,22 +4,9 @@ import {
   type EngineEntry,
 } from '../lib/engines/registry';
 import { setSelectedEngine } from '../lib/eval/engine-setting';
+import { readStored, writeStored } from '../lib/browser-storage';
 
-function readSelectedId(): string {
-  try {
-    return localStorage.getItem(SELECTED_ENGINE_KEY) ?? BUILTIN_ENGINE.id;
-  } catch {
-    return BUILTIN_ENGINE.id;
-  }
-}
-
-function storeSelectedId(id: string): void {
-  try {
-    localStorage.setItem(SELECTED_ENGINE_KEY, id);
-  } catch {
-    // Storage blocked: the choice stays for this session.
-  }
-}
+const readSelectedId = (): string => readStored(SELECTED_ENGINE_KEY) ?? BUILTIN_ENGINE.id;
 
 /** The engines on offer and the one chosen; a switch drops the evaluation and game graph of the engine before. */
 export function useEngineChoice(onSwitch: () => void) {
@@ -32,7 +19,7 @@ export function useEngineChoice(onSwitch: () => void) {
   }, [selected]);
   const choose = useCallback((engine: EngineEntry) => {
     setSelectedEngine(engine);
-    storeSelectedId(engine.id);
+    writeStored(SELECTED_ENGINE_KEY, engine.id);
     setSelectedId(engine.id);
     onSwitch();
   }, [onSwitch]);

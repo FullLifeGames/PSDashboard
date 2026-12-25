@@ -12,7 +12,7 @@ import type { ReplayWorkerClient } from '../lib/replay-jobs/client';
 import type { SensitivityTarget } from '@fulllifegames/eval-engine';
 import type { useSmogonUsageStats } from './useSmogonUsageStats';
 import type { useSmogonSetAssumptions } from './useSmogonSetAssumptions';
-import { forgetImportText, readImportText, saveTeamEdits } from '../lib/team-edits-store';
+import { forgetImportText, readImportText, saveTeamEdits, saveImportText } from '../lib/team-edits-store';
 import { useRestoredTeamEdits } from './useRestoredTeamEdits';
 import { useLoggedMoves } from './useLoggedMoves';
 import { sheetsOfLog, useHpResolver, useSheetTeams, useSpreadSolve, useTeamPaste, useTeamStatus } from './useTeamSources';
@@ -113,11 +113,7 @@ function useSetsIO(args: {
     if (route) { route({ p1: parsed.p1.length > 0 ? nextP1 : null, p2: parsed.p2.length > 0 ? nextP2 : null }); return null; }
     setEditedP1Info(nextP1);
     setEditedP2Info(nextP2);
-    try {
-      localStorage.setItem(`ps-replay-interceptor:sets:${replayData.id}`, text);
-    } catch {
-      // Storage full/blocked: the import still applies for this session.
-    }
+    saveImportText(replayData.id, text);
     onTeamsEdited({ p1: nextP1, p2: nextP2 });
     return null;
   }, [replayData, effectiveP1Info, effectiveP2Info, shownP1Info, shownP2Info, replayGenNumber, setEditedP1Info, setEditedP2Info, onTeamsEdited]);

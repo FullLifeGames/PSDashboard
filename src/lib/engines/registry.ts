@@ -1,3 +1,4 @@
+import { readStored, writeStored } from '../browser-storage';
 export interface EngineEntry {
   /** Stable id: results and cache keys carry it. */
   id: string;
@@ -23,7 +24,7 @@ export const engineIdForUrl = (url: string) => `url:${url}`;
 
 export function loadAddedEngines(): EngineEntry[] {
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(ADDED_ENGINES_KEY) : null;
+    const raw = readStored(ADDED_ENGINES_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     return parsed
@@ -36,11 +37,7 @@ export function loadAddedEngines(): EngineEntry[] {
 }
 
 export function saveAddedEngines(engines: EngineEntry[]): void {
-  try {
-    localStorage.setItem(ADDED_ENGINES_KEY, JSON.stringify(engines.map(engine => ({ name: engine.name, url: engine.url }))));
-  } catch {
-    // Storage blocked: the engines stay for this session.
-  }
+  writeStored(ADDED_ENGINES_KEY, JSON.stringify(engines.map(engine => ({ name: engine.name, url: engine.url }))));
 }
 
 export function engineUrlProblem(url: string): string | null {

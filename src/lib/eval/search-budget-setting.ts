@@ -1,4 +1,5 @@
 import { configureSearchBudget, parseSearchBudget, SEARCH_BUDGET_DEFAULT, type SearchBudget } from '@fulllifegames/eval-engine';
+import { readStored } from '../browser-storage';
 
 /** The search budget's measurement switch (key=value list, see search/budget.ts); a typo means the default. */
 // Workers have no localStorage: the main thread reads the switch and stamps it on every worker message.
@@ -6,8 +7,7 @@ export const SEARCH_BUDGET_STORAGE_KEY = 'ps-replay-interceptor:search-budget';
 
 export function readSearchBudget(): SearchBudget {
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SEARCH_BUDGET_STORAGE_KEY) : null;
-    return parseSearchBudget(raw) ?? SEARCH_BUDGET_DEFAULT;
+    return parseSearchBudget(readStored(SEARCH_BUDGET_STORAGE_KEY)) ?? SEARCH_BUDGET_DEFAULT;
   } catch {
     return SEARCH_BUDGET_DEFAULT;
   }
