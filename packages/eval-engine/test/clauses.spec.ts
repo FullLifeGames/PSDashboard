@@ -2,10 +2,11 @@ import { test, expect, describe } from 'vitest';
 import type { TurnSnapshot } from '@fulllifegames/replay-core';
 import { logRules } from '@fulllifegames/replay-core';
 import { detectSacks } from '../src/played';
-import { sackClause, inaccuracyClause, readCreditClause, sideClause, forcedClause } from '../src/prose/clauses';
+import { phantomStayIn } from '../src/analysis';
+import { sackClause, inaccuracyClause, readCreditClause, sideClause, forcedClause, heldRiskNote } from '../src/prose/clauses';
 import { heldWords } from '../src/prose/held-words';
 import type { SideAnalysis } from '../src/analysis';
-import type { RankedChoice } from '../src/types';
+import type { EvalResult, PlayedTurn, RankedChoice } from '../src/types';
 import { phrase } from '../src/prose/phrases';
 import { seedPhrase } from '../src/win-reason';
 
@@ -379,5 +380,46 @@ describe('a replacement step in the engine line names the player who replaces', 
     };
     const clause = sideClause('Alpha', side({ played: worse, best: better, safe: better, regret: 0.2, tier: 'mistake' }), quiet, true, 'Beta', names)!;
     expect(clause).toContain(`, then ${words}`);
+  });
+});
+
+describe('a singles side knocked out before it moved is named, and no clause prints the stand-in', () => {
+  const result = { perSide: { p1: [choice('move uturn', 'U-turn', -0.2)], p2: [] } } as unknown as EvalResult;
+  const played = { p1: null, p2: null, prevented: { p1: 'faint' } } as PlayedTurn;
+  const phantom = phantomStayIn(result, 'p1', played, logRules(''))!;
+  const glide = choice('move grassyglide', 'Grassy Glide', 0.1);
+  const roost = choice('move roost', 'Roost', 0.0);
+  const koOdds = { accuracy: 0.9, killFraction: 1 };
+  const fallen = (fields: Partial<SideAnalysis>): SideAnalysis =>
+    side({ played: { ...phantom, koOdds }, best: glide, safe: roost, regret: 0.28, neverActed: true, fallenName: 'Rillaboom', ...fields });
+  const lead = 'Rillaboom was knocked out before it moved, so the log shows no choice; staying in 41%';
+  const clean = (text: string | null): string => {
+    expect(text).not.toContain(phantom.label);
+    expect(text).not.toContain('True odds: stay');
+    return text!;
+  };
+
+  test('the inaccuracy keeps its chances', () => {
+    expect(clean(inaccuracyClause('Alpha', fallen({ tier: 'inaccuracy' })))).toBe(`${lead}, Grassy Glide was slightly better (55%).`);
+  });
+
+  test.each([
+    ['mistake', `${lead}, safer was Grassy Glide (55%).`],
+    ['blunder', `${lead}, a blunder; clearly better was Grassy Glide (55%).`],
+  ] as const)('the %s keeps its grade', (tier, text) => {
+    expect(clean(sideClause('Alpha', fallen({ tier }), quiet))).toBe(text);
+  });
+
+  test('the unpunished read, the paid read, the held risk and the read credit', () => {
+    const opponent = side({ played: choice('move knockoff', 'Knock Off', 0) });
+    expect(clean(sideClause('Alpha', fallen({ tier: 'mistake', riskUnpunished: true }), opponent))).toContain(`${lead} was a read: its floor risked Reply (down to 41%); Knock Off came instead.`);
+    expect(clean(sideClause('Alpha', fallen({ tier: 'mistake', riskPaidOff: true, riskPayoff: 0.2 }), opponent))).toContain(`${lead} was a read that paid off, +10% over the safe Roost`);
+    const held = { against: 'Knock Off', playedValue: -0.2, safeValue: 0 };
+    expect(clean(heldRiskNote('Alpha', fallen({ safeAgainstClick: held })))).toContain(`${lead} was a risk that went unpunished.`);
+    expect(clean(readCreditClause('Alpha', fallen({ readCredit: { payoff: 0.3 } }), null))).toContain(`${lead}, a read the engine gave no weight: before the rolls, it stood +15% over the safe Roost`);
+  });
+
+  test('without a slot name the player stands for it', () => {
+    expect(clean(inaccuracyClause('Alpha', fallen({ tier: 'inaccuracy', fallenName: undefined })))).toMatch(/^Alpha was knocked out before it moved/);
   });
 });

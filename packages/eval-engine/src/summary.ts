@@ -206,7 +206,10 @@ function withSlotNames(analysis: TurnAnalysis, slotNames: SlotNames | undefined)
   const withName = <T extends { slot: number }>(entries: T[], names: readonly string[]): T[] =>
     entries.map(entry => (names[entry.slot] ? { ...entry, name: names[entry.slot] } : entry));
   const named = (side: SideAnalysis, names: readonly string[] | undefined): SideAnalysis => (names
-    ? { ...side, ...(side.noChoiceSlots ? { noChoiceSlots: withName(side.noChoiceSlots, names) } : {}), ...(side.heldSlots ? { heldSlots: withName(side.heldSlots, names) } : {}) }
+    ? {
+      ...side, ...(side.neverActed && names[0] ? { fallenName: names[0] } : {}),
+      ...(side.noChoiceSlots ? { noChoiceSlots: withName(side.noChoiceSlots, names) } : {}), ...(side.heldSlots ? { heldSlots: withName(side.heldSlots, names) } : {}),
+    }
     : side);
   return { ...analysis, p1: named(analysis.p1, slotNames.p1), p2: named(analysis.p2, slotNames.p2) };
 }

@@ -4,9 +4,12 @@ import type { RankedChoice } from '../types.ts';
 import { actedLabel, splitCombinedLabel } from '../turn-analysis/played-match.ts';
 import { winDeltaText, winPctText } from '../winprob.ts';
 import { formatLine } from './line.ts';
-import { cameInstead, choiceNoun, conditionalNote, displayBest, nullNote, oddsNote, oddsPart, partnerWas, phrase, phraseReplies, playedLabel, playedVerb } from './phrases.ts';
+import { cameInstead, choiceNoun, clickOdds, conditionalNote, displayBest, nullNote, oddsNote, oddsPart, partnerWas, phrase, phraseReplies, playedLabel, playedVerb } from './phrases.ts';
 
 type PlayerNames = readonly [string, string];
+
+const fallenWords = (name: string, side: SideAnalysis): string | null =>
+  side.neverActed && side.played ? `${cameInstead(name, side)}; staying in ${winPctText(side.played.ev, side.faintedFraction)}` : null;
 
 function readClause(name: string, side: SideAnalysis, opponent: SideAnalysis, opponentName: string): string | null {
   if (!side.riskPaidOff || !side.played || !side.safe) return null;
@@ -17,9 +20,11 @@ function readClause(name: string, side: SideAnalysis, opponent: SideAnalysis, op
   const horizon = side.riskPayoffTurn
     ? side.riskPayoffTurn === 1 ? ' one turn later' : ` ${side.riskPayoffTurn} turns later`
     : '';
-  const odds = side.hitStopped?.played ? undefined : side.played.koOdds;
+  const odds = clickOdds(side);
   const click = odds ? ` ${oddsPart('The click', odds, 'was')}.` : '';
-  return `${name} ${playedVerb(playedLabel(side))}: a read that paid off${horizon}, ` +
+  const fallen = fallenWords(name, side);
+  const opening = fallen ? `${fallen} was` : `${name} ${playedVerb(playedLabel(side))}:`;
+  return `${opening} a read that paid off${horizon}, ` +
     `${winDeltaText(side.riskPayoff ?? 0)} over the safe ${choiceNoun(side.safe.label)} (${winPctText(side.safe.worstCase, side.faintedFraction)} guaranteed).${priced}${click}`;
 }
 
@@ -31,9 +36,11 @@ export function heldRiskClause(name: string, side: SideAnalysis): string | null 
   const priced = side.played.punishedBy
     ? ` The floor priced in ${phraseReplies(side.played.punishedBy)}; ${phrase(held.against)} came instead.`
     : '';
-  const odds = side.hitStopped?.played ? undefined : side.played.koOdds;
+  const odds = clickOdds(side);
   const click = odds ? ` ${oddsPart('The click', odds, 'was')}.` : '';
-  return `${name} ${playedVerb(playedLabel(side))}: a risk that went unpunished.${priced} ` +
+  const fallen = fallenWords(name, side);
+  const opening = fallen ? `${fallen} was` : `${name} ${playedVerb(playedLabel(side))}:`;
+  return `${opening} a risk that went unpunished.${priced} ` +
     `Against it the safe ${choiceNoun(side.safe.label)} ${versus}.${click}`;
 }
 
@@ -77,7 +84,9 @@ function unpunishedReadClause(
   const framing = side.riskWasRead
     ? `a read against the opponent's tendencies: ${came}`
     : `a read: ${came}`;
-  return `${name} ${playedVerb(playedLabel(side))} as ${framing}. ` +
+  const fallen = fallenWords(name, side);
+  const opening = fallen ? `${fallen} was` : `${name} ${playedVerb(playedLabel(side))} as`;
+  return `${opening} ${framing}. ` +
     `The engine's safe line was ${phrase(safe.label)} (${winPctText(safe.worstCase, side.faintedFraction)} guaranteed)${lineOf(safe, playerNames)}.${why}${caveat}${oddsNote(side)}`;
 }
 
@@ -94,11 +103,12 @@ function punishedMisplayClause(
   const shown = displayBest(side);
   const line = shown.swapped ? '' : lineOf(best, playerNames);
   const reasons = `${shown.swapped ? '' : why}${caveat}${nullNote(side)}${conditionalNote(side)}${oddsNote(side)}`;
+  const fallen = fallenWords(name, side);
+  const click = fallen ?? `${name} ${playedVerb(playedLabel(side))} (${winPctText(played.ev, side.faintedFraction)})`;
   if (side.tier === 'blunder') {
-    return `${name} ${playedVerb(playedLabel(side))} (${winPctText(played.ev, side.faintedFraction)}), ` +
-      `a blunder; clearly better was ${phrase(shown.label)} (${winPctText(shown.ev, side.faintedFraction)})${line}.${reasons}`;
+    return `${click}, a blunder; clearly better was ${phrase(shown.label)} (${winPctText(shown.ev, side.faintedFraction)})${line}.${reasons}`;
   }
-  return `${name} ${playedVerb(playedLabel(side))} (${winPctText(played.ev, side.faintedFraction)}); ` +
+  return `${click}${fallen ? ',' : ';'} ` +
     `safer was ${phrase(shown.label)} (${winPctText(shown.ev, side.faintedFraction)})${line}.${reasons}`;
 }
 
@@ -130,7 +140,8 @@ export function readCreditClause(name: string, side: SideAnalysis, ownLuck: numb
       ? ` On top of that, luck contributed ${winDeltaText(ownLuck)} for ${name}.`
       : ` On top of that, the part no roll explains is ${winDeltaText(ownLuck)} for ${name}.`
     : '';
-  return `${name} ${playedVerb(playedLabel(side))}, a read the engine gave no weight: ${when} it stood ` +
+  const opening = fallenWords(name, side) ?? `${name} ${playedVerb(playedLabel(side))}`;
+  return `${opening}, a read the engine gave no weight: ${when} it stood ` +
     `${winDeltaText(credit.payoff)} over the safe ${choiceNoun(side.safe.label)} (${winPctText(side.safe.worstCase, side.faintedFraction)} guaranteed).` +
     `${partialNote(side, 'credited')}${luck}`;
 }
@@ -144,9 +155,12 @@ export function heldRiskNote(name: string, side: SideAnalysis): string | null {
 export function inaccuracyClause(name: string, side: SideAnalysis): string | null {
   if (side.tier !== 'inaccuracy' || side.riskPaidOff || side.safeAgainstClick || !side.played || !side.best) return null;
   const shown = displayBest(side);
-  return `${name}'s ${phrase(playedLabel(side))} was an inaccuracy; ` +
-    `${phrase(shown.label)} was slightly better (${winPctText(shown.ev, side.faintedFraction)} vs ${winPctText(side.played.ev, side.faintedFraction)}).` +
-    `${oddsNote(side)}${nullNote(side)}${conditionalNote(side)}${partialNote(side, 'graded')}`;
+  const fallen = fallenWords(name, side);
+  const better = `${phrase(shown.label)} was slightly better (${winPctText(shown.ev, side.faintedFraction)}`;
+  const verdict = fallen
+    ? `${fallen}, ${better}).`
+    : `${name}'s ${phrase(playedLabel(side))} was an inaccuracy; ${better} vs ${winPctText(side.played.ev, side.faintedFraction)}).`;
+  return `${verdict}${oddsNote(side)}${nullNote(side)}${conditionalNote(side)}${partialNote(side, 'graded')}`;
 }
 
 function standingMixLabel(side: SideAnalysis, label: string): string | null {
