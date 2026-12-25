@@ -303,6 +303,17 @@ describe('a new game in the app', () => {
     expect(screen.getByText('Load Replay')).toBeInTheDocument();
   }, 60_000);
 
+  test('a state file whose game this app cannot take names the record version it has, or both ids that differ', async () => {
+    render(<App />);
+    const record = await playedRecord(0);
+    const restore = (game: object, replayId: string) => (window as unknown as { __psState: { restore: (file: unknown) => Promise<void> } })
+      .__psState.restore({ kind: 'ps-dashboard-state', version: 1, game, replay: { id: replayId } });
+    await expect(restore({ ...record, recordVersion: 2 }, record.id))
+      .rejects.toThrow(`The state file holds game ${record.id} with record version 2; this app reads version 1.`);
+    await expect(restore(record, 'gen9ou-123'))
+      .rejects.toThrow(`The state file holds game ${record.id}, but its replay is gen9ou-123. The two ids must match.`);
+  }, 60_000);
+
   test('a link of a newer version names its version on the start page', async () => {
     window.location.hash = `#branch=${encodeShareJson({ version: 3, kind: 'game' })}`;
     render(<App />);
