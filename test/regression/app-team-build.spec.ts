@@ -378,7 +378,7 @@ describe('a species the usage files list under the forme its item makes', () => 
   });
 
   test('singles, Gen 6 Ubers: Groudon holds its orb, Kangaskhan its stone, Xerneas reads the file as it stands', async () => {
-    const built = await guessed('gen6ubers', '[Gen 6] Ubers', 6, ['Groudon', 'Kangaskhan', 'Xerneas']);
+    const built = await guessed('gen6ubers', '[Gen 6] Ubers', 6, ['Xerneas', 'Groudon', 'Kangaskhan']);
     expect(built.Groudon).toEqual({ item: 'Red Orb', ability: 'Drought', moves: ['Precipice Blades', 'Stealth Rock', 'Stone Edge', 'Swords Dance'] });
     expect(built.Kangaskhan.item).toBe('Kangaskhanite');
     expect(built.Xerneas.item).toBe('Power Herb');
