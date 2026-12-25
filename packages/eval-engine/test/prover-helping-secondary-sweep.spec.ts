@@ -327,9 +327,9 @@ test('a class key splits at its first colon, the effect id holds its own', () =>
   expect(splitClassKey('none')).toBeNull();
 });
 
-test('the older rule reads a class key with a colon in its effect id: a missed foe move inherits from the drawn hit', () => {
+test('a class key with a colon in its effect id: the side\'s own knock-out inherits from the drawn hit, a missed foe move does not', () => {
   const events = [{ side: 'p1' }, { side: 'p2' }] as never;
-  expect(dominates('p1:hit-nokill+boosts:spd|hit-nokill', 'p1:hit-nokill+boosts:spd|miss', events, 'p1')).toBe(true);
+  expect(dominates('p1:hit-nokill+boosts:spd|hit-nokill', 'p1:hit-nokill+boosts:spd|miss', events, 'p1')).toBe(false);
   expect(dominates('p1:hit-nokill+boosts:spd|miss', 'p1:hit-nokill+boosts:spd|hit-nokill', events, 'p1')).toBe(false);
   expect(dominates('p1:hit-nokill|hit-nokill', 'p1:hit-kill|hit-nokill', events, 'p1')).toBe(true);
   expect(dominates('p1:hit-kill|hit-nokill', 'p1:hit-nokill|hit-nokill', events, 'p1')).toBe(false);

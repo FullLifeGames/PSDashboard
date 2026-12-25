@@ -126,7 +126,7 @@ export function openFields(root: Battle, side: Side, cells: CellProof[], cache: 
   return { ...(open ? { open } : {}), openValue: sum / weight };
 }
 
-/** A drawn class dominates an unseen one differing in one event: the foe's move MISSED or the side's KNOCKED OUT. */
+/** A drawn class dominates an unseen one that differs in one event: the side's own move knocked the target out. */
 export function dominates(drawnKey: string, missingKey: string, events: CellEvent[], side: Side): boolean {
   const [drawnClass, missingClass] = [splitClassKey(drawnKey), splitClassKey(missingKey)];
   if (!drawnClass || !missingClass || drawnClass.order !== missingClass.order) return false;
@@ -139,7 +139,5 @@ export function dominates(drawnKey: string, missingKey: string, events: CellEven
     differing = index;
   }
   if (differing < 0) return false;
-  const event = events[differing];
-  if (event.side !== side) return missing[differing] === 'miss' && drawn[differing].startsWith('hit');
-  return missing[differing] === 'hit-kill' && drawn[differing] === 'hit-nokill';
+  return events[differing].side === side && missing[differing] === 'hit-kill' && drawn[differing] === 'hit-nokill';
 }

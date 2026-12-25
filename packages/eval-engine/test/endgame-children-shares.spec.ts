@@ -148,3 +148,32 @@ describe('the cap of plays leaves a proof its exact chance', () => {
     expect(proof).toMatchObject({ turns: 1, caveat: 'none' });
   });
 });
+
+describe.each(['singles', 'doubles'] as const)('a miss of the foe that no draw showed is not proven by its hit, over the plays cap (%s)', mode => {
+  const evs = { hp: 252, atk: 0, def: 252, spa: 0, spd: 4, spe: 0 };
+  const own = set('Jolteon', ['Fire Fang'], { item: 'Rocky Helmet', evs, nature: 'Hardy' });
+  const foe = set('Snorlax', ['Thunder Fang'], { evs, nature: 'Hardy' });
+  const board = (): SimPosition => {
+    const partner = set('Blissey', ['Splash']);
+    const battle = mode === 'singles' ? battleOf('gen9customgame', [own], [foe]) : battleOf('gen9doublescustomgame', [partner, own], [partner, foe]);
+    if (mode === 'doubles') {
+      for (const side of battle.sides) side.active[0].faint();
+      battle.resolveFaints();
+      battle.makeRequest('move');
+    }
+    battle.sides[1].active[mode === 'singles' ? 0 : 1].sethp(100);
+    return createRootPosition(JSON.stringify(State.serializeBattle(battle)));
+  };
+  const [click, reply] = mode === 'singles' ? ['move firefang', 'move thunderfang'] : ['move firefang 2', 'move thunderfang 2'];
+
+  test('the helmet knocks the biting foe out, and the unseen miss stays out of the mass', () => {
+    const root = board();
+    const cell = endgameChildren(root, click, reply, 6);
+    expect(cell.fell).toBe('cap');
+    expect(cell.missing.find(gap => gap.key === 'p1:hit-nokill+brn|miss')?.share).toBeCloseTo(0.95 * 0.9 * 0.1 * 0.05, 9);
+    const proven = cell.children.filter(child => child.ended && positionBattle(child.position).winner === 'Alpha').reduce((sum, child) => sum + child.share, 0);
+    const proof = proveForcedWin(root, { side: 'p1', rootOrder: [click], tera: false, budget: { cells: 1 } });
+    expect(proven).toBeGreaterThan(0.75);
+    expect(proof.mass).toBeCloseTo(proven, 9);
+  });
+});
