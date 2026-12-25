@@ -71,11 +71,11 @@ describe('main lines without the waiting placeholder', () => {
 });
 
 describe('a replacement step', () => {
-  test('singles: it reads "replaces:" and joins the next step with a comma', () => {
+  test('singles: it reads "replaces:" and joins the next step with then', () => {
     expect(formatLine([
       { p1: '(waiting)', p2: '→ Dragonite', replacement: 'p2' },
       { p1: 'Power Gem', p2: 'Dragon Dance' },
-    ], NAMES)).toBe('Beta replaces: → Dragonite, Power Gem · Dragon Dance');
+    ], NAMES)).toBe('Beta replaces: → Dragonite, then Power Gem · Dragon Dance');
   });
 
   test('a step before it joins with the arrow, a step without the flag keeps the arrow form', () => {
@@ -84,12 +84,12 @@ describe('a replacement step', () => {
       { p1: '→ Keldeo', p2: '(waiting)', replacement: 'p1' },
       { p1: 'Hydro Pump', p2: 'Scald' },
       { p1: '(waiting)', p2: '→ Muk-Alola' },
-    ], NAMES)).toBe('Earthquake · Protect, then Alpha replaces: → Keldeo, Hydro Pump · Scald, then → Muk-Alola');
+    ], NAMES)).toBe('Earthquake · Protect, then Alpha replaces: → Keldeo, then Hydro Pump · Scald, then → Muk-Alola');
   });
 
   test('doubles: the slot that passes drops, and both sides read side by side', () => {
     expect(formatLine([{ p1: '(waiting)', p2: 'pass + → Zamazenta-Crowned', replacement: 'p2' }, { p1: 'Protect + Protect', p2: 'Tailwind + Protect' }], NAMES))
-      .toBe('Beta replaces: → Zamazenta-Crowned, Protect + Protect · Tailwind + Protect');
+      .toBe('Beta replaces: → Zamazenta-Crowned, then Protect + Protect · Tailwind + Protect');
     expect(formatLine([{ p1: '→ Rillaboom + pass', p2: '→ Amoonguss + → Incineroar', replacement: 'both' }], NAMES))
       .toBe('Alpha replaces: → Rillaboom and Beta replaces: → Amoonguss + → Incineroar');
   });
