@@ -284,7 +284,7 @@ The draw rule:
 - A game passes when its replay has a winner among its players, at least 6 turns and a rating inside the band. A game that fails leaves the next in line to enter; the quota of a format ends its walk. The replays land in `--out` (default `.fit-corpus`) and never in the corpus manifest.
 - `--round <number>` is required to draw: the note in the manifest's `drawn` names it, the date, the order, the bands and the cap.
 
-Every game becomes one set `<family>|<player>|<player>` of the holdout manifest, appended after the old sets. A family is drawn once, and a family name the manifest holds (`doublesou`, `championsou`, `championsvgc`, `vgc`, `vgc2` and every later draw) is refused. A family rotates after three rounds that move scores (ADR 0006): a fresh draw takes its place under a new name, and the old sets stay. `--dry-run` prints the known ids and the candidates per format and writes no manifest. The pure core is exported for `test/regression/fresh-holdout.spec.ts`.
+Every game becomes one set `<family>|<hash>` of the holdout manifest (12 hex characters of the SHA-256 of the sorted player ids, the key form of every set), appended after the old sets. A family is drawn once, and a family name the manifest holds (`doublesou`, `championsou`, `championsvgc`, `vgc`, `vgc2` and every later draw) is refused. A family rotates after three rounds that move scores (ADR 0006): a fresh draw takes its place under a new name, and the old sets stay. `--dry-run` prints the known ids and the candidates per format and writes no manifest. The pure core is exported for `test/regression/fresh-holdout.spec.ts`.
 
 ### corpus-coverage.mjs
 

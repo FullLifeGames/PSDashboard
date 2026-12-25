@@ -41,8 +41,10 @@ const NOTE_BYTES = 1 << 20;
 
 const playerId = name => String(name).toLowerCase().replace(/[^a-z0-9]/g, '');
 
-/** The player pair of a game, the rule of scripts/build-fit-holdout.mjs: sorted player ids. */
 export const pairKey = players => players.map(playerId).sort().join('|');
+
+/** The manifest key of a set: the family and a hash of its player pair. */
+export const setKey = (family, players) => `${family}|${createHash('sha256').update(pairKey(players)).digest('hex').slice(0, 12)}`;
 
 /** Every replay id a text quotes, with and without its server or tournament prefix. */
 export function idsIn(text) {
@@ -124,7 +126,7 @@ export function appendFamily(manifest, family, games, description) {
   const held = new Set(manifest.sets.flatMap(set => set.ids));
   const added = games.map(game => {
     if (held.has(game.id)) throw new Error(`${game.id} is already in the manifest`);
-    return { key: `${family}|${createHash('sha256').update(pairKey(game.players)).digest('hex').slice(0, 12)}`, family, ids: [game.id] };
+    return { key: setKey(family, game.players), family, ids: [game.id] };
   });
   const keys = new Set(manifest.sets.map(set => set.key));
   for (const set of added) {
