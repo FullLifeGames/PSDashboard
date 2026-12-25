@@ -157,7 +157,6 @@ function slotWordAt(standing: Standing, own: string, words: DieWords): (slot: st
   };
 }
 
-// A drag die's option is the protocol name of the body it brings in.
 function withDraggedSpecies(battle: Battle, die: ForcedDie): ForcedDie {
   if (die.name.kind !== 'drag' || !('option' in die.result)) return die;
   const { option } = die.result;

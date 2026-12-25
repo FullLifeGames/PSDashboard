@@ -1,5 +1,3 @@
-/** The words for a line that stops at an open request: a replacement, or a Revival Blessing's pick. */
-
 import type { EvalLine } from '@fulllifegames/eval-engine';
 
 type Side = 'p1' | 'p2';
