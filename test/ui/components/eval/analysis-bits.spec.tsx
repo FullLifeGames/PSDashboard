@@ -88,7 +88,7 @@ describe('EngineRow', () => {
       line: [{ p1: '(waiting)', p2: '→ Rillaboom + Protect' }, { p1: 'Flare Blitz', p2: 'Protect' }],
     });
     render(<EngineRow name="Alice" side={sideAnalysis({ best, played: null })} />);
-    expect(screen.getByText('then → Rillaboom + Protect → Flare Blitz · Protect')).toBeInTheDocument();
+    expect(screen.getByText('then → Rillaboom + Protect, then Flare Blitz · Protect')).toBeInTheDocument();
     expect(screen.queryByText(/\(waiting\)/)).toBeNull();
   });
 

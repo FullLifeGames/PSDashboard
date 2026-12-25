@@ -56,7 +56,7 @@ describe('SideRow', () => {
       punishedBy: 'Ice Punch', line: [{ p1: '→ Keldeo', p2: '(waiting)' }, { p1: 'Hydro Pump', p2: 'High Jump Kick' }],
     });
     render(<SideRow name="Alice" side={misplayedSide('mistake', { best, safe: best })} />);
-    expect(screen.getByText('then → Keldeo → Hydro Pump · High Jump Kick')).toBeInTheDocument();
+    expect(screen.getByText('then → Keldeo, then Hydro Pump · High Jump Kick')).toBeInTheDocument();
     expect(screen.queryByText(/\(waiting\)/)).toBeNull();
   });
 

@@ -120,7 +120,7 @@ describe('EvalResultBlock', () => {
     const perSide = { p1: [rankedChoice('move rapidspin', 'Rapid Spin', 0.3, { line })], p2: [rankedChoice('move fakeout', 'Fake Out', -0.3)] };
     const result = evalResult('singles', { perSide, matrix: undefined });
     render(<EvalResultBlock result={result} status="done" playerNames={names} resultSettings={{ depth: 1, samples: 1, mode: 'mcts' }} />);
-    expect(screen.getByText('then → Keldeo → Hydro Pump · High Jump Kick')).toBeInTheDocument();
+    expect(screen.getByText('then → Keldeo, then Hydro Pump · High Jump Kick')).toBeInTheDocument();
     expect(screen.queryByText(/\(waiting\)/)).toBeNull();
   });
 });

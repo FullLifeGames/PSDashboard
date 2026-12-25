@@ -14,7 +14,7 @@ describe('main lines without the waiting placeholder', () => {
     expect(formatLine([
       { p1: '→ Keldeo', p2: '(waiting)' },
       { p1: 'Earthquake', p2: '→ Tornadus-Therian' },
-    ], NAMES)).toBe('→ Keldeo → Earthquake · → Tornadus-Therian');
+    ], NAMES)).toBe('→ Keldeo, then Earthquake · → Tornadus-Therian');
     expect(formatLine([{ p1: '(waiting)', p2: '→ Muk-Alola' }], NAMES)).toBe('→ Muk-Alola');
   });
 
@@ -22,7 +22,7 @@ describe('main lines without the waiting placeholder', () => {
     expect(formatLine([
       { p1: '(waiting)', p2: '→ Rillaboom + Protect' },
       { p1: 'Heat Wave + Protect', p2: 'Wood Hammer→Chi-Yu + Fake Out→Ursaluna' },
-    ], NAMES)).toBe('→ Rillaboom + Protect → Heat Wave + Protect · Wood Hammer→Chi-Yu + Fake Out→Ursaluna');
+    ], NAMES)).toBe('→ Rillaboom + Protect, then Heat Wave + Protect · Wood Hammer→Chi-Yu + Fake Out→Ursaluna');
   });
 
   test('checker: the placeholder the helper drops is the exact label the engine gives a waiting side', () => {
@@ -84,7 +84,7 @@ describe('a replacement step', () => {
       { p1: '→ Keldeo', p2: '(waiting)', replacement: 'p1' },
       { p1: 'Hydro Pump', p2: 'Scald' },
       { p1: '(waiting)', p2: '→ Muk-Alola' },
-    ], NAMES)).toBe('Earthquake · Protect → Alpha replaces: → Keldeo, Hydro Pump · Scald → → Muk-Alola');
+    ], NAMES)).toBe('Earthquake · Protect, then Alpha replaces: → Keldeo, Hydro Pump · Scald, then → Muk-Alola');
   });
 
   test('doubles: the slot that passes drops, and both sides read side by side', () => {
