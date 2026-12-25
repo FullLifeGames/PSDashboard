@@ -12,10 +12,18 @@ function targetName(choice: Extract<BranchSlotChoice, { kind: 'move' }>, moves: 
   return move?.targetOptions.find(option => option.targetLoc === choice.targetLoc)?.species ?? unnamedTarget(choice.targetLoc);
 }
 
-export function chipPickText(choice: BranchSlotChoice | null | undefined, moves: BranchMoveOption[]): string {
+export function switchName(pick: { name: string; species?: string }, switches: Pick<BranchSwitchOption, 'name' | 'species'>[]): string {
+  const key = toId(pick.species || pick.name);
+  const body = switches.find(sw => toId(sw.species) === key) ?? switches.find(sw => toId(sw.name) === toId(pick.name));
+  return body?.species ?? pick.name;
+}
+
+export function chipPickText(
+  choice: BranchSlotChoice | null | undefined, moves: BranchMoveOption[], switches: Pick<BranchSwitchOption, 'name' | 'species'>[],
+): string {
   if (!choice) return '';
   const dice = choice.dice?.length ? ' · dice' : '';
-  if (choice.kind === 'switch') return `→ ${choice.pokemonName}${dice}`;
+  if (choice.kind === 'switch') return `→ ${switchName({ name: choice.pokemonName, species: choice.speciesId }, switches)}${dice}`;
   return `${clickText(choice.moveName, choice.modifier, targetName(choice, moves))}${dice}`;
 }
 
@@ -57,10 +65,10 @@ export type ChipAside = { kind: 'type'; type: string } | { kind: 'sprite'; speci
 
 /** A move shows the type its tile shows (`shownType`: Tera counts while toggled); a switch, the bench body. */
 export function chipAside(
-  choice: BranchSlotChoice | null | undefined, moves: BranchMoveOption[], switches: Pick<BranchSwitchOption, 'species'>[], teraArmed: boolean,
+  choice: BranchSlotChoice | null | undefined, moves: BranchMoveOption[], switches: Pick<BranchSwitchOption, 'name' | 'species'>[], teraArmed: boolean,
 ): ChipAside | null {
   if (choice?.kind === 'switch') {
-    return { kind: 'sprite', species: switches.find(sw => toId(sw.species) === choice.speciesId)?.species ?? choice.pokemonName };
+    return { kind: 'sprite', species: switchName({ name: choice.pokemonName, species: choice.speciesId }, switches) };
   }
   const move = choice?.kind === 'move' ? moves.find(option => toId(option.name) === choice.moveId) : undefined;
   return move ? { kind: 'type', type: shownType(move, teraArmed) } : null;

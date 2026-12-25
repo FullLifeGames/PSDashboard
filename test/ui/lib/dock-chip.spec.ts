@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import type { BranchSlotChoice } from '@fulllifegames/eval-engine';
+import { Battle, Teams, toID, type PokemonSet } from '@pkmn/sim';
+import { createBranchStateFromBattle, loadSimMods, searchPosition, serializeLiveBattle, type BranchSimState, type BranchSlotChoice, type BranchSwitchOption } from '@fulllifegames/eval-engine';
+import { customGameOf, rulesDex, toId } from '@fulllifegames/replay-core';
+import { buildDockModel, type DockModelArgs } from '../../../src/components/dock/dock-model';
+import { EMPTY_SIDE_DAMAGE } from '../../../src/lib/branch-damage';
+import { displayName } from '../../../src/lib/branch-history';
 import { chipAside, chipOrigin, chipPickText, chipPlaceholder } from '../../../src/lib/dock-chip';
+import type { PlayedAtPosition } from '../../../src/lib/played-pick';
 import { moveOption, targetOption } from '../fixtures/sim-state';
 
 const moves = [
@@ -12,23 +18,23 @@ const flare = (extra: Partial<Extract<BranchSlotChoice, { kind: 'move' }>> = {})
 
 describe('chipPickText', () => {
   test('a move reads gimmick, move, arrow, target Pokemon, then the dice', () => {
-    expect(chipPickText(flare(), moves)).toBe('Flare Blitz');
-    expect(chipPickText(flare({ targetLoc: 2 }), moves)).toBe('Flare Blitz→Tornadus');
-    expect(chipPickText(flare({ targetLoc: 2, modifier: 'terastallize' }), moves)).toBe('Tera Flare Blitz→Tornadus');
-    expect(chipPickText(flare({ modifier: 'mega' }), moves)).toBe('Mega Flare Blitz');
-    expect(chipPickText(flare({ modifier: 'ultra' }), moves)).toBe('Ultra Burst Flare Blitz');
-    expect(chipPickText(flare({ modifier: 'zmove' }), moves)).toBe('Z-Move Flare Blitz');
+    expect(chipPickText(flare(), moves, [])).toBe('Flare Blitz');
+    expect(chipPickText(flare({ targetLoc: 2 }), moves, [])).toBe('Flare Blitz→Tornadus');
+    expect(chipPickText(flare({ targetLoc: 2, modifier: 'terastallize' }), moves, [])).toBe('Tera Flare Blitz→Tornadus');
+    expect(chipPickText(flare({ modifier: 'mega' }), moves, [])).toBe('Mega Flare Blitz');
+    expect(chipPickText(flare({ modifier: 'ultra' }), moves, [])).toBe('Ultra Burst Flare Blitz');
+    expect(chipPickText(flare({ modifier: 'zmove' }), moves, [])).toBe('Z-Move Flare Blitz');
     const dice = [{ name: { kind: 'hit', slot: 'p1a', moveId: 'flareblitz' }, result: { happens: true } }] as never;
-    expect(chipPickText(flare({ dice }), moves)).toBe('Flare Blitz · dice');
+    expect(chipPickText(flare({ dice }), moves, [])).toBe('Flare Blitz · dice');
   });
 
   test('a switch names the body, a missing choice reads empty', () => {
-    expect(chipPickText({ kind: 'switch', speciesId: 'kingambit', pokemonName: 'Kingambit' }, moves)).toBe('→ Kingambit');
-    expect(chipPickText(null, moves)).toBe('');
+    expect(chipPickText({ kind: 'switch', speciesId: 'kingambit', pokemonName: 'Kingambit' }, moves, [])).toBe('→ Kingambit');
+    expect(chipPickText(null, moves, [])).toBe('');
   });
 
   test('a target the move no longer lists falls back to the location', () => {
-    expect(chipPickText(flare({ targetLoc: -1 }), moves)).toBe('Flare Blitz→ally 1');
+    expect(chipPickText(flare({ targetLoc: -1 }), moves, [])).toBe('Flare Blitz→ally 1');
   });
 });
 
@@ -124,12 +130,99 @@ describe('chipAside', () => {
 
   test('a switch shows the bench body\'s species, else the name the choice carries', () => {
     const choice: BranchSlotChoice = { kind: 'switch', speciesId: 'heatran', pokemonName: 'Lava' };
-    expect(chipAside(choice, [], [{ species: 'Heatran' }], false)).toEqual({ kind: 'sprite', species: 'Heatran' });
+    expect(chipAside(choice, [], [{ name: 'Lava', species: 'Heatran' }], false)).toEqual({ kind: 'sprite', species: 'Heatran' });
     expect(chipAside(choice, [], [], false)).toEqual({ kind: 'sprite', species: 'Lava' });
   });
 
   test('no choice, or a move the slot does not list, shows nothing', () => {
     expect(chipAside(null, [blast], [], false)).toBeNull();
     expect(chipAside(pick, [], [], false)).toBeNull();
+  });
+});
+
+await loadSimMods('gen9championscustomgame');
+
+const set = (species: string, name: string, extra: Partial<PokemonSet> = {}): PokemonSet => ({
+  name, species, item: '', ability: '', moves: ['splash'], nature: 'Hardy', gender: '', level: 100,
+  evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, ...extra,
+});
+
+function battleOf(formatid: string, own: PokemonSet[], foe: PokemonSet[] = [set('Pikachu', 'A'), set('Pikachu', 'B')]): Battle {
+  const battle = new Battle({ formatid: toID(formatid) as never, seed: [1, 2, 3, 4] as never, p1: { name: 'A', team: Teams.pack(own) }, p2: { name: 'B', team: Teams.pack(foe) } });
+  if (battle.sides[0].requestState === 'teampreview') battle.makeChoices('default', 'default');
+  return battle;
+}
+
+const dock = (state: BranchSimState, extra: Partial<DockModelArgs> = {}) => buildDockModel({
+  simState: state, slots: state, damageBySide: { p1: EMPTY_SIDE_DAMAGE, p2: EMPTY_SIDE_DAMAGE }, gimmickFor: () => ({}) as never, ...extra,
+});
+
+const switchTo = (option: BranchSwitchOption): BranchSlotChoice => ({ kind: 'switch', speciesId: toId(option.species), pokemonName: option.name });
+
+function chipText(state: BranchSimState, slot: number, partySlot: number): string {
+  const option = state.p1SwitchesBySlot[slot].find(entry => entry.slot === partySlot)!;
+  const p1Choices = state.p1Choices.map((choice, index) => (index === slot ? switchTo(option) : choice));
+  return dock({ ...state, p1Choices }).p1[slot].pickText;
+}
+
+const RULES = [...[3, 4, 5, 6, 7, 8, 9].map(gen => ({ gen, mod: undefined as string | undefined })), { gen: 9, mod: 'champions' }];
+
+const formesOf = (gen: number, mod?: string) => rulesDex(gen, mod).species.all().filter(species => species.exists && species.gen <= gen
+  && (species.isMega || species.isPrimal || !!species.battleOnly || species.forme.endsWith('Gmax')));
+
+describe('a switch reads the same on the dock chip as in the engine row, for every forme a bench body can carry', () => {
+  test.each(RULES.flatMap(rules => [{ ...rules, game: 'singles', active: 1 }, { ...rules, game: 'doubles', active: 2 }]))(
+    'generation $gen, mod $mod, $game', ({ gen, mod, active }) => {
+      const formes = formesOf(gen, mod);
+      expect(formes.length).toBeGreaterThan(0);
+      const format = customGameOf(rulesDex(gen, mod), active === 2);
+      const off: string[] = [];
+      const rows = new Set<string>();
+      const size = active === 2 ? 2 : 10;
+      for (let from = 0; from < formes.length; from += size) {
+        const bench = formes.slice(from, from + size);
+        const leads = [set('Pikachu', 'Lead'), set('Raichu', 'Aide')].slice(0, active);
+        const spare = bench.length < active ? [set('Eevee', 'Spare')] : [];
+        const own = [...leads, ...bench.map((species, index) => set(species.name, `Nick ${index}`)), ...spare];
+        const battle = battleOf(format, own);
+        const state = createBranchStateFromBattle(battle as never, [], {});
+        for (const { choice, label } of searchPosition(serializeLiveBattle(battle as never), { depth: 1, samples: 1, tera: false }).perSide.p1) {
+          const parts = choice.split(', ');
+          label.split(' + ').forEach((row, slot) => {
+            if (!parts[slot].startsWith('switch ')) return;
+            rows.add(`${slot} ${row}`);
+            const chip = chipText(state, slot, Number(parts[slot].slice(7)));
+            if (chip !== row) off.push(`slot ${slot}: chip "${chip}", row "${row}"`);
+          });
+        }
+        for (const option of state.p1SwitchesBySlot.flat()) expect(displayName(option.name, option.species)).toContain(option.species);
+      }
+      expect([...new Set(off)].slice(0, 5)).toEqual([]);
+      const unread = formes.flatMap(species => Array.from({ length: active }, (_, slot) => `${slot} → ${species.name}`)).filter(row => !rows.has(row));
+      expect(unread).toEqual([]);
+    });
+});
+
+describe('the dock names a switch by the species of the bench body', () => {
+  const played = (name: string, species: string): PlayedAtPosition => ({ p1: { kind: 'switch', name, species }, p2: null });
+
+  test('a Dragalge that Mega Evolved and left reads "→ Dragalge-Mega" on the chip, the played and the engine\'s word', () => {
+    const battle = battleOf('gen9customgame', [set('Dragalge', 'Dragalge', { item: 'Dragalgite' }), set('Eevee', 'Spare')]);
+    battle.makeChoices('move 1 mega', 'move 1');
+    battle.makeChoices('switch 2', 'move 1');
+    const state = createBranchStateFromBattle(battle as never, [], {});
+    const [body] = state.p1SwitchesBySlot[0];
+    expect(chipText(state, 0, body.slot)).toBe('→ Dragalge-Mega');
+    expect(dock(state, { played: played('Dragalge', 'Dragalge') }).p1[0].placeholder).toBe('played: → Dragalge-Mega · choose');
+    const fill = { deferred: { p1: [switchTo(body)], p2: [null] }, engine: { p1: [false], p2: [false] }, pending: false, busy: false } as never;
+    expect(dock(state, { fill }).p1[0].placeholder).toBe('engine: → Dragalge-Mega · choose');
+  });
+
+  test('two nicknamed bodies in doubles: each slot names its own species', () => {
+    const battle = battleOf('gen9doublescustomgame', [set('Pikachu', 'Lead'), set('Raichu', 'Aide'), set('Heatran', 'Lava'), set('Kingambit', 'Boss')]);
+    const state = createBranchStateFromBattle(battle as never, [], {});
+    expect([chipText(state, 0, 3), chipText(state, 1, 4)]).toEqual(['→ Heatran', '→ Kingambit']);
+    const record: PlayedAtPosition = { p1: null, p2: null, p1Slots: [played('Lava', 'Heatran').p1, played('Boss', 'Kingambit').p1], p2Slots: [] };
+    expect(dock(state, { played: record }).p1.map(slot => slot.placeholder)).toEqual(['played: → Heatran · choose', 'played: → Kingambit · choose']);
   });
 });
