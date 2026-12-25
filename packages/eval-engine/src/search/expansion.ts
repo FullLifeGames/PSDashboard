@@ -49,8 +49,8 @@ function rootEvents(book: RootClassBook, key: number, p1Choice: string, p2Choice
 }
 
 function movedFirst(log: string[]): 'p1' | 'p2' | null {
-  const line = log.find(entry => entry.startsWith('|move|p1a:') || entry.startsWith('|move|p2a:'));
-  return line ? (line.startsWith('|move|p1a:') ? 'p1' : 'p2') : null;
+  const line = log.find(entry => /^\|move\|p[12]/.test(entry));
+  return line ? (line.startsWith('|move|p1') ? 'p1' : 'p2') : null;
 }
 
 function doublesRootChild(

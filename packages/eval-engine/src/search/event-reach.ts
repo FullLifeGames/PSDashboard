@@ -1,4 +1,6 @@
 import type { Battle } from '@pkmn/sim';
+import { sideIndex } from '@fulllifegames/replay-core';
+import { standingSlot } from '../cell-defender.ts';
 import { advancePositionWithLog } from '../forward/advance.ts';
 import { toPosition } from '../forward/position.ts';
 
@@ -18,9 +20,10 @@ export function accuracyRollReached(battle: Battle, side: 'p1' | 'p2', moveId: s
   try {
     const scripts = new Map([[`${side}:${moveId}`, { hit: false }]]);
     const { log } = advancePositionWithLog(toPosition(battle), p1Choice, p2Choice, REACH_SEED, { scripts });
-    const prefix = `|move|${side}a:`;
+    const slot = standingSlot(battle.sides[sideIndex(side)]);
+    const prefix = `|move|${slot}:`;
     const moves = log.flatMap((line, at) => (line.startsWith(prefix) ? [at] : []));
-    if (moves.length === 1) reached = log.some((line, at) => at > moves[0] && line.startsWith(`|-miss|${side}a:`));
+    if (moves.length === 1) reached = log.some((line, at) => at > moves[0] && line.startsWith(`|-miss|${slot}:`));
   } catch {
     reached = true;
   }

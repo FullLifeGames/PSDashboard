@@ -10,6 +10,8 @@ import { endgameKey } from './key.ts';
 
 const PROVER_TREE_PLAYS = 48;
 
+const lastPair = (battle: Battle): boolean => battle.sides.every(side => side.pokemon.filter(mon => !mon.fainted).length === 1);
+
 function classKey(leaf: TreeLeaf, events: CellEvent[]): string | undefined {
   const log = leaf.battle.log.slice(leaf.logStart);
   const order = observeOrder([log], events);
@@ -18,7 +20,7 @@ function classKey(leaf: TreeLeaf, events: CellEvent[]): string | undefined {
 }
 
 export function treeChildren(root: SimPosition, battle: Battle, p1Choice: string, p2Choice: string): EndgameChildren | { fell: FallbackReason; plays: number } {
-  const maxPlays = battle.gameType === 'doubles' ? PROVER_TREE_PLAYS : MAX_TREE_PLAYS;
+  const maxPlays = battle.gameType === 'doubles' && !lastPair(battle) ? PROVER_TREE_PLAYS : MAX_TREE_PLAYS;
   const tree = buildCellTree(cellTurn(root, p1Choice, p2Choice, cellSeeds(root, p1Choice, p2Choice)[0]), { representative: 'median', estimate: true, maxPlays });
   if (!tree.ok) return { fell: tree.reason, plays: tree.plays };
   const plan = planCellEvents(battle, p1Choice, p2Choice);

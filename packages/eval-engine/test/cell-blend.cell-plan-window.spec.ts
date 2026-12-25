@@ -15,7 +15,7 @@ const set = (species: string, moves: string[], item = '', level = 50): PokemonSe
 });
 
 const event = (side: 'p1' | 'p2', defenderIdent: string): CellEvent => ({
-  side, moveId: 'testmove', defenderIdent,
+  side, slot: `${side}a`, moveId: 'testmove', defenderIdent,
   event: { accuracy: 1, killFraction: 0.5, pKill: 0.5, normalKillRolls: 8, critKillRolls: 8 },
 });
 

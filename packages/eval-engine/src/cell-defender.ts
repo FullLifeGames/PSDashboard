@@ -1,4 +1,4 @@
-import type { Battle, Pokemon } from '@pkmn/sim';
+import type { Battle, Pokemon, Side } from '@pkmn/sim';
 import { hazardConditions } from '@fulllifegames/replay-core';
 import { isPivotMove } from './pivot-moves.ts';
 import { afterPivot, queuePlace } from './sim-ask/index.ts';
@@ -9,6 +9,10 @@ export interface EventDefender {
   incoming: boolean;
   board?: Battle;
 }
+
+export const standingBody = (side: Side): Pokemon | null => side.active.find(body => body && !body.fainted) ?? null;
+
+export const standingSlot = (side: Side): string => standingBody(side)?.getSlot() ?? `${side.id}a`;
 
 export function moveIdOf(choice: string): string | null {
   const head = choice.split(' > ')[0].trim();
@@ -33,8 +37,8 @@ function pivotDefender(battle: Battle, oppIndex: 0 | 1, attack: [Pokemon, string
   const [head, follow] = oppChoice.split(' > ');
   const pivotId = moveIdOf(head);
   const bench = /^switch\s+(\d+)$/.exec(follow.trim())?.[1];
-  const user = battle.sides[oppIndex].active[0];
-  if (!pivotId || !bench || !user || user.fainted || !isPivotMove(battle.dex, pivotId)) return null;
+  const user = standingBody(battle.sides[oppIndex]);
+  if (!pivotId || !bench || !user || !isPivotMove(battle.dex, pivotId)) return null;
   const order = [false, true].map(chance => acts(battle, attack, [user, pivotId], chance));
   if (order[0] === null || order[0] !== order[1]) return null;
   if (order[0]) return { body: user, incoming: false };
@@ -48,6 +52,6 @@ export function eventDefender(battle: Battle, oppIndex: 0 | 1, oppChoice: string
   const switchMatch = /^switch\s+(\d+)/.exec(oppChoice.trim());
   if (switchMatch) return incomingBody(battle, oppIndex, switchMatch[1]);
   if (oppChoice.includes(' > ')) return pivotDefender(battle, oppIndex, attack, oppChoice);
-  const active = battle.sides[oppIndex].active[0];
-  return !active || active.fainted ? null : { body: active, incoming: false };
+  const body = standingBody(battle.sides[oppIndex]);
+  return body && { body, incoming: false };
 }

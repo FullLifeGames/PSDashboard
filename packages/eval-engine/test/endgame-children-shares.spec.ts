@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { flipTurn, recordTurn } from '../src/dice/flip';
 import { dieKey } from '../src/dice/types';
 import { endgameChildren } from '../src/endgame/children';
+import { proveForcedWin } from '../src/endgame/prover';
 import { createRootPosition, positionBattle, type SimPosition } from '../src/forward-model';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { cellSeeds } from '../src/search/root-quantile';
@@ -127,5 +128,23 @@ describe('a flipped miss that reaches a die the recorded turn never drew', () =>
     expect(Math.max(...turned.map(child => child.share)), 'no answer of the branch carries the whole miss').toBeLessThan(miss);
     expect(sum(turned.map(child => child.share))).toBeLessThanOrEqual(miss + 1e-12);
     expect(sum(cell.children.map(child => child.share))).toBeLessThanOrEqual(1 + 1e-12);
+  });
+});
+
+describe('the cap of plays leaves a proof its exact chance', () => {
+  type Asked = Omit<Parameters<typeof proveForcedWin>[1], 'ruleset'> & { serialized: string; ruleset?: 'champions' | 'standard' | 'vgc' };
+  const asked = (name: string, given: Partial<Asked> = {}): Asked => ({ ...scene(name) as unknown as Asked, ...given });
+  const slotB: Partial<Asked> = { side: 'p1', ruleset: 'vgc', rootOrder: ['move flareblitz 2', 'move protect', 'move dragonclaw 2', 'move collisioncourse 2'] };
+  const lastPairs: Array<[string, () => Asked, number]> = [
+    ['VGC 2482199010 turn 8, Whimsicott in slot b', () => asked('forced-win/last-pair-gen9vgc2025regj-2482199010-t8'), 0.8984],
+    ['VGC 2629703929 turn 13, both survivors in slot b', () => asked('positions/gen9vgc2026regi-2629703929-t13', slotB), 0.5565],
+    ['Doubles OU 2663093831 turn 15, both survivors in slot b', () => asked('forced-win/last-pair-gen9doublesou-2663093831-t15'), 0.9977],
+  ];
+  test.each(lastPairs)('doubles, one Pokémon left on each side, %s', async (_title, board, mass) => {
+    await loadSimMods('gen9doublescustomgame');
+    const { serialized, side, rootOrder, tera, sleepClause, ruleset } = board();
+    const proof = proveForcedWin(serialized, { side, rootOrder, tera, sleepClause, ruleset });
+    expect(proof.mass).toBeCloseTo(mass, 4);
+    expect(proof).toMatchObject({ turns: 1, caveat: 'none' });
   });
 });
