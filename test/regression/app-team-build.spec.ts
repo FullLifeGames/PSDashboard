@@ -384,6 +384,11 @@ describe('a species the usage files list under the forme its item makes', () => 
     expect(built.Xerneas.item).toBe('Power Herb');
   });
 
+  test('singles, Gen 6 Ubers: a Groudon that entered without its Primal Reversion holds no orb', async () => {
+    const built = await guessed('gen6ubers', '[Gen 6] Ubers', 6, ['Groudon', 'Xerneas']);
+    expect(built.Groudon.item).toBe('Leftovers');
+  });
+
   test('singles, Gen 6 OU: the Ubers file brings no stone the tier bans', async () => {
     const built = await guessed('gen6ou', '[Gen 6] OU', 6, ['Garchomp', 'Kangaskhan']);
     expect(built.Garchomp.item).toBe('Rocky Helmet');
