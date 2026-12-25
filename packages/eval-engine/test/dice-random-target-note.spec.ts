@@ -1,11 +1,15 @@
-import { toID } from '@pkmn/sim';
+import { State, toID } from '@pkmn/sim';
 import { describe, expect, test } from 'vitest';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { AIM_FREE_TARGETS, sampleDecides } from '../src/dice/aim';
 import { dieKey, type DieName, type Draw, type ForcedDie } from '../src/dice/types';
 import { playLikeliestTurn } from '../src/dice/likeliest';
-import { playClicks, standing, sweepSelection, SWEEPS_FULL, type Mode, type Rules } from './dice-fixtures';
+import { createRootPosition } from '../src/forward-model';
+import { searchOptions } from '../src/search/options';
+import { playLines } from '../src/search/lines';
+import { mon, playClicks, standing, sweepSelection, SWEEPS_FULL, type Mode, type Rules } from './dice-fixtures';
 import { clicksAccepted, dexOfRules, forcedOn, isCharge, isDelayed, SWEEP_CASES, sweepMoves, VGC_RULES, type DexMove } from './dice-sweep-support';
+import { battleOf } from './power-oracle';
 import { bentScene, ofKind, pickBoard, pickClicks, publicHalf, recorded } from './dice-pick-support';
 
 await loadSimMods('gen9championsou');
@@ -140,6 +144,7 @@ describe('the scene rows: which line carries the note', () => {
     expect(sampleDecides('normal', { call: 'sample', items: ['p2b'] })).toBe(false);
     for (const [target, draw] of [hit('allAdjacent', ['p2a', 'p2b']), hit('allAdjacentFoes', ['p2a', 'p2b']), hit('foeSide', ['p2a', 'p2b'])]) expect(sampleDecides(target, draw)).toBe(false);
     expect(sampleDecides('normal', undefined)).toBe(true);
+    expect(sampleDecides('', { call: 'sample', items: ['p2a', 'p2b'] })).toBe(false);
   });
 
   const SCENES: { id: string; carries: boolean }[] = [{ id: 'earthquake', carries: false }, { id: 'thrash', carries: true }];
@@ -151,6 +156,7 @@ describe('the scene rows: which line carries the note', () => {
     if (!clicksAccepted(board, clicks)) return;
     const turn = playLikeliestTurn(board, battle => playClicks(battle, clicks));
     expect(turn.unforced.includes('random-target')).toBe(carries);
+    expect(turn.targets.map(name => name.moveId)).toEqual(carries ? [id] : []);
   });
 
   test.each(CASES)('a click an Encore bent onto a one-target move keeps the note: $name', ({ rules, mode, vgc }) => {
@@ -160,7 +166,85 @@ describe('the scene rows: which line carries the note', () => {
     expect(scene, 'the scene plays').not.toBeNull();
     const turn = playLikeliestTurn(scene!.board, battle => playClicks(battle, scene!.clicks));
     expect(turn.unforced).toContain('random-target');
+    expect(turn.targets.map(name => name.moveId)).toEqual(['tackle']);
   });
+});
+
+const locks = (dex: ReturnType<typeof dexOfRules>, move: DexMove): boolean => {
+  const volatile = move.self?.volatileStatus ?? move.volatileStatus;
+  return !!move.flags.recharge || !!move.flags.charge || !!move.condition?.onLockMove || (!!volatile && !!dex.conditions.get(volatile).onLockMove);
+};
+
+describe('a body that recharges or is locked: the note shows exactly when the sample changes the turn', () => {
+  test.each(CASES)('the turn after every such move in $name', ({ rules, mode, vgc }) => {
+    const dex = dexOfRules(rules);
+    const { moves } = sweepMoves(rules, move => locks(dex, move), false, true);
+    const problems: string[] = [];
+    const seen = { recharging: 0, noted: 0 };
+    for (const move of moves) {
+      for (const aim of ['move 1', 'move 1 1']) {
+        const board = pickBoard({ rules, mode, vgc, attacker: [move.id] });
+        const first = pickClicks(mode, aim);
+        if (!clicksAccepted(board, first)) continue;
+        const after = playLikeliestTurn(board, battle => playClicks(battle, first)).battle;
+        const lockedId = toID(after.sides[0].active[0].getLockedMove() ?? '');
+        const second = pickClicks(mode, 'move 1');
+        if (!lockedId || !clicksAccepted(after, second)) break;
+        const turn = playLikeliestTurn(after, battle => playClicks(battle, second));
+        const changes = sampleChanges(after, second, lockedId) ?? false;
+        const noted = turn.targets.some(die => die.slot === 'p1a');
+        if (lockedId === 'recharge') seen.recharging++;
+        if (noted) seen.noted++;
+        if (noted !== changes) problems.push(`${move.id}: the sample ${changes ? 'changes' : 'cannot change'} the turn after, the note ${noted ? 'shows' : 'is missing'}`);
+        break;
+      }
+    }
+    expect(problems).toEqual([]);
+    expect(seen.recharging, 'a move that leaves a body recharging').toBeGreaterThan(0);
+    expect(seen.noted, 'a lock that still draws its target').toBeGreaterThan(0);
+  });
+});
+
+const LINE_CASES = CASES.filter(entry => entry.rules.generation === 9);
+const PAIRS: { moves: [string, string]; named: string[] }[] = [
+  { moves: ['thrash', 'earthquake'], named: ['Thrash'] },
+  { moves: ['earthquake', 'outrage'], named: ['Outrage'] },
+  { moves: ['thrash', 'outrage'], named: ['Thrash', 'Outrage'] },
+  { moves: ['earthquake', 'surf'], named: [] },
+];
+
+function lineOfMoves(rules: Rules, mode: Mode, moves: string[]) {
+  const user = (move: string, species: string) => mon(rules, { species, moves: [move] });
+  const still = (species: string) => mon(rules, { species, moves: ['splash'] });
+  const doubles = mode === 'doubles';
+  const p1 = [user(moves[0], 'Snorlax'), ...(doubles ? [user(moves[1], 'Dragonite')] : []), still('Chansey'), still('Pikachu')];
+  const p2 = [still('Vaporeon'), ...(doubles ? [still('Milotic')] : []), still('Chansey'), still('Pikachu')];
+  const battle = battleOf(doubles ? rules.doubles! : rules.singles, p1, p2, '1,2,3,4');
+  const serialized = JSON.stringify(State.serializeBattle(battle));
+  const ruleset = rules.name.includes('Champions') ? 'champions' : doubles ? 'vgc' : 'standard';
+  const root = createRootPosition(serialized, ruleset);
+  const dex = dexOfRules(rules);
+  const label = (side: 'p1' | 'p2', used: string[]): string => {
+    const found = searchOptions(root, side, { tera: false, sleepClause: false }).find(option => !option.label.includes('→') && used.every(id => option.label.includes(dex.moves.get(id).name)));
+    if (!found) throw new Error(`no ${side} option with ${used.join(' and ')}`);
+    return found.label;
+  };
+  const p1Label = label('p1', doubles ? moves : moves.slice(0, 1));
+  const p2Label = label('p2', ['splash']);
+  const [line] = playLines(serialized, ruleset, { tera: false, requests: [{ side: 'p1', label: p1Label, for: ['engine'], donors: [[{ p1: p1Label, p2: p2Label, visits: 1 }]], visits: 1 }] });
+  return line;
+}
+
+describe('a line names each move whose target the seed picks', () => {
+  test.each(LINE_CASES.flatMap(entry => PAIRS.map(pair => ({ ...entry, ...pair }))))('$moves in $name: $named', ({ rules, mode, moves, named }) => {
+    const line = lineOfMoves(rules, mode, moves);
+    const listed = [...(line.unforcedTargets ?? [])].sort((a, b) => a.slot - b.slot);
+    expect(listed).toEqual(named.map(move => ({ side: 'p1', slot: moves.findIndex(id => dexOfRules(rules).moves.get(id).name === move), move })));
+  }, 60_000);
+
+  test.each(SWEEP_CASES.filter(entry => entry.mode === 'singles' && entry.rules.generation === 9))('a singles line names none, one foe stands: $name', ({ rules }) => {
+    expect(lineOfMoves(rules, 'singles', ['thrash']).unforcedTargets).toBeUndefined();
+  }, 60_000);
 });
 
 const WRITES_TARGET = /\bmove\.target\s*=[^=]/;
@@ -232,6 +316,8 @@ describe('a move whose handlers change its own target: the note shows exactly wh
           const turn = playLikeliestTurn(scene.board, battle => playClicks(battle, scene.clicks));
           if (turn.unforced.includes('random-target')) shown++;
           if (turn.unforced.includes('random-target') !== changes) problems.push(`${moveId} by ${variant.name}: the sample ${changes ? 'changes' : 'cannot change'} the turn, the note ${changes ? 'is missing' : 'shows'}`);
+          const named = turn.targets.map(die => die.moveId);
+          if (named.join() !== (changes ? moveId : '')) problems.push(`${moveId} by ${variant.name}: the note names "${named.join()}"`);
         }
       }
     }

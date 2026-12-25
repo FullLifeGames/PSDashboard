@@ -79,7 +79,7 @@ describe('branch choice helpers', () => {
     expect(notationSlotChoice(switchTo('Kyurem'))).toBe('→ Kyurem');
     expect(notationSideLabel([moveBy('Ice Beam')], 'move 1')).toBe('Ice Beam');
     expect(notationSideLabel([moveBy('Icy Wind', 1), switchTo('Skarmory')], 'move 2 +1, switch 3'))
-      .toBe('Icy Wind +1 + → Skarmory');
+      .toBe('Icy Wind→foe 1 + → Skarmory');
     expect(notationSideLabel(undefined, 'move 1')).toBe('move 1');
     expect(notationSideLabel([null], 'switch 2')).toBe('switch 2');
   });
@@ -344,12 +344,23 @@ const singlesLog = [
   '|turn|1',
 ].join('\n');
 
+describe('the notation of a click', () => {
+  const knock: BranchSlotChoice = { kind: 'move', moveId: 'knockoff', moveName: 'Knock Off', targetLoc: 2, targetName: 'Sinistcha' };
+
+  test('singles and doubles: move, arrow, target name, the gimmick before the move, and a plus between the two Pokemon', () => {
+    const tera: BranchSlotChoice = { kind: 'move', moveId: 'glaiverush', moveName: 'Glaive Rush', targetLoc: -1, targetName: 'Gholdengo', modifier: 'terastallize' };
+    expect(notationSideLabel([knock, tera], '')).toBe('Knock Off→Sinistcha + Tera Glaive Rush→Gholdengo');
+    expect(notationSideLabel([{ kind: 'move', moveId: 'flareblitz', moveName: 'Flare Blitz', modifier: 'mega' }], '')).toBe('Mega Flare Blitz');
+    expect(notationSideLabel([{ ...knock, targetName: undefined }, { ...knock, targetName: undefined, targetLoc: -2 }], '')).toBe('Knock Off→foe 2 + Knock Off→ally 2');
+  });
+});
+
 describe('battle gimmick choices', () => {
   test('describes modifier choices in pending chips', () => {
     const tera: BranchSlotChoice = { kind: 'move', moveId: 'earthquake', moveName: 'Earthquake', modifier: 'terastallize' };
     expect(describeSlotChoice(tera)).toBe('move Earthquake (Tera)');
     const z: BranchSlotChoice = { kind: 'move', moveId: 'thunderbolt', moveName: 'Thunderbolt', targetLoc: 1, modifier: 'zmove' };
-    expect(describeSlotChoice(z)).toBe('move Thunderbolt +1 (Z)');
+    expect(describeSlotChoice(z)).toBe('move Thunderbolt +1 (Z-Move)');
   });
 
   test('exposes Tera availability and executes a terastallized turn in gen 9', async () => {

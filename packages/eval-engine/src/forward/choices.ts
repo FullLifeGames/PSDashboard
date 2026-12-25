@@ -3,8 +3,9 @@ import type { TeraAllowance } from '../types.ts';
 import { positionBattle, type ChoiceOption, type SimPosition } from './position.ts';
 import { assignmentLabel, switchAssignments, WAITING_LABEL } from './assignments.ts';
 import { switchInSlots } from './switches.ts';
+import { clickText, livingNames, shownTarget } from '../click-text.ts';
 import { sideIndex, toId } from '@fulllifegames/replay-core';
-import { isLockedEntry, nextChoosingSlot, requestMoveKey, type RequestMove } from './request-moves.ts';
+import { isLockedEntry, nextChoosingSlot, requestMoveKey, requestMoveName, type RequestMove } from './request-moves.ts';
 
 const TARGET_FOE = new Set(['normal', 'any', 'adjacentFoe']);
 
@@ -58,13 +59,14 @@ function partnerTarget(sideState: Side, move: RequestMove, slot: number, played:
   const user = sideState.active[slot];
   const partner = loc !== null && loc !== undefined && loc < 0 ? sideState.active[-loc - 1] : null;
   if (!user || !partner || partner === user || !sideState.battle.validTargetLoc(loc!, user, move.target as string)) return null;
-  return { suffix: ` ${loc}`, label: `${move.move}→${partner.species.name}` };
+  return { suffix: ` ${loc}`, label: clickText(requestMoveName(move), null, shownTarget(partner.species.name, loc!, livingNames(sideState.foe.active))) };
 }
 
 function moveTargets(sideState: Side, move: RequestMove, slot: number, played?: PlayedSlots[number]): { suffix: string; label: string }[] {
   // A locked entry (rampage, charge, recharge, Bide, Uproar) names no target type: the sim keeps it (side.js:480-492)
   // so the slot offers one bare option and applyChoice submits it by index (`move outrage` is rejected).
   if (isLockedEntry(move)) return [{ suffix: '', label: move.move }];
+  const name = requestMoveName(move);
   const foeActives = sideState.foe.active;
   const targetType = move.target as string | undefined;
   const targets: { suffix: string; label: string }[] = [];
@@ -74,19 +76,19 @@ function moveTargets(sideState: Side, move: RequestMove, slot: number, played?: 
       .filter(({ foe }) => foe && !foe.fainted);
     if (living.length > 1) {
       for (const { foe, index } of living) {
-        targets.push({ suffix: ` ${index + 1}`, label: `${move.move}→${foe!.species.name}` });
+        targets.push({ suffix: ` ${index + 1}`, label: `${name}→${foe!.species.name}` });
       }
     } else if (living.length === 1) {
-      targets.push({ suffix: ` ${living[0].index + 1}`, label: move.move });
+      targets.push({ suffix: ` ${living[0].index + 1}`, label: name });
     } else {
-      targets.push({ suffix: '', label: move.move });
+      targets.push({ suffix: '', label: name });
     }
   } else if (targetType === 'adjacentAlly') {
-    targets.push({ suffix: ` -${slot === 0 ? 2 : 1}`, label: move.move });
+    targets.push({ suffix: ` -${slot === 0 ? 2 : 1}`, label: name });
   } else if (targetType === 'adjacentAllyOrSelf') {
-    targets.push({ suffix: ` -${slot + 1}`, label: move.move });
+    targets.push({ suffix: ` -${slot + 1}`, label: name });
   } else {
-    targets.push({ suffix: '', label: move.move });
+    targets.push({ suffix: '', label: name });
   }
   const partner = partnerTarget(sideState, move, slot, played);
   if (partner && !targets.some(target => target.suffix === partner.suffix)) targets.push(partner);
@@ -103,16 +105,16 @@ function pushSlotChoices(
   if (gimmicks.canTera) {
     choices.push({
       choice: `move ${key}${target.suffix} terastallize`,
-      label: `Tera + ${target.label}`,
+      label: clickText(target.label, 'terastallize'),
       once: true,
       bench: null,
     });
   }
   if (gimmicks.canMega) {
-    choices.push({ choice: `move ${key}${target.suffix} mega`, label: `Mega + ${target.label}`, once: true, bench: null });
+    choices.push({ choice: `move ${key}${target.suffix} mega`, label: clickText(target.label, 'mega'), once: true, bench: null });
   }
   if (gimmicks.canUltra) {
-    choices.push({ choice: `move ${key}${target.suffix} ultra`, label: `Ultra + ${target.label}`, once: true, bench: null });
+    choices.push({ choice: `move ${key}${target.suffix} ultra`, label: clickText(target.label, 'ultra'), once: true, bench: null });
   }
 }
 
@@ -237,17 +239,18 @@ function pushSinglesGimmicks(
   active: ActiveRequestSlot,
   activeTera: boolean,
 ): void {
+  const name = requestMoveName(move);
   if (activeTera && 'canTerastallize' in active && active.canTerastallize) {
     options.push({
       choice: `move ${key} terastallize`,
-      label: `Tera + ${move.move}`,
+      label: clickText(name, 'terastallize'),
     });
   }
   if ('canMegaEvo' in active && active.canMegaEvo) {
-    options.push({ choice: `move ${key} mega`, label: `Mega + ${move.move}` });
+    options.push({ choice: `move ${key} mega`, label: clickText(name, 'mega') });
   }
   if ('canUltraBurst' in active && active.canUltraBurst) {
-    options.push({ choice: `move ${key} ultra`, label: `Ultra + ${move.move}` });
+    options.push({ choice: `move ${key} ultra`, label: clickText(name, 'ultra') });
   }
 }
 
@@ -263,9 +266,8 @@ function singlesMoveChoices(
     (sideState.active[0]?.moveSlots ?? []).filter(slot => slot.disabled).map(slot => slot.id));
   for (const move of active.moves) {
     if (isBarred(move, liveDisabled)) continue;
-    // Same id-over-display-name rule as slotChoicesFor ("Return 102" -> return).
     const key = requestMoveKey(move);
-    options.push({ choice: `move ${key}`, label: move.move });
+    options.push({ choice: `move ${key}`, label: requestMoveName(move) });
     pushSinglesGimmicks(options, key, move, active, activeTera);
   }
   if (options.length === 0 && active.moves.length > 0) options.push(STRUGGLE);

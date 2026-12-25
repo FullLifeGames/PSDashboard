@@ -82,7 +82,7 @@ describe('the Tera toggle reaches the damage preview', () => {
     render(<Stateful base={doubles} first={{ p1: [pick, null], p2: [null, null] }} />);
     await userEvent.click(chip('P1A'));
     await userEvent.click(toggle('Tera (Fire)'));
-    expect(chip('P1A')).toHaveTextContent('Flare Blitz → P2A · Tera');
+    expect(chip('P1A')).toHaveTextContent('Tera Flare Blitz→Rillaboom');
     for (const target of doubles.p2ActiveSlots as SimPokemonInfo[]) {
       const tera = calcSingleDamageRange({ ...incineroar, teraType: 'Fire' }, target, flareBlitz, { gameType: 'Doubles', gen: 9 });
       expect(tera.range).not.toBe(calcRange(incineroar, target, flareBlitz, 'Doubles'));

@@ -4,7 +4,7 @@ import { createBranchStateFromBattle } from '../branch/state.ts';
 import type { SimBattle } from '../branch/types.ts';
 import { seedWords } from '../dice/duration.ts';
 import { chipShown, playLikeliestTurn, rollDecides } from '../dice/likeliest.ts';
-import type { LikeliestDie } from '../dice/likeliest.ts';
+import type { LikeliestDie, LikeliestTurn } from '../dice/likeliest.ts';
 import type { ForcedDie } from '../dice/types.ts';
 import { createMatchupCache, type MatchupCache } from '../eval-function.ts';
 import { createRootPosition, positionBattle, type ChoiceOption, type SimPosition } from '../forward-model.ts';
@@ -45,7 +45,23 @@ export function withDice(p1: (BranchSlotChoice | null)[], p2: (BranchSlotChoice 
   }
 }
 
-interface Replay { steps: LineStep[]; unforced: Set<string>; cut?: string; battle: Battle; turns: number }
+interface Replay { steps: LineStep[]; played: LikeliestTurn[]; cut?: string; battle: Battle }
+
+export function seedFields(turns: readonly LikeliestTurn[]): Pick<EvalLine, 'unforced' | 'unforcedTargets'> {
+  const unforced = new Set<string>();
+  const targets = new Map<string, NonNullable<EvalLine['unforcedTargets']>[number]>();
+  for (const turn of turns) {
+    for (const word of [...turn.unforced, ...seedWords(turn)]) unforced.add(word);
+    for (const { slot, moveId } of turn.targets) {
+      const side = slot.startsWith('p1') ? 'p1' : 'p2';
+      targets.set(`${slot}:${moveId}`, { side, slot: slot[2] === 'b' ? 1 : 0, move: turn.battle.dex.moves.get(moveId).name });
+    }
+  }
+  return {
+    ...(unforced.size > 0 ? { unforced: [...unforced] } : {}),
+    ...(targets.size > 0 ? { unforcedTargets: [...targets.values()] } : {}),
+  };
+}
 
 const labelOf = (line: TreeLineStep, side: 'p1' | 'p2'): string => (side === 'p1' ? line.p1 : line.p2);
 
@@ -71,7 +87,7 @@ function resolveStep(root: SimPosition, battle: Battle, index: number, wanted: T
 
 function replayDonor(root: SimPosition, donor: readonly TreeLineStep[], input: LinesInput): Replay {
   let battle = forkBattle(root, REPLAY_SEED);
-  const out: Replay = { steps: [], unforced: new Set(), battle, turns: 0 };
+  const out: Replay = { steps: [], played: [], battle };
   for (const [index, wanted] of donor.entries()) {
     if (battle.ended) break;
     const resolved = resolveStep(root, battle, index, wanted, input);
@@ -103,9 +119,7 @@ function replayDonor(root: SimPosition, donor: readonly TreeLineStep[], input: L
       ...(replacement ? { replacement } : {}),
       dice,
     });
-    for (const kind of turn.unforced) out.unforced.add(kind);
-    for (const word of seedWords(turn)) out.unforced.add(word);
-    out.turns += 1;
+    out.played.push(turn);
     battle = turn.battle;
   }
   out.battle = battle;
@@ -146,7 +160,7 @@ function lineOf(request: LineRequest, replay: Replay, perspective: 1 | -1, match
     ...(request.versus ? { versus: request.versus } : {}),
     ...(replay.cut ? { cut: replay.cut } : {}),
     ...(awaits ? { awaits } : {}),
-    ...(replay.unforced.size > 0 ? { unforced: [...replay.unforced] } : {}),
+    ...seedFields(replay.played),
   };
 }
 
@@ -160,7 +174,7 @@ export function playLines(serializedBattle: string, ruleset: StaticRuleset, inpu
     let best: Replay | null = null;
     for (const donor of request.donors) {
       const replay = replayDonor(root, donor, input);
-      perfCount('lines-turns', replay.turns);
+      perfCount('lines-turns', replay.played.length);
       if (replay.steps.length === 0) continue;
       if (!best || replay.steps.length > best.steps.length) best = replay;
       if (!replay.cut) break;

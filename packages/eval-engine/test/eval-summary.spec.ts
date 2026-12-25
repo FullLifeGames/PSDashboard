@@ -284,7 +284,7 @@ describe('natural-language turn summaries', () => {
       depthCompleted: 2,
       perSide: {
         p1: [
-          choice('move bugbite 1 mega, move closecombat 1', 'Mega + Bug Bite→Politoed + Close Combat→Politoed', 0.35),
+          choice('move bugbite 1 mega, move closecombat 1', 'Mega Bug Bite→Politoed + Close Combat→Politoed', 0.35),
           choice('move bugbite 1, move closecombat 1', 'Bug Bite→Politoed + Close Combat→Politoed', -0.14),
         ],
         p2: [choice('move surf', 'Surf', -0.2)],
@@ -305,7 +305,7 @@ describe('natural-language turn summaries', () => {
       scoreBefore: 0.4,
       scoreAfter: 0.48,
     }), names);
-    expect(summary).toContain("The engine's safe line was Mega + Bug Bite→Politoed + Close Combat→Politoed");
+    expect(summary).toContain("The engine's safe line was Mega Bug Bite→Politoed + Close Combat→Politoed");
     expect(summary).toContain('The difference: only the Mega Evolution.');
   });
 

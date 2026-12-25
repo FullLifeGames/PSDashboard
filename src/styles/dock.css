@@ -56,7 +56,7 @@
   align-items: center;
   text-align: left;
   /* A 4 px type edge on every chip (plain while nothing is chosen), so the box does not change when a choice lands. */
-  padding: 4px 10px 4px 8px;
+  padding: 3px 10px 3px 8px;
   border: 1px solid rgba(183, 216, 255, 0.22);
   border-left: 4px solid var(--type, rgba(183, 216, 255, 0.22));
   border-radius: 6px;
@@ -88,16 +88,27 @@
   overflow: hidden;
   color: var(--ps-switch-sub);
   font-size: 10px;
+  line-height: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ps-dock-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   min-height: 16px;
-  overflow: hidden;
   font-size: 12px;
   font-weight: bold;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.ps-dock-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 13px;
+  overflow-wrap: anywhere;
 }
 .ps-dock-chip[data-empty="true"] .ps-dock-pick { color: var(--ps-tile-sub); font-style: italic; font-weight: normal; }
 /* An unfilled slot shows only a bar in the pick line's 16 px box, so the chip's size never depends on what lands. */
@@ -118,7 +129,7 @@
   .ps-dock-pick[data-wait="pending"] { animation: none; }
 }
 .ps-dock-origin {
-  display: inline-block;
+  flex: none;
   padding: 0 6px;
   border-radius: 999px;
   background: var(--ps-badge-played-bg);
@@ -127,7 +138,6 @@
   font-style: normal;
   font-weight: bold;
   line-height: 14px;
-  vertical-align: middle;
 }
 
 .ps-dock .ps-execute-btn {

@@ -3,6 +3,7 @@ import type { PlayedAction, PlayedBounds, PlayedTurn, SlotBound } from '../playe
 import type { HeldSlot, NoChoiceSlot, SideAnalysis, TurnAnalysis } from './types.ts';
 import { dexOf, toId, type GameRules, type RulesDex } from '@fulllifegames/replay-core';
 import { setupMoves } from '../dex-facts/setup.ts';
+import { clickText, type BranchMoveModifier } from '../click-text.ts';
 
 /** Pure self-boosting moves (dex-facts/setup.ts), held to the simulator by test/setup-moves-oracle.spec.ts. */
 export const setupMovesOf = (dex: RulesDex): ReadonlySet<string> => setupMoves(dex);
@@ -17,20 +18,7 @@ export function setupMoveClicked(side: Pick<SideAnalysis, 'playedSlots' | 'playe
 /** The setup move this side actually clicked, if any (display name), as the record carries it. */
 export const playedSetupMove = (side: Pick<SideAnalysis, 'setupMove'>): string | null => side.setupMove ?? null;
 
-/** "Tera + X" labels contain the slot separator, so they are re-merged after splitting. */
-export const splitCombinedLabel = (label: string): string[] => {
-  const segments = label.split(' + ');
-  const parts: string[] = [];
-  for (let index = 0; index < segments.length; index++) {
-    if ((segments[index] === 'Tera' || segments[index] === 'Mega' || segments[index] === 'Ultra') && index + 1 < segments.length) {
-      parts.push(`${segments[index]} + ${segments[index + 1]}`);
-      index += 1;
-    } else {
-      parts.push(segments[index]);
-    }
-  }
-  return parts;
-};
+export const splitCombinedLabel = (label: string): string[] => label.split(' + ');
 
 function slotMatches(choicePart: string, labelPart: string, action: PlayedAction): boolean {
   if (action.caughtBy) return choicePart.startsWith('switch ');
@@ -195,8 +183,12 @@ const GIMMICK_NAMES: Record<string, string> = {
   ultra: 'Ultra Burst',
 };
 
-const moveDisplayName = (labelPart: string): string =>
-  labelPart.replace(/^(Tera|Mega|Ultra) \+ /, '').split('→')[0];
+// "Tera Blast" is a move's own name, so only the choice says whether a gimmick word leads the label.
+const moveDisplayName = (labelPart: string, choice: readonly string[]): string => {
+  const gimmick = choice.find((token): token is BranchMoveModifier => token in GIMMICK_NAMES);
+  const word = gimmick ? clickText('', gimmick) : '';
+  return labelPart.slice(labelPart.startsWith(word) ? word.length : 0).split('→')[0];
+};
 
 const partPhrase = (labelPart: string): string =>
   labelPart.startsWith('→ ') ? `switching to ${labelPart.slice(2)}` : labelPart;
@@ -233,7 +225,7 @@ export function diffChoices(played: RankedChoice, best: RankedChoice, held: read
     }
     if (from[0] === 'move' && to[0] === 'move' && from[1] === to[1] &&
       stripLocs(from).join(' ') === stripLocs(to).join(' ')) {
-      diffs.push(`only the target of ${moveDisplayName(bestLabels[index] ?? best.label)}`);
+      diffs.push(`only the target of ${moveDisplayName(bestLabels[index] ?? best.label, to)}`);
       continue;
     }
     if (playedParts.length === 1) return null;

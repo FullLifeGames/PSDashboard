@@ -98,7 +98,7 @@ const standInWords = (owner: string, side: SideAnalysis): string => {
 };
 
 export const cameInstead = (name: string, side: SideAnalysis): string => {
-  if (side.neverActed) return `${name} was ${NEVER_ACTED_WORDS}`;
+  if (side.neverActed) return `${side.fallenName ?? name} was ${NEVER_ACTED_WORDS}`;
   return standInSlots(side).length
     ? `${phrase(playedLabel(side))} came instead (${standInWords(`${name}'s`, side)})`
     : `${phrase(side.played!.label)} came instead`;
@@ -164,14 +164,16 @@ export const oddsPart =(name: string, odds: KoOddsInfo, copula: 'was' | 'is') =>
 const standInFill = (side: SideAnalysis, odds: KoOddsInfo): boolean =>
   playedLabel(side) !== side.played!.label && standInSlots(side).some(({ slot }) => slot === odds.attacker?.slot);
 
+export const clickOdds = (side: SideAnalysis) => (side.neverActed || side.hitStopped?.played ? undefined : side.played?.koOdds);
+
 export const oddsNote = (side: SideAnalysis): string => {
   const shown = displayBest(side);
   const shownOdds = side.bestNull?.alternative ? side.bestNull.alternative.koOdds : side.best?.koOdds;
   const parts: string[] = [];
-  const odds = side.played?.koOdds;
-  if (odds && !standInFill(side, odds) && side.played!.choice !== side.best?.choice && !side.hitStopped?.played) parts.push(oddsPart(playedLabel(side), odds, 'was'));
+  const odds = clickOdds(side);
+  if (odds && !standInFill(side, odds) && side.played!.choice !== side.best?.choice) parts.push(oddsPart(playedLabel(side), odds, 'was'));
   if (shownOdds && !side.hitStopped?.best) parts.push(oddsPart(shown.label, shownOdds, 'is'));
-  return parts.length > 0 ? ` (True odds: ${parts.join('; ')}.)` : '';
+  return parts.length > 0 ? ` (True odds: ${[...new Set(parts)].join('; ')}.)` : '';
 };
 
 export function conditionalNote(side: SideAnalysis): string {

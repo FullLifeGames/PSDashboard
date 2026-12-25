@@ -5,6 +5,10 @@ import { createRootPosition, forkBattle } from '../src/forward/position';
 import { applyChoice } from '../src/forward/switches';
 import { serializeBattleStable } from '../src/forward/serialize';
 import { ALL_VIEWS, battleIn, mon, type SimView } from './sim-views';
+import { Dex, toID } from '@pkmn/sim';
+import { loadSimMods } from '../src/forward/sim-mods';
+
+await loadSimMods('gen9championsregmbdoublescustomgame');
 
 // A locked entry has no `disabled` key in the request, and side.js chooseMove returns it before it reads that flag,
 // but the moveSlot carries `disabled: true`.
@@ -132,3 +136,30 @@ describe.each(ALL_VIEWS.filter(view => ['Gen 9', 'Champions', 'Scarlet/Violet do
     });
   },
 );
+
+const REG_MB_VIEWS: SimView[] = [
+  { name: 'Champions Reg M-B', format: 'gen9championsregmbcustomgame', doubles: false, dex: Dex.mod('championsregmb') },
+  { name: 'Champions Reg M-B doubles', format: 'gen9championsregmbdoublescustomgame', doubles: true, dex: Dex.mod('championsregmb') },
+];
+
+describe.each([...ALL_VIEWS, ...REG_MB_VIEWS])('$name: a move the request names otherwise than the Dex', view => {
+  test('is offered under a Dex name, never with the base power the request appends', () => {
+    const team = view.doubles ? [sturdy(['splash']), STAYS] : [sturdy(['splash'])];
+    const battle = battleIn(view, team, team);
+    const active = battle.sides[0].active[0]!;
+    const slot = active.moveSlots[0];
+    const renamed: string[] = [];
+    const offered: string[] = [];
+    for (const move of view.dex.moves.all()) {
+      if (move.isZ || move.isMax || move.realMove || move.id === 'struggle') continue;
+      active.moveSlots[0] = { ...slot, id: move.id, move: move.name, target: move.target };
+      if (active.getMoveRequestData().moves[0].move === move.name) continue;
+      renamed.push(move.id);
+      battle.makeRequest('move');
+      const label = legalChoices(createRootPosition(serializeBattleStable(battle)), 'p1')[0].label.split(/ \+ |→/)[0];
+      if (view.dex.moves.get(label).name !== label || !toID(label).startsWith(move.id)) offered.push(label);
+    }
+    expect(renamed).toContain('return');
+    expect(offered).toEqual([]);
+  });
+});

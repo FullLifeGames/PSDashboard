@@ -28,7 +28,7 @@ export function switchOption(species: string, overrides: Partial<BranchSwitchOpt
 }
 
 export function targetOption(side: 'p1' | 'p2', activeSlot: number, species: string, targetLoc: number): BranchTargetOption {
-  return { label: `${side.toUpperCase()}${String.fromCharCode(65 + activeSlot)}`, targetLoc, side, activeSlot, name: species, species, hpPercent: 100 };
+  return { label: `${side.toUpperCase()}${String.fromCharCode(65 + activeSlot)}`, targetLoc, side, activeSlot, name: species, species, shown: species, hpPercent: 100 };
 }
 
 export const NO_MODIFIERS: BranchSlotModifiers = { teraType: null, canMegaEvo: false, canUltraBurst: false, zMoves: [] };

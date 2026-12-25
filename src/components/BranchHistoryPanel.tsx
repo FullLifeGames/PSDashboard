@@ -119,7 +119,7 @@ function HistoryRow({ entry, settled, marks, originalTurn, variationTurn, snapsh
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-        <strong style={{ fontSize: 12 }}>Turn {entry.turnNumber}</strong>
+        <strong style={{ fontSize: 12, whiteSpace: 'nowrap' }}>Turn {entry.turnNumber}</strong>
         <span style={{ fontSize: 10, color: '#cddcf2' }}>
           {notationSideLabel(entry.p1SlotChoices, entry.p1Choice)}
           <span style={{ color: '#667' }}> | </span>

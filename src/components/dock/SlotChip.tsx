@@ -10,6 +10,7 @@ import { TypeTag } from './TypeTag';
 export function SlotChip({ slot, open, onToggle }: { slot: DockSlotModel; open: boolean; onToggle: () => void }) {
   const { pending, origin } = slot;
   const rules = useReplayRules();
+  const text = pending ? slot.pickText : slot.placeholder;
   const aside = chipAside(pending, slot.moves, slot.switches, slot.gimmick.modifier === 'terastallize');
   return (
     <button
@@ -32,7 +33,7 @@ export function SlotChip({ slot, open, onToggle }: { slot: DockSlotModel; open: 
       <span className="ps-dock-mon">{slot.name} · {slot.hpPercent}%</span>
       {' '}
       <span className="ps-dock-pick" data-wait={!pending ? slot.wait ?? undefined : undefined}>
-        {pending ? slot.pickText : slot.placeholder}
+        <span className="ps-dock-text" title={text || undefined}>{text}</span>
         {origin && ' '}
         {origin && <span className="ps-dock-origin">{origin}</span>}
       </span>

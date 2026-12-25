@@ -7,7 +7,7 @@ import type { HeldMark, PlayedAtPosition, PlayedPick } from '../../lib/played-pi
 import type { SeedChoices, SideChoices } from '../../lib/dock-seed';
 import { withDeferred } from '../../lib/dock-fill';
 import type { DockFillView } from '../../hooks/useDockFill';
-import { chipOrigin, chipPickText, chipPlaceholder, type ChipOrigin, type EngineWait } from '../../lib/dock-chip';
+import { chipOrigin, chipPickText, chipPlaceholder, switchName, type ChipOrigin, type EngineWait } from '../../lib/dock-chip';
 import {
   EMPTY_MODIFIERS, EMPTY_MOVES, EMPTY_SWITCHES, blockedSwitchKeys, panelFlags, playedOfSlot, slotIdentity,
 } from '../../lib/dock-panel';
@@ -85,10 +85,14 @@ function slotWaits(view: Pick<SideView, 'waits' | 'required' | 'forceSwitches'>,
 
 function emptyChip(
   pending: BranchSlotChoice | null, facts: Omit<Parameters<typeof chipPlaceholder>[0], 'deferred'>, deferred: BranchSlotChoice | null,
+  switches: BranchSwitchOption[],
 ): { placeholder: string; wait: EngineWait | null } {
-  const word = deferred ? { kind: deferred.kind, name: deferred.kind === 'move' ? deferred.moveName : deferred.pokemonName } : null;
+  const word: Parameters<typeof chipPlaceholder>[0]['deferred'] = !deferred ? null : deferred.kind === 'move'
+    ? { kind: 'move', name: deferred.moveName }
+    : { kind: 'switch', name: switchName({ name: deferred.pokemonName, species: deferred.speciesId }, switches) };
+  const played = facts.played?.kind === 'switch' ? { kind: facts.played.kind, name: switchName(facts.played, switches) } : facts.played;
   const silent = pending || deferred || facts.nobodyLeft || facts.commanding || (facts.forceSwitch && facts.engine === 'busy');
-  return { placeholder: chipPlaceholder({ ...facts, deferred: word }), wait: silent ? null : facts.engine ?? null };
+  return { placeholder: chipPlaceholder({ ...facts, played, deferred: word }), wait: silent ? null : facts.engine ?? null };
 }
 
 const isLiving = (info: SimPokemonInfo | null | undefined): info is SimPokemonInfo => !!info && !info.fainted && info.hp > 0;
@@ -139,14 +143,15 @@ function damageOf(damage: SideDamage, slot: number) {
 
 function chipOf(
   side: Side, slot: number, view: SideView, args: DockModelArgs,
-  facts: { forceSwitch: boolean; nobodyLeft: boolean; partnerSwitching: boolean; commanding: boolean; played: PlayedPick | null; held: HeldMark | null },
+  facts: { forceSwitch: boolean; nobodyLeft: boolean; partnerSwitching: boolean; commanding: boolean; waits: boolean; played: PlayedPick | null; held: HeldMark | null },
 ) {
   const { seed, fill } = args;
   const pending = view.choices[slot] ?? null;
   const deferred = pending ? null : fill?.deferred[side][slot] ?? null;
+  const switches = view.switchesBySlot[slot] ?? EMPTY_SWITCHES;
   return {
-    pickText: chipPickText(pending, view.movesBySlot[slot] ?? EMPTY_MOVES),
-    ...emptyChip(pending, { ...facts, hasRecord: !!args.played, engine: slotEngine(fill, view, slot) }, deferred),
+    pickText: chipPickText(pending, view.movesBySlot[slot] ?? EMPTY_MOVES, switches),
+    ...emptyChip(pending, { ...facts, hasRecord: !!args.played, engine: slotEngine(fill, view, slot) }, deferred, switches),
     origin: chipOrigin(pending, seed?.[side]?.[slot]?.choice, fill?.engine[side][slot] === true),
     deferred,
   };
@@ -171,7 +176,7 @@ function slotModel(side: Side, slot: number, view: SideView, args: DockModelArgs
     modifiers: view.modifiersBySlot[slot] ?? EMPTY_MODIFIERS, gimmick: gimmickFor(side, slot),
     ...damageOf(view.damage, slot),
     played: pick,
-    ...chipOf(side, slot, view, args, { forceSwitch, nobodyLeft, partnerSwitching: view.forceSwitches.some(Boolean), commanding, played: pick, held: heldIn(side, played, slot) }),
+    ...chipOf(side, slot, view, args, { waits: slotWaits(view, slot), forceSwitch, nobodyLeft, partnerSwitching: view.forceSwitches.some(Boolean), commanding, played: pick, held: heldIn(side, played, slot) }),
     foeHp: view.foeHp,
   };
 }

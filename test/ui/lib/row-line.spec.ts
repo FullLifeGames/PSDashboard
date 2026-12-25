@@ -18,7 +18,7 @@ describe('rowLineTail', () => {
   test('singles: the row reads the later steps of its line, not the principal variation', () => {
     const result = evalResult('singles', { lines: [usual] });
     const tail = rowLineTail(result, 'p1', row);
-    expect(tail && formatLine(tail, NAMES)).toBe('Roost · Encore → Roost · Encore');
+    expect(tail && formatLine(tail, NAMES)).toBe('Roost · Encore, then Roost · Encore');
   });
 
   test('doubles: combined labels, a replacement step reads as the side that sends a body in', () => {
@@ -30,7 +30,7 @@ describe('rowLineTail', () => {
       step('Flare Blitz → Rillaboom + Rage Powder', 'Taunt → Amoonguss + Wood Hammer → Incineroar'),
     ]);
     const tail = rowLineTail(evalResult('doubles', { lines: [line] }), 'p1', best);
-    expect(tail && formatLine(tail, NAMES)).toBe('Beta replaces: → Zamazenta, Flare Blitz → Rillaboom + Rage Powder · Taunt → Amoonguss + Wood Hammer → Incineroar');
+    expect(tail && formatLine(tail, NAMES)).toBe('Beta replaces: → Zamazenta, then Flare Blitz → Rillaboom + Rage Powder · Taunt → Amoonguss + Wood Hammer → Incineroar');
   });
 
   test('a pivot row (the move and the body it brings in) skips the line\'s replacement step: the label shows it already', () => {
@@ -45,7 +45,7 @@ describe('rowLineTail', () => {
   test('a worst line beside the usual one never reaches the tail, so the tail continues the line its percentage belongs to', () => {
     const worst = lineOf('p1', 'Dragon Dance', [step('Dragon Dance', 'Fake Out'), step('Dragon Claw', 'Protect')], { versus: 'worst' });
     const result = evalResult('singles', { lines: [worst, usual] });
-    expect(formatLine(rowLineTail(result, 'p1', row)!, NAMES)).toBe('Roost · Encore → Roost · Encore');
+    expect(formatLine(rowLineTail(result, 'p1', row)!, NAMES)).toBe('Roost · Encore, then Roost · Encore');
   });
 
   test('a result without lines (a matrix result, an old stored result): the principal variation as before', () => {
@@ -97,7 +97,7 @@ describe('rowLineTail', () => {
       line: [{ p1: '(waiting)', p2: '→ Dragonite', replacement: 'p2' }, { p1: 'Power Gem', p2: 'Dragon Dance' }],
     });
     const tail = rowLineTail(evalResult('singles'), 'p2', crossing);
-    expect(tail && formatLine(tail, NAMES)).toBe('Beta replaces: → Dragonite, Power Gem · Dragon Dance');
+    expect(tail && formatLine(tail, NAMES)).toBe('Beta replaces: → Dragonite, then Power Gem · Dragon Dance');
   });
 
   test('a result without lines (singles at depth 2): the waiting row shows no tail, a normal row keeps its line', () => {

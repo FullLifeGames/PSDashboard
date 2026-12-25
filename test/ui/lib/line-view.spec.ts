@@ -191,6 +191,19 @@ describe('lineBlocks: the tester\'s smaller items', () => {
     expect(opening.tooltip.split('\n').slice(1)).toEqual(['T4: Wood Hammer: no crit (96%)']);
   });
 
+  test.each([['singles', singles], ['doubles', doubles]] as const)('%s: a die of a click that a replacement finishes stands on the row that names the move', (_type, ctx) => {
+    const roll = shown({ name: { slot: 'p1a', moveId: 'rockslide', targetSlot: 'p2a', kind: 'accuracy' }, result: { happens: true } }, 0.9);
+    const pivot = stepWith([]);
+    const replacement: LineStep = {
+      p1: { choice: 'switch 3', label: '→ Garchomp', slots: [{ kind: 'switch', speciesId: 'garchomp', pokemonName: 'Garchomp', dice: [roll.die] }] },
+      p2: pivot.p2, dice: [roll], replacement: 'p1',
+    };
+    const [block] = lineBlocks([lineOf([pivot, replacement])], ctx);
+    expect(block.rows.flatMap(row => row.sides.map(side => [side.text, side.chips]))).toEqual([
+      ['Rock Slide + Protect', ['Rock Slide: hits (90%)']], ['Protect + Protect', []], ['replaces: → Garchomp', []],
+    ]);
+  });
+
   test('a damage roll that decides a knock-out says its chance once: the rolls say the same thing', () => {
     const roll: ForcedDie = { name: { slot: 'p1a', moveId: 'weatherball', targetSlot: 'p2a', kind: 'damage-roll' }, result: { step: 8 } };
     const [block] = lineBlocks([lineOf([stepWith([{ die: roll, chance: 0.5625, shown: true, ko: { rolls: 9, of: 16 } }])])], doubles);
@@ -224,6 +237,24 @@ describe('the note under a line names what the click cannot force', () => {
   test('a random target reads as plain English, with its article and its plural', () => {
     expect(noteOf('random-target')).toBe('The click cannot force random targets. The seed decides them.');
     expect(noteOf('hit-count', 'random-target')).toBe('The click cannot force the number of hits of a multi-hit move, random targets. The seed decides them.');
+  });
+
+  test.each([
+    ['one move', ['Thrash'], 'the target of Thrash', 'it'],
+    ['two moves, in the order of the line', ['Thrash', 'Outrage'], 'the targets of Thrash and Outrage', 'them'],
+    ['three moves', ['Outrage', 'Thrash', 'Petal Dance'], 'the targets of Outrage, Thrash and Petal Dance', 'them'],
+    ['two Pokémon with one move', ['Outrage', 'Outrage'], 'the target of Outrage', 'it'],
+  ])('a doubles line names the move whose target the seed picks: %s', (_name, moves, words, last) => {
+    const unforcedTargets = moves.map((move, slot) => ({ side: 'p1' as const, slot: slot % 2, move }));
+    const [block] = lineBlocks([{ ...doublesLine, unforced: ['random-target'], unforcedTargets }], doubles);
+    expect(block.note).toBe(`The click cannot force ${words}. The seed decides ${last}.`);
+    expect(block.seed).toBe(`seed decides: ${words}`);
+  });
+
+  test('other draws keep their words beside a named target', () => {
+    const unforcedTargets = [{ side: 'p2' as const, slot: 0, move: 'Thrash' }];
+    const [block] = lineBlocks([{ ...doublesLine, unforced: ['hit-count', 'random-target'], unforcedTargets }], doubles);
+    expect(block.note).toBe('The click cannot force the number of hits of a multi-hit move, the target of Thrash. The seed decides them.');
   });
 
   test.each([...DIE_KINDS, 'unnamed draw'])('the kind "%s" has words of its own, not its name with the hyphens taken out', kind => {
