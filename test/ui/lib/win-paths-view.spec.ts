@@ -167,6 +167,8 @@ describe('the win-path words', () => {
     ['a Tera move', 'Tera Hydro Pump', 'Tera Hydro Pump'],
     ['a Tera move whose own name starts with Tera', 'Tera Tera Blast→Ursaluna + Protect', 'Tera Tera Blast on Ursaluna + Protect'],
     ['a doubles pair', 'Fake Out→Rillaboom + Protect', 'Fake Out on Rillaboom + Protect'],
+    ['a pivot', 'U-turn → Latias', 'U-turn, then Latias comes in'],
+    ['a doubles pivot with a target', 'U-turn→Rillaboom → Latias + Protect', 'U-turn on Rillaboom, then Latias comes in + Protect'],
     ['a Mega move', 'Mega Flare Blitz', 'Mega Flare Blitz'],
   ])('the played choice is written in Showdown\'s words: %s', (_name, label, words) => {
     const [view] = winStepViews([step('stronger', 'found', { chance: 0.5, played: 0.25, line: line() })], ctx({ playedLabel: label }));

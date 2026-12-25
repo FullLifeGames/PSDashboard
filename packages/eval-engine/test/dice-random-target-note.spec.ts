@@ -144,6 +144,7 @@ describe('the scene rows: which line carries the note', () => {
     expect(sampleDecides('normal', { call: 'sample', items: ['p2b'] })).toBe(false);
     for (const [target, draw] of [hit('allAdjacent', ['p2a', 'p2b']), hit('allAdjacentFoes', ['p2a', 'p2b']), hit('foeSide', ['p2a', 'p2b'])]) expect(sampleDecides(target, draw)).toBe(false);
     expect(sampleDecides('normal', undefined)).toBe(true);
+    expect(sampleDecides('', { call: 'sample', items: ['p2a', 'p2b'] })).toBe(false);
   });
 
   const SCENES: { id: string; carries: boolean }[] = [{ id: 'earthquake', carries: false }, { id: 'thrash', carries: true }];
@@ -166,6 +167,41 @@ describe('the scene rows: which line carries the note', () => {
     const turn = playLikeliestTurn(scene!.board, battle => playClicks(battle, scene!.clicks));
     expect(turn.unforced).toContain('random-target');
     expect(turn.targets.map(name => name.moveId)).toEqual(['tackle']);
+  });
+});
+
+const locks = (dex: ReturnType<typeof dexOfRules>, move: DexMove): boolean => {
+  const volatile = move.self?.volatileStatus ?? move.volatileStatus;
+  return !!move.flags.recharge || !!move.flags.charge || !!move.condition?.onLockMove || (!!volatile && !!dex.conditions.get(volatile).onLockMove);
+};
+
+describe('a body that recharges or is locked: the note shows exactly when the sample changes the turn', () => {
+  test.each(CASES)('the turn after every such move in $name', ({ rules, mode, vgc }) => {
+    const dex = dexOfRules(rules);
+    const { moves } = sweepMoves(rules, move => locks(dex, move), false, true);
+    const problems: string[] = [];
+    const seen = { recharging: 0, noted: 0 };
+    for (const move of moves) {
+      for (const aim of ['move 1', 'move 1 1']) {
+        const board = pickBoard({ rules, mode, vgc, attacker: [move.id] });
+        const first = pickClicks(mode, aim);
+        if (!clicksAccepted(board, first)) continue;
+        const after = playLikeliestTurn(board, battle => playClicks(battle, first)).battle;
+        const lockedId = toID(after.sides[0].active[0].getLockedMove() ?? '');
+        const second = pickClicks(mode, 'move 1');
+        if (!lockedId || !clicksAccepted(after, second)) break;
+        const turn = playLikeliestTurn(after, battle => playClicks(battle, second));
+        const changes = sampleChanges(after, second, lockedId) ?? false;
+        const noted = turn.targets.some(die => die.slot === 'p1a');
+        if (lockedId === 'recharge') seen.recharging++;
+        if (noted) seen.noted++;
+        if (noted !== changes) problems.push(`${move.id}: the sample ${changes ? 'changes' : 'cannot change'} the turn after, the note ${noted ? 'shows' : 'is missing'}`);
+        break;
+      }
+    }
+    expect(problems).toEqual([]);
+    expect(seen.recharging, 'a move that leaves a body recharging').toBeGreaterThan(0);
+    expect(seen.noted, 'a lock that still draws its target').toBeGreaterThan(0);
   });
 });
 

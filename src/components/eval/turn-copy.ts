@@ -1,4 +1,4 @@
-import { actedLabel, clickText, caughtWords, chanceGapText, heldWords, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
+import { actedLabel, clickText, caughtWords, shownTarget, chanceGapText, heldWords, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules } from '@fulllifegames/replay-core';
 import type { LineNoChoice, RowValues } from '../../lib/line-view';
 import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
@@ -22,8 +22,10 @@ const picksTarget = (rules: GameRules, moveName: string): boolean =>
   SIMULATOR_CHOOSABLE_TARGETS.has(rulesDex(rules.gen, rules.mod).moves.get(moveName).target);
 
 export function playedSlotsLabel(side: SideAnalysis, own?: readonly string[], foe?: readonly string[], host?: { readonly rules: GameRules }): string | undefined {
-  const targetOf = (loc: number | null | undefined): string | undefined =>
-    loc ? (loc > 0 ? foe?.[loc - 1] : own?.[-loc - 1]) || undefined : undefined;
+  const targetOf = (loc: number | null | undefined): string | undefined => {
+    const name = loc ? (loc > 0 ? foe?.[loc - 1] : own?.[-loc - 1]) : undefined;
+    return name ? shownTarget(name, loc!, foe ?? []) : undefined;
+  };
   return side.playedSlots
     ?.filter((action): action is NonNullable<typeof action> => action !== null && !action.caughtBy)
     .map(action => {

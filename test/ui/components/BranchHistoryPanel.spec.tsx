@@ -1,9 +1,12 @@
 import type { ReactElement } from 'react';
 import { describe, expect, test, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BranchHistoryPanel } from '../../../src/components/BranchHistoryPanel';
-import type { BranchHistoryEntry } from '../../../src/hooks/useBranch';
+import { notationSideLabel, type BranchSlotChoice } from '@fulllifegames/eval-engine';
+import { useBranch, type BranchHistoryEntry } from '../../../src/hooks/useBranch';
+import { makeBranchSharePayload } from '../../../src/lib/branch-share';
+import { freshLog, setOf } from '../fixtures/dice-battle';
 import { replayFixture } from '../fixtures/replay';
 import { pokemon } from '../fixtures/sim-state';
 
@@ -256,4 +259,64 @@ describe('the slots of the panel', () => {
     fireEvent.click(toggle());
     expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
   });
+});
+
+const splash: BranchSlotChoice = { kind: 'move', moveId: 'splash', moveName: 'Splash' };
+const sendIn = (speciesId: string, pokemonName: string): BranchSlotChoice => ({ kind: 'switch', speciesId, pokemonName });
+const withoutSpecies = (choices: (BranchSlotChoice | null)[] | undefined) =>
+  choices?.map(choice => (choice?.kind === 'switch' ? sendIn(choice.speciesId, choice.pokemonName) : choice));
+
+describe.each([
+  { kind: 'singles', format: 'gen9customgame', partner: [], foes: ['Blissey'], targetLoc: undefined },
+  { kind: 'doubles', format: 'gen9doublescustomgame', partner: ['Clefable'], foes: ['Blissey', 'Chansey'], targetLoc: 1 },
+])('the history\'s click text of a switch, $kind', ({ format, partner, foes, targetLoc }) => {
+  const p1 = [
+    setOf('Dragalge', ['splash'], { item: 'Dragalgite' }), ...partner.map(species => setOf(species, ['splash'])),
+    setOf('Zapdos', ['voltswitch'], { name: 'Sparky' }), setOf('Garchomp', ['splash']),
+  ];
+  const p2 = foes.map(species => setOf(species, ['splash']));
+  const beside = partner.map(() => splash);
+  const log = freshLog({ format, p1, p2 });
+  const start = async (replayHistory?: BranchHistoryEntry[]) => {
+    const { result } = renderHook(() => useBranch());
+    await act(async () => { await result.current.startBranch(format, p1, p2, log, 1, null, { playerNames: ['A', 'B'], replayHistory }); });
+    return result;
+  };
+  const texts = (history: BranchHistoryEntry[]) => history.map(item => notationSideLabel(item.p1SlotChoices, item.p1Choice).split(' + ')[0]);
+  const expected = ['Mega Splash', '→ Sparky (Zapdos)', expect.stringMatching(/^Volt Switch/), '→ Dragalge (Dragalge-Mega)', '→ Garchomp'];
+
+  async function play() {
+    const result = await start();
+    const turn = async (first: BranchSlotChoice) => {
+      act(() => {
+        [first, ...beside].forEach((choice, slot) => result.current.setChoice('p1', choice, slot));
+        foes.forEach((_, slot) => result.current.setChoice('p2', splash, slot));
+      });
+      await act(async () => { await result.current.executeTurn(); });
+    };
+    await turn({ ...splash, modifier: 'mega' } as BranchSlotChoice);
+    await turn(sendIn('zapdos', 'Sparky'));
+    await turn({ kind: 'move', moveId: 'voltswitch', moveName: 'Volt Switch', targetLoc });
+    await act(async () => { result.current.setChoice('p1', sendIn('dragalgemega', 'Dragalge'), 0); });
+    await waitFor(() => expect(result.current.history).toHaveLength(4));
+    await turn(sendIn('garchomp', 'Garchomp'));
+    expect(result.current.executeError).toBeNull();
+    return result.current.history;
+  }
+
+  test('reads "Nickname (Species)" in the variation\'s moves and in a shared branch, the forme the body has', async () => {
+    const history = await play();
+    expect(texts(history)).toEqual(expected);
+    const shared = makeBranchSharePayload({ replay: replayFixture('singles').replayData, branchTurn: 1, history, finalLog: '' });
+    expect(shared.choices.map(choice => choice.p1Label!.split(' + ')[0])).toEqual(expected);
+    renderOpen(<BranchHistoryPanel branchStartTurn={1} history={history} snapshots={snapshots} />);
+    expect(screen.getByText(/replacement \(P1\): → Dragalge \(Dragalge-Mega\)/)).toBeInTheDocument();
+  }, 180_000);
+
+  test('a record without the species keeps its nickname, and replaying it names the species again', async () => {
+    const old = (await play()).map(item => ({ ...item, p1SlotChoices: withoutSpecies(item.p1SlotChoices) }));
+    expect(texts(old)).toEqual(['Mega Splash', '→ Sparky', expect.stringMatching(/^Volt Switch/), '→ Dragalge', '→ Garchomp']);
+    const reopened = await start(old);
+    expect(texts(reopened.current.history)).toEqual(expected);
+  }, 180_000);
 });

@@ -30,7 +30,7 @@ export function ChoicePicker({ side, label, moves, switches, blockedSwitchKeys, 
           move.targetOptions.length > 0
             ? move.targetOptions.map(target => (
               <option key={`m-${move.slot}-${target.targetLoc}`} value={`move:${move.slot}:${target.targetLoc}`}>
-                {clickText(move.name, null, target.species)}
+                {clickText(move.name, null, target.shown)}
               </option>
             ))
             : [

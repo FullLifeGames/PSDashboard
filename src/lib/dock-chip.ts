@@ -9,7 +9,7 @@ export type ChipOrigin = 'played' | 'engine' | 'user';
 function targetName(choice: Extract<BranchSlotChoice, { kind: 'move' }>, moves: BranchMoveOption[]): string | undefined {
   if (choice.targetLoc === undefined) return undefined;
   const move = moves.find(option => toId(option.name) === choice.moveId);
-  return move?.targetOptions.find(option => option.targetLoc === choice.targetLoc)?.species ?? unnamedTarget(choice.targetLoc);
+  return move?.targetOptions.find(option => option.targetLoc === choice.targetLoc)?.shown ?? unnamedTarget(choice.targetLoc);
 }
 
 export function switchName(pick: { name: string; species?: string }, switches: Pick<BranchSwitchOption, 'name' | 'species'>[]): string {

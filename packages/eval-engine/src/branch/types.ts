@@ -41,6 +41,7 @@ export interface BranchTargetOption {
   activeSlot: number;
   name: string;
   species: string;
+  shown: string;
   hpPercent: number;
 }
 

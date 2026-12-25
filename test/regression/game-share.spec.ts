@@ -13,7 +13,7 @@ import { FAMILIES, bareEntry, playRecord } from './new-game-play';
 
 const core = (entry: BranchHistoryEntry) => JSON.parse(JSON.stringify({
   kind: entry.kind ?? 'turn', forcedSide: entry.forcedSide, leadChoices: entry.leadChoices, p1SlotChoices: entry.p1SlotChoices, p2SlotChoices: entry.p2SlotChoices,
-}, (key, value) => (key === 'targetName' ? undefined : value)));
+}, (key, value) => (key === 'targetName' || key === 'species' ? undefined : value)));
 
 describe('a game link (version 2)', () => {
   for (const family of FAMILIES) {

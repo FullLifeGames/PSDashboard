@@ -1,7 +1,7 @@
 import type { BranchMoveOption, BranchSwitchOption } from './branch-engine.ts';
 import { splitCombinedLabel } from './analysis.ts';
 import { toId } from '@fulllifegames/replay-core';
-import { clickText, GIMMICK_WORDS, unnamedTarget, type BranchMoveModifier } from './click-text.ts';
+import { clickText, displayName, GIMMICK_WORDS, unnamedTarget, type BranchMoveModifier } from './click-text.ts';
 import { dieLabel, type DieWords } from './dice/die-label.ts';
 import { isCommanding } from './forward/request-moves.ts';
 import type { ForcedDie } from './dice/types.ts';
@@ -24,7 +24,7 @@ export function branchChoiceActive(pokemon: { fainted: boolean; volatiles: Recor
 /** One slot's choice by identity, never by position; `dice` are JSON-clean forced dice, keyed `name.slot`. */
 export type BranchSlotChoice =
   | { kind: 'move'; moveId: string; moveName: string; targetLoc?: number; targetName?: string; modifier?: BranchMoveModifier; dice?: ForcedDie[] }
-  | { kind: 'switch'; speciesId: string; pokemonName: string; dice?: ForcedDie[] };
+  | { kind: 'switch'; speciesId: string; pokemonName: string; species?: string; dice?: ForcedDie[] };
 
 function formatTargetLoc(targetLoc: number): string {
   return targetLoc > 0 ? `+${targetLoc}` : `${targetLoc}`;
@@ -38,10 +38,10 @@ export function describeSlotChoice(choice: BranchSlotChoice | null | undefined):
   return `move ${choice.moveName}${target}${modifier}`;
 }
 
-/** The notation of a slot choice: the move name, or "→ Pokémon" for a switch, never the raw sim command. */
+/** The notation of a slot choice: the move name, or "→ Nickname (Species)" for a switch, never the raw sim command. */
 export function notationSlotChoice(choice: BranchSlotChoice | null | undefined): string {
   if (!choice) return '';
-  if (choice.kind === 'switch') return `→ ${choice.pokemonName}`;
+  if (choice.kind === 'switch') return `→ ${displayName(choice.pokemonName, choice.species ?? choice.pokemonName)}`;
   const target = choice.targetLoc !== undefined ? choice.targetName ?? unnamedTarget(choice.targetLoc) : undefined;
   return clickText(choice.moveName, choice.modifier, target);
 }
