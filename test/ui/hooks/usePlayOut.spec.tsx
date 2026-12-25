@@ -5,7 +5,7 @@ import { usePlayOut, type PlayOutInputs } from '../../../src/hooks/usePlayOut';
 import { useTransients } from '../../../src/hooks/controller/transients';
 import type { useEvaluation } from '../../../src/hooks/useEvaluation';
 import { evalResult, rankedChoice, evalGraph } from '../fixtures/eval-result';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { replayFixture } from '../fixtures/replay';
 import { useEvalView } from '../../../src/hooks/useEvalView';
 import type { TeamBuildSources } from '../../../src/lib/eval-acquire';
@@ -48,7 +48,7 @@ function wiring(overrides: Partial<Wiring> = {}): Wiring {
   };
 }
 
-interface Props { evaluation: Evaluation; wiring: Wiring }
+interface Props { evaluation: Evaluation; wiring: Wiring; stopBeforeEffects?: boolean }
 
 function setup(evaluation: Evaluation, wired: Wiring = wiring()) {
   const hook = renderHook((props: Props) => {
@@ -58,8 +58,14 @@ function setup(evaluation: Evaluation, wired: Wiring = wiring()) {
       playOutProcessedRef: transients.playOutProcessedRef, playOutRef: transients.playOutRef, stopPlayOutRef: transients.stopPlayOutRef,
       evaluation: props.evaluation, ...props.wiring,
     });
+    const clicked = useRef(false);
+    useLayoutEffect(() => {
+      if (!props.stopBeforeEffects || clicked.current) return;
+      clicked.current = true;
+      playOut.stopPlayOut();
+    });
     return { transients, playOut };
-  }, { initialProps: { evaluation, wiring: wired } });
+  }, { initialProps: { evaluation, wiring: wired } as Props });
   return { ...hook, wired };
 }
 
@@ -121,6 +127,17 @@ describe('usePlayOut', () => {
 
     rerender({ evaluation: evaluationOf({ status: 'done', result: done, resultTag: 'variation:3' }).evaluation, wiring: wired });
     expect(wired.executeTurn).toHaveBeenCalledTimes(1);
+  });
+
+  test.each<FormatKind>(['singles', 'doubles'])('Stop between a finished evaluation and its turn ends the run, and no turn follows: %s', kind => {
+    const { result, rerender, wired } = setup(evaluationOf({}).evaluation);
+    act(() => result.current.playOut.startPlayOut());
+
+    const { evaluation } = evaluationOf({ status: 'done', result: evalResult(kind), resultTag: 'variation:3' });
+    rerender({ evaluation, wiring: wired, stopBeforeEffects: true });
+    expect(result.current.transients.playOut).toBeNull();
+    expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped: 0 turns played (they stay in the variation).');
+    expect(wired.executeTurn).not.toHaveBeenCalled();
   });
 
   test('a refused turn ends the run with the refusal instead of waiting for an evaluation that never comes', async () => {

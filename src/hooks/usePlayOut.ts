@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { EvalResult, RankedChoice } from '@fulllifegames/eval-engine';
 import { FAST_PLAY_OUT_SETTINGS, nextPlayOutStep, playOutDoneText } from '../lib/play-out';
 import type { useBranch } from './useBranch';
@@ -221,6 +221,8 @@ function applyLoopStep(args: {
   executeTurn: PlayOutInputs['executeTurn'];
 }) {
   const { step, interlude, playOut, playOutRef, forcedPendingRef, finishPlayOut, applyEvalChoice, setPlayOut, executeTurn } = args;
+  const stoppedSinceRender = !playOutRef.current;
+  if (stoppedSinceRender) return;
   const turnWord = playOut.turns === 1 ? '' : 's';
   if (step.kind === 'done') {
     finishPlayOut(playOut, playOutDoneText(step.reason, playOut.turns));
@@ -259,8 +261,8 @@ export function usePlayOut(inputs: PlayOutInputs) {
   useEffect(() => {
     if (!playOut?.active) setEngineOverride(null);
   }, [playOut?.active, setEngineOverride]);
-  // Written after commit: navigateTo's interrupt reads them at event time; a render-phase write trips react-hooks/refs.
-  useEffect(() => {
+  // Written with the commit, before a click and the loop read them; a render-phase write trips react-hooks/refs.
+  useLayoutEffect(() => {
     playOutRef.current = playOut;
     stopPlayOutRef.current = stopPlayOut;
   });
