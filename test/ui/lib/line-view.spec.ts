@@ -191,6 +191,19 @@ describe('lineBlocks: the tester\'s smaller items', () => {
     expect(opening.tooltip.split('\n').slice(1)).toEqual(['T4: Wood Hammer: no crit (96%)']);
   });
 
+  test.each([['singles', singles], ['doubles', doubles]] as const)('%s: a die of a click that a replacement finishes stands on the row that names the move', (_type, ctx) => {
+    const roll = shown({ name: { slot: 'p1a', moveId: 'rockslide', targetSlot: 'p2a', kind: 'accuracy' }, result: { happens: true } }, 0.9);
+    const pivot = stepWith([]);
+    const replacement: LineStep = {
+      p1: { choice: 'switch 3', label: '→ Garchomp', slots: [{ kind: 'switch', speciesId: 'garchomp', pokemonName: 'Garchomp', dice: [roll.die] }] },
+      p2: pivot.p2, dice: [roll], replacement: 'p1',
+    };
+    const [block] = lineBlocks([lineOf([pivot, replacement])], ctx);
+    expect(block.rows.flatMap(row => row.sides.map(side => [side.text, side.chips]))).toEqual([
+      ['Rock Slide + Protect', ['Rock Slide: hits (90%)']], ['Protect + Protect', []], ['replaces: → Garchomp', []],
+    ]);
+  });
+
   test('a damage roll that decides a knock-out says its chance once: the rolls say the same thing', () => {
     const roll: ForcedDie = { name: { slot: 'p1a', moveId: 'weatherball', targetSlot: 'p2a', kind: 'damage-roll' }, result: { step: 8 } };
     const [block] = lineBlocks([lineOf([stepWith([{ die: roll, chance: 0.5625, shown: true, ko: { rolls: 9, of: 16 } }])])], doubles);
