@@ -214,8 +214,9 @@ export interface EvalLine {
   cut?: string;
   /** The side (or both) that must send a body in after the last step: a choice the tree did not make. */
   awaits?: 'p1' | 'p2' | 'both';
-  /** What the replay left to the stream (a die the draw cannot name, a draw no die names): the seed decides there. */
+  /** What the seed decides (a die or draw without a name, a random target); a target's `slot` counts from 0. */
   unforced?: string[];
+  unforcedTargets?: { side: 'p1' | 'p2'; slot: number; move: string }[];
 }
 
 /** One step of a row's line as a tree carries it: both sides' choices by label and the visits of its cell. */

@@ -30,9 +30,18 @@ const DURATION_WORDS: Record<string, DrawWords> = {
   'lockedmove turns': { words: 'lock turns', plural: true },
 };
 
+function targetWords(targets: EvalLine['unforcedTargets']): DrawWords | null {
+  const moves = [...new Set(targets?.map(target => target.move))];
+  if (moves.length === 0) return null;
+  if (moves.length === 1) return { words: `the target of ${moves[0]}`, plural: false };
+  return { words: `the targets of ${moves.slice(0, -1).join(', ')} and ${moves[moves.length - 1]}`, plural: true };
+}
+
 export function unforcedParts(line: EvalLine): { words: string; several: boolean } | null {
   if (!line.unforced || line.unforced.length === 0) return null;
-  const parts = line.unforced.map(kind => (DRAW_WORDS as Record<string, DrawWords>)[kind] ?? DURATION_WORDS[kind] ?? { words: kind.replace(/-/g, ' '), plural: false });
+  const named = targetWords(line.unforcedTargets);
+  const parts = line.unforced.map(kind => (kind === 'random-target' ? named : null)
+    ?? (DRAW_WORDS as Record<string, DrawWords>)[kind] ?? DURATION_WORDS[kind] ?? { words: kind.replace(/-/g, ' '), plural: false });
   return { words: parts.map(part => part.words).join(', '), several: parts.length > 1 || parts[0].plural };
 }
 

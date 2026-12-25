@@ -226,6 +226,24 @@ describe('the note under a line names what the click cannot force', () => {
     expect(noteOf('hit-count', 'random-target')).toBe('The click cannot force the number of hits of a multi-hit move, random targets. The seed decides them.');
   });
 
+  test.each([
+    ['one move', ['Thrash'], 'the target of Thrash', 'it'],
+    ['two moves, in the order of the line', ['Thrash', 'Outrage'], 'the targets of Thrash and Outrage', 'them'],
+    ['three moves', ['Outrage', 'Thrash', 'Petal Dance'], 'the targets of Outrage, Thrash and Petal Dance', 'them'],
+    ['two Pokémon with one move', ['Outrage', 'Outrage'], 'the target of Outrage', 'it'],
+  ])('a doubles line names the move whose target the seed picks: %s', (_name, moves, words, last) => {
+    const unforcedTargets = moves.map((move, slot) => ({ side: 'p1' as const, slot: slot % 2, move }));
+    const [block] = lineBlocks([{ ...doublesLine, unforced: ['random-target'], unforcedTargets }], doubles);
+    expect(block.note).toBe(`The click cannot force ${words}. The seed decides ${last}.`);
+    expect(block.seed).toBe(`seed decides: ${words}`);
+  });
+
+  test('other draws keep their words beside a named target', () => {
+    const unforcedTargets = [{ side: 'p2' as const, slot: 0, move: 'Thrash' }];
+    const [block] = lineBlocks([{ ...doublesLine, unforced: ['hit-count', 'random-target'], unforcedTargets }], doubles);
+    expect(block.note).toBe('The click cannot force the number of hits of a multi-hit move, the target of Thrash. The seed decides them.');
+  });
+
   test.each([...DIE_KINDS, 'unnamed draw'])('the kind "%s" has words of its own, not its name with the hyphens taken out', kind => {
     const note = noteOf(kind)!;
     const slug = `The click cannot force ${kind.replace(/-/g, ' ')}. The seed decides it.`;

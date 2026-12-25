@@ -1,13 +1,12 @@
 import type { Battle } from '@pkmn/sim';
 import { sideIndex } from '@fulllifegames/replay-core';
-import { seedWords } from '../../dice/duration.ts';
 import { fallen, otherResults, rollDecides, playTurnWith, type LikeliestDie } from '../../dice/likeliest.ts';
 import { createMatchupCache } from '../../eval-function.ts';
 import type { ChoiceOption } from '../../forward-model.ts';
 import { replacementSides } from '../../forward/assignments.ts';
 import { applyChoice } from '../../forward/switches.ts';
 import { battleFaintedFraction, leafValue } from '../../search/leaf.ts';
-import { lineDie, slotChoicesOf, withDice } from '../../search/lines.ts';
+import { lineDie, slotChoicesOf, withDice, seedFields } from '../../search/lines.ts';
 import type { StaticRuleset } from '../../score/weights.ts';
 import type { EvalLine, LineStep } from '../../types.ts';
 import type { PinnedTurn } from '../../dice/likeliest.ts';
@@ -81,7 +80,6 @@ const turnDice = (step: PathStep): LikeliestDie[] => step.turn.dice;
 
 export function lineOfPath(side: 'p1' | 'p2', path: readonly PathStep[], ruleset: StaticRuleset): EvalLine | null {
   const steps: LineStep[] = [];
-  const unforced = new Set<string>();
   for (const step of path) {
     const s1 = slotChoicesOf(step.start, 'p1', step.p1.choice, step.p1.label);
     const s2 = slotChoicesOf(step.start, 'p2', step.p2.choice, step.p2.label);
@@ -93,8 +91,6 @@ export function lineOfPath(side: 'p1' | 'p2', path: readonly PathStep[], ruleset
     withDice(s1, s2, forced);
     const replacement = awaitsReplacement(step.start) ? replacementSides(step.p1.choice, step.p2.choice) : undefined;
     steps.push({ p1: { choice: step.p1.choice, label: step.p1.label, slots: s1 }, p2: { choice: step.p2.choice, label: step.p2.label, slots: s2 }, ...(replacement ? { replacement } : {}), dice });
-    for (const kind of step.turn.unforced) unforced.add(kind);
-    for (const word of seedWords(step.turn)) unforced.add(word);
   }
   const first = steps[0];
   const own = side === 'p1' ? first.p1 : first.p2;
@@ -103,7 +99,7 @@ export function lineOfPath(side: 'p1' | 'p2', path: readonly PathStep[], ruleset
     side, label: own.label, choice: own.choice, for: [], steps,
     end: (side === 'p1' ? 1 : -1) * leafValue(last, createMatchupCache(ruleset)),
     endFainted: battleFaintedFraction(last), visits: 0,
-    ...(unforced.size > 0 ? { unforced: [...unforced] } : {}),
+    ...seedFields(path.map(step => step.turn)),
   };
 }
 
