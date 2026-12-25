@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { replayLinkId } from '@fulllifegames/replay-core';
 import { useLayoutHeight } from '../hooks/useLayoutHeight';
 import { MatchTitle } from './MatchTitle';
@@ -66,9 +67,9 @@ function ChoiceDice({ choice }: { choice: SharedChoice }) {
   ];
   if (dice.length === 0) return null;
   return (
-    <div role="group" aria-label={`Forced dice, turn ${choice.turnNumber}`} style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 8px', fontSize: 10, color: '#aebdd0' }}>
-      <span style={{ color: '#8899aa' }}>Forced dice</span>
-      {dice.map((text, index) => <span key={index}>{text}</span>)}
+    <div role="group" aria-label={`Forced dice, turn ${choice.turnNumber}`} style={{ fontSize: 10, color: '#aebdd0' }}>
+      <span style={{ color: '#8899aa', marginRight: 4 }}>Forced dice</span>{' '}
+      {dice.map((text, index) => <Fragment key={index}>{index > 0 && ' · '}<span>{text}</span></Fragment>)}
     </div>
   );
 }

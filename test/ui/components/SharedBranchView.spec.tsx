@@ -80,7 +80,7 @@ describe('SharedBranchView', () => {
     render(<SharedBranchView branch={withDice} onLoadOriginal={vi.fn()} onClear={vi.fn()} />);
     expect(screen.getByText('Turn 3: P1 Air Slash / P2 Scald')).toBeInTheDocument();
     const dice = screen.getByRole('group', { name: 'Forced dice, turn 3' });
-    expect(dice).toHaveTextContent('Forced dice');
+    expect(dice).toHaveTextContent('Forced dice P1 Air Slash: Flinch (no effect) · P1 Air Slash: Hits · P2 Scald: Burn');
     expect(within(dice).getByText('P1 Air Slash: Flinch (no effect)')).toBeInTheDocument();
     expect(within(dice).getByText('P1 Air Slash: Hits')).toBeInTheDocument();
     expect(within(dice).getByText('P2 Scald: Burn')).toBeInTheDocument();
