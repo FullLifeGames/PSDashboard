@@ -347,12 +347,12 @@ describe('a species the usage files list under the forme its item makes', () => 
     return new Response(JSON.stringify(file ?? {}), { status: file ? 200 : 404 });
   }) as typeof fetch;
 
-  async function guessed(formatid: string, tier: string, gen: number, team: string[]) {
+  async function guessed(formatid: string, tier: string, gen: number, team: string[], played: string[] = []) {
     const doubles = tier.includes('VGC');
     const log = [
       `|gametype|${doubles ? 'doubles' : 'singles'}`, '|player|p1|A|', '|player|p2|B|', `|gen|${gen}`, `|tier|${tier}`, '|clearpoke',
       '|poke|p1|Blissey|', ...team.map(species => `|poke|p2|${species}|`), '|teampreview', '|start', '|switch|p1a: Blissey|Blissey|100/100',
-      `|switch|p2a: ${team[0]}|${team[0]}|100/100`, ...(doubles ? [`|switch|p2b: ${team[1]}|${team[1]}|100/100`] : []), '|turn|1',
+      `|switch|p2a: ${team[0]}|${team[0]}|100/100`, ...(doubles ? [`|switch|p2b: ${team[1]}|${team[1]}|100/100`] : []), '|turn|1', ...played,
     ].join('\n');
     const usageStats = await fetchSmogonUsageStats(formatid, { fetcher });
     await loadReplayMods({ log, formatid });
@@ -388,6 +388,24 @@ describe('a species the usage files list under the forme its item makes', () => 
     const built = await guessed('gen6ou', '[Gen 6] OU', 6, ['Garchomp', 'Kangaskhan']);
     expect(built.Garchomp.item).toBe('Rocky Helmet');
     expect(built.Kangaskhan.item).toBe('');
+  });
+
+  const moves = (species: string, move: string, turns: number[]) => turns.flatMap(turn => [`|move|p2a: ${species}|${move}|p1a: Blissey`, '|upkeep', `|turn|${turn + 1}`]);
+
+  test.each([
+    ['singles, Gen 6 OU', 'gen6ou', '[Gen 6] OU', 6, ['Scizor', 'Garchomp'], 'Bullet Punch', 'Scizorite', 'Choice Band'],
+    ['singles, Champions OU', 'gen9championsou', '[Gen 9 Champions] OU', 9, ['Metagross'], 'Bullet Punch', 'Metagrossite', 'Metal Coat'],
+    ['doubles, Champions VGC', 'gen9championsvgc2026regmc', '[Gen 9 Champions] VGC 2026 Reg M-C', 9, ['Garchomp', 'Incineroar'], 'Dragon Claw', 'Garchompite Z', 'Life Orb'],
+  ])('%s: a second turn with a move and no Mega Evolution hands the guess to the next item', async (_, id, tier, gen, team, move, stone, next) => {
+    const itemAfter = async (...played: string[]) => (await guessed(id, tier, gen, team, played))[team[0]].item;
+    expect(await itemAfter(...moves(team[0], move, [1]))).toBe(stone);
+    expect(await itemAfter(...moves(team[0], move, [1, 2]))).toBe(next);
+    expect(await itemAfter(...moves(team[0], move, [1]), `|move|p2a: ${team[0]}|${move}|p1a: Blissey|[from]lockedmove`, '|turn|3')).toBe(stone);
+  });
+
+  test('singles, Gen 6 Ubers: a Groudon that entered without its Primal Reversion holds no orb, a benched one does', async () => {
+    const item = async (team: string[]) => (await guessed('gen6ubers', '[Gen 6] Ubers', 6, team)).Groudon.item;
+    expect([await item(['Groudon', 'Xerneas']), await item(['Xerneas', 'Groudon'])]).toEqual(['Leftovers', 'Red Orb']);
   });
 
   test('doubles, Champions VGC: a body that showed another item reads its own entry, not the stone\'s', async () => {

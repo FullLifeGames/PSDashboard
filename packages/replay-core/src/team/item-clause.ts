@@ -1,6 +1,6 @@
 import { toId } from '../ids.ts';
 import type { SmogonUsageStats } from '../smogon/stats-types.ts';
-import { getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
+import { getItemUsageStats, getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
 import { dexOf, formatRules } from '../rules-dex.ts';
 import { itemSetValue, unknownField } from '../team-info.ts';
 import type { RevealedPokemonInfo } from '../types.ts';
@@ -21,6 +21,14 @@ export function knownItem({ item }: Pick<RevealedPokemonInfo, 'item'>, sheet?: {
 export function usageItem(info: RevealedPokemonInfo, usageStats: SmogonUsageStats | null | undefined, guess: string, sheet?: { item: string }): string {
   const stone = getSpeciesUsageStats(info.species, usageStats)?.parts?.some(part => part.item && part.item === toId(guess));
   return knownItem(info, sheet) || (stone ? '' : guess);
+}
+
+/** The body without the stones it left unused, while its usage lists another item it may hold. */
+export function withoutIdleStones(info: RevealedPokemonInfo, usageStats: SmogonUsageStats | null | undefined): RevealedPokemonInfo {
+  if (!info.idleStones || knownItem(info)) return info;
+  const without = withoutItems(info, info.idleStones);
+  const others = getItemUsageStats(info.species, usageStats, '', without.ruledOut)?.items ?? [];
+  return others.some(({ value }) => !without.ruledOut?.items.includes(toId(value))) ? without : info;
 }
 
 // The share among the items still open to the body; a species without usage has its published set alone and goes first.

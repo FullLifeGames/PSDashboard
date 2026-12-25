@@ -366,6 +366,8 @@ export interface RevealedPokemonInfo {
   noGender?: boolean;
   /** Values DISPROVEN by protocol evidence (toId'd); rule-outs beat guesses, never revealed, manual or sheet values. */
   ruledOut?: { abilities: string[]; items: string[] };
+  /** Item ids of a forme the body left unused on two turns or more; any other item its usage lists goes first. */
+  idleStones?: string[];
   struggles?: StruggleReading[];
   hits?: LoggedHit[];
   /**

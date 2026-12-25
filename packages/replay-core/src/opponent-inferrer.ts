@@ -19,6 +19,7 @@ import { syncClientFacts } from './inference/client-facts.ts';
 import { watchBlockedEffects } from './inference/blocked-effects.ts';
 import { watchSilentItems } from './inference/silent-items.ts';
 import { rocksMayMiss } from './inference/rocks-tell.ts';
+import { readUnusedFormes } from './inference/forme-evidence.ts';
 import { applyItemTells, noteItemTell } from './inference/contact-tell.ts';
 import { arg, fromEffect, identOf, readLine, type LogLine } from './inference/log-line.ts';
 import { itemClauseLimit } from './team/inferred-items.ts';
@@ -184,6 +185,7 @@ export function inferOpponentTeam(rawLog: string, opponentSide: 'p1' | 'p2' = 'p
 
   const dex = dexOf(state);
   if (sheet) applyTeamSheet(state.pokemonMap, sheet);
+  readUnusedFormes(state);
   noteLogIdentities(dex, shownLines, opponentSide, state.pokemonMap);
   noteSheetIdentities(dex, sheetSetsOf(log, opponentSide, dex) ?? [], state.pokemonMap);
   dropAmbiguousNicknames(dex, state.pokemonMap);

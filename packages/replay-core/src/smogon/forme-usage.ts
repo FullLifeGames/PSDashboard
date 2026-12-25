@@ -1,7 +1,7 @@
 import { TeamValidator, type PokemonSet } from '@pkmn/sim';
 import { toId } from '../ids.ts';
 import { dexOf, formatRules, simFormats, type RulesDex } from '../rules-dex.ts';
-import { battleOrigins } from '../spreads/battle-forme.ts';
+import { battleOrigins, formeChange } from '../spreads/battle-forme.ts';
 import type { PokemonUsageStats, SmogonUsageStats, UsageProbability } from './stats-types.ts';
 
 type Species = ReturnType<RulesDex['species']['get']>;
@@ -84,7 +84,7 @@ function formesOf(file: SmogonUsageStats, formatId: string, dex: RulesDex): Map<
     const parts = counts.map(({ name, own }, index) => ({ name, part: total > 0 ? own / total : Number(index === 0) }));
     formes.set(id, {
       entry, item: item.id, origins: parts.filter(({ part }) => part > 0),
-      barred: origins.filter(name => !allowed.includes(name)), onField: !!item.megaStone || item.isPrimalOrb || !!item.zMove,
+      barred: origins.filter(name => !allowed.includes(name)), onField: !!formeChange(item),
     });
   }
   return formes;
