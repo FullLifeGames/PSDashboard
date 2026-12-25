@@ -37,7 +37,6 @@ const linesClickable = (liveEvalView: boolean, evalResultMatchesView: boolean) =
 const endedFor = (atVariationEnd: boolean, simState: AppController['ctx']['branch']['simState']) =>
   (atVariationEnd ? { winner: simState?.winner ?? null } : null);
 
-// The turn on screen while its slot still holds the move the What-if loader put there.
 function whatIfTurn(app: AppController): number | null {
   const pick = app.transients.whatIf;
   if (!pick || pick.turn !== app.board.timeline.viewTurn) return null;
