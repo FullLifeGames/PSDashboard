@@ -6,7 +6,7 @@
   "openValue": null,
   "rootChoice": "move diamondstorm, move followme",
   "states": 5,
-  "cells": 18
+  "cells": 14
  },
  "budget gen9vgc2026regf-2532857804-t7": {
   "mass": 1,
@@ -16,8 +16,8 @@
   "openValue": null,
   "rootChoice": "move dragonpulse 1",
   "delayName": "Detect",
-  "states": 4,
-  "cells": 24
+  "states": 7,
+  "cells": 36
  },
  "plain-dice-gen9championsvgc2026regmbbo3-2679549596-t7": {
   "mass": 1,
@@ -36,7 +36,7 @@
   "caveat": "middle-roll",
   "openValue": 0.5660828491161094,
   "rootChoice": "move protect",
-  "states": 36,
+  "states": 37,
   "cells": 68
  },
  "scout-miss-gen9championsvgc2026regmbbo3-2682637901-t6": {
