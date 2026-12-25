@@ -17,7 +17,7 @@ interface Row {
 
 const ROWS: Row[] = [
   { id: 'gen9vgc2026regi-2565721987', family: 'VGC SV', species: 'Iron Bundle', side: 'p1', item: 'Choice Specs', boost: true },
-  { id: 'gen9vgc2024regg-2169441191', family: 'VGC SV (guard: no usage entry)', species: 'Calyrex-Shadow', side: 'p1', item: 'Covert Cloak', boost: false },
+  { id: 'gen9vgc2024regg-2169441191', family: 'VGC SV (no usage entry, published sets)', species: 'Calyrex-Shadow', side: 'p1', item: 'Choice Specs', boost: true },
   { id: 'gen9championsvgc2026regmb-2670219140', family: 'Champions VGC (guard: one line)', species: 'Samurott-Hisui', side: 'p1', item: '', boost: false },
   { id: 'gen9doublesou-2694468410', family: 'Doubles OU (guard: the forfeit rule)', species: 'Chi-Yu', side: 'p2', item: 'Choice Scarf', boost: false },
   { fixture: true, id: 'smogtours-gen6ou-648453', family: 'singles (guard: a Mega Stone)', species: 'Lopunny', side: 'p2', item: 'Lopunnite', boost: false },
@@ -27,7 +27,7 @@ type Replay = ReplayData & { formatid?: string };
 const hooks = ['onModifyAtk', 'onModifySpA', 'onBasePower', 'onModifyDamage'];
 const boosts = (name: string) => hooks.some(hook => typeof (Dex.items.get(name) as unknown as Record<string, unknown>)[hook] === 'function');
 
-describe('a knockout no spread reaches gives the attacker a usage-listed boost item', () => {
+describe('a knockout no spread reaches gives the attacker a boost item that the usage or the published sets list', () => {
   for (const row of ROWS) {
     const path = row.fixture ? join('test', 'e2e-feedback', 'fixtures', `${row.id}.json`) : CORPUS(row.id);
     test.skipIf(!existsSync(path))(`${row.family} ${row.id}: ${row.species} holds ${row.item || 'its guessed item'}`, async () => {
