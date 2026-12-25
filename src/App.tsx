@@ -44,7 +44,7 @@ function MissingGameNotice({ app }: { app: AppController }) {
 
 function SharedGameNotice({ app }: { app: AppController }) {
   const { opening, error } = app.sharedGame;
-  if (error) return <div className="ps-panel" role="alert" style={{ marginTop: 8, color: '#f3a6a6', fontSize: 11 }}>Unable to open the shared game: {error}</div>;
+  if (error) return <div className="ps-panel" role="alert" style={{ marginTop: 8, color: '#f3a6a6', fontSize: 11 }}>Could not open the shared game: {error}</div>;
   return opening ? <div className="ps-entry-notice" role="status">Opening the shared game</div> : null;
 }
 
@@ -73,7 +73,7 @@ function AppModals({ app }: { app: AppController }) {
   const { replayData } = app.ctx.replay;
   const {
     setsPanelOpen, setSetsPanelOpen, applySetsText, statsP1Info, statsP2Info,
-    editorSide, setEditorSide, saveTeam, missingMoves,
+    editorSide, setEditorSide, saveTeam, missingMoves, hasEdits, resetTeams,
   } = app.ctx.knowledge;
   const { replayGen } = app.ctx.meta;
   const { record, editTeams, planTeams } = app.ctx.newGame;
@@ -112,6 +112,7 @@ function AppModals({ app }: { app: AppController }) {
           format={replayFormatId(replayData)}
           onSave={(info) => onSave(editorSide, info)}
           onClose={() => setEditorSide(null)}
+          onReset={!record && hasEdits ? () => { resetTeams(); setEditorSide(null); } : undefined}
           missingMoves={missingMoves ? entry => missingMoves(editorSide, entry) : undefined}
         />
       )}
@@ -145,7 +146,7 @@ function App() {
 
       {sharedBranchError && !sharedBranch && (
         <div className="ps-panel" role="alert" style={{ marginTop: 8, color: '#f3a6a6', fontSize: 11 }}>
-          Unable to open shared branch: {sharedBranchError}
+          Could not open the shared branch: {sharedBranchError}
         </div>
       )}
 

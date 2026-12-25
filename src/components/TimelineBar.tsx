@@ -1,3 +1,4 @@
+import { useTeamPreview } from '../lib/replay-rules';
 import { sliderMax, variationTip } from '../lib/timeline';
 import type { TimelinePosition, VariationSpan, ViewLine } from '../lib/timeline';
 
@@ -71,13 +72,14 @@ function TimelineTrack({ viewT0, viewTurn, viewLine, variationSpan, maxTurn, idl
 
 function TimelineBackControls({ viewT0, viewTurn, viewLine, onNavigate, onGraphSelectLine }: Pick<TimelineBarProps,
   'viewT0' | 'viewTurn' | 'viewLine' | 'onNavigate' | 'onGraphSelectLine'>) {
+  const teamPreview = useTeamPreview();
   return (
     <>
       <button
         type="button"
         className="ps-btn"
         onClick={() => onGraphSelectLine(0)}
-        title="Turn 0: team preview. Pick different leads and play the game from the start."
+        title={`Turn 0: ${teamPreview ? 'team preview' : 'the leads'}. Pick different leads and play the game from the start.`}
         aria-pressed={viewT0}
         style={{
           padding: '2px 6px', fontSize: 10,

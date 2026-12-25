@@ -1,4 +1,5 @@
 import { savedBranchChoices, type SavedBranch } from '../lib/branch-share';
+import { dateText } from '../lib/date-text';
 
 export function ShareLinkField({ link, label = 'Branch share link' }: { link: string; label?: string }) {
   return (
@@ -26,6 +27,7 @@ function SavedBranchRow({ entry, onOpen, onRemove }: {
   onOpen: (entry: SavedBranch) => void;
   onRemove: (entry: SavedBranch) => void;
 }) {
+  const choices = savedBranchChoices(entry);
   return (
     <div
       style={{
@@ -40,8 +42,8 @@ function SavedBranchRow({ entry, onOpen, onRemove }: {
       }}
     >
       <span style={{ flex: 1, minWidth: 0 }}>
-        Turn {entry.branchTurn} branch, {savedBranchChoices(entry)} choices
-        <span style={{ marginLeft: 6, color: '#8899aa' }}>{new Date(entry.createdAt).toLocaleString()}</span>
+        Turn {entry.branchTurn} branch, {choices} {choices === 1 ? 'choice' : 'choices'}{' '}
+        <span style={{ marginLeft: 3, color: '#8899aa' }}>{dateText(entry.createdAt)}</span>
       </span>
       <span style={{ display: 'flex', gap: 4, flex: '0 0 auto' }}>
         <button

@@ -67,6 +67,22 @@ const reportSide = (source: object, side: string) => {
   act(() => { window.dispatchEvent(event); });
 };
 
+describe('ReplayWorkspace: Turn 0 of a replay without Team Preview', () => {
+  test.each(['singles', 'doubles'] as const)('%s: the T0 button, its title and the lead picker name the leads', async kind => {
+    const replay = replayData(kind);
+    replay.log = replay.log.split('\n').filter(line => !/^\|(poke|clearpoke|teampreview)/.test(line)).join('\n');
+    stubReplayFetch([replay]);
+    const latest = { current: null as AppController | null };
+    render(<Workspace latestRef={latest} />);
+    await act(async () => { await latest.current!.ctx.replay.loadReplay(replay.id); });
+    const t0 = screen.getByRole('button', { name: 'T0' });
+    expect(t0).toHaveAttribute('title', 'Turn 0: the leads. Pick different leads and play the game from the start.');
+    await userEvent.click(t0);
+    expect(await screen.findByText(/^Turn 0 · this format has no team preview/, {}, { timeout: 60_000 })).toBeInTheDocument();
+    expect(screen.queryByText(/^Turn 0 · team preview/)).toBeNull();
+  }, 120_000);
+});
+
 describe('ReplayWorkspace: the kept variation', () => {
   const move = (moveName: string) => ({ kind: 'move' as const, moveId: toId(moveName), moveName });
   const turn = (turnNumber: number) => ({
@@ -83,7 +99,7 @@ describe('ReplayWorkspace: the kept variation', () => {
   test.each([[1, '1 turn'], [2, '2 turns']] as const)('a kept variation of %s is offered; Restore plays it and the bar goes', async (turns, words) => {
     keep(turns);
     const { app } = await mountLoaded('singles');
-    expect(bar()).toHaveTextContent(`Your variation from turn 2 (${words}), played on 21 December, is still here.`);
+    expect(bar()).toHaveTextContent(`Your variation from turn 2 (${words}), played on 21 Dec 2026, 12:00, is still here.`);
     expect(app().ctx.branch.history).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Restore variation' }));
     await waitFor(() => expect(app().ctx.branch.history).toHaveLength(turns), { timeout: 60_000 });

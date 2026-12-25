@@ -1,5 +1,6 @@
 import type { BranchHistoryEntry } from './branch-history';
 import type { TeamEdits } from './team-edits-store';
+import { readStored, removeStored, writeStored } from './browser-storage';
 
 export const KEPT_VARIATION_VERSION = 1;
 export const MAX_KEPT_VARIATIONS = 20;
@@ -40,7 +41,7 @@ export function tipHpOf(entry: BranchHistoryEntry | undefined): string {
 
 export function loadKeptVariation(replayId: string): KeptVariation | null {
   try {
-    const record = JSON.parse(localStorage.getItem(keptVariationKey(replayId)) ?? 'null') as KeptVariation | null;
+    const record = JSON.parse(readStored(keptVariationKey(replayId)) ?? 'null') as KeptVariation | null;
     return record?.version === KEPT_VARIATION_VERSION && Array.isArray(record.entries) && record.entries.length > 0 ? record : null;
   } catch {
     return null;
@@ -51,7 +52,7 @@ interface IndexRow { id: string; at: number }
 
 function readIndex(): IndexRow[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEPT_INDEX_KEY) ?? '[]') as unknown;
+    const parsed = JSON.parse(readStored(KEPT_INDEX_KEY) ?? '[]') as unknown;
     return Array.isArray(parsed) ? (parsed as IndexRow[]) : [];
   } catch {
     return [];
@@ -59,25 +60,14 @@ function readIndex(): IndexRow[] {
 }
 
 export function keepVariation(replayId: string, record: KeptVariation): void {
-  try {
-    const rows = [{ id: replayId, at: record.updatedAt }, ...readIndex().filter(row => row.id !== replayId)]
-      .sort((a, b) => b.at - a.at);
-    for (const gone of rows.splice(MAX_KEPT_VARIATIONS)) localStorage.removeItem(keptVariationKey(gone.id));
-    localStorage.setItem(keptVariationKey(replayId), JSON.stringify(record));
-    localStorage.setItem(KEPT_INDEX_KEY, JSON.stringify(rows));
-  } catch {
-    return;
-  }
+  const rows = [{ id: replayId, at: record.updatedAt }, ...readIndex().filter(row => row.id !== replayId)]
+    .sort((a, b) => b.at - a.at);
+  for (const gone of rows.splice(MAX_KEPT_VARIATIONS)) removeStored(keptVariationKey(gone.id));
+  if (writeStored(keptVariationKey(replayId), JSON.stringify(record))) writeStored(KEPT_INDEX_KEY, JSON.stringify(rows));
 }
 
 export function dropKeptVariation(replayId: string): void {
-  try {
-    localStorage.removeItem(keptVariationKey(replayId));
-    const rows = readIndex();
-    if (rows.some(row => row.id === replayId)) {
-      localStorage.setItem(KEPT_INDEX_KEY, JSON.stringify(rows.filter(row => row.id !== replayId)));
-    }
-  } catch {
-    return;
-  }
+  removeStored(keptVariationKey(replayId));
+  const rows = readIndex();
+  if (rows.some(row => row.id === replayId)) writeStored(KEPT_INDEX_KEY, JSON.stringify(rows.filter(row => row.id !== replayId)));
 }

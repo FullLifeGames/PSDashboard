@@ -170,8 +170,8 @@ export function variationHitTitle(playerNames: [string, string], point: Variatio
   return `Variation, before turn ${point.turn}: ${playerNames[0]} ${pct(point.score, point.share)}% · ${playerNames[1]} ${100 - pct(point.score, point.share)}%`;
 }
 
-export function leadTooltip(playerNames: [string, string], leadScore: number, leadDetail: LeadAnalysis | null | undefined): string {
-  const lines = [`Team preview: ${playerNames[0]} ${pct(leadScore)}% · ${playerNames[1]} ${100 - pct(leadScore)}%`];
+export function leadTooltip(playerNames: [string, string], leadScore: number, leadDetail: LeadAnalysis | null | undefined, teamPreview = true): string {
+  const lines = [`${teamPreview ? 'Team preview' : 'The leads'}: ${playerNames[0]} ${pct(leadScore)}% · ${playerNames[1]} ${100 - pct(leadScore)}%`];
   const stripLead = (label: string) => label.replace(/^Lead /, '');
   for (const side of ['p1', 'p2'] as const) {
     const detail = leadDetail?.[side];

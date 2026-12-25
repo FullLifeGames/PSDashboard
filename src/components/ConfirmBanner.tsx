@@ -5,6 +5,7 @@ interface ConfirmBannerProps {
   onProceed: () => void;
   onCancel: () => void;
   proceedLabel?: string;
+  cancelLabel?: string;
 }
 
 function answers(run: () => void) {
@@ -14,7 +15,7 @@ function answers(run: () => void) {
 const KEEP_WORDS = { whiteSpace: 'nowrap', flexShrink: 0 } as const;
 
 /** Inline confirm before an action that discards work; the second click of a double click answers nothing. */
-export function ConfirmBanner({ message, onProceed, onCancel, proceedLabel = 'Replace' }: ConfirmBannerProps) {
+export function ConfirmBanner({ message, onProceed, onCancel, proceedLabel = 'Replace', cancelLabel = 'Cancel' }: ConfirmBannerProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
   return (
@@ -38,7 +39,7 @@ export function ConfirmBanner({ message, onProceed, onCancel, proceedLabel = 'Re
           style={KEEP_WORDS}
           onClick={answers(onCancel)}
         >
-          Cancel
+          {cancelLabel}
         </button>
       </span>
     </div>

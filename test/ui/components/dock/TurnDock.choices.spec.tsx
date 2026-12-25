@@ -25,6 +25,15 @@ describe('TurnDock.choices', () => {
   const quake: BranchSlotChoice = { kind: 'move', moveId: 'earthquake', moveName: 'Earthquake' };
   const rotom: BranchSlotChoice = { kind: 'switch', speciesId: 'rotomwash', pokemonName: 'Rotom-Wash' };
 
+  test.each(['singles', 'doubles'] as const)('%s: a chip\'s head names the species as it stands, its forme included, never the nickname', kind => {
+    const state = simState(kind);
+    state.p1ActiveSlots![0] = { ...state.p1ActiveSlots![0]!, name: 'VALLEE DES SINGES', species: 'Zamazenta-Crowned', hpPercent: 65 };
+    render(<TurnDock {...props({ simState: state })} />);
+    const head = chip(kind === 'doubles' ? 'P1A' : 'P1').querySelector('.ps-dock-mon');
+    expect(head).toHaveTextContent('Zamazenta-Crowned · 65%');
+    expect(head).not.toHaveTextContent('VALLEE');
+  });
+
   describe('Execute waits for every slot (singles)', () => {
     test('both sides start empty; a tile and a bench tile report their picks; Execute names the missing side', async () => {
       const wired = props();

@@ -42,6 +42,7 @@ export function slotIdentity(side: 'p1' | 'p2', slot: number, activeSlots: (SimP
     label: activeSlots.length > 1 ? `${prefix}${String.fromCharCode(65 + slot)}` : prefix,
     activeName: active?.name || '???',
     activeSpecies: active?.species || '',
+    head: active?.species || active?.name || '???',
     activeFainted: active?.fainted ?? true,
   };
 }

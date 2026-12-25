@@ -2,6 +2,7 @@ import { replayRules, type ReplayData } from '@fulllifegames/replay-core';
 import type { AppController } from '../hooks/useAppController';
 import type { FrameSide } from '../hooks/useReplayFrame';
 import { engineLeadsControl } from '../lib/engine-leads';
+import { useTeamPreview } from '../lib/replay-rules';
 import { ConfirmBanner } from './ConfirmBanner';
 import { LeadPanel } from './LeadPanel';
 
@@ -16,6 +17,7 @@ function LeadRegion({ app, replayData, nearSide }: Props) {
   const { executing, history } = app.ctx.branch;
   const { branchPreparing, leadOptions, startLeadVariation } = app.board.deviation;
   const { replayGameType, bringCount } = app.ctx.meta;
+  const teamPreview = useTeamPreview();
   const { setLeadPicks, leadFill, fillLeads } = app.transients;
   const { bringOnlyLists } = app.ctx.meta;
   const engineLeads = engineLeadsControl({
@@ -36,7 +38,7 @@ function LeadRegion({ app, replayData, nearSide }: Props) {
       onStart={leads => startLeadVariation(withBring(leads))}
       onPicksChange={picks => setLeadPicks(picks && withBring(picks))}
       nearSide={nearSide}
-      teamPreview={app.ctx.newGame.record?.teamPreview}
+      teamPreview={teamPreview}
       fill={leadFill}
       engineLeads={engineLeads}
     />

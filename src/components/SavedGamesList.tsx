@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { dateText } from '../lib/date-text';
 import { deleteGame, listGames, loadGame, type SavedGameRow } from '../lib/new-game/store';
 import type { NewGameRecord } from '../lib/new-game/record';
 
@@ -12,11 +13,6 @@ interface Props {
   currentId: string | null;
   divider?: boolean;
 }
-
-const dateOf = (iso: string): string => {
-  const time = new Date(iso);
-  return Number.isNaN(time.getTime()) ? '' : time.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
-};
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -36,7 +32,7 @@ function Row({ row, currentId, asking, busy, setAsking, onOpen, onDelete }: {
       </span>
       <span className="ps-newgame-saved-meta">
         <span>{row.turns} {row.turns === 1 ? 'turn' : 'turns'} played</span>
-        <span className="ps-newgame-date">{dateOf(row.updatedAt)}</span>
+        <span className="ps-newgame-date">{dateText(row.updatedAt)}</span>
         {asking === row.id ? (
           <>
             <span className="ps-newgame-saved-confirm" role="alertdialog" aria-label="Delete this saved game?">Delete this game?</span>

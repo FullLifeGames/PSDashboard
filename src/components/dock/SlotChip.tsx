@@ -30,7 +30,7 @@ export function SlotChip({ slot, open, onToggle }: { slot: DockSlotModel; open: 
       <span className="ps-dock-label">{slot.label}</span>
       {/* The spaces keep the chip's accessible name readable: grid items lay out without them. */}
       {' '}
-      <span className="ps-dock-mon">{slot.name} · {slot.hpPercent}%</span>
+      <span className="ps-dock-mon">{slot.head} · {slot.hpPercent}%</span>
       {' '}
       <span className="ps-dock-pick" data-wait={!pending ? slot.wait ?? undefined : undefined}>
         <span className="ps-dock-text" title={text || undefined}>{text}</span>

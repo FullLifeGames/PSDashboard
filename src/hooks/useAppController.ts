@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useReplayContext } from './controller/replay-context';
 import type { ReplayContext } from './controller/replay-context';
-import { useTransients } from './controller/transients';
+import { useTransients, type Transients } from './controller/transients';
 import { useTimelineController } from './controller/board-controller';
 import type { BoardController } from './controller/board-controller';
 import { useEngineController } from './controller/engine-controller';
@@ -43,11 +43,11 @@ function seededRefreshRequest(args: {
   };
 }
 
-function useHypotheticalMove(ctx: ReplayContext, board: BoardController) {
+function useHypotheticalMove(ctx: ReplayContext, board: BoardController, setWhatIf: Transients['setWhatIf']) {
   const { effectiveP1Info, effectiveP2Info, setEditedP1Info, setEditedP2Info } = ctx.knowledge;
   const { setPendingBranchRefresh } = ctx.refreshQueue;
   const { simState, history } = ctx.branch;
-  const { liveTip, variationSpan } = board.timeline;
+  const { liveTip, variationSpan, viewTurn } = board.timeline;
   return useCallback((
     side: 'p1' | 'p2',
     activeSlot: number,
@@ -72,11 +72,12 @@ function useHypotheticalMove(ctx: ReplayContext, board: BoardController) {
     if (side === 'p1') setEditedP1Info(updated); else setEditedP2Info(updated);
 
     if (nextP1 && nextP2) {
+      setWhatIf({ turn: viewTurn, side, slot: activeSlot, moveId: toId(params.move) });
       setPendingBranchRefresh(seededRefreshRequest({
         nextP1, nextP2, history, simState, liveTip, side, activeSlot, move: params.move,
       }));
     }
-  }, [effectiveP1Info, effectiveP2Info, setEditedP1Info, setEditedP2Info, simState, history, liveTip, variationSpan, setPendingBranchRefresh]);
+  }, [effectiveP1Info, effectiveP2Info, setEditedP1Info, setEditedP2Info, simState, history, liveTip, variationSpan, setPendingBranchRefresh, viewTurn, setWhatIf]);
 }
 
 function useEarlyLinesStage(ctx: ReplayContext, engine: EngineController, analyses: ReturnType<typeof useGameAnalysis>['gameAnalyses']) {
@@ -134,7 +135,7 @@ export function useAppController() {
   const transients = useTransients(ctx.replay.replayData?.id);
   const board = useTimelineController(ctx, transients);
   const engine = useEngineController(ctx, transients, board);
-  const handleHypotheticalMove = useHypotheticalMove(ctx, board);
+  const handleHypotheticalMove = useHypotheticalMove(ctx, board, transients.setWhatIf);
   const { executePending } = ctx.branch;
   const handleExecuteTurn = useCallback(async () => {
     await executePending();

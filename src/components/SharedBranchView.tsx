@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { replayLinkId } from '@fulllifegames/replay-core';
 import { useLayoutHeight } from '../hooks/useLayoutHeight';
 import { MatchTitle } from './MatchTitle';
@@ -5,6 +6,7 @@ import { PSReplayFrame } from './PSReplayFrame';
 import type { BranchSharePayload } from '../lib/branch-share';
 import { REPLAY_FRAME_HEIGHT } from '../lib/replay-html';
 import { isGameId } from '../lib/new-game/record';
+import { dateText } from '../lib/date-text';
 
 function SharedBranchTopbar({
   branch,
@@ -65,9 +67,9 @@ function ChoiceDice({ choice }: { choice: SharedChoice }) {
   ];
   if (dice.length === 0) return null;
   return (
-    <div role="group" aria-label={`Forced dice, turn ${choice.turnNumber}`} style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 8px', fontSize: 10, color: '#aebdd0' }}>
-      <span style={{ color: '#8899aa' }}>Forced dice</span>
-      {dice.map((text, index) => <span key={index}>{text}</span>)}
+    <div role="group" aria-label={`Forced dice, turn ${choice.turnNumber}`} style={{ fontSize: 10, color: '#aebdd0' }}>
+      <span style={{ color: '#8899aa', marginRight: 4 }}>Forced dice</span>{' '}
+      {dice.map((text, index) => <Fragment key={index}>{index > 0 && ' · '}<span>{text}</span></Fragment>)}
     </div>
   );
 }
@@ -128,7 +130,7 @@ export function SharedBranchView({
           <div style={{ fontSize: 11, color: '#aebdd0', lineHeight: 1.5 }}>
             Replay id: <strong style={{ color: '#fff' }}>{branch.replayId}</strong>
             <br />
-            Created: {new Date(branch.createdAt).toLocaleString()}
+            Created: {dateText(branch.createdAt)}
           </div>
         </div>
       </div>

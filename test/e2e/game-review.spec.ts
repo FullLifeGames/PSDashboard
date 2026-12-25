@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { test, expect, type Locator } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import { evalStoreFileName } from './eval-store';
 import { openReplayAnalysis } from './eval-store-seed';
@@ -54,6 +54,32 @@ async function openLastReportTurn(panel: Locator): Promise<boolean> {
   return true;
 }
 
+async function cutWords(panel: Locator): Promise<string[]> {
+  return panel.evaluate(root => {
+    const cut: string[] = [];
+    const range = document.createRange();
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const word of (node.textContent ?? '').matchAll(/[^\s\-–—/→]+/g)) {
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        const lines = new Set([...range.getClientRects()].filter(box => box.width > 0.5).map(box => Math.round(box.top / 4)));
+        if (lines.size > 1) cut.push(word[0]);
+      }
+    }
+    return cut;
+  });
+}
+
+async function expectNoCutWords(page: Page, panel: Locator) {
+  const size = page.viewportSize()!;
+  for (const view of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(view);
+    expect(await cutWords(panel), `words cut in two at ${view.width} px`).toEqual([]);
+  }
+  await page.setViewportSize(size);
+}
+
 const bare = (text: string) => text.replace(/ \([^)]*\)/g, '').replace(/ → [^:]+(?=:)/, '').trim();
 
 for (const game of GAMES) {
@@ -76,6 +102,7 @@ for (const game of GAMES) {
     await expect(fold).toContainText(/· \d+ graded turns?/);
     await fold.click();
     lap('report shown');
+    await expectNoCutWords(page, panel);
 
     const rows = await readRows(review);
     expect(rows.length, 'the game holds a graded turn').toBeGreaterThanOrEqual(1);

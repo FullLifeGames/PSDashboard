@@ -1,6 +1,7 @@
 import type { NewGameRecord } from './record';
 import { GAME_RECORD_VERSION } from './record';
 import { dropKeptVariation } from '../kept-variation-store';
+import { readStored, removeStored, writeStored } from '../browser-storage';
 
 // One key per game and an index for the panel; a game's saved variations and set edits go with it on delete.
 
@@ -26,7 +27,7 @@ function rowOf(record: NewGameRecord): SavedGameRow {
 
 export function listGames(): SavedGameRow[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(GAMES_INDEX_KEY) ?? '[]') as unknown;
+    const parsed = JSON.parse(readStored(GAMES_INDEX_KEY) ?? '[]') as unknown;
     return Array.isArray(parsed) ? (parsed as SavedGameRow[]) : [];
   } catch {
     return [];
@@ -35,7 +36,7 @@ export function listGames(): SavedGameRow[] {
 
 export function loadGame(id: string): NewGameRecord | null {
   try {
-    const raw = localStorage.getItem(gameKey(id));
+    const raw = readStored(gameKey(id));
     if (!raw) return null;
     const record = JSON.parse(raw) as NewGameRecord;
     return record.recordVersion === GAME_RECORD_VERSION && record.id === id ? record : null;
@@ -54,10 +55,10 @@ export function findGame(matches: (record: NewGameRecord) => boolean, seed?: str
 }
 
 export function deleteGame(id: string): SavedGameRow[] {
-  for (const key of [gameKey(id), branchesKey(id), setsKey(id)]) localStorage.removeItem(key);
+  for (const key of [gameKey(id), branchesKey(id), setsKey(id)]) removeStored(key);
   dropKeptVariation(id);
   const next = listGames().filter(row => row.id !== id);
-  localStorage.setItem(GAMES_INDEX_KEY, JSON.stringify(next));
+  writeStored(GAMES_INDEX_KEY, JSON.stringify(next));
   return next;
 }
 
@@ -83,17 +84,13 @@ function keepNewest(rows: SavedGameRow[]): { kept: SavedGameRow[]; evicted: Save
 
 /** Saves the record and moves its row to the front; a 21st game pushes one out. False when the write is refused. */
 export function saveGame(record: NewGameRecord): boolean {
-  try {
-    localStorage.setItem(gameKey(record.id), JSON.stringify(record));
-    const { kept, evicted } = keepNewest([rowOf(record), ...listGames().filter(row => row.id !== record.id)]);
-    for (const gone of evicted) {
-      for (const key of [gameKey(gone.id), branchesKey(gone.id), setsKey(gone.id)]) localStorage.removeItem(key);
-      dropKeptVariation(gone.id);
-    }
-    localStorage.setItem(GAMES_INDEX_KEY, JSON.stringify(kept));
-    if (evicted.length > 0) for (const listener of evictionListeners) listener(evicted);
-    return true;
-  } catch {
-    return false;
+  if (!writeStored(gameKey(record.id), JSON.stringify(record))) return false;
+  const { kept, evicted } = keepNewest([rowOf(record), ...listGames().filter(row => row.id !== record.id)]);
+  for (const gone of evicted) {
+    for (const key of [gameKey(gone.id), branchesKey(gone.id), setsKey(gone.id)]) removeStored(key);
+    dropKeptVariation(gone.id);
   }
+  if (!writeStored(GAMES_INDEX_KEY, JSON.stringify(kept))) return false;
+  if (evicted.length > 0) for (const listener of evictionListeners) listener(evicted);
+  return true;
 }

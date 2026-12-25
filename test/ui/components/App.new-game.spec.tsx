@@ -58,6 +58,7 @@ describe('a new game in the app', () => {
     expect(within(bar).getByText('Bob')).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByText('Garchomp').length).toBeGreaterThanOrEqual(2), { timeout: 30_000 });
     expect(screen.getByText(/Pick 1 per side|Play from turn 0/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'T0' })).toHaveAttribute('title', expect.stringContaining('team preview'));
     expect(screen.getByRole('button', { name: /Let it play out/ })).toHaveAttribute('title', expect.stringContaining('join the game'));
   }, 90_000);
 
@@ -297,7 +298,7 @@ describe('a new game in the app', () => {
     const played = await playedRecord(0);
     window.location.hash = `#branch=${encodeBranchShare({ ...makeGameSharePayload({ record: played }), teams: { p1: '', p2: '' } })}`;
     render(<App />);
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Unable to open the shared game: This game link holds no team for Alice.'), { timeout: 30_000 });
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not open the shared game: This game link holds no team for Alice.'), { timeout: 30_000 });
     expect(window.location.hash).toBe('');
     expect(document.querySelector('.ps-topbar')).toBeNull();
     expect(screen.getByText('Load Replay')).toBeInTheDocument();
@@ -306,7 +307,7 @@ describe('a new game in the app', () => {
   test('a link of a newer version names its version on the start page', async () => {
     window.location.hash = `#branch=${encodeShareJson({ version: 3, kind: 'game' })}`;
     render(<App />);
-    expect(screen.getByRole('alert')).toHaveTextContent('This share link comes from a newer PS Dashboard (link version 3).');
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not open the shared branch: This share link comes from a newer PS Dashboard (link version 3).');
     expect(screen.getByText('Load Replay')).toBeInTheDocument();
   });
 
@@ -509,4 +510,40 @@ describe('a team edit that cuts played turns asks first', () => {
     expect(screen.queryByRole('dialog', { name: 'Import / Export Sets' })).toBeNull();
     await waitFor(() => expect(screen.getByText(/The edited team cannot play every turn\. The game keeps its first turn/)).toBeInTheDocument());
   }, 360_000);
+});
+
+describe('a replay\'s team editor and a state file', () => {
+  test('a state file whose game this app cannot take names the record version it has, or both ids that differ', async () => {
+    render(<App />);
+    const record = await playedRecord(0);
+    const restore = (game: object, replayId: string) => (window as unknown as { __psState: { restore: (file: unknown) => Promise<void> } })
+      .__psState.restore({ kind: 'ps-dashboard-state', version: 1, game, replay: { id: replayId } });
+    await expect(restore({ ...record, recordVersion: 2 }, record.id))
+      .rejects.toThrow(`The state file holds game ${record.id} with record version 2; this app reads version 1.`);
+    await expect(restore(record, 'gen9ou-123'))
+      .rejects.toThrow(`The state file holds game ${record.id}, but its replay is gen9ou-123. The two ids must match.`);
+  }, 60_000);
+
+  test('after a save it offers "Reset to inferred sets", which deletes the stored edit; a new game never offers it', async () => {
+    const replay = replayData('singles');
+    stubReplayFetch([replay]);
+    window.history.replaceState(null, '', `/?replay=${replay.id}`);
+    render(<App />);
+    const openEditor = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: /Setup/ }, { timeout: 60_000 }));
+      await userEvent.click(screen.getByRole('button', { name: 'Edit Player' }));
+      return screen.findByRole('dialog', { name: 'Edit Player Team' }, { timeout: 60_000 });
+    };
+    const first = await openEditor();
+    expect(within(first).queryByRole('button', { name: 'Reset to inferred sets' })).toBeNull();
+    await userEvent.click(within(first).getByRole('button', { name: 'Save' }));
+    const key = `ps-replay-interceptor:edits:${replay.id}`;
+    expect(localStorage.getItem(key)).not.toBeNull();
+    const second = await openEditor();
+    await userEvent.click(within(second).getByRole('button', { name: 'Reset to inferred sets' }));
+    await userEvent.click(within(second).getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByRole('dialog', { name: 'Edit Player Team' })).toBeNull();
+    expect(localStorage.getItem(key)).toBeNull();
+    await act(async () => {});
+  }, 150_000);
 });

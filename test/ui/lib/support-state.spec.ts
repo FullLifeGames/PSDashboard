@@ -71,6 +71,9 @@ describe('the support state file', () => {
     const inVariation = buildSupportState(inputs({ view: { turn: 7, line: 'variation', t0: false, viewingVariation: true, liveTip: true } }));
     expect(positionLabel(inVariation)).toBe('T7 in the variation from turn 5 (1 turn)');
     expect(positionLabel(buildSupportState(inputs({ view: { turn: 1, line: 'main', t0: true, viewingVariation: false, liveTip: false } }))))
+      .toBe('T0, the leads (variation from turn 5, 1 turn)');
+    const replay = { ...inputs().replay!, log: '|gametype|singles\n|teampreview\n|turn|1' };
+    expect(positionLabel(buildSupportState(inputs({ replay, view: { turn: 1, line: 'main', t0: true, viewingVariation: false, liveTip: false } }))))
       .toBe('T0, the team preview (variation from turn 5, 1 turn)');
     expect(positionLabel(buildSupportState(inputs({ variation: { startTurn: null, branching: false, history: [] } }))))
       .toBe('T28 on the main line');

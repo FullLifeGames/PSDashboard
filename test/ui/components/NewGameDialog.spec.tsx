@@ -352,7 +352,7 @@ describe('the saved games', () => {
 
 describe('Start with an unsaved variation open', () => {
   for (const [label, search, name] of [['singles', 'gen9ou', '[Gen 9] OU'], ['doubles', 'doubles ou', '[Gen 9] Doubles OU']]) {
-    test(`${label}: the question comes before Start; Cancel starts nothing and keeps the teams, Discard variation starts the game`, async () => {
+    test(`${label}: the question comes before Start; Keep the variation starts nothing and keeps the teams, Discard variation starts the game`, async () => {
       const wired = props({ unsavedVariation: () => true });
       render(<NewGameDialog {...wired} />);
       await pickFormat(search, name);
@@ -363,7 +363,7 @@ describe('Start with an unsaved variation open', () => {
       const question = screen.getByRole('alertdialog');
       expect(question).toHaveTextContent('The open variation is not saved. Starting a game closes it.');
       expect(wired.onStart).not.toHaveBeenCalled();
-      await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(within(question).getByRole('button', { name: 'Keep the variation' }));
       expect(screen.queryByRole('alertdialog')).toBeNull();
       expect(wired.onStart).not.toHaveBeenCalled();
       expect(box(1)).toHaveValue(FOUR);

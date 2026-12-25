@@ -1,3 +1,4 @@
+import { useTeamPreview } from '../lib/replay-rules';
 import { useState, type ReactNode } from 'react';
 import {
   type TurnAnalysis, type LeadAnalysis, type EvalResult, type LeadSideAnalysis, type RankedChoice, type ReadRecommendation,
@@ -215,10 +216,11 @@ function LeadRow({ name, side }: { name: string; side: LeadSideAnalysis }) {
 }
 
 export function EvalLeadAnalysis({ leads, playerNames, children }: { leads: LeadAnalysis; playerNames: [string, string]; children?: ReactNode }) {
+  const teamPreview = useTeamPreview();
   return (
     <div className="ps-eval-analysis">
       <div className="ps-eval-analysis-row">
-        <span style={{ fontWeight: 'bold', fontSize: 11, color: '#cde' }}>Team preview</span>
+        <span style={{ fontWeight: 'bold', fontSize: 11, color: '#cde' }}>{teamPreview ? 'Team preview' : 'Leads'}</span>
         <span style={{ color: '#778' }}>the lead decision before turn 1</span>
       </div>
       <LeadRow name={playerNames[0]} side={leads.p1} />
