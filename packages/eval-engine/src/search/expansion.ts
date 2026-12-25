@@ -80,8 +80,8 @@ function bookDrawnClass(
   if (weight !== null) book.weights.set(key, order ? weight / 2 : weight);
 }
 
-function drawSink(quantiles: DieQuantiles | undefined, book: RootClassBook | undefined, recording: boolean): DiceSink | null {
-  if (quantiles && book?.battle.gameType !== 'doubles') return new QuantileSink(quantiles);
+function drawSink(quantiles: DieQuantiles | undefined, spread: boolean, recording: boolean): DiceSink | null {
+  if (quantiles && spread) return new QuantileSink(quantiles);
   return recording ? new DiceSink() : null;
 }
 
@@ -94,7 +94,7 @@ function singleChild(
   const keyed = book && !events ? doublesRootChild(node, p1Choice, p2Choice, seed, ctx, book, key, quantiles) : null;
   if (keyed) return keyed;
   const recording = !!events && hasSecondary(events);
-  const sink = drawSink(quantiles, book, recording);
+  const sink = drawSink(quantiles, !!events || book?.battle.gameType !== 'doubles', recording);
   const { child, log, pendingSwitch } = advancePositionWithLog(node.position, p1Choice, p2Choice, seed, {
     stopAtForcedSwitch: true, ...(sink ? { scripts: sink } : {}),
   });
