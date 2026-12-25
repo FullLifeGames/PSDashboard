@@ -21,11 +21,16 @@ function typedHiddenPower(gen: CalcGen, name: string, attacker: CalcBody): { nam
   return { name: `Hidden Power ${attacker.hpType}`, basePower: simGenNum(gen) < 6 && attacker.hpPower ? attacker.hpPower : null };
 }
 
-// A damaging move the simulator plays typeless (Struggle in Gens 2 to 4) goes to the calc typeless too:
-// calc 0.12 lets it take Normal items.
+// calc 0.12 lets a move the simulator plays typeless (Struggle, Gens 2 to 4) take Normal items.
 function typelessOverride(gen: CalcGen, name: string): { type: never } | null {
   const move = dexOfCalc(gen).moves.get(name);
   return move.exists && move.type === '???' && move.category !== 'Status' ? { type: '???' as never } : null;
+}
+
+// mods/gen1 gives a move with a damageCallback base power 1, which calc 0.12 puts into the formula.
+function handlerOverride(gen: CalcGen, name: string): { basePower: number } | null {
+  const move = dexOfCalc(gen).moves.get(name);
+  return move.damageCallback && move.basePower ? { basePower: 0 } : null;
 }
 
 // The caller's overrides win; the calc reads priority only as "greater than zero", so a negative one stays out.
@@ -44,7 +49,7 @@ function modOverrides(gen: CalcGen, name: string, attacker: CalcBody, calc: Calc
 export function calcMove(gen: CalcGen, name: string, attacker: CalcBody, options: CalcMoveOptions = {}): CalcMove {
   const typed = typedHiddenPower(gen, name, attacker);
   const basePower = typed.basePower ?? powerAtUse(gen, name, attacker);
-  const own = { ...(basePower === null ? {} : { basePower }), ...typelessOverride(gen, typed.name) };
+  const own = { ...(basePower === null ? {} : { basePower }), ...typelessOverride(gen, typed.name), ...handlerOverride(gen, typed.name) };
   const move = new CalcMove(gen, typed.name, Object.keys(own).length === 0 ? options : { ...options, overrides: { ...options.overrides, ...own } });
   const changed = basePower === null ? modOverrides(gen, typed.name, attacker, move) : null;
   return changed ? new CalcMove(gen, typed.name, { ...options, overrides: { ...changed, ...options.overrides, ...own } }) : move;
