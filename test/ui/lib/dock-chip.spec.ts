@@ -55,6 +55,7 @@ describe('chipPlaceholder', () => {
   const base = { forceSwitch: false, nobodyLeft: false, played: null, hasRecord: true };
   test('a slot without a logged action says so; a played move the picker lacks names it', () => {
     expect(chipPlaceholder(base)).toBe('no logged move · choose');
+    expect(chipPlaceholder({ ...base, waits: true, played: { kind: 'move', name: 'Rock Slide' } })).toBe('waits for the switch');
     expect(chipPlaceholder({ ...base, played: { kind: 'move', name: 'Rock Slide' } })).toBe('played: Rock Slide · choose');
     expect(chipPlaceholder({ ...base, played: { kind: 'switch', name: 'Kingambit' } })).toBe('played: → Kingambit · choose');
   });

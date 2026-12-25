@@ -81,6 +81,26 @@ describe('TurnDock.choices', () => {
     });
   });
 
+  describe('a side that waits for the other side\'s replacement', () => {
+    test('singles: P2\'s empty chip says so while P1 picks', () => {
+      render(<TurnDock {...props({ simState: simState('singles', { p1ForceSwitch: true, p1ForceSwitches: [true] }) })} />);
+      expect(chip('P2')).toHaveTextContent('waits for the switch');
+      expect(chip('P1')).toHaveTextContent('choose a replacement');
+    });
+
+    test('doubles: the other slot of the replacing side and both foe slots say so', () => {
+      render(<TurnDock {...props({ simState: simState('doubles', { p1ForceSwitch: true, p1ForceSwitches: [true, false] }) })} />);
+      expect(chip('P1A')).toHaveTextContent('choose a replacement');
+      for (const label of ['P1B', 'P2A', 'P2B']) expect(chip(label)).toHaveTextContent('waits for the switch');
+    });
+
+    test('doubles: where both sides replace, the replacing slots ask for one', () => {
+      const both = simState('doubles', { p1ForceSwitch: true, p1ForceSwitches: [true, false], p2ForceSwitch: true, p2ForceSwitches: [true, false] });
+      render(<TurnDock {...props({ simState: both })} />);
+      for (const label of ['P1A', 'P2A']) expect(chip(label)).toHaveTextContent('choose a replacement');
+    });
+  });
+
   describe('Execute waits for every slot (doubles)', () => {
     test('four empty chips; a tile sends its target with the slot index, a bench tile its slot', async () => {
       const wired = props({ simState: simState('doubles') });

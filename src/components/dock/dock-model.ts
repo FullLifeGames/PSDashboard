@@ -139,7 +139,7 @@ function damageOf(damage: SideDamage, slot: number) {
 
 function chipOf(
   side: Side, slot: number, view: SideView, args: DockModelArgs,
-  facts: { forceSwitch: boolean; nobodyLeft: boolean; partnerSwitching: boolean; commanding: boolean; played: PlayedPick | null; held: HeldMark | null },
+  facts: { forceSwitch: boolean; nobodyLeft: boolean; partnerSwitching: boolean; commanding: boolean; waits: boolean; played: PlayedPick | null; held: HeldMark | null },
 ) {
   const { seed, fill } = args;
   const pending = view.choices[slot] ?? null;
@@ -171,7 +171,7 @@ function slotModel(side: Side, slot: number, view: SideView, args: DockModelArgs
     modifiers: view.modifiersBySlot[slot] ?? EMPTY_MODIFIERS, gimmick: gimmickFor(side, slot),
     ...damageOf(view.damage, slot),
     played: pick,
-    ...chipOf(side, slot, view, args, { forceSwitch, nobodyLeft, partnerSwitching: view.forceSwitches.some(Boolean), commanding, played: pick, held: heldIn(side, played, slot) }),
+    ...chipOf(side, slot, view, args, { waits: slotWaits(view, slot), forceSwitch, nobodyLeft, partnerSwitching: view.forceSwitches.some(Boolean), commanding, played: pick, held: heldIn(side, played, slot) }),
     foeHp: view.foeHp,
   };
 }

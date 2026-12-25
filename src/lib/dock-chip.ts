@@ -30,18 +30,21 @@ export function chipOrigin(choice: BranchSlotChoice | null, seedChoice: BranchSl
 export type EngineWait = 'pending' | 'busy';
 
 /** The text of an empty chip; `hasRecord`: the position has a played record (a replay turn) to seed from. */
-export function chipPlaceholder({ forceSwitch, nobodyLeft, partnerSwitching, played, hasRecord, engine, deferred, commanding, held }: {
+export function chipPlaceholder({ forceSwitch, nobodyLeft, partnerSwitching, played, hasRecord, engine, deferred, commanding, waits, held }: {
   forceSwitch: boolean; nobodyLeft: boolean; played: Pick<PlayedPick, 'kind' | 'name'> | null; hasRecord: boolean; engine?: EngineWait | null;
   /** The engine's pick for this slot, held back while its tray is open. */
   deferred?: Pick<PlayedPick, 'kind' | 'name'> | null;
   /** A Tatsugiri inside its Dondozo: the game asks the slot nothing this turn. */
   commanding?: boolean;
+  /** The other side, or the other slot, replaces first and this slot is asked nothing. */
+  waits?: boolean;
   /** Another slot of the side must switch (pivot move, Parting Shot): the fainted slot's replacement follows. */
   partnerSwitching?: boolean;
   held?: Pick<HeldSlot, 'reason' | 'named'> | null;
 }): string {
   if (nobodyLeft) return partnerSwitching ? 'fainted · waits for the switch' : 'fainted · no one left';
   if (commanding) return 'commanding · no choice';
+  if (waits) return 'waits for the switch';
   if (deferred) return `engine: ${deferred.kind === 'move' ? deferred.name : `→ ${deferred.name}`} · choose`;
   if (engine === 'pending') return 'engine choosing…';
   if (forceSwitch) return 'choose a replacement';
