@@ -374,7 +374,7 @@ describe.each(SCENES)('the lines of a tree search: $name', scene => {
       for (const line of own) {
         expect(result.perSide[side].some(row => row.label === line.label), `${side} ${line.label} is a row of the result`).toBe(true);
         expect(line.steps.length).toBeGreaterThanOrEqual(1);
-        expect(line.steps.length).toBeLessThanOrEqual(3);
+        expect(line.steps.slice(3).every(step => step.replacement)).toBe(true);
         expect(Number.isFinite(line.end)).toBe(true);
       }
     }
@@ -387,9 +387,9 @@ describe.each(SCENES)('the lines of a tree search: $name', scene => {
     const { lines, ...rest } = passed;
     expect(rest, 'the result outside the lines equals the run without the lines job').toEqual(plain);
     expect(lines, 'the passed search carries lines').toBeDefined();
-    const turns = (list: EvalLine[] | undefined): number => (list ?? []).reduce((sum, line) => sum + line.steps.length, 0);
+    const turns = (list: EvalLine[] | undefined): number => (list ?? []).reduce((sum, line) => sum + line.steps.filter(step => !step.replacement).length, 0);
     expect(turns(lines)).toBeGreaterThanOrEqual(turns(lined.lines));
-    for (const line of lines!) expect(line.steps.length).toBeLessThanOrEqual(3);
+    for (const line of lines!) expect(line.steps.slice(3).every(step => step.replacement)).toBe(true);
   }, 120_000);
 
   test('a step\'s dice ride on their holders, and the waiting side of a replacement holds no choice', async () => {

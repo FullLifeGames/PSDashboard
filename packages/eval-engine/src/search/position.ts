@@ -29,6 +29,7 @@ import { perfCount, perfSync } from '../perf-trace.ts';
 import { buildMatrix, cellValueMemo, guaranteedValues, maximinRows, minimaxColumns, type Matrix, type SearchCallbacks } from './matrix.ts';
 import { benchOrder, callbacksToGiven, executorToGiven, resultToGiven } from './bench-order.ts';
 import { playLines } from './lines.ts';
+import { replacementPicker, type TurnScore } from './line-replacement.ts';
 import { turnSearch } from './turn-search.ts';
 
 
@@ -230,10 +231,12 @@ function searchOn(
   return result;
 }
 
+const turnScore: TurnScore = (serialized, settings, matchupCache) => subSearchDepth1(serialized, settings, matchupCache, true).score;
+
 /** The single-threaded SearchExecutor, the orchestrator's reference and fallback; one position under one rule set. */
 export function createLocalExecutor(serializedBattle: string, ruleset: StaticRuleset = 'standard'): SearchExecutor {
   const order = benchOrder(serializedBattle);
-  const lines: SearchExecutor['lines'] = async input => playLines(serializedBattle, ruleset, input);
+  const lines: SearchExecutor['lines'] = async input => playLines(serializedBattle, ruleset, input, replacementPicker(ruleset, turnScore));
   if (!order) return { ...localExecutorOn(serializedBattle, ruleset), lines };
   // the lines replay on the given board (their choices and slot choices name its bench), not on the canonical one
   return { ...executorToGiven(order, localExecutorOn(order.serialized, ruleset)), lines };
