@@ -1,3 +1,4 @@
+import { useTeamPreview } from '../lib/replay-rules';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { LeadAnalysis } from '@fulllifegames/eval-engine';
 import {
@@ -131,6 +132,7 @@ function LeadPoint({ scores, leadScore, leadDetail, playerNames, hitWidth, scale
   scores: (number | null)[]; leadScore: number; leadDetail?: LeadAnalysis | null; playerNames: [string, string];
   hitWidth: number; scales: GraphScales; onSelectTurn: SelectTurn;
 }) {
+  const teamPreview = useTeamPreview();
   return (
     <>
       {typeof scores[0] === 'number' && (
@@ -153,7 +155,7 @@ function LeadPoint({ scores, leadScore, leadDetail, playerNames, hitWidth, scale
         style={onSelectTurn ? { cursor: 'pointer' } : undefined}
         onClick={onSelectTurn ? () => onSelectTurn(0) : undefined}
       >
-        <title>{leadTooltip(playerNames, leadScore, leadDetail)}</title>
+        <title>{leadTooltip(playerNames, leadScore, leadDetail, teamPreview)}</title>
       </rect>
     </>
   );

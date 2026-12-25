@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import { TeamPreviewContext } from '../../../src/lib/replay-rules';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { formatRead, summarizeTurn, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
@@ -164,6 +165,12 @@ describe('EvalLeadAnalysis', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open matrix' }));
     await userEvent.click(screen.getByTitle(/^Earthquake × Leech Seed:/));
     expect(onPickPair).toHaveBeenCalledWith({ choice: 'move earthquake', label: 'Earthquake' }, { choice: 'move leechseed', label: 'Leech Seed' });
+  });
+
+  test('without Team Preview the card is headed "Leads"', () => {
+    render(<TeamPreviewContext.Provider value={false}><EvalLeadAnalysis leads={leadAnalysis()} playerNames={names} /></TeamPreviewContext.Provider>);
+    expect(screen.getByText('Leads')).toBeInTheDocument();
+    expect(screen.queryByText('Team preview')).toBeNull();
   });
 
   test('grades both sides\' lead decisions', () => {

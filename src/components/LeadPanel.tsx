@@ -58,7 +58,7 @@ export function LeadPanel({ playerNames, p1Options, p2Options, leadsPerSide, bri
   if (p1Options.length === 0 || p2Options.length === 0) {
     return (
       <div className="ps-dock ps-lead">
-        <div className="ps-dock-status">Turn 0 · team preview. The teams are still loading.</div>
+        <div className="ps-dock-status">Turn 0 · {teamPreview ? 'team preview' : 'the leads'}. The teams are still loading.</div>
       </div>
     );
   }

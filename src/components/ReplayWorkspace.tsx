@@ -18,9 +18,9 @@ import { WorkspaceEvalColumn } from './WorkspaceEvalColumn';
 import type { AppController } from '../hooks/useAppController';
 import { useCallback, useMemo, useState } from 'react';
 import type { FrameSide } from '../hooks/useReplayFrame';
-import { inferReplayFormatId, logRules, replayLinkId, type ReplayData } from '@fulllifegames/replay-core';
+import { hasTeamPreview, inferReplayFormatId, logRules, replayLinkId, type ReplayData } from '@fulllifegames/replay-core';
 import { useFormatOffersTera } from '../hooks/useFormatOffersTera';
-import { ReplayRulesContext } from '../lib/replay-rules';
+import { ReplayRulesContext, TeamPreviewContext } from '../lib/replay-rules';
 import { GuessedBodiesContext, guessedBodies } from '../lib/stand-in-mark';
 import { REPLAY_FRAME_HEIGHT } from '../lib/replay-html';
 import { parseReplayUrl } from '../lib/replay-fetcher';
@@ -262,12 +262,14 @@ export function ReplayWorkspace({ app, replayData, onNewGame }: WorkspaceProps) 
   const layoutRef = useLayoutHeight();
   return (
     <ReplayRulesContext.Provider value={rules}>
-      <GuessedBodiesContext.Provider value={isGuessed}>
-        <div className="ps-main-layout" ref={layoutRef}>
-          <WorkspaceLeft app={app} replayData={replayData} onNewGame={onNewGame} />
-          <WorkspaceEvalColumn app={app} replayData={replayData} />
-        </div>
-      </GuessedBodiesContext.Provider>
+      <TeamPreviewContext.Provider value={hasTeamPreview(replayData.log)}>
+        <GuessedBodiesContext.Provider value={isGuessed}>
+          <div className="ps-main-layout" ref={layoutRef}>
+            <WorkspaceLeft app={app} replayData={replayData} onNewGame={onNewGame} />
+            <WorkspaceEvalColumn app={app} replayData={replayData} />
+          </div>
+        </GuessedBodiesContext.Provider>
+      </TeamPreviewContext.Provider>
     </ReplayRulesContext.Provider>
   );
 }
