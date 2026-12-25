@@ -158,7 +158,7 @@ export async function moveTimeline(page: Page, turn: number): Promise<void> {
 export async function discardVariation(page: Page, options?: { confirm?: boolean }) {
   // The bar counts a turn only once it has played; a click before that discards without the question.
   await expect(page.getByRole('button', { name: /Variation moves · \d+ turns?/ })).toBeVisible({ timeout: 120_000 });
-  await page.locator('.ps-branch-bar').getByRole('button', { name: 'Discard variation' }).click();
+  await page.locator('.ps-variation-panel').getByRole('button', { name: 'Discard variation' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText(/The variation has \d+ played turns?\./);
   await question.getByRole('button', { name: options?.confirm === false ? 'Cancel' : 'Discard variation' }).click();

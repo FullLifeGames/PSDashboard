@@ -222,7 +222,7 @@ describe('the dice of a turn in its row', () => {
   });
 });
 
-describe('the slots of the toggle line', () => {
+describe('the slots of the panel', () => {
   const slots = (onOpenChange = vi.fn()) => ({
     actions: <><button type="button">Save here</button><button type="button">Share here</button></>,
     status: (open: boolean) => <div>{open ? 'status open' : 'status closed'}</div>,
@@ -230,16 +230,10 @@ describe('the slots of the toggle line', () => {
     onOpenChange,
   });
 
-  test('the actions stand at the right end of the toggle line, outside the toggle button', () => {
-    render(<BranchHistoryPanel branchStartTurn={2} history={[entry(2)]} snapshots={snapshots} slots={slots()} />);
-    const line = toggle().parentElement!;
-    for (const name of ['Save here', 'Share here']) {
-      const button = screen.getByRole('button', { name });
-      expect(line).toContainElement(button);
-      expect(toggle()).not.toContainElement(button);
-      expect(button).toBeVisible();
-    }
-    expect(toggle().nextElementSibling).toContainElement(screen.getByRole('button', { name: 'Save here' }));
+  test('the children stand above the toggle line, and the actions are left to them', () => {
+    render(<BranchHistoryPanel branchStartTurn={2} history={[entry(2)]} snapshots={snapshots} slots={slots()}><p>controls</p></BranchHistoryPanel>);
+    expect(toggle().parentElement!.previousElementSibling).toHaveTextContent('controls');
+    expect(screen.queryByRole('button', { name: 'Save here' })).toBeNull();
     expect(toggle()).toHaveAccessibleName('▸ Variation moves · 1 turn');
   });
 

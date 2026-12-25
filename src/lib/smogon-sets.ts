@@ -3,7 +3,7 @@ import type { ID } from '@pkmn/data';
 import {
   generatesTeam, generationsFor, toId, type PokemonSetAssumption, type SetAssumption, type SetSpreadAssumption, type SmogonSetAssumptions as PublishedSets,
 } from '@fulllifegames/replay-core';
-import { championsSetsFormat, nationalDexDoublesFormat, ouFallbackFormat, vgcYearFormat } from './smogon/format-fallback';
+import { championsSetsFormat, nationalDexDoublesFormat, nationalDexFiles, ouFallbackFormat, vgcYearFormat } from './smogon/format-fallback';
 import { fetcherMemo } from './smogon/fetcher-memo';
 import { withSmogonFallback, type SmogonFetch } from './smogon/hosts';
 import { fetchRandomSets, type RandomSetFile } from './random-sets';
@@ -25,8 +25,8 @@ type AssumptionSet = {
 type RawSet = { moves?: (string | string[])[]; item?: string | string[] };
 type RawSetsFile = Record<string, Record<string, RawSet | undefined> | undefined>;
 
-// Published sets are read as published, on the standard Generations of replay-core (no mod).
 const gens = generationsFor('');
+const everyGen = generationsFor('', 'every');
 const cacheOf = fetcherMemo<Promise<SmogonSetAssumptions | null>>();
 
 // A free function: @pkmn/smogon calls `this.fetch(url)`; window.fetch throws "Illegal invocation" on a foreign `this`.
@@ -48,11 +48,13 @@ function sourceDetail(format: string): string {
 }
 
 // The generation's Ubers file (Doubles Ubers for doubles) holds a banned species' set; VGC and Champions take none.
-function fallbackFormat(format: string): string | null {
+function filesOf(format: string): string[] {
   const gen = format.match(/^gen\d+/)?.[0];
-  if (!gen || format.includes('vgc')) return null;
-  const fallback = format.includes('doubles') ? `${gen}doublesubers` : `${gen}ubers`;
-  return fallback === format ? null : fallback;
+  if (!gen || format.includes('vgc')) return [format];
+  const natDex = nationalDexFiles(format);
+  const doubles = format.includes('doubles');
+  const ou = natDex.length > 0 && !doubles ? [`${gen}ou`] : [];
+  return [...new Set([format, ...natDex, ...ou, doubles ? `${gen}doublesubers` : `${gen}ubers`])];
 }
 
 // A missing file reads as no sets: the fetch wrapper hands a 404 through and @pkmn/smogon then calls json() on it.
@@ -186,11 +188,11 @@ export async function fetchSmogonSetAssumptions(params: {
   if (cached) return cached;
 
   const request = (async () => {
-    const gen = gens.get(genFromFormat(format));
+    const gen = (nationalDexFiles(format).length > 0 ? everyGen : gens).get(genFromFormat(format));
     const files: RawSetsFile[] = [];
     const fetcher = keepingSetsFiles(withSmogonFallback((params.fetcher ?? boundFetch) as SmogonFetch), files);
     const smogon = new Smogon(fetcher as unknown as SmogonFetcher, true);
-    const fallback = fallbackFormat(format);
+    const chain = filesOf(format);
     const pokemon: Record<string, PokemonSetAssumption> = {};
     const errors: string[] = [];
     const formats = new Set<string>();
@@ -198,10 +200,11 @@ export async function fetchSmogonSetAssumptions(params: {
     await Promise.all(species.map(async name => {
       try {
         let sourceFormat = format;
-        let sets = await setsFrom(smogon, gen, name, format);
-        if (sets.length === 0 && fallback) {
-          sets = await setsFrom(smogon, gen, name, fallback);
-          sourceFormat = fallback;
+        let sets: AssumptionSet[] = [];
+        for (const candidate of chain) {
+          sets = await setsFrom(smogon, gen, name, candidate);
+          sourceFormat = candidate;
+          if (sets.length > 0) break;
         }
         const first = sets[0];
         if (!first) return; // No published set for this species: absence, not failure.

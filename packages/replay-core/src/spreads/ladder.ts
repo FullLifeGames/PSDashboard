@@ -14,8 +14,8 @@ export interface SpreadCandidate {
   origin?: SpreadOrigin;
   /** An item the move-order evidence decided: 'Choice Scarf', or '' for "not the guessed Scarf". */
   item?: string;
-  /** Why the item is decided: the move order, a dropped guessed boost item, or a knockout's boost item (`item`). */
-  itemReason?: 'moved-first' | 'moved-second' | 'moved-first-room' | 'moved-second-room' | 'no-boost' | 'boost';
+  /** Why the item is decided: the move order, a dropped boost item, a knockout's boost item, or a teammate's claim. */
+  itemReason?: 'moved-first' | 'moved-second' | 'moved-first-room' | 'moved-second-room' | 'no-boost' | 'boost' | 'item-clause' | 'stone-limit';
   /** IVs a seen move order needed (a Speed IV below 31 only when no other Speed keeps the order). */
   ivs?: PokemonEvs;
 }

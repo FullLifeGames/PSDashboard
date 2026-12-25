@@ -82,10 +82,10 @@ function Running({ run }: { run: BringListRun }) {
   );
 }
 
-function Body({ run, players, side, cards }: { run: BringListRun; players: [string, string]; side: BringSide; cards: string[][] }) {
+function Body({ run, players, side, leads }: { run: BringListRun; players: [string, string]; side: BringSide; leads: LeadAnalysis | null | undefined }) {
   if (run.status === 'failed') return <span className="ps-eval-line">{BRING_FAILED}</span>;
   const [own, foe] = side === 'p1' ? players : [players[1], players[0]];
-  const view = run.ranking && bringView(run.ranking, run.request, { own, foe, cards });
+  const view = run.ranking && bringView(run.ranking, run.request, { own, foe, cards: cardPairs(leads, side), leadsPlayed: leads?.leadsPlayed });
   return (
     <>
       {run.status === 'running' && <Running run={run} />}
@@ -112,7 +112,7 @@ export function BringListEntry({ host, playerNames, leads }: { host: BringListHo
               label={bringQuestion(playerNames[side === 'p1' ? 0 : 1], count)} lazy open={run !== null} disabled={!!host.unavailable && !run}
               title={host.unavailable ?? 'Rank every set the player could have brought against the bring list of the game'} onToggle={toggle}
             >
-              <div className="ps-winpaths">{run && <Body run={run} players={playerNames} side={side} cards={cardPairs(leads, side)} />}</div>
+              <div className="ps-winpaths">{run && <Body run={run} players={playerNames} side={side} leads={leads} />}</div>
             </CardToggle>
           </div>
         );

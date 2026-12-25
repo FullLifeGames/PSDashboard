@@ -16,7 +16,7 @@ export {
 } from './dex-facts/index.ts';
 export type { FactsDex, ProtectKind, ScreenHolder, ScreenId } from './dex-facts/index.ts';
 export { resolveHiddenPowerType, typedHiddenPowerId, withHiddenPowerType, HP_TYPES } from './hidden-power.ts';
-export { toId, sideIndex } from './ids.ts';
+export { toId, sideIndex, isStruggle } from './ids.ts';
 export type { SideId } from './ids.ts';
 export { isSitrusBerry, sitrusKeptAt } from './inference/item-triggers.ts';
 export { undisguisedLog } from './inference/standing-body.ts';
@@ -40,13 +40,15 @@ export type {
   PkmnStatsPayload,
 } from './smogon/stats-types.ts';
 export {
-  sourceDetail, getSpeciesUsageStats, getSpeciesUsageSet, alternativeItems, guessedFieldFromUsage,
+  sourceDetail, getSpeciesUsageStats, getItemUsageStats, getSpeciesUsageSet, alternativeItems, guessedFieldFromUsage,
   fillUsageMoves,
 } from './smogon/usage-lookup.ts';
+export { usageForGame } from './smogon/forme-usage.ts';
 export { twinBattle } from './sim-ask/twin.ts';
 export type { TwinOptions, TwinSide } from './sim-ask/twin.ts';
 export type { SpeedKnowledge, SpeedKnowledgeMap, SpreadCandidate } from './spread-inference.ts';
 export type { SpreadOrigin } from './spreads/ladder.ts';
+export { battleOrigins } from './spreads/battle-forme.ts';
 export { calcEvs, calcIvs, evBudget } from './spreads/ev-budget.ts';
 export { fieldOf } from './spreads/observation-read.ts';
 export { poweredMove } from './spreads/powered-move.ts';
@@ -70,5 +72,5 @@ export { applyTeamSheetToInfo } from './team-sheets.ts';
 export type {
   ReplayData, PokemonSnapshot, SideSnapshot, FieldSnapshot, TurnSnapshot, DamageObservation,
   HiddenPowerEvidence, SpeedOrderObservation, RaceSpeedEffects, KnowledgeSource, StatId, PokemonEvs, PokemonMoveInfo,
-  PokemonFieldInfo, PokemonEvsInfo, RevealedPokemonInfo, OpponentTeamInfo, LoggedHit, HitParty,
+  PokemonFieldInfo, PokemonEvsInfo, RevealedPokemonInfo, OpponentTeamInfo, LoggedHit, HitParty, BlockScene, StruggleReading,
 } from './types.ts';

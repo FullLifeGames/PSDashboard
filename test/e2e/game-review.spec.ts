@@ -134,7 +134,7 @@ for (const game of GAMES) {
     for (const mark of marked.filter(text => text !== '')) expect(named, `the tooltip lists ${mark}`).toContain(mark);
     await expect(page.getByRole('button', { name: /Let it play out/ })).toBeEnabled();
 
-    await panel.getByRole('button', { name: 'Back to the main line' }).click();
+    await page.locator('.ps-line-chip button', { hasText: 'Main line' }).click();
     await expect(review).toBeVisible();
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
     await expect(panel.getByRole('button', { name: /← Game report/ })).toHaveCount(0);

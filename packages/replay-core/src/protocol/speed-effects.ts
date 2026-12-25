@@ -64,9 +64,10 @@ export function speedPointOf(state: ParserState): SpeedPoint {
 
 const sameEffects = (a: RaceSpeedEffects, b: RaceSpeedEffects) => JSON.stringify(a) === JSON.stringify(b);
 
-/** `mon`'s distinct effects at the turn's start and at `seen`, and whether it was lowered there. */
+/** `mon`'s distinct effects at the sorts up to `seen` (Gen 8 on: before every move, sim `runAction`), and if lowered */
 export function raceEffects(state: ParserState, mon: Pokemon | null | undefined, seen: SpeedPoint): { effects?: RaceSpeedEffects[]; lowered: boolean } {
-  const points = mon ? [state.turnStart.get(mon), seen.get(mon)] : [];
+  const sorts = state.genNum >= 8 ? [seen] : [state.turnStart, seen];
+  const points = mon ? sorts.map(point => point.get(mon)) : [];
   const entries: RaceSpeedEffects[] = [];
   for (const point of points) {
     const effects = point?.effects ?? {};

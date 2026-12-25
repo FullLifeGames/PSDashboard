@@ -1,7 +1,8 @@
-import { toId } from '@fulllifegames/replay-core';
+import { toId, type RulesDex } from '@fulllifegames/replay-core';
 import type { SimBattle, SimPokemon } from './types.ts';
 import { takeBodyOut } from './team-order.ts';
 import { sameBodyForme } from './body-forme.ts';
+import { isRelayedLine } from './relayed-move.ts';
 
 
 interface FreshEntry {
@@ -206,11 +207,12 @@ function liveStarts(battle: SimBattle, events: readonly string[]): ProtocolStart
 
 // `queue.willMove` for duration handlers (Taunt, Encore: +1 turn if the body already moved): a move or `|cant|`
 // of the body after the start line; a `[from]` move takes no queue place, a locked move does.
-function moveStillToCome(events: readonly string[], start: ProtocolStart): boolean {
+function moveStillToCome(events: readonly string[], start: ProtocolStart, dex: RulesDex): boolean {
   const prefix = `p${start.sideIdx + 1}${String.fromCharCode(97 + start.slot)}:`;
-  return events.slice(start.index + 1).some(line => {
+  return events.some((line, at) => {
     const [, tag, ident] = line.split('|');
-    if ((tag !== 'move' && tag !== 'cant') || !ident?.startsWith(prefix)) return false;
+    if (at <= start.index || (tag !== 'move' && tag !== 'cant') || !ident?.startsWith(prefix)) return false;
+    if (tag === 'cant') return !isRelayedLine(events, at, dex);
     const from = line.match(/\|\[from\]([^|]*)/)?.[1];
     return !from || from === 'lockedmove';
   });
@@ -258,7 +260,7 @@ export function playProtocolStarts(battle: SimBattle, events: readonly string[],
   for (const start of liveStarts(battle, events)) {
     const body = battle.sides[start.sideIdx].active[start.slot];
     if (!body || body.fainted || body.hp <= 0) continue;
-    if (!body.volatiles[start.id]) changed = startVolatile(battle, body, start, start.index < residualAt, moveStillToCome(events, start)) || changed;
+    if (!body.volatiles[start.id]) changed = startVolatile(battle, body, start, start.index < residualAt, moveStillToCome(events, start, battle.dex)) || changed;
     const state = body.volatiles[start.id];
     if (start.stat && state && state['bestStat'] !== start.stat) {
       state['bestStat'] = start.stat;

@@ -67,6 +67,24 @@ describe('useScrollFade', () => {
     expect(more(list)).toBeNull();
   });
 
+  test('across, the mark follows the columns that remain to the right', () => {
+    stubObservers();
+    const sideways = { scrollLeft: 0, clientWidth: 300, scrollWidth: 800 };
+    function Wide() {
+      const attach = useScrollFade('x');
+      return <div ref={element => {
+        if (element) for (const key of Object.keys(sideways) as (keyof typeof sideways)[]) Object.defineProperty(element, key, { configurable: true, get: () => sideways[key] });
+        attach(element);
+      }} />;
+    }
+    const { container } = render(<Wide />);
+    const table = container.firstElementChild as HTMLElement;
+    expect(more(table)).toBe('true');
+    sideways.scrollLeft = 500;
+    fireEvent.scroll(table);
+    expect(more(table)).toBeNull();
+  });
+
   test('lets go of the observers with the list', () => {
     const observers = stubObservers();
     const { unmount } = render(<Probe />);

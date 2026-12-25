@@ -6,7 +6,9 @@ import { lineHistory } from '../../../src/lib/line-history';
 import { lineAnchor } from '../../../src/lib/line-view';
 import { doublesLine, singlesLine } from '../fixtures/lines';
 
-function appWith(variationSpan: { startTurn: number; length: number } | null) {
+function appWith(variationSpan: { startTurn: number; length: number } | null, offer: { startTurn: number; turns: number } | null = null) {
+  const kept = { offer, release: vi.fn(), forget: vi.fn() };
+  const markPlayed = vi.fn();
   const restoreVariation = vi.fn().mockResolvedValue(undefined);
   const followNextTip = vi.fn();
   const setVariationScores = vi.fn();
@@ -14,11 +16,11 @@ function appWith(variationSpan: { startTurn: number; length: number } | null) {
   const setPlayOutNotice = vi.fn();
   const setPrefs = vi.fn();
   const app = {
-    board: { deviation: { restoreVariation }, timeline: { variationSpan, followNextTip, setVariationScores } },
+    board: { kept, deviation: { restoreVariation }, timeline: { variationSpan, followNextTip, setVariationScores } },
     transients: { setPendingConfirm, setPlayOutNotice },
-    ctx: { evaluation: { prefs: { depth: 1, samples: 1, tera: 'auto' }, setPrefs } },
+    ctx: { branch: { markPlayed }, evaluation: { prefs: { depth: 1, samples: 1, tera: 'auto' }, setPrefs } },
   } as unknown as AppController;
-  return { app, restoreVariation, followNextTip, setVariationScores, setPendingConfirm, setPlayOutNotice, setPrefs };
+  return { app, restoreVariation, followNextTip, setVariationScores, setPendingConfirm, setPlayOutNotice, setPrefs, kept, markPlayed };
 }
 
 describe('usePlayLine', () => {
@@ -35,6 +37,18 @@ describe('usePlayLine', () => {
     expect(stub.setVariationScores).toHaveBeenCalledWith([]);
     expect(stub.setPlayOutNotice).toHaveBeenCalledWith(null);
     expect(stub.setPrefs).not.toHaveBeenCalled();
+  });
+
+  test('while a kept variation is offered, the click asks first; the yes releases it and the played line is kept', async () => {
+    const stub = appWith(null, { startTurn: 11, turns: 13 });
+    const { result } = renderHook(() => usePlayLine(stub.app));
+    act(() => result.current.onPlay(singlesLine, 20));
+    expect(stub.restoreVariation).not.toHaveBeenCalled();
+    expect(result.current.confirm!.message).toBe('Play this line from turn 20: replace the existing variation from turn 11 (13 turns)?');
+    await act(async () => result.current.confirm!.proceed());
+    expect(stub.kept.release).toHaveBeenCalledTimes(1);
+    expect(stub.restoreVariation).toHaveBeenCalledTimes(1);
+    expect(stub.markPlayed).toHaveBeenCalledTimes(1);
   });
 
   test('a doubles line restores with its replacement entry', () => {

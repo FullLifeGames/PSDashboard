@@ -4,6 +4,7 @@ import type { Battle, PokemonSet } from '@pkmn/sim';
 import { buildTeamsFromReplay, getBranchSimulatorFormat, parseReplayLogWithObservations } from '@fulllifegames/replay-core';
 import { buildChoiceLockContext } from '../src/choice-lock';
 import { reconstructBranchRuntime } from '../src/branch-engine';
+import { loadSimMods } from '../src/forward/sim-mods';
 import { collectForcedSwitchSpecies, parseTurnBlocks } from '../src/branch/protocol-choices';
 import { rulesDex } from '@fulllifegames/replay-core';
 
@@ -142,5 +143,46 @@ describe('the sim brings the body the protocol shows', () => {
     const { runtime, seen } = await boundaries(replay, teams, [2], battle => switchIns(simBlock(battle, 2), 'p1b'));
     expect(runtime.choiceErrors.count).toBe(0);
     expect(seen.get(2)).toEqual(['Heatran']);
+  });
+
+  test.each([
+    ['[Gen 9] Doubles OU', 'gen9doublesou'], ['[Gen 9] VGC 2026 Reg I', 'gen9vgc2026regi'], ['[Gen 9 Champions] VGC 2026 Reg M-B', 'gen9championsvgc2026regmb'],
+  ])('two teammates pivot in one turn, the slower species first: the built sets keep the order, and each pivot brings its own body: %s', async (tier, formatid) => {
+    await loadSimMods(formatid);
+    const usage = (species: string, nature: string, spe: number, moves: string[]) => ({
+      species, rawCount: 1000, abilities: [], items: [], moves: moves.map(value => ({ value, probability: 0.9, sourceDetail: 'u' })),
+      spreads: [{ value: '', nature, evs: { hp: 252 - spe, atk: 252, def: 0, spa: 0, spd: 4, spe }, probability: 0.5, sourceDetail: 'u' }],
+    });
+    const lines = [
+      '|gametype|doubles', '|player|p1|Alice||', '|player|p2|Bob||', '|gen|9', `|tier|${tier}`,
+      ...['Scizor, L50, M', 'Basculegion, L50, M', 'Incineroar, L50, M', 'Garchomp, L50, M'].map(name => `|poke|p1|${name}|`),
+      ...['Snorlax, L50, M', 'Slowbro, L50, M', 'Blastoise, L50, M', 'Venusaur, L50, M'].map(name => `|poke|p2|${name}|`), '|start',
+      '|switch|p1a: Scizor|Scizor, L50, M|100/100', '|switch|p1b: Basculegion|Basculegion, L50, M|100/100',
+      '|switch|p2a: Snorlax|Snorlax, L50, M|100/100', '|switch|p2b: Slowbro|Slowbro, L50, M|100/100',
+      '|turn|1',
+      '|move|p1a: Scizor|U-turn|p2a: Snorlax', '|-damage|p2a: Snorlax|80/100',
+      '|switch|p1a: Garchomp|Garchomp, L50, M|100/100|[from] U-turn',
+      '|move|p1b: Basculegion|Flip Turn|p2a: Snorlax', '|-damage|p2a: Snorlax|60/100',
+      '|switch|p1b: Scizor|Scizor, L50, M|100/100|[from] Flip Turn',
+      '|move|p2a: Snorlax|Amnesia|p2a: Snorlax', '|-boost|p2a: Snorlax|spd|2',
+      '|move|p2b: Slowbro|Calm Mind|p2b: Slowbro', '|-boost|p2b: Slowbro|spa|1', '|-boost|p2b: Slowbro|spd|1',
+      '|upkeep', '|turn|2',
+    ];
+    const replay = { id: 'synthetic-teammate-pivots', format: tier, formatid, players: ['Alice', 'Bob'], log: lines.join('\n') };
+    const { observations, speedOrders } = parseReplayLogWithObservations(replay.log);
+    const usageStats = {
+      format: 'test', month: 'm', source: 's',
+      pokemon: {
+        scizor: usage('Scizor', 'Adamant', 0, ['U-turn', 'Bullet Punch', 'Protect', 'Swords Dance']),
+        basculegion: usage('Basculegion', 'Adamant', 252, ['Flip Turn', 'Aqua Jet', 'Protect', 'Last Respects']),
+      },
+    };
+    const teams = buildTeamsFromReplay(replay.log, { observations, speedOrders, usageStats });
+    const { runtime, seen } = await boundaries(replay, teams, [2], battle => {
+      const lines = simBlock(battle, 2);
+      return { first: lines.find(line => line.startsWith('|move|'))?.split('|')[3], p1a: switchIns(lines, 'p1a'), p1b: switchIns(lines, 'p1b') };
+    });
+    expect(runtime.choiceErrors.count).toBe(0);
+    expect(seen.get(2)).toEqual({ first: 'U-turn', p1a: ['Garchomp'], p1b: ['Scizor'] });
   });
 });

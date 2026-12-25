@@ -33,6 +33,7 @@ export const splitCombinedLabel = (label: string): string[] => {
 };
 
 function slotMatches(choicePart: string, labelPart: string, action: PlayedAction): boolean {
+  if (action.caughtBy) return choicePart.startsWith('switch ');
   if (action.kind === 'switch') return labelPart === `→ ${action.species ?? action.name}`;
   // A pivot pair ("move uturn > switch 4") must bring in the Pokémon chosen; target unknown: any pair of the move.
   if (action.pivotTarget && choicePart.includes(' > ') &&
@@ -54,7 +55,7 @@ export function findPlayedOption<T extends { choice: string; label: string }>(
   slots: (PlayedAction | null)[] | undefined,
 ): T | null {
   const actions = (slots ?? []).filter((action): action is PlayedAction => action !== null);
-  if (actions.length === 0) return null;
+  if (actions.length === 0 || actions.some(action => action.caughtBy)) return null;
   return options.find(option => {
     const choiceParts = option.choice.split(',').map(part => part.trim());
     if (choiceParts.length !== actions.length) return false;
@@ -112,7 +113,7 @@ export function matchPlayedSlots(
   const exact = findPlayedOption(options, slots);
   if (exact) return { played: exact, partial: false };
   const consistent = findConsistentOptions(options, slots);
-  if (consistent.length === 0 || !slots?.some(action => action === null)) {
+  if (consistent.length === 0 || !slots?.some(action => action === null || action.caughtBy)) {
     return { played: null, partial: false };
   }
   const played = withinBounds(consistent, slots, bounds).reduce((a, b) => (b.ev > a.ev ? b : a));
@@ -128,7 +129,8 @@ export function noChoiceSlots(played: PlayedTurn | null | undefined, side: 'p1' 
   const ended = slots.flatMap((action, slot): NoChoiceSlot[] =>
     action === null && !played?.fell?.[side]?.[slot] && played?.ended?.[side]?.[slot] ? [{ slot, reason: 'ended' }] : []);
   const named = missing - fell.length >= ended.length ? [...fell, ...ended] : fell;
-  return named.slice(0, Math.max(0, missing)).sort((a, b) => a.slot - b.slot);
+  const caught = slots.flatMap((action, slot): NoChoiceSlot[] => (action?.caughtBy ? [{ slot, reason: 'caught', move: action.caughtBy }] : []));
+  return [...named.slice(0, Math.max(0, missing)), ...caught].sort((a, b) => a.slot - b.slot);
 }
 
 export function heldSlots(played: PlayedTurn | null | undefined, side: 'p1' | 'p2'): HeldSlot[] {
@@ -170,7 +172,8 @@ export function referenceForSide(
 }
 
 export const hiddenSlots = (side: Pick<SideAnalysis, 'playedSlots' | 'noChoiceSlots'>): number =>
-  Math.max(0, (side.playedSlots?.filter(action => action === null).length ?? 1) - (side.noChoiceSlots?.length ?? 0));
+  Math.max(0, (side.playedSlots?.filter(action => action === null).length ?? 1) -
+    (side.noChoiceSlots?.filter(entry => entry.reason !== 'caught').length ?? 0));
 
 /** The played line rests on a stand-in: a singles body KO'd before it acted, or a doubles slot with no action. */
 export const standsIn = (side: Pick<SideAnalysis, 'neverActed' | 'noChoiceSlots'>): boolean =>
@@ -290,7 +293,7 @@ export function matchPlayedChoice(
   side: 'p1' | 'p2',
   action: PlayedAction | null,
 ): RankedChoice | null {
-  if (!action) return null;
+  if (!action || action.caughtBy) return null;
   const options = result.perSide[side];
   // The matrix lists a pivot ONLY as pairs ("move uturn > switch 2"): an exact-choice lookup would miss it.
   if (action.kind === 'move') return findPlayedOption(options, [action]);

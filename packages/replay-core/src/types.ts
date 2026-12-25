@@ -211,7 +211,7 @@ export interface SpeedOrderObservation {
   /** The mover was transformed: it raced on this Pokémon's Speed with its own item (Transform copies stats). */
   firstCopied?: { side: 'p1' | 'p2'; species: string };
   secondCopied?: { side: 'p1' | 'p2'; species: string };
-  /** The mover's effects at the turn's start and at the first mover's action (one entry if equal); absent if none. */
+  /** The mover's effects at the first mover's action, up to Gen 7 also at the turn's start; absent if none. */
   firstSpeed?: RaceSpeedEffects[];
   secondSpeed?: RaceSpeedEffects[];
   /** Trick Room stood at the turn's start and at both actions: the slower Speed moved first. */
@@ -309,6 +309,32 @@ export interface LoggedHit {
 /** A set move the log proves without naming it: an attack of `type` (Z or Max move) or a status move (Max Guard). */
 export type OpenMove = { kind: 'attack'; type: string } | { kind: 'status' };
 
+/** What stood on a body when it chose, as the log shows it: the simulator reads from it which moves were blocked. */
+export interface BlockScene {
+  item?: string;
+  ability?: string;
+  /** The first move since it came in or got its item: a Choice item locks it into this one. */
+  first?: string;
+  last?: string;
+  acted?: boolean;
+  ateBerry?: boolean;
+  effects?: { id: string; move?: string }[];
+  fields?: string[];
+  /** Conditions on a foe (Imprison) and the moves that foe showed. */
+  foeEffects?: string[];
+  foeMoves?: string[];
+}
+
+/** One logged Struggle: every move of the set was blocked, by what the log shows or by a Choice lock. */
+export interface StruggleReading {
+  /** The item ids whose lock into `scene.first` explains it. */
+  locks: string[];
+  /** Nothing the log shows explains it: the item is one of `locks`. */
+  lockOnly?: true;
+  scene: BlockScene;
+  blockedMoveIds: string[];
+}
+
 /** What the app knows of one Pokemon of a side, each field with its knowledge source. */
 export interface RevealedPokemonInfo {
   species: string;
@@ -340,6 +366,7 @@ export interface RevealedPokemonInfo {
   noGender?: boolean;
   /** Values DISPROVEN by protocol evidence (toId'd); rule-outs beat guesses, never revealed, manual or sheet values. */
   ruledOut?: { abilities: string[]; items: string[] };
+  struggles?: StruggleReading[];
   hits?: LoggedHit[];
   /**
    * A body the log never showed, guessed from the format's teammate statistics because `|teamsize|` says the side has
@@ -351,4 +378,6 @@ export interface RevealedPokemonInfo {
 /** The team info of one side: its Pokemon, each with its knowledge sources. */
 export interface OpponentTeamInfo {
   pokemon: RevealedPokemonInfo[];
+  /** The Item Clause of the game: how many bodies may hold one item; absent without the clause. */
+  itemLimit?: number;
 }

@@ -150,8 +150,8 @@ function PSReplayFrameDocument({
   });
   const lastReportedTurnRef = useTurnReports(onTurnChange, blobUrl);
   useSideReports(iframeRef, onSideChange);
-  useSeekTurn({ iframeRef, seekTurn: frameSeekTurn, lastTurn, autoPlay, blobUrl, liveUpdates, lastReportedTurnRef });
-  useSeekRequests(iframeRef, seekRequest);
+  const requestedRef = useSeekRequests(iframeRef, seekRequest);
+  useSeekTurn({ iframeRef, seekTurn: frameSeekTurn, lastTurn, autoPlay, blobUrl, liveUpdates, lastReportedTurnRef, requestedRef });
   const viewerFailed = useViewerFailed(iframeRef, blobUrl);
   useLiveAppend({ iframeRef, liveUpdates, reloadKey, blobUrl, documentLog, log, seekTurn, liveAppendMode, liveAppendTurn });
 
@@ -163,7 +163,7 @@ function PSReplayFrameDocument({
       <iframe
         ref={iframeRef}
         src={blobUrl}
-        onLoad={() => onFrameLoad(iframeRef.current, followRef, frameSeekTurn, !!autoPlay)}
+        onLoad={() => onFrameLoad(iframeRef.current, followRef, liveUpdates && requestedRef.current ? undefined : frameSeekTurn, !!autoPlay)}
         style={{
           width: '100%',
           height: `var(--ps-frame-h, ${height}px)`,

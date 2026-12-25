@@ -1,14 +1,24 @@
-import { type SmogonUsageStats, toId } from '@fulllifegames/replay-core';
+import { type SmogonUsageStats, toId, usageForGame } from '@fulllifegames/replay-core';
 import { dataPkmnStatsUrl, parseSmogonChaosStats } from './smogon/stats-parse';
-import { nationalDexDoublesFormat, ouFallbackFormat, vgcYearFormat } from './smogon/format-fallback';
+import { nationalDexDoublesFormat, nationalDexFiles, ouFallbackFormat, vgcYearFormat } from './smogon/format-fallback';
 import { fetcherMemo } from './smogon/fetcher-memo';
 import { withSmogonFallback, type SmogonFetch } from './smogon/hosts';
+import { loadReplayMods } from './replay-mods';
 
 export type { SmogonUsageStats } from '@fulllifegames/replay-core';
 export { parseSmogonChaosStats, parseSpread } from './smogon/stats-parse';
 export { alternativeItems, fillUsageMoves, getSpeciesUsageSet } from '@fulllifegames/replay-core';
 
-const usageCacheOf = fetcherMemo<Promise<SmogonUsageStats | null>>();
+const usageCacheOf = fetcherMemo<Promise<SmogonUsageStats[]>>();
+const gameStats = new WeakMap<SmogonUsageStats[], Map<string, SmogonUsageStats | null>>();
+
+async function statsOfGame(files: SmogonUsageStats[], formatId: string): Promise<SmogonUsageStats | null> {
+  await loadReplayMods({ formatid: formatId });
+  const byFormat = gameStats.get(files) ?? new Map<string, SmogonUsageStats | null>();
+  gameStats.set(files, byFormat);
+  if (!byFormat.has(formatId)) byFormat.set(formatId, usageForGame(files, formatId));
+  return byFormat.get(formatId) ?? null;
+}
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';
 
@@ -25,7 +35,7 @@ export function buildSmogonStatsUrls(
   formatId: string | undefined,
 ): { month: string; format: string; url: string }[] {
   const format = getSmogonStatsFormat(formatId);
-  const candidates = [format];
+  const candidates = [format, ...nationalDexFiles(format)];
   const gen = format.match(/^gen\d+/)?.[0];
   if (gen) {
     // A file does not list every species: VGC fills from the doubles ladder, all from the gen's OU, banned from Ubers.
@@ -44,8 +54,8 @@ async function fetchCandidates(
   formatId: string | undefined,
   fetcher: SmogonFetch,
   signal: AbortSignal | undefined,
-): Promise<{ stats: SmogonUsageStats | null; answered: boolean }> {
-  const results: SmogonUsageStats[] = [];
+): Promise<{ files: SmogonUsageStats[]; answered: boolean }> {
+  const files: SmogonUsageStats[] = [];
   let answered = true;
   for (const candidate of buildSmogonStatsUrls(formatId)) {
     try {
@@ -55,7 +65,7 @@ async function fetchCandidates(
         continue;
       }
       const payload = await response.json();
-      results.push(parseSmogonChaosStats(payload, {
+      files.push(parseSmogonChaosStats(payload, {
         format: candidate.format,
         month: candidate.month,
       }));
@@ -64,20 +74,19 @@ async function fetchCandidates(
       answered = false;
     }
   }
-  const [primary, ...fallbacks] = results;
-  if (!primary) return { stats: null, answered };
-  for (const fallback of fallbacks) {
-    for (const [id, entry] of Object.entries(fallback.pokemon)) {
-      primary.pokemon[id] ??= entry;
-    }
-  }
-  return { stats: primary, answered };
+  return { files, answered };
 }
+
+interface UsageOptions { now?: Date; signal?: AbortSignal; fetcher?: typeof fetch }
 
 export async function fetchSmogonUsageStats(
   formatId: string | undefined,
-  options?: { now?: Date; signal?: AbortSignal; fetcher?: typeof fetch },
+  options?: UsageOptions,
 ): Promise<SmogonUsageStats | null> {
+  return statsOfGame(await usageFiles(formatId, options), formatId || 'gen9ou');
+}
+
+function usageFiles(formatId: string | undefined, options: UsageOptions | undefined): Promise<SmogonUsageStats[]> {
   const format = getSmogonStatsFormat(formatId);
   const usageCache = usageCacheOf(options?.fetcher);
   const cacheKey = `${format}:${options?.now?.toISOString() ?? 'latest'}`;
@@ -85,14 +94,14 @@ export async function fetchSmogonUsageStats(
   if (cached) {
     // A joined load that another caller aborts is not this caller's answer; the memo dropped it, so ask again.
     return cached.catch(error => {
-      if (isAbort(error) && !options?.signal?.aborted) return fetchSmogonUsageStats(formatId, options);
+      if (isAbort(error) && !options?.signal?.aborted) return usageFiles(formatId, options);
       throw error;
     });
   }
 
   const fetcher = withSmogonFallback((options?.fetcher ?? fetch) as SmogonFetch);
   const outcome = fetchCandidates(formatId, fetcher, options?.signal);
-  const request = outcome.then(result => result.stats);
+  const request = outcome.then(result => result.files);
   usageCache.set(cacheKey, request);
   // Only an answer is memoized: an abort or a failure leaves it empty, a 404 from every source stays.
   const forget = () => {

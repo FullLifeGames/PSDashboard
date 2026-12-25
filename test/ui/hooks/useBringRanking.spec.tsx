@@ -1,20 +1,20 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { PokemonSet } from '@pkmn/sim';
-import type { BringMeter, BringRanking, BringRankingRequest } from '@fulllifegames/eval-engine';
+import type { BringMeter, BringRanking, BringRankingRequest, EvalResult } from '@fulllifegames/eval-engine';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import type { AppController } from '../../../src/hooks/useAppController';
 import { useBringRanking } from '../../../src/hooks/useBringRanking';
 import { turnCacheKey } from '../../../src/hooks/useEvalView';
 import { bringStoreKey, type StoredBringRanking } from '../../../src/lib/eval-cache-store';
 
-interface Call { request: BringRankingRequest; ruleset: string; signal: AbortSignal; onMeter: (meter: BringMeter) => void; onPartial: (ranking: BringRanking) => void; finish: (ranking: BringRanking) => void; fail: (error: Error) => void }
+interface Call { leads?: EvalResult | null; request: BringRankingRequest; ruleset: string; signal: AbortSignal; onMeter: (meter: BringMeter) => void; onPartial: (ranking: BringRanking) => void; finish: (ranking: BringRanking) => void; fail: (error: Error) => void }
 const calls: Call[] = [];
 const disposed = vi.fn();
 
 vi.mock('../../../src/lib/eval/worker-client', () => ({
   EvalWorkerClient: class {
-    bringRanking(request: BringRankingRequest, ruleset: string, handlers: Pick<Call, 'signal' | 'onMeter' | 'onPartial'>) {
+    bringRanking(request: BringRankingRequest, ruleset: string, handlers: Pick<Call, 'leads' | 'signal' | 'onMeter' | 'onPartial'>) {
       return new Promise<BringRanking>((resolve, reject) => {
         calls.push({ request, ruleset, ...handlers, finish: resolve, fail: reject });
       });
@@ -87,14 +87,16 @@ describe('useBringRanking', () => {
     expect(result.current.offered).toEqual({ p1: offered, p2: offered });
   });
 
-  test.each([['VGC', 'gen9vgc2025regg', 4], ['Battle Stadium Singles', 'gen9bssregi', 3]])('%s: a click starts the job for one side with the whole teams and the engine settings', async (_type, formatid, count) => {
+  test.each([['VGC', 'gen9vgc2025regg', 4], ['Battle Stadium Singles', 'gen9bssregi', 3]])('%s: a click starts the job for one side with the whole teams, the engine settings and the Turn 0 result', async (_type, formatid, count) => {
     const worlds = [world(['a0', 'a1', 'a2', 'a3'].slice(0, count), ['b0', 'b1', 'b2', 'b3'].slice(0, count))];
-    const { result } = renderHook(() => useBringRanking(app({ count, worlds }), REPLAY('g3', formatid), true));
+    const leads: EvalResult = { score: 0.1, interval: 0, depthCompleted: 2, perSide: { p1: [], p2: [] }, leadsPlayed: true };
+    const { result } = renderHook(() => useBringRanking(app({ count, worlds }), REPLAY('g3', formatid), true, leads));
     await flush();
     act(() => result.current.start('p2'));
     await flush();
     expect(calls).toHaveLength(1);
     expect(calls[0].ruleset).toBe('vgc');
+    expect(calls[0].leads).toBe(leads);
     expect(calls[0].request).toMatchObject({ side: 'p2', count, tera: true, sleepClause: false, always: [0], foe: [{ list: ['a0', 'a1', 'a2', 'a3'].slice(0, count), guessed: 0, weight: 1 }] });
     expect(calls[0].request.teams.p1).toHaveLength(6);
     expect(result.current.runs.p2).toMatchObject({ status: 'running', meter: null, ranking: null });

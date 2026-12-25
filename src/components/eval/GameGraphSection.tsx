@@ -87,7 +87,6 @@ function ReplacementNote({ analysis, graph, playerNames }: { analysis: TurnAnaly
 interface TurnViewProps {
   report?: GameReport | null;
   onBackToReport: () => void;
-  onBackToMain?: () => void;
   result: EvalResult | null;
   currentTurn: number;
   graph: EvalGraphState;
@@ -108,9 +107,6 @@ interface TurnViewProps {
   reviewOpen?: boolean;
   onReviewToggle?: (open: boolean) => void;
 }
-
-const backToMainTitle = (): string =>
-  `The game report and the Game review show on the main line. Same as Main line in the Line selector`;
 
 const showHead = (box: HTMLElement | null) => box?.querySelector('.ps-eval-analysis-row')?.scrollIntoView({ block: 'nearest' });
 
@@ -162,7 +158,7 @@ function TurnCards({ leadAnalysis, analysis, playerNames, reads, onPickChoice, o
 }
 
 function TurnView(props: TurnViewProps & { wantedRef: Wanted }) {
-  const { report, onBackToReport, onBackToMain, result, currentTurn, graph, analyzeTurn, hasAnalyzeTurn } = props;
+  const { report, onBackToReport, result, currentTurn, graph, analyzeTurn, hasAnalyzeTurn } = props;
   return (
     <>
       {report && (
@@ -174,17 +170,6 @@ function TurnView(props: TurnViewProps & { wantedRef: Wanted }) {
           title="Back to the game report's cards"
         >
           ← Game report
-        </button>
-      )}
-      {!report && onBackToMain && (
-        <button
-          type="button"
-          className="ps-btn"
-          style={{ padding: '1px 6px', fontSize: 10, marginTop: 4 }}
-          onClick={onBackToMain}
-          title={backToMainTitle()}
-        >
-          Back to the main line
         </button>
       )}
       {!result && currentTurn >= 1 && graph.evalErrors[currentTurn - 1] && (

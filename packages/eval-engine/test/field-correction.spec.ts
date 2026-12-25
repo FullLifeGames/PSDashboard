@@ -70,6 +70,16 @@ describe('field correction', () => {
     expect(battle.field.terrainState.duration).toBeUndefined();
   });
 
+  test.each([['singles', 'gen9customgame'], ['doubles', 'gen9doublescustomgame']])('%s: a rule of the format survives the correction', (_type, format) => {
+    const team = [mon('Amoonguss', ['Spore']), mon('Blissey', ['Splash']), mon('Snorlax', ['Splash'])];
+    const battle = new Battle({
+      formatid: `${format}@@@Sleep Clause Mod,Freeze Clause Mod` as never, seed: '1,2,3,4',
+      p1: { name: 'A', team: Teams.pack(team) }, p2: { name: 'B', team: Teams.pack(team) },
+    });
+    correctBattleFromSnapshot(battle, snapshotOf(battle, {}));
+    expect(Object.keys(battle.field.pseudoWeather)).toEqual(['sleepclausemod', 'freezeclausemod']);
+  });
+
   test('a snapshot without weatherState still corrects the weather', () => {
     const battle = battleOf([mon('Blissey', ['Splash'])], [mon('Blissey', ['Splash'])]);
     expect(() => correctBattleFromSnapshot(battle, snapshotOf(battle, { weather: 'Sun' }))).not.toThrow();

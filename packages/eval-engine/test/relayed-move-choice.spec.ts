@@ -1,15 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import type { Battle, PokemonSet } from '@pkmn/sim';
-import { rulesDex } from '@fulllifegames/replay-core';
+import { formatRules, rulesDex } from '@fulllifegames/replay-core';
 import { getMainChoice, parseTurnBlocks } from '../src/branch/protocol-choices';
 import { isRelayedMoveLine, moveLineSource } from '../src/branch/relayed-move';
 import { loadSimMods } from '../src/forward/sim-mods';
-import { mon, RULES, stableLog, sweepSelection, type Mode, type Rules } from './dice-fixtures';
+import { parsePlayedActions, parsePlayedActionsDoubles, type PlayedTurn } from '../src/played';
+import { CHAMPIONS, mon, RULES, stableLog, sweepSelection, type Mode, type Rules } from './dice-fixtures';
 import { dexOfRules, SWEEP_CASES, type DexMove } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
 
-// `|move|` lines with `|[from] <effect>` are no click: Magic Bounce, Dancer, Magic Coat, Snatch relay another move.
-// A lock continuation (`lockedmove`) and a move run early under its own click (Pursuit) are the body's click.
 await loadSimMods('gen9championsou');
 
 const DEX = rulesDex(9);
@@ -57,12 +56,32 @@ function play(battle: Battle, clicks: Clicks): void {
   if (!battle.choose('p1', clicks.p1) || !battle.choose('p2', clicks.p2)) throw new Error(`refused "${clicks.p1}" / "${clicks.p2}"`);
 }
 
-interface Played { events: string[]; choice: string; accepted: boolean; same: boolean; relayed: string[]; kept: string[] }
+interface Played { clicked: string; events: string[]; choice: string; accepted: boolean; same: boolean; relayed: string[]; kept: string[]; parsed: PlayedTurn }
+
+const playedOf = (rules: Rules, mode: Mode, events: string[]): PlayedTurn => {
+  const game = formatRules(mode === 'singles' ? rules.singles : rules.doubles!);
+  return mode === 'singles' ? parsePlayedActions(events, game) : parsePlayedActionsDoubles(events, game);
+};
+
+const holderAction = (played: PlayedTurn) => (played.p2Slots ? played.p2Slots[0] : played.p2);
+
+function expectOwnClick(result: Played, dex: ReturnType<typeof dexOfRules>, clicked: string, where: string): void {
+  // A click whose move is disabled by then (Gravity on Splash) is Struggle to the simulator.
+  const name = result.events.some(entry => entry.startsWith('|-activate|p2a') && entry.includes('|move: Struggle')) ? 'Struggle' : dex.moves.get(clicked).name;
+  const action = holderAction(result.parsed);
+  const seen = `${where}: ${result.events.filter(entry => entry.includes('p2a')).join(' ; ')}`;
+  expect(action?.name ?? name, seen).toBe(name);
+  if (result.events.some(entry => entry.startsWith('|move|p2a') && entry.split('|')[3] === name && !moveLineSource(entry))) expect(action?.name, seen).toBe(name);
+}
 
 function roundTrip(scene: Scene): Played | null {
   const dex = dexOfRules(scene.rules);
   const original = build(scene);
-  if (!scene.turns.every(clicks => original.choose('p1', clicks.p1) && original.choose('p2', clicks.p2))) return null;
+  let clicked = '';
+  if (!scene.turns.every(clicks => {
+    clicked = original.sides[1].active[0]!.moveSlots[0].id;
+    return original.choose('p1', clicks.p1) && original.choose('p2', clicks.p2);
+  })) return null;
   const last = scene.turns.length;
   const events = parseTurnBlocks(publicLines(original).join('\n')).turns.find(turn => turn.turn === last)!.preUpkeep;
   const board = build(scene);
@@ -71,7 +90,7 @@ function roundTrip(scene: Scene): Played | null {
   const accepted = board.choose('p2', choice) && board.choose('p1', scene.turns[last - 1].p1);
   const sourced = events.filter(entry => entry.startsWith('|move|p2') && moveLineSource(entry));
   return {
-    events, choice, accepted, same: accepted && stableLog(board) === stableLog(original),
+    clicked, events, choice, accepted, same: accepted && stableLog(board) === stableLog(original), parsed: playedOf(scene.rules, scene.mode, events),
     relayed: sourced.filter(entry => isRelayedMoveLine(entry, dex)).map(entry => moveLineSource(entry)!),
     kept: sourced.filter(entry => !isRelayedMoveLine(entry, dex)).map(entry => moveLineSource(entry)!),
   };
@@ -164,6 +183,7 @@ describe('the sweep: every Dex ability and move that can write a move line for a
         const result = roundTrip(scene(rules, mode, probe.p1, holder, [probe.click]));
         if (!result) return;
         expect(result.same, `${name} ${label} vs ${probe.label}: "${result.choice}" for ${result.events.filter(entry => entry.startsWith('|move|p2')).join(' ; ')}`).toBe(true);
+        expectOwnClick(result, dex, result.clicked, `${name} ${label} vs ${probe.label}`);
         result.relayed.forEach(source => seen.relayed.add(dex.abilities.get(source.replace(/^ability: /, '')).exists ? 'ability' : source));
         result.kept.forEach(source => seen.kept.add(source));
       };
@@ -194,6 +214,7 @@ describe('the sweep: every Dex ability and move that can write a move line for a
         const result = roundTrip(sceneOf);
         if (!result) continue;
         expect(result.same, `${name} lock ${move.id}: "${result.choice}" for ${result.events.filter(entry => entry.startsWith('|move|p2')).join(' ; ')}`).toBe(true);
+        expectOwnClick(result, dex, move.id, `${name} lock ${move.id}`);
         result.kept.forEach(source => seen.kept.add(source));
         result.relayed.forEach(source => seen.relayed.add(source));
       }
@@ -206,6 +227,115 @@ describe('the sweep: every Dex ability and move that can write a move line for a
       }
       expect([...seen.relayed].filter(source => source !== 'ability' && source !== 'Magic Coat' && source !== 'Snatch'), `${name}: nothing else is skipped`).toEqual([]);
       if (rules.generation >= 3) expect(seen.kept.has('lockedmove'), `${name}: a lock continuation was played and kept, seen ${[...seen.relayed]} / ${[...seen.kept]}`).toBe(lockedIn.length > 0);
+    }, 300_000);
+  }
+});
+
+describe('a copy that is stopped is no click', () => {
+  const dancer = (rules: Rules, moves: string[]) => holderOf(rules, moves, 'Dancer');
+  const turns = (mode: Mode, aimedOwn: boolean): Clicks[] => [
+    { p1: clickOf(mode, true), p2: holderClick(mode, aimedOwn) },
+    { p1: mode === 'singles' ? 'move 2' : 'move 2, move 1', p2: holderClick(mode, aimedOwn) },
+  ];
+
+  for (const mode of ['singles', 'doubles'] as const) {
+    const rules = RULES[8];
+
+    test(`${mode}: Taunt stops the copy of Swords Dance; the own Pound is the action`, () => {
+      const result = roundTrip(scene(rules, mode, ['taunt', 'swordsdance'], dancer(rules, ['pound', 'swordsdance']), turns(mode, true)))!;
+      expect(result.events.filter(entry => entry.startsWith('|cant|p2a'))).toEqual(['|cant|p2a: Snorlax|move: Taunt|Swords Dance']);
+      expect(holderAction(result.parsed)).toMatchObject({ kind: 'move', name: 'Pound' });
+      expect(result.parsed.prevented).toBeUndefined();
+      expect(result.parsed.held).toBeUndefined();
+      expect(result.same, result.choice).toBe(true);
+    });
+
+    test(`${mode}: after a copy that ran, the own cant settles the slot`, () => {
+      const result = roundTrip(scene(rules, mode, ['revelationdance'], dancer(rules, ['focuspunch']), [{ p1: clickOf(mode, true), p2: holderClick(mode, true) }]))!;
+      expect(result.relayed).toEqual(['ability: Dancer']);
+      expect(result.events.filter(entry => entry.startsWith('|cant|p2a'))).toHaveLength(1);
+      expect(result.parsed.held?.p2?.[0]?.named).toBe('Focus Punch');
+      expect(result.same, result.choice).toBe(true);
+    });
+  }
+
+  test('singles: a sleeping Dancer: the own cant settles the slot after the copy\'s', () => {
+    const result = roundTrip(scene(RULES[8], 'singles', ['spore', 'swordsdance'], dancer(RULES[8], ['pound']), turns('singles', false)))!;
+    expect(result.events.filter(entry => entry.startsWith('|cant|p2a'))).toEqual(['|cant|p2a: Snorlax|slp', '|cant|p2a: Snorlax|slp']);
+    expect(result.parsed).toMatchObject({ p2: null, prevented: { p2: 'slp' } });
+    expect(result.same, result.choice).toBe(true);
+  });
+
+  test('doubles: a sleeping Dancer whose own cant ends the turn keeps its place behind the foes', () => {
+    const rules = RULES[8];
+    const played = scene(rules, 'doubles', ['spore'], dancer(rules, ['pound', 'circlethrow']), [{ p1: 'move 1 1, move 1', p2: 'move 2 1, move 1' }]);
+    played.p1[0] = mon(rules, { species: 'Dragapult', moves: ['spore'], gender: 'M' });
+    played.p1[1] = mon(rules, { species: 'Jolteon', moves: ['swordsdance'] });
+    played.p2[1] = mon(rules, { species: 'Vaporeon', moves: ['shelltrap'], gender: 'M' });
+    const result = roundTrip(played)!;
+    expect(result.events.filter(entry => entry.startsWith('|cant|p2a'))).toHaveLength(2);
+    expect(result.same, `${result.choice}: ${result.events.join(' ; ')}`).toBe(true);
+  });
+
+  test('doubles: Taunt before the dance stops the copy and the own Splash: the own cant settles the slot', () => {
+    const rules = RULES[8];
+    const played = scene(rules, 'doubles', ['taunt'], dancer(rules, ['splash', 'swordsdance']), [{ p1: 'move 1 1, move 1', p2: 'move 1, move 1' }]);
+    played.p1[1] = mon(rules, { species: 'Blissey', moves: ['swordsdance'] });
+    const result = roundTrip(played)!;
+    expect(result.events.filter(entry => entry.startsWith('|cant|p2a'))).toHaveLength(2);
+    expect(result.parsed.held?.p2?.[0]?.named).toBe('Splash');
+    expect(result.same, result.choice).toBe(true);
+  });
+
+  for (const rules of [RULES[8], CHAMPIONS]) {
+    test(`${rules.name} singles: a bounced Stealth Rock before the own Pound`, () => {
+      const result = roundTrip(scene(rules, 'singles', ['stealthrock'], holderOf(rules, ['pound'], 'Magic Bounce'), [{ p1: 'move 1', p2: 'move 1' }]))!;
+      expect(result.relayed).toEqual(['ability: Magic Bounce']);
+      expect(holderAction(result.parsed)).toMatchObject({ kind: 'move', name: 'Pound' });
+    });
+  }
+
+  test('a bounced Parting Shot sends the holder out: the switch is no click', () => {
+    const rules = RULES[8];
+    const battle = battleOf(rules.singles, [mon(rules, { species: 'Pikachu', moves: ['partingshot'] }), mon(rules, { species: 'Blissey', moves: ['splash'] })],
+      [holderOf(rules, ['pound'], 'Magic Bounce'), mon(rules, { species: 'Vaporeon', moves: ['splash'] })]);
+    play(battle, { p1: 'move 1', p2: 'move 1' });
+    expect(battle.choose('p2', 'switch 2')).toBe(true);
+    const events = parseTurnBlocks(publicLines(battle).join('\n')).turns[0].preUpkeep;
+    expect(playedOf(rules, 'singles', events)).toMatchObject({ p2: null, prevented: { p2: 'forced' } });
+  });
+
+  const stops = (rules: Rules, move: DexMove): boolean => {
+    const dex = dexOfRules(rules);
+    const id = move.volatileStatus ?? move.status ?? move.pseudoWeather ?? move.secondary?.volatileStatus ?? move.id;
+    const condition = dex.conditions.get(id);
+    return ['onBeforeMove', 'onFoeBeforeMove'].some(handler => handler in condition);
+  };
+
+  for (const { rules, mode, name } of SWEEP_CASES.filter(entry => entry.rules.generation >= 7)) {
+    test(`${name}: every move that can stop a move, before a dance`, () => {
+      const dex = dexOfRules(rules);
+      const stoppers = dex.moves.all().filter(move => move.exists && !move.isZ && !move.isMax && move.gen <= dex.gen
+        && (move.isNonstandard === null || move.isNonstandard === undefined || move.isNonstandard === 'Past') && stops(rules, move));
+      let copiesStopped = 0;
+      for (const stopper of stoppers) {
+        for (const dance of ['swordsdance', 'revelationdance']) {
+          for (const own of ['pound', 'splash']) {
+            const aimed = own === 'pound';
+            const click = turns(mode, aimed);
+            click[0].p1 = clickOf(mode, AIMED.has(stopper.target));
+            const result = roundTrip(scene(rules, mode, [stopper.id, dance], dancer(rules, [own]), click));
+            if (!result) continue;
+            const where = `${name} ${stopper.id} before ${dance}, own ${own}`;
+            expectOwnClick(result, dex, own, where);
+            expect(result.same, `${where}: "${result.choice}" for ${result.events.join(' ; ')}`).toBe(true);
+            const copyAt = result.events.findIndex(entry => entry.startsWith('|-activate|p2a: Snorlax|ability: Dancer'));
+            const next = result.events.slice(copyAt + 1).find(entry => /^\|(move|cant)\|p2a/.test(entry));
+            if (copyAt >= 0 && next?.startsWith('|cant|')) copiesStopped++;
+          }
+        }
+      }
+      expect(copiesStopped, `${name}: copies were stopped`).toBeGreaterThan(0);
     }, 300_000);
   }
 });

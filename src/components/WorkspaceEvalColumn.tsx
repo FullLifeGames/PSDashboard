@@ -8,11 +8,11 @@ import { resultPositionLabel } from './eval/turn-copy';
 import { BattleStatsPanel } from './BattleStatsPanel';
 import type { AppController } from '../hooks/useAppController';
 import { gameTipTurn } from '../hooks/useNewGame';
-import { idleTip } from './game-tip';
+import { idleTip, variationPanelOpen } from './game-tip';
 import { variationBoardShares } from '../lib/variation-shares';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import { useLinesHost } from '../hooks/usePlayLine';
-import { mainLineTarget } from './timeline-target';
+import { playOutProps } from './play-out-props';
 
 interface WorkspaceColumnProps {
   app: AppController;
@@ -44,12 +44,6 @@ function idleReads(app: AppController, viewingVariation: boolean, resultTag: str
 
 function useVariationShares(history: AppController['ctx']['branch']['history'], variationSpan: { startTurn: number } | null) {
   return useMemo(() => (variationSpan ? variationBoardShares(history, variationSpan.startTurn) : []), [history, variationSpan]);
-}
-
-function backToMain(app: AppController, viewingVariation: boolean): ((cardTurn: number | null) => void) | undefined {
-  if (!viewingVariation || !app.analysis.gameReport) return undefined;
-  const { viewTurn, maxTurn, navigateTo } = app.board.timeline;
-  return cardTurn => navigateTo(cardTurn === null ? mainLineTarget(viewTurn, maxTurn) : mainLineTarget(cardTurn, maxTurn));
 }
 
 function stoppedDepth(stopped: StoppedRun | null, shown: { live: boolean; status: EvalStatus; matches: boolean }, result: EvalResult | null): number | null {
@@ -112,38 +106,18 @@ function EvalSection({ app, replayData }: WorkspaceColumnProps) {
       {...analysisPropsFor(liveEvalView, analysisTurn, app.analysis)}
       doubles={replayGameType === 'doubles'}
       openTurn={app.ctx.newGame.record ? gameTipTurn(app.ctx.newGame.record) : null}
-      onBackToMain={backToMain(app, reads.viewingVariation)}
     />
   );
 }
 
 export function WorkspaceEvalColumn({ app, replayData }: WorkspaceColumnProps) {
   const { evalAvailable } = app.engine.evalView;
-  const { playOut, playOutNotice, fastPlayOut, setFastPlayOut } = app.transients;
-  const { viewTurn, viewT0, variationSpan, viewingVariation, atEndPosition, atVariationEnd } = app.board.timeline;
-  const { branchPreparing } = app.board.deviation;
-  const { usageStats, setAssumptions } = app.ctx.smogon;
-  const { startPlayOut, stopPlayOut, watchFrom } = app.engine.playOutControls;
   const { statsP1Info, statsP2Info } = app.ctx.knowledge;
+  const playOut = variationPanelOpen(app) ? null : playOutProps(app);
   return (
     <div className="ps-main-right">
       {evalAvailable && <EvalSection app={app} replayData={replayData} />}
-      {evalAvailable && (
-        <PlayOutBar
-          playOut={playOut}
-          playOutNotice={playOutNotice}
-          hasVariation={variationSpan !== null}
-          ended={viewingVariation ? atVariationEnd : atEndPosition}
-          viewTurn={viewTurn}
-          atTurnZero={viewT0}
-          startDisabled={branchPreparing || usageStats.loading || setAssumptions.loading}
-          fastPlayOut={fastPlayOut}
-          onStartPlayOut={startPlayOut}
-          onStopPlayOut={stopPlayOut}
-          onWatchFrom={watchFrom}
-          onFastPlayOutChange={setFastPlayOut}
-        />
-      )}
+      {playOut && <PlayOutBar {...playOut} />}
       <BattleStatsPanel
         replayData={replayData}
         p1Info={statsP1Info}

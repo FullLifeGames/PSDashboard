@@ -1,4 +1,5 @@
 import type { RulesDex } from '../rules-dex.ts';
+import type { Blow } from '../sim-ask/effect-refusal.ts';
 
 type ItemHandler = (this: never, ...args: never[]) => unknown;
 export type SelfItem = { onAfterMoveSecondarySelf?: ItemHandler };
@@ -98,6 +99,22 @@ export function spentByHit(dex: RulesDex): string[] {
   return ids;
 }
 
+function shiftedType(dex: RulesDex, abilityId: string, moveName: string): string {
+  const { onModifyType, onModifyMove } = dex.abilities.get(abilityId) as unknown as Partial<Record<'onModifyType' | 'onModifyMove', ItemHandler>>;
+  const move = dex.getActiveMove(moveName);
+  for (const handler of [onModifyType, onModifyMove]) {
+    try {
+      handler?.call({ dex } as never, move as never, { volatiles: {} } as never);
+    } catch {
+      continue;
+    }
+  }
+  return move.type;
+}
+
+export const typesUnder = (dex: RulesDex, moveName: string, abilities: Iterable<string>): string[] =>
+  [...new Set([dex.moves.get(moveName).type as string, ...[...abilities].map(ability => shiftedType(dex, ability, moveName))])];
+
 export function kindShifters(dex: RulesDex): ReadonlySet<string> {
   let ids = shifters.get(dex);
   if (!ids) {
@@ -117,4 +134,43 @@ export function kindShifters(dex: RulesDex): ReadonlySet<string> {
     shifters.set(dex, ids);
   }
   return ids;
+}
+
+const ANSWER = /^on(Damage|SourceModifyDamage)$/;
+const answerers = new WeakMap<RulesDex, ReadonlyMap<string, readonly [string, ItemHandler][]>>();
+
+/** The legal items with a handler inside the damage of a hit; Generation 4's Focus Sash keeps it on its condition. */
+export function hitAnswerers(dex: RulesDex): ReadonlyMap<string, readonly [string, ItemHandler][]> {
+  let found = answerers.get(dex);
+  if (!found) {
+    const handlers = (item: object) => [item, (item as { condition?: object }).condition ?? {}]
+      .flatMap(entry => Object.entries(entry).filter(([key, value]) => ANSWER.test(key) && typeof value === 'function')) as [string, ItemHandler][];
+    const legal = dex.items.all().filter(item => item.exists && item.gen <= dex.gen && !item.isNonstandard);
+    found = new Map(legal.map(item => [item.id as string, handlers(item)] as const).filter(([, list]) => list.length > 0));
+    answerers.set(dex, found);
+  }
+  return found;
+}
+
+/** Whether the item's handler may answer the hit, and by being eaten; a throw reads as yes: the twin decides. */
+export function mayAnswerHit(dex: RulesDex, itemId: string, type: string, { full, lethal, typeMod }: Blow): { answers: boolean; eaten: boolean } {
+  const said = { answers: false, eaten: false };
+  const hp = full ? 100 : 50;
+  const damage = lethal ? hp : 1;
+  const target = {
+    hp, maxhp: 100, baseMaxhp: 100, volatiles: {}, getMoveHitData: () => ({ typeMod: typeMod ?? 0 }),
+    useItem: () => (said.answers = true), eatItem: () => (said.answers = said.eaten = true),
+  };
+  const battle = { dex, gen: dex.gen, effect: {}, effectState: {}, add: () => true, debug: () => undefined, chainModify: () => damage, randomChance: () => false };
+  const move = { effectType: 'Move', type, flags: {} };
+  for (const [event, handler] of hitAnswerers(dex).get(itemId) ?? []) {
+    const args = event === 'onDamage' ? [damage, target, {}, move] : [damage, {}, target, move];
+    try {
+      const left = handler.apply(battle as never, args as never[]);
+      if (typeof left === 'number' && left < damage) said.answers = true;
+    } catch {
+      said.answers = true;
+    }
+  }
+  return said;
 }

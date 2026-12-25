@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { BringRankingRequest, BringWorld, StaticRuleset } from '@fulllifegames/eval-engine';
+import type { BringRankingRequest, BringWorld, EvalResult, StaticRuleset } from '@fulllifegames/eval-engine';
 import { getBranchSimulatorFormat, type ReplayData } from '@fulllifegames/replay-core';
 import type { AppController } from './useAppController';
 import type { BringListHost, BringListRun, BringSide } from '../lib/bring-list-host';
@@ -57,12 +57,13 @@ interface Answering {
   request: BringRankingRequest;
   key: string;
   ruleset: StaticRuleset;
+  leads: EvalResult | null;
   controller: AbortController;
   client(): EvalWorkerClient;
   update(change: (run: BringListRun) => BringListRun): void;
 }
 
-async function answer({ request, key, ruleset, controller, client, update }: Answering): Promise<void> {
+async function answer({ request, key, ruleset, leads, controller, client, update }: Answering): Promise<void> {
   let shown = -1;
   try {
     const kept = await loadStoredBringRanking(key);
@@ -73,6 +74,7 @@ async function answer({ request, key, ruleset, controller, client, update }: Ans
     }
     const ranking = await client().bringRanking(request, ruleset, {
       signal: controller.signal,
+      leads,
       onPartial: partial => update(run => ({ ...run, ranking: partial })),
       onMeter: meter => {
         const mark = (meter.pass === 'first' ? 0 : 1000) + Math.round((100 * meter.done) / Math.max(1, meter.total));
@@ -90,7 +92,7 @@ async function answer({ request, key, ruleset, controller, client, update }: Ans
 }
 
 /** The Turn 0 bring ranking: one job per player on workers of its own, kept in the evaluation store. */
-export function useBringRanking(app: AppController, replayData: ReplayData, enabled: boolean): BringListHost {
+export function useBringRanking(app: AppController, replayData: ReplayData, enabled: boolean, leads: EvalResult | null = null): BringListHost {
   const { snapshots } = app.ctx.replay;
   const { setsFingerprint } = app.ctx.knowledge;
   const { effectiveRuleset } = app.engine.evalView;
@@ -131,10 +133,10 @@ export function useBringRanking(app: AppController, replayData: ReplayData, enab
     put(side, () => ({ status: 'running', request, meter: null, ranking: null }));
     const key = bringStoreKey(turnCacheKey(replayData.id, 0, snapshots.length, setsFingerprint), effectiveRuleset, request);
     void answer({
-      request, key, ruleset: effectiveRuleset, controller, client: () => (clientRef.current ??= new EvalWorkerClient()),
+      request, key, ruleset: effectiveRuleset, leads, controller, client: () => (clientRef.current ??= new EvalWorkerClient()),
       update: change => put(side, run => (run ? change(run) : run), call),
     });
-  }, [requests, unavailable, runs, put, replayData.id, snapshots.length, setsFingerprint, effectiveRuleset]);
+  }, [requests, unavailable, runs, put, replayData.id, snapshots.length, setsFingerprint, effectiveRuleset, leads]);
 
   const stop = useCallback((side: BringSide) => {
     aborts.current[side]?.abort();

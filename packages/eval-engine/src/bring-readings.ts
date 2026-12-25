@@ -5,13 +5,11 @@ import { serializePreviewPosition } from './branch/state.ts';
 import { trimTeamsToBring } from './branch/team-order.ts';
 import { bringSets, type BringMeter, type BringRankingRequest, type BringReading, type BringShare } from './bring-ranking.ts';
 import { loadSimMods } from './forward/sim-mods.ts';
-import { leadSpeciesOf } from './leads.ts';
+import { LEAD_TIE_MARGIN, leadSpeciesOf } from './leads.ts';
 import { solveMatrixGame } from './rank.ts';
 import type { StaticRuleset } from './score/weights.ts';
 import { createLocalExecutor } from './search/position.ts';
 import type { EvalCellJob, EvalSettings } from './types.ts';
-
-const CLOSE_LEAD = 0.02;
 
 type BringGame = Pick<BringRankingRequest, 'side' | 'count' | 'format' | 'teams' | 'tera' | 'sleepClause'>;
 type ForeignList = BringRankingRequest['foe'][number];
@@ -94,7 +92,7 @@ function readingOf(share: BringShare, set: number, bodies: number[], games: SetG
   if (share.pass === 'first') return reading;
   const [best, ...rest] = [...leads].sort((a, b) => b.value - a.value);
   const leadOf = (lead: LeadValue) => named(lead.positions.map(position => bodies[position]));
-  return { ...reading, lead: leadOf(best), close: rest.filter(lead => best.value - lead.value <= CLOSE_LEAD).map(leadOf) };
+  return { ...reading, lead: leadOf(best), close: rest.filter(lead => best.value - lead.value <= LEAD_TIE_MARGIN).map(leadOf) };
 }
 
 /** Reads a share's sets, each its own matrix game of leads; `onReading` fires per set, `onMeter` per cell. */

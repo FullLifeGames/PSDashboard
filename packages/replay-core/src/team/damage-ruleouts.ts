@@ -1,7 +1,7 @@
 import type { SmogonUsageStats } from '../smogon/stats-types.ts';
 import { getSpeciesSetAssumption, type SmogonSetAssumptions } from '../smogon/sets-lookup.ts';
 import { getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
-import { enrichPokemonInfo, enrichTeamInfo, itemSetValue, unknownField } from '../team-info.ts';
+import { enrichTeamInfo, itemSetValue, unknownField } from '../team-info.ts';
 import type { OpponentTeamInfo, RevealedPokemonInfo } from '../types.ts';
 import { toId } from '../ids.ts';
 
@@ -17,11 +17,9 @@ export interface DefenderRole {
 /** The judge's signature: ids of the candidate items that a logged hit refutes (dealt, or with a role, taken). */
 export type ItemDamageJudge = (holder: RevealedPokemonInfo, candidates: string[], teams: SideInfos, role?: DefenderRole) => string[];
 
-// Revealed, manual and sheet items are proof.
 const itemOpen = (info: RevealedPokemonInfo) =>
   info.item.source === 'guessed' || info.item.source === 'unknown' || info.item.value === '(has item)';
 
-/** Every item the build could play: each option of each published set, the usage items, the current guess. */
 export function itemCandidates(
   info: RevealedPokemonInfo, usageStats: SmogonUsageStats | null | undefined, setAssumptions: SmogonSetAssumptions | null | undefined,
 ): string[] {
@@ -39,20 +37,18 @@ interface JudgeContext {
   judge: ItemDamageJudge;
 }
 
-function judged(
-  raw: RevealedPokemonInfo, enriched: RevealedPokemonInfo, ctx: JudgeContext, side: 'p1' | 'p2', hpTypeResolver?: HpTypeResolver,
-): RevealedPokemonInfo {
-  if (!itemOpen(raw)) return enriched;
+function judged(raw: RevealedPokemonInfo, enriched: RevealedPokemonInfo, ctx: JudgeContext, side: 'p1' | 'p2'): RevealedPokemonInfo {
+  if (!itemOpen(raw)) return raw;
   const known = raw.ruledOut?.items ?? [];
   const candidates = itemCandidates(enriched, ctx.usageStats, ctx.setAssumptions);
   const role: DefenderRole = { side, attackerItems: mon => itemCandidates(mon, ctx.usageStats, ctx.setAssumptions) };
   const dealt = raw.hits?.length ? ctx.judge(raw, candidates, ctx.first) : [];
-  const refuted = [...new Set([...dealt, ...ctx.judge(raw, candidates, ctx.first, role)])].filter(id => !known.includes(id));
-  if (refuted.length === 0) return enriched;
-  // A guess of the inference itself (the Boots tell) that a hit refutes leaves the item open again.
+  // A tell (a guess with its reason) is the log's own evidence; a miss rests on the defender's guessed spread.
+  const told = raw.item.source === 'guessed' && raw.item.sourceDetail ? toId(itemSetValue(raw.item.value)) : '';
+  const refuted = [...new Set([...dealt, ...ctx.judge(raw, candidates, ctx.first, role)])].filter(id => !known.includes(id) && id !== told);
+  if (refuted.length === 0) return raw;
   const item = refuted.includes(toId(itemSetValue(raw.item.value))) ? unknownField() : raw.item;
-  const ruledOut = { abilities: raw.ruledOut?.abilities ?? [], items: [...known, ...refuted] };
-  return enrichPokemonInfo({ ...raw, item, ruledOut }, ctx.usageStats, ctx.setAssumptions, hpTypeResolver);
+  return { ...raw, item, ruledOut: { abilities: raw.ruledOut?.abilities ?? [], items: [...known, ...refuted] } };
 }
 
 /** Both sides enriched as `enrichTeamInfo` does; a judge rules out open items against the other side's first pass. */
@@ -70,8 +66,10 @@ export function enrichTeamInfos(
   // The judge comes in as a function: this module stays free of the calculator, which the app's entry chunk reaches.
   if (!judge) return first;
   const ctx: JudgeContext = { first, usageStats, setAssumptions, judge };
-  const side = (id: 'p1' | 'p2'): OpponentTeamInfo => ({
-    pokemon: raw[id].pokemon.map((mon, index) => judged(mon, first[id].pokemon[index], ctx, id, hpTypeResolvers[id])),
-  });
+  const side = (id: 'p1' | 'p2'): OpponentTeamInfo => {
+    const pokemon = raw[id].pokemon.map((mon, index) => judged(mon, first[id].pokemon[index], ctx, id));
+    const same = pokemon.every((mon, index) => mon === raw[id].pokemon[index]);
+    return same ? first[id] : enrichTeamInfo({ ...raw[id], pokemon }, usageStats, setAssumptions, hpTypeResolvers[id]);
+  };
   return { p1: side('p1'), p2: side('p2') };
 }

@@ -8,8 +8,8 @@ type Props = Parameters<typeof TimelineBar>[0];
 function props(overrides: Partial<Props> = {}): Props {
   return {
     viewT0: false, viewTurn: 3, viewLine: 'main', variationSpan: null, maxTurn: 10, endSnapshotTurn: null,
-    atEndPosition: false, viewingVariation: false, branching: false,
-    onNavigate: vi.fn(), onGraphSelectLine: vi.fn(), onDiscard: vi.fn(), ...overrides,
+    atEndPosition: false, viewingVariation: false,
+    onNavigate: vi.fn(), onGraphSelectLine: vi.fn(), ...overrides,
   };
 }
 
@@ -26,8 +26,6 @@ describe('TimelineBar', () => {
     expect(positionLabel()).toBe('T3/10');
     fireEvent.change(slider, { target: { value: '7' } });
     expect(wired.onNavigate).toHaveBeenCalledWith({ turn: 7, line: 'main' });
-    expect(screen.queryByRole('button', { name: 'Discard variation' })).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Line selector' })).toBeNull();
   });
 
   test('the bar is always there: the title, the slider, and no "Branch Here" button', () => {
@@ -70,7 +68,7 @@ describe('TimelineBar', () => {
   test('the ended tip of a variation reads End and the total counts played turns', () => {
     const ended = props({
       viewTurn: 7, maxTurn: 5, variationSpan: { startTurn: 4, length: 3 }, viewingVariation: true, viewLine: 'variation',
-      branching: true, variationEnded: true,
+      variationEnded: true,
     });
     const { rerender } = render(<TimelineBar {...ended} />);
     expect(positionLabel()).toBe('End');
@@ -82,38 +80,24 @@ describe('TimelineBar', () => {
     expect(positionLabel()).toBe('T7/7');
   });
 
-  test('a variation adds the gold stripe, the line chips, and the discard button', async () => {
-    const wired = props({ viewTurn: 5, variationSpan: { startTurn: 4, length: 3 }, viewingVariation: true, viewLine: 'variation', branching: true });
-    render(<TimelineBar {...wired} />);
+  test('a variation adds the gold stripe and widens nothing inside the replay; its controls stand in the panel', () => {
+    render(<TimelineBar {...props({ viewTurn: 5, variationSpan: { startTurn: 4, length: 3 }, viewingVariation: true, viewLine: 'variation' })} />);
     expect(screen.getByRole('slider')).toHaveAttribute('max', '10');
     expect(screen.getByTitle('Variation: turns 4 to 7')).toBeInTheDocument();
     expect(positionLabel()).toBe('T5/10');
-
-    const chips = screen.getByRole('group', { name: 'Line selector' });
-    expect(chips.querySelector('.on-vari')).toHaveTextContent('Variation');
-    await userEvent.click(screen.getByRole('button', { name: 'Main line' }));
-    expect(wired.onNavigate).toHaveBeenCalledWith({ turn: 5, line: 'main' });
-    await userEvent.click(screen.getByRole('button', { name: 'Variation' }));
-    expect(wired.onNavigate).toHaveBeenLastCalledWith({ turn: 5, line: 'variation' });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Discard variation' }));
-    expect(wired.onDiscard).toHaveBeenCalledTimes(1);
-  });
-
-  test('an idle game tip keeps the slider and shows no stripe, no line chips and no Discard variation', () => {
-    render(<TimelineBar {...props({ viewTurn: 5, maxTurn: 4, variationSpan: { startTurn: 4, length: 1 }, viewingVariation: true, viewLine: 'variation', branching: true, idle: true })} />);
-    expect(screen.getByRole('slider')).toHaveAttribute('max', '5');
-    expect(screen.getByRole('slider')).toHaveValue('5');
-    expect(screen.queryByTitle(/^Variation: turns/)).toBeNull();
     expect(screen.queryByRole('group', { name: 'Line selector' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Discard variation' })).toBeNull();
   });
 
-  test('a variation past the replay end widens the slider; the chip clamps into the covered turns', async () => {
-    const wired = props({ viewTurn: 2, variationSpan: { startTurn: 9, length: 4 }, maxTurn: 10 });
-    render(<TimelineBar {...wired} />);
+  test('an idle game tip keeps the slider and shows no stripe', () => {
+    render(<TimelineBar {...props({ viewTurn: 5, maxTurn: 4, variationSpan: { startTurn: 4, length: 1 }, viewingVariation: true, viewLine: 'variation', idle: true })} />);
+    expect(screen.getByRole('slider')).toHaveAttribute('max', '5');
+    expect(screen.getByRole('slider')).toHaveValue('5');
+    expect(screen.queryByTitle(/^Variation: turns/)).toBeNull();
+  });
+
+  test('a variation past the replay end widens the slider', () => {
+    render(<TimelineBar {...props({ viewTurn: 2, variationSpan: { startTurn: 9, length: 4 }, maxTurn: 10 })} />);
     expect(screen.getByRole('slider')).toHaveAttribute('max', '13');
-    await userEvent.click(screen.getByRole('button', { name: 'Variation' }));
-    expect(wired.onNavigate).toHaveBeenCalledWith({ turn: 10, line: 'variation' });
   });
 });

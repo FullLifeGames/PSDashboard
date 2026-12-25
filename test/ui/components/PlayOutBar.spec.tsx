@@ -30,6 +30,17 @@ describe('PlayOutBar', () => {
     expect(screen.queryByText(/from turn 3/)).toBeNull();
   });
 
+  test('the title says what exists after the run: a variation to watch, or turns that joined a new game', () => {
+    const title = () => screen.getByRole('button', { name: /Let it play out/ }).getAttribute('title');
+    const { rerender } = render(<PlayOutBar {...props()} />);
+    expect(title()).toContain('The view stays on this turn');
+    expect(title()).toContain('press Watch');
+    rerender(<PlayOutBar {...props({ joinsGame: true })} />);
+    expect(title()).toContain('The view stays on this turn');
+    expect(title()).toContain('join the game');
+    expect(title()).not.toContain('Watch');
+  });
+
   test('at an ended position no play-out is offered', () => {
     render(<PlayOutBar {...props({ ended: true })} />);
     expect(screen.queryByRole('button', { name: /Let it play out/ })).toBeNull();
@@ -47,7 +58,7 @@ describe('PlayOutBar', () => {
   });
 
   test('after Stop with a turn in flight the bar says the engine ends the run after that turn and offers no second Stop', () => {
-    const wired = props({ playOut: { active: true, stopping: { text: 'Play-out stopped', navigated: false } }, fastPlayOut: true });
+    const wired = props({ playOut: { active: true, stopping: { text: 'Play-out stopped' } }, fastPlayOut: true });
     render(<PlayOutBar {...wired} />);
     expect(screen.getByText('Stopping: the engine finishes the turn in flight, then stops.')).toBeInTheDocument();
     expect(screen.queryByText(/Engine play-out running/)).toBeNull();

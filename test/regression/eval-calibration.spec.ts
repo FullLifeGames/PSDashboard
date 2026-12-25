@@ -9124,6 +9124,7 @@ interface Sample {
    * suspect-vs-control feature diagnosis. Observational only.
    */
   g?: number[];
+  versions?: number;
 }
 
 /** The root's decided-sweep side for the dump line (round 32), null when no sweep stands. */
@@ -9501,7 +9502,7 @@ describe.skipIf(!process.env.EVAL_CALIBRATION)('eval calibration against real re
           }
           if (readings.length === 0) continue;
           const { battle, serialized, faintedFraction, root } = readings[0];
-          const blended = blendReadings(readings);
+          const { score, gameValue, ...carried } = blendReadings(readings);
           const rating = replay.rating ?? null;
           const sample: Sample = {
             id,
@@ -9509,8 +9510,8 @@ describe.skipIf(!process.env.EVAL_CALIBRATION)('eval calibration against real re
             tranche: trancheOf.get(id) ?? 'unknown',
             phase: phaseOf(turn, maxTurn),
             gameType,
-            score: blended.score,
-            gameValue: blended.gameValue,
+            score,
+            gameValue,
             faintedFraction,
             p1Won,
             // Round 32 enabler for Q4: the root's decided-sweep side, so the
@@ -9521,10 +9522,10 @@ describe.skipIf(!process.env.EVAL_CALIBRATION)('eval calibration against real re
             lastPair: lastPairAt(battle),
             rating,
             quality: qualityOf(id, rating),
-            luckAgainstFavored: luckFlag(replay.log, turn, blended.score),
+            luckAgainstFavored: luckFlag(replay.log, turn, score),
             forcedWinMass: root.forcedWinMass,
             forcedWinTurns: root.forcedWinTurns,
-            ...(blended.g ? { g: blended.g } : {}),
+            ...carried,
           };
           samples.push(sample);
           await exportPosition(process.env.EVAL_CALIBRATION_POSITIONS, sample, serialized, livingTotal(battle), replaySettings);

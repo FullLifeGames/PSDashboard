@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { ReplayData } from '@fulllifegames/replay-core';
-import { dockReplays, fixturePath, installReplayEmbedCache, routeOfflineFixtures } from './helpers';
+import { dockReplays, fixturePath, installReplayEmbedCache, routeOfflineFixtures, startVariationAt } from './helpers';
 import { holdSmogon, routeSmogon } from './smogon-routes';
 import { failOnResizeLoops, lightEngine, loadDockReplay } from './dock-helpers';
 
@@ -49,6 +49,27 @@ for (const viewport of [{ width: 2560, height: 1290 }, { width: 1366, height: 76
     expect(facts.count, message).toBeGreaterThanOrEqual(3);
     expect(Math.max(...facts.tops), `the bar's children share one line ${message}`).toBeLessThan(Math.min(...facts.bottoms));
     if (facts.tagClipped) expect(facts.namesClipped, `the names stay whole while the tag clips ${message}`).toEqual([false, false]);
+  });
+}
+
+for (const [kind, id] of [['VGC', ID], ['Doubles OU', 'gen9doublesou-2693620934']] as const) {
+  test(`1280 px, ${kind}: with a variation open the format and both names stay whole`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await lightEngine(page);
+    await routeOfflineFixtures(page);
+    const replay = dockReplays.find(candidate => candidate.id === id)!;
+    await page.route('**/replay.pokemonshowdown.com/**', route => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ ...replay, format: FORMAT, players: PLAYERS }),
+    }));
+    await page.goto('/');
+    await loadDockReplay(page, id, 1);
+    await startVariationAt(page, 1);
+    await expect(page.locator('.ps-topbar-position')).toHaveText('Turn 2 · Variation');
+    await expect(page.locator('.ps-topbar-match')).not.toContainText(LOADING, { timeout: 30_000 });
+    const clipped = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.ps-topbar-match span')]
+      .filter(element => element.scrollWidth > element.clientWidth + 1).map(element => element.textContent));
+    expect(clipped, 'the spans of the match line that clip their text').toEqual([]);
   });
 }
 
@@ -270,9 +291,9 @@ test('390 px: the branch status, Game, Setup and the support links do not overla
   await page.goto('/');
   await loadDockReplay(page, 'gen9doublesou-2693620934', 1);
   await page.locator('.ps-execute-btn').click();
-  const status = page.locator('.ps-topbar-actions > span', { hasText: /^Variation tip/ });
+  const status = page.locator('.ps-topbar-actions > .ps-topbar-position');
   await expect(status).toBeVisible({ timeout: 90_000 });
-  await status.evaluate(element => { element.textContent = 'Variation tip: Turn 33'; });
+  await status.evaluate(element => { element.textContent = 'Turn 133 · Main line'; });
   const boxes = await page.evaluate(() => {
     const rect = (element: Element) => {
       const box = element.getBoundingClientRect();

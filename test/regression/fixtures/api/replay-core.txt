@@ -1,3 +1,4 @@
+type BlockScene
 type BringList
 type BringSide
 type CalcGeneration
@@ -50,6 +51,7 @@ type SpeedOrderObservation
 type SpreadCandidate
 type SpreadOrigin
 type StatId
+type StruggleReading
 type TurnSnapshot
 type TwinOptions
 type TwinSide
@@ -73,6 +75,7 @@ value alternativeItems
 value applyInferredSpreads
 value applyPastedTeam
 value applyTeamSheetToInfo
+value battleOrigins
 value broughtSpeciesFor
 value buildCalcPokemon
 value buildTeamsFromReplay
@@ -104,6 +107,7 @@ value formatRules
 value generatesTeam
 value generationsFor
 value getBranchSimulatorFormat
+value getItemUsageStats
 value getReplayBringCount
 value getReplayDisplayFormat
 value getReplayGameType
@@ -123,6 +127,7 @@ value isInferredItemDetail
 value isRuledOutItemDetail
 value isScreen
 value isSitrusBerry
+value isStruggle
 value itemSetValue
 value judgeItemsByDamage
 value logRules
@@ -164,5 +169,6 @@ value typedHiddenPowerId
 value umbrellaWeathers
 value undisguisedLog
 value unknownEvs
+value usageForGame
 value withHiddenPowerType
 value withStandIns

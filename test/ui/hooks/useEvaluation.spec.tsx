@@ -6,7 +6,7 @@ import { evalResult } from '../fixtures/eval-result';
 
 const script = vi.hoisted(() => ({
   evaluate: null as null | ((serialized: string, settings: EvalSettings, handlers?: { onProgress?(p: SearchProgress): void; onPartial?(r: EvalResult): void }) => Promise<EvalResult>),
-  calls: [] as { serialized: string; settings: EvalSettings }[],
+  calls: [] as { serialized: string; settings: EvalSettings; leads?: unknown }[],
   pairCalls: 0,
   cancelled: 0,
   disposed: 0,
@@ -15,8 +15,8 @@ const script = vi.hoisted(() => ({
 vi.mock('../../../src/lib/eval/worker-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../src/lib/eval/worker-client')>();
   class FakeEvalWorkerClient {
-    evaluate(serialized: string, settings: EvalSettings, handlers?: { onProgress?(p: SearchProgress): void; onPartial?(r: EvalResult): void }) {
-      script.calls.push({ serialized, settings });
+    evaluate(serialized: string, settings: EvalSettings, handlers?: { onProgress?(p: SearchProgress): void; onPartial?(r: EvalResult): void }, opts?: { leads?: unknown }) {
+      script.calls.push({ serialized, settings, ...(opts?.leads ? { leads: opts.leads } : {}) });
       if (!script.evaluate) throw new Error('no evaluate script');
       return script.evaluate(serialized, settings, handlers);
     }
@@ -431,25 +431,31 @@ describe('useEvaluation whole-game sweep', () => {
     expect((await sweepOf(true)).settings).toEqual([tree, tree, tree]);
   });
 
-  test('at the default an auto sweep runs early singles turns on the matrix with three draws, doubles on the tree, both leads on the d1s1 matrix', async () => {
+  test('at the default an auto sweep runs early singles turns on the matrix with three draws, doubles on the tree, and both play turn 1 for the leads with the pair that led', async () => {
     const tree = { depth: 1, samples: 1, mode: 'mcts' };
     const early = { depth: 1, samples: 3, mode: 'matrix' };
-    const sweepOf = async (doubles: boolean) => {
+    const sweepOf = async (doubles: boolean, prefs: Parameters<ReturnType<typeof useEvaluation>['setPrefs']>[0] = { ...matrixPrefs, mode: 'auto' }) => {
+      script.calls.length = 0;
+      const playedLeads = doubles ? { p1: ['Garchomp', 'Whimsicott'], p2: ['Kingambit', 'Sinistcha'] } : { p1: ['Garchomp'], p2: null };
       const preview = JSON.stringify({ preview: true, ...JSON.parse(doubles ? doublesPosition(0) : position(0)) });
       const { result } = renderHook(() => useEvaluation());
-      act(() => result.current.setPrefs({ ...matrixPrefs, mode: 'auto' }));
-      act(() => result.current.runGraphSweep({ ...sweepParams(turn => async () => position(turn - 1)), doubles, acquirePreview: async () => preview }));
+      act(() => result.current.setPrefs(prefs));
+      act(() => result.current.runGraphSweep({ ...sweepParams(turn => async () => position(turn - 1)), doubles, acquirePreview: async () => preview, playedLeads }));
       await waitFor(() => expect(result.current.graph.running).toBe(true));
       await waitFor(() => expect(result.current.graph.running).toBe(false), { timeout: 10_000 });
-      return { graph: result.current.graph, lead: script.calls.filter(call => call.serialized === preview).map(call => call.settings) };
+      return { graph: result.current.graph, lead: script.calls.filter(call => call.serialized === preview) };
     };
     const singles = await sweepOf(false);
     expect(singles.graph.settings).toEqual([early, early, tree]);
     expect(singles.graph.lead).not.toBeNull();
-    expect(singles.lead).toEqual([expect.objectContaining({ depth: 1, samples: 1, mode: 'matrix' })]);
+    expect(singles.lead).toEqual([expect.objectContaining({ settings: expect.objectContaining({ depth: 1, samples: 1, mode: 'matrix' }), leads: { p1: ['Garchomp'], p2: null } })]);
     const doubles = await sweepOf(true);
     expect(doubles.graph.settings).toEqual([tree, tree, tree]);
     expect(doubles.graph.lead).not.toBeNull();
-    expect(doubles.lead).toEqual([expect.objectContaining({ depth: 1, samples: 1, mode: 'matrix' })]);
+    expect(doubles.lead).toEqual([expect.objectContaining({ settings: expect.objectContaining({ depth: 1, samples: 1, mode: 'matrix' }), leads: { p1: ['Garchomp', 'Whimsicott'], p2: ['Kingambit', 'Sinistcha'] } })]);
+    for (const kind of [false, true]) expect((await sweepOf(kind, matrixPrefs)).lead.map(call => call.leads), 'a depth picked in Setup keeps its own matrix').toEqual([undefined]);
+    configureSearchBudget(parseSearchBudget('lead-played=0'));
+    onTestFinished(() => configureSearchBudget(null));
+    expect((await sweepOf(true)).lead.map(call => call.leads)).toEqual([undefined]);
   });
 });

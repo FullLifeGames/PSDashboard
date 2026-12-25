@@ -113,13 +113,19 @@ The bodies a player brought to a bring-limited game, fielded ones first, guesses
 The Turn 0 card's ranking of a player's bring sets against the opponent's bring list, with the lead and the two in the back for each row (`BringRanking`). It uses hindsight and gives no grade.
 _Avoid_: bring list (that is the bodies a player brought)
 
+**Quick look**:
+The value of a lead or a bring set read from the board at the start of turn 1, before anybody moves. It picks which ones get turn 1 played, and it never stands in one order with a played value (`RankedChoice.quickLook`).
+
 ### Lines and games
 
 **Main line**:
 The turns of the replay, or the turns played in a game. The pointer sits on the main line or on the variation.
 
 **Variation**:
-The one line the user plays from a turn of the main line, by a different choice, by a click on a line, or by Let it play out. At most one exists (ADR 0015). The top bar names the variation's last position its **tip** ("Variation tip: Turn 33"), whichever turn the slider shows; a game's main line has a tip too, its last played position. `Discard variation` asks first once the variation holds a played turn.
+The one line the user plays from a turn of the main line, by a different choice, by a click on a line, or by Let it play out. At most one exists (ADR 0015). Its last position is its **tip**; a game's main line has a tip too, its last played position. While a variation is open, one panel under the timeline holds its controls and its moves, and the top bar names the turn on screen and its line ("Turn 14 · Variation"). `Discard variation` asks first once the variation holds a played turn.
+
+**Kept variation**:
+The variation as the browser's storage holds it (`ps-replay-interceptor:variation:<id>`): the choices of every turn, no board. It is written after each played turn and offered under the timeline while that variation is not open (`Restore variation`, `Discard variation`). One per replay or game, for the 20 with the newest; a start that would replace it asks first.
 
 **Replacement**:
 The switch-in the simulator asks for in the middle of a turn: after a knockout, or after a pivot move such as U-turn, Flip Turn or Eject Button. The history list and a shared branch print it as its own row, "replacement (P1)", "replacement (P2)" or "replacement (both sides)", and it takes no turn of its own. The row's word is neutral because the sim does not say whether a knockout or a pivot move asked for it. While it is open, the evaluation card reads "Replacement after turn N" with the number the replay frame shows; the timeline and the card of the turn that follows count the position, "Turn N+1".
@@ -169,7 +175,7 @@ A game that starts in the app from two pasted teams and a format (a listed forma
 What a new game consists of (`NewGameRecord` in `src/lib/new-game/record.ts`): the format, both teams as the format's battle reads them, the player names, the seed, the header the format's battle wrote and every turn played, with the log lines of each finished turn. The app builds the game's replay data from the record's log, so every reader of a replay works on a game unchanged.
 
 **Saved game**:
-A game record in the browser's storage (`ps-replay-interceptor:game:<id>`). The game saves at Start and after every finished turn. Loading a replay or opening a saved game asks first while an open variation is not saved (`Discard variation`); a reload or the browser's back button drops such a variation without a question. The `Game` menu and the start page list the saved games, the three newest first with "Show all", with Open and Delete; the open game has no Delete. The 21st saved game first pushes out games without a played turn, then the oldest, and a notice names the game that went.
+A game record in the browser's storage (`ps-replay-interceptor:game:<id>`). The game saves at Start and after every finished turn. Loading a replay or opening a saved game asks first while an open variation is not saved (`Discard variation`); a reload or the browser's back button closes such a variation without a question, and the game offers it again (Kept variation). The `Game` menu and the start page list the saved games, the three newest first with "Show all", with Open and Delete; the open game has no Delete. The 21st saved game first pushes out games without a played turn, then the oldest, and a notice names the game that went.
 
 **Game seed**:
 The seed of the dice of a new game's simulator. Start draws a fresh one and shows it in the dialog, where "New seed" draws another and a typed or pasted seed is checked (four numbers or a sodium seed; an empty field means a fresh seed). The same seed, teams and choices roll the same dice. A variation of a game plays the game's own dice up to the change and what the seed gives after it. Saved rows and share links show the seed.

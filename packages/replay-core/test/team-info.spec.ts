@@ -31,7 +31,7 @@ const evidence = (over: Partial<CuratedEvidence>): CuratedEvidence => ({
 
 describe('selectCuratedSet: the item after a rule-out', () => {
   test('the set the log contradicts gives way, and its successor plays the most used allowed item, marked as a guess', () => {
-    const picked = selectCuratedSet([plot(), specs()], evidence({ ruledOutItems: ['leftovers'], usageItem: 'Grassy Seed' }));
+    const picked = selectCuratedSet([plot(), specs()], evidence({ ruledOutItems: ['leftovers'], usageItem: () => 'Grassy Seed' }));
     expect(picked?.moves.map(move => move.value)).toEqual(['Make It Rain', 'Shadow Ball', 'Power Gem', 'Trick']);
     expect(picked?.item?.value).toBe('Grassy Seed');
     expect(picked?.item?.sourceDetail).toBe('Leftovers ruled out, most used other item');
@@ -39,21 +39,21 @@ describe('selectCuratedSet: the item after a rule-out', () => {
 
   test('a guess the log supports comes before the usage majority (the Boots tell)', () => {
     const picked = selectCuratedSet([plot(), specs()], evidence({
-      ruledOutItems: ['leftovers'], guessedItem: 'Heavy-Duty Boots', usageItem: 'Grassy Seed',
+      ruledOutItems: ['leftovers'], guessedItem: 'Heavy-Duty Boots', usageItem: () => 'Grassy Seed',
     }));
     expect(picked?.item?.value).toBe('Heavy-Duty Boots');
   });
 
   test('a guess the log rules out is no replacement', () => {
     const picked = selectCuratedSet([plot(), specs()], evidence({
-      ruledOutItems: ['leftovers', 'heavydutyboots'], guessedItem: 'Heavy-Duty Boots', usageItem: 'Grassy Seed',
+      ruledOutItems: ['leftovers', 'heavydutyboots'], guessedItem: 'Heavy-Duty Boots', usageItem: () => 'Grassy Seed',
     }));
     expect(picked?.item?.value).toBe('Grassy Seed');
   });
 
   test('without a rule-out on the picked set nothing changes (the same object)', () => {
     const first = plot();
-    expect(selectCuratedSet([first, specs()], evidence({ usageItem: 'Grassy Seed' }))).toBe(first);
+    expect(selectCuratedSet([first, specs()], evidence({ usageItem: () => 'Grassy Seed' }))).toBe(first);
   });
 
   test('without usage data the successor keeps its own item', () => {
@@ -70,7 +70,7 @@ describe('the evidence still comes first', () => {
       teraType: { value: '', source: 'unknown' }, evs: unknownEvs(), level: 100, gender: '',
       ruledOut: { items: ['leftovers'], abilities: [] },
     };
-    const replaced = selectCuratedSet([plot(), specs()], evidence({ ruledOutItems: ['leftovers'], usageItem: 'Grassy Seed' }));
+    const replaced = selectCuratedSet([plot(), specs()], evidence({ ruledOutItems: ['leftovers'], usageItem: () => 'Grassy Seed' }));
     expect(resolveItem(info, replaced, null, undefined, 'Choice Scarf')).toBe('Choice Scarf');
     expect(resolveItem(info, replaced, null, undefined)).toBe('Grassy Seed');
   });
@@ -139,7 +139,7 @@ const plotSlot = (): PokemonSetAssumption => ({
 
 describe('an item slot is read like a move slot (sets as published)', () => {
   test('a set whose first listed item is ruled out stays a candidate and plays its next listed item', () => {
-    const picked = selectCuratedSet([plotSlot(), specs()], evidence({ ruledOutItems: ['leftovers'], usageItem: 'Choice Specs' }));
+    const picked = selectCuratedSet([plotSlot(), specs()], evidence({ ruledOutItems: ['leftovers'], usageItem: () => 'Choice Specs' }));
     expect(picked?.moves.map(move => move.value)).toEqual(['Protect', 'Nasty Plot', 'Make It Rain', 'Shadow Ball']);
     expect(picked?.item?.value).toBe('Metal Coat');
   });
@@ -153,7 +153,7 @@ describe('an item slot is read like a move slot (sets as published)', () => {
   });
 
   test('only when every listed item is ruled out does the most used allowed item replace it', () => {
-    const picked = selectCuratedSet([plotSlot(), specs()], evidence({ ruledOutItems: ['leftovers', 'metalcoat'], usageItem: 'Grassy Seed' }));
+    const picked = selectCuratedSet([plotSlot(), specs()], evidence({ ruledOutItems: ['leftovers', 'metalcoat'], usageItem: () => 'Grassy Seed' }));
     expect(picked?.item).toMatchObject({ value: 'Grassy Seed', sourceDetail: 'Leftovers and Metal Coat ruled out, most used other item' });
   });
 
