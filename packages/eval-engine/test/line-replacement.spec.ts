@@ -103,13 +103,25 @@ describe.each([FORMATS[0], FORMATS[2]])('one answer per board: $name', entry => 
 });
 
 describe('a request with one answer', () => {
-  test.each([{ type: 'singles', format: 'gen9customgame', bodies: 2 }, { type: 'doubles', format: 'gen9doublescustomgame', bodies: 3 }])(
-    '$type: the last body on the bench comes in without a search', ({ format, bodies }) => {
-      const battle = openRequest({ format, bodies }, [[0, 0], [1, 0]]);
-      const played = spyOnChoices(battle);
-      expect(choicesOf(pickerOf('standard')(battle, { tera: false }))).toEqual([`switch ${bodies}`, `switch ${bodies}`]);
-      expect(played).not.toHaveBeenCalled();
-    });
+  test.each([
+    { type: 'singles', format: 'gen9customgame', bodies: 2, fall: [[0, 0], [1, 0]] as Slots, answer: 'switch 2' },
+    { type: 'doubles', format: 'gen9doublescustomgame', bodies: 3, fall: [[0, 0], [1, 0]] as Slots, answer: 'switch 3' },
+    { type: 'doubles, both slots empty', format: 'gen9doublescustomgame', bodies: 3, fall: [[0, 0], [0, 1], [1, 0], [1, 1]] as Slots, answer: 'switch 3, pass' },
+  ])('$type: the last body on the bench comes in without a search', ({ format, bodies, fall, answer }) => {
+    const battle = openRequest({ format, bodies }, fall);
+    const played = spyOnChoices(battle);
+    expect(choicesOf(pickerOf('standard')(battle, { tera: false }))).toEqual([answer, answer]);
+    expect(played).not.toHaveBeenCalled();
+  });
+
+  test('doubles: the last body fills the first empty slot when only the other side has a choice', () => {
+    const battle = openRequest({ format: 'gen9doublescustomgame', bodies: 4 }, [[0, 0], [1, 0], [1, 1]]);
+    battle.sides[1].pokemon[3].hp = 0;
+    battle.sides[1].pokemon[3].fainted = true;
+    const [own, other] = choicesOf(pickerOf('standard')(battle, { tera: false }));
+    expect(own).toMatch(/^switch [34]$/);
+    expect(other).toBe('switch 3, pass');
+  });
 });
 
 test.each(DOUBLES)('$name: a side that lost both bodies names two different ones', entry => {

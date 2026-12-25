@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import type { Battle, PokemonSet } from '@pkmn/sim';
 import { rulesDex } from '@fulllifegames/replay-core';
 import { loadSimMods } from '../src/forward/sim-mods';
-import { advancePositionWithLog, createRootPosition, legalChoices, positionBattle } from '../src/forward-model';
+import { advancePositionWithLog, createRootPosition, legalChoices, positionBattle, type SimPosition } from '../src/forward-model';
 import { forkBattle } from '../src/forward/position';
 import { applyChoice } from '../src/forward/switches';
 import { greedyReplacements } from '../src/endgame/win-paths/replacement';
@@ -140,6 +140,26 @@ function judge(scene: Scene): { problems: string[]; pending: boolean } | null {
   return { problems, pending: true };
 }
 
+const labelIn = (position: SimPosition, side: 'p1' | 'p2', choice: string): string | undefined => {
+  const { active } = positionBattle(position).sides[side === 'p1' ? 0 : 1];
+  const named = choice.split(', ').map((part, slot) => {
+    const [, move, target] = part.split(' ');
+    return ['move', active[slot].moves[Number(move) - 1], ...(target ? [target] : [])].join(' ');
+  }).join(', ');
+  const options = legalChoices(position, side);
+  return (options.find(option => option.choice === named) ?? options.find(option => option.choice === choice))?.label;
+};
+
+async function lineEnd({ battle, tries }: Scene): Promise<string | null> {
+  const choices = picksOf(battle, tries);
+  if (!choices) return null;
+  const root = createRootPosition(serializeBattleStable(battle));
+  const [p1, p2] = SIDES.map(side => labelIn(root, side, choices[side]));
+  if (!p1 || !p2) return `no option for ${choices.p1} or ${choices.p2}`;
+  const [line] = await createLocalExecutor(root.serialized).lines!({ requests: [{ side: 'p1', label: p1, for: ['engine'], donors: [[{ p1, p2, visits: 9 }]], visits: 9 }], tera: false });
+  return `${line.steps.slice(1).map(step => step.replacement).join(' ')}${line.awaits ? ` stops before ${line.awaits}` : ''}${line.cut ?? ''}`;
+}
+
 describe.each(RULES)('$name: the static pick names every replacement the simulator asks for', rules => {
   const entries = entriesOf(rulesDex(rules.gen));
 
@@ -190,6 +210,22 @@ describe.each(RULES)('$name: the static pick names every replacement the simulat
         expect(choices).toBeGreaterThan(0);
       });
     });
+
+    test.each(['pivot', 'hazard', 'held', 'knock-out'] as const)('every %s entry: a line sends the bodies in and stops before none', async kind => {
+      const wrong: string[] = [];
+      let replaced = 0;
+      for (const entry of entries.filter(candidate => candidate.kind === kind)) {
+        for (const lethal of kind === 'knock-out' ? [false] : [false, true]) {
+          const scene = sceneOf(format, entry, doubles, lethal);
+          if (doubles) for (const side of scene.battle.sides) Object.assign(side.pokemon.at(-1)!, { hp: 0, fainted: true });
+          const end = await lineEnd(scene);
+          if (end) replaced += 1;
+          if (end && end !== (doubles && entry.id === 'revivalblessing' ? ' stops before p1' : end.match(/^(p1|p2|both)( (p1|p2|both))*$/)?.[0])) wrong.push(`${entry.name}${lethal ? ' (low)' : ''}: ${end}`);
+        }
+      }
+      expect(wrong).toEqual([]);
+      expect(replaced).toBeGreaterThan(0);
+    }, 120_000);
 
     test.each(['pivot', 'hazard', 'held', 'knock-out'] as const)('every %s entry', kind => {
       const wrong: string[] = [];

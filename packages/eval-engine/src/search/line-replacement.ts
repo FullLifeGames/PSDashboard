@@ -15,7 +15,6 @@ import { searchOptions } from './options.ts';
 const TREE_ITERATIONS = 300;
 const TURN_SEED = '1,2,3,4';
 
-/** The value of the turn after a switch-in, player 1's view. */
 export type TurnScore = (serialized: string, settings: EvalSettings, matchupCache: MatchupCache) => number;
 
 export interface ReplacementPick { position: SimPosition; p1: ChoiceOption; p2: ChoiceOption }
@@ -23,6 +22,9 @@ export interface ReplacementPick { position: SimPosition; p1: ChoiceOption; p2: 
 export type ReplacementPicker = (battle: Battle, input: Pick<LinesInput, 'tera' | 'sleepClause'>) => ReplacementPick | null;
 
 type Options = Record<'p1' | 'p2', ChoiceOption[]>;
+
+// Two empty slots and one body left: the branch layer sends it into the first slot (`fillableForcedSlots`).
+const playable = (options: ChoiceOption[]): ChoiceOption[] => options.filter(option => !option.choice.startsWith('pass'));
 
 function matrixPick(battle: Battle, serialized: string, options: Options, settings: EvalSettings, score: TurnScore, matchupCache: MatchupCache): EvalResult {
   const root = createRootPosition(serialized, settings.ruleset);
@@ -51,12 +53,13 @@ export function replacementPicker(ruleset: StaticRuleset, score: TurnScore): Rep
     copy.prng = battle.prng.clone();
     const position = toPosition(copy);
     const base = { tera: input.tera ?? true, sleepClause: input.sleepClause };
-    const options: Options = { p1: searchOptions(position, 'p1', base), p2: searchOptions(position, 'p2', base) };
+    const options: Options = { p1: playable(searchOptions(position, 'p1', base)), p2: playable(searchOptions(position, 'p2', base)) };
     if (options.p1.length === 1 && options.p2.length === 1) return { position, p1: options.p1[0], p2: options.p2[0] };
     const { serialized } = position;
     const answer = answers.get(serialized) ?? search(battle, serialized, options, input);
     answers.set(serialized, answer);
-    const [p1, p2] = (['p1', 'p2'] as const).map(side => options[side].find(option => option.choice === answer[side]));
+    const [p1, p2] = (['p1', 'p2'] as const).map(side =>
+      (options[side].length === 1 ? options[side][0] : options[side].find(option => option.choice === answer[side])));
     return p1 && p2 ? { position, p1, p2 } : null;
   };
 }

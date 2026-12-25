@@ -55,6 +55,13 @@ describe('lineHistory', () => {
     expect([0, 1, 2].map(index => isInterlude(history, index))).toEqual([false, true, false]);
   });
 
+  test.each([['singles', singlesLine], ['doubles', doublesLine]] as const)('%s: a replacement that ends the line is a forced entry of the turn before it', (_type, line) => {
+    const { p2 } = doublesLine.steps[1];
+    const history = lineHistory({ ...line, steps: [line.steps[0], { ...doublesLine.steps[1], replacement: 'p2' }] }, 9);
+    expect(history.map(entry => [entry.turnNumber, entry.kind, entry.forcedSide ?? null])).toEqual([[9, 'turn', null], [9, 'forced', 'p2']]);
+    expect(history[1]).toMatchObject({ p1Choice: '—', p2Choice: p2.label });
+  });
+
   test('a line that opens with a replacement stands at the start turn, and the next turn follows it', () => {
     const open: EvalLine = { ...singlesLine, steps: [{ replacement: 'p1', p1: singlesLine.steps[1].p1, p2: { choice: 'wait', label: '(waiting)', slots: [null] }, dice: [] }, singlesLine.steps[0]] };
     const history = lineHistory(open, 7);
