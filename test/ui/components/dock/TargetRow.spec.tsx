@@ -7,7 +7,7 @@ import { moveOption } from '../../fixtures/sim-state';
 describe('TargetRow', () => {
   test('a target button reads its slot, its name and its HP with spaces between', () => {
     const move = moveOption('Thunderbolt', {
-      targetOptions: [{ label: 'P2A', targetLoc: 1, side: 'p2', activeSlot: 0, name: 'Bulbasaur', species: 'Bulbasaur', hpPercent: 61 }],
+      targetOptions: [{ label: 'P2A', targetLoc: 1, side: 'p2', activeSlot: 0, name: 'Bulbasaur', species: 'Bulbasaur', shown: 'Bulbasaur', hpPercent: 61 }],
     });
     render(<TargetRow move={move} selectedLoc={undefined} targets={{}} onPick={() => {}} />);
     expect(screen.getByRole('button')).toHaveTextContent('P2A Bulbasaur 61%');

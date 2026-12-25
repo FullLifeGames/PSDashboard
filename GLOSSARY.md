@@ -133,7 +133,7 @@ The engine picks one by the turn that follows it: under the matrix each switch-i
 _Avoid_: forced replacement (in the lists; the code's `forced` entry kind keeps its name)
 
 **Click**:
-What one Pokémon was told to do, as the app writes it: the gimmick before its move, an arrow and the target's Pokémon ("Tera Wood Hammer→Calyrex-Ice"), or an arrow and the Pokémon that comes in ("→ Dragonite"). A plus joins the two Pokémon of a doubles side and nothing else; the turns of a line written as text follow after ", then".
+What one Pokémon was told to do, as the app writes it: the gimmick before its move, an arrow and the target's Pokémon ("Tera Wood Hammer→Calyrex-Ice"), or an arrow and the Pokémon that comes in ("→ Dragonite"). Where the player's own side shows the same name as a living foe on the field, a target on the own side reads "ally" before it ("U-turn→ally Ting-Lu"). A plus joins the two Pokémon of a doubles side and nothing else; the turns of a line written as text follow after ", then".
 
 **Shown name**:
 What a Pokémon is printed as. The engine's rows and lines, the cards and the turn dock's chip name the species of the body as it stands, its forme included ("→ Dragalge-Mega"). The lead picker, the dock's tray, the What-if section and the history's board cells print "Nickname (Species)" (`displayName`), and the species alone where the two read the same. The click text of the history and of a shared branch prints a switch the same way ("→ Nickname (Species)"), with the species the body had when it was clicked; a record without it prints the nickname.

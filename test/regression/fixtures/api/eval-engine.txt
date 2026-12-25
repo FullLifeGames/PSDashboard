@@ -330,6 +330,7 @@ value selectProbeCombos
 value serializeLiveBattle
 value serializePreviewPosition
 value shownAttribution
+value shownTarget
 value sightedHp
 value sightedHpAt
 value simFastStatus

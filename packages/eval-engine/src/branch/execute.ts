@@ -1,4 +1,5 @@
 import type { BranchSlotChoice } from '../branch-choices.ts';
+import { livingNames, shownTarget } from '../click-text.ts';
 import type { BranchChoiceErrorLog, BranchExecuteResult, BranchRuntime, SimBattle, SimPokemon } from './types.ts';
 import type { PendingTurn } from '../dice/turn.ts';
 import type { DiceReport } from '../dice/types.ts';
@@ -132,7 +133,9 @@ export function withShownNames(battle: SimBattle, side: 'p1' | 'p2', choices: re
     }
     if (choice?.kind !== 'move' || choice.targetLoc === undefined) return choice;
     const target = active[slot]?.getAtLoc(choice.targetLoc);
-    return target ? { ...choice, targetName: target.species.name } : choice;
+    if (!target) return choice;
+    const foes = livingNames(battle.sides[sideIndex(side)].foe.active);
+    return { ...choice, targetName: shownTarget(target.species.name, choice.targetLoc, foes) };
   });
 }
 

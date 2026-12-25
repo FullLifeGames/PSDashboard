@@ -3,7 +3,7 @@ import type { TeraAllowance } from '../types.ts';
 import { positionBattle, type ChoiceOption, type SimPosition } from './position.ts';
 import { assignmentLabel, switchAssignments, WAITING_LABEL } from './assignments.ts';
 import { switchInSlots } from './switches.ts';
-import { clickText } from '../click-text.ts';
+import { clickText, livingNames, shownTarget } from '../click-text.ts';
 import { sideIndex, toId } from '@fulllifegames/replay-core';
 import { isLockedEntry, nextChoosingSlot, requestMoveKey, requestMoveName, type RequestMove } from './request-moves.ts';
 
@@ -59,7 +59,7 @@ function partnerTarget(sideState: Side, move: RequestMove, slot: number, played:
   const user = sideState.active[slot];
   const partner = loc !== null && loc !== undefined && loc < 0 ? sideState.active[-loc - 1] : null;
   if (!user || !partner || partner === user || !sideState.battle.validTargetLoc(loc!, user, move.target as string)) return null;
-  return { suffix: ` ${loc}`, label: `${requestMoveName(move)}→${partner.species.name}` };
+  return { suffix: ` ${loc}`, label: clickText(requestMoveName(move), null, shownTarget(partner.species.name, loc!, livingNames(sideState.foe.active))) };
 }
 
 function moveTargets(sideState: Side, move: RequestMove, slot: number, played?: PlayedSlots[number]): { suffix: string; label: string }[] {

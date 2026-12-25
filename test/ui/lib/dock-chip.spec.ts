@@ -1,10 +1,15 @@
 import { describe, expect, test } from 'vitest';
-import { Battle, Teams, toID, type PokemonSet } from '@pkmn/sim';
-import { createBranchStateFromBattle, loadSimMods, searchPosition, serializeLiveBattle, type BranchSimState, type BranchSlotChoice, type BranchSwitchOption } from '@fulllifegames/eval-engine';
+import { Battle, Dex, Teams, toID, type PokemonSet } from '@pkmn/sim';
+import { createElement } from 'react';
+import { render, screen } from '@testing-library/react';
+import { createBranchStateFromBattle, loadSimMods, notationSlotChoice, searchPosition, serializeLiveBattle, withShownNames, type BranchSimState, type BranchSlotChoice, type BranchSwitchOption } from '@fulllifegames/eval-engine';
 import { customGameOf, rulesDex, toId } from '@fulllifegames/replay-core';
 import { buildDockModel, type DockModelArgs } from '../../../src/components/dock/dock-model';
 import { EMPTY_SIDE_DAMAGE } from '../../../src/lib/branch-damage';
 import { displayName } from '../../../src/lib/branch-history';
+import { playedSlotsLabel } from '../../../src/components/eval/turn-copy';
+import { ChoicePicker } from '../../../src/components/dock/WhatIfSection';
+import { sideAnalysis } from '../fixtures/analysis';
 import { chipAside, chipOrigin, chipPickText, chipPlaceholder } from '../../../src/lib/dock-chip';
 import type { PlayedAtPosition } from '../../../src/lib/played-pick';
 import { moveOption, targetOption } from '../fixtures/sim-state';
@@ -224,5 +229,43 @@ describe('the dock names a switch by the species of the bench body', () => {
     expect([chipText(state, 0, 3), chipText(state, 1, 4)]).toEqual(['→ Heatran', '→ Kingambit']);
     const record: PlayedAtPosition = { p1: null, p2: null, p1Slots: [played('Lava', 'Heatran').p1, played('Boss', 'Kingambit').p1], p2Slots: [] };
     expect(dock(state, { played: record }).p1.map(slot => slot.placeholder)).toEqual(['played: → Heatran · choose', 'played: → Kingambit · choose']);
+  });
+});
+
+describe('a partner that shows the same name as a living foe reads "ally", wherever a click is printed', () => {
+  test.each([
+    { game: 'Doubles OU', format: () => 'gen9doublesou' },
+    { game: 'VGC', format: () => 'gen9vgc2024regg' },
+    { game: 'Champions VGC', format: () => customGameOf(rulesDex(9, 'champions'), true) },
+  ])('$game', ({ format: formatOf }) => {
+    const format = formatOf();
+    expect(Dex.formats.get(format).gameType, 'the simulator plays the format in doubles').toBe('doubles');
+    for (const { partner, reads } of [{ partner: 'Incineroar', reads: 'ally Incineroar' }, { partner: 'Sinistcha', reads: 'Sinistcha' }]) {
+      const battle = battleOf(format,
+        [set('Pikachu', 'User', { moves: ['uturn'] }), set(partner, 'Own'), set('Eevee', 'Spare'), set('Ditto', 'Rest')],
+        [set('Incineroar', 'Cat'), set('Raichu', 'Mouse'), set('Eevee', 'Spare'), set('Ditto', 'Rest')]);
+      const state = createBranchStateFromBattle(battle as never, [], {});
+      const picked = (targetLoc: number): BranchSlotChoice => ({ kind: 'move', moveId: 'uturn', moveName: 'U-turn', targetLoc });
+      const [atFoe, atPartner] = ['U-turn→Incineroar', `U-turn→${reads}`];
+
+      const rows = searchPosition(serializeLiveBattle(battle as never), {
+        depth: 1, samples: 1, tera: false, keepPlayed: { p1: null, p2: null, p1Slots: [{ kind: 'move', name: 'U-turn', targetLoc: -2 }, null] },
+      }).perSide.p1.map(row => row.label.split(' + ')[0].split(' → ')[0]);
+      expect(rows, 'engine rows').toEqual(expect.arrayContaining([atFoe, atPartner]));
+
+      const chip = (loc: number) => dock({ ...state, p1Choices: [picked(loc), null] }).p1[0].pickText;
+      expect([chip(1), chip(-2)], 'dock chip').toEqual([atFoe, atPartner]);
+
+      const history = withShownNames(battle as never, 'p1', [picked(1), picked(-2)].slice(1)).map(notationSlotChoice);
+      expect(history, 'history and shared branch').toEqual([atPartner]);
+
+      const view = render(createElement(ChoicePicker, { side: 'p1', label: 'P1A', moves: state.p1MovesBySlot[0], switches: [], blockedSwitchKeys: new Set<string>(), onPick: () => {} }));
+      const listed = screen.getAllByRole('option').map(option => option.textContent);
+      expect(listed.filter(text => text!.startsWith('U-turn') && !text!.includes('Raichu')), 'All choices').toEqual([atFoe, atPartner]);
+      view.unmount();
+
+      const card = playedSlotsLabel(sideAnalysis({ playedSlots: [{ kind: 'move', name: 'U-turn', targetLoc: -2 }] }), ['Pikachu', partner], ['Incineroar', 'Raichu']);
+      expect(card, 'turn card').toBe(atPartner);
+    }
   });
 });
