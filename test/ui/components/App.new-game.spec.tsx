@@ -297,7 +297,7 @@ describe('a new game in the app', () => {
     const played = await playedRecord(0);
     window.location.hash = `#branch=${encodeBranchShare({ ...makeGameSharePayload({ record: played }), teams: { p1: '', p2: '' } })}`;
     render(<App />);
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Unable to open the shared game: This game link holds no team for Alice.'), { timeout: 30_000 });
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not open the shared game: This game link holds no team for Alice.'), { timeout: 30_000 });
     expect(window.location.hash).toBe('');
     expect(document.querySelector('.ps-topbar')).toBeNull();
     expect(screen.getByText('Load Replay')).toBeInTheDocument();
@@ -306,7 +306,7 @@ describe('a new game in the app', () => {
   test('a link of a newer version names its version on the start page', async () => {
     window.location.hash = `#branch=${encodeShareJson({ version: 3, kind: 'game' })}`;
     render(<App />);
-    expect(screen.getByRole('alert')).toHaveTextContent('This share link comes from a newer PS Dashboard (link version 3).');
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not open the shared branch: This share link comes from a newer PS Dashboard (link version 3).');
     expect(screen.getByText('Load Replay')).toBeInTheDocument();
   });
 
