@@ -136,8 +136,8 @@ describe('raceClocks: a pinned healer attacks when attacking wins it the race', 
     expect(raceClocks(healer({ frac: 0.2 }), fainted).turnsA).toBe(1);
   });
 
-  test('two pinned healers both attack when attacking is not a loss: the faster clock wins', () => {
-    const a = healer({ hp: 0.3, frac: 0.6 });
+  test('two pinned healers both attack when attacking is not a loss: both clocks read the whole hit', () => {
+    const a = healer({ hp: 0.6, frac: 0.6 });
     const b = healer({ hp: 1, frac: 0.55 });
     const clocks = raceClocks(a, b);
     expect(clocks.turnsA).toBeLessThan(Infinity);
