@@ -43,9 +43,10 @@ function judged(raw: RevealedPokemonInfo, enriched: RevealedPokemonInfo, ctx: Ju
   const candidates = itemCandidates(enriched, ctx.usageStats, ctx.setAssumptions);
   const role: DefenderRole = { side, attackerItems: mon => itemCandidates(mon, ctx.usageStats, ctx.setAssumptions) };
   const dealt = raw.hits?.length ? ctx.judge(raw, candidates, ctx.first) : [];
-  const refuted = [...new Set([...dealt, ...ctx.judge(raw, candidates, ctx.first, role)])].filter(id => !known.includes(id));
+  // A tell (a guess with its reason) is the log's own evidence; a miss rests on the defender's guessed spread.
+  const told = raw.item.source === 'guessed' && raw.item.sourceDetail ? toId(itemSetValue(raw.item.value)) : '';
+  const refuted = [...new Set([...dealt, ...ctx.judge(raw, candidates, ctx.first, role)])].filter(id => !known.includes(id) && id !== told);
   if (refuted.length === 0) return raw;
-  // A guess of the inference itself (the Boots tell) that a hit refutes leaves the item open again.
   const item = refuted.includes(toId(itemSetValue(raw.item.value))) ? unknownField() : raw.item;
   return { ...raw, item, ruledOut: { abilities: raw.ruledOut?.abilities ?? [], items: [...known, ...refuted] } };
 }

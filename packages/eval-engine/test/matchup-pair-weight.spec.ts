@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
-import { createMatchupCache } from '../src/eval-function';
+import { createMatchupCache, evaluatePosition } from '../src/eval-function';
 import { matchupTerms } from '../src/score/matchup';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { advancePosition, createRootPosition, type SimPosition } from '../src/forward-model';
@@ -92,5 +92,31 @@ describe('a healer that falls before it heals answers no more than one that live
       return (side === 0 ? 1 : -1) * matchupTerms(battle, createMatchupCache('standard')).coverage;
     };
     expect(coverageAt(falls)).toBeLessThanOrEqual(coverageAt(heals) + TOLERANCE);
+  });
+});
+
+describe('a weaker Great Tusk never stands better against a Dondozo that rests', () => {
+  const WEAKENED: [string, (body: Pokemon, battle: Battle) => void][] = [
+    ['Attack -2', body => { body.boosts.atk = -2; }],
+    ['burned', (body, battle) => { body.setStatus('brn', battle.sides[1].active[0]!, null, true); }],
+  ];
+  const board = (mode: Mode): Battle => {
+    const tusk = set('Great Tusk', ['headlongrush', 'closecombat', 'knockoff', 'rapidspin'], { ability: 'Protosynthesis' });
+    const dozo = set('Dondozo', ['wavecrash', 'rest', 'sleeptalk', 'curse'], { ability: 'Water Veil' });
+    const battle = battleOf(mode.format, [tusk, ...(mode.doubles ? [splash('Blissey')] : [])], [dozo, ...(mode.doubles ? [splash('Blissey')] : [])]);
+    if (mode.doubles) for (const side of battle.sides) side.active[1]!.sethp(1);
+    return battle;
+  };
+
+  test.each(MODES.filter(mode => !mode.name.startsWith('Champions')).flatMap(mode => WEAKENED.map(([state, weaken]) => ({ mode, name: mode.name, state, weaken }))))('$name, $state', ({ mode, weaken }) => {
+    const read = (battle: Battle) => {
+      const cache = createMatchupCache(mode.ruleset);
+      return { coverage: matchupTerms(battle, cache).coverage, value: evaluatePosition(battle, cache) };
+    };
+    const [healthy, weak] = [board(mode), board(mode)];
+    weaken(weak.sides[0].active[0]!, weak);
+    const [before, after] = [read(healthy), read(weak)];
+    expect(after.coverage).toBeLessThanOrEqual(before.coverage + TOLERANCE);
+    expect(after.value).toBeLessThanOrEqual(before.value + TOLERANCE);
   });
 });

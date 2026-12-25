@@ -3,10 +3,14 @@ import { advancePositionWithLog, positionBattle } from '../src/forward-model';
 import { QuantileSink } from '../src/forward/scripted-prng';
 import { loadSimMods } from '../src/forward/sim-mods';
 import type { DieName, Draw } from '../src/dice/types';
+import { createMatchupCache } from '../src/eval-function';
 import { drawKeyed } from '../src/pair/draw';
+import { expandCell, type RootClassBook } from '../src/search/expansion';
+import { makeNode } from '../src/search/mcts-node';
 import { cellHash, positionSalt, RootQuantiles, rootSalt, type DieQuantiles } from '../src/search/root-quantile';
-import { RULES } from './dice-fixtures';
+import { mon, RULES } from './dice-fixtures';
 import { sweepBoard } from './dice-sweep-support';
+import { battleOf } from './power-oracle';
 import { rootOf } from './secondary-classes-support';
 
 // Tree k of T answers die d with `U = (pi_d(k) + u_d) / T`: `pi_d` orders the T quarters, `u_d` is a hash.
@@ -219,5 +223,34 @@ describe('(a6) the salt of a position reads the game state, not the way the boar
     expect(positionSalt(board({}, 212))).not.toBe(base);
     expect(positionSalt(board({}, 213, 15))).not.toBe(base);
     expect(positionSalt(board({ formatid: 'gen9ou' }))).not.toBe(base);
+  });
+});
+
+function lastPair(kind: 'singles' | 'doubles', slot: 0 | 1) {
+  const team = (species: string, move: string) => {
+    const survivor = mon(GEN9, { species, moves: [move] });
+    if (kind === 'singles') return [survivor];
+    const partner = mon(GEN9, { species: 'Blissey', moves: ['splash'] });
+    return slot === 0 ? [survivor, partner] : [partner, survivor];
+  };
+  const battle = battleOf(GEN9[kind]!, team('Machamp', 'dynamicpunch'), team('Vaporeon', 'splash'));
+  if (kind === 'doubles') for (const side of battle.sides) side.active[1 - slot].faint();
+  battle.resolveFaints();
+  battle.makeRequest('move');
+  return battle;
+}
+
+describe('(a7) the four trees spread the dice of a last pair', () => {
+  test.each<['singles' | 'doubles', 0 | 1]>([['singles', 0], ['doubles', 0], ['doubles', 1]])('%s, slot index %s: a move of 50 percent hits in two of the four trees, whatever the root', (kind, slot) => {
+    const board = lastPair(kind, slot);
+    const cache = createMatchupCache('standard');
+    const node = makeNode(rootOf(board), false, cache);
+    const cell = [node.p1Options, node.p2Options].map((options, side) => options.findIndex(({ choice }) => choice.startsWith(side === 0 ? 'move dynamicpunch' : 'move splash')));
+    const hits = salts.slice(0, 16).map(salt => OFFSETS.filter(offset => {
+      const book: RootClassBook = { battle: positionBattle(node.position), events: new Map(), keys: new Map(), weights: new Map(), quantiles: { salt, offset, trees: TREES } };
+      expandCell(node, cell[0], cell[1], 0, offset, { tera: false, matchupCache: cache }, book);
+      return ![...book.keys.values()].join().includes('miss');
+    }).length);
+    expect(hits).toEqual(hits.map(() => TREES / 2));
   });
 });

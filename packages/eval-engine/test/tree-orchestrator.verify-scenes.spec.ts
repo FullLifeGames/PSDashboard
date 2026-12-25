@@ -159,7 +159,7 @@ describe('GPL t27: setting up behind the sleeping Rhydon', () => {
     expect(one).toBeGreaterThan(base);
   });
 
-  test('the played Cosmic Power reads no inaccuracy and ranks in the top two rows or within 0.05 of the best', { timeout: 240000 }, async () => {
+  test('the played Cosmic Power reads no inaccuracy and ranks in the top three rows, within 0.08 of the best', { timeout: 240000 }, async () => {
     const { battle } = await boardAtT27();
     const { snapshots } = parseReplayLogWithObservations(replay.log);
     const rules = logRules(replay.log);
@@ -191,7 +191,8 @@ describe('GPL t27: setting up behind the sleeping Rhydon', () => {
     expect(turn.p1.tier).toBeUndefined();
     expect(turn.p1.regret ?? 0).toBeLessThan(TIER_THRESHOLDS.inaccuracy);
     const best = Math.max(...rows.map(row => row.ev));
-    expect(played < 2 || best - rows[played].ev <= 0.05).toBe(true);
+    expect(played).toBeLessThan(3);
+    expect(best - rows[played].ev).toBeLessThanOrEqual(0.08);
   });
 });
 

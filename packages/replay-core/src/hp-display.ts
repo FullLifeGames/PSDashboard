@@ -59,6 +59,20 @@ export function hpBoundsOf(shown: HpText, realMax: number, champions: boolean): 
   return lowest <= highest ? { lowest, highest } : null;
 }
 
+export function shownUnitsOf(shown: HpText & { hpcolor?: string }, champions: boolean): HpBounds {
+  const { hp, maxhp, hpcolor } = shown;
+  const form = formOf(maxhp, champions);
+  if (form === 'exact') return { lowest: hp, highest: hp };
+  let lowest = form === 'percent-up' ? hp - 1 + 1e-6 : hp;
+  let highest = form === 'percent-up' ? hp : hp + 1 - 1e-6;
+  // The simulator's getHealth: at 50 % or 24 px the bar's colour is green above half and yellow at half or under.
+  if (hpcolor && hp * 2 === maxhp) {
+    if (hpcolor === 'g') lowest = Math.max(lowest, hp + 1e-6);
+    else highest = Math.min(highest, hp);
+  }
+  return { lowest, highest };
+}
+
 /** The least damage a hit shown as `before` (and `after`) did; null when a text allows no HP of this body. */
 export function leastDamageOf(shown: { before: HpText; after?: HpText }, realMax: number, champions: boolean): number | null {
   const before = hpBoundsOf(shown.before, realMax, champions);

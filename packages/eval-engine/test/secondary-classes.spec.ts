@@ -1,11 +1,15 @@
 import type { Battle } from '@pkmn/sim';
+import { planCellEvents } from '../src/cell-blend';
+import { classChildren } from '../src/search/outcome-children';
 import { describe, expect, test } from 'vitest';
 import { createMatchupCache } from '../src/eval-function';
-import { advancePositionWithLog } from '../src/forward-model';
+import { advancePositionWithLog, positionBattle } from '../src/forward-model';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { secondaryEffectId } from '../src/dice/recognize';
 import { drawPair } from '../src/pair/draw';
-import { SWEEPS_FULL, type Mode } from './dice-fixtures';
+import { mon, SWEEPS_FULL, type Mode, type Rules } from './dice-fixtures';
+import { battleOf } from './power-oracle';
+import { SEARCH_SEEDS } from './seed-streams';
 import {
   clicksAccepted, dexOfRules, effectShown, isCharge, isDelayed, outfitBoard, SWEEP_CASES, sweepBoard, sweepClicks, sweepMoves, sweepTargets,
   type DexMove, type SecondaryEntry,
@@ -132,5 +136,59 @@ describe.each(SWEEP_CASES)('a script answers the secondary die: $name', ({ rules
     }
     expect(problems.join(' | ')).toBe('');
     expect(scripted).toBeGreaterThan(0);
+  });
+});
+
+function lastPairBoard(rules: Rules, moveId: string, own: 0 | 1, foe: 0 | 1): Battle {
+  const placed = (survivor: ReturnType<typeof mon>, slot: 0 | 1) => {
+    const partner = mon(rules, { species: 'Blissey', moves: ['splash'] });
+    return slot === 0 ? [survivor, partner] : [partner, survivor];
+  };
+  const battle = battleOf(rules.doubles!, placed(mon(rules, { species: FAST, moves: [moveId] }), own), placed(mon(rules, { species: 'Vaporeon', moves: ['thunder'] }), foe));
+  for (const [side, slot] of [[0, own], [1, foe]] as const) {
+    battle.sides[side].active[1 - slot].faint();
+    battle.sides[side].active[slot].sethp(60);
+  }
+  battle.resolveFaints();
+  battle.makeRequest('move');
+  return battle;
+}
+
+interface PairReading { plan: string; classes: string }
+
+function lastPairReading(rules: Rules, move: DexMove, own: 0 | 1, foe: 0 | 1, played: boolean): PairReading | null {
+  const root = rootOf(lastPairBoard(rules, move.id, own, foe));
+  const battle = positionBattle(root);
+  const aim = ['normal', 'any', 'adjacentFoe'].includes(move.target) ? ` ${foe + 1}` : '';
+  const [p1, p2] = [`move ${move.id}${aim}`, `move thunder ${own + 1}`];
+  if (!clicksAccepted(battle, { p1, p2 })) return null;
+  const plan = planCellEvents(battle, p1, p2);
+  const letters = { p1: 'ab'[own], p2: 'ab'[foe] };
+  const placeless = plan.kind !== 'events' ? plan.kind : JSON.stringify(plan.events, (_, value: unknown) =>
+    (typeof value === 'string' ? value.replace(new RegExp(`^(p1${letters.p1}|p2${letters.p2})(?=:|$)`), slot => slot.slice(0, 2)) : value));
+  const drawn = played && classChildren(root, p1, p2, { baseSeeds: SEARCH_SEEDS.slice(0, 2), forcedCap: 16 });
+  const classes = drawn ? [...drawn.children, ...drawn.missing].map(entry => `${entry.key}=${entry.share.toFixed(6)}`).sort().join(' ') : 'none';
+  return { plan: placeless, classes };
+}
+
+describe.each(SWEEP_CASES.filter(({ mode }) => mode === 'doubles'))('the class plan reads the last pair in every slot: $name', ({ rules, name }) => {
+  const { moves } = sweepMoves(rules, playable);
+
+  row('last-pair')(`${name}: slots a/b, b/a and b/b read the classes of a/a, and the simulator's turns land in them`, () => {
+    const problems: string[] = [];
+    let priced = 0;
+    for (const [index, move] of moves.entries()) {
+      const played = !SWEEPS_FULL || index % 8 === 0;
+      const home = lastPairReading(rules, move, 0, 0, played);
+      if (!home) continue;
+      if (home.classes !== 'none') priced++;
+      for (const [own, foe] of [[0, 1], [1, 0], [1, 1]] as const) {
+        const got = lastPairReading(rules, move, own, foe, played);
+        if (got?.plan !== home.plan) problems.push(`${move.id} ${own}${foe}: plan ${got?.plan}, in a/a ${home.plan}`);
+        else if (got.classes !== home.classes) problems.push(`${move.id} ${own}${foe}: classes ${got.classes}, in a/a ${home.classes}`);
+      }
+    }
+    expect(problems.join(' | ')).toBe('');
+    expect(priced).toBeGreaterThan(0);
   });
 });

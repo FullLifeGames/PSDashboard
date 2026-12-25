@@ -1,7 +1,8 @@
 import './champions-mod';
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { buildTeamsFromReplay, inferOpponentTeam } from '../src/index';
+import { buildTeamsFromReplay, enrichTeamInfo, inferOpponentTeam } from '../src/index';
+import { PLACEHOLDER_MOVE_DETAIL } from '../src/team/placeholder-move';
 import type { RevealedPokemonInfo, DamageObservation } from '../src/types';
 import { solveReplaySpreads } from '../src/team-builder';
 import { parseReplayLogWithObservations } from '../src/protocol-parser';
@@ -515,3 +516,33 @@ describe('the default ability is one the format allows', () => {
     expect(garchomp(log('singles', '[Gen 9] Custom Game'))).toBe('Sand Veil');
   });
 });
+
+describe('a Pokémon no log, usage file or set says anything about', () => {
+  const log = (kind: 'singles' | 'doubles', gen: number) => [
+    `|gametype|${kind}`, '|player|p1|A|1|', '|player|p2|B|2|', `|gen|${gen}`, `|tier|[Gen ${gen}] Custom Game`, '|clearpoke',
+    '|poke|p1|Ditto|', '|poke|p1|Magikarp, F|', '|poke|p1|Squirtle, F|', '|poke|p2|Wobbuffet, F|', '|teampreview', '|start',
+  ].join('\n');
+  const movesOf = (teams: ReturnType<typeof buildTeamsFromReplay>, species: string) => [...teams.p1Team, ...teams.p2Team].find(set => set.species === species)?.moves;
+
+  test.each(['singles', 'doubles'] as const)('%s: takes an attack of its own type, any attack or move where it has none', kind => {
+    const teams = buildTeamsFromReplay(log(kind, 9));
+    expect(movesOf(teams, 'Magikarp')).toEqual(['Flail']);
+    expect(movesOf(teams, 'Squirtle')).toEqual(['Aqua Jet']);
+    expect(movesOf(teams, 'Ditto')).toEqual(['Transform']);
+    expect(movesOf(teams, 'Wobbuffet')).toEqual(['Mirror Coat']);
+  });
+
+  test('the draft game: Dracovish is not given a move it cannot learn', () => {
+    const draft = readFileSync(new URL('./fixtures/gen9natdexdraft-2713067801.txt', import.meta.url), 'utf8');
+    expect(movesOf(buildTeamsFromReplay(draft), 'Dracovish')).not.toContain('Tackle');
+  });
+
+  test.each(['singles', 'doubles'] as const)('%s: the panel shows the same move as a guess and the build plays it', kind => {
+    const usageStats: SmogonUsageStats = { format: 'gen3ou', month: 'latest', source: 'test', pokemon: {} };
+    const info = enrichTeamInfo(inferOpponentTeam(log(kind, 3), 'p1'), usageStats);
+    const magikarp = info.pokemon.find(mon => mon.species === 'Magikarp');
+    expect(magikarp?.moves).toEqual([{ name: 'Flail', source: 'guessed', sourceDetail: PLACEHOLDER_MOVE_DETAIL }]);
+    expect(movesOf(buildTeamsFromReplay(log(kind, 3), { p1Info: info, usageStats }), 'Magikarp')).toEqual(['Flail']);
+  });
+});
+

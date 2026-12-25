@@ -159,14 +159,14 @@ export function raceOf(state: ParserState, first: Racer, second: Racer, seen: Sp
   };
 }
 
-/** Every opposite-side pair of the turn's movers in action order is a race the earlier won (doubles: four movers). */
+/** Every pair of the turn's movers in action order is a race the earlier won, teammates too. */
 export function flushSpeedOrder(state: ParserState) {
   const movers = state.turnMovers;
   for (let i = 0; i < movers.length; i++) {
     for (let j = i + 1; j < movers.length; j++) {
       const first = movers[i];
       const second = movers[j];
-      if (first.side === second.side || !first.species || !second.species) continue;
+      if (!first.species || !second.species) continue;
       if (!first.cleanFirst || !second.cleanSecond) continue;
       if (state.reordered.has(first.ident) || state.reordered.has(second.ident)) continue;
       const race = raceOf(state, first, second, first.seen, second.seen);

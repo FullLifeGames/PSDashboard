@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { State } from '@pkmn/sim';
 import { describe, expect, test } from 'vitest';
 import { endgameChildren } from '../src/endgame/children';
-import { ForcedWinProver, PROVER_BUDGET } from '../src/endgame/prover';
+import { ForcedWinProver, proveForcedWin, PROVER_BUDGET } from '../src/endgame/prover';
 import { createRootPosition, positionBattle } from '../src/forward-model';
 import { loadSimMods, loadSimModsFor } from '../src/forward/sim-mods';
 import type { StaticRuleset } from '../src/eval-function';
@@ -56,6 +56,21 @@ describe('the budget scenes: the third root candidate finds its cells again', ()
   ])('%s', async (_title, name) => expectProof(name));
 });
 
+describe('a first candidate that needs all the cells does not hide a sure win of a later one', () => {
+  test.each([
+    ['singles, Champions OU 2693645983 turn 22: Dragon Claw first, Flare Blitz wins', 'first-pass-gen9championsou-2693645983-t22', 'move flareblitz'],
+    ['Doubles OU 2661746817 turn 8: the second pair of moves wins', 'scout-miss-gen9doublesou-2661746817-t8', 'move flareblitz 1, move bloodmoon 1'],
+  ])('%s', { timeout: 240_000 }, async (_title, name, winner) => {
+    const board = rankedScene(name);
+    await loadSimModsFor(board.serialized);
+    const { mass, turns, cells, rootChoice } = proveForcedWin(board.serialized, board);
+    expect(mass).toBe(1);
+    expect(turns).toBeLessThanOrEqual(2);
+    expect(cells).toBeLessThanOrEqual(PROVER_BUDGET.cells);
+    expect(rootChoice).toBe(winner);
+  });
+});
+
 describe('a cell the cap of 48 plays prices on first-play estimates', () => {
   test('VGC 2400507766 turn 7 proves p2 within the production budget', async () => expectProof('gen9vgc2025regi-2400507766-t7'));
 });
@@ -67,9 +82,9 @@ describe('the heaviest children prove first, so a small branch cannot take the c
   ])('%s', async (_title, name) => expectProof(name));
 });
 
-describe('the caveat of a proof that prices a capped cell on a first-play estimate', () => {
+describe('the caveat of a proof: sampled rolls where the tree gave a cell back, the middle roll where it priced every cell', () => {
   test.each([
-    ['Champions VGC 2688023429 turn 8 says sampled-rolls', 'gen9championsvgc2026regmbbo3-2688023429-t8', 'sampled-rolls'],
+    ['Champions VGC 2688023429 turn 8 says middle-roll', 'gen9championsvgc2026regmbbo3-2688023429-t8', 'middle-roll'],
     ['Doubles OU 2695084835 turn 8 is a two-turn proof that says sampled-rolls', 'gen9doublesou-2695084835-t8', 'sampled-rolls'],
   ])('%s', async (_title, name, caveat) => {
     const board = budgetScene(name);

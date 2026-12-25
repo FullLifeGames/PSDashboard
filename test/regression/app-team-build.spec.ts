@@ -1,13 +1,19 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { Battle, Teams, type PokemonSet } from '@pkmn/sim';
+import { Battle, TeamValidator, Teams, type PokemonSet } from '@pkmn/sim';
 import {
+  battleOrigins,
+  dexOf,
   enrichTeamInfos,
+  formatRules,
+  getItemUsageStats,
+  getSpeciesUsageStats,
   inferOpponentTeam,
   judgeItemsByDamage,
   parseReplayLogWithObservations,
   resolveHiddenPowerType,
   logRules,
+  simFormats,
   solveReplaySpreads,
   withStandIns,
   buildTeamsFromReplay,
@@ -25,6 +31,9 @@ import { handleReplayJob } from '../../src/lib/replay-jobs/handlers';
 import type { SolveSpreadsJob } from '../../src/lib/replay-jobs/types';
 import { fetchSmogonSetAssumptions } from '../../src/lib/smogon-sets';
 import { bankTeamsFor } from './bank-build';
+import { diskCachedSmogonFetcher } from './smogon-fetch-cache';
+import formeFiles from './fixtures/smogon-formes.json';
+import { loadReplayMods } from '../../src/lib/replay-mods';
 
 const fixture = (name: string) => JSON.parse(readFileSync(`test/regression/fixtures/${name}.json`, 'utf-8')) as { log: string };
 const SCENE = fixture('smogtours-gen4ou-544639').log;
@@ -330,4 +339,99 @@ describe('app-build-parity', () => {
     if (failure) throw new Error(failure);
     return new Map(entries ?? []);
   }
+});
+
+describe('a species the usage files list under the forme its item makes', () => {
+  const fetcher = (async (input: RequestInfo | URL) => {
+    const file = (formeFiles as Record<string, unknown>)[String(input).replace('https://data.pkmn.cc/', '')];
+    return new Response(JSON.stringify(file ?? {}), { status: file ? 200 : 404 });
+  }) as typeof fetch;
+
+  async function guessed(formatid: string, tier: string, gen: number, team: string[]) {
+    const doubles = tier.includes('VGC');
+    const log = [
+      `|gametype|${doubles ? 'doubles' : 'singles'}`, '|player|p1|A|', '|player|p2|B|', `|gen|${gen}`, `|tier|${tier}`, '|clearpoke',
+      '|poke|p1|Blissey|', ...team.map(species => `|poke|p2|${species}|`), '|teampreview', '|start', '|switch|p1a: Blissey|Blissey|100/100',
+      `|switch|p2a: ${team[0]}|${team[0]}|100/100`, ...(doubles ? [`|switch|p2b: ${team[1]}|${team[1]}|100/100`] : []), '|turn|1',
+    ].join('\n');
+    const usageStats = await fetchSmogonUsageStats(formatid, { fetcher });
+    await loadReplayMods({ log, formatid });
+    const app = buildAppTeams(log, appTeamSeed(log), { usageStats, setAssumptions: null });
+    return Object.fromEntries(app.p2Team.map((set, index) => {
+      const shown = app.p2Info.pokemon[index];
+      expect([shown.item.value, shown.moves.map(move => move.name)]).toEqual([set.item, set.moves]);
+      return [set.species, { item: set.item, ability: set.ability, moves: set.moves }];
+    }));
+  }
+
+  test('doubles, Champions VGC: Salamence and Mawile hold their stone and enter with an ability of their own', async () => {
+    const teamOf = (species: string) => guessed('gen9championsvgc2026regmc', '[Gen 9 Champions] VGC 2026 Reg M-C', 9, [species, 'Incineroar']);
+    const built = { ...await teamOf('Mawile'), ...await teamOf('Salamence') };
+    expect(built.Salamence).toEqual({ item: 'Salamencite', ability: 'Intimidate', moves: ['Protect', 'Hyper Voice', 'Tailwind', 'Draco Meteor'] });
+    expect(built.Mawile).toEqual({ item: 'Mawilite', ability: 'Hyper Cutter', moves: ['Play Rough', 'Protect', 'Sucker Punch', 'Iron Head'] });
+    expect(built.Incineroar.item).toBe('Sitrus Berry');
+  });
+
+  test.each([['a', 'Life Orb'], ['b', 'Life Orb'], ['c', 'Garchompite Z']])('doubles, Champions VGC Regulation M-%s: Garchomp holds %s', async (letter, item) => {
+    const built = await guessed(`gen9championsvgc2026regm${letter}`, `[Gen 9 Champions] VGC 2026 Reg M-${letter.toUpperCase()}`, 9, ['Garchomp', 'Incineroar']);
+    expect(built.Garchomp.item).toBe(item);
+  });
+
+  test('singles, Gen 6 Ubers: Groudon holds its orb, Kangaskhan its stone, Xerneas reads the file as it stands', async () => {
+    const built = await guessed('gen6ubers', '[Gen 6] Ubers', 6, ['Groudon', 'Kangaskhan', 'Xerneas']);
+    expect(built.Groudon).toEqual({ item: 'Red Orb', ability: 'Drought', moves: ['Precipice Blades', 'Stealth Rock', 'Stone Edge', 'Swords Dance'] });
+    expect(built.Kangaskhan.item).toBe('Kangaskhanite');
+    expect(built.Xerneas.item).toBe('Power Herb');
+  });
+
+  test('singles, Gen 6 OU: the Ubers file brings no stone the tier bans', async () => {
+    const built = await guessed('gen6ou', '[Gen 6] OU', 6, ['Garchomp', 'Kangaskhan']);
+    expect(built.Garchomp.item).toBe('Rocky Helmet');
+    expect(built.Kangaskhan.item).toBe('');
+  });
+
+  test('doubles, Champions VGC: a body that showed another item reads its own entry, not the stone\'s', async () => {
+    const stats = await fetchSmogonUsageStats('gen9championsvgc2026regmc', { fetcher });
+    const top = (item: string) => getItemUsageStats('Garchomp', stats, item)?.moves.slice(0, 2).map(move => move.value);
+    expect(top('Choice Scarf')).toEqual(['Dragon Claw', 'Rock Slide']);
+    expect(top('Garchompite Z')).toEqual(['Protect', 'Power Gem']);
+  });
+
+  test.skipIf(!existsSync('.fit-corpus') || !existsSync('.smogon-cache'))('every usage file of the corpus: each forme an item makes counts for its species, and no stone the game bars', async () => {
+    const saved = diskCachedSmogonFetcher();
+    const formats = [...new Set(readdirSync('.fit-corpus').map(name => name.replace(/-\d.*$/, '')))].filter(id => /^(smogtours-)?gen\d/.test(id));
+    const lost: string[] = [], barred: string[] = [];
+    let counted = 0;
+    for (const formatId of formats) {
+      await loadReplayMods({ formatid: formatId });
+      const dex = dexOf(formatRules(formatId));
+      const id = formatId.replace(/^smogtours-/, '');
+      const known = simFormats().get(/regma(bo3)?$/.test(id) ? 'gen9championsvgc2026regmb' : id);
+      const validator = known.exists ? new TeamValidator(known) : null;
+      const allows = (species: string, item: string) => {
+        const base = validator?.dex.species.get(species);
+        const megas = (validator?.dex.items.get(item).megaStone ?? {}) as Record<string, string>;
+        const set = { name: species, species, item } as PokemonSet;
+        return !validator || !base || (!validator.checkItem(set, validator.dex.items.get(item), {})
+          && !validator.checkSpecies(set, base, validator.dex.species.get(megas[species] ?? species), {}));
+      };
+      const stats = await fetchSmogonUsageStats(formatId, { fetcher: saved });
+      const raw = await saved(`https://data.pkmn.cc/stats/${stats?.format}.json`).then(answer => answer.json()) as { pokemon: Record<string, unknown> };
+      for (const forme of Object.keys(raw.pokemon).map(name => dex.species.get(name))) {
+        const stone = dex.items.get(forme.requiredItem);
+        if (!stone.megaStone && !stone.isPrimalOrb) continue;
+        const origins = battleOrigins(dex, forme).filter(origin => allows(origin, stone.name));
+        if (origins.length === 0) continue;
+        counted++;
+        if (!origins.some(origin => getSpeciesUsageStats(origin, stats)?.items.some(row => row.value === stone.name))) lost.push(`${formatId}: ${forme.name}`);
+      }
+      for (const entry of Object.values(stats?.pokemon ?? {})) for (const item of entry.items) {
+        const megas = dex.items.get(item.value).megaStone as Record<string, string> | undefined;
+        if (megas?.[entry.species] && !allows(entry.species, item.value)) barred.push(`${formatId}: ${entry.species} @ ${item.value}`);
+      }
+    }
+    expect(counted).toBeGreaterThan(300);
+    expect(lost).toEqual([]);
+    expect(barred).toEqual([]);
+  }, 300_000);
 });

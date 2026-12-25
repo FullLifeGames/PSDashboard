@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { Battle, Dex, PRNG, type PokemonSet } from '@pkmn/sim';
+import { Battle, Dex, PRNG, TeamValidator, type PokemonSet } from '@pkmn/sim';
 import * as championsMod from '@pkmn/mods/champions';
 import { belongsToOthers, boostItemIds, changesSpeed } from '../src/spreads/boost-items';
 import { registerChampionsDex, rulesDex } from '../src/rules-dex';
+import { calcGenerationFor } from '../src/calc-gen';
+import { buildSolveContext } from '../src/spreads/fit';
+import { itemOffers } from '../src/spreads/item-rung';
+import { scarfAllowed, type SpeedKnowledge } from '../src/spreads/scarf';
+import { toId } from '../src/ids';
 
 // Gen 2's Light Ball and Thick Club raise the stat in the generation's own stat calculation (gen2/scripts):
 // the Dex gives them no damage hook, so the rung never offers them there (the safe side).
@@ -112,5 +117,37 @@ describe('the two other questions the item rung asks of the Dex', () => {
     const hooked = gen9.items.all().filter(item => typeof (item as unknown as Record<string, unknown>).onModifySpe === 'function').map(item => item.name);
     for (const name of hooked) expect(changesSpeed(gen9, name), name).toBe(true);
     expect(hooked).toContain('Choice Scarf');
+  });
+});
+
+describe('a forme the Dex gives its own item is assumed to hold no other', () => {
+  const unknown: SpeedKnowledge = { itemKnown: false, scarfRuledOut: false, spreadKnown: false, spreads: [], itemOffers: ['Life Orb', 'Choice Specs'] };
+  const needing = (dex: ReturnType<typeof rulesDex>) => dex.species.all().filter(entry => entry.exists && (entry.requiredItem || entry.requiredItems));
+  const ask = (gen: number, species: string, itemsFree = false) => {
+    const key = `p1:${toId(species)}`;
+    const ctx = buildSolveContext([], { p1: [{ ...set(species), item: '' }], p2: [] }, gen ? `gen${gen}ou` : 'gen9championsou', [], new Map([[key, { ...unknown, itemsFree }]]));
+    ctx.knowledge = new Map([[key, { ...unknown, itemsFree }]]);
+    return { scarf: scarfAllowed(ctx, 'p1', species, new Map([[key, { ...unknown, itemsFree }]])), offers: itemOffers(ctx, key, false) };
+  };
+
+  test.each([4, 5, 6, 7, 8, 9, 0])('generation %i (0: Champions): the solver gives such a forme no Scarf and offers it no other boost item', gen => {
+    const dex = rulesDex(gen);
+    const formes = needing(dex).filter(entry => calcGenerationFor(gen).species.get(toId(entry.name)));
+    expect(formes.length).toBeGreaterThan(10);
+    const wrong = formes.flatMap(entry => {
+      const { scarf, offers } = ask(gen, entry.name);
+      const own = [entry.requiredItem, ...(entry.requiredItems ?? [])].map(name => toId(name ?? ''));
+      return scarf || offers.some(name => !own.includes(toId(name))) ? [entry.name] : [];
+    });
+    expect(wrong).toEqual([]);
+    expect(formes.map(entry => [entry.name, ask(gen, entry.name, true)] as const).filter(([, free]) => !free.scarf || free.offers.length === 0).map(([name, free]) => `${name} ${free.scarf} ${free.offers.length}`), 'free items (Hackmons)').toEqual([]);
+    expect(ask(gen, 'Garchomp').scarf, 'a species without one').toBe(true);
+    expect(ask(gen, 'Garchomp').offers.length).toBeGreaterThan(0);
+  });
+
+  test.each(['gen4anythinggoes', 'gen6anythinggoes', 'gen7anythinggoes', 'gen8anythinggoes', 'gen9anythinggoes'])('%s: the validator refuses a Choice Scarf on each of them', format => {
+    const validator = new TeamValidator(format);
+    const allowed = needing(validator.dex as never).filter(entry => !(validator.validateSet({ ...set(entry.name), item: 'Choice Scarf', moves: ['tackle'] }, {}) ?? []).length);
+    expect(allowed.map(entry => entry.name)).toEqual([]);
   });
 });

@@ -400,7 +400,7 @@ describe('a stronger play on the corpus', () => {
     expect(step.played).toBeCloseTo(2 / 3, 9);
   }, 300_000);
 
-  test('Champions VGC 2695803506 t10: juacox300 (doubles 1 v 1) has Kowtow Cleave at 1 in 10 against every legal reply of Delphox-Mega, inside the budget', async () => {
+  test('Champions VGC 2695803506 t10: juacox300 (doubles 1 v 1) has Sucker Punch at 1 in 10 against every legal reply of Delphox-Mega, inside the budget', async () => {
     const name = 'gen9championsvgc2026regmc-2695803506';
     const { runtime } = await reconstruct(`champions/${name}`, 10, fixture(name));
     const serialized = serializeLiveBattle(runtime.battleStream.battle!);
@@ -409,7 +409,7 @@ describe('a stronger play on the corpus', () => {
     const step = strongerStep(serialized, REQUEST('p2', { rootOrder, tera: true, ruleset: 'champions' }));
     expect(step.status).toBe('found');
     expect(step.chance).toBeCloseTo(0.1, 9);
-    expect(step.line!.label).toBe('Kowtow Cleave');
+    expect(step.line!.label).toBe('Sucker Punch');
     expect(step.spent.cells).toBeLessThan(600);
   }, 300_000);
 });

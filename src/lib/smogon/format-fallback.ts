@@ -19,6 +19,15 @@ export function ouFallbackFormat(id: string): string {
   return id || 'gen9ou';
 }
 
+const isNationalDex = (id: string): boolean => /nationaldex|natdex/.test(id);
+
 export function nationalDexDoublesFormat(id: string): string | null {
-  return id.includes('nationaldexdoubles') ? `${id.match(/^gen\d+/)?.[0] ?? 'gen9'}nationaldexdoubles` : null;
+  return isNationalDex(id) && id.includes('doubles') ? `${id.match(/^gen\d+/)?.[0] ?? 'gen9'}nationaldexdoubles` : null;
+}
+
+/** The National Dex files a National Dex format reads behind its own; empty for every other format. */
+export function nationalDexFiles(id: string): string[] {
+  if (!isNationalDex(id)) return [];
+  const gen = id.match(/^gen\d+/)?.[0] ?? 'gen9';
+  return [`${gen}nationaldex`, `${gen}nationaldexubers`];
 }

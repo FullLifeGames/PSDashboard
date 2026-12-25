@@ -16,6 +16,7 @@ export const NO_BOOST_ITEM_DETAIL = 'damage rules out a boost item';
 export const KNOCKOUT_BOOST_ITEM_DETAIL = 'only a boost item reaches the knockout';
 
 export const ITEM_CLAUSE_DETAIL = 'Item Clause, a teammate holds the likelier item';
+export const STONE_LIMIT_DETAIL = 'A teammate holds the likelier Mega Stone';
 
 export const isInferredItemDetail = (detail?: string) => detail === INFERRED_ITEM_DETAIL || detail === INFERRED_ITEM_ROOM_DETAIL;
 export const isRuledOutItemDetail = (detail?: string) => detail === RULED_OUT_ITEM_DETAIL || detail === RULED_OUT_ITEM_ROOM_DETAIL;
@@ -24,6 +25,7 @@ export const ITEM_DETAIL = {
   'moved-first': INFERRED_ITEM_DETAIL, 'moved-second': RULED_OUT_ITEM_DETAIL,
   'moved-second-room': INFERRED_ITEM_ROOM_DETAIL, 'moved-first-room': RULED_OUT_ITEM_ROOM_DETAIL, 'no-boost': NO_BOOST_ITEM_DETAIL, boost: KNOCKOUT_BOOST_ITEM_DETAIL,
   'item-clause': ITEM_CLAUSE_DETAIL,
+  'stone-limit': STONE_LIMIT_DETAIL,
 } as const;
 
 export const ORIGIN_DETAIL: Record<Exclude<SpreadOrigin, 'prior'>, string> = {
