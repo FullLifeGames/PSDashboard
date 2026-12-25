@@ -148,7 +148,7 @@ describe('classification: the sides a turn rolled for', () => {
     expect(rolledSides(detectRolls(lines('p1a: Keldeo', 'Hydro Pump', 'p2a: Medicham'), singles), pump, quiet, { p1: 'Keldeo', p2: 'Medicham-Mega', gen: 6 }))
       .toEqual({ p1: true, p2: false });
     const before = snapshot([mon('Excadrill', 'Excadrill', true)], [mon('Medicham', 'Medicham-Mega', true)]);
-    const hjk = playing(ranked('move highjumpkick mega', 'Mega + High Jump Kick', 0.6, { accuracy: 0.9, killFraction: 1 }));
+    const hjk = playing(ranked('move highjumpkick mega', 'Mega High Jump Kick', 0.6, { accuracy: 0.9, killFraction: 1 }));
     expect(rolledSides(detectRolls(lines('p2a: Medicham', 'High Jump Kick', 'p1a: Excadrill'), before), quiet, hjk, { p1: 'Excadrill', p2: 'Medicham', gen: 6 }))
       .toEqual({ p1: false, p2: true });
   });

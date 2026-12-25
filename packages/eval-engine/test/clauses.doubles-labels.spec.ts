@@ -25,7 +25,7 @@ describe('phraseReplies', () => {
   });
 
   test('a singles reply (a switch, a move, a pivot, a Tera pair) is returned unchanged', () => {
-    for (const label of [SINGLES_SWITCH, SINGLES_MOVE, 'U-turn → Heatran', 'Tera + Earthquake', 'Protect + Tailwind']) {
+    for (const label of [SINGLES_SWITCH, SINGLES_MOVE, 'U-turn → Heatran', 'Tera Earthquake', 'Protect + Tailwind']) {
       expect(phraseReplies(label)).toBe(label);
     }
     // phrase() alone would turn the singles switch into "switching to Heatran".

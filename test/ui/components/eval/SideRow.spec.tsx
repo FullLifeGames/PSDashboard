@@ -46,7 +46,7 @@ describe('SideRow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Earthquake ↗' }));
     expect(onExplore).toHaveBeenCalledWith(side.best);
 
-    const teraBest = rankedChoice('move earthquake terastallize', 'Tera + Earthquake', 0.35);
+    const teraBest = rankedChoice('move earthquake terastallize', 'Tera Earthquake', 0.35);
     rerender(<SideRow name="Alice" side={misplayedSide('mistake', { best: teraBest, played: rankedChoice('move earthquake', 'Earthquake', 0.1) })} />);
     expect(screen.getByText('difference:').nextElementSibling).toHaveTextContent(/^only the/);
   });

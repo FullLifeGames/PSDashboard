@@ -3,6 +3,7 @@ import type { TeraAllowance } from '../types.ts';
 import { positionBattle, type ChoiceOption, type SimPosition } from './position.ts';
 import { assignmentLabel, switchAssignments, WAITING_LABEL } from './assignments.ts';
 import { switchInSlots } from './switches.ts';
+import { clickText } from '../click-text.ts';
 import { sideIndex, toId } from '@fulllifegames/replay-core';
 import { isLockedEntry, nextChoosingSlot, requestMoveKey, type RequestMove } from './request-moves.ts';
 
@@ -103,16 +104,16 @@ function pushSlotChoices(
   if (gimmicks.canTera) {
     choices.push({
       choice: `move ${key}${target.suffix} terastallize`,
-      label: `Tera + ${target.label}`,
+      label: clickText(target.label, 'terastallize'),
       once: true,
       bench: null,
     });
   }
   if (gimmicks.canMega) {
-    choices.push({ choice: `move ${key}${target.suffix} mega`, label: `Mega + ${target.label}`, once: true, bench: null });
+    choices.push({ choice: `move ${key}${target.suffix} mega`, label: clickText(target.label, 'mega'), once: true, bench: null });
   }
   if (gimmicks.canUltra) {
-    choices.push({ choice: `move ${key}${target.suffix} ultra`, label: `Ultra + ${target.label}`, once: true, bench: null });
+    choices.push({ choice: `move ${key}${target.suffix} ultra`, label: clickText(target.label, 'ultra'), once: true, bench: null });
   }
 }
 
@@ -240,14 +241,14 @@ function pushSinglesGimmicks(
   if (activeTera && 'canTerastallize' in active && active.canTerastallize) {
     options.push({
       choice: `move ${key} terastallize`,
-      label: `Tera + ${move.move}`,
+      label: clickText(move.move, 'terastallize'),
     });
   }
   if ('canMegaEvo' in active && active.canMegaEvo) {
-    options.push({ choice: `move ${key} mega`, label: `Mega + ${move.move}` });
+    options.push({ choice: `move ${key} mega`, label: clickText(move.move, 'mega') });
   }
   if ('canUltraBurst' in active && active.canUltraBurst) {
-    options.push({ choice: `move ${key} ultra`, label: `Ultra + ${move.move}` });
+    options.push({ choice: `move ${key} ultra`, label: clickText(move.move, 'ultra') });
   }
 }
 

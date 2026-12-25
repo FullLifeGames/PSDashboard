@@ -85,13 +85,13 @@ The repository's fixture replay (`test/e2e/fixtures/replay.json`) at turn 2 prin
 ```
 Turn 2: TestPlayer1 wins 62% of the time
 TestPlayer1:
-  Tera + Scale Shot        63%
+  Tera Scale Shot          63%
   Swords Dance             62%
-  Tera + Earthquake        62%
+  Tera Earthquake          62%
 TestPlayer2:
-  Tera + Iron Head         40%
+  Tera Iron Head           40%
   Iron Head                38%
-  Tera + Sucker Punch      37%
+  Tera Sucker Punch        37%
 ```
 
 The fixture is a synthetic four-turn game, so its unrevealed move slots fall back to placeholders; on a real replay `buildTeamsFromReplay` fills them from usage stats and set assumptions when you pass those in (see `@fulllifegames/replay-core`). Depth 1 with one sample takes seconds; `{ depth: 2, samples: 3 }` and `{ mode: 'mcts' }` are the app's deeper settings.

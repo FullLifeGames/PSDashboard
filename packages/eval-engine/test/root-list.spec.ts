@@ -60,7 +60,7 @@ const playsOf = (run: () => void): number => {
 const HEAVIEST_MISSED_PAIRS = [
   { game: 'Doubles OU', board: 'gen9doublesou-2693724757-t2', side: 'p1', pair: 'Protect + Moonblast→Sinistcha' },
   { game: 'VGC', board: 'gen9vgc2025regi-2391438311-t2', side: 'p1', pair: 'Sludge Bomb→Smeargle + Fake Out→Calyrex-Ice' },
-  { game: 'Champions VGC', board: 'gen9championsvgc2026regmb-2677132694-t2', side: 'p1', pair: 'Light Screen + Mega + Brave Bird→Ninetales-Alola' },
+  { game: 'Champions VGC', board: 'gen9championsvgc2026regmb-2677132694-t2', side: 'p1', pair: 'Light Screen + Mega Brave Bird→Ninetales-Alola' },
 ] as const;
 
 describe('a small game of single draws picks the pairs of a doubles root', () => {
@@ -111,7 +111,7 @@ const HIDDEN_TARGETS = [
   },
   {
     game: 'Doubles OU', board: 'gen9doublesou-2663093831-t1', side: 'p2', slot: 1, shown: 1,
-    kept: 'U-turn→Orthworm + Tera + Meteor Beam→Ting-Lu', other: 'U-turn→Orthworm + Tera + Meteor Beam→Orthworm',
+    kept: 'U-turn→Orthworm + Tera Meteor Beam→Ting-Lu', other: 'U-turn→Orthworm + Tera Meteor Beam→Orthworm',
   },
   {
     game: 'VGC', board: 'gen9vgc2026regi-2629703929-t1', side: 'p1', slot: 1, shown: 1,

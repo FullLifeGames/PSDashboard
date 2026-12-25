@@ -349,7 +349,7 @@ describe('battle gimmick choices', () => {
     const tera: BranchSlotChoice = { kind: 'move', moveId: 'earthquake', moveName: 'Earthquake', modifier: 'terastallize' };
     expect(describeSlotChoice(tera)).toBe('move Earthquake (Tera)');
     const z: BranchSlotChoice = { kind: 'move', moveId: 'thunderbolt', moveName: 'Thunderbolt', targetLoc: 1, modifier: 'zmove' };
-    expect(describeSlotChoice(z)).toBe('move Thunderbolt +1 (Z)');
+    expect(describeSlotChoice(z)).toBe('move Thunderbolt +1 (Z-Move)');
   });
 
   test('exposes Tera availability and executes a terastallized turn in gen 9', async () => {

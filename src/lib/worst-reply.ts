@@ -35,8 +35,8 @@ function cellValue(result: EvalResult, side: Side, rowChoice: string, replyChoic
 }
 
 // A pivot's rows are pairs, move and body ("U-turn → Keldeo"), while a line's step names the move alone. Only one
-// arrow between two names counts (after a gimmick at most): a switch ("→ Keldeo") and a joint choice stay whole.
-export const pivotMove = (label: string): string => (/^((Tera|Mega|Ultra) \+ )?[^→+]+ → [^→+]+$/.test(label) ? label.slice(0, label.indexOf(' → ')) : label);
+// arrow between two names counts: a switch ("→ Keldeo") and a joint choice stay whole.
+export const pivotMove = (label: string): string => (/^[^→+]+ → [^→+]+$/.test(label) ? label.slice(0, label.indexOf(' → ')) : label);
 
 export const sameAnswer = (ranked: string, step: string): boolean => ranked === step || pivotMove(ranked) === step;
 

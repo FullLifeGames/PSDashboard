@@ -66,11 +66,11 @@ describe('the hazard sack without a band (653785 t19)', () => {
       score: -0.045, interval: 0, depthCompleted: 1,
       perSide: {
         p1: [
-          ranked('move painsplit', 'Pain Split', -0.3, 0.0, -0.082, 'Mega + Flare Blitz'),
-          ranked('switch 5', '→ Tornadus-Therian', -0.106, 0.0, -0.09, 'Mega + Roost'),
-          ranked('switch 4', '→ Weavile', -0.22, 0.0, -0.0839, 'Mega + Roost'),
+          ranked('move painsplit', 'Pain Split', -0.3, 0.0, -0.082, 'Mega Flare Blitz'),
+          ranked('switch 5', '→ Tornadus-Therian', -0.106, 0.0, -0.09, 'Mega Roost'),
+          ranked('switch 4', '→ Weavile', -0.22, 0.0, -0.0839, 'Mega Roost'),
         ],
-        p2: [ranked('move flareblitz mega', 'Mega + Flare Blitz', 0.0, 0.0, 0.08, 'Pain Split')],
+        p2: [ranked('move flareblitz mega', 'Mega Flare Blitz', 0.0, 0.0, 0.08, 'Pain Split')],
       },
     };
     return analyzeTurn({

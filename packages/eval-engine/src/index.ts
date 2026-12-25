@@ -13,6 +13,7 @@ export {
   notationSlotChoice, notationSideLabel, notationDice, switchChoiceKey, switchOptionKey, requiredChoicesForActiveSlots,
   branchSideChoicesReady, evalChoiceToSlotChoices, branchChoiceActive,
 } from './branch-choices.ts';
+export { clickText, GIMMICK_WORDS } from './click-text.ts';
 export type { BranchChoiceActive, BranchMoveModifier, BranchSlotChoice } from './branch-choices.ts';
 export {
   applyTargetCorrections, reconstructionReached, validateBranchRuntime, correctActivesFromProtocol,

@@ -142,7 +142,7 @@ describe('EvalResultBlock: the leads of Team Preview', () => {
 });
 
 describe('EvalResultBlock: a floor whose reply the matrix lists no column for', () => {
-  const unlisted = 'Tera + Precipice Blades + Sleep Powder → Calyrex-Shadow';
+  const unlisted = 'Tera Precipice Blades + Sleep Powder → Calyrex-Shadow';
   const titleOf = (result: ReturnType<typeof evalResult>) => {
     render(<EvalResultBlock result={result} status="done" playerNames={names} />);
     return document.querySelector('.ps-eval-choice')!.getAttribute('title')!;

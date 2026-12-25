@@ -1,4 +1,4 @@
-import { actedLabel, caughtWords, chanceGapText, heldWords, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
+import { actedLabel, clickText, caughtWords, chanceGapText, heldWords, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules } from '@fulllifegames/replay-core';
 import type { LineNoChoice, RowValues } from '../../lib/line-view';
 import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
@@ -29,8 +29,7 @@ export function playedSlotsLabel(side: SideAnalysis, own?: readonly string[], fo
     .map(action => {
       if (action.kind === 'switch') return `→ ${action.species ?? action.name}`;
       const target = action.targetLoc && (!host || picksTarget(host.rules, action.name)) ? targetOf(action.targetLoc) : undefined;
-      const move = target ? `${action.name}→${target}` : action.name;
-      return action.tera ? `Tera + ${move}` : action.mega ? `Mega + ${move}` : action.ultra ? `Ultra + ${move}` : move;
+      return clickText(action.name, action.tera ? 'terastallize' : action.mega ? 'mega' : action.ultra ? 'ultra' : null, target);
     })
     .join(' + ');
 }

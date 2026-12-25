@@ -70,23 +70,12 @@ function mistakeHeadline(step: WinStep, opponent: string, player: string): strin
   return `If ${opponent} had played ${deviation.label} (its ${rankWords(deviation.rank)}) on turn ${deviation.turn}, ${player} wins${chance}.`;
 }
 
-const PREFIXES: Record<string, string> = { Tera: 'Terastallize', Mega: 'Mega Evolve', Ultra: 'Ultra Burst' };
-
 export function showdownWords(label: string): string {
   const words = (part: string): string => {
     const switched = /^→ (.+)$/.exec(part);
     return switched ? `a switch to ${switched[1]}` : part.replace('→', ' on ');
   };
-  const parts = label.split(' + ');
-  const out: string[] = [];
-  for (let at = 0; at < parts.length; at += 1) {
-    const prefix = PREFIXES[parts[at]];
-    if (prefix && at + 1 < parts.length) {
-      out.push(`${prefix} and ${words(parts[at + 1])}`);
-      at += 1;
-    } else out.push(words(parts[at]));
-  }
-  return out.join(' + ');
+  return label.split(' + ').map(words).join(' + ');
 }
 
 const stepTurns = (step: WinStep, ctx: WinPathsViewContext): number => (ctx.question === 'proof' ? step.turns : undefined) ?? ctx.turns ?? TURNS;

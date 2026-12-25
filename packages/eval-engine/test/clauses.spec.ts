@@ -81,7 +81,7 @@ const quiet = side({});
 describe('every clause on a partial side names the hidden slot', () => {
   test('the read credit (2629703929 t1 shape) says it credits the visible slot', () => {
     const played = choice('move tailwind, move solarbeam 1', 'Tailwind + Solar Beam→Groudon', 0.4, -0.2);
-    const safe = choice('move tailwind terastallize, move solarbeam 1', 'Tera + Tailwind + Solar Beam→Groudon', 0.3, -0.1);
+    const safe = choice('move tailwind terastallize, move solarbeam 1', 'Tera Tailwind + Solar Beam→Groudon', 0.3, -0.1);
     const credit = { played, best: safe, safe, regret: 0.05, readCredit: { payoff: 0.6 } };
     expect(readCreditClause('Alpha', side({ ...credit, playedPartial: true }), null))
       .toMatch(/\(Partner's action hidden; credited on the visible slot\.\)$/);
@@ -312,9 +312,9 @@ describe('the read template reads as English', () => {
 
   test('doubles: a switch in the second slot (2663093831 t2) and a Tera slot keep one slot each', () => {
     const played = choice('move heatwave, switch 4', 'Heat Wave + → Incineroar', 0.2, -0.1);
-    const safe = choice('move heatwave terastallize, move spikyshield', 'Tera + Heat Wave + Spiky Shield', 0.1, 0.05);
+    const safe = choice('move heatwave terastallize, move spikyshield', 'Tera Heat Wave + Spiky Shield', 0.1, 0.05);
     const clause = sideClause('Alpha', side({ played, best: safe, safe, regret: 0.25, tier: 'mistake', riskPaidOff: true, riskPayoff: 0.14 }), quiet);
-    expect(clause).toContain('Alpha played Heat Wave and switched to Incineroar: a read that paid off, +7% over the safe Tera + Heat Wave and Spiky Shield');
+    expect(clause).toContain('Alpha played Heat Wave and switched to Incineroar: a read that paid off, +7% over the safe Tera Heat Wave and Spiky Shield');
   });
 
   test('guard: a gerund in subject position stays (the 648453 t13 pin "switching to Lopunny-Mega came instead")', () => {
@@ -333,13 +333,13 @@ describe('a doubles pair reads per slot in the gerund templates', () => {
     expect(phrase('→ Ting-Lu + Scale Shot→Incineroar')).toBe('switching to Ting-Lu and playing Scale Shot→Incineroar');
     expect(phrase('Parting Shot→Orthworm + → Volcanion')).toBe('playing Parting Shot→Orthworm and switching to Volcanion');
     expect(phrase('→ Calyrex-Shadow + → Chi-Yu')).toBe('switching to Calyrex-Shadow and Chi-Yu');
-    expect(phrase('Tera + Heat Wave + → Incineroar')).toBe('playing Tera + Heat Wave and switching to Incineroar');
+    expect(phrase('Tera Heat Wave + → Incineroar')).toBe('playing Tera Heat Wave and switching to Incineroar');
   });
 
   test('singles labels and pairs of moves keep their form', () => {
     expect(phrase('→ Heatran')).toBe('switching to Heatran');
     expect(phrase('Close Combat')).toBe('Close Combat');
-    expect(phrase('Tera + Heat Wave')).toBe('Tera + Heat Wave');
+    expect(phrase('Tera Heat Wave')).toBe('Tera Heat Wave');
     expect(phrase('Tailwind + Solar Beam→Groudon')).toBe('Tailwind + Solar Beam→Groudon');
   });
 

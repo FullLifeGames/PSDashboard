@@ -1,9 +1,12 @@
 import type { BranchMoveOption, BranchSwitchOption } from './branch-engine.ts';
 import { splitCombinedLabel } from './analysis.ts';
 import { toId } from '@fulllifegames/replay-core';
+import { GIMMICK_WORDS, type BranchMoveModifier } from './click-text.ts';
 import { dieLabel, type DieWords } from './dice/die-label.ts';
 import { isCommanding } from './forward/request-moves.ts';
 import type { ForcedDie } from './dice/types.ts';
+
+export type { BranchMoveModifier } from './click-text.ts';
 
 /** The facts of one active body that decide whether its slot is asked for a choice. */
 export interface BranchChoiceActive {
@@ -17,20 +20,11 @@ export function branchChoiceActive(pokemon: { fainted: boolean; volatiles: Recor
   return pokemon ? { fainted: pokemon.fainted, commanding: isCommanding(pokemon) } : null;
 }
 
-/** The Tera, Mega, Z-Move and Ultra Burst intents of a move choice. */
-export type BranchMoveModifier = 'terastallize' | 'mega' | 'zmove' | 'ultra';
 
 /** One slot's choice by identity, never by position; `dice` are JSON-clean forced dice, keyed `name.slot`. */
 export type BranchSlotChoice =
   | { kind: 'move'; moveId: string; moveName: string; targetLoc?: number; modifier?: BranchMoveModifier; dice?: ForcedDie[] }
   | { kind: 'switch'; speciesId: string; pokemonName: string; dice?: ForcedDie[] };
-
-const MODIFIER_LABELS: Record<BranchMoveModifier, string> = {
-  terastallize: 'Tera',
-  mega: 'Mega',
-  zmove: 'Z',
-  ultra: 'Ultra',
-};
 
 function formatTargetLoc(targetLoc: number): string {
   return targetLoc > 0 ? `+${targetLoc}` : `${targetLoc}`;
@@ -40,7 +34,7 @@ export function describeSlotChoice(choice: BranchSlotChoice | null | undefined):
   if (!choice) return '';
   if (choice.kind === 'switch') return `switch ${choice.pokemonName}`;
   const target = choice.targetLoc !== undefined ? ` ${formatTargetLoc(choice.targetLoc)}` : '';
-  const modifier = choice.modifier ? ` (${MODIFIER_LABELS[choice.modifier]})` : '';
+  const modifier = choice.modifier ? ` (${GIMMICK_WORDS[choice.modifier]})` : '';
   return `move ${choice.moveName}${target}${modifier}`;
 }
 
@@ -49,7 +43,7 @@ export function notationSlotChoice(choice: BranchSlotChoice | null | undefined):
   if (!choice) return '';
   if (choice.kind === 'switch') return `→ ${choice.pokemonName}`;
   const target = choice.targetLoc !== undefined ? ` ${formatTargetLoc(choice.targetLoc)}` : '';
-  const modifier = choice.modifier ? ` (${MODIFIER_LABELS[choice.modifier]})` : '';
+  const modifier = choice.modifier ? ` (${GIMMICK_WORDS[choice.modifier]})` : '';
   return `${choice.moveName}${target}${modifier}`;
 }
 

@@ -24,7 +24,7 @@ const result: EvalResult = {
     p2: [
       choice('switch 3', '→ Dragapult', -0.05),
       choice('move recover', 'Recover', -0.3),
-      choice('move freezedry terastallize', 'Tera + Freeze-Dry', -0.4),
+      choice('move freezedry terastallize', 'Tera Freeze-Dry', -0.4),
     ],
   },
 };
@@ -923,7 +923,7 @@ describe('doubles combined matching', () => {
       p1: [
         choice('move moonblast 2, move fakeout 1', 'Moonblast→Chien-Pao + Fake Out→Incineroar', 0.3),
         choice('move moonblast 1, switch 3', 'Moonblast→Incineroar + → Amoonguss', 0.1),
-        choice('move dazzlinggleam, move fakeout 1 terastallize', 'Dazzling Gleam + Tera + Fake Out→Incineroar', 0.0),
+        choice('move dazzlinggleam, move fakeout 1 terastallize', 'Dazzling Gleam + Tera Fake Out→Incineroar', 0.0),
       ],
       p2: [],
     },
@@ -986,11 +986,11 @@ describe('choice diffing (the condensed why)', () => {
     const { diffChoices } = await import('../src/analysis');
     expect(diffChoices(
       ranked('move bugbite 1, move closecombat 1', 'Bug Bite→Politoed + Close Combat→Politoed'),
-      ranked('move bugbite 1 mega, move closecombat 1', 'Mega + Bug Bite→Politoed + Close Combat→Politoed'),
+      ranked('move bugbite 1 mega, move closecombat 1', 'Mega Bug Bite→Politoed + Close Combat→Politoed'),
     )).toBe('only the Mega Evolution');
     expect(diffChoices(
       ranked('move freezedry', 'Freeze-Dry'),
-      ranked('move freezedry terastallize', 'Tera + Freeze-Dry'),
+      ranked('move freezedry terastallize', 'Tera Freeze-Dry'),
     )).toBe('only the Terastallization');
   });
 
@@ -1000,6 +1000,10 @@ describe('choice diffing (the condensed why)', () => {
       ranked('move closecombat 1, move protect', 'Close Combat→Politoed + Protect'),
       ranked('move closecombat 2, move protect', 'Close Combat→Incineroar + Protect'),
     )).toBe('only the target of Close Combat');
+    expect(diffChoices(
+      ranked('move terablast 1 terastallize, move protect', 'Tera Tera Blast→Politoed + Protect'),
+      ranked('move terablast 2 terastallize, move protect', 'Tera Tera Blast→Incineroar + Protect'),
+    )).toBe('only the target of Tera Blast');
   });
 
   test('one differing doubles slot condenses; a singles whole-action does not', async () => {
@@ -1018,7 +1022,7 @@ describe('choice diffing (the condensed why)', () => {
     const { diffChoices } = await import('../src/analysis');
     expect(diffChoices(
       ranked('move bugbite 1, move closecombat 1', 'Bug Bite→Politoed + Close Combat→Politoed'),
-      ranked('move bugbite 2 mega, switch 3', 'Mega + Bug Bite→Incineroar + → Amoonguss'),
+      ranked('move bugbite 2 mega, switch 3', 'Mega Bug Bite→Incineroar + → Amoonguss'),
     )).toBeNull();
   });
 });

@@ -262,6 +262,17 @@ describe('sim forward model', () => {
     expect(legalChoices(root, 'p2').map(option => option.choice)).toContain('move protect');
   });
 
+  test('a Tera click writes its gimmick before the move, and only the two Pokemon of a pair join with a plus', () => {
+    const tera = (name: string, moves: string[]) => ({ ...makeSet(name, name, moves), teraType: 'Fire' });
+    const singles = legalChoices(createRootPosition(serialize(makeBattle([tera('Machamp', ['Tera Blast'])], [tera('Snorlax', ['Protect'])]))), 'p1');
+    expect(singles.map(option => option.label)).toContain('Tera Tera Blast');
+    const doubles = makeDoublesBattle(
+      [tera('Machamp', ['Karate Chop']), tera('Snorlax', ['Protect'])],
+      [tera('Pikachu', ['Protect']), tera('Eevee', ['Protect'])],
+    );
+    expect(legalChoices(createRootPosition(serialize(doubles)), 'p1').map(option => option.label)).toContain('Tera Karate Chop→Pikachu + Protect');
+  });
+
   test('mega evolution variants appear when the stone allows it', () => {
     const battle = new Battle({
       formatid: toID('gen7customgame'),
@@ -275,7 +286,7 @@ describe('sim forward model', () => {
     }
     const p1 = legalChoices(createRootPosition(serialize(battle)), 'p1');
     const mega = p1.find(option => option.choice === 'move flamethrower mega');
-    expect(mega?.label).toBe('Mega + Flamethrower');
+    expect(mega?.label).toBe('Mega Flamethrower');
   });
 
   test('doubles: only one slot may Mega Evolve in the same turn', () => {
