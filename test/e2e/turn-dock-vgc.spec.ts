@@ -50,8 +50,8 @@ test.describe('Scarlet/Violet VGC, turn 3', () => {
     expect(clicks.count).toBe(3);
     await expect(variationPanel(page)).toContainText('Turn 3', { timeout: 90_000 });
     await openVariationHistory(page);
-    await expect(variationPanel(page).getByText(/\(Tera\)/).first()).toBeVisible();
-    await expect(variationPanel(page)).toContainText(/Bleakwind Storm[^|]*\(Tera\)/);
+    await expect(variationPanel(page).getByText(/Tera [A-Z]/).first()).toBeVisible();
+    await expect(variationPanel(page)).toContainText('Tera Bleakwind Storm');
   });
 
   test('criterion 5, Execute without a change plays the logged turn with its Tera: 1 click', async ({ page }) => {
@@ -90,7 +90,7 @@ test.describe('Champions VGC', () => {
     await clicks.click(execute(page));
     expect(clicks.count).toBe(3);
     await expect(variationPanel(page)).toContainText('Turn 1', { timeout: 90_000 });
-    await expect(variationPanel(page)).toContainText(/Protect[^|]*\(Mega\)/);
+    await expect(variationPanel(page)).toContainText('Mega Protect');
   });
 
   test('criterion 5, turn 2: Execute without a change plays the logged turn with its two Mega Evolutions: 1 click', async ({ page }) => {

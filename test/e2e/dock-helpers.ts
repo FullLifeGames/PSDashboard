@@ -195,6 +195,8 @@ export async function expectExecutedLoggedTurn(page: Page, replay: ReplayData, t
   for (const action of actions) {
     await expect(variationPanel(page), `${action.slot} in the history row`).toContainText(action.kind === 'switch' ? `→ ${action.name}` : action.name);
   }
+  const tera = actions.filter(action => action.tera).length;
+  const mega = actions.filter(action => action.mega).length;
   for (const action of actions) {
     if (action.tera) await expect(variationPanel(page)).toContainText(`Tera ${action.name}`);
     if (action.mega) await expect(variationPanel(page)).toContainText(`Mega ${action.name}`);

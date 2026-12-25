@@ -58,7 +58,7 @@ describe('branch save/share payloads', () => {
 
   test.each([
     ['singles', [{ kind: 'move' as const, moveId: 'earthquake', moveName: 'Earthquake' }], [{ kind: 'switch' as const, speciesId: 'rotomwash', pokemonName: 'Rotom-Wash' }], 'Earthquake', '→ Rotom-Wash'],
-    ['doubles', [{ kind: 'move' as const, moveId: 'closecombat', moveName: 'Close Combat', targetLoc: 1 }, { kind: 'move' as const, moveId: 'protect', moveName: 'Protect' }], [{ kind: 'switch' as const, speciesId: 'rotomwash', pokemonName: 'Rotom-Wash' }, null], 'Close Combat +1 + Protect', '→ Rotom-Wash'],
+    ['doubles', [{ kind: 'move' as const, moveId: 'closecombat', moveName: 'Close Combat', targetLoc: 1 }, { kind: 'move' as const, moveId: 'protect', moveName: 'Protect' }], [{ kind: 'switch' as const, speciesId: 'rotomwash', pokemonName: 'Rotom-Wash' }, null], 'Close Combat→foe 1 + Protect', '→ Rotom-Wash'],
   ])('%s: a payload carries the names the history shows beside the commands', (_kind, p1Slots, p2Slots, p1Label, p2Label) => {
     const named: BranchHistoryEntry = { ...history[0], p1Choice: 'move 1', p2Choice: 'switch 3', p1SlotChoices: p1Slots, p2SlotChoices: p2Slots };
     const forced: BranchHistoryEntry = { ...history[0], kind: 'forced', forcedSide: 'p2', p1Choice: '—', p2Choice: 'switch 2', p2SlotChoices: p2Slots.slice(0, 1) };
