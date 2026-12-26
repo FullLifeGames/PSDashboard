@@ -3,7 +3,7 @@ import {
   KEPT_VARIATION_VERSION, dropKeptVariation, historyOfKept, keepVariation, keptEntry, loadKeptVariation, tipHpOf, type KeptVariation,
 } from '../lib/kept-variation-store';
 import { sessionSets, storedSetsMark, type TeamEdits } from '../lib/team-edits-store';
-import { turnEntryCount } from '../lib/variation-turns';
+import { playedTurnCount, spanPlayedTurns, turnEntryCount } from '../lib/variation-turns';
 import type { NewGameRecord } from '../lib/new-game/record';
 import type { BranchHistoryEntry } from './useBranch';
 import type { SavedVariation } from './useRestoreVariation';
@@ -41,7 +41,7 @@ const loaded = (replayId: string | null, seen: number, branching: boolean): Kept
 
 function recordOf(inputs: KeptInputs & { replayId: string }): KeptVariation | null {
   const { replayId, history, startTurn, game, edited, logLength, played } = inputs;
-  if (history.length === 0 || startTurn === null || (game && startTurn === gameTipTurn(game))) return null;
+  if (playedTurnCount(history) === 0 || startTurn === null || (game && startTurn === gameTipTurn(game))) return null;
   return {
     version: KEPT_VARIATION_VERSION, startTurn, entries: history.map(keptEntry), turns: turnEntryCount(history),
     updatedAt: played.at, logLength, tipHp: tipHpOf(history[history.length - 1]), ...sessionSets(replayId, edited),
@@ -93,8 +93,9 @@ interface RestoreInputs {
 }
 
 function restoreNote(record: KeptVariation, rebuilt: BranchHistoryEntry[]): string | null {
-  const turns = turnEntryCount(rebuilt);
-  if (turns < record.turns) return `${turns} of ${record.turns} turns still play with today's sets.`;
+  const turns = playedTurnCount(rebuilt);
+  const kept = spanPlayedTurns({ startTurn: record.startTurn, length: record.turns });
+  if (turns < kept) return `${turns} of ${kept} turns still play with today's sets.`;
   return tipHpOf(rebuilt[rebuilt.length - 1]) === record.tipHp ? null : 'The sets changed since, so HP can differ.';
 }
 

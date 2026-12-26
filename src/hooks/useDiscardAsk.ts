@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-/** `request` discards at once while no turn was played, else asks; `playedTurns` is `turnEntryCount`. */
+/** `request` discards at once while no turn was played, else asks; `playedTurns` is `playedTurnCount`. */
 export function useDiscardAsk(playedTurns: number, discard: () => void) {
   const [asking, setAsking] = useState(false);
   if (asking && playedTurns === 0) setAsking(false);

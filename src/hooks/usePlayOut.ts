@@ -15,6 +15,8 @@ interface PlayOutState {
   turns: number;
   startTurn: number;
   joinsGame?: boolean;
+  /** The run started the variation it plays, so a run without a turn takes it away again. */
+  opened?: boolean;
   stopping?: { text: string } | null;
 }
 
@@ -49,37 +51,40 @@ export interface PlayOutInputs {
   startLeadVariation: (leads: LeadSelection, opts?: { onStart?: () => void }) => void;
   /** The lead picker's complete selection while the turn 0 view shows it, else null (set by LeadPanel). */
   leadPicks: LeadSelection | null;
+  dropEmptyVariation: () => void;
 }
 
 function stoppedText({ turns, joinsGame }: PlayOutState): string {
+  if (turns === 0) return 'Play-out stopped before its first turn.';
   const played = turns === 1 ? '1 turn played (it stays' : `${turns} turns played (they stay`;
   return `Play-out stopped: ${played} in the ${joinsGame ? 'game' : 'variation'}).`;
 }
 
 function usePlayOutFinish(args: PlayOutInputs) {
-  const { evaluation, setPlayOut, setPlayOutNotice, playOutRef, navigateTo, setNavSeek, playOut, executing } = args;
+  const { evaluation, setPlayOut, setPlayOutNotice, playOutRef, navigateTo, setNavSeek, playOut, executing, branchPreparing, dropEmptyVariation } = args;
   const finishPlayOut = useCallback((current: PlayOutState, text: string) => {
     evaluation.setEngineOverride(null);
     playOutRef.current = null;
     setPlayOut(null);
     setPlayOutNotice({ text, watchTurn: current.startTurn });
-  }, [evaluation, setPlayOut, setPlayOutNotice, playOutRef]);
+    if (current.opened && !current.joinsGame) dropEmptyVariation();
+  }, [evaluation, setPlayOut, setPlayOutNotice, playOutRef, dropEmptyVariation]);
 
   const stopPlayOut = useCallback(() => {
     if (!playOut || playOut.stopping) return;
     const text = stoppedText(playOut);
-    // The turn in flight still belongs to the run: it ends once that turn landed.
-    if (executing) {
+    // The turn in flight still belongs to the run, and a variation that still loads would open after it.
+    if (executing || branchPreparing) {
       setPlayOut({ ...playOut, stopping: { text } });
       return;
     }
     finishPlayOut(playOut, text);
-  }, [playOut, executing, setPlayOut, finishPlayOut]);
+  }, [playOut, executing, branchPreparing, setPlayOut, finishPlayOut]);
 
   const stopping = playOut?.stopping ?? null;
   useEffect(() => {
-    if (playOut && stopping && !executing) finishPlayOut(playOut, stopping.text);
-  }, [playOut, stopping, executing, finishPlayOut]);
+    if (playOut && stopping && !executing && !branchPreparing) finishPlayOut(playOut, stopping.text);
+  }, [playOut, stopping, executing, branchPreparing, finishPlayOut]);
 
   const watchFrom = useCallback((turn: number) => {
     navigateTo({ turn, line: 'variation' }, { seek: false, internal: true, toFrame: turn });
@@ -99,17 +104,17 @@ function useStartPlayOut(args: PlayOutInputs) {
   } = args;
   return useCallback(() => {
     const pinEngine = () => evaluation.setEngineOverride(fastPlayOut ? FAST_PLAY_OUT_SETTINGS : null);
-    const armRun = (startTurn: number) => {
+    const armRun = (startTurn: number, opened: boolean) => {
       pinEngine();
       playOutProcessedRef.current = null;
       setPlayOutNotice(null);
-      setPlayOut({ active: true, executed: 0, turns: 0, startTurn, ...(joinsGame && { joinsGame }) });
+      setPlayOut({ active: true, executed: 0, turns: 0, startTurn, ...(joinsGame && { joinsGame }), ...(opened && { opened }) });
     };
     // Turn 0 includes the lead decision: branching at the shared turn-1 prefix gave a variation without its turn 0.
     if (viewT0) {
       if (!leadPicks) return;
       // Arms with turn 0 (the leads come in): Watch plays the frame from team preview while the pointer reads T1.
-      startLeadVariation(leadPicks, { onStart: () => armRun(0) });
+      startLeadVariation(leadPicks, { onStart: () => armRun(0, true) });
       return;
     }
     if (!liveTip && !viewingVariation && atEndPosition) {
@@ -117,7 +122,7 @@ function useStartPlayOut(args: PlayOutInputs) {
       return;
     }
     const startTurn = viewTurn;
-    const arm = () => armRun(startTurn);
+    const arm = () => armRun(startTurn, !liveTip);
     if (!liveTip) {
       requestDeviation(null, { onStart: arm });
       return;

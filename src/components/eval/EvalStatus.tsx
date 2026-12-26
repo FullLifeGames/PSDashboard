@@ -10,13 +10,17 @@ export interface PlayOutProgress {
   game?: boolean;
 }
 
+const stoppingText = (turns: number): string => (turns === 0
+  ? 'Stopping: the play-out ends before its first turn.'
+  : 'Stopping: the engine finishes the turn in flight, then the play-out ends.');
+
 function PlayOutProgressLine({ playOutProgress }: { playOutProgress: PlayOutProgress }) {
   return (
     <div className="ps-playout-progress" role="status">
       <span className="ps-spinner" aria-hidden="true" />
       <span>
         {playOutProgress.stopping
-          ? 'Stopping: the engine finishes the turn in flight, then the play-out ends.'
+          ? stoppingText(playOutProgress.turns)
           : `Engine is playing both sides from turn ${playOutProgress.startTurn}.`}{' '}
         {playOutProgress.turns} turn{playOutProgress.turns === 1 ? '' : 's'} played
         {playOutProgress.atTurn !== null && playOutProgress.atTurn > playOutProgress.startTurn

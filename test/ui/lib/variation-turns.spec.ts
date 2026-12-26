@@ -8,8 +8,9 @@ import { turnDiceMarks } from '../../../src/lib/branch-dice-marks';
 import { makeBranchSharePayload } from '../../../src/lib/branch-share';
 import { playedFromHistory } from '../../../src/hooks/usePositionPicker';
 import {
-  entriesOfTurns, interludesAfter, isInterlude, settledEntryAfterTurns, turnEntryAt, turnEntryCount,
+  entriesOfTurns, interludesAfter, isInterlude, playedTurnCount, settledEntryAfterTurns, spanTurnsText, turnEntryAt, turnEntryCount,
 } from '../../../src/lib/variation-turns';
+import { replaceVariationMessage } from '../../../src/hooks/useAskReplace';
 import { INTERLUDE_CASES } from '../fixtures/variation-interludes';
 
 // The expectations are counted by hand in the fixture.
@@ -115,5 +116,22 @@ describe('the rule of variation-turns', () => {
     expect(settledEntryAfterTurns(history, 3)).toBe(history[4]);
     expect(settledEntryAfterTurns(history, 5)).toBeNull();
     expect(settledEntryAfterTurns(history, 0)).toBeNull();
+  });
+});
+
+describe('the played turns of a variation', () => {
+  const lead = { turnNumber: 0, leadChoices: { p1: ['Snorlax'], p2: ['Gengar'] } };
+
+  test('the lead pick that opens a variation from turn 0 is no played turn, and an interlude is none either', () => {
+    expect(playedTurnCount([])).toBe(0);
+    expect(playedTurnCount([lead])).toBe(0);
+    expect(playedTurnCount([lead, { turnNumber: 1 }, { turnNumber: 1, kind: 'forced' }, { turnNumber: 2 }])).toBe(2);
+    expect(playedTurnCount([{ turnNumber: 4 }, { turnNumber: 5 }])).toBe(2);
+  });
+
+  test('the span of a variation counts alike, and no question or bar says "0 turns"', () => {
+    expect([0, 1, 3].map(length => spanTurnsText({ startTurn: 0, length: length + 1 }))).toEqual(['no turn played', '1 turn', '3 turns']);
+    expect(spanTurnsText({ startTurn: 4, length: 2 })).toBe('2 turns');
+    expect(replaceVariationMessage('Start a new game from turn 0', { startTurn: 0, length: 3 })).toBe('Start a new game from turn 0: replace the existing variation from turn 0 (2 turns)?');
   });
 });

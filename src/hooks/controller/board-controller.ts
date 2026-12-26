@@ -8,6 +8,7 @@ import { useDeviation } from '../useDeviation';
 import { useBranchRefresh } from '../useBranchRefresh';
 import { useRestoreVariation } from '../useRestoreVariation';
 import { useKeptRestore, useKeptVariation, type KeptVariations } from '../useKeptVariation';
+import { playedTurnCount } from '../../lib/variation-turns';
 import type { ReplayContext } from './replay-context';
 import type { Transients } from './transients';
 
@@ -94,6 +95,20 @@ function useKeptOf(ctx: ReplayContext, maxTurn: number) {
   });
 }
 
+// Leaves the kept record: a variation that the start replaced is offered again.
+function useDropEmptyVariation(ctx: ReplayContext, timeline: Timeline) {
+  const { getHistory, stopBranch } = ctx.branch;
+  const { branchWindowOpenRef } = ctx;
+  const { setVariationScores, setViewLine } = timeline;
+  return useCallback(() => {
+    if (playedTurnCount(getHistory()) > 0) return;
+    branchWindowOpenRef.current = false;
+    stopBranch();
+    setVariationScores([]);
+    setViewLine('main');
+  }, [getHistory, branchWindowOpenRef, stopBranch, setVariationScores, setViewLine]);
+}
+
 export function useTimelineController(ctx: ReplayContext, transients: Transients) {
   const { replayData, snapshots } = ctx.replay;
   const { branching, variationStartTurn, history, stopBranch } = ctx.branch;
@@ -142,6 +157,8 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
   }, [stopBranch, maxTurn, setViewTurn, setViewLine, setVariationScores, setBranchDivergence,
     branchWindowOpenRef, setPendingConfirm, setPlayOut, setPlayOutNotice, setDraftChoices, forget]);
 
+  const dropEmptyVariation = useDropEmptyVariation(ctx, timeline);
+
   const { takeLanding } = ctx.newGame;
   const landOnTurn = timeline.landOnTurn;
   useEffect(() => {
@@ -156,7 +173,7 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
   useRequestedTurnOf(ctx, maxTurn, landOnTurn);
   useTurnInAddressOf(ctx, timeline.viewTurn, timeline.viewT0);
 
-  return { timeline, deviation, evalResultMatchesView, liveEvalStatus, tipEvalStatus, discardVariation, kept, keptRestore };
+  return { timeline, deviation, evalResultMatchesView, liveEvalStatus, tipEvalStatus, discardVariation, dropEmptyVariation, kept, keptRestore };
 }
 
 export type BoardController = ReturnType<typeof useTimelineController>;

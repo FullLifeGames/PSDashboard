@@ -13,7 +13,7 @@ import { KeptVariationBar } from './KeptVariationBar';
 import { useLayoutHeight } from '../hooks/useLayoutHeight';
 import { useDiscardAsk } from '../hooks/useDiscardAsk';
 import { replaceVariationMessage } from '../hooks/useAskReplace';
-import { turnEntryCount } from '../lib/variation-turns';
+import { playedTurnCount, spanPlayedTurns } from '../lib/variation-turns';
 import { WorkspaceEvalColumn } from './WorkspaceEvalColumn';
 import type { AppController } from '../hooks/useAppController';
 import { useCallback, useMemo, useState } from 'react';
@@ -192,7 +192,7 @@ function WorkspaceAlert({ text }: { text: string }) {
 function KeptVariationSlot({ app }: { app: AppController }) {
   const { offer, drop } = app.board.kept;
   const { restore, note } = app.board.keptRestore;
-  const discard = useDiscardAsk(offer?.turns ?? 0, drop);
+  const discard = useDiscardAsk(offer ? spanPlayedTurns({ startTurn: offer.startTurn, length: offer.turns }) : 0, drop);
   const { usageStats, setAssumptions } = app.ctx.smogon;
   const open = idleTip(app) ? null : app.board.timeline.variationSpan;
   const [asked, setAsked] = useState(false);
@@ -224,7 +224,7 @@ function WorkspaceLeft({ app, replayData, onNewGame }: WorkspaceProps) {
   const { branchDivergence, variationNotice } = app.board.deviation;
   const { variationSpan } = app.board.timeline;
   const { nearSide, onSideChange } = useNearSide(frameIdentity(app, replayData), replayData.viewpoint);
-  const discard = useDiscardAsk(turnEntryCount(app.ctx.branch.history), app.board.discardVariation);
+  const discard = useDiscardAsk(playedTurnCount(app.ctx.branch.history), app.board.discardVariation);
   return (
     <div className="ps-main-left">
       <WorkspaceTopBar app={app} replayData={replayData} onNewGame={onNewGame} />

@@ -168,7 +168,7 @@ function usePlayLayer(
     evaluation, fastPlayOut, tip, tipEvalStatus: board.tipEvalStatus, liveTip, viewingVariation, atEndPosition, viewT0,
     viewTurn, joinsGame, navigateTo, setNavSeek,
     executing, executeError, branchPreparing, getBattle, executeTurn, handleEvaluate, applyEvalChoice: walk.applyEvalChoice,
-    requestDeviation, startLeadVariation, leadPicks,
+    requestDeviation, startLeadVariation, leadPicks, dropEmptyVariation: board.dropEmptyVariation,
   });
   return { walk, playOutControls };
 }

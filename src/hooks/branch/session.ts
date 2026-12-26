@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import type { PokemonSet } from '@pkmn/sim';
 import type { TurnSnapshot } from '@fulllifegames/replay-core';
 import type { ChoiceLockContext, BranchRuntime, BranchSlotChoice, ReconstructParams } from '@fulllifegames/eval-engine';
-import { turnEntryCount } from '../../lib/variation-turns';
+import { turnEntryCount, turnsText } from '../../lib/variation-turns';
 import { replayHistoryEntry, leadHistoryEntry } from './replay-entry';
 import type { BranchEngineModule, BranchHistoryEntry, BranchRefs, BranchSetters, BattleStream } from './shared';
 
@@ -114,8 +114,7 @@ export interface StartOutcome { endedNotice: string | null }
 
 
 function endedNoticeFor(startTurn: number, recorded: BranchHistoryEntry[], reason: string): string {
-  const turns = turnEntryCount(recorded);
-  return `The variation from turn ${startTurn} (${turns} ${turns === 1 ? 'turn' : 'turns'}) ended: ${reason}`;
+  return `The variation from turn ${startTurn} (${turnsText(turnEntryCount(recorded))}) ended: ${reason}`;
 }
 
 async function replayStartHistory(

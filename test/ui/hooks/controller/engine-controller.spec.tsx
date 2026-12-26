@@ -117,15 +117,15 @@ describe('useEngineController', () => {
     expect(result.current.ctx.branch.branching).toBe(false);
   }, 60_000);
 
-  test('a play-out started off the tip enters the branch first and arms itself', async () => {
+  test('a play-out started off the tip enters the branch first; an evaluation that fails there ends it and takes the empty variation away', async () => {
     const { result } = await loaded();
     act(() => result.current.board.timeline.navigateTo({ turn: 2, line: 'main' }));
     act(() => result.current.engine.playOutControls.startPlayOut());
     expect(result.current.transients.playOut).toMatchObject({ active: true, startTurn: 2 });
-    await waitFor(() => expect(result.current.ctx.branch.branching).toBe(true), { timeout: 60_000 });
-    expect(result.current.board.timeline.liveTip).toBe(true);
-    act(() => result.current.engine.playOutControls.stopPlayOut());
-    expect(result.current.transients.playOut).toBeNull();
-    expect(result.current.transients.playOutNotice?.text).toMatch(/Play-out stopped/);
+    expect(result.current.board.deviation.branchPreparing).toBe(true);
+    await waitFor(() => expect(result.current.transients.playOut).toBeNull(), { timeout: 60_000 });
+    expect(result.current.transients.playOutNotice?.text).toMatch(/^Play-out stopped after 0 turns: the evaluation failed here/);
+    expect(result.current.board.timeline).toMatchObject({ viewTurn: 2, viewLine: 'main' });
+    await waitFor(() => expect(result.current.ctx.branch.branching).toBe(false));
   }, 90_000);
 });

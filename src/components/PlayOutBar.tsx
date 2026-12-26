@@ -3,7 +3,7 @@ import { readSearchBudget, treeThresholdText } from '../lib/eval/search-budget-s
 
 export interface PlayOutBarProps {
   /** `stopping` is set after Stop with a turn in flight: the run ends when that turn landed. */
-  playOut: { active: boolean; stopping?: unknown } | null;
+  playOut: { active: boolean; turns?: number; stopping?: unknown } | null;
   playOutNotice: { text: string; watchTurn: number } | null;
   hasVariation: boolean;
   ended?: boolean;
@@ -30,13 +30,17 @@ function fastTitle(budget: SearchBudget): string {
     'and reads weaker there: the tree looks several turns ahead, the matrix one turn.';
 }
 
-function RunningRow({ fastPlayOut, stopping, onStopPlayOut }: Pick<PlayOutBarProps, 'fastPlayOut' | 'onStopPlayOut'> & { stopping: boolean }) {
+const stoppingText = (turns: number | undefined): string =>
+  (turns === 0 ? 'Stopping before the first turn.' : 'Stopping: the engine finishes the turn in flight, then stops.');
+
+function RunningRow({ playOut, fastPlayOut, onStopPlayOut }: Pick<PlayOutBarProps, 'playOut' | 'fastPlayOut' | 'onStopPlayOut'>) {
+  const stopping = !!playOut?.stopping;
   return (
     <>
       <span className="ps-spinner" aria-hidden="true" />
       <span style={{ fontSize: 11, color: '#f0c76b' }}>
         {stopping
-          ? 'Stopping: the engine finishes the turn in flight, then stops.'
+          ? stoppingText(playOut?.turns)
           : `Engine play-out running${fastPlayOut ? ' (fast: depth-1 matrix)' : ''}`}
       </span>
       <button type="button" className="ps-btn" onClick={() => onStopPlayOut()} disabled={stopping} style={{ padding: '2px 10px', fontSize: 11 }}>
@@ -95,7 +99,7 @@ function startHint(props: StartProps): string {
 
 export function PlayOutControl({ hint = false, ...props }: PlayOutBarProps & { hint?: boolean }) {
   const { playOut, ended = false, fastPlayOut, onStopPlayOut } = props;
-  if (playOut?.active) return <RunningRow fastPlayOut={fastPlayOut} stopping={!!playOut.stopping} onStopPlayOut={onStopPlayOut} />;
+  if (playOut?.active) return <RunningRow playOut={playOut} fastPlayOut={fastPlayOut} onStopPlayOut={onStopPlayOut} />;
   if (ended) return <span style={{ fontSize: 11, color: '#8fa3bd' }}>The game ended at this position: nothing left to play out.</span>;
   return (
     <>
