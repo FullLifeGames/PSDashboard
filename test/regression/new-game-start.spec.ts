@@ -192,7 +192,10 @@ describe('Start', () => {
     }, 60_000);
   }
 
-  for (const [format, formatName] of [['gen1ou', '[Gen 1] OU'], ['gen2ou', '[Gen 2] OU']] as const) {
+  for (const [format, formatName] of [
+    ['gen1ou', '[Gen 1] OU'], ['gen2ou', '[Gen 2] OU'], ['gen9customgame', '[Gen 9] Custom Game'], ['gen9doublescustomgame', '[Gen 9] Doubles Custom Game'],
+    ['gen3customgame', '[Gen 3] Custom Game'],
+  ] as const) {
     test(`${formatName}: a paste without EVs starts at 252 in every stat, as the server plays it`, async () => {
       const team = 'Starmie\n- Surf\n\nSnorlax\n- Body Slam';
       const record = await startNewGame({ format, formatName, names: ['Ann', 'Bo'], texts: [team, team], seed: '1,2,3,4' });

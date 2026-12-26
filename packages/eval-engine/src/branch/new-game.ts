@@ -65,8 +65,8 @@ export interface StartGameParams {
   p2Team: PokemonSet[];
   playerNames?: [string, string];
   seed?: string;
-  /** Fills a pasted set's blanks (ability; EVs in Gens 1 and 2); a rebuild of a saved game does not. */
-  fillBlanks?: boolean;
+  /** Fills a pasted set's blank ability and, by the validator's start, the EVs it does not name; a rebuild does not. */
+  fillAbilities?: boolean;
 }
 
 /** The validator's problems per side, and per side the sentence `startGameLog` throws for an unknown species. */
@@ -114,8 +114,8 @@ function blankAbilityFill(dex: ReturnType<typeof dexOfFormat>, validator: TeamVa
   return firstAllowedAbility(dex, species.name, refused, ['0', '1', 'H', 'S']) || null;
 }
 
-function serverEvFill(dex: ReturnType<typeof dexOfFormat>, validator: TeamValidator, set: PokemonSet): PokemonSet {
-  if (set.evs || dex.gen > 2) return set;
+function serverEvFill(validator: TeamValidator, set: PokemonSet): PokemonSet {
+  if (set.evs) return set;
   const validated = structuredClone(set);
   validator.validateSet(validated, {});
   return { ...set, evs: validated.evs };
@@ -125,7 +125,7 @@ const filledAbilities = (dex: ReturnType<typeof dexOfFormat>, validator: TeamVal
   team.map(set => { const fill = blankAbilityFill(dex, validator, set); return fill ? { ...set, ability: fill } : set; });
 
 const filledBlanks = (dex: ReturnType<typeof dexOfFormat>, validator: TeamValidator, team: PokemonSet[]): PokemonSet[] =>
-  filledAbilities(dex, validator, team).map(set => serverEvFill(dex, validator, set));
+  filledAbilities(dex, validator, team).map(set => serverEvFill(validator, set));
 
 /** Starts the format's battle on the omniscient stream, reads its header and bodies; throws if it does not come up. */
 export async function startGameLog(params: StartGameParams): Promise<NewGameStart> {
@@ -136,7 +136,7 @@ export async function startGameLog(params: StartGameParams): Promise<NewGameStar
   refuseUnknownSpecies(format, [...params.p1Team, ...params.p2Team]);
   const rules = simFormats().getRuleTable(format);
   const dex = dexOfFormat(format);
-  const given = (team: PokemonSet[]): PokemonSet[] => (params.fillBlanks ? filledBlanks(dex, TeamValidator.get(formatId), team) : team);
+  const given = (team: PokemonSet[]): PokemonSet[] => (params.fillAbilities ? filledBlanks(dex, TeamValidator.get(formatId), team) : team);
   const leveled = (team: PokemonSet[]): PokemonSet[] => given(team).map(set => ({ ...set, level: levelOfSet(rules, set) }));
   const p1Team = leveled(params.p1Team);
   const p2Team = leveled(params.p2Team);

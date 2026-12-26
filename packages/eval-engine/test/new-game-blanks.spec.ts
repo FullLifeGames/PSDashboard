@@ -55,7 +55,7 @@ describe('a pasted set without an ability', () => {
       const dex = Dex.forFormat(Dex.formats.get(id));
       const names = (team: PokemonSet[]) => team.map(set => dex.species.get(set.species).name);
       const plain = await startGameLog({ format: id, p1Team: blank(base.p1), p2Team: base.p2 });
-      const filled = await startGameLog({ format: id, p1Team: blank(base.p1), p2Team: base.p2, fillBlanks: true });
+      const filled = await startGameLog({ format: id, p1Team: blank(base.p1), p2Team: base.p2, fillAbilities: true });
       probed += 1;
       if (plain.bodies.p1.some(body => body.ability !== '')) failures.push(`${id}: the simulator plays an ability for a blank set (${plain.bodies.p1.map(body => body.ability)})`);
       for (const [index, species] of names(base.p1).entries()) {
@@ -71,41 +71,46 @@ describe('a pasted set without an ability', () => {
   }, 600_000);
 });
 
-function serverBodies(formatid: string, team: PokemonSet[]) {
-  const validated = structuredClone(team);
-  const validator = TeamValidator.get(formatid);
-  for (const set of validated) validator.validateSet(set, {});
-  const battle = new Battle({ formatid: formatid as never, seed: [1, 2, 3, 4], p1: { team: validated }, p2: { team: structuredClone(validated) } } as never);
-  return battle.p1.pokemon.map(body => ({ maxHp: body.maxhp, stats: { ...body.storedStats } }));
+// A set the format's Dex lists, with no EVs line; the started battle does not ask whether the set is legal.
+function pasteOf(formatid: string): PokemonSet[] {
+  const dex = Dex.forFormat(Dex.formats.get(formatid));
+  const species = dex.species.all().filter(entry => entry.exists && !entry.isNonstandard && !entry.battleOnly && !entry.forme).slice(0, 6);
+  return Teams.import(species.map(entry => `${entry.name}\n- Tackle`).join('\n\n'))!;
 }
 
-const withoutEvs = (team: PokemonSet[]): PokemonSet[] => Teams.import(Teams.export(team.map(set => ({ ...set, evs: undefined as never }))))!;
+function serverBodies(formatid: string, team: PokemonSet[], levels: number[]) {
+  const validator = TeamValidator.get(formatid);
+  const validated = team.map((set, index) => {
+    const copy = structuredClone(set);
+    validator.validateSet(copy, {});
+    return { ...structuredClone(set), evs: copy.evs, level: levels[index] };
+  });
+  const battle = new Battle({ formatid: formatid as never, seed: [1, 2, 3, 4], p1: { team: validated }, p2: { team: structuredClone(validated) } } as never);
+  return { evs: validated.map(set => set.evs), bodies: battle.p1.pokemon.map(body => ({ maxHp: body.maxhp, stats: { ...body.storedStats } })) };
+}
 
 describe('a pasted set without EVs', () => {
-  test('a game of Generation 1 or 2 plays the server\'s EVs, stats and HP; a later generation plays the paste as it stands', async () => {
+  test('every format of the New game dialog starts it with the validator\'s EVs, stats and HP', async () => {
     const failures: string[] = [];
-    const probed = new Set<number>();
-    for (const id of formatIds) {
-      const base = legalTeams(id);
-      if ('problems' in base) continue;
-      const gen = Dex.forFormat(Dex.formats.get(id)).gen;
-      const paste = withoutEvs(base.p1);
+    const starts = new Map<number, Set<string>>([[0, new Set()], [252, new Set()]]);
+    const all = playableFormatIds();
+    for (const id of all) {
+      const paste = pasteOf(id);
+      expect(paste.length, id).toBeGreaterThan(1);
       expect(paste.every(set => !set.evs), id).toBe(true);
-      const start = await startGameLog({ format: id, p1Team: paste, p2Team: paste, fillBlanks: true });
-      probed.add(gen);
-      if (gen > 2) {
-        if (start.teams.p1.some(set => set.evs)) failures.push(`${id}: the saved team holds EVs the paste did not name`);
-        continue;
-      }
-      const server = serverBodies(id, start.teams.p1.map(set => ({ ...set, evs: undefined as never })));
+      const start = await startGameLog({ format: id, p1Team: paste, p2Team: paste, fillAbilities: true });
+      const server = serverBodies(id, paste.map((set, index) => ({ ...set, ability: start.teams.p1[index].ability })), start.teams.p1.map(set => set.level));
+      starts.get(server.evs[0].hp)?.add(Dex.formats.get(id).gameType);
       start.bodies.p1.forEach((body, index) => {
-        const { hp, ...rest } = server[index].stats as Record<string, number>;
+        const played = JSON.stringify([start.teams.p1[index].evs, body.maxHp, Object.entries(body.stats)]);
+        const { hp, ...rest } = server.bodies[index].stats as Record<string, number>;
         void hp;
-        if (body.maxHp !== server[index].maxHp) failures.push(`${id} ${body.species}: ${body.maxHp} HP, the server gives ${server[index].maxHp}`);
-        if (JSON.stringify(body.stats) !== JSON.stringify(rest)) failures.push(`${id} ${body.species}: ${JSON.stringify(body.stats)}, the server gives ${JSON.stringify(rest)}`);
+        const expected = JSON.stringify([server.evs[index], server.bodies[index].maxHp, Object.entries(rest)]);
+        if (played !== expected) failures.push(`${id} ${body.species}: ${played}, the server gives ${expected}`);
       });
     }
-    expect([...probed]).toEqual(expect.arrayContaining([1, 2, 3, 9]));
-    expect(failures).toEqual([]);
+    expect(all.length).toBeGreaterThan(180);
+    for (const [ev, types] of starts) expect([...types].sort(), `start ${ev}`).toEqual(['doubles', 'singles']);
+    expect(failures.slice(0, 20)).toEqual([]);
   }, 600_000);
 });

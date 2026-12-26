@@ -105,7 +105,7 @@ describe('the ability a new game fills', () => {
       if (filled.get(species) !== ability) failures.push(`${id} ${species}: the check says "${filled.get(species)}", not "${ability}"`);
       const moves = ['Protect', 'Earthquake'];
       const mine = { name: species, species, item: '', ability: '', moves, nature: 'Hardy', gender: '', evs: {}, ivs: {}, level: 100 } as unknown as PokemonSet;
-      const start = await startGameLog({ format: id, p1Team: [mine], p2Team: [mine], fillBlanks: true });
+      const start = await startGameLog({ format: id, p1Team: [mine], p2Team: [mine], fillAbilities: true });
       if (start.teams.p1[0].ability !== ability) failures.push(`${id} ${species}: the saved team holds "${start.teams.p1[0].ability}", not "${ability}"`);
       if (start.bodies.p1[0].ability !== ability.toLowerCase().replace(/[^a-z0-9]/g, '')) failures.push(`${id} ${species}: the battle plays "${start.bodies.p1[0].ability}"`);
     }
