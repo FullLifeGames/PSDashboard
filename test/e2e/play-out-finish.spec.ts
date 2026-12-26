@@ -244,5 +244,20 @@ test.describe('Stop', () => {
         await expectEnded(page, spot, gesture);
       }
     });
+
+    test(`${name}: on a phone the running play-out and Stop stand on screen after a start on the main line`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await load(page, file);
+      await page.locator('.ps-branch-bar input[type="range"]').fill('2');
+      await startButton(page).click();
+      const run = page.locator('.ps-variation-panel').getByText(/^Engine play-out running/);
+      await expect(run).toBeVisible({ timeout: 60_000 });
+      await expect(run).toBeInViewport({ ratio: 1 });
+      const spot = await centre(page);
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.textContent, spot), 'nothing covers Stop').toBe('Stop');
+      await page.mouse.click(spot.x, spot.y);
+      await expect(notice(page)).toBeVisible({ timeout: 60_000 });
+    });
   }
 });

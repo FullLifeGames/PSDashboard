@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { SearchBudget } from '@fulllifegames/eval-engine';
 import { firstClick } from '../lib/first-click';
 import { readSearchBudget, treeThresholdText } from '../lib/eval/search-budget-setting';
@@ -35,9 +36,11 @@ const stoppingText = (turns: number | undefined): string =>
   (turns === 0 ? 'Stopping before the first turn.' : 'Stopping: the engine finishes the turn in flight, then stops.');
 
 function RunningRow({ playOut, fastPlayOut, onStopPlayOut }: Pick<PlayOutBarProps, 'playOut' | 'fastPlayOut' | 'onStopPlayOut'>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
   const stopping = !!playOut?.stopping;
   return (
-    <div className="ps-playout-run">
+    <div ref={ref} className="ps-playout-run">
       <span className="ps-spinner" aria-hidden="true" />
       <span className="ps-playout-run-text">
         {stopping
