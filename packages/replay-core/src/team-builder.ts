@@ -228,7 +228,7 @@ function buildSet(
   const open = usageGiven(knownItem(info, userMatch));
   const smogonSet = getSpeciesSetAssumption(setAssumptions, info.species);
 
-  if (userMatch) return buildSheetSet(info, userMatch, edited, open, smogonSet, inferred);
+  if (userMatch) return buildSheetSet(info, userMatch, edited, open, smogonSet, inferred, budget);
 
   const curated = selectCuratedFor(dexOf(rules), info, smogonSet, open, usageStats);
   // A dropped Scarf ('' from the solver) resolves without it: the guessed Scarf must not return via the usage marginal.

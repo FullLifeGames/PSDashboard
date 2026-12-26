@@ -1,6 +1,6 @@
 import { PRNG, TeamValidator, Teams } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
-import { dexOfFormat, firstAllowedAbility, simFormats, toId } from '@fulllifegames/replay-core';
+import { dexOfFormat, evBudget, firstAllowedAbility, simFormats, toId } from '@fulllifegames/replay-core';
 import { loadSimMods } from '../forward/sim-mods.ts';
 import { DEFAULT_GAME_SEED } from './game-seed.ts';
 import { openStreams, type SessionStreams } from './runtime-session.ts';
@@ -65,7 +65,7 @@ export interface StartGameParams {
   p2Team: PokemonSet[];
   playerNames?: [string, string];
   seed?: string;
-  /** Fills a blank ability with the species' first one the format allows; a rebuild of a saved game does not. */
+  /** Fills a pasted set's blank ability and, by the validator's start, the EVs it does not name; a rebuild does not. */
   fillAbilities?: boolean;
 }
 
@@ -114,8 +114,21 @@ function blankAbilityFill(dex: ReturnType<typeof dexOfFormat>, validator: TeamVa
   return firstAllowedAbility(dex, species.name, refused, ['0', '1', 'H', 'S']) || null;
 }
 
+function serverEvFill(formatId: string, validator: TeamValidator, set: PokemonSet): PokemonSet {
+  if (set.evs) return set;
+  if (evBudget(formatId).statPoints) return { ...set, evs: TeamValidator.fillStats(null, 0) };
+  const validated = structuredClone(set);
+  validator.validateSet(validated, {});
+  return { ...set, evs: validated.evs };
+}
+
 const filledAbilities = (dex: ReturnType<typeof dexOfFormat>, validator: TeamValidator, team: PokemonSet[]): PokemonSet[] =>
   team.map(set => { const fill = blankAbilityFill(dex, validator, set); return fill ? { ...set, ability: fill } : set; });
+
+const filledBlanks = (dex: ReturnType<typeof dexOfFormat>, formatId: string, team: PokemonSet[]): PokemonSet[] => {
+  const validator = TeamValidator.get(formatId);
+  return filledAbilities(dex, validator, team).map(set => serverEvFill(formatId, validator, set));
+};
 
 /** Starts the format's battle on the omniscient stream, reads its header and bodies; throws if it does not come up. */
 export async function startGameLog(params: StartGameParams): Promise<NewGameStart> {
@@ -126,7 +139,7 @@ export async function startGameLog(params: StartGameParams): Promise<NewGameStar
   refuseUnknownSpecies(format, [...params.p1Team, ...params.p2Team]);
   const rules = simFormats().getRuleTable(format);
   const dex = dexOfFormat(format);
-  const given = (team: PokemonSet[]): PokemonSet[] => (params.fillAbilities ? filledAbilities(dex, TeamValidator.get(formatId), team) : team);
+  const given = (team: PokemonSet[]): PokemonSet[] => (params.fillAbilities ? filledBlanks(dex, formatId, team) : team);
   const leveled = (team: PokemonSet[]): PokemonSet[] => given(team).map(set => ({ ...set, level: levelOfSet(rules, set) }));
   const p1Team = leveled(params.p1Team);
   const p2Team = leveled(params.p2Team);

@@ -1,6 +1,6 @@
-import { actedLabel, lostGround, replacesText, winPctText, type EvalLine, type EvalResult, type RankedChoice, type SideAnalysis, type TurnAnalysis, type VerdictTier } from '@fulllifegames/eval-engine';
+import { lostGround, replacesText, winPctText, type EvalLine, type EvalResult, type RankedChoice, type SideAnalysis, type TurnAnalysis, type VerdictTier } from '@fulllifegames/eval-engine';
 import { linesForMode } from '../../lib/worst-reply';
-import { activeNamesAt, lineBlocks, ranksOf, type LineBlockView, type LineNoChoice, type LineReply, type LinesHost } from '../../lib/line-view';
+import { activeNamesAt, lineBlocks, firstClicks, ranksOf, type LineBlockView, type LineNoChoice, type LineReply, type LinesHost } from '../../lib/line-view';
 import { cardLines, engineChoice, neverActedOf, neverActedText, inaccuracyView, noChoiceOf, noChoiceText, playedSlotsLabel, regretView, rowValueTexts, standInsOf } from './turn-copy';
 
 
@@ -67,7 +67,7 @@ export function reviewCountText(marks: number): string {
 
 function lineText(line: EvalLine, playerNames: [string, string], doubles: boolean, reply: LineReply | null, noChoice?: LineNoChoice): string {
   const other: Side = line.side === 'p1' ? 'p2' : 'p1';
-  const own = (label: string, index: number): string => (index === 0 && noChoice && line.for.includes('played') ? actedLabel(label, noChoice.slots) : label);
+  const own = (label: string, index: number): string => (index === 0 && noChoice && line.for.includes('played') ? firstClicks(label, noChoice) : label);
   const ranked = (label: string, index: number): string => (index === 0 && reply ? `${label} (${reply.rank})` : label);
   return line.steps.map((step, index) => {
     if (step.replacement) {

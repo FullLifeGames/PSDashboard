@@ -97,6 +97,15 @@ for (const { num, formatid } of GENS) {
       }
     });
 
+    test('a pasted set without an EVs line builds at the server start, not at 0', () => {
+      for (const hits of [0, 1]) {
+        const { observations, speedOrders } = parseReplayLogWithObservations(logOf(num, hits, hitPercent(num)));
+        const userTeamText = 'Starmie\n- Psychic\n- Recover';
+        const built = buildTeamsFromReplay(logOf(num, hits, hitPercent(num)), { observations, speedOrders, userTeamText });
+        expect(built.p1Team[0].evs, `${hits} hits`).toEqual(server(STARMIE).evs);
+      }
+    });
+
     test('three hits of the damage the server body deals solve to the server start again: the prior explains them', () => {
       const built = build(logOf(num, 3, hitPercent(num)));
       expect(built.p1Team[0].evs).toEqual(server(STARMIE).evs);

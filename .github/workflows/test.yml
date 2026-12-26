@@ -365,7 +365,7 @@ jobs:
               packages/eval-engine/test/luck.spec.ts
               packages/eval-engine/test/mistake.spec.ts
               packages/eval-engine/test/near-decided-own-click.spec.ts
-              packages/eval-engine/test/new-game-blank-ability.spec.ts
+              packages/eval-engine/test/new-game-blanks.spec.ts
               packages/eval-engine/test/new-game.spec.ts
               packages/eval-engine/test/noop-moves-oracle.spec.ts
               packages/eval-engine/test/offer.spec.ts
@@ -565,7 +565,7 @@ jobs:
               packages/eval-engine/test/board-key-effects.spec.ts
               packages/eval-engine/test/flip-turn-recorder.spec.ts
               packages/eval-engine/test/forced-win-delay-sweep.spec.ts
-              packages/eval-engine/test/new-game-blank-ability.spec.ts
+              packages/eval-engine/test/new-game-blanks.spec.ts
               packages/eval-engine/test/stand-in-priority-sweep.spec.ts
           - part: 4
             files: >-

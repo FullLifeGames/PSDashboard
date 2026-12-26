@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { Dex, PRNG, TeamValidator, Teams } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
 import { boxProblems, readTeamPaste, seedProblem, startNewGame, startBlocks, startProblem, stopsStart, teamTooBig } from '../../src/lib/new-game/start';
+import { infoOfTeam } from '../../src/hooks/useNewGame';
 import { newGameSeed } from '../../src/lib/new-game/record';
 
 const TEAM = `Garchomp @ Rocky Helmet
@@ -188,6 +189,18 @@ describe('Start', () => {
         expect(set.ability ?? '', `${set.species} in ${format}`).toBe(gen >= 3 ? firstAllowedAbility(format, set.species) : '');
       }
       expect(record.teams.p2.map(set => set.ability)).toEqual(readTeamPaste(TEAM).sets.map(set => set.ability));
+    }, 60_000);
+  }
+
+  for (const [format, formatName] of [
+    ['gen1ou', '[Gen 1] OU'], ['gen2ou', '[Gen 2] OU'], ['gen9customgame', '[Gen 9] Custom Game'], ['gen9doublescustomgame', '[Gen 9] Doubles Custom Game'],
+    ['gen3customgame', '[Gen 3] Custom Game'],
+  ] as const) {
+    test(`${formatName}: a paste without EVs starts at 252 in every stat, as the server plays it`, async () => {
+      const team = 'Starmie\n- Surf\n\nSnorlax\n- Body Slam';
+      const record = await startNewGame({ format, formatName, names: ['Ann', 'Bo'], texts: [team, team], seed: '1,2,3,4' });
+      expect(record.teams.p1[0].evs).toEqual({ hp: 252, atk: 252, def: 252, spa: 252, spd: 252, spe: 252 });
+      expect(infoOfTeam(record.teams.p1).pokemon[0].evs.value).toEqual(record.teams.p1[0].evs);
     }, 60_000);
   }
 });
