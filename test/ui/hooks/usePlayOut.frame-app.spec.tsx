@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { useEffect } from 'react';
 import { toId } from '@fulllifegames/replay-core';
 import type { EvalResult } from '@fulllifegames/eval-engine';
 import { evalResult, rankedChoice } from '../fixtures/eval-result';
@@ -60,6 +61,14 @@ vi.mock('../../../src/lib/eval/worker-client', async (importOriginal) => {
 });
 
 const { useAppController } = await import('../../../src/hooks/useAppController');
+const { ReplayWorkspace } = await import('../../../src/components/ReplayWorkspace');
+
+function Workspace({ latestRef }: { latestRef: { current: AppController | null } }) {
+  const app = useAppController();
+  useEffect(() => { latestRef.current = app; });
+  const replay = app.ctx.replay.replayData;
+  return replay ? <ReplayWorkspace app={app} replayData={replay} /> : null;
+}
 
 beforeEach(() => {
   worker.current = realReplayWorkerClient();
@@ -258,5 +267,40 @@ describe.each(['singles', 'doubles'] as const)('a play-out of a loaded %s replay
     act(() => app().engine.playOutControls.startPlayOut());
     expect(app().board.deviation.branchPreparing).toBe(true);
     await stopAndSettle(app);
+  }, 240_000);
+});
+
+describe.each(['singles', 'doubles'] as const)('Cancel ends a play-out of a loaded %s replay before its first turn, as Stop does', kind => {
+  test.each([
+    ['the top bar while the position loads, from the main line', '.ps-topbar', false],
+    ['the top bar while the position loads, from turn 0', '.ps-topbar', true],
+    ['the Evaluation panel while the first position is searched, from the main line', '.ps-eval-panel', false],
+  ] as const)('%s', async (_name, place, fromLeads) => {
+    let count = 0;
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => `blob:test/${++count}`), revokeObjectURL: vi.fn() }));
+    const replay = replayData(kind);
+    stubReplayFetch([replay]);
+    live.firstMoves = true;
+    live.answers = 0;
+    const latest = { current: null as AppController | null };
+    const app = () => latest.current!;
+    live.app = app;
+    render(<Workspace latestRef={latest} />);
+    await act(async () => { await app().ctx.replay.loadReplay(replay.id); });
+    await waitFor(() => expect(app().engine.smogonPending).toBe(false));
+    act(() => (fromLeads ? app().board.timeline.handleGraphSelect(0) : app().board.timeline.navigateTo({ turn: 1, line: 'main' })));
+    const cancel = () => within(document.querySelector<HTMLElement>(place)!).findByRole('button', { name: 'Cancel' }, { timeout: 60_000 });
+    fireEvent.click(await screen.findByRole('button', { name: /Let it play out/ }));
+    if (place === '.ps-eval-panel') await waitFor(() => expect(live.held.length).toBeGreaterThan(0), { timeout: 60_000 });
+    fireEvent.click(await cancel());
+
+    await waitFor(() => expect(app().board.deviation.branchPreparing).toBe(false), { timeout: 60_000 });
+    live.answers = 2;
+    await act(async () => { for (const release of live.held.splice(0)) release(); });
+    await waitFor(() => expect(app().transients.playOut).toBeNull());
+    expect(app().transients.playOutNotice?.text).toBe('Play-out stopped before its first turn.');
+    expect(app().ctx.branch.branching).toBe(false);
+    expect(app().ctx.branch.history).toHaveLength(0);
+    expect(app().board.timeline.viewT0).toBe(fromLeads);
   }, 240_000);
 });

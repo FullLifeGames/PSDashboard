@@ -55,7 +55,7 @@ function WorkspaceTopBar({ app, replayData, onNewGame }: WorkspaceProps) {
       viewed={viewedPosition(app)}
       animateBranchTurns={app.ctx.animateBranchTurns}
       branchDivergence={branchDivergence}
-      onCancelPreparation={cancelPreparation}
+      onCancelPreparation={app.transients.playOut?.active ? app.engine.playOutControls.stopPlayOut : cancelPreparation}
       onAnimateChange={app.ctx.setAnimateBranchTurns}
       opponentReads={!!prefs.hardMode}
       onOpponentReadsChange={value => setPrefs({ ...prefs, hardMode: value })}

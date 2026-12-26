@@ -50,6 +50,11 @@ function stoppedDepth(stopped: StoppedRun | null, shown: { live: boolean; status
   return stopped && shown.live && shown.status === 'stale' && shown.matches ? result?.depthCompleted ?? 1 : null;
 }
 
+function cancelSearch(app: AppController): void {
+  app.ctx.evaluation.stop();
+  if (app.transients.playOut?.active) app.engine.playOutControls.stopPlayOut();
+}
+
 function EvalSection({ app, replayData }: WorkspaceColumnProps) {
   const { evaluation } = app.ctx;
   const { replayGameType } = app.ctx.meta;
@@ -87,7 +92,7 @@ function EvalSection({ app, replayData }: WorkspaceColumnProps) {
       engines={app.ctx.engines}
       onPrefsChange={evaluation.setPrefs}
       onEvaluate={liveEvalView ? handleEvaluate : undefined}
-      onCancel={evaluation.stop}
+      onCancel={() => cancelSearch(app)}
       stoppedEmpty={stoppedEmptyHere(evaluation.stopped, { live: liveEvalView, status: liveEvalStatus, key: app.board.timeline.evalViewKey })}
       stoppedAt={stoppedDepth(evaluation.stopped, { live: liveEvalView, status: liveEvalStatus, matches: evalResultMatchesView }, analyzedResult)}
       onPickChoice={clickable ? handleExploreChoice : undefined}

@@ -78,7 +78,7 @@ for (const [name, id] of [['singles', fixtureReplay.id], ['doubles', 'gen9double
       const before = height;
       height = (await iframe.boundingBox())!.height;
       return height === before;
-    }, { intervals: [500], timeout: 30_000 }).toBe(true);
+    }, { message: 'the frame stands still, so the tap keeps its button', intervals: [500], timeout: 30_000 }).toBe(true);
     await page.getByRole('button', { name: /Let it play out/ }).click();
     const question = page.getByRole('alertdialog');
     await expect(question).toContainText('replace the existing variation from turn 2 (1 turn)?');

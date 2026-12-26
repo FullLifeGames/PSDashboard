@@ -24,7 +24,7 @@ export function useTransients(replayId: string | undefined) {
   const stopPlayOutRef = useRef<(() => void) | null>(null);
 
   const [playOut, setPlayOut] = useState<PlayOutState | null>(null);
-  const [playOutNotice, setPlayOutNotice] = useState<{ text: string; watchTurn: number } | null>(null);
+  const [playOutNotice, setPlayOutNotice] = useState<{ text: string; watchTurn: number | null } | null>(null);
   const playOutProcessedRef = useRef<EvalResult | null>(null);
   const [leadPicks, setLeadPicks] = useState<LeadSelection | null>(null);
   const [leadFill, setLeadFill] = useState<LeadFill | null>(null);

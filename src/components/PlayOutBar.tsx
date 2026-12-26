@@ -5,7 +5,7 @@ import { readSearchBudget, treeThresholdText } from '../lib/eval/search-budget-s
 
 export interface PlayOutBarProps {
   playOut: { active: boolean; turns?: number; stopping?: unknown } | null;
-  playOutNotice: { text: string; watchTurn: number } | null;
+  playOutNotice: { text: string; watchTurn: number | null } | null;
   hasVariation: boolean;
   ended?: boolean;
   viewTurn: number;
@@ -123,16 +123,17 @@ export function PlayOutControl({ hint = false, ...props }: PlayOutBarProps & { h
 }
 
 export function WatchButton({ playOut, playOutNotice, hasVariation, onWatchFrom }: PlayOutBarProps) {
-  if (!playOutNotice || playOut?.active || !hasVariation) return null;
+  const turn = playOutNotice?.watchTurn ?? null;
+  if (turn === null || playOut?.active || !hasVariation) return null;
   return (
     <button
       type="button"
       className="ps-btn"
-      onClick={firstClick(() => onWatchFrom(playOutNotice.watchTurn))}
+      onClick={firstClick(() => onWatchFrom(turn))}
       title="Seek the battle window to where the play-out started and play it."
       style={{ padding: '3px 10px', fontSize: 11 }}
     >
-      &#9658; Watch from turn {playOutNotice.watchTurn}
+      &#9658; Watch from turn {turn}
     </button>
   );
 }
