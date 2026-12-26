@@ -39,7 +39,7 @@ describe('a team through the editor and back', () => {
   test('every field the simulator plays comes back as it went in', () => {
     const sets = readTeamPaste(TEAM).sets;
     const back = teamOfInfo(infoOfTeam(sets), sets);
-    expect(back.map(played)).toEqual(sets.map(played));
+    expect(back.map(played)).toEqual(sets.map(set => ({ ...played(set), nature: set.nature || 'Serious' })));
   });
 
   test('a set keeps the gender of the set it replaces: by place and species, else by species', () => {

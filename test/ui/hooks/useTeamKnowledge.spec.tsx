@@ -7,6 +7,14 @@ import type { SmogonSetAssumptions as SetsFile } from '../../../src/lib/smogon-s
 import { useTeamKnowledge, type TeamKnowledgeInputs } from '../../../src/hooks/useTeamKnowledge';
 import { replayFixture, type ReplayKind } from '../fixtures/replay';
 import { fakeReplayWorkerClient } from '../fixtures/worker';
+import { buildReplayTeams, type TeamBuildSources } from '../../../src/lib/eval-acquire';
+import { infoOfTeam } from '../../../src/hooks/useNewGame';
+import { usePinnedTeams } from '../../../src/hooks/usePinnedTeams';
+import { teamOfInfo } from '../../../src/lib/new-game/edit-team';
+import { startNewGame } from '../../../src/lib/new-game/start';
+import { gameReplayData } from '../../../src/lib/new-game/record';
+import { formatRules } from '@fulllifegames/replay-core';
+import { startGameLog } from '@fulllifegames/eval-engine';
 import { teamEditsKey } from '../../../src/lib/team-edits-store';
 
 const { replayData, observations, speedOrders, hpEvidence } = replayFixture('singles');
@@ -587,3 +595,43 @@ describe.each(['singles', 'doubles', 'vgc'] as const)('the fingerprint names the
   });
 });
 
+
+describe('useTeamKnowledge of a new game', () => {
+  const PASTE = 'Garchomp\n- Earthquake\n- Protect\n\nSnorlax\n- Body Slam';
+  const NONE = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+  const guesses = (species: string) => ({
+    species, rawCount: 100, abilities: [], items: [{ value: 'Leftovers', probability: 0.9, sourceDetail: 'test' }],
+    spreads: [{ nature: 'Jolly', evs: { ...NONE, hp: 252, spe: 252 }, probability: 0.9, sourceDetail: 'test' }],
+    moves: ['Outrage', 'Curse'].map(value => ({ value, probability: 0.8, sourceDetail: 'test' })),
+  });
+  const usage: SmogonUsageStats = { format: 'test', month: 'test', source: 'test', pokemon: { garchomp: guesses('Garchomp'), snorlax: guesses('Snorlax') } };
+
+  test.each([
+    ['singles', 'gen9ou'], ['doubles', 'gen9doublesou'], ['a Custom Game', 'gen9customgame'], ['a doubles Custom Game', 'gen9doublescustomgame'],
+    ['Champions singles', 'gen9championsou'], ['Champions VGC', 'gen9championsvgc2026regmc'],
+  ])('%s: the page, the built sets and the sensitivity targets hold what the battle plays, no guess (%s)', async (_type, format) => {
+    const record = await startNewGame({ format, formatName: format, names: ['Ann', 'Bo'], texts: [PASTE, PASTE], seed: '1,2,3,4' });
+    const data = gameReplayData(record);
+    const gen = formatRules(format).gen;
+    const wired = inputs({
+      replayData: data, p1Info: infoOfTeam(record.teams.p1, gen), opponentInfo: infoOfTeam(record.teams.p2, gen), observations: [], speedOrders: [], hpEvidence: [],
+      usageStats: { stats: usage, loading: false, error: null },
+    });
+    const teams = { p1Team: record.teams.p1, p2Team: record.teams.p2 };
+    const { result } = renderHook(() => ({ knowledge: useTeamKnowledge(wired), pins: usePinnedTeams(data.id, teams) }));
+    const shown = result.current.knowledge.statsP1Info!;
+    expect(shown.pokemon.map(mon => mon.moves.map(move => move.name))).toEqual([['Earthquake', 'Protect'], ['Body Slam']]);
+    for (const [index, mon] of shown.pokemon.entries()) {
+      expect(mon.evs.value).toEqual(record.teams.p1[index].evs);
+      expect(mon.nature?.value).toBe('Serious');
+      expect(mon.item.value).toBe('');
+      expect([mon.evs.source, mon.nature?.source, mon.item.source]).toEqual(['manual', 'manual', 'manual']);
+    }
+    const battle = await startGameLog({ format, p1Team: record.teams.p1, p2Team: record.teams.p2, seed: record.seed });
+    const fromPage = await startGameLog({ format, p1Team: teamOfInfo(shown, record.teams.p1), p2Team: record.teams.p2, seed: record.seed });
+    expect(fromPage.bodies.p1).toEqual(battle.bodies.p1);
+    const sources = { teamText: '', pinnedTeams: result.current.pins.teams } as unknown as TeamBuildSources;
+    expect(await buildReplayTeams(data, sources)).toEqual(teams);
+    expect(await act(() => result.current.knowledge.sensitivityTargetsFor('p1'))).toEqual([]);
+  }, 60_000);
+});
