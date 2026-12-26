@@ -66,13 +66,21 @@
 .ps-variation-title { font-size: 12px; color: #ffeeba; }
 .ps-variation-row > .ps-variation-discard { margin-left: auto; padding: 3px 10px; font-size: 11px; }
 .ps-variation-actions { display: flex; gap: 8px; margin-left: auto; }
-.ps-variation-notice { font-size: 10px; color: #d4f5e0; margin-bottom: 8px; }
+/* The row keeps its top and its least height when the run ends, so the rows below do not move up under the pointer. */
+.ps-playout-run { display: flex; align-items: flex-start; gap: 8px; min-height: 26px; margin-bottom: 8px; line-height: 20px; }
+.ps-playout-run > .ps-spinner { flex: none; margin-top: 5px; }
+.ps-playout-run-text { min-width: 0; font-size: 11px; color: #f0c76b; }
+.ps-playout-run > .ps-btn { flex: none; padding: 2px 10px; font-size: 11px; }
+.ps-playout-notice { font-size: 10px; color: #d4f5e0; }
+.ps-playout-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ps-playout-controls:empty { display: none; }
 
 @media (max-width: 640px) {
   .ps-variation-panel .ps-btn {
     min-height: 40px;
     min-width: 40px;
   }
+  .ps-variation-panel .ps-playout-run { min-height: 40px; }
   .ps-variation-row > .ps-variation-discard,
   .ps-variation-actions { margin-left: 0; }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PlayOutBar } from '../../../src/components/PlayOutBar';
 
@@ -63,6 +63,17 @@ describe('PlayOutBar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
     expect(wired.onStopPlayOut).toHaveBeenCalledTimes(1);
   });
+
+  test.each([[/^Stop$/, { playOut: { active: true } }, 'onStopPlayOut'], [/Let it play out/, {}, 'onStartPlayOut'], [/Watch from turn 4/, { hasVariation: true, playOutNotice: { text: 'done', watchTurn: 4 } }, 'onWatchFrom']] as const)(
+    'the second click of a double click answers nothing on %s', (name, state, handler) => {
+      const wired = props(state);
+      render(<PlayOutBar {...wired} />);
+      const button = screen.getByRole('button', { name });
+      fireEvent.click(button, { detail: 2 });
+      expect(wired[handler]).not.toHaveBeenCalled();
+      fireEvent.click(button, { detail: 1 });
+      expect(wired[handler]).toHaveBeenCalledTimes(1);
+    });
 
   test('after Stop with a turn in flight the bar says the engine ends the run after that turn and offers no second Stop', () => {
     const wired = props({ playOut: { active: true, stopping: { text: 'Play-out stopped' } }, fastPlayOut: true });

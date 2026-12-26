@@ -1,4 +1,5 @@
 import type { SearchBudget } from '@fulllifegames/eval-engine';
+import { firstClick } from '../lib/first-click';
 import { readSearchBudget, treeThresholdText } from '../lib/eval/search-budget-setting';
 
 export interface PlayOutBarProps {
@@ -36,18 +37,25 @@ const stoppingText = (turns: number | undefined): string =>
 function RunningRow({ playOut, fastPlayOut, onStopPlayOut }: Pick<PlayOutBarProps, 'playOut' | 'fastPlayOut' | 'onStopPlayOut'>) {
   const stopping = !!playOut?.stopping;
   return (
-    <>
+    <div className="ps-playout-run">
       <span className="ps-spinner" aria-hidden="true" />
-      <span style={{ fontSize: 11, color: '#f0c76b' }}>
+      <span className="ps-playout-run-text">
         {stopping
           ? stoppingText(playOut?.turns)
           : `Engine play-out running${fastPlayOut ? ' (fast: depth-1 matrix)' : ''}`}
       </span>
-      <button type="button" className="ps-btn" onClick={() => onStopPlayOut()} disabled={stopping} style={{ padding: '2px 10px', fontSize: 11 }}>
+      <button type="button" className="ps-btn" onClick={firstClick(onStopPlayOut)} disabled={stopping}>
         Stop
       </button>
-    </>
+    </div>
   );
+}
+
+/** The run with Stop, then its notice in the same place: no button takes the spot where Stop stood. */
+export function PlayOutStatus(props: PlayOutBarProps) {
+  const { playOut, playOutNotice } = props;
+  if (playOut?.active) return <RunningRow {...props} />;
+  return playOutNotice && <div role="status" className="ps-playout-run ps-playout-notice">{playOutNotice.text}</div>;
 }
 
 const startTitle = (joinsGame: boolean | undefined): string =>
@@ -66,7 +74,7 @@ function StartButton({ joinsGame, startDisabled, onStartPlayOut, ...view }: Star
     <button
       type="button"
       className="ps-btn"
-      onClick={onStartPlayOut}
+      onClick={firstClick(onStartPlayOut)}
       disabled={startDisabled || leadsMissing(view)}
       title={startTitle(joinsGame)}
       style={{ padding: '3px 10px', fontSize: 11, borderColor: 'rgba(240,199,107,0.5)' }}
@@ -98,8 +106,8 @@ function startHint(props: StartProps): string {
 }
 
 export function PlayOutControl({ hint = false, ...props }: PlayOutBarProps & { hint?: boolean }) {
-  const { playOut, ended = false, fastPlayOut, onStopPlayOut } = props;
-  if (playOut?.active) return <RunningRow playOut={playOut} fastPlayOut={fastPlayOut} onStopPlayOut={onStopPlayOut} />;
+  const { playOut, ended = false } = props;
+  if (playOut?.active) return null;
   if (ended) return <span style={{ fontSize: 11, color: '#8fa3bd' }}>The game ended at this position: nothing left to play out.</span>;
   return (
     <>
@@ -120,7 +128,7 @@ export function WatchButton({ playOut, playOutNotice, hasVariation, onWatchFrom 
     <button
       type="button"
       className="ps-btn"
-      onClick={() => onWatchFrom(playOutNotice.watchTurn)}
+      onClick={firstClick(() => onWatchFrom(playOutNotice.watchTurn))}
       title="Seek the battle window to where the play-out started and play it."
       style={{ padding: '3px 10px', fontSize: 11 }}
     >
@@ -130,16 +138,13 @@ export function WatchButton({ playOut, playOutNotice, hasVariation, onWatchFrom 
 }
 
 export function PlayOutBar(props: PlayOutBarProps) {
-  const { playOut, playOutNotice } = props;
   return (
-    <div className="ps-panel" style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-      <PlayOutControl {...props} hint />
-      {playOutNotice && !playOut?.active && (
-        <span role="status" style={{ fontSize: 10, color: '#d4f5e0', display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {playOutNotice.text}
-          <WatchButton {...props} />
-        </span>
-      )}
+    <div className="ps-panel" style={{ marginTop: 8 }}>
+      <PlayOutStatus {...props} />
+      <div className="ps-playout-controls">
+        <PlayOutControl {...props} hint />
+        <WatchButton {...props} />
+      </div>
     </div>
   );
 }

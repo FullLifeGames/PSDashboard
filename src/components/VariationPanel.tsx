@@ -1,5 +1,5 @@
 import { BranchHistoryPanel, type BranchHistorySlots } from './BranchHistoryPanel';
-import { PlayOutControl, WatchButton, type PlayOutBarProps } from './PlayOutBar';
+import { PlayOutControl, PlayOutStatus, WatchButton, type PlayOutBarProps } from './PlayOutBar';
 import { mainLineTarget } from './timeline-target';
 import { variationTip, type VariationSpan } from '../lib/timeline';
 import { playedTurnCount, turnsText } from '../lib/variation-turns';
@@ -50,15 +50,14 @@ function Head(props: VariationPanelProps) {
 }
 
 function Controls({ playOut, slots }: VariationPanelProps) {
-  const notice = playOut && !playOut.playOut?.active ? playOut.playOutNotice : null;
   return (
     <>
+      {playOut && <PlayOutStatus {...playOut} />}
       <div className="ps-variation-row">
         {playOut && <WatchButton {...playOut} />}
         {playOut && <PlayOutControl {...playOut} />}
         <span className="ps-variation-actions">{slots.actions}</span>
       </div>
-      {notice && <div role="status" className="ps-variation-notice">{notice.text}</div>}
     </>
   );
 }

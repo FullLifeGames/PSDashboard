@@ -206,3 +206,43 @@ test.describe('a play-out from turn 0', () => {
     });
   }
 });
+
+test.describe('Stop', () => {
+  const stopButton = (page: Page) => page.getByRole('button', { name: 'Stop', exact: true });
+  const startButton = (page: Page) => page.getByRole('button', { name: /Let it play out/ });
+
+  async function centre(page: Page) {
+    await expect(stopButton(page)).toBeEnabled({ timeout: 60_000 });
+    const box = (await stopButton(page).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  }
+
+  async function expectEnded(page: Page, spot: { x: number; y: number }, gesture: string) {
+    await expect(notice(page), gesture).toContainText('Play-out stopped', { timeout: 60_000 });
+    const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button, label')?.textContent ?? null, spot);
+    expect(under, `${gesture}: no control stands where Stop stood`).toBeNull();
+    await page.waitForTimeout(2000);
+    await expect(stopButton(page), `${gesture}: no run started again`).toHaveCount(0);
+    await expect(page.getByRole('alertdialog'), gesture).toHaveCount(0);
+  }
+
+  for (const [name, file] of REPLAYS) {
+    test(`${name}: a double click and a second click after it end a run in the variation panel, and none starts again`, async ({ page }) => {
+      test.setTimeout(300_000);
+      await load(page, file);
+      await startVariationAt(page, 2);
+      await expect(page.locator('.ps-variation-panel')).toBeVisible();
+      for (const gesture of ['double click', 'two clicks'] as const) {
+        await startButton(page).click();
+        const spot = await centre(page);
+        if (gesture === 'double click') await page.mouse.dblclick(spot.x, spot.y);
+        else {
+          await page.mouse.click(spot.x, spot.y);
+          await page.waitForTimeout(250);
+          await page.mouse.click(spot.x, spot.y);
+        }
+        await expectEnded(page, spot, gesture);
+      }
+    });
+  }
+});
