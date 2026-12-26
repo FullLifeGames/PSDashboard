@@ -17,7 +17,6 @@ export function idleTip(app: AppController): boolean {
   });
 }
 
-/** The viewed turn while a slot still holds the move the What-if loader put there. */
 export function whatIfTurn(app: AppController): number | null {
   const pick = app.transients.whatIf;
   if (!pick || pick.turn !== app.board.timeline.viewTurn) return null;

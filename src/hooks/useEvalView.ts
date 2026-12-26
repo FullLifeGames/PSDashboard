@@ -102,7 +102,6 @@ export const turnCacheKey = (replayId: string, turn: number, snapshotCount: numb
 
 export const variationCacheKey = (serialized: string, setsFingerprint: string): string => `variation:${setsFingerprint}${engineCacheTag()}:${serialized}`;
 
-// A new game before its leads has no turn to search: its sweep ranks the leads alone.
 const hasTurn = (replay: ReplayData): boolean => !isGameId(replay.id) || /^\|turn\|/m.test(replay.log);
 
 export type EvaluateOptions = Pick<EvaluateParams, 'onResult'>;

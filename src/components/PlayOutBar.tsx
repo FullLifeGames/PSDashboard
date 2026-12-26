@@ -4,14 +4,12 @@ import { firstClick } from '../lib/first-click';
 import { readSearchBudget, treeThresholdText } from '../lib/eval/search-budget-setting';
 
 export interface PlayOutBarProps {
-  /** `stopping` is set after Stop with a turn in flight: the run ends when that turn landed. */
   playOut: { active: boolean; turns?: number; stopping?: unknown } | null;
   playOutNotice: { text: string; watchTurn: number } | null;
   hasVariation: boolean;
   ended?: boolean;
   viewTurn: number;
   atTurnZero?: boolean;
-  /** The Turn 0 view holds a complete lead selection. */
   leadsPicked: boolean;
   joinsGame?: boolean;
   startDisabled: boolean;
@@ -54,7 +52,6 @@ function RunningRow({ playOut, fastPlayOut, onStopPlayOut }: Pick<PlayOutBarProp
   );
 }
 
-/** The run with Stop, then its notice in the same place: no button takes the spot where Stop stood. */
 export function PlayOutStatus(props: PlayOutBarProps) {
   const { playOut, playOutNotice } = props;
   if (playOut?.active) return <RunningRow {...props} />;

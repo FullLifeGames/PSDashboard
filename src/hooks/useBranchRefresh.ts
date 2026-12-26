@@ -17,7 +17,6 @@ export interface BranchRefreshRequest {
   history: BranchHistoryEntry[];
   p1Choices: (BranchSlotChoice | null)[];
   p2Choices: (BranchSlotChoice | null)[];
-  /** A saved, imported or reset team, whose moves the pending choices may lack. */
   edited?: boolean;
   reset?: boolean;
 }
@@ -99,7 +98,6 @@ export function useBranchRefresh(args: {
   clearRequest: () => void;
   reportEnded: (notice: string, reset: boolean) => void;
   dropEmptyVariation: () => void;
-  /** A new game's dice seed; a replay passes none. */
   gameSeed?: string;
 }) {
   const {

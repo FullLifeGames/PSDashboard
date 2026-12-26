@@ -220,7 +220,6 @@ function LeadRow({ name, side, nobodyLed }: { name: string; side: LeadSideAnalys
 interface LeadCardProps {
   leads: LeadAnalysis;
   playerNames: [string, string];
-  /** The leads the log shows per side; an empty list on both sides says that nobody led yet. */
   led?: { p1: string[] | null; p2: string[] | null };
   children?: ReactNode;
 }

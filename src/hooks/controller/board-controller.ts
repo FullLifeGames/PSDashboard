@@ -117,7 +117,6 @@ function useDropEmptyVariation(ctx: ReplayContext, timeline: Timeline) {
   }, [getHistory, branchWindowOpenRef, stopBranch, setVariationScores, setViewLine]);
 }
 
-// A branch without a turn stood on the edits alone and goes with them.
 function useResetTeams(ctx: ReplayContext, kept: KeptVariations, discardVariation: () => void) {
   const { branching, history } = ctx.branch;
   const { resetTeams } = ctx.knowledge;

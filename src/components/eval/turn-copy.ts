@@ -144,7 +144,6 @@ export function rowValueTexts(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null |
   return { p1: of(analysis.p1), p2: of(analysis.p2) };
 }
 
-/** The one word for the line a position stands on; `whatIf`: a slot holds a move the What-if loader put there. */
 export const lineWord = ({ variation, whatIf }: { variation: boolean; whatIf: boolean }): string =>
   (variation ? 'variation' : whatIf ? 'what if' : 'main line');
 

@@ -74,7 +74,6 @@
 .ps-playout-notice { font-size: 10px; color: #d4f5e0; }
 .ps-playout-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ps-playout-controls:empty { display: none; }
-/* The dock covers the lower edge: what scrolls into view stops above it. */
 .ps-main-left [role="alertdialog"],
 .ps-playout-run { scroll-margin: 8px 0 calc(var(--ps-dock-h, 0px) + 8px); }
 

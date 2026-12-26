@@ -15,7 +15,6 @@ interface PlayOutState {
   turns: number;
   startTurn: number;
   joinsGame?: boolean;
-  /** The run started the variation it plays, so a run without a turn takes it away again. */
   opened?: boolean;
   stopping?: { text: string } | null;
 }
@@ -49,7 +48,6 @@ export interface PlayOutInputs {
   applyEvalChoice: (side: 'p1' | 'p2', ranked: RankedChoice) => boolean;
   requestDeviation: (prefill: null, opts?: { onStart?: () => void }) => void;
   startLeadVariation: (leads: LeadSelection, opts?: { onStart?: () => void }) => void;
-  /** The lead picker's complete selection while the turn 0 view shows it, else null (set by LeadPanel). */
   leadPicks: LeadSelection | null;
   dropEmptyVariation: () => void;
 }
