@@ -93,7 +93,7 @@ export function makeNode(
   const list = (side: 'p1' | 'p2'): ChoiceOption[] => (battle.ended ? [] : searchOptions(position, side, {
     tera, sleepClause, played: keepPlayed, root, cache: matchupCache, keep: keepPlayed?.[`${side}Slots`], given: given?.[side],
   }));
-  const order = (side: 'p1' | 'p2', options: ChoiceOption[]): number[] => hintOrder(options.length === 0 ? [] : optionHints(position, side, options));
+  const order = (side: 'p1' | 'p2', options: ChoiceOption[]): number[] => hintOrder(options.length === 0 ? [] : optionHints(position, side, options, matchupCache));
   return new DecisionNode(position, leafValue(battle, matchupCache), boundary, () => {
     const [p1Options, p2Options] = [list('p1'), list('p2')];
     return {

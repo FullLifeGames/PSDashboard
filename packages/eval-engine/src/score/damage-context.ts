@@ -39,6 +39,7 @@ export interface Pair {
   typeMods?: Map<string, number | null>;
   threat?: PairThreat;
   expected?: ExpectedHit;
+  now?: Map<string, number>;
   firsts?: Map<string, FirstAnswer | null>;
 }
 

@@ -242,6 +242,13 @@ function axisThreat(move: DexMove, use: Landed, fraction: number, staged: boolea
 }
 
 export function moveFractionNow(attacker: Pokemon, defender: Pokemon, moveId: string, context: DamageContext): number {
+  const now = context.pair(attacker, defender).now ??= new Map<string, number>();
+  let fraction = now.get(moveId);
+  if (fraction === undefined) now.set(moveId, fraction = fractionNow(attacker, defender, moveId, context));
+  return fraction;
+}
+
+function fractionNow(attacker: Pokemon, defender: Pokemon, moveId: string, context: DamageContext): number {
   const move = context.battle.dex.moves.getByID(moveId as ID);
   if (!move.exists || move.category === 'Status') return 0;
   const hit = hitOf(attacker, defender, move, threatUse(attacker, defender, move, context.battle), context, readsStages(context, attacker, defender));
