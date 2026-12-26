@@ -9,6 +9,7 @@ export interface PlayOutState {
   turns: number;
   startTurn: number;
   joinsGame?: boolean;
+  opened?: boolean;
   stopping?: { text: string } | null;
 }
 
@@ -25,8 +26,7 @@ export function useTransients(replayId: string | undefined) {
   const [playOut, setPlayOut] = useState<PlayOutState | null>(null);
   const [playOutNotice, setPlayOutNotice] = useState<{ text: string; watchTurn: number } | null>(null);
   const playOutProcessedRef = useRef<EvalResult | null>(null);
-  const leadPicksRef = useRef<LeadSelection | null>(null);
-  const setLeadPicks = useCallback((picks: LeadSelection | null) => { leadPicksRef.current = picks; }, []);
+  const [leadPicks, setLeadPicks] = useState<LeadSelection | null>(null);
   const [leadFill, setLeadFill] = useState<LeadFill | null>(null);
   const fillLeads = useCallback((picks: LeadPicks) => { setLeadFill(previous => ({ ...picks, seq: (previous?.seq ?? 0) + 1 })); }, []);
   /** Session option, never stored; it survives a replay change. */
@@ -35,7 +35,6 @@ export function useTransients(replayId: string | undefined) {
   /** Draft choices for positions without the live sim; cleared on every navigation. */
   const [draftChoices, setDraftChoices] = useState<{ p1: (BranchSlotChoice | null)[]; p2: (BranchSlotChoice | null)[] }>({ p1: [], p2: [] });
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
-  /** The move the What-if loader last put into a slot, and the turn it stood on. */
   const [whatIf, setWhatIf] = useState<{ turn: number; side: 'p1' | 'p2'; slot: number; moveId: string } | null>(null);
 
   const [transientsReplayId, setTransientsReplayId] = useState(replayId);
@@ -60,7 +59,7 @@ export function useTransients(replayId: string | undefined) {
 
   return {
     playOutRef, stopPlayOutRef, playOut, setPlayOut, playOutNotice, setPlayOutNotice,
-    playOutProcessedRef, leadPicksRef, setLeadPicks, leadFill, fillLeads, fastPlayOut, setFastPlayOut, draftChoices, setDraftChoices, pendingConfirm, setPendingConfirm, whatIf, setWhatIf,
+    playOutProcessedRef, leadPicks, setLeadPicks, leadFill, fillLeads, fastPlayOut, setFastPlayOut, draftChoices, setDraftChoices, pendingConfirm, setPendingConfirm, whatIf, setWhatIf,
     interruptPlayOut, clearDraftChoices,
   };
 }

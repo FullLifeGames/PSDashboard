@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { toId } from '@fulllifegames/replay-core';
 import type { EvalResult } from '@fulllifegames/eval-engine';
 import { evalResult, rankedChoice } from '../fixtures/eval-result';
+import { VariationPanel } from '../../../src/components/VariationPanel';
 import { replayData, singlesReplay } from '../fixtures/replay';
 import { stubReplayFetch } from '../fixtures/network';
 import { realReplayWorkerClient } from '../fixtures/worker';
 import { SIX, startedRecord } from '../fixtures/new-game';
+import { KEPT_VARIATION_VERSION, dropKeptVariation, keepVariation, loadKeptVariation, type KeptVariation } from '../../../src/lib/kept-variation-store';
 import type { AppController } from '../../../src/hooks/useAppController';
 
 const worker = vi.hoisted(() => ({ current: null as null | ReturnType<typeof import('../fixtures/worker').realReplayWorkerClient> }));
@@ -186,7 +188,75 @@ test.each(['singles', 'doubles'] as const)('a play-out from turn 0 of a loaded %
   expect(result.current.board.timeline.viewLine).toBe('main');
   act(() => result.current.engine.playOutControls.stopPlayOut());
   await waitFor(() => expect(result.current.transients.playOut).toBeNull(), { timeout: 60_000 });
+  const { variationStartTurn, history } = result.current.ctx.branch;
+  render(<VariationPanel branchStartTurn={variationStartTurn!} history={history} span={result.current.board.timeline.variationSpan} viewTurn={1} maxTurn={9} viewingVariation={false} playOut={null} slots={{ actions: null, status: () => null, saved: null }} snapshots={[]} onDiscard={() => {}} />);
+  expect(screen.getByText(/^Variation from turn 0/)).toHaveTextContent('Variation from turn 0 · 2 turns');
+  expect(screen.getByRole('button', { name: /Variation moves/ })).toHaveTextContent('Variation moves · 2 turns');
+  expect(result.current.transients.playOutNotice?.text).toContain('2 turns played');
   live.answers = Infinity;
   await act(async () => { for (const release of live.held.splice(0)) release(); });
   expect(result.current.board.timeline.viewT0).toBe(true);
 }, 240_000);
+
+describe.each(['singles', 'doubles'] as const)('a play-out of a loaded %s replay stopped before its first turn', kind => {
+  async function loaded() {
+    const replay = replayData(kind);
+    stubReplayFetch([replay]);
+    live.firstMoves = true;
+    live.answers = 0;
+    const { result } = renderHook(() => useAppController());
+    live.app = () => result.current;
+    await act(async () => { await result.current.ctx.replay.loadReplay(replay.id); });
+    await waitFor(() => expect(result.current.engine.smogonPending).toBe(false));
+    return { app: () => result.current, id: replay.id };
+  }
+
+  async function stopAndSettle(app: App) {
+    act(() => app().engine.playOutControls.stopPlayOut());
+    await waitFor(() => expect(app().transients.playOut).toBeNull(), { timeout: 60_000 });
+    await act(async () => { for (const release of live.held.splice(0)) release(); });
+    await waitFor(() => expect(app().board.deviation.branchPreparing).toBe(false), { timeout: 60_000 });
+    expect(app().transients.playOutNotice?.text).toBe('Play-out stopped before its first turn.');
+    expect(app().ctx.branch.branching).toBe(false);
+    expect(app().ctx.branch.history).toHaveLength(0);
+  }
+
+  test.each([['turn 0', 0], ['a turn of the main line', kind === 'doubles' ? 1 : 2]] as const)('from %s: no variation stays, open or kept', async (_from, turn) => {
+    const { app, id } = await loaded();
+    const start = () => act(() => app().engine.playOutControls.startPlayOut());
+    if (turn === 0) {
+      act(() => app().board.timeline.handleGraphSelect(0));
+      act(() => app().transients.setLeadPicks(app().board.deviation.defaultLeadSelection()));
+    } else {
+      act(() => app().board.timeline.navigateTo({ turn, line: 'main' }));
+    }
+    start();
+    await waitFor(() => expect(app().ctx.branch.branching).toBe(true), { timeout: 60_000 });
+    await waitFor(() => expect(live.held.length).toBeGreaterThan(0), { timeout: 60_000 });
+    await stopAndSettle(app);
+    expect(app().board.timeline.viewT0).toBe(turn === 0);
+    if (turn > 0) expect(app().board.timeline).toMatchObject({ viewTurn: turn, viewLine: 'main' });
+    expect(loadKeptVariation(id)).toBeNull();
+  }, 240_000);
+
+  test('the kept variation that the start replaced is offered again', async () => {
+    const record: KeptVariation = { version: KEPT_VARIATION_VERSION, startTurn: 1, entries: [{ turnNumber: 1 }], turns: 1, updatedAt: 1, logLength: 1, tipHp: '' };
+    keepVariation(replayData(kind).id, record);
+    const { app, id } = await loaded();
+    act(() => app().engine.playOutControls.startPlayOut());
+    act(() => app().transients.pendingConfirm!.proceed());
+    await waitFor(() => expect(live.held.length).toBeGreaterThan(0), { timeout: 60_000 });
+    expect(app().board.kept.offer).toBeNull();
+    await stopAndSettle(app);
+    expect(app().board.kept.offer).toMatchObject({ startTurn: 1, turns: 1 });
+    dropKeptVariation(id);
+  }, 240_000);
+
+  test('a stop while the position still loads leaves none either', async () => {
+    const { app } = await loaded();
+    act(() => app().board.timeline.navigateTo({ turn: 2, line: 'main' }));
+    act(() => app().engine.playOutControls.startPlayOut());
+    expect(app().board.deviation.branchPreparing).toBe(true);
+    await stopAndSettle(app);
+  }, 240_000);
+});

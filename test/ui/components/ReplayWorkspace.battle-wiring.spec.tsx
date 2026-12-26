@@ -99,7 +99,7 @@ describe('ReplayWorkspace hands the engine’s leads to the picker', () => {
   test.each([['singles', 1], ['vgc', 4]] as const)('%s: Use engine’s leads fills the picks a play-out reads', async (kind, picks) => {
     const app = await mountLoaded(kind);
     act(() => app().board.timeline.handleGraphSelect(0));
-    const published = () => app().transients.leadPicksRef.current;
+    const published = () => app().transients.leadPicks;
     await waitFor(() => expect(published()).not.toBeNull());
     expect(screen.getByRole('button', { name: "Use engine's leads" })).toBeDisabled();
     const lead = (side: 'p1' | 'p2') => (kind === 'vgc'

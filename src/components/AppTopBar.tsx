@@ -10,7 +10,7 @@ interface AppTopBarProps {
   branchPreparing: boolean;
   branchProgress: { turn: number; target: number } | null;
   showBranch: boolean;
-  viewed: { turn: number; variation: boolean };
+  viewed: { turn: number; line: string };
   animateBranchTurns: boolean;
   branchDivergence: string | null;
   onCancelPreparation: () => void;
@@ -66,7 +66,7 @@ function TopBarBranchStatus({
       {showBranch && !branchPreparing && (
         <>
           <span className="ps-topbar-position" style={{ fontSize: 11, fontWeight: 'bold', color: '#8cf', whiteSpace: 'nowrap' }}>
-            Turn {viewed.turn} · {viewed.variation ? 'Variation' : 'Main line'}
+            Turn {viewed.turn} · {viewed.line.charAt(0).toUpperCase() + viewed.line.slice(1)}
           </span>
           {branchDivergence && (
             <span className="ps-topbar-divergence" title={branchDivergence}>

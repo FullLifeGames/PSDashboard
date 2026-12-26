@@ -22,6 +22,7 @@ const PROGRESS_NAMES = { key: 'key turns', rest: 'other turns' } as const;
 const PROGRESS_TITLE = 'After the quick pass over every turn, the key turns (where the game swung) get the full search first, then the other turns.';
 
 function progressText({ done, total, task }: NonNullable<EvalGraphState['progress']>): string {
+  if (total === 0) return 'the leads';
   return `${task ? PROGRESS_NAMES[task] : 'turn'} ${Math.max(1, done)}/${total}`;
 }
 
@@ -133,7 +134,7 @@ function TurnCards({ leadAnalysis, analysis, playerNames, reads, onPickChoice, o
     <>
       <div ref={cardRef}>
         {leadAnalysis && (
-          <EvalLeadAnalysis leads={leadAnalysis} playerNames={playerNames}>
+          <EvalLeadAnalysis leads={leadAnalysis} playerNames={playerNames} led={graph.lead?.played}>
             {linesHost?.bring && <BringListEntry host={linesHost.bring} playerNames={playerNames} leads={leadAnalysis} />}
           </EvalLeadAnalysis>
         )}

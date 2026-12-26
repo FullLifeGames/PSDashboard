@@ -26,13 +26,13 @@ export function useRestoreVariation(inputs: Omit<RebuildContext, 'bringOnly' | '
     replayData, snapshots, observations, sources, bringOnlyLists, session, branch, acquireRuntime, branchWindowOpenRef,
     setBranchDivergence, setViewTurn, setViewLine, gameSeed,
   } = inputs;
-  return useCallback(async (saved: SavedVariation) => {
+  return useCallback(async (saved: SavedVariation, reportEnded?: (notice: string) => void) => {
     if (!replayData || session.isPreparing()) return;
     await executeRebuild({
       replayData, snapshots, observations,
       sources: saved.pinnedTeams ? { ...sources, pinnedTeams: saved.pinnedTeams } : sources,
       bringOnly: saved.startTurn > 0 ? bringOnlyLists ?? undefined : undefined,
-      session, branch, acquireRuntime, branchWindowOpenRef, setBranchDivergence, seed: gameSeed,
+      session, branch, acquireRuntime, branchWindowOpenRef, setBranchDivergence, reportEnded, seed: gameSeed,
       landPointer: turn => {
         setViewTurn(turn);
         setViewLine('main');

@@ -5,6 +5,7 @@ import { replayData } from '../fixtures/replay';
 import { stubReplayFetch } from '../fixtures/network';
 import { realReplayWorkerClient } from '../fixtures/worker';
 import { deleteGame, listGames, loadGame, saveGame } from '../../../src/lib/new-game/store';
+import { loadKeptVariation } from '../../../src/lib/kept-variation-store';
 import { savedRecord } from '../fixtures/saved-game';
 import { playedRecord } from '../fixtures/played-game';
 import { encodeBranchShare, encodeShareJson, readShare } from '../../../src/lib/branch-share';
@@ -546,4 +547,80 @@ describe('a replay\'s team editor and a state file', () => {
     expect(localStorage.getItem(key)).toBeNull();
     await act(async () => {});
   }, 150_000);
+});
+
+describe('a What-if move and "Reset to inferred sets"', () => {
+  const CASES = [['singles', 2, 'P1'], ['doubles', 1, 'P1A']] as const;
+  const chip = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}\\b`) });
+  const tray = () => within(document.querySelector('.ps-tray') as HTMLElement);
+  const position = () => document.querySelector('.ps-topbar-position')?.textContent ?? null;
+
+  async function loadWhatIf(kind: 'singles' | 'doubles', turn: number, label: string) {
+    const replay = replayData(kind);
+    stubReplayFetch([replay]);
+    window.history.replaceState(null, '', `/?replay=${replay.id}&turn=${turn}`);
+    render(<App />);
+    await screen.findByText('Choices from the reconstructed position', {}, { timeout: 120_000 });
+    await userEvent.click(chip(label));
+    await userEvent.click(tray().getByRole('button', { name: /Dice · What if/ }));
+    const field = await tray().findByLabelText(`Hypothetical move for ${label}`, {}, { timeout: 30_000 });
+    fireEvent.change(field, { target: { value: 'Dragon Claw' } });
+    await userEvent.click(await tray().findByRole('option', { name: 'Dragon Claw' }));
+    await userEvent.click(tray().getByRole('button', { name: 'Load move' }));
+    await waitFor(() => expect(chip(label)).toHaveTextContent('Dragon Claw'), { timeout: 120_000 });
+    await waitFor(() => expect(position()).not.toBeNull(), { timeout: 60_000 });
+    return replay.id;
+  }
+
+  async function playTurn(own: string | null) {
+    const labels = [...document.querySelectorAll('.ps-dock-chip .ps-dock-label')].map(element => element.textContent!);
+    for (const [index, label] of labels.entries()) {
+      if (index === 0 && own === null) continue;
+      if (chip(label).getAttribute('aria-expanded') !== 'true') await userEvent.click(chip(label));
+      const tiles = tray().getAllByRole('button').filter(button => button.classList.contains('ps-movebtn') && !button.hasAttribute('disabled'));
+      await userEvent.click(tiles.find(tile => /Protect|Swords Dance|Sucker Punch/.test(tile.textContent!)) ?? tiles[0]);
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Execute Turn' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Variation moves · 1 turn/ })).toBeInTheDocument(), { timeout: 120_000 });
+  }
+
+  async function reset() {
+    await userEvent.click(screen.getByRole('button', { name: /Setup/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Player' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Player Team' }, { timeout: 60_000 });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reset to inferred sets' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reset' }));
+    await act(async () => {});
+    await waitFor(() => expect(screen.queryByText(/Preparing branch/)).toBeNull(), { timeout: 60_000 });
+  }
+
+  test.each(CASES)('%s: the reset takes the move out of its slot, with the empty variation it stood on', async (kind, turn, label) => {
+    await loadWhatIf(kind, turn, label);
+    expect(position()).toBe(`Turn ${turn} · What if`);
+    await reset();
+    await waitFor(() => expect(position()).toBeNull());
+    expect(document.querySelector('.ps-variation-panel')).toBeNull();
+    await screen.findByText('Choices from the reconstructed position', {}, { timeout: 120_000 });
+    expect(chip(label)).not.toHaveTextContent('Dragon Claw');
+  }, 300_000);
+
+  test.each(CASES)('%s: a played What-if move that the reset makes impossible ends its variation, and no bar offers it again', async (kind, turn, label) => {
+    const id = await loadWhatIf(kind, turn, label);
+    await playTurn(null);
+    expect(loadKeptVariation(id)).toMatchObject({ startTurn: turn, sets: expect.anything() });
+    await reset();
+    await screen.findByText(new RegExp(`^The variation from turn ${turn} \\(1 turn\\) ended: .*no longer knows Dragon Claw`), {}, { timeout: 60_000 });
+    expect(screen.queryByRole('status', { name: 'Kept variation' })).toBeNull();
+    expect(loadKeptVariation(id)).toBeNull();
+  }, 300_000);
+
+  test.each(CASES)('%s: a variation that plays without the move stays, and its kept record holds no deleted set', async (kind, turn, label) => {
+    const id = await loadWhatIf(kind, turn, label);
+    await playTurn('other');
+    expect(loadKeptVariation(id)!.sets).toBeDefined();
+    await reset();
+    expect(screen.getByRole('button', { name: /Variation moves · 1 turn/ })).toBeInTheDocument();
+    expect(loadKeptVariation(id)).toMatchObject({ startTurn: turn, turns: 1 });
+    expect(loadKeptVariation(id)!.sets).toBeUndefined();
+  }, 300_000);
 });

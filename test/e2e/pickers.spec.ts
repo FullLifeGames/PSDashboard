@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import {
-  dockChip, dockTray, fromSetup, installReplayEmbedCache, openTray, openTrayMore, pickMove, routeOfflineFixtures, startVariationAt, waitForExactPickers,
+  dockChip, dockTray, fixtureReplay, fromSetup, installReplayEmbedCache, openTray, openTrayMore, pickMove, routeOfflineFixtures, startVariationAt, waitForExactPickers,
 } from './helpers';
+import { lightEngine, loadDockReplay } from './dock-helpers';
 
 test.beforeAll(installReplayEmbedCache);
 
@@ -63,6 +64,39 @@ test.describe('PS Dashboard', () => {
     const reopenedEditor = page.getByRole('dialog', { name: 'Edit Player Team' });
     await expect(reopenedEditor.getByLabel('Garchomp HP EVs')).toHaveValue('252');
   });
+
+  for (const [name, id, turn, slot, move] of [
+    ['singles', fixtureReplay.id, 1, 'p1a', 'Dragon Claw'], ['doubles', 'gen9doublesou-2693620934', 5, 'p1b', 'Extreme Speed'],
+  ] as const) {
+    test(`${name}: after a What-if move, "Reset to inferred sets" leaves the dock as it was before the move`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await lightEngine(page);
+      await page.goto('/');
+      await loadDockReplay(page, id, turn);
+      const pick = dockChip(page, slot).locator('.ps-dock-pick');
+      await expect(dockChip(page, slot)).not.toHaveAttribute('data-empty', 'true', { timeout: 60_000 });
+      const before = (await pick.innerText()).trim();
+
+      const tray = await openTrayMore(page, slot);
+      const field = tray.getByLabel(/^Hypothetical move for /);
+      await field.fill(move);
+      await tray.getByRole('option', { name: move }).click();
+      await tray.getByRole('button', { name: 'Load move' }).click();
+      await expect(pick).toContainText(move, { timeout: 60_000 });
+      await expect(page.locator('.ps-topbar-position')).toHaveText(`Turn ${turn} · What if`, { timeout: 60_000 });
+      await expect(page.locator('.ps-main-right .ps-eval-panel').getByText(`Turn ${turn} · what if`)).toBeVisible({ timeout: 120_000 });
+
+      await fromSetup(page, 'Edit Player');
+      const editor = page.getByRole('dialog', { name: 'Edit Player Team' });
+      await editor.getByRole('button', { name: 'Reset to inferred sets' }).click();
+      await editor.getByRole('alertdialog').getByRole('button', { name: 'Reset' }).click();
+      await expect(page.locator('.ps-variation-panel')).toHaveCount(0, { timeout: 60_000 });
+      await expect(page.locator('.ps-topbar-position')).toHaveCount(0);
+      await waitForExactPickers(page);
+      await expect(pick).toHaveText(before, { timeout: 60_000 });
+      await expect(await openTray(page, slot)).not.toContainText(move);
+    });
+  }
 
   test('saving player edits mid-branch preserves branch progress and pending choices', async ({ page }) => {
     await page.locator('button', { hasText: /^(Load|Game)( ▾)?$/ }).click();

@@ -8,7 +8,7 @@ import { resultPositionLabel } from './eval/turn-copy';
 import { BattleStatsPanel } from './BattleStatsPanel';
 import type { AppController } from '../hooks/useAppController';
 import { gameTipTurn } from '../hooks/useNewGame';
-import { idleTip, variationPanelOpen } from './game-tip';
+import { idleTip, variationPanelOpen, whatIfTurn } from './game-tip';
 import { variationBoardShares } from '../lib/variation-shares';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import { useLinesHost } from '../hooks/usePlayLine';
@@ -36,13 +36,6 @@ const linesClickable = (liveEvalView: boolean, evalResultMatchesView: boolean) =
 
 const endedFor = (atVariationEnd: boolean, simState: AppController['ctx']['branch']['simState']) =>
   (atVariationEnd ? { winner: simState?.winner ?? null } : null);
-
-function whatIfTurn(app: AppController): number | null {
-  const pick = app.transients.whatIf;
-  if (!pick || pick.turn !== app.board.timeline.viewTurn) return null;
-  const held = app.ctx.branch.simState?.[`${pick.side}Choices`][pick.slot];
-  return held?.kind === 'move' && held.moveId === pick.moveId ? pick.turn : null;
-}
 
 function idleReads(app: AppController, viewingVariation: boolean, resultTag: string | null) {
   const idle = idleTip(app);

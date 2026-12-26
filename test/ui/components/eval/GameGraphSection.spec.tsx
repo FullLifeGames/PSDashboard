@@ -90,6 +90,11 @@ describe('GameGraphSection', () => {
     expect(shown({ done: 2, total: 4, task: 'rest' })).toBe('analyzing… other turns 2/4');
   });
 
+  test('a sweep without a turn says that it ranks the leads', () => {
+    render(<GameGraphSection {...props({ graph: evalGraph('singles', { running: true, progress: { done: 0, total: 0 } }) })} />);
+    expect(screen.getByText('analyzing… the leads')).toBeInTheDocument();
+  });
+
   test('a sweep that a single evaluation stopped says where it stopped and offers Analyze again', () => {
     const stopped = evalGraph('singles', { running: false, stopped: { done: 1, total: 2 } });
     render(<GameGraphSection {...props({ graph: stopped })} />);

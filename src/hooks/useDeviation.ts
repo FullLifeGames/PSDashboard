@@ -44,7 +44,6 @@ export interface DeviationInputs {
   setPendingConfirm: (confirm: { message: string; proceed: () => void } | null) => void;
   draftChoices: { p1: (BranchSlotChoice | null)[]; p2: (BranchSlotChoice | null)[] };
   setDraftChoices: (draft: { p1: (BranchSlotChoice | null)[]; p2: (BranchSlotChoice | null)[] }) => void;
-  /** A rebuild really starts (after any replace confirm): the notice of a finished play-out ends here. */
   onDeviate?: () => void;
   gameSeed?: string;
   gameRecord?: NewGameRecord | null;

@@ -5,7 +5,7 @@ import { notationSideLabel } from '@fulllifegames/eval-engine';
 import type { TimelinePosition } from '../lib/timeline';
 import { activeSummary, alignHistoryRows, branchSummary, type SideSummary } from '../lib/branch-history';
 import { markText, turnDiceMarks, type DiceMarks } from '../lib/branch-dice-marks';
-import { turnEntryCount } from '../lib/variation-turns';
+import { playedTurnCount, turnEntryCount, turnsText } from '../lib/variation-turns';
 
 export interface BranchHistorySlots {
   actions: ReactNode;
@@ -196,7 +196,7 @@ export function BranchHistoryPanel({ ended = false, slots, children, ...props }:
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const { history, onNavigate } = props;
-  const turnEntries = turnEntryCount(history);
+  const turns = playedTurnCount(history);
   const toggle = () => {
     setOpen(!open);
     slots?.onOpenChange?.(!open);
@@ -209,7 +209,7 @@ export function BranchHistoryPanel({ ended = false, slots, children, ...props }:
           type="button" className="ps-eval-analysis-toggle ps-history-toggle" aria-expanded={open} aria-controls={bodyId}
           onClick={toggle}
         >
-          {open ? '▾' : '▸'} Variation moves{turnEntries > 0 && ` · ${turnEntries} ${turnEntries === 1 ? 'turn' : 'turns'}`}
+          {open ? '▾' : '▸'} Variation moves{turns > 0 && ` · ${turnsText(turns)}`}
         </button>
       </div>
       {slots?.status(open)}

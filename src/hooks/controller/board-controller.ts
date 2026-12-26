@@ -8,10 +8,11 @@ import { useDeviation } from '../useDeviation';
 import { useBranchRefresh } from '../useBranchRefresh';
 import { useRestoreVariation } from '../useRestoreVariation';
 import { useKeptRestore, useKeptVariation, type KeptVariations } from '../useKeptVariation';
+import { playedTurnCount } from '../../lib/variation-turns';
 import type { ReplayContext } from './replay-context';
 import type { Transients } from './transients';
 
-function useDeviationLayer(ctx: ReplayContext, transients: Transients, timeline: Timeline, kept: KeptVariations) {
+function useDeviationLayer(ctx: ReplayContext, transients: Transients, timeline: Timeline, kept: KeptVariations, dropEmptyVariation: () => void) {
   const { replayData, snapshots, observations } = ctx.replay;
   const { startBranch, getBattle, executeTurn, setChoice, history, branching, variationStartTurn, stopBranch } = ctx.branch;
   const { branchWindowOpenRef, teamSources } = ctx;
@@ -38,11 +39,18 @@ function useDeviationLayer(ctx: ReplayContext, transients: Transients, timeline:
     branchWindowOpenRef, setPendingConfirm, draftChoices, setDraftChoices,
     onDeviate: clearPlayOutNotice, gameSeed: ctx.newGame.record?.seed, gameRecord: ctx.newGame.record, kept,
   });
+  const { forget } = kept;
+  const { reportVariationEnded } = deviation;
+  // An edit can be taken back, so the kept record stays; the reset deleted the sets that the record needs.
+  const reportEnded = useCallback((notice: string, reset: boolean) => {
+    if (reset) forget();
+    reportVariationEnded(notice);
+  }, [forget, reportVariationEnded]);
   useBranchRefresh({
     replayData, snapshots, observations, sources: teamSources, bringOnlyLists,
     branching, variationStartTurn, startBranch, acquireRuntime, viewTurn, session: deviation.session, branchWindowOpenRef,
     request: ctx.refreshQueue.pendingBranchRefresh, clearRequest: ctx.refreshQueue.clearRefreshRequest,
-    reportEnded: deviation.reportVariationEnded, gameSeed: ctx.newGame.record?.seed,
+    reportEnded, dropEmptyVariation, gameSeed: ctx.newGame.record?.seed,
   });
   const restoreVariation = useRestoreVariation({
     replayData, snapshots, observations, sources: teamSources, bringOnlyLists, session: deviation.session,
@@ -54,7 +62,7 @@ function useDeviationLayer(ctx: ReplayContext, transients: Transients, timeline:
 
 function useKeptRestoreOf(
   ctx: ReplayContext, transients: Transients, timeline: Timeline, kept: KeptVariations,
-  restoreVariation: ReturnType<typeof useRestoreVariation>,
+  deviation: Pick<ReturnType<typeof useDeviationLayer>, 'restoreVariation' | 'reportVariationEnded'>,
 ) {
   const { history, getHistory } = ctx.branch;
   const { editedP1Info, editedP2Info, setEditedP1Info, setEditedP2Info } = ctx.knowledge;
@@ -68,7 +76,8 @@ function useKeptRestoreOf(
     followNextTip();
   }, [setPlayOutNotice, setVariationScores, followNextTip]);
   return useKeptRestore({
-    kept, replayId: ctx.replay.replayData?.id ?? null, history, getHistory, restoreVariation, edited, setEdited, clearView,
+    kept, replayId: ctx.replay.replayData?.id ?? null, history, getHistory, restoreVariation: deviation.restoreVariation,
+    reportEnded: deviation.reportVariationEnded, edited, setEdited, clearView,
   });
 }
 
@@ -94,6 +103,31 @@ function useKeptOf(ctx: ReplayContext, maxTurn: number) {
   });
 }
 
+function useDropEmptyVariation(ctx: ReplayContext, timeline: Timeline) {
+  const { getHistory, stopBranch } = ctx.branch;
+  const { branchWindowOpenRef } = ctx;
+  const { setVariationScores, setViewLine } = timeline;
+  return useCallback(() => {
+    if (playedTurnCount(getHistory()) > 0) return;
+    branchWindowOpenRef.current = false;
+    stopBranch();
+    setVariationScores([]);
+    setViewLine('main');
+  }, [getHistory, branchWindowOpenRef, stopBranch, setVariationScores, setViewLine]);
+}
+
+function useResetTeams(ctx: ReplayContext, kept: KeptVariations, discardVariation: () => void) {
+  const { branching, history } = ctx.branch;
+  const { resetTeams } = ctx.knowledge;
+  const { forgetSets } = kept;
+  return useCallback(() => {
+    forgetSets();
+    const empty = branching && history.length === 0;
+    if (empty) discardVariation();
+    resetTeams({ rebuild: !empty });
+  }, [branching, history, resetTeams, forgetSets, discardVariation]);
+}
+
 export function useTimelineController(ctx: ReplayContext, transients: Transients) {
   const { replayData, snapshots } = ctx.replay;
   const { branching, variationStartTurn, history, stopBranch } = ctx.branch;
@@ -114,8 +148,9 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
     evaluation.status === 'done' && evaluation.resultTag !== null && evaluation.resultTag !== (timeline.tip?.key ?? null) ? 'stale' : evaluation.status;
 
   const kept = useKeptOf(ctx, timeline.maxTurn);
-  const deviation = useDeviationLayer(ctx, transients, timeline, kept);
-  const keptRestore = useKeptRestoreOf(ctx, transients, timeline, kept, deviation.restoreVariation);
+  const dropEmptyVariation = useDropEmptyVariation(ctx, timeline);
+  const deviation = useDeviationLayer(ctx, transients, timeline, kept, dropEmptyVariation);
+  const keptRestore = useKeptRestoreOf(ctx, transients, timeline, kept, deviation);
   const { setBranchDivergence } = deviation;
   const { restorePointer } = timeline;
   const { landRef } = ctx;
@@ -142,6 +177,8 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
   }, [stopBranch, maxTurn, setViewTurn, setViewLine, setVariationScores, setBranchDivergence,
     branchWindowOpenRef, setPendingConfirm, setPlayOut, setPlayOutNotice, setDraftChoices, forget]);
 
+  const resetTeams = useResetTeams(ctx, kept, discardVariation);
+
   const { takeLanding } = ctx.newGame;
   const landOnTurn = timeline.landOnTurn;
   useEffect(() => {
@@ -156,7 +193,7 @@ export function useTimelineController(ctx: ReplayContext, transients: Transients
   useRequestedTurnOf(ctx, maxTurn, landOnTurn);
   useTurnInAddressOf(ctx, timeline.viewTurn, timeline.viewT0);
 
-  return { timeline, deviation, evalResultMatchesView, liveEvalStatus, tipEvalStatus, discardVariation, kept, keptRestore };
+  return { timeline, deviation, evalResultMatchesView, liveEvalStatus, tipEvalStatus, discardVariation, dropEmptyVariation, resetTeams, kept, keptRestore };
 }
 
 export type BoardController = ReturnType<typeof useTimelineController>;

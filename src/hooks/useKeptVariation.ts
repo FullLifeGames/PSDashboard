@@ -3,7 +3,7 @@ import {
   KEPT_VARIATION_VERSION, dropKeptVariation, historyOfKept, keepVariation, keptEntry, loadKeptVariation, tipHpOf, type KeptVariation,
 } from '../lib/kept-variation-store';
 import { sessionSets, storedSetsMark, type TeamEdits } from '../lib/team-edits-store';
-import { turnEntryCount } from '../lib/variation-turns';
+import { playedTurnCount, spanPlayedTurns, turnEntryCount } from '../lib/variation-turns';
 import type { NewGameRecord } from '../lib/new-game/record';
 import type { BranchHistoryEntry } from './useBranch';
 import type { SavedVariation } from './useRestoreVariation';
@@ -41,7 +41,7 @@ const loaded = (replayId: string | null, seen: number, branching: boolean): Kept
 
 function recordOf(inputs: KeptInputs & { replayId: string }): KeptVariation | null {
   const { replayId, history, startTurn, game, edited, logLength, played } = inputs;
-  if (history.length === 0 || startTurn === null || (game && startTurn === gameTipTurn(game))) return null;
+  if (playedTurnCount(history) === 0 || startTurn === null || (game && startTurn === gameTipTurn(game))) return null;
   return {
     version: KEPT_VARIATION_VERSION, startTurn, entries: history.map(keptEntry), turns: turnEntryCount(history),
     updatedAt: played.at, logLength, tipHp: tipHpOf(history[history.length - 1]), ...sessionSets(replayId, edited),
@@ -72,11 +72,20 @@ export function useKeptVariation(inputs: KeptInputs) {
     if (replayId) dropKeptVariation(replayId);
     setState(current => ({ ...current, record: null, own: false, write: null }));
   }, [replayId]);
+  const forgetSets = useCallback(() => {
+    setState(current => {
+      if (!current.record?.sets) return current;
+      const record = { ...current.record };
+      delete record.sets;
+      delete record.setsOver;
+      return { ...current, record, write: record };
+    });
+  }, []);
   const forget = useCallback(() => { if (own) drop(); }, [own, drop]);
   const release = useCallback(() => {
     setState(current => (current.replayId === replayId ? { ...current, own: true } : current));
   }, [replayId]);
-  return useMemo(() => ({ offer, drop, forget, release }), [offer, drop, forget, release]);
+  return useMemo(() => ({ offer, drop, forget, forgetSets, release }), [offer, drop, forget, forgetSets, release]);
 }
 
 export type KeptVariations = ReturnType<typeof useKeptVariation>;
@@ -86,20 +95,22 @@ interface RestoreInputs {
   replayId: string | null;
   history: BranchHistoryEntry[];
   getHistory: () => BranchHistoryEntry[];
-  restoreVariation: (saved: SavedVariation) => Promise<unknown>;
+  restoreVariation: (saved: SavedVariation, reportEnded: (notice: string) => void) => Promise<unknown>;
+  reportEnded: (notice: string) => void;
   edited: TeamEdits;
   setEdited: { p1: (info: TeamEdits['p1']) => void; p2: (info: TeamEdits['p2']) => void };
   clearView: () => void;
 }
 
 function restoreNote(record: KeptVariation, rebuilt: BranchHistoryEntry[]): string | null {
-  const turns = turnEntryCount(rebuilt);
-  if (turns < record.turns) return `${turns} of ${record.turns} turns still play with today's sets.`;
+  const turns = playedTurnCount(rebuilt);
+  const kept = spanPlayedTurns({ startTurn: record.startTurn, length: record.turns });
+  if (turns < kept) return `${turns} of ${kept} turns still play with today's sets.`;
   return tipHpOf(rebuilt[rebuilt.length - 1]) === record.tipHp ? null : 'The sets changed since, so HP can differ.';
 }
 
 export function useKeptRestore(inputs: RestoreInputs) {
-  const { kept, replayId, history, getHistory, restoreVariation, edited, setEdited, clearView } = inputs;
+  const { kept, replayId, history, getHistory, restoreVariation, reportEnded, edited, setEdited, clearView } = inputs;
   const [note, setNote] = useState<{ text: string; history: BranchHistoryEntry[] } | null>(null);
   const waiting = useRef<KeptVariation | null>(null);
   const run = useCallback(async (record: KeptVariation) => {
@@ -107,13 +118,13 @@ export function useKeptRestore(inputs: RestoreInputs) {
     clearView();
     await restoreVariation({
       startTurn: record.startTurn, history: historyOfKept(record.entries), prefill: { p1Choices: [], p2Choices: [] }, pinnedTeams: null,
-    });
+    }, reportEnded);
     const rebuilt = getHistory();
     if (rebuilt === before || rebuilt.length === 0) return;
     kept.release();
     const text = restoreNote(record, rebuilt);
     setNote(text ? { text, history: rebuilt } : null);
-  }, [getHistory, clearView, restoreVariation, kept]);
+  }, [getHistory, clearView, restoreVariation, reportEnded, kept]);
 
   useEffect(() => {
     const record = waiting.current;
