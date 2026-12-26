@@ -181,7 +181,7 @@ function LeadGrade({ side }: { side: LeadSideAnalysis }) {
   );
 }
 
-function LeadVerdict({ name, side }: { name: string; side: LeadSideAnalysis }) {
+function LeadVerdict({ name, side, nobodyLed }: { name: string; side: LeadSideAnalysis; nobodyLed: boolean }) {
   const agrees = !!side.played && !!side.best && side.played.choice === side.best.choice;
   const pair = isPairLead(side);
   return (
@@ -190,7 +190,7 @@ function LeadVerdict({ name, side }: { name: string; side: LeadSideAnalysis }) {
         <span style={{ color: '#8c8' }}>✓ the engine's leads</span>
       )}
       <LeadGrade side={side} />
-      {!leadTier(side) && side.played && side.best && (!agrees || pair) && (
+      {!leadTier(side) && (side.played || nobodyLed) && side.best && (!agrees || pair) && (
         <span style={{ color: '#778' }} title={evTitle(name)}>
           engine: {stripLead(side.best.label)} ({winPctText(side.best.ev)})
         </span>
@@ -199,32 +199,43 @@ function LeadVerdict({ name, side }: { name: string; side: LeadSideAnalysis }) {
   );
 }
 
-function LeadRow({ name, side }: { name: string; side: LeadSideAnalysis }) {
+function LeadRow({ name, side, nobodyLed }: { name: string; side: LeadSideAnalysis; nobodyLed: boolean }) {
   return (
     <div className="ps-eval-analysis-side">
       <div className="ps-eval-analysis-row">
         <span style={{ color: '#cde', fontWeight: 'bold' }}>{name}</span>
-        <span style={{ color: '#aab' }} title={side.played ? evTitle(name) : undefined}>
-          led {side.played
-            ? `${stripLead(side.played.label)} (${winPctText(side.played.ev)})`
-            : 'leads not matched'}
-        </span>
-        <LeadVerdict name={name} side={side} />
+        {!nobodyLed && (
+          <span style={{ color: '#aab' }} title={side.played ? evTitle(name) : undefined}>
+            led {side.played
+              ? `${stripLead(side.played.label)} (${winPctText(side.played.ev)})`
+              : 'leads not matched'}
+          </span>
+        )}
+        <LeadVerdict name={name} side={side} nobodyLed={nobodyLed} />
       </div>
     </div>
   );
 }
 
-export function EvalLeadAnalysis({ leads, playerNames, children }: { leads: LeadAnalysis; playerNames: [string, string]; children?: ReactNode }) {
+interface LeadCardProps {
+  leads: LeadAnalysis;
+  playerNames: [string, string];
+  /** The leads the log shows per side; an empty list on both sides says that nobody led yet. */
+  led?: { p1: string[] | null; p2: string[] | null };
+  children?: ReactNode;
+}
+
+export function EvalLeadAnalysis({ leads, playerNames, led, children }: LeadCardProps) {
   const teamPreview = useTeamPreview();
+  const nobodyLed = led?.p1?.length === 0 && led.p2?.length === 0;
   return (
     <div className="ps-eval-analysis">
       <div className="ps-eval-analysis-row">
         <span style={{ fontWeight: 'bold', fontSize: 11, color: '#cde' }}>{teamPreview ? 'Team preview' : 'Leads'}</span>
         <span style={{ color: '#778' }}>the lead decision before turn 1</span>
       </div>
-      <LeadRow name={playerNames[0]} side={leads.p1} />
-      <LeadRow name={playerNames[1]} side={leads.p2} />
+      <LeadRow name={playerNames[0]} side={leads.p1} nobodyLed={nobodyLed} />
+      <LeadRow name={playerNames[1]} side={leads.p2} nobodyLed={nobodyLed} />
       {children}
     </div>
   );

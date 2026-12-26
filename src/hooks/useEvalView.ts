@@ -102,6 +102,9 @@ export const turnCacheKey = (replayId: string, turn: number, snapshotCount: numb
 
 export const variationCacheKey = (serialized: string, setsFingerprint: string): string => `variation:${setsFingerprint}${engineCacheTag()}:${serialized}`;
 
+// A new game before its leads has no turn to search: its sweep ranks the leads alone.
+const hasTurn = (replay: ReplayData): boolean => !isGameId(replay.id) || /^\|turn\|/m.test(replay.log);
+
 export type EvaluateOptions = Pick<EvaluateParams, 'onResult'>;
 
 function useEvaluateAction(inputs: EvalViewInputs, format: EvalFormat) {
@@ -160,7 +163,7 @@ function useSweepRuns(inputs: EvalViewInputs, format: EvalFormat) {
   const handleAnalyzeGame = useCallback(() => {
     if (!replayData) return;
     evaluation.runGraphSweep({
-      turns: analyzableTurns,
+      turns: hasTurn(replayData) ? analyzableTurns : 0,
       tera: effectiveTera,
       sleepClause: effectiveSleepClause,
       rules,

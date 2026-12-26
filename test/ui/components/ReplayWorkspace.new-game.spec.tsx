@@ -10,21 +10,35 @@ import { SIX, picks, startedRecord } from '../fixtures/new-game';
 import { readShare } from '../../../src/lib/branch-share';
 import { loadGame } from '../../../src/lib/new-game/store';
 import { loadKeptVariation } from '../../../src/lib/kept-variation-store';
-import { analyzeLeads } from '@fulllifegames/eval-engine';
+import { analyzeLeads, winPctText } from '@fulllifegames/eval-engine';
 
 const worker = vi.hoisted(() => ({ current: null as null | ReturnType<typeof import('../fixtures/worker').realReplayWorkerClient> }));
 vi.mock('../../../src/hooks/useReplayWorker', () => ({ useReplayWorker: () => worker.current!.client }));
 vi.mock('../../../src/lib/pokemon-options', () => ({ getMovePool: async () => ['Dragon Claw'] }));
+
+vi.mock('../../../src/lib/eval/worker-client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../src/lib/eval/worker-client')>();
+  class RankingClient extends actual.EvalWorkerClient {
+    override evaluate(...args: Parameters<InstanceType<typeof actual.EvalWorkerClient>['evaluate']>) {
+      return ranked.current ? Promise.resolve(leadResult(ranked.current)) : super.evaluate(...args);
+    }
+  }
+  return { ...actual, EvalWorkerClient: RankingClient };
+});
 
 const { useAppController } = await import('../../../src/hooks/useAppController');
 const { ReplayWorkspace } = await import('../../../src/components/ReplayWorkspace');
 
 const ranked = vi.hoisted(() => ({ current: null as null | string[] }));
 
+function leadResult(lead: string[]) {
+  const row = [{ choice: 'lead', label: `Lead ${lead.join(' + ')}`, ev: 0.2, expected: 0.2, worstCase: 0.2, punishedBy: null }];
+  return { score: 0, interval: 0, depthCompleted: 1, perSide: { p1: row, p2: row } };
+}
+
 function withRankedLeads(app: AppController): AppController {
-  if (!ranked.current) return app;
-  const row = [{ choice: 'lead', label: `Lead ${ranked.current.join(' + ')}`, ev: 0.2, expected: 0.2, worstCase: 0.2, punishedBy: null }];
-  const result = { score: 0, interval: 0, depthCompleted: 1, perSide: { p1: row, p2: row } };
+  if (!ranked.current || app.analysis.leadAnalysisData) return app;
+  const result = leadResult(ranked.current);
   const graph = { ...app.ctx.evaluation.graph, lead: { result, played: { p1: null, p2: null } } };
   return {
     ...app,
@@ -314,5 +328,21 @@ describe('ReplayWorkspace: a new game at Team Preview', () => {
     await userEvent.click(await screen.findByRole('button', { name: "Use engine's leads" }));
     expect(screen.getByRole('button', { name: after })).toBeInTheDocument();
     expect(document.querySelectorAll('.ps-lead-side button[aria-pressed="true"]')).toHaveLength(2 * lead.length);
+  }, 90_000);
+
+  test.each([
+    { name: 'singles', format: 'gen9ou', lead: ['Garchomp'] },
+    { name: 'Doubles OU', format: 'gen9doublesou', lead: ['Garchomp', 'Snorlax'] },
+    { name: 'VGC', format: 'gen9vgc2025regi', lead: ['Garchomp', 'Snorlax'] },
+  ])('$name: Analyze game before the first turn ranks the leads and reports no fault and no played lead', async ({ format, lead }) => {
+    const { app } = await mountGame(format);
+    ranked.current = lead;
+    await userEvent.click(await screen.findByRole('button', { name: 'Analyze game' }));
+    await screen.findByRole('button', { name: 'Re-analyze' }, { timeout: 60_000 });
+    expect(app().ctx.evaluation.graph.notice).toBeNull();
+    const card = screen.getByText('the lead decision before turn 1').closest('.ps-eval-analysis') as HTMLElement;
+    expect(card).not.toHaveTextContent('not matched');
+    expect(within(card).getAllByText(`engine: ${lead.join(' + ')} (${winPctText(0.2)})`)).toHaveLength(2);
+    expect(screen.getByRole('button', { name: "Use engine's leads" })).toBeEnabled();
   }, 90_000);
 });
