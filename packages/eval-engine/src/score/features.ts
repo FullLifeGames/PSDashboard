@@ -17,6 +17,7 @@ import { abilitySuppressed } from '../calc/body.ts';
 import { choiceItems, standingScreens } from '@fulllifegames/replay-core';
 
 const NO_PAIR = { focus: 0, redirect: 0 };
+const NO_SWEEP = { fastKo: 0, fastChip: 0, slowKo: 0, slowChip: 0 };
 
 function itemMultiplier(pokemon: Pokemon): number {
   const item = pokemon.item;
@@ -133,8 +134,9 @@ export function evalFeatures(battle: Battle, cache?: MatchupCache, weights?: Rea
   const faintedFraction = faintedFractionOf(battle);
   const damp = EVAL_WEIGHTS.matchupEarlyDamp;
   const matchupPhase = damp + (1 - damp) * Math.min(1, faintedFraction * 3);
-  const p1Cells = sweepCells(0, battle, threat, idle);
-  const p2Cells = sweepCells(1, battle, threat, idle);
+  const sweeps = wants('sweepFastKo') || wants('sweepFastChip') || wants('sweepSlowKo') || wants('sweepSlowChip');
+  const p1Cells = sweeps ? sweepCells(0, battle, threat, idle) : NO_SWEEP;
+  const p2Cells = sweeps ? sweepCells(1, battle, threat, idle) : NO_SWEEP;
   const pairs = wants('pairFocus') || wants('pairRedirect');
   const p1Pair = pairs ? fieldPairCells(0, battle, threat) : NO_PAIR;
   const p2Pair = pairs ? fieldPairCells(1, battle, threat) : NO_PAIR;

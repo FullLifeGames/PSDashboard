@@ -5,6 +5,7 @@ import { createRootPosition, legalChoices, type ChoiceOption, type SimPosition }
 import { combinedOptionHints, singlesOptionHints } from '../src/search/hints';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
+import { createMatchupCache } from '../src/eval-function';
 
 // The memo is keyed by the position object, whose battle never changes, so a hint is the same with or without it.
 
@@ -47,15 +48,19 @@ describe('the hint memo', () => {
     const doubles = rootOf(battleOf('gen9doublescustomgame',
       [set('Garchomp', ['earthquake', 'knockoff', 'protect']), set('Rillaboom', ['knockoff', 'woodhammer', 'fakeout']), splash('Pikachu')],
       [set('Incineroar', ['knockoff', 'flareblitz', 'fakeout']), set('Amoonguss', ['spore', 'pollenpuff', 'protect']), splash('Corviknight')]));
+    const threats = createMatchupCache();
     for (const side of ['p1', 'p2'] as const) {
       const options = legalChoices(doubles, side, { tera: true });
       const alone = options.map(option => combinedOptionHints(createRootPosition(doubles.serialized), side, [option])[0]);
       expect(combinedOptionHints(doubles, side, options)).toEqual(alone);
+      expect(combinedOptionHints(createRootPosition(doubles.serialized), side, options, threats)).toEqual(alone);
     }
     const singles = rootOf(battleOf('gen9customgame',
       [set('Garchomp', ['earthquake', 'dragonclaw', 'swordsdance'], { teraType: 'Fire' }), splash('Pikachu')], [splash('Blissey'), splash('Corviknight')]));
     const singlesOptions: ChoiceOption[] = legalChoices(singles, 'p1', { tera: true });
     expect(singlesOptionHints(createRootPosition(singles.serialized), 'p1', singlesOptions))
       .toEqual(singlesOptionHints(singles, 'p1', singlesOptions));
+    expect(singlesOptionHints(createRootPosition(singles.serialized), 'p1', singlesOptions, threats)).toEqual(singlesOptionHints(singles, 'p1', singlesOptions));
+    expect(threats.size).toBeGreaterThan(0);
   });
 });

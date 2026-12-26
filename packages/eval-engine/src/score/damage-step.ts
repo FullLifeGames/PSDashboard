@@ -1,4 +1,4 @@
-import type { ActiveMove, Battle, BattleActions, Pokemon } from '@pkmn/sim';
+import type { ActiveMove, Battle, BattleActions, ID, Pokemon } from '@pkmn/sim';
 import { callHandler, only } from '../sim-ask/index.ts';
 import { groundedIn, type DamageContext } from './damage-context.ts';
 import { holds } from './grounding.ts';
@@ -108,11 +108,18 @@ export function stepKey(context: DamageContext, attacker: Pokemon, defender: Pok
   return (attacker.status === 'brn' ? '~brn' : '') + spreadKey(context, attacker, defender, slots);
 }
 
+function aimsOf(context: DamageContext, attacker: Pokemon, slots: readonly { id: string }[]): string {
+  let aims = '';
+  for (const { id } of slots) {
+    const target = targetAtUse(context, attacker, context.battle.dex.moves.getByID(id as ID));
+    if (isSpread(target)) aims += `${id}:${target},`;
+  }
+  return aims && context.hooks.shortOf(aims);
+}
+
 function spreadKey(context: DamageContext, attacker: Pokemon, defender: Pokemon, slots: readonly { id: string }[]): string {
   if (context.battle.gameType === 'singles') return '';
-  const { moves } = context.battle.dex;
-  const aims = context.body(attacker).aims ??= slots.map(slot => ({ id: slot.id, target: targetAtUse(context, attacker, moves.get(slot.id)) }))
-    .filter(({ target }) => isSpread(target)).map(({ id, target }) => `${id}:${target}`).join();
+  const aims = context.body(attacker).aims ??= aimsOf(context, attacker, slots);
   if (!aims) return '';
   const foes = foesHit(context, defender);
   return `~${aims}/${foes > 1}/${foes + alliesHit(context, attacker) > 1}`;
