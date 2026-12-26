@@ -89,7 +89,7 @@ describe('EvalControls', () => {
     expect(screen.getByText('Evaluation')).toHaveAttribute('title', 'Estimate from My bot.');
     expect(screen.queryByRole('combobox')).toBeNull();
     expect([...container.querySelector('.ps-eval-controls')!.children].map(child => child.textContent?.trim()))
-      .toEqual(['Evaluation', 'My bot', '+ engine', 'On load', 'Evaluate']);
+      .toEqual(['Evaluation', 'My bot', 'Evaluate', '+ engine', 'On load']);
   });
 
   test('the built-in engine puts no name beside the title, and an added engine in use puts its name there, and no two elements share a title', () => {

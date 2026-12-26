@@ -44,6 +44,7 @@ export function EvalControls({ prefs, onPrefsChange, running, onEvaluate, onCanc
     <div className="ps-eval-controls">
       <span className="ps-eval-controls-title" title={note} style={named ? { marginRight: 0 } : undefined}>Evaluation</span>
       {named && <span className="ps-eval-controls-engine" title={`Selected engine: ${named.name}. ${note}`}>{named.name}</span>}
+      {onEvaluate && <EvaluateButton running={running} onEvaluate={onEvaluate} onCancel={onCancel} result={result} status={status} />}
       {engines && <EngineControls engines={engines.engines} onAdd={engines.add} onRemove={engines.remove} />}
       <label
         title="Analyze game starts by itself when a replay loads, and the newest position of a variation evaluates without a click. Stays on across sessions."
@@ -56,7 +57,6 @@ export function EvalControls({ prefs, onPrefsChange, running, onEvaluate, onCanc
         />
         On load
       </label>
-      {onEvaluate && <EvaluateButton running={running} onEvaluate={onEvaluate} onCancel={onCancel} result={result} status={status} />}
     </div>
   );
 }

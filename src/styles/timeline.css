@@ -82,7 +82,8 @@
     min-height: 40px;
     min-width: 40px;
   }
-  .ps-variation-panel .ps-playout-run { min-height: 40px; }
+  .ps-variation-panel .ps-playout-run { min-height: 40px; align-items: center; }
+  .ps-variation-panel .ps-playout-run > .ps-spinner { margin-top: 0; }
   .ps-variation-row > .ps-variation-discard,
   .ps-variation-actions { margin-left: 0; }
 }

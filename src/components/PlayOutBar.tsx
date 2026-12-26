@@ -101,7 +101,7 @@ function FastOption({ startDisabled, fastPlayOut, onFastPlayOutChange }: StartPr
 function startHint(props: StartProps): string {
   if (leadsMissing(props)) return 'Finish the lead picks before the engine plays from turn 0.';
   return props.atTurnZero
-    ? 'engine plays the game from turn 0 with the leads picked above'
+    ? 'engine plays the game from turn 0 with the picked leads'
     : `engine finishes the game from turn ${props.viewTurn}; watch the result from here afterwards`;
 }
 
