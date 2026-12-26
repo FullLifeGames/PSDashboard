@@ -935,6 +935,363 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * the healer race on the average hit, each engine with its own Champions OU
  * table, +33 [+10, +55] on both holdouts.
  *
+ * ROUND 94 2026-12-21 to 2026-12-25 (improvement round 94, the wave of 1.3.0:
+ * 61 issues of milestone 1.3.0 after its moves, 58 closed before the last pull
+ * request; branches from master c920fd5e, merged pull request by pull request
+ * into master, 25 of them from #347 to #396, and #401 as the last one; 244
+ * commits without merges from c920fd5e to the measured head 3330e407, 614
+ * files, 34,773 lines added and 7,568 removed, the recorded client and the
+ * saved results among them; probes docs/perf/probes/2026-12-21-r94/). The
+ * merge of #401 and the release commit (version 1.3.0) are not in the head:
+ * TODO-RULING-12.
+ *
+ * Score-touching (D3) for lanes S, R, Z, P1, B2 (Turn 0 only) and W, lossless
+ * (D4) for lanes A, H, B1, L and B3. EVAL_ENGINE_CACHE_VERSION 84 to 97, once
+ * per measured state: 85 disguises and guessed sets (8fd93b6e, #356), 86
+ * damage (13a890ca, #373), 87 six more rules (7c5a7a45, #377), 88 clicks and
+ * items (f11c498f, #379), 89 leads (6c025919, #383), 90 guessed teams
+ * (eaec63ba, #390), 91 last pair (5fa71efb, #391), 93 healer races with the
+ * weights (in the join 4a0950bc, #393), 94 doubles list (in the join 0bd93473,
+ * #394), 95 click words (724ac6dc, #395), 96 replacement at the end of a line
+ * (in the join 26df5f1a, #396), 97 Generation 1 damage and the revival stop
+ * (bb688ba5, #401). 92 was set aside for the list and no state carries it.
+ *
+ * RULINGS. Ruling 1, 21.12.: two releases, 1.3.0 with 40 issues and 1.4.0 with
+ * the 15 of the finer grading; a rule fix goes in when the game proves it and
+ * the weights are fitted again before the release; Turn 0 plays turn 1 for
+ * every lead pair, Doubles OU for each side's best six and the played one;
+ * fresh games for Doubles OU, Champions OU and Champions VGC by date in the
+ * corpus's rating range, a rotation after three rounds that move scores, one
+ * upload; three proposals of round 93 become #343, #344 and #345. Ruling 2,
+ * 21.12.: the panel of #167, #168 covers new games, #346 joins. Ruling 3,
+ * 22.12.: the damage by the game's rules although the search plays more
+ * simulator turns, spread and burn join (#352, #353), a priority flag decides
+ * an even race only when that move alone finishes the foe (#331), the prover's
+ * cap is 160 where each side has one Pokémon left (#156, ADR 0026), the foe
+ * branch of `dominates` goes (#178), the old manifest keys get hashes (#354).
+ * Ruling 4, 22.12.: #349, #350 and #351 merge, #334 closes as not reproduced.
+ * Ruling 5, 22.12.: Mega Evolution in the doubles lists (#357), the healer's
+ * answer (#358) and the root cover by rows the log allows (#359) join, #355
+ * and #356 merge. Ruling 6, 22.12.: #360 merges. Ruling 7, 23.12.: the short
+ * Mega list, the five verdicts, the burn rows and two references below; four
+ * of nine small faults and the two item rules join (#361 to #368). Ruling 8,
+ * 23.12.: #373 merges, #369 and the doubles list (#374) join, #375 and #376 go
+ * to 1.4.0. Ruling 9, 24.12.: #377 to #380 merge, the list plays a small game
+ * over 48 pairs, the healer fix waits for a fit of the weights, a fresh VGC
+ * draw with a second upload. Ruling 10, 24.12.: #383 to #385 merge, the
+ * average hit is built (#387), the usage of a Mega counts with its species
+ * (#386). Ruling 11, 25.12.: #388 to #396 merge with the moved results below,
+ * #387, #155, #320 and the rest of #185 go to 1.4.0, #151, #208, #340 and #341
+ * close with their numbers, #397 and #398 join. Ruling 12: TODO-RULING-12
+ * (#401, the click part of #398, two finds).
+ *
+ * DELIVERED, static damage and races (lane S, #373 and #377). #328 the
+ * multipliers of weather, terrain, abilities and items come from the
+ * simulator's handlers, asked on a stand-in and kept in a memo (ec11c794;
+ * score/damage-hooks.ts, damage-context.ts, damage-modifiers.ts); #352 a move
+ * that hits several Pokémon counts at the share the game deals (cd3fc94c);
+ * #353 a burned attacker's physical hits count half and the body value pays
+ * the residual part alone (66abe985); #322 the status damage of the race
+ * clocks comes from played idle turns (74ba9462); #330 the first hit knows
+ * Focus Sash, Sturdy, Disguise, Ice Face, Multiscale, Tera Shell, resist
+ * Berries and Gems (a802abcf, score/first-hit.ts), and Sticky Web and Toxic
+ * Spikes break no benched Sash (3e383e1f); #331 even races (2e3553c2,
+ * b92d882d); #329 accuracy at use (61336341); #358 (3ad8c259); #359
+ * (34966ff5); #357 (b82cbb39, the short list c9794285, the verify round's
+ * light list a7a56220). #362 immunities asked of the target's handlers and
+ * `runImmunity` (f0d058d1), #363 effectiveness and the stat a room trades
+ * (9936c204), #364 Unaware (a2d9a8af), #365 category at use and the second hit
+ * of Parental Bond (89dcbc0b), #366 two finishing priority moves compare their
+ * priority (c455a326), #361 no knockout through a full-HP Sash or Sturdy
+ * (d506db12), an Air Balloon holds off the first hit only (647798d6). Scene:
+ * Heat Wave of Mega Charizard Y in sun into Venusaur read 195 HP, the game
+ * deals 290, the head reads 290. Estimates within 5 % of the simulator 66 to
+ * 82 % before and 93 to 97 % after, by format.
+ *
+ * DELIVERED, healer races and weights (lanes S and W, #393). #369 a healer
+ * attacks as often as its knockout needs and heals as often as that takes, two
+ * healers compare their plans (09bd7da5), the loser's heals count in the
+ * winner's clock (deb581bc), the prover asks each of the three root moves for
+ * a sure win before one spends the cells (3ce81035). FITTED WEIGHTS, Champions
+ * OU alone (ef429141): bodies 121 to 160, matchup 210 to 221, boostsBiting 102
+ * to 141, hazards 1.13 to 1.12, all free terms with coverage held, half way to
+ * the fit, 901 positions of 301 fit games, 20 of 20 seeds better; no K and no
+ * other table moves. The fit, its bars and the tables that were not adopted
+ * stand in the block above.
+ *
+ * DELIVERED, search and proofs. #374 the 48 best pairs of a side play one turn
+ * against the other side's strongest answers and the 16 that decide this small
+ * game are read (98de7355, 72d48561, 706685f4, ab970c4c, fb36a552;
+ * search/root-list.ts, small-game.ts); the graph's sketch pass keeps the hint
+ * list (c0ab7d25); every target of a click that the log leaves open stays in
+ * the list (daa8193a); #370 the hints read stat stages, in singles too
+ * (8152a109). #156 a last pair in doubles is priced over its dice up to 160
+ * plays in either slot (965b165a), #178 a foe's miss that no draw showed is
+ * not proven by its hit (6591d4ef), a helping effect inherits from the outcome
+ * with the same damage (057540b1), the four trees share the dice of a last
+ * pair (10e772b2). #332 `searchLeads` plays turn 1 in every cell of the lead
+ * matrix (19247f43, 95a3dcf5, 7cb7e8b9). #245 a line ends with the Pokémon the
+ * engine would send in, picked by one tree of 300 iterations or a light matrix
+ * (54d67296, 8eba5c6a). #333 a preview search names the back pair it priced
+ * (b27adc06), #346 a picked lead whose forme the preview hides leads
+ * (6b640c2b). #397 a move with its own damage never runs through the formula
+ * in Generation 1 (68855b65, 6f0fe16a).
+ *
+ * DELIVERED, logs and sets (lanes R and Z). #356: #141 and #183 each line is
+ * booked on the body that stood in the slot (65ac7c11, 8d6ada1a), the rebuild
+ * seats the holder in the logged disguise (96b2f35d, 0d9efd45, 3f33e170,
+ * ca223ca8), #182 a real Red Card drag as a row (c5b8401d). #379: #142
+ * Struggle (2959deb4, 233ff84b), #184 effects that landed rule out items and
+ * redirects (2b8e5c04, 1cb55627), #170 rules of the log that act in play
+ * (b728adc5, 0d340332), #338 relayed moves are no click (ca77dd84, 330ed815),
+ * #325 a knockout by Pursuit is a switch with an unknown target (7f9c4a9e),
+ * #367 a guess that a silent hit refutes goes (6a4935ff), #368 the Item Clause
+ * for guesses (6aea3aae), a returning Mega-Z body stays one team member
+ * (3cf63ba5). #390: #152 National Dex files (eda8515b), #187 a move of the
+ * species' own pool in place of Tackle (5076609d), #317 the queue sort's
+ * Speeds from Generation 8 on (f24649b6), #181 two teammates race as well
+ * (deb4390b), items 1, 5 and 6 of #185 (c67587e4, 853ee8b8, d1eb7561), a forme
+ * that needs its own item holds it (6287b721, 4a853948), damage never refutes
+ * an item the log told (a9cde6a3), #386 a Mega's or Primal's usage counts with
+ * its species (77bcd75e), a guessed boost counts only where it makes the four
+ * moves (4ffec1d4). #401: an entry without a Primal Reversion rules the orb
+ * out and `-primal` reveals it (0cd412ae, the part of #398 that the game's
+ * rules decide).
+ *
+ * DELIVERED, app (lanes A and L). #343 the key of a saved result names the
+ * guessed sets (c7c502b7); #147 a pasted set that lacks a used move says so
+ * (e8351fdd); #345 with seven entries of #176 (#378, d1a60d3a to 9f8989b7,
+ * ca118452 to 2f4d3e64; "Let it play out" leaves the view where it is, a run
+ * from Turn 0 plays, "Watch from turn N" lands on its turn); #168 the open
+ * variation survives a reload (#380, 458353aa to acec1f60, 55fb1237); #167 one
+ * panel for the variation (#385, 7734905b to 968d6b1e); #166 "Use engine's
+ * leads" (#389, a1880922 to 891b70b4); a Stop between an evaluation and its
+ * turn ends the play-out (#388, 19cfc503); one form for a click, a switch and
+ * a fallen Pokémon (#395: #190 2e76d0e9, #188 2f88a490, #176 6599231d to
+ * 2c678272, #344 2f54a019, #169 de18c5cc and b6428f65, the tester's points
+ * 327ad8b8 to 884a6c0b); the last entries of #176 with the storage module, the
+ * reset to inferred sets and an acquire that outlived its page (#401, e52761bf
+ * to 9ae05913, 8d947090 to 87f9fb4b).
+ *
+ * DELIVERED, harness and holdouts (lane H, #347, #350, #384, #392; agents
+ * #348, #355, #360). #172 the slow CI jobs run in parts behind six required
+ * checks instead of nine (426f3ef4, 25b702c8, a158d90d; longest job 31.7 and
+ * 41.0 minutes before, 16.3 after). HOLDOUTS: #78 four fresh families of 760
+ * public rated games, holdout-doublesou2 325 (1,276 to 1,609),
+ * holdout-championsou2 135 (1,371 to 1,518), holdout-championsvgcmc 100 (1,606
+ * to 1,886), holdout-championsvgcmd 200 (from 1,500, the floor of the earlier
+ * draws, because 1,606 left 98 games), package bank-data-4a75bb81804f5797
+ * (b2b27246, 9c1e0103, 2de03a0c); holdout-vgc3, 956 of 1,000 games drawn
+ * (Regulation I 44 short), package bank-data-07a5259a5b4adbf3 (a8c79ba7),
+ * replaces holdout-vgc2 as the VGC judge under a rule fixed before its first
+ * read (43aaaeec). A family serves three rounds that move scores (ADR 0006).
+ * #354 the 2,547 older keys of the manifest are hashes too, 4,263 sets and
+ * 4,550 ids unchanged (dded639b). The fit harness runs in all five families
+ * and can move part of the way (8e20f87a, 5af248df, 5e44153a, fb6700b2).
+ * Package API: eval-engine 10 lines more (LEAD_TIE_MARGIN, caughtWords,
+ * clickText, displayName, leadSpeciesOf, searchLeads, shownTarget,
+ * splitCombinedLabel, unnamedTarget, withShownNames), replay-core 8
+ * (BlockScene, StruggleReading, battleOrigins, getItemUsageStats,
+ * hasTeamPreview, isStruggle, undisguisedLog, usageForGame); ENGINE_PROTOCOL,
+ * SUPPORT_STATE_VERSION, the share link and BRING_STORE_VERSION did not move.
+ * Spec files: eval-engine 341 to 349, replay-core 83 to 90, ui 209 to 214.
+ *
+ * MEASUREMENT, WHOLE ROUND (CI; Brier in bp, negative is better, 90 % band
+ * over replays; 1.2.3 is r93-g on the main bank and Champions VGC and r94-base
+ * on the fresh families, the head is r94-k at 0bd93473, which holds #390,
+ * #391, #393 and #394; fixed K, own K behind it).
+ * Main bank, 838 rows of 129 games: full all -7 [-36, +23], own K -2 [-31,
+ * +28]; singles +24 [-3, +53] (585 rows, 83 games), own K +23 [-2, +52];
+ * doubles -80 [-149, -11] (253 rows, 46 games), own K -59 [-135, +15]; hq all
+ * -1 [-40, +38], singles +32 [-4, +71], doubles -107 [-201, -7]; luck-adjusted
+ * all +16 [-18, +50]. No harm. Warnings, singles mid: full +49 [+17, +80], hq
+ * +56 [+19, +94], luck-adjusted +55 [+16, +92]; own K repeats them (+43, +61,
+ * +55).
+ * VGC, holdout-vgc3, 2,861 joined rows of 956 games: full -44 [-73, -14], own
+ * K -38 [-64, -13]; hq -69 [-133, -6]; luck-adjusted -20 [-52, +11]. Gain.
+ * Doubles OU, holdout-doublesou2, 971 rows of 325 games: full -42 [-84, 0],
+ * own K -33 [-71, +2]; luck-adjusted -36 [-87, +9]. Gain with the fixed K.
+ * Champions OU, holdout-championsou2, 405 rows of 135 games: full -78 [-182,
+ * +26], own K -66 [-162, +31]; luck-adjusted -78 [-191, +40]. Unresolved.
+ * Champions VGC, holdout-championsvgc, 1,449 rows of 491 games: full -31 [-71,
+ * +10], own K -6 [-40, +30]; hq -26 [-134, +77]; luck-adjusted +3 [-40, +46],
+ * with own K a warning late, +51 [+5, +99]. Unresolved.
+ * Champions VGC M-C, holdout-championsvgcmc, 300 rows of 100 games: full -24
+ * [-98, +51], own K +8 [-52, +69]; luck-adjusted -9 [-73, +58], a warning
+ * late, +72 [+4, +163]. Unresolved.
+ * Champions VGC M-D, holdout-championsvgcmd, 600 rows of 200 games: full -11
+ * [-84, +65], own K -12 [-78, +58]; luck-adjusted +13 [-57, +87]. Unresolved.
+ * No pooled row reads harm on any set. Standard singles on the 1,441 fit games
+ * with search, 1.2.3 (r94-ws-old) against the healer state without the average
+ * hit and without #391 and #374 (r94-ws-h): -17 [-29, -5], hq -19 [-32, -6],
+ * luck-adjusted -14 [-30, +3]; the +24 of the 83 bank games does not repeat
+ * there. The older holdouts of Doubles OU, Champions OU and VGC were read step
+ * by step and not on r94-k.
+ * After r94-k: #395 leaves the bank and every number of the feedback dumps
+ * alone, the 838 rows of r94-n (26df5f1a, with #396) equal r94-k byte for
+ * byte; #388, #389 and #392 touch no score; #397 moves none of 2,888 stored
+ * boards of Generations 2 to 9, and the corpus holds no Generation 1 game; the
+ * Primal rule moves 8 Pokémon in 6 of 8,748 games, all of Generations 6 and 7,
+ * and no holdout holds such a game. The head 3330e407 on the main bank
+ * (r94-f): the 838 rows equal r94-k byte for byte, and the 12 dumps of its
+ * three feedback runs equal those of r94-n. The commit after it, e741fde8,
+ * changes two test rows alone.
+ *
+ * MEASUREMENT, BY PULL REQUEST, against the state before it. #349: bank and 12
+ * of 12 dumps byte-identical. #356: bank and dumps byte-identical,
+ * championsou2 -9 [-23, +2], vgc2 +1 [-1, +5] (20 of 4,223 rows). #373 (r94-s2
+ * for the holdouts, r94-sh for the final state): vgc2 -15 [-29, -1],
+ * championsou -52 [-95, -11], championsou2 -57 [-97, -19], championsvgc -11
+ * [-37, +15], M-C -31 [-76, +14], M-D +6 [-36, +46], doublesou2 -20 [-54,
+ * +11], doublesou +22 [-1, +47]; main +17 [-4, +39] with HARM on singles, +23
+ * [+1, +47], and hq singles, +28 [+2, +58], none with an own K; the first-hit
+ * step (#330) carries it, +16 [+4, +30], and of 97 turned duels with a clear
+ * result in the simulator the old reading is right in 25, the step in 72 and
+ * the head of the lane in 82. #377: main 0 [-5, +5], vgc2 0 [-2, +3],
+ * championsvgc +2 [-1, +5], doublesou2 +2 [-1, +7]. #379: main -6 [-14, +1],
+ * championsou -105 [-197, -15], championsou2 +19 [-69, +111], championsvgc -4
+ * [-15, +7], doublesou2 -8 [-14, -2]; vgc2 +12 [0, +23] with HARM
+ * luck-adjusted, +14 [+3, +25]; the items carry it (+4 [0, +9] without them),
+ * and on 360 open sheets 44 of 393 moved items were right before and 90 after;
+ * vgc3 reads the same change -11 [-29, +7], mid -30 [-55, -7], no harm. #383:
+ * 0 moved turns, Turn 0 alone. #390: main -6 [-16, +2], championsou2 -41 [-78,
+ * -6], vgc3 -6 [-17, +5], M-D -5 [-49, +37], doublesou2 -2 [-14, +9] with HARM
+ * luck-adjusted, +12 [+3, +21], which 8 games carry and the older set does not
+ * repeat (+2 [-7, +12]). #391: main unmoved, vgc3 -4 [-8, -1]; of 251 late
+ * positions one proof more and none lost. #393 without its joins, against
+ * #390: Champions OU, both sets (284 games), -16 [-43, +12], luck-adjusted -41
+ * [-71, -11]; doublesou2 -2 [-7, +2], vgc3 +2 [-2, +8]; main with #391 +5 [-8,
+ * +18]. #394 (r94-m, against master): vgc3 -24 [-48, -1], doublesou2 -17 [-50,
+ * +16], doublesou +1 [-27, +30], championsvgc -20 [-51, +11], M-C +8 [-45,
+ * +65], M-D +15 [-28, +61], main -16 [-37, +5].
+ *
+ * FEEDBACK, tier census of inaccuracy, mistake and blunder: 1.2.3
+ * (feedback-r93-g5) singles 36/5/1 and doubles 11/6/0; #373 26/6/0 and 14/6/2
+ * (74 turns move); #377 23/4/0 and 13/6/2 (11); #379 23/4/0 and 9/4/1 (14);
+ * #383 unmoved; #390 23/4/1 and 9/4/1 (5); #391 no grade moves; #393 22/4/1
+ * and 8/4/1 (22); #394 23/3/2 and 7/8/1 (30); #395 and #396 no grade. Against
+ * 1.2.3 81 turns move, 49 in singles and 32 in doubles. Three runs of every
+ * state are byte-identical. Played out with fresh dice: of nine new mistakes
+ * and blunders of #373 three are right, one points the right way, two cannot
+ * be told and three do not hold (2629703929 t2 and t6, 573756 t135; the first
+ * two went with #379); of the five that the list of #394 brought first three
+ * point the right way, one cannot be told and one was wrong (2695803506 t9 p2,
+ * the hidden target, gone with daa8193a); of the last three moved grades one
+ * is right as an error and two hang on one guessed move (573756 t76 p1,
+ * 2629703929 t1 p2).
+ *
+ * COST. #373: a full search 0 to 23 % longer by set (summed job time), the
+ * depth-1 matrix 0 % on the main bank, 7 to 10 % in Champions VGC M-D and 14 %
+ * in Doubles OU. #383: median seconds for Turn 0, singles 5 to 14, Doubles OU
+ * 37 to 32 (10 longer back to back), VGC 4 to 36, Champions OU 5 to 8,
+ * Champions VGC 11 to 24, worst 64. #394: first look 0.99 times, a turn 1.09,
+ * a whole game 0.96 to 1.05. #396: singles +1.8 %, Doubles OU +5.3 % (limit 5
+ * %, accepted in Ruling 11), VGC +2.0, Champions OU +2.1, Champions VGC +0.9.
+ *
+ * MEASURED, NOT TAKEN.
+ * #387, the average hit (0.925 of the top roll, 7bdb982c, branch r94-mean): on
+ * top of the healer races, each state with weights of its own, Champions OU
+ * +33 [+10, +55] on 284 games (own K +29 [+10, +48], luck-adjusted +27 [+9,
+ * +45]), HARM; main doubles +32 [+6, +61], HARM on 46 games; main singles -2
+ * [-19, +14]; standard singles on the fit games +3 [-3, +9]; doublesou2 +6
+ * [-5, +16]; vgc3 -1 [-9, +7]; M-C -14 [-35, +7]. In duels with real dice it
+ * names the winner 2,425 times of 2,718 against 2,398. To 1.4.0 with the cause
+ * open.
+ * #341, new Champions doubles weights (bodies 207, coverage 93, boostsBiting
+ * 82, matchup 82, screens 87): M-C and M-D together -4 [-18, +9] on 300 games
+ * against a bar of 5 bp better with the band on the good side. Closed.
+ * #208, every stat drop counted in `boosts`: doublesou2 -8 [-24, +7], own K -3
+ * [-16, +9], luck-adjusted +8 [-8, +24]. The rule of #196 reads no harm, the
+ * weight 27 stays. Closed.
+ * #155, a second tree for a dropped prover cell: 938638 t14 reads 0.6498 as
+ * asked and one more proof comes, two fall, and the proofs take 1.383 times
+ * the time on 167 positions (Doubles OU 2.32) against a limit of 1.02. To
+ * 1.4.0.
+ * #398, the click part (a body that acts twice and never Mega Evolves holds no
+ * stone, 66d3b194, 763ae93f): on open sheets M-A items 1,221 to 1,243 of
+ * 1,944, M-B 5,630 to 5,623 of 8,124 and moves 24,613 to 24,608, the fixed
+ * limit missed in M-B, with three turns too (5,620 and 24,609); championsvgc
+ * +1 [-4, +7] with HARM on hq, +12 [0, +34]; M-D +17 [0, +43], HARM, one
+ * position carries 10 of the 16 bp; M-C -3 [-23, +18]; championsou2 0 [0, +1].
+ * The head does not hold it; its place: TODO-RULING-12.
+ * #340, the cut of the bring list: a set outside the best seven beats the best
+ * played one by more than one point in 0 of 20 lists in VGC, 2 in Champions
+ * VGC and 3 in Battle Stadium, by more than five in 0, 1 and 0, against limits
+ * of 4 and 2; the cut stays. #151: 1,851 of 62,263 one-way pairs (3.0 %) end
+ * at one Speed, 1,169 of them raced once; closed.
+ * Also withdrawn: a cap on the overkill of a switch hint (1477be77), main -11
+ * [-26, +4], but M-D +39 [+10, +67] against the state before.
+ *
+ * RE-PINS (all ruled; old to new). Ruling 3, #178: `dominates` lets no unseen
+ * miss of the foe inherit (true to false, prover-helping-secondary-sweep).
+ * Ruling 7, #373: 33 rows of status-fix and burn-offence-sweep state that the
+ * halving stands in the damage, 21 rows that compared equal numbers go;
+ * decided-held 749828 t23, the sweep names Rillaboom for p2 and is held (it
+ * named Primarina for p1 and was not), 655336 t17 is the new scene of a sweep
+ * the bar rejects; the line after Iron Valiant plays Earthquake (Dragon
+ * Dance); played-no-choice-census 2663093831 t7, best Shed Tail + Scale Shot,
+ * regret 0.149, inaccuracy (Shed Tail + Protect, 0); the Earth Power half of
+ * the Gholdengo pin passes again (known failure); Make It Rain's reference
+ * 0.30 to 0.34 (0.22 to 0.28), still a known failure; forced-win-budget
+ * 2658661545 t20, two turns (three); the answer to Pawmot is any switch below
+ * Make It Rain (Dragonite); verify-scenes 912045 t8 at 0.032 with the band
+ * 0.043 (0.065 and 0.04), blocks 0.0136, 0.0267 and 0.0569. Ruling 9 with the
+ * merges of #377 to #380: 28 rows of last-pair-priority-sweep state that the
+ * higher of two finishing priorities goes first (Speed); four expectations of
+ * replay-format carry the log's rules; four rows of held-slot-sweep follow
+ * #338; rows of play-out-finish and timeline state that the view stays (it
+ * followed). Ruling 11: #390, stronger 2695803506 t10 names Sucker Punch
+ * (Kowtow Cleave, the same 1 in 10), logged-rolls 2679053861 t3 off its seed
+ * place, Champions OU 2628340185 t23 leaves the named residuals (five to
+ * four), item-rung-corpus 2169441191 Choice Specs (Covert Cloak); #391, prover
+ * 2694684816 t8 0.7134 in three turns (0.7066 in four), forced-win-budget
+ * 2688023429 t8 0.9014 in two turns with the middle-roll note (0.8738 in four,
+ * sampled rolls), the synthetic Focus Blast endgame 0.9560 (0.8604, win share
+ * 0.9999); #393, verify-scenes GPL t27, Cosmic Power third and 0.071 behind
+ * the best, asked within 0.08 (0.027 behind, asked top two or within 0.05),
+ * prover 2661746817 t8, a win in one turn over sampled rolls (three turns,
+ * middle roll), 2694460841 t16 mass 1 (0.9975); #396, a line after a U-turn
+ * has two steps and ends with the replacement (one step that waits), three
+ * step counts of tree-orchestrator leave replacements out. With #401: the
+ * Groudon row of app-team-build lets Xerneas lead, its expectations stay
+ * (TODO-RULING-12). Rows whose board or click changed and whose claim stayed:
+ * 14 healer rows (1fae71f8, 315104cc), answers and sampler (05fc2e34), the
+ * dock chip's padding (884a6c0b). Records without a verdict:
+ * fork-identity.json (18701b87, e155199b), the budget search (05fc2e34),
+ * forced-win-default-path.json.
+ *
+ * KNOWN DRIFT AND GAPS. The feedback corpus reads as in 1.2.3: 10 expert
+ * verdicts hold, three are known drift (648453 t13, 562428 t10, the whole game
+ * 655336) and two are open gaps (573756 t73, 649664 t23). The user's verdict
+ * on 2630685175 t8 holds; the first form of the doubles list lost it. #320
+ * stays open for 1.4.0: Make It Rain's share by the reference 0.317 and 0.315
+ * against 1.00 in the engine; 648453 t13 0.081 by the reference against
+ * 0.1025, an inaccuracy by a hair. The cause is the depth of the read: no
+ * weight tried brings the first share below 0.75. refused-choice-corpus
+ * 2318522075 t7 is red on master where the fit corpus is present, and CI skips
+ * it.
+ *
+ * LESSONS: (1) The game decides a rule and the bank only checks it: two pooled
+ * readings of harm (vgc2 for #379, doublesou2 for #390) did not repeat on
+ * other games of the family. (2) A limit fixed before the run stopped #155 and
+ * the Champions doubles table, and the click part of #398 missed one too; #245
+ * passed its limit by 0.3 points and went to the user as it stood. (3) A rule
+ * that touches only races needs its weights with it: the healer races read +25
+ * [+8, +42] on championsou2 with the old table and -10 [-51, +32] with the
+ * fitted one. (4) A pin caught what the bank did not: the first doubles list
+ * read no harm and lost two proven grades. (5) Values the search takes from a
+ * small budget can hide a fault: the class plan's lost 0.085 at 2688023429 t8
+ * was a wrong inheritance that 400 cells repaired. (6) A probe script in CI
+ * (measure/ci-probe.mjs) frees the one heavy slot of devbox; 20 jobs run at a
+ * time, so banks can keep a Tests run waiting for hours.
+ *
+ * RESTS: milestone 1.4.0 holds the 15 issues of the finer grading (#177, #180,
+ * #186, #201, #247, #251, #258, #261, #262, #268, #269, #270, #292, #321,
+ * #324), #155, #185 (rest), #320 and #387 from this milestone, and the new
+ * #371, #372, #375, #376, #381, #382, #399 and #400. #398's click part, the
+ * prover's order for fixed damage from Generation 2 on, and the hooks that can
+ * still set state after their page is gone: TODO-RULING-12.
+ *
  * ROUND 93 2026-12-15 to 2026-12-21 (improvement round 93, the wave of 1.2.3:
  * the 36 issues of milestone 1.2.3 are built or settled, and the pull request
  * closes the 31 that were still open; branch r93 from master e5914b82 with the
