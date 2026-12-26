@@ -71,7 +71,6 @@ describe('a pasted set without an ability', () => {
   }, 600_000);
 });
 
-// A set the format's Dex lists, with no EVs line; the started battle does not ask whether the set is legal.
 function pasteOf(formatid: string): PokemonSet[] {
   const dex = Dex.forFormat(Dex.formats.get(formatid));
   const species = dex.species.all().filter(entry => entry.exists && !entry.isNonstandard && !entry.battleOnly && !entry.forme).slice(0, 6);
