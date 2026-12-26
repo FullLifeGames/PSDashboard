@@ -48,8 +48,7 @@ export interface PlayOutInputs {
   requestDeviation: (prefill: null, opts?: { onStart?: () => void }) => void;
   startLeadVariation: (leads: LeadSelection, opts?: { onStart?: () => void }) => void;
   /** The lead picker's complete selection while the turn 0 view shows it, else null (set by LeadPanel). */
-  leadPicksRef: MutableRefObject<LeadSelection | null>;
-  setVariationNotice: (notice: string | null) => void;
+  leadPicks: LeadSelection | null;
 }
 
 function stoppedText({ turns, joinsGame }: PlayOutState): string {
@@ -95,7 +94,7 @@ function usePlayOutFinish(args: PlayOutInputs) {
 function useStartPlayOut(args: PlayOutInputs) {
   const {
     evaluation, fastPlayOut, setPlayOut, setPlayOutNotice, playOutProcessedRef,
-    viewT0, startLeadVariation, leadPicksRef, setVariationNotice,
+    viewT0, startLeadVariation, leadPicks,
     liveTip, viewingVariation, atEndPosition, requestDeviation, handleEvaluate, viewTurn, joinsGame,
   } = args;
   return useCallback(() => {
@@ -108,13 +107,9 @@ function useStartPlayOut(args: PlayOutInputs) {
     };
     // Turn 0 includes the lead decision: branching at the shared turn-1 prefix gave a variation without its turn 0.
     if (viewT0) {
-      const picks = leadPicksRef.current;
-      if (!picks) {
-        setVariationNotice('Finish the lead picks above before the engine plays from turn 0.');
-        return;
-      }
+      if (!leadPicks) return;
       // Arms with turn 0 (the leads come in): Watch plays the frame from team preview while the pointer reads T1.
-      startLeadVariation(picks, { onStart: () => armRun(0) });
+      startLeadVariation(leadPicks, { onStart: () => armRun(0) });
       return;
     }
     if (!liveTip && !viewingVariation && atEndPosition) {
@@ -130,7 +125,7 @@ function useStartPlayOut(args: PlayOutInputs) {
     arm();
     handleEvaluate();
   }, [
-    viewT0, startLeadVariation, leadPicksRef, setVariationNotice, liveTip,
+    viewT0, startLeadVariation, leadPicks, liveTip,
     viewingVariation, atEndPosition, requestDeviation, evaluation, fastPlayOut, handleEvaluate, viewTurn, joinsGame,
     setPlayOut, setPlayOutNotice, playOutProcessedRef,
   ]);

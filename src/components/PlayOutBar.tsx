@@ -9,6 +9,8 @@ export interface PlayOutBarProps {
   ended?: boolean;
   viewTurn: number;
   atTurnZero?: boolean;
+  /** The Turn 0 view holds a complete lead selection. */
+  leadsPicked: boolean;
   joinsGame?: boolean;
   startDisabled: boolean;
   fastPlayOut: boolean;
@@ -51,15 +53,17 @@ const startTitle = (joinsGame: boolean | undefined): string =>
       : 'When it stops, press Watch to see the new turns. Stop any time; played turns stay in the variation.'}`;
 
 type StartProps = Pick<PlayOutBarProps,
-  'viewTurn' | 'atTurnZero' | 'joinsGame' | 'startDisabled' | 'fastPlayOut' | 'onStartPlayOut' | 'onFastPlayOutChange'>;
+  'viewTurn' | 'atTurnZero' | 'leadsPicked' | 'joinsGame' | 'startDisabled' | 'fastPlayOut' | 'onStartPlayOut' | 'onFastPlayOutChange'>;
 
-function StartButton({ joinsGame, startDisabled, onStartPlayOut }: StartProps) {
+const leadsMissing = ({ atTurnZero, leadsPicked }: Pick<PlayOutBarProps, 'atTurnZero' | 'leadsPicked'>): boolean => !!atTurnZero && !leadsPicked;
+
+function StartButton({ joinsGame, startDisabled, onStartPlayOut, ...view }: StartProps) {
   return (
     <button
       type="button"
       className="ps-btn"
       onClick={onStartPlayOut}
-      disabled={startDisabled}
+      disabled={startDisabled || leadsMissing(view)}
       title={startTitle(joinsGame)}
       style={{ padding: '3px 10px', fontSize: 11, borderColor: 'rgba(240,199,107,0.5)' }}
     >
@@ -82,18 +86,23 @@ function FastOption({ startDisabled, fastPlayOut, onFastPlayOutChange }: StartPr
   );
 }
 
+function startHint(props: StartProps): string {
+  if (leadsMissing(props)) return 'Finish the lead picks before the engine plays from turn 0.';
+  return props.atTurnZero
+    ? 'engine plays the game from turn 0 with the leads picked above'
+    : `engine finishes the game from turn ${props.viewTurn}; watch the result from here afterwards`;
+}
+
 export function PlayOutControl({ hint = false, ...props }: PlayOutBarProps & { hint?: boolean }) {
-  const { playOut, ended = false, viewTurn, atTurnZero, fastPlayOut, onStopPlayOut } = props;
+  const { playOut, ended = false, fastPlayOut, onStopPlayOut } = props;
   if (playOut?.active) return <RunningRow fastPlayOut={fastPlayOut} stopping={!!playOut.stopping} onStopPlayOut={onStopPlayOut} />;
   if (ended) return <span style={{ fontSize: 11, color: '#8fa3bd' }}>The game ended at this position: nothing left to play out.</span>;
   return (
     <>
       <StartButton {...props} />
-      {hint && (
+      {(hint || leadsMissing(props)) && (
         <span style={{ fontSize: 10, color: '#8fa3bd' }}>
-          {atTurnZero
-            ? 'engine plays the game from turn 0 with the leads picked above'
-            : `engine finishes the game from turn ${viewTurn}; watch the result from here afterwards`}
+          {startHint(props)}
         </span>
       )}
       <FastOption {...props} />

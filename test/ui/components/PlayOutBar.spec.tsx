@@ -7,7 +7,7 @@ type Props = Parameters<typeof PlayOutBar>[0];
 
 function props(overrides: Partial<Props> = {}): Props {
   return {
-    playOut: null, playOutNotice: null, hasVariation: false, viewTurn: 4, startDisabled: false, fastPlayOut: false,
+    playOut: null, playOutNotice: null, hasVariation: false, viewTurn: 4, leadsPicked: true, startDisabled: false, fastPlayOut: false,
     onStartPlayOut: vi.fn(), onStopPlayOut: vi.fn(), onWatchFrom: vi.fn(), onFastPlayOutChange: vi.fn(), ...overrides,
   };
 }
@@ -28,6 +28,13 @@ describe('PlayOutBar', () => {
     render(<PlayOutBar {...props({ viewTurn: 3, atTurnZero: true })} />);
     expect(screen.getByText('engine plays the game from turn 0 with the leads picked above')).toBeInTheDocument();
     expect(screen.queryByText(/from turn 3/)).toBeNull();
+  });
+
+  test('in the turn 0 view an unfinished picker disables the start button, and the bar says what is missing', () => {
+    render(<PlayOutBar {...props({ atTurnZero: true, leadsPicked: false })} />);
+    expect(screen.getByRole('button', { name: /Let it play out/ })).toBeDisabled();
+    expect(screen.getByText('Finish the lead picks before the engine plays from turn 0.')).toBeInTheDocument();
+    expect(screen.queryByText(/with the leads picked above/)).toBeNull();
   });
 
   test('the title says what exists after the run: a variation to watch, or turns that joined a new game', () => {

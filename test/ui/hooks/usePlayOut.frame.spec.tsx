@@ -47,7 +47,7 @@ function harness(kind: 'singles' | 'doubles') {
       getBattle: (() => ({ ended: false })) as never,
       executeTurn: async () => { executeSpy(); setExecuting(true); await Promise.resolve(); setHistory(h => [...h, entry(2 + h.length)]); setExecuting(false); return null as never; },
       handleEvaluate: vi.fn(), applyEvalChoice: () => true,
-      requestDeviation: () => {}, startLeadVariation: () => {}, leadPicksRef: { current: null }, setVariationNotice: () => {},
+      requestDeviation: () => {}, startLeadVariation: () => {}, leadPicks: null,
     });
     return { transients, timeline, setEv, setHistory };
   });

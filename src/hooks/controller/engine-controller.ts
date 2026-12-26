@@ -137,7 +137,7 @@ function usePlayLayer(
   const { evaluation } = ctx;
   const {
     playOut, setPlayOut, setPlayOutNotice, playOutProcessedRef, playOutRef, stopPlayOutRef,
-    pendingConfirm, fastPlayOut, leadPicksRef,
+    pendingConfirm, fastPlayOut, leadPicks,
   } = transients;
   const {
     liveTip, viewingVariation, atEndPosition, viewT0, viewTurn,
@@ -145,7 +145,7 @@ function usePlayLayer(
   } = board.timeline;
   const joinsGame = playOutJoinsGame(ctx.newGame.record, board.timeline);
   const {
-    branchPreparing, handleSetChoice, requestDeviation, setBranchDivergence, startLeadVariation, setVariationNotice,
+    branchPreparing, handleSetChoice, requestDeviation, setBranchDivergence, startLeadVariation,
   } = board.deviation;
   const { handleEvaluate } = evalView;
   // A run plays the live sim wherever the pointer stands; off the tip the pickers would file the choice as a draft.
@@ -168,7 +168,7 @@ function usePlayLayer(
     evaluation, fastPlayOut, tip, tipEvalStatus: board.tipEvalStatus, liveTip, viewingVariation, atEndPosition, viewT0,
     viewTurn, joinsGame, navigateTo, setNavSeek,
     executing, executeError, branchPreparing, getBattle, executeTurn, handleEvaluate, applyEvalChoice: walk.applyEvalChoice,
-    requestDeviation, startLeadVariation, leadPicksRef, setVariationNotice,
+    requestDeviation, startLeadVariation, leadPicks,
   });
   return { walk, playOutControls };
 }

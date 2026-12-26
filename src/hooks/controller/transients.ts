@@ -25,8 +25,7 @@ export function useTransients(replayId: string | undefined) {
   const [playOut, setPlayOut] = useState<PlayOutState | null>(null);
   const [playOutNotice, setPlayOutNotice] = useState<{ text: string; watchTurn: number } | null>(null);
   const playOutProcessedRef = useRef<EvalResult | null>(null);
-  const leadPicksRef = useRef<LeadSelection | null>(null);
-  const setLeadPicks = useCallback((picks: LeadSelection | null) => { leadPicksRef.current = picks; }, []);
+  const [leadPicks, setLeadPicks] = useState<LeadSelection | null>(null);
   const [leadFill, setLeadFill] = useState<LeadFill | null>(null);
   const fillLeads = useCallback((picks: LeadPicks) => { setLeadFill(previous => ({ ...picks, seq: (previous?.seq ?? 0) + 1 })); }, []);
   /** Session option, never stored; it survives a replay change. */
@@ -60,7 +59,7 @@ export function useTransients(replayId: string | undefined) {
 
   return {
     playOutRef, stopPlayOutRef, playOut, setPlayOut, playOutNotice, setPlayOutNotice,
-    playOutProcessedRef, leadPicksRef, setLeadPicks, leadFill, fillLeads, fastPlayOut, setFastPlayOut, draftChoices, setDraftChoices, pendingConfirm, setPendingConfirm, whatIf, setWhatIf,
+    playOutProcessedRef, leadPicks, setLeadPicks, leadFill, fillLeads, fastPlayOut, setFastPlayOut, draftChoices, setDraftChoices, pendingConfirm, setPendingConfirm, whatIf, setWhatIf,
     interruptPlayOut, clearDraftChoices,
   };
 }

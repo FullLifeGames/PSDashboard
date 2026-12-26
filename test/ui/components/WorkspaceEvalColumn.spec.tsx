@@ -72,7 +72,10 @@ describe('WorkspaceEvalColumn', () => {
 
   test('at turn 0 the play-out hint names the picked leads, not a turn', async () => {
     const app = await mountLoaded();
-    act(() => app().board.timeline.handleGraphSelectLine(0));
+    act(() => {
+      app().board.timeline.handleGraphSelectLine(0);
+      app().transients.setLeadPicks(app().board.deviation.defaultLeadSelection());
+    });
     await waitFor(() => expect(app().board.timeline.viewT0).toBe(true));
     expect(screen.getByText('engine plays the game from turn 0 with the leads picked above')).toBeInTheDocument();
     expect(screen.queryByText(/engine finishes the game from turn/)).toBeNull();

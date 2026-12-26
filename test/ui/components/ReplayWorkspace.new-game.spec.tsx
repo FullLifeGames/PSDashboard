@@ -328,6 +328,16 @@ describe('ReplayWorkspace: a new game at Team Preview', () => {
     await userEvent.click(await screen.findByRole('button', { name: "Use engine's leads" }));
     expect(screen.getByRole('button', { name: after })).toBeInTheDocument();
     expect(document.querySelectorAll('.ps-lead-side button[aria-pressed="true"]')).toHaveLength(2 * lead.length);
+    const playOut = screen.getByRole('button', { name: /Let it play out/ });
+    expect(playOut.hasAttribute('disabled')).toBe(after !== 'Play from turn 0');
+    for (const side of document.querySelectorAll('.ps-lead-side')) {
+      while (screen.getByRole('button', { name: /^(Pick|Play from)/ }).textContent !== 'Play from turn 0') {
+        const open = side.querySelector<HTMLElement>('button[aria-pressed="false"]');
+        if (side.querySelectorAll('button[aria-pressed="true"]').length === 4 || !open) break;
+        await userEvent.click(open);
+      }
+    }
+    expect(playOut).toBeEnabled();
   }, 90_000);
 
   test.each([

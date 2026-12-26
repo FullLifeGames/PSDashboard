@@ -307,9 +307,9 @@ describe('ReplayWorkspace', () => {
 
   test.each([['singles', 1], ['doubles', 2]] as const)('%s: the lead picker publishes its selection while the turn 0 view is open', async (kind, leads) => {
     const { app } = await mountLoaded(kind);
-    expect(app().transients.leadPicksRef.current).toBeNull();
+    expect(app().transients.leadPicks).toBeNull();
     act(() => app().board.timeline.handleGraphSelect(0));
-    const published = () => app().transients.leadPicksRef.current;
+    const published = () => app().transients.leadPicks;
     await waitFor(() => expect(published()).not.toBeNull());
     expect(published()!.p1).toHaveLength(leads);
     const before = published()!.p1;

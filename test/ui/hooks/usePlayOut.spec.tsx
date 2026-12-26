@@ -43,7 +43,7 @@ function wiring(overrides: Partial<Wiring> = {}): Wiring {
     executeTurn: vi.fn(async () => {}), executeError: null, handleEvaluate: vi.fn(), applyEvalChoice: vi.fn(() => true),
     requestDeviation: vi.fn(),
     startLeadVariation: vi.fn((_leads, opts) => opts?.onStart?.()),
-    leadPicksRef: { current: null }, setVariationNotice: vi.fn(),
+    leadPicks: null,
     ...overrides,
   };
 }
@@ -355,7 +355,7 @@ describe('usePlayOut', () => {
     ])('%s: the picker selection starts a lead variation and the run arms after the start', (_name, picks) => {
       const { evaluation } = evaluationOf({});
       const wired = wiring({
-        viewT0: true, liveTip: false, viewingVariation: false, leadPicksRef: { current: picks },
+        viewT0: true, liveTip: false, viewingVariation: false, leadPicks: picks,
         startLeadVariation: vi.fn(),
       });
       const { result } = setup(evaluation, wired);
@@ -373,7 +373,7 @@ describe('usePlayOut', () => {
     ])('%s: the finish notice offers Watch from turn 0 and Watch seeks the frame to turn 0', (_name, picks) => {
       vi.useFakeTimers();
       const { evaluation } = evaluationOf({});
-      const wired = wiring({ viewT0: true, liveTip: false, viewingVariation: false, leadPicksRef: { current: picks } });
+      const wired = wiring({ viewT0: true, liveTip: false, viewingVariation: false, leadPicks: picks });
       const { result, rerender } = setup(evaluation, wired);
       act(() => result.current.playOut.startPlayOut());
       act(() => result.current.transients.stopPlayOutRef.current?.());
@@ -386,13 +386,12 @@ describe('usePlayOut', () => {
       expect(updater(null)).toEqual({ turn: 0, seq: 1, play: true });
     });
 
-    test('an unfinished picker starts nothing and says why', () => {
+    test('an unfinished picker starts nothing', () => {
       const { evaluation, setPrefs } = evaluationOf({});
-      const wired = wiring({ viewT0: true, liveTip: false, viewingVariation: false, leadPicksRef: { current: null } });
+      const wired = wiring({ viewT0: true, liveTip: false, viewingVariation: false, leadPicks: null });
       const { result } = setup(evaluation, wired);
       act(() => result.current.playOut.startPlayOut());
       expect(wired.startLeadVariation).not.toHaveBeenCalled();
-      expect(wired.setVariationNotice).toHaveBeenCalledWith('Finish the lead picks above before the engine plays from turn 0.');
       expect(result.current.transients.playOut).toBeNull();
       expect(setPrefs).not.toHaveBeenCalled();
     });
@@ -523,7 +522,7 @@ function useRunHarness(kind: FormatKind, forcedAt: number[], endAfterTurns: numb
     executeTurn: async () => { land('turn'); await Promise.resolve(); return null; },
     handleEvaluate,
     applyEvalChoice: () => { if (forcedAt.includes(entries) && !executing) land('forced'); return true; },
-    requestDeviation: vi.fn(), startLeadVariation: vi.fn(), leadPicksRef: { current: null }, setVariationNotice: vi.fn(),
+    requestDeviation: vi.fn(), startLeadVariation: vi.fn(), leadPicks: null,
   });
   const deliver = () => {
     const oneSided = forcedAt.includes(entries);
