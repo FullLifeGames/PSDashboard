@@ -102,6 +102,15 @@ export function lineHelp(blocks: readonly Pick<LineBlockView, 'differs' | 'row' 
 /** The slots of a side without a choice and the words that say why. */
 export interface LineNoChoice { slots: readonly NoChoiceSlot[]; words: string }
 
+/** A played line's first clicks: those the player made, why a slot shows none, and what the line plays there. */
+export function firstClicks(label: string, noChoice: LineNoChoice): string {
+  const parts = splitCombinedLabel(label);
+  const standIn = (_: string, slot: number) => noChoice.slots.some(entry => entry.slot === slot);
+  const planned = parts.filter(standIn);
+  if (planned.length === 0) return label;
+  return [parts.filter((part, slot) => !standIn(part, slot)).join(' + '), noChoice.words, `the line plays ${planned.join(' + ')}`].filter(Boolean).join(' · ');
+}
+
 export interface LineViewContext {
   turn: number;
   rowValues?: { p1?: RowValues; p2?: RowValues };
@@ -236,7 +245,7 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
         if (entry?.shown) ((step.replacement && rowOf(die)?.chips) || chips).push(chipText(entry, wordsOfDie(entry, step, actives, words)));
       }
       const noChoice = index === 0 && side === line.side && line.for.includes('played') ? ctx.noChoice?.[side] : undefined;
-      const shown = noChoice ? actedLabel(choice.label, noChoice.slots) : choice.label;
+      const shown = noChoice ? firstClicks(choice.label, noChoice) : choice.label;
       return { side, player: ctx.playerNames[SIDE_INDEX[side]], text: `${step.replacement ? replacesText([choice.label]) : shown}${onlyChoiceNote(choice)}`, chips };
     });
     if (!step.replacement) clicked = Object.fromEntries(views.map(view => [view.side, { view, choice: step[view.side] }]));

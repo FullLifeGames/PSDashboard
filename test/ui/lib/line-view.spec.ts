@@ -47,16 +47,23 @@ describe('lineBlocks', () => {
   test.each([
     ['fell', 'Incineroar was knocked out before it moved, so the log shows no choice'],
     ['ended', 'Incineroar was cut off by the end of the game, so the log shows no choice'],
-  ] as const)('the first step of a doubles played line with a slot that showed no choice (%s) names the slot that moved only', (reason, words) => {
+  ] as const)('the first step of a doubles played line names the click that moved, why the other slot shows none (%s), and what the line plays for it', (reason, words) => {
     const standIn = { ...doublesLine, label: 'Fake Out → Rillaboom + Spore → Zamazenta', for: ['played'] } as EvalLine;
     const ctx = { ...doubles, noChoice: { p1: { slots: [{ slot: 0, reason }], words } } } as LineViewContext;
     const first = (line: EvalLine, at: LineViewContext) => lineBlocks([line], at)[0].rows[0].sides.map(side => side.text);
-    expect(first(standIn, ctx)).toEqual(['Spore → Zamazenta']);
-    expect(first({ ...standIn, for: ['engine', 'played'] }, ctx)).toEqual(['Spore → Zamazenta']);
+    const shown = `Spore → Zamazenta · ${words} · the line plays Fake Out → Rillaboom`;
+    expect(first(standIn, ctx)).toEqual([shown]);
+    expect(first({ ...standIn, for: ['engine', 'played'] }, ctx)).toEqual([shown]);
     expect(first({ ...standIn, for: ['engine'] }, ctx)).toEqual(['Fake Out → Rillaboom + Spore → Zamazenta']);
     expect(lineBlocks([standIn], ctx)[0].rows[1].sides[0].text).toBe('Sucker Punch → Terapagos + Protect');
     expect(first(standIn, doubles)).toEqual(['Fake Out → Rillaboom + Spore → Zamazenta']);
     expect(first({ ...standIn, side: 'p2' }, ctx)).toEqual(['Fake Out → Rillaboom + Spore → Zamazenta']);
+  });
+
+  test('a singles played line says why the log shows no choice and names what the line plays, never as a click of the player', () => {
+    const words = 'Urshifu was cut off by the end of the game, so the log shows no choice';
+    const ctx: LineViewContext = { ...singles, noChoice: { p2: { slots: [{ slot: 0, reason: 'ended' }], words } } };
+    expect(lineBlocks([playedLine], ctx)[0].rows[0].sides.map(side => side.text)).toEqual(['Draining Kiss', `${words} · the line plays Hyper Voice`]);
   });
 
   test('chips name the dice that could have gone the other way and nothing quiet (3a)', () => {
