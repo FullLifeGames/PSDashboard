@@ -1,6 +1,6 @@
-import { actedLabel, dieKey, dieLabel, replacesText, shownTarget, splitCombinedLabel, winPctText, type DieWords, type ForcedDie, type EvalLine, type EvalResult, type LineChoice, type LineDie, type LineStep, type NoChoiceSlot } from '@fulllifegames/eval-engine';
-import { rulesDex, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
-import { wordsOf } from './branch-dice';
+import { actedLabel, dieKey, replacesText, splitCombinedLabel, winPctText, type ForcedDie, type EvalLine, type EvalResult, type LineChoice, type LineStep, type NoChoiceSlot } from '@fulllifegames/eval-engine';
+import { type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
+import { chipText, tooltipText, wordsFor, wordsOfDie, type Actives } from './line-die-words';
 import type { WinPathsHost } from './win-paths-host';
 import type { BringListHost } from './bring-list-host';
 import { unforcedNote, unforcedParts } from './line-draws';
@@ -9,8 +9,6 @@ import { endBoard, endNote, stopHelp, stopRow } from './line-stop';
 
 
 type Side = 'p1' | 'p2';
-type Battle = Parameters<typeof wordsOf>[0];
-type Actives = { p1: string[]; p2: string[] };
 
 export interface LineSideView { side: Side; player: string; text: string; chips: string[] }
 export interface LineRowView { key: string; turn: string; sides: LineSideView[]; first: boolean }
@@ -137,57 +135,6 @@ export function activeNamesAt(snapshot: TurnSnapshot | null | undefined): Active
   return { p1: read('p1'), p2: read('p2') };
 }
 
-function wordsFor(rules: GameRules, actives: Actives): DieWords {
-  let dex: unknown;
-  try {
-    dex = rulesDex(rules.gen, rules.mod);
-  } catch {
-    return { move: id => id, effect: id => id, slot: slot => slot };
-  }
-  const stand = { dex, sides: (['p1', 'p2'] as const).map(side => ({ active: actives[side].map(name => ({ name })) })) };
-  return wordsOf(stand as unknown as Battle);
-}
-
-export function dieText(entry: LineDie, words: DieWords): string {
-  const base = dieLabel(entry.die, words);
-  return entry.chance !== undefined && entry.chance < 1 ? `${base} (${Math.round(entry.chance * 100)}%)` : base;
-}
-
-// Read against the boundary the simulator found (`ko`), not the die's class: a roll below it does not knock out.
-function rollOutcome(entry: LineDie): { text: string; rolls: number } | null {
-  const { die, ko } = entry;
-  if (die.name.kind !== 'damage-roll' || !ko || !('step' in die.result)) return null;
-  const knocks = die.result.step >= ko.of - ko.rolls;
-  return { text: knocks ? 'KO' : 'no KO', rolls: knocks ? ko.rolls : ko.of - ko.rolls };
-}
-
-export function chipText(entry: LineDie, words: DieWords): string {
-  const outcome = rollOutcome(entry);
-  if (outcome && entry.die.name.kind === 'damage-roll') return `${words.move(entry.die.name.moveId)}: ${outcome.text} (${outcome.rolls} of ${entry.ko!.of} rolls)`;
-  return dieText(entry, words);
-}
-
-const tooltipText = (entry: LineDie, words: DieWords): string => {
-  const outcome = rollOutcome(entry);
-  return outcome ? `${dieLabel(entry.die, words)} (${outcome.text} in ${outcome.rolls} of ${entry.ko!.of} rolls)` : dieText(entry, words);
-};
-
-function alliedWords(words: DieWords, actives: Actives, own: string): DieWords {
-  const foes = actives[own.startsWith('p1') ? 'p2' : 'p1'];
-  return { ...words, slot: slot => (slot !== own && slot.slice(0, 2) === own.slice(0, 2) ? shownTarget(words.slot(slot), -1, foes) : words.slot(slot)) };
-}
-
-function wordsOfDie(entry: LineDie, step: LineStep, actives: Actives, stood: DieWords): DieWords {
-  const { name } = entry.die;
-  const words = alliedWords(stood, actives, name.slot);
-  if (!name.targetSlot || !name.moveId) return words;
-  const sameDie = (other: LineDie) => other.die.name.slot === name.slot && other.die.name.moveId === name.moveId
-    && other.die.name.kind === name.kind && other.die.name.effectId === name.effectId && other.die.name.hit === name.hit;
-  const targets = new Set(step.dice.filter(sameDie).map(other => other.die.name.targetSlot));
-  if (targets.size < 2) return words;
-  return { ...words, move: id => (id === name.moveId ? `${words.move(id)} → ${words.slot(name.targetSlot!)}` : words.move(id)) };
-}
-
 function actAfter(actives: Actives, step: LineStep): Actives {
   const next: Actives = { p1: [...actives.p1], p2: [...actives.p2] };
   for (const side of ['p1', 'p2'] as const) {
@@ -242,7 +189,7 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
       const chips: string[] = [];
       for (const die of choice.slots.flatMap(slot => slot?.dice ?? [])) {
         const entry = step.dice.find(candidate => dieKey(candidate.die.name) === dieKey(die.name));
-        if (entry?.shown) ((step.replacement && rowOf(die)?.chips) || chips).push(chipText(entry, wordsOfDie(entry, step, actives, words)));
+        if (entry?.shown) ((step.replacement && rowOf(die)?.chips) || chips).push(chipText(entry, wordsOfDie(entry, step, actives, words, ctx.playerNames)));
       }
       const noChoice = index === 0 && side === line.side && line.for.includes('played') ? ctx.noChoice?.[side] : undefined;
       const shown = noChoice ? firstClicks(choice.label, noChoice) : choice.label;
@@ -250,7 +197,7 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
     });
     if (!step.replacement) clicked = Object.fromEntries(views.map(view => [view.side, { view, choice: step[view.side] }]));
     // A replacement inside a turn plays on in the turn before it: its dice belong to that turn's number.
-    for (const entry of step.dice) every.push(`${label || `T${turn - 1}`}: ${tooltipText(entry, wordsOfDie(entry, step, actives, words))}`);
+    for (const entry of step.dice) every.push(`${label || `T${turn - 1}`}: ${tooltipText(entry, wordsOfDie(entry, step, actives, words, ctx.playerNames))}`);
     if (ctx.doubles) views.forEach((view, at) => rows.push({ key: `${index}-${view.side}`, turn: at === 0 ? label : '', sides: [view], first: index === 0 }));
     else rows.push({ key: String(index), turn: label, sides: views, first: index === 0 });
   });

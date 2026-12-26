@@ -308,6 +308,20 @@ describe('the names a line\'s dice give a body that came in during the line', ()
     expect(tooltip({ ...singles, actives: { p1: ['Snorlax'], p2: ['Slowbro'] } }, ...steps)).toEqual(['T21: Speed tie: Urshifu-Rapid-Strike first']);
   });
 
+  test.each([
+    ['singles', singles, ['Farigiraf'], ['Farigiraf'], 'Tzon'],
+    ['doubles', doubles, ['Farigiraf', 'Amoonguss'], ['Urshifu', 'Farigiraf'], 'pixelfrost'],
+  ] as const)('%s: a speed tie between two Pokémon of one name says whose goes first, in the row\'s chip and the tooltip', (_type, ctx, p1, p2, player) => {
+    const between: ForcedDie = { name: { slot: 'p1a', moveId: '', targetSlot: p2.length > 1 ? 'p2b' : 'p2a', kind: 'speed-tie' }, result: { first: 'p1a' } };
+    const click = clicked('Splash', used('splash', 'Splash', between));
+    const step = stepOf(click, clicked('Splash', used('splash', 'Splash')), between);
+    const at = { ...ctx, actives: { p1: [...p1], p2: [...p2] } };
+    const [block] = lineBlocks([{ ...singlesLine, side: 'p1', steps: [step] }], at);
+    const named = `Speed tie: ${player}'s Farigiraf first`;
+    expect(block.rows[0].sides[0].chips).toEqual([named]);
+    expect(block.tooltip.split('\n').slice(1)).toEqual([`T${ctx.turn}: ${named}`]);
+  });
+
   const spread = [miss('p2a', 'rockslide', 'p1a'), miss('p2a', 'rockslide', 'p1b')];
   const slide = clicked('Rock Slide + Splash', used('rockslide', 'Rock Slide', ...spread), used('splash', 'Splash'));
   const idle = clicked('Splash + Splash', used('splash', 'Splash'), used('splash', 'Splash'));
