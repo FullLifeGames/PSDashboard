@@ -943,9 +943,9 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * the tree of its head 02e3b0f0; probes docs/perf/probes/2026-12-21-r94/).
  * From v1.2.3 to 02e3b0f0: 275 commits without merges, 637 files, 35,483 lines
  * added and 7,405 removed, the recorded client and the saved results among
- * them. As of the release branch at 4d2f04ae: 281 commits, 642 files, 35,927
- * added and 7,422 removed (TODO-FINAL: the counts of the release head). The
- * release commit (version 1.3.0) is not in these numbers.
+ * them. To the release branch at 7fad7a58, with the version, the documents and
+ * the speed step of #405: 296 commits, 652 files, 36,270 lines added and 7,539
+ * removed.
  *
  * Score-touching (D3) for lanes S, R, Z, P1, B2 (Turn 0 only) and W, lossless
  * (D4) for lanes A, H, B1, L and B3. EVAL_ENGINE_CACHE_VERSION 84 to 97, once
@@ -1175,9 +1175,15 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * changes two test rows alone. The final state: r94-g (4449be83, with the last
  * fixes) reads the 838 rows equal to r94-f and so to r94-k, and its 12 dumps
  * equal those of r94-f. The commits after 4449be83 touch no package source, so
- * r94-g stands for 02e3b0f0, which was green in 27 of 27 checks. The final
- * suite in the main checkout with CORPUS_SWEEP=full and the last Tests run:
- * TODO-FINAL.
+ * r94-g stands for 02e3b0f0, which was green in 27 of 27 checks. The release
+ * branch at 866e4e54 (Tests run 51981034224) was green in every job. The final
+ * suite on it with the corpus and CORPUS_SWEEP=full, as a probe in CI: 33,245
+ * rows green, 179 skipped, 23 red. 22 of them read test.yml, which the probe
+ * replaces, and are green in the Tests run. The last, turn 7 of
+ * gen9vgc2025regg-2318522075 in refused-choice-corpus.spec.ts, asked for a
+ * stand-in for Struggle, but since #142 the rebuild plays the Struggle itself;
+ * 7fad7a58 corrects the row, 12 of 12 green. reconstruction.spec.ts with the
+ * saved replay HTML: 17 of 17.
  *
  * MEASUREMENT, BY PULL REQUEST, against the state before it. #349: bank and 12
  * of 12 dumps byte-identical. #356: bank and dumps byte-identical,
