@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Teams } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
-import { formatRules, manualEvs, manualField, parsePastedTeam, teamInfoOfSets, type OpponentTeamInfo, type ReplayData } from '@fulllifegames/replay-core';
+import { getReplayGeneration, manualEvs, manualField, parsePastedTeam, teamInfoOfSets, type OpponentTeamInfo, type ReplayData } from '@fulllifegames/replay-core';
 import { appendTurn, gameReplayData, withoutPosition, withPendingTurn, type NewGameRecord } from '../lib/new-game/record';
 import { isInterlude, turnEntryCount } from '../lib/variation-turns';
 import { bodyLines, newLines } from '../lib/new-game/game-log';
@@ -38,6 +38,11 @@ export function infoOfTeam(team: PokemonSet[], gen = 9): OpponentTeamInfo {
     ivs: manualEvs({ ...MAX_IVS, ...team[index].ivs }),
     ...(gen >= 3 ? { nature: manualField(team[index].nature || 'Serious') } : {}),
   })) };
+}
+
+export function infosOfGame(record: NewGameRecord): { p1: OpponentTeamInfo; p2: OpponentTeamInfo } {
+  const gen = getReplayGeneration(gameReplayData(record));
+  return { p1: infoOfTeam(record.teams.p1, gen), p2: infoOfTeam(record.teams.p2, gen) };
 }
 
 /** The pointer turn the main line's next turn is played from. */
@@ -146,8 +151,7 @@ export function useNewGame(inputs: NewGameInputs) {
   const openRecord = useCallback(async (next: NewGameRecord) => {
     askLanding(recordRef.current?.id !== next.id ? { id: next.id, turn: next.entries.length > 0 ? next.turns + 1 : 0 } : null);
     setRecord(next);
-    const { gen } = formatRules(next.format);
-    await replay.openGame(gameReplayData(next), { p1: infoOfTeam(next.teams.p1, gen), p2: infoOfTeam(next.teams.p2, gen) });
+    await replay.openGame(gameReplayData(next), infosOfGame(next));
   }, [replay, recordRef, setRecord, askLanding]);
 
   const startGame = useStartGame(openRecord, save, setSaveFailed);
