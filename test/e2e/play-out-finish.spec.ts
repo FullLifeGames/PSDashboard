@@ -245,6 +245,20 @@ test.describe('Stop', () => {
       }
     });
 
+    test(`${name}: a double click on Cancel in the Evaluation panel ends a run from the main line and starts nothing`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await load(page, file);
+      await page.locator('.ps-branch-bar input[type="range"]').fill('2');
+      await startButton(page).click();
+      const cancel = page.locator('.ps-eval-controls').getByRole('button', { name: 'Cancel' });
+      await expect(cancel).toBeEnabled({ timeout: 60_000 });
+      const box = (await cancel.boundingBox())!;
+      const spot = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await page.mouse.dblclick(spot.x, spot.y);
+      await expectEnded(page, spot, 'double click');
+      await expect(page.getByRole('checkbox', { name: 'On load' })).not.toBeChecked();
+    });
+
     test(`${name}: on a phone the running play-out and Stop stand on screen after a start on the main line`, async ({ page }) => {
       test.setTimeout(240_000);
       await page.setViewportSize({ width: 390, height: 844 });

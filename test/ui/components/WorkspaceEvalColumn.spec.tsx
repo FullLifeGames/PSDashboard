@@ -77,7 +77,7 @@ describe('WorkspaceEvalColumn', () => {
       app().transients.setLeadPicks(app().board.deviation.defaultLeadSelection());
     });
     await waitFor(() => expect(app().board.timeline.viewT0).toBe(true));
-    expect(screen.getByText('engine plays the game from turn 0 with the leads picked above')).toBeInTheDocument();
+    expect(screen.getByText('engine plays the game from turn 0 with the picked leads')).toBeInTheDocument();
     expect(screen.queryByText(/engine finishes the game from turn/)).toBeNull();
   }, 60_000);
 

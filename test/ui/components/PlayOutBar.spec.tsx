@@ -26,7 +26,7 @@ describe('PlayOutBar', () => {
 
   test('in the turn 0 view the hint names turn 0 and the picked leads, not the turn the pointer left behind', () => {
     render(<PlayOutBar {...props({ viewTurn: 3, atTurnZero: true })} />);
-    expect(screen.getByText('engine plays the game from turn 0 with the leads picked above')).toBeInTheDocument();
+    expect(screen.getByText('engine plays the game from turn 0 with the picked leads')).toBeInTheDocument();
     expect(screen.queryByText(/from turn 3/)).toBeNull();
   });
 
@@ -34,7 +34,7 @@ describe('PlayOutBar', () => {
     render(<PlayOutBar {...props({ atTurnZero: true, leadsPicked: false })} />);
     expect(screen.getByRole('button', { name: /Let it play out/ })).toBeDisabled();
     expect(screen.getByText('Finish the lead picks before the engine plays from turn 0.')).toBeInTheDocument();
-    expect(screen.queryByText(/with the leads picked above/)).toBeNull();
+    expect(screen.queryByText(/with the picked leads/)).toBeNull();
   });
 
   test('the title says what exists after the run: a variation to watch, or turns that joined a new game', () => {
