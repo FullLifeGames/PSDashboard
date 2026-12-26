@@ -116,7 +116,6 @@ function blankAbilityFill(dex: ReturnType<typeof dexOfFormat>, validator: TeamVa
 
 function serverEvFill(formatId: string, validator: TeamValidator, set: PokemonSet): PokemonSet {
   if (set.evs) return set;
-  // The validator's start of 252 counts EVs; a stat takes 32 Stat Points at most.
   if (evBudget(formatId).statPoints) return { ...set, evs: TeamValidator.fillStats(null, 0) };
   const validated = structuredClone(set);
   validator.validateSet(validated, {});
