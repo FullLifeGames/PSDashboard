@@ -4,11 +4,11 @@ import { toId } from '@fulllifegames/replay-core';
 import { CORPUS, rebuildThrough } from './rebuild-through';
 
 // `side`: the side the row reads (both when absent); `click`: the logged move, unplayable at the turn's start;
-// `guard`: a row that holds the text and has no refusal due.
-interface Row { id: string; turn: number; type: string; what: string; side?: 'p1' | 'p2'; click?: { slot: string; move: string }; guard?: true }
+// `plays`: the logged line the rebuild plays itself; `guard`: a row that holds the text and has no refusal due.
+interface Row { id: string; turn: number; type: string; what: string; side?: 'p1' | 'p2'; click?: { slot: string; move: string }; plays?: string; guard?: true }
 
 const ROWS: Row[] = [
-  { id: 'gen9vgc2025regg-2318522075', turn: 7, type: 'VGC', what: 'Disable stops Dragonite and the log shows Struggle (a Choice item held it)', click: { slot: 'p2b', move: 'Struggle' } },
+  { id: 'gen9vgc2025regg-2318522075', turn: 7, type: 'VGC', what: 'Disable and the Choice item that the log proves leave Dragonite nothing but Struggle, and it plays it', plays: '|move|p2b: Dragonite|Struggle|' },
   { id: 'smogtours-gen7ubers-900749', turn: 79, type: 'Gen 7 Ubers', what: 'a refused move in singles: Magic Bounce shows Sableye playing Defog, which it never knew', click: { slot: 'p2a', move: 'Defog' } },
   { id: 'gen9doublesou-2695384737', turn: 2, type: 'Doubles OU', what: 'a refused move in doubles: Dancer shows Oricorio playing Fiery Dance, a dance it copied', click: { slot: 'p2a', move: 'Fiery Dance' } },
   { id: 'gen9championsvgc2026regmc-2693006013', turn: 11, type: 'Champions VGC', what: 'Encore lands, then Disable stops Archaludon\'s Dragon Pulse', click: { slot: 'p2a', move: 'Dragon Pulse' } },
@@ -29,6 +29,7 @@ describe('a refused choice keeps the rest of the side', () => {
         const offered = body.getMoveRequestData().moves.find(entry => toId(entry.move) === toId(row.click!.move));
         expect(!offered || !!offered.disabled, `${row.click.move} of ${row.click.slot} is unplayable at the start of the turn`).toBe(true);
       }
+      if (row.plays) for (const [name, lines] of Object.entries({ logged, emitted })) expect(lines.some(line => line.startsWith(row.plays!)), `${name}: ${row.plays}`).toBe(true);
       expect(refusals - (earlier?.refusals ?? 0), 'refusals of the turn').toBe(0);
       const own = (action: string) => (action.startsWith('switch') || action.startsWith('-')) && (!row.side || action.includes(`|${row.side}`));
       expect(actionsOf(emitted).filter(own)).toEqual(actionsOf(logged).filter(own));
