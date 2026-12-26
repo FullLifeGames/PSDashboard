@@ -75,11 +75,14 @@ for (const [name, id] of [['singles', fixtureReplay.id], ['doubles', 'gen9double
     const question = page.getByRole('alertdialog');
     await expect(question).toContainText('replace the existing variation from turn 2 (1 turn)?');
     await expect(question).toBeInViewport({ ratio: 1 });
-    const covered = await question.evaluate(banner => {
-      const box = banner.getBoundingClientRect();
-      return [box.top + 4, box.bottom - 4].some(y => !banner.contains(document.elementFromPoint(box.left + box.width / 2, y)));
-    });
-    expect(covered, 'the picker covers the question').toBe(false);
+    const facts = await question.evaluate(banner => ({
+      questionEnd: banner.getBoundingClientRect().bottom,
+      pickerTop: document.querySelector('.ps-lead')!.getBoundingClientRect().top,
+      told: getComputedStyle(document.documentElement).getPropertyValue('--ps-dock-h'),
+      height: document.querySelector('.ps-lead')!.getBoundingClientRect().height,
+      windowHeight: innerHeight, scrollY, pageEnd: document.documentElement.scrollHeight,
+    }));
+    expect(facts.questionEnd, `the question ends above the picker ${JSON.stringify(facts)}`).toBeLessThanOrEqual(facts.pickerTop);
     await question.getByRole('button', { name: 'Cancel' }).click();
     await expect(question).toHaveCount(0);
   });

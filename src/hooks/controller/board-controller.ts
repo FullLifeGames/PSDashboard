@@ -103,7 +103,6 @@ function useKeptOf(ctx: ReplayContext, maxTurn: number) {
   });
 }
 
-// Leaves the kept record: a variation that the start replaced is offered again.
 function useDropEmptyVariation(ctx: ReplayContext, timeline: Timeline) {
   const { getHistory, stopBranch } = ctx.branch;
   const { branchWindowOpenRef } = ctx;
