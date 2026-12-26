@@ -66,50 +66,29 @@ export function sweepCells(
   return cells;
 }
 
-interface RaceInputs {
-  /** Hazard-adjusted arrival HP of a benched mon, live HP of an active one. */
-  effHp: (pokemon: Pokemon) => number;
-  raceSideOf: (pokemon: Pokemon, frac: number, first: FirstHit | undefined) => RaceSide;
+interface Racer extends Pick<RaceSide, 'residual' | 'healRate' | 'healAbsorb' | 'ppBudget'> {
+  effHp: number;
+  arrival: number;
 }
 
-function raceInputs(battle: Battle): RaceInputs {
-  const effHpMemo = new Map<Pokemon, number>();
-  const effHp = (pokemon: Pokemon): number => {
-    let value = effHpMemo.get(pokemon);
-    if (value === undefined) {
+function racersOf(battle: Battle): (pokemon: Pokemon) => Racer {
+  const racers = new Map<Pokemon, Racer>();
+  return pokemon => {
+    let racer = racers.get(pokemon);
+    if (!racer) {
       const hp = pokemon.hp / pokemon.maxhp;
-      value = pokemon.isActive
-        ? hp
-        : Math.max(0, hp - hazardEntryFraction(pokemon, pokemon.side, battle));
-      effHpMemo.set(pokemon, value);
+      const heal = healProfile(pokemon, battle);
+      racers.set(pokemon, racer = {
+        effHp: pokemon.isActive ? hp : Math.max(0, hp - hazardEntryFraction(pokemon, pokemon.side, battle)), arrival: arrivalHp(pokemon, battle),
+        residual: statusResidual(pokemon), healRate: heal.rate, healAbsorb: heal.absorb, ppBudget: ppBudget(pokemon),
+      });
     }
-    return value;
+    return racer;
   };
-
-  const profiles = new Map<Pokemon, { rate: number; absorb: number }>();
-  const profileOf = (pokemon: Pokemon): { rate: number; absorb: number } => {
-    let value = profiles.get(pokemon);
-    if (value === undefined) {
-      value = healProfile(pokemon, battle);
-      profiles.set(pokemon, value);
-    }
-    return value;
-  };
-  const budgets = new Map<Pokemon, number>();
-  const budgetOf = (pokemon: Pokemon): number => {
-    let value = budgets.get(pokemon);
-    if (value === undefined) {
-      value = ppBudget(pokemon);
-      budgets.set(pokemon, value);
-    }
-    return value;
-  };
-  const raceSideOf = (pokemon: Pokemon, frac: number, first: FirstHit | undefined): RaceSide => ({
-    hp: effHp(pokemon), frac, residual: statusResidual(pokemon),
-    healRate: profileOf(pokemon).rate, healAbsorb: profileOf(pokemon).absorb, ppBudget: budgetOf(pokemon), first,
-  });
-  return { effHp, raceSideOf };
 }
+
+const sideOf = ({ effHp, residual, healRate, healAbsorb, ppBudget }: Racer, frac: number, first: FirstHit | undefined): RaceSide =>
+  ({ hp: effHp, frac, residual, healRate, healAbsorb, ppBudget, first });
 
 function pairSign(duel: Duel, sideA: RaceSide, sideB: RaceSide, clocks: RaceClocks, battle: Battle): number {
   const { a, b } = duel;
@@ -162,23 +141,25 @@ export function matchupTerms(
   const idleBodies = idle ?? idleHolders(battle, threat);
   // A body that never acts is read on its drops only: Foul Play would price the target's stage.
   const offence = (mon: Pokemon): Pokemon => (idleBodies.has(mon) ? withoutRaises(mon) : mon);
-  const inputs = raceInputs(battle);
+  const racerOf = racersOf(battle);
   let sum = 0;
   let totalWeight = 0;
   const bestAnswerToP2 = new Map<Pokemon, number>();
   const bestAnswerToP1 = new Map<Pokemon, number>();
   for (const a of p1Living) {
+    const racerA = racerOf(a);
     for (const b of p2Living) {
+      const racerB = racerOf(b);
       const threatA = threat(a, b);
       const threatB = threat(b, a);
       const [viewA, viewB] = [offence(a), offence(b)];
       const fracA = boostedFraction(threatA, viewA, viewB);
       const fracB = boostedFraction(threatB, viewB, viewA);
-      const firstA = firstOf(threat, b, a, arrivalHp(a, battle), () => bestMoveId(threatB, viewB, viewA));
-      const firstB = firstOf(threat, a, b, arrivalHp(b, battle), () => bestMoveId(threatA, viewA, viewB));
+      const firstA = firstOf(threat, b, a, racerA.arrival, () => bestMoveId(threatB, viewB, viewA));
+      const firstB = firstOf(threat, a, b, racerB.arrival, () => bestMoveId(threatA, viewA, viewB));
       const duel: Duel = { threat, a, b, viewA, viewB };
-      const opening = () => openingEdge(duel, inputs.effHp(a), inputs.effHp(b));
-      const [livingA, livingB] = [inputs.raceSideOf(a, fracA, firstA), inputs.raceSideOf(b, fracB, firstB)];
+      const opening = () => openingEdge(duel, racerA.effHp, racerB.effHp);
+      const [livingA, livingB] = [sideOf(racerA, fracA, firstA), sideOf(racerB, fracB, firstB)];
       const whileAlive = raceClocks(livingA, livingB);
       const sideA = unhealedIfBeaten(livingA, fracB, () => { const edge = opening(); return movesFirst(b, a, edge.b, edge.a, battle); });
       const sideB = unhealedIfBeaten(livingB, fracA, () => { const edge = opening(); return movesFirst(a, b, edge.a, edge.b, battle); });
@@ -187,10 +168,10 @@ export function matchupTerms(
       bestAnswerToP1.set(a, Math.max(bestAnswerToP1.get(a) ?? -Infinity, whileAlive.effFracB - whileAlive.effFracA));
       const sign = pairSign(duel, sideA, sideB, clocks, battle);
       const weight = a.isActive && b.isActive ? EVAL_WEIGHTS.activePair : 1;
-      sum += weight * pairValue(sign, inputs.effHp(a), inputs.effHp(b));
+      sum += weight * pairValue(sign, racerA.effHp, racerB.effHp);
       totalWeight += weight;
     }
   }
-  const coverage = coverageFrom(bestAnswerToP2, bestAnswerToP1, inputs.effHp);
+  const coverage = coverageFrom(bestAnswerToP2, bestAnswerToP1, pokemon => racerOf(pokemon).effHp);
   return { matchup: totalWeight > 0 ? sum / totalWeight : 0, coverage };
 }

@@ -109,8 +109,19 @@ function benchMemoOf(battle: Battle, ruleset: StaticRuleset): MatchupCache {
   return benchMemo.memo;
 }
 
-function bestAssignment(side: Side, midTurn: () => Battle, seed: PRNGSeed, assignments: string[], ruleset: StaticRuleset): string {
-  let best = assignments[0];
+interface Settled { value: number; ruleset: StaticRuleset; lines: number }
+const settled = new WeakMap<Battle, Settled>();
+
+/** The static the trial of the last forced switch read; undefined once the board plays on, which writes to its log. */
+export function settledStatic(battle: Battle, ruleset: StaticRuleset): number | undefined {
+  const known = settled.get(battle);
+  return known?.ruleset === ruleset && known.lines === battle.log.length ? known.value : undefined;
+}
+
+interface Assignment { choice: string; value?: number }
+
+function bestAssignment(side: Side, midTurn: () => Battle, seed: PRNGSeed, assignments: string[], ruleset: StaticRuleset): Assignment {
+  let best: Assignment = { choice: assignments[0] };
   if (assignments.length > 1) {
     const perspective = side.id === 'p1' ? 1 : -1;
     let bestValue = -Infinity;
@@ -118,11 +129,12 @@ function bestAssignment(side: Side, midTurn: () => Battle, seed: PRNGSeed, assig
     for (const candidate of assignments) {
       const trial = midTurn();
       trial.prng = new PRNG(seed);
+      const undrawn = trial.prng.getSeed();
       if (!trial.choose(side.id as 'p1' | 'p2', candidate)) continue;
-      const value = perspective * evaluatePosition(trial, memo);
-      if (value > bestValue) {
-        bestValue = value;
-        best = candidate;
+      const value = evaluatePosition(trial, memo);
+      if (perspective * value > bestValue) {
+        bestValue = perspective * value;
+        best = { choice: candidate, ...(trial.prng.getSeed() === undrawn ? { value } : {}) };
       }
     }
   }
@@ -162,6 +174,7 @@ export function resolveForcedSwitches(
     const pending = pendingSwitchSides(battle);
     if (pending.length === 0) return picks;
 
+    settled.delete(battle);
     const mid = midTurnSource(battle);
     const round: StaticPick = {};
     const answered: StaticPick = {};
@@ -177,10 +190,12 @@ export function resolveForcedSwitches(
       const benchSlots = switchInSlots(side);
       if (benchSlots.length === 0) continue;
 
-      const best = bestAssignment(side, mid, seed, switchAssignments(forcedCount, benchSlots), battleRuleset(battle));
-      round[id] = assignmentLabel(side, best);
-      applyChoice(battle, id, best);
-      chosen[id] = best;
+      const ruleset = battleRuleset(battle);
+      const { choice, value } = bestAssignment(side, mid, seed, switchAssignments(forcedCount, benchSlots), ruleset);
+      round[id] = assignmentLabel(side, choice);
+      applyChoice(battle, id, choice);
+      chosen[id] = choice;
+      if (value !== undefined && pending.length === 1) settled.set(battle, { value, ruleset, lines: battle.log.length });
     }
     if (round.p1 !== undefined || round.p2 !== undefined) picks.push({ ...answered, ...round });
   }

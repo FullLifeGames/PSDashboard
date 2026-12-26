@@ -26,8 +26,8 @@ interface ScoredOption { option: ChoiceOption; index: number; value: number }
 
 interface RankedOptions { scored: ScoredOption[]; cores: ScoredOption[][] }
 
-function rankByHint(position: SimPosition, side: 'p1' | 'p2', options: ChoiceOption[]): RankedOptions {
-  const hints = optionHints(position, side, options);
+function rankByHint(position: SimPosition, side: 'p1' | 'p2', options: ChoiceOption[], cache: MatchupCache | undefined): RankedOptions {
+  const hints = optionHints(position, side, options, cache);
   const scored = options.map((option, index) => ({ option, index, value: hints[index] }));
   const cores = versionsByCore(scored).sort((a, b) => bestValue(b) - bestValue(a) || a[0].index - b[0].index);
   return { scored, cores };
@@ -60,7 +60,7 @@ export function rootPools(position: SimPosition, opts: ListOptions): RootList | 
   const lists = [legal('p1'), legal('p2')];
   if (!lists.some(options => isCombined(options) && options.length > RESTRICT_K_DOUBLES)) return null;
   const pool = (side: 'p1' | 'p2'): string[] => {
-    const choices = rankByHint(position, side, lists[sideIndex(side)]).cores.map(mainChoice);
+    const choices = rankByHint(position, side, lists[sideIndex(side)], opts.cache).cores.map(mainChoice);
     const acting = choices.filter(choice => !putsOff(dex, choice));
     return (acting.length > 0 ? acting : choices).slice(0, GAME_POOL);
   };
@@ -93,7 +93,7 @@ function restrictCombined(
 ): ChoiceOption[] {
   if (options.length <= RESTRICT_K_DOUBLES) return options;
   const { keep, root = false } = opts;
-  const byHint = rankByHint(position, side, options);
+  const byHint = rankByHint(position, side, options, opts.cache);
   const order = root ? gameOrder(position, opts)?.[side] : null;
   const { scored, cores: rankedCores } = order ? rankByGame(byHint, order) : byHint;
 
