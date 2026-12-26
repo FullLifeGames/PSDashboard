@@ -71,7 +71,6 @@ for (const [name, id] of [['singles', fixtureReplay.id], ['doubles', 'gen9double
     await startVariationAt(page, 2);
     await page.locator('.ps-branch-bar button[title^="Turn 0"]').click();
     await expect(page.locator('.ps-lead')).toBeVisible({ timeout: 30_000 });
-    // A frame that grows between the press and the release would take the button away from the pointer.
     const iframe = page.locator('.ps-iframe-wrap iframe').first();
     await expect(page.frameLocator('.ps-iframe-wrap iframe').first().locator('.replay-controls button').first()).toBeVisible({ timeout: 60_000 });
     let height = -1;
@@ -79,7 +78,7 @@ for (const [name, id] of [['singles', fixtureReplay.id], ['doubles', 'gen9double
       const before = height;
       height = (await iframe.boundingBox())!.height;
       return height === before;
-    }, { intervals: [500], timeout: 30_000 }).toBe(true);
+    }, { message: 'the frame stands still, so the tap keeps its button', intervals: [500], timeout: 30_000 }).toBe(true);
     await page.getByRole('button', { name: /Let it play out/ }).click();
     const question = page.getByRole('alertdialog');
     await expect(question).toContainText('replace the existing variation from turn 2 (1 turn)?');
