@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { Battle, Dex, TeamValidator, Teams } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
+import { evBudget } from '@fulllifegames/replay-core';
 import { checkGameTeams, loadSimMods, startGameLog } from '../src/index';
 import { SWEEPS_FULL } from './dice-fixtures';
 import { legalTeams, playableFormatIds } from './new-game-teams';
@@ -82,14 +83,15 @@ function serverBodies(formatid: string, team: PokemonSet[], levels: number[]) {
   const validated = team.map((set, index) => {
     const copy = structuredClone(set);
     validator.validateSet(copy, {});
-    return { ...structuredClone(set), evs: copy.evs, level: levels[index] };
+    const evs = evBudget(formatid).statPoints ? TeamValidator.fillStats(null, 0) : copy.evs;
+    return { ...structuredClone(set), evs, level: levels[index] };
   });
   const battle = new Battle({ formatid: formatid as never, seed: [1, 2, 3, 4], p1: { team: validated }, p2: { team: structuredClone(validated) } } as never);
   return { evs: validated.map(set => set.evs), bodies: battle.p1.pokemon.map(body => ({ maxHp: body.maxhp, stats: { ...body.storedStats } })) };
 }
 
 describe('a pasted set without EVs', () => {
-  test('every format of the New game dialog starts it with the validator\'s EVs, stats and HP', async () => {
+  test('every format of the New game dialog starts it with the validator\'s EVs, and at 0 where a set counts Stat Points', async () => {
     const failures: string[] = [];
     const starts = new Map<number, Set<string>>([[0, new Set()], [252, new Set()]]);
     const all = playableFormatIds();
