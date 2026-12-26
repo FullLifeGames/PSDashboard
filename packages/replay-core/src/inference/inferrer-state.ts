@@ -34,6 +34,7 @@ export interface InferrerState {
   mod: string | undefined;
   /** A format that lets any species hold any ability (Balanced Hackmons; a custom game keeps the usual ones). */
   freeAbilities: boolean;
+  arrived?: Set<string>;
   itemWatch?: ItemWatch;
   triggerWatch?: TriggerWatch;
   screenWatch?: ScreenWatch;

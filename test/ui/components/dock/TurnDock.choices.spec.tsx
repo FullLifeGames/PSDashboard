@@ -25,6 +25,15 @@ describe('TurnDock.choices', () => {
   const quake: BranchSlotChoice = { kind: 'move', moveId: 'earthquake', moveName: 'Earthquake' };
   const rotom: BranchSlotChoice = { kind: 'switch', speciesId: 'rotomwash', pokemonName: 'Rotom-Wash' };
 
+  test.each(['singles', 'doubles'] as const)('%s: a chip\'s head names the species as it stands, its forme included, never the nickname', kind => {
+    const state = simState(kind);
+    state.p1ActiveSlots![0] = { ...state.p1ActiveSlots![0]!, name: 'VALLEE DES SINGES', species: 'Zamazenta-Crowned', hpPercent: 65 };
+    render(<TurnDock {...props({ simState: state })} />);
+    const head = chip(kind === 'doubles' ? 'P1A' : 'P1').querySelector('.ps-dock-mon');
+    expect(head).toHaveTextContent('Zamazenta-Crowned · 65%');
+    expect(head).not.toHaveTextContent('VALLEE');
+  });
+
   describe('Execute waits for every slot (singles)', () => {
     test('both sides start empty; a tile and a bench tile report their picks; Execute names the missing side', async () => {
       const wired = props();
@@ -195,6 +204,29 @@ describe('TurnDock.choices', () => {
       expect(screen.getByText('Garchomp fainted! Choose who to send in:')).toBeInTheDocument();
       rerender(<TurnDock {...props({ simState: { ...base, p1ForceSwitch: true, p1ForceSwitches: [true] } })} />);
       expect(screen.getByText('Garchomp is switching out. Choose who to send in:')).toBeInTheDocument();
+    });
+
+    test.each(['singles', 'doubles'] as const)('%s: the tray, its targets and the replacement prompt write a nicknamed body as its bench tile does, forme included', async kind => {
+      const base = simState(kind);
+      const renamed = (active: typeof base.p1ActiveSlots[number]) => active && { ...active, name: 'terrorist', species: 'Landorus-Therian' };
+      const first = kind === 'doubles' ? 'P1A' : 'P1';
+      const moves = base.p1MovesBySlot.map(slot => slot.map(move => ({
+        ...move, targetOptions: move.targetOptions.map(target => ({ ...target, name: 'dog', species: 'Ting-Lu', shown: 'Ting-Lu' })),
+      })));
+      const state: BranchSimState = { ...base, p1ActiveSlots: base.p1ActiveSlots.map((active, slot) => (slot === 0 ? renamed(active) : active)), p1MovesBySlot: moves };
+      const { rerender } = render(<TurnDock {...props({ simState: state })} />);
+      await userEvent.click(chip(first));
+      expect(document.querySelector('.ps-tray-title')).toHaveTextContent(`${first} terrorist (Landorus-Therian)`);
+      expect(screen.getByRole('region', { name: `Choices for ${first} terrorist (Landorus-Therian)` })).toBeInTheDocument();
+      if (kind === 'doubles') {
+        const aimed = moves[0].find(move => move.targetOptions.length > 0)!;
+        const choice: BranchSlotChoice = { kind: 'move', moveId: aimed.name.toLowerCase().replace(/[^a-z0-9]/g, ''), moveName: aimed.name, targetLoc: aimed.targetOptions[0].targetLoc };
+        rerender(<TurnDock {...props({ simState: { ...state, p1Choices: [choice, null] } })} />);
+        expect(tray().getAllByRole('button', { name: /dog \(Ting-Lu\)/ })).toHaveLength(aimed.targetOptions.length);
+      }
+      const down = state.p1ActiveSlots.map((active, slot) => (slot === 0 ? { ...active!, fainted: true, hp: 0, hpPercent: 0 } : active));
+      rerender(<TurnDock {...props({ simState: { ...state, p1ForceSwitch: true, p1ForceSwitches: down.map((_, slot) => slot === 0), p1ActiveSlots: down } })} />);
+      expect(screen.getByText('terrorist (Landorus-Therian) fainted! Choose who to send in:')).toBeInTheDocument();
     });
 
     test('doubles: a fainted slot with nobody left to send in has a disabled chip that says so; its partner plays on', () => {

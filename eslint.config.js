@@ -62,6 +62,14 @@ export default defineConfig([
     rules: { 'prose/no-dash': 'error' },
   },
   {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/browser-storage.ts'],
+    rules: {
+      'no-restricted-globals': ['error', { name: 'localStorage', message: 'Go through src/lib/browser-storage.ts.' }],
+      'no-restricted-properties': ['error', { object: 'window', property: 'localStorage', message: 'Go through src/lib/browser-storage.ts.' }],
+    },
+  },
+  {
     files: ['src/components/**/*.{ts,tsx}'],
     plugins: { prose: prosePlugin },
     rules: { 'prose/no-dash': ['error', { emptyValue: true }] },

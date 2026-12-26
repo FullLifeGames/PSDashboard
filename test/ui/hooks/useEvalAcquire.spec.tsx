@@ -133,4 +133,32 @@ describe('useEvalAcquire', () => {
     await act(async () => { releases[1]('{"turn":13}'); await vi.runAllTimersAsync(); });
     expect(source.acquireExact).toHaveBeenCalledTimes(2);
   });
+
+  test.each(['resolves', 'rejects'] as const)('an acquire that %s after the page is gone sets no state and marks no turn failed', async outcome => {
+    vi.useFakeTimers();
+    let settle!: () => void;
+    const acquireExact = vi.fn(() => new Promise<string>((resolve, reject) => {
+      settle = () => (outcome === 'resolves' ? resolve('{}') : reject(new Error('diverged')));
+    }));
+    const source = fakeSource({ acquireExact });
+    const { unmount } = renderHook(() => useEvalAcquire(inputs({ source, dwellEnabled: true })), { reactStrictMode: true });
+    act(() => vi.advanceTimersByTime(900));
+    expect(acquireExact).toHaveBeenCalledTimes(1);
+    unmount();
+    vi.useRealTimers();
+
+    const unhandled: unknown[] = [];
+    const collect = (reason: unknown) => { unhandled.push(reason); };
+    process.on('unhandledRejection', collect);
+    vi.stubGlobal('window', undefined);
+    try {
+      settle();
+      await new Promise(resolve => setTimeout(resolve, 20));
+    } finally {
+      vi.unstubAllGlobals();
+      process.off('unhandledRejection', collect);
+    }
+    expect(unhandled).toEqual([]);
+    expect(source.markFailed).not.toHaveBeenCalled();
+  });
 });

@@ -9,11 +9,12 @@ import type { useSmogonSetAssumptions } from './useSmogonSetAssumptions';
 import type { TeamBuildOptions } from '../lib/eval-acquire';
 import type { ReplayWorkerClient } from '../lib/replay-jobs/client';
 import type { MissingMovesReader } from '../lib/logged-moves';
+import { readStored, removeStored, writeStored } from '../lib/browser-storage';
 
 const TEAM_PASTE_STORAGE_KEY = 'ps-replay-interceptor:team-paste';
 
 function restoreTeamPaste(): { text: string; sets: PastedSet[] } | null {
-  const saved = localStorage.getItem(TEAM_PASTE_STORAGE_KEY);
+  const saved = readStored(TEAM_PASTE_STORAGE_KEY);
   if (!saved?.trim()) return null;
   const sets = parsePastedTeam(saved);
   return sets.length > 0 ? { text: saved, sets } : null;
@@ -30,7 +31,7 @@ export function useTeamPaste() {
       setTeamText('');
       setPastedSets(null);
       setTeamPasteError(null);
-      localStorage.removeItem(TEAM_PASTE_STORAGE_KEY);
+      removeStored(TEAM_PASTE_STORAGE_KEY);
       return;
     }
 
@@ -43,11 +44,7 @@ export function useTeamPaste() {
     setTeamText(processed);
     setPastedSets(sets);
     setTeamPasteError(null);
-    try {
-      localStorage.setItem(TEAM_PASTE_STORAGE_KEY, processed);
-    } catch {
-      // Storage full/blocked: the paste still works for this session.
-    }
+    writeStored(TEAM_PASTE_STORAGE_KEY, processed);
   }, []);
 
   return { teamText, pastedSets, teamPasteParseError: teamPasteError, handleTeamLoad };
@@ -64,7 +61,11 @@ export function useHpResolver(
     void import('../lib/lazy/team-builder');
     void import('../lib/lazy/branch-engine');
     // The HP-type resolver pulls @pkmn/sim's Dex: keep it out of the main chunk.
-    void import('../lib/lazy/hidden-power').then(module => setHpModule(module));
+    let stale = false;
+    void import('../lib/lazy/hidden-power').then(module => {
+      if (!stale) setHpModule(module);
+    });
+    return () => { stale = true; };
   }, [replayData]);
 
   const replayGenNumber = parseInt(replayData?.log.match(/^\|gen\|(\d)/m)?.[1] ?? '9', 10);

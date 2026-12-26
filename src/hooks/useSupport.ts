@@ -78,8 +78,11 @@ const settle = () => new Promise(resolve => window.setTimeout(resolve, 0));
 async function openStateGame(latest: React.RefObject<SupportApp>, state: SupportState): Promise<void> {
   const record = state.game;
   if (!record) return;
-  if (record.recordVersion !== GAME_RECORD_VERSION || record.id !== state.replay?.id) {
-    throw new Error(`The state file holds a game this app cannot read (game ${record.id}, record version ${String(record.recordVersion)}).`);
+  if (record.recordVersion !== GAME_RECORD_VERSION) {
+    throw new Error(`The state file holds game ${record.id} with record version ${String(record.recordVersion)}; this app reads version ${GAME_RECORD_VERSION}.`);
+  }
+  if (record.id !== state.replay?.id) {
+    throw new Error(`The state file holds game ${record.id}, but its replay is ${state.replay?.id ?? 'missing'}. The two ids must match.`);
   }
   saveGame(record);
   await latest.current.ctx.newGame.openRecord(record);

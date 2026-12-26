@@ -19,7 +19,7 @@ function props(overrides: Partial<Props> = {}): Props {
 }
 
 describe('EvalControls', () => {
-  test('the header holds the title, the engine link, "On load" and the button, with no select in any mode and no "Follow" box', () => {
+  test('the header holds the title, the button, the engine link and "On load", with no select in any mode and no "Follow" box', () => {
     const engines = { engines: [BUILTIN_ENGINE], selected: BUILTIN_ENGINE, select: vi.fn(), add: vi.fn(), remove: vi.fn() };
     const wired = props({ engines });
     const { rerender, container } = render(<EvalControls {...wired} />);
@@ -29,7 +29,7 @@ describe('EvalControls', () => {
       rerender(<EvalControls {...wired} prefs={shown} />);
       expect(screen.queryByRole('combobox')).toBeNull();
       expect([...container.querySelector('.ps-eval-controls')!.children].map(child => child.textContent?.trim()))
-        .toEqual(['Evaluation', '+ engine', 'On load', 'Evaluate']);
+        .toEqual(['Evaluation', 'Evaluate', '+ engine', 'On load']);
     }
     expect(screen.queryByRole('checkbox', { name: 'Follow' })).toBeNull();
   });
@@ -89,7 +89,7 @@ describe('EvalControls', () => {
     expect(screen.getByText('Evaluation')).toHaveAttribute('title', 'Estimate from My bot.');
     expect(screen.queryByRole('combobox')).toBeNull();
     expect([...container.querySelector('.ps-eval-controls')!.children].map(child => child.textContent?.trim()))
-      .toEqual(['Evaluation', 'My bot', '+ engine', 'On load', 'Evaluate']);
+      .toEqual(['Evaluation', 'My bot', 'Evaluate', '+ engine', 'On load']);
   });
 
   test('the built-in engine puts no name beside the title, and an added engine in use puts its name there, and no two elements share a title', () => {

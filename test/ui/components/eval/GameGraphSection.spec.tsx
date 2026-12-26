@@ -90,6 +90,11 @@ describe('GameGraphSection', () => {
     expect(shown({ done: 2, total: 4, task: 'rest' })).toBe('analyzing… other turns 2/4');
   });
 
+  test('a sweep without a turn says that it ranks the leads', () => {
+    render(<GameGraphSection {...props({ graph: evalGraph('singles', { running: true, progress: { done: 0, total: 0 } }) })} />);
+    expect(screen.getByText('analyzing… the leads')).toBeInTheDocument();
+  });
+
   test('a sweep that a single evaluation stopped says where it stopped and offers Analyze again', () => {
     const stopped = evalGraph('singles', { running: false, stopped: { done: 1, total: 2 } });
     render(<GameGraphSection {...props({ graph: stopped })} />);
@@ -403,6 +408,18 @@ describe('graph-marks-legend', () => {
       render(section([turnAnalysis(3, { p1: misplayedSide('mistake') })]));
       expect(screen.getByTestId('graph-marks-legend')).toHaveTextContent('○ Alice: graded turns');
       expect(screen.getByTestId('graph-marks-legend')).not.toHaveTextContent('Bob');
+    });
+
+    test('the lead diamond at turn 0 is named, beside the marks and without any', () => {
+      const led = { ...graph, lead: { result: evalResult(kind, { score: 0.1 }) } } as typeof graph;
+      const withLead = (reviewAnalyses: ReturnType<typeof turnAnalysis>[]) => (
+        <GameGraphSection {...section(reviewAnalyses).props} graph={led} />
+      );
+      const { unmount } = render(withLead([turnAnalysis(3, { p1: misplayedSide('mistake') })]));
+      expect(screen.getByTestId('graph-marks-legend')).toHaveTextContent('listed in the Game review · ◆ turn 0: the leads');
+      unmount();
+      render(withLead([turnAnalysis(3)]));
+      expect(screen.getByTestId('graph-marks-legend')).toHaveTextContent(/^◆ turn 0: the leads$/);
     });
 
     test('no mark, no legend', () => {

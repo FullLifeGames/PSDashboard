@@ -130,6 +130,14 @@ describe('useTimeline', () => {
   });
 
   describe('turn 0 as a side trip', () => {
+    test('Turn 0 keeps the lead decision as its analysis while the pointer and the game behind it change', () => {
+      const { result, rerender, base } = setup();
+      act(() => result.current.navigateTo({ turn: 3, line: 'main' }));
+      act(() => { result.current.resetPointer(); result.current.landOnTurn(0); });
+      rerender({ ...base, snapshots: snapshots.slice(0, 1) });
+      expect(result.current).toMatchObject({ viewT0: true, viewTurn: 1, analysisTurn: 0 });
+    });
+
     const leadVariation = (base: TimelineInputs): TimelineInputs =>
       ({ ...base, branching: true, variationStartTurn: 0, history: [entry(0), entry(1), entry(2)] });
 

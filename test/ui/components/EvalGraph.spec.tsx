@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import { TeamPreviewContext } from '../../../src/lib/replay-rules';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BLUNDER_SWING, winPercent } from '@fulllifegames/eval-engine';
@@ -61,6 +62,11 @@ describe('EvalGraph', () => {
     expect(hit(1).querySelector('title')).toHaveTextContent('· blunder swing');
     expect(hit(2).querySelector('title')).not.toHaveTextContent('blunder');
     expect(hit(2)).not.toHaveStyle({ cursor: 'pointer' });
+  });
+
+  test('without Team Preview the lead point speaks of the leads', () => {
+    render(<TeamPreviewContext.Provider value={false}><EvalGraph scores={[0.1, 0.2]} playerNames={names} currentTurn={0} leadScore={0.05} /></TeamPreviewContext.Provider>);
+    expect(hit(0).querySelector('title')!.textContent).toContain(`The leads: ${pctPair(0.05)}`);
   });
 
   test('the lead diamond opens turn 0 with the best and played leads in its tooltip', async () => {

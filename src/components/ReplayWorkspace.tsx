@@ -1,6 +1,7 @@
 import { PSReplayFrame } from './PSReplayFrame';
 import { isGameId } from '../lib/new-game/record';
-import { gameShareLink, idleTip, unsavedVariation, variationOpen, variationPanelOpen } from './game-tip';
+import { gameShareLink, idleTip, unsavedVariation, variationOpen, variationPanelOpen, whatIfTurn } from './game-tip';
+import { lineWord } from './eval/turn-copy';
 import { DockRegion } from './dock/DockRegion';
 import { LeadSlot } from './LeadSlot';
 import { VariationPanel } from './VariationPanel';
@@ -13,14 +14,14 @@ import { KeptVariationBar } from './KeptVariationBar';
 import { useLayoutHeight } from '../hooks/useLayoutHeight';
 import { useDiscardAsk } from '../hooks/useDiscardAsk';
 import { replaceVariationMessage } from '../hooks/useAskReplace';
-import { turnEntryCount } from '../lib/variation-turns';
+import { endedSentence, playedTurnCount, spanPlayedTurns } from '../lib/variation-turns';
 import { WorkspaceEvalColumn } from './WorkspaceEvalColumn';
 import type { AppController } from '../hooks/useAppController';
 import { useCallback, useMemo, useState } from 'react';
 import type { FrameSide } from '../hooks/useReplayFrame';
-import { inferReplayFormatId, logRules, replayLinkId, type ReplayData } from '@fulllifegames/replay-core';
+import { hasTeamPreview, inferReplayFormatId, logRules, replayLinkId, type ReplayData } from '@fulllifegames/replay-core';
 import { useFormatOffersTera } from '../hooks/useFormatOffersTera';
-import { ReplayRulesContext } from '../lib/replay-rules';
+import { ReplayRulesContext, TeamPreviewContext } from '../lib/replay-rules';
 import { GuessedBodiesContext, guessedBodies } from '../lib/stand-in-mark';
 import { REPLAY_FRAME_HEIGHT } from '../lib/replay-html';
 import { parseReplayUrl } from '../lib/replay-fetcher';
@@ -29,6 +30,11 @@ interface WorkspaceProps {
   app: AppController;
   replayData: ReplayData;
   onNewGame?: () => void;
+}
+
+function viewedPosition(app: AppController): { turn: number; line: string } {
+  const { viewT0, viewTurn, viewingVariation } = app.board.timeline;
+  return { turn: viewT0 ? 0 : viewTurn, line: lineWord({ variation: viewingVariation && !viewT0, whatIf: !viewT0 && whatIfTurn(app) === viewTurn }) };
 }
 
 function WorkspaceTopBar({ app, replayData, onNewGame }: WorkspaceProps) {
@@ -46,10 +52,10 @@ function WorkspaceTopBar({ app, replayData, onNewGame }: WorkspaceProps) {
       branchPreparing={branchPreparing}
       branchProgress={branchProgress}
       showBranch={app.analysis.showBranch && !idleTip(app)}
-      viewed={{ turn: app.board.timeline.viewT0 ? 0 : app.board.timeline.viewTurn, variation: app.board.timeline.viewingVariation && !app.board.timeline.viewT0 }}
+      viewed={viewedPosition(app)}
       animateBranchTurns={app.ctx.animateBranchTurns}
       branchDivergence={branchDivergence}
-      onCancelPreparation={cancelPreparation}
+      onCancelPreparation={app.transients.playOut?.active ? app.engine.playOutControls.stopPlayOut : cancelPreparation}
       onAnimateChange={app.ctx.setAnimateBranchTurns}
       opponentReads={!!prefs.hardMode}
       onOpponentReadsChange={value => setPrefs({ ...prefs, hardMode: value })}
@@ -189,10 +195,17 @@ function WorkspaceAlert({ text }: { text: string }) {
   );
 }
 
+// The notice names a variation that ended; the bar speaks for it only when it offers that one.
+function offerEnded(app: AppController): boolean {
+  const { offer } = app.board.kept;
+  return !!offer && !!app.board.deviation.variationNotice?.startsWith(endedSentence(offer.startTurn, spanPlayedTurns({ startTurn: offer.startTurn, length: offer.turns })));
+}
+
 function KeptVariationSlot({ app }: { app: AppController }) {
   const { offer, drop } = app.board.kept;
   const { restore, note } = app.board.keptRestore;
-  const discard = useDiscardAsk(offer?.turns ?? 0, drop);
+  const { variationNotice } = app.board.deviation;
+  const discard = useDiscardAsk(offer ? spanPlayedTurns({ startTurn: offer.startTurn, length: offer.turns }) : 0, drop);
   const { usageStats, setAssumptions } = app.ctx.smogon;
   const open = idleTip(app) ? null : app.board.timeline.variationSpan;
   const [asked, setAsked] = useState(false);
@@ -202,6 +215,7 @@ function KeptVariationSlot({ app }: { app: AppController }) {
       {offer && (
         <KeptVariationBar
           record={offer}
+          ended={offerEnded(app) ? variationNotice : null}
           disabled={app.board.deviation.branchPreparing || usageStats.loading || setAssumptions.loading}
           onRestore={open ? () => setAsked(true) : restore}
           onDiscard={discard.request}
@@ -224,7 +238,7 @@ function WorkspaceLeft({ app, replayData, onNewGame }: WorkspaceProps) {
   const { branchDivergence, variationNotice } = app.board.deviation;
   const { variationSpan } = app.board.timeline;
   const { nearSide, onSideChange } = useNearSide(frameIdentity(app, replayData), replayData.viewpoint);
-  const discard = useDiscardAsk(turnEntryCount(app.ctx.branch.history), app.board.discardVariation);
+  const discard = useDiscardAsk(playedTurnCount(app.ctx.branch.history), app.board.discardVariation);
   return (
     <div className="ps-main-left">
       <WorkspaceTopBar app={app} replayData={replayData} onNewGame={onNewGame} />
@@ -246,7 +260,7 @@ function WorkspaceLeft({ app, replayData, onNewGame }: WorkspaceProps) {
       {discard.question && <ConfirmBanner message={discard.question.message} proceedLabel="Discard variation" onProceed={discard.question.proceed} onCancel={discard.question.cancel} />}
       <KeptVariationSlot app={app} />
       {branchDivergence && !app.analysis.showBranch && <WorkspaceAlert text={`⚠ ${branchDivergence}`} />}
-      {variationNotice && <WorkspaceAlert text={variationNotice} />}
+      {variationNotice && !offerEnded(app) && <WorkspaceAlert text={variationNotice} />}
       {variationPanelOpen(app) && <BranchSidePanels app={app} replayData={replayData} onDiscard={discard.request} />}
       <LeadSlot app={app} replayData={replayData} nearSide={nearSide} />
       <DockRegion app={app} replayId={replayData.id} nearSide={nearSide} />
@@ -262,12 +276,14 @@ export function ReplayWorkspace({ app, replayData, onNewGame }: WorkspaceProps) 
   const layoutRef = useLayoutHeight();
   return (
     <ReplayRulesContext.Provider value={rules}>
-      <GuessedBodiesContext.Provider value={isGuessed}>
-        <div className="ps-main-layout" ref={layoutRef}>
-          <WorkspaceLeft app={app} replayData={replayData} onNewGame={onNewGame} />
-          <WorkspaceEvalColumn app={app} replayData={replayData} />
-        </div>
-      </GuessedBodiesContext.Provider>
+      <TeamPreviewContext.Provider value={hasTeamPreview(replayData.log)}>
+        <GuessedBodiesContext.Provider value={isGuessed}>
+          <div className="ps-main-layout" ref={layoutRef}>
+            <WorkspaceLeft app={app} replayData={replayData} onNewGame={onNewGame} />
+            <WorkspaceEvalColumn app={app} replayData={replayData} />
+          </div>
+        </GuessedBodiesContext.Provider>
+      </TeamPreviewContext.Provider>
     </ReplayRulesContext.Provider>
   );
 }

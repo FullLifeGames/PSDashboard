@@ -298,12 +298,12 @@ export function useTimeline(inputs: TimelineInputs) {
   const atVariationEnd = variationEnded && derived.viewingVariation && derived.tipTurn !== null && pointer.viewTurn >= derived.tipTurn;
 
   const [analysisTurn, setAnalysisTurn] = useState<number | null>(null);
-  const followKey = `${derived.viewingVariation}:${pointer.viewTurn}:${derived.analyzableTurns}`;
+  const followKey = `${pointer.viewT0}:${derived.viewingVariation}:${pointer.viewTurn}:${derived.analyzableTurns}`;
   const [seenFollowKey, setSeenFollowKey] = useState<string | null>(null);
   if (seenFollowKey !== followKey) {
     setSeenFollowKey(followKey);
     if (!derived.viewingVariation) {
-      const turn = Math.min(Math.max(1, pointer.viewTurn), derived.analyzableTurns);
+      const turn = pointer.viewT0 ? 0 : Math.min(Math.max(1, pointer.viewTurn), derived.analyzableTurns);
       setAnalysisTurn(prev => (turn === prev ? prev : turn));
     }
   }

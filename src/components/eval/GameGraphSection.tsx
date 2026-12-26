@@ -22,6 +22,7 @@ const PROGRESS_NAMES = { key: 'key turns', rest: 'other turns' } as const;
 const PROGRESS_TITLE = 'After the quick pass over every turn, the key turns (where the game swung) get the full search first, then the other turns.';
 
 function progressText({ done, total, task }: NonNullable<EvalGraphState['progress']>): string {
+  if (total === 0) return 'the leads';
   return `${task ? PROGRESS_NAMES[task] : 'turn'} ${Math.max(1, done)}/${total}`;
 }
 
@@ -133,7 +134,7 @@ function TurnCards({ leadAnalysis, analysis, playerNames, reads, onPickChoice, o
     <>
       <div ref={cardRef}>
         {leadAnalysis && (
-          <EvalLeadAnalysis leads={leadAnalysis} playerNames={playerNames}>
+          <EvalLeadAnalysis leads={leadAnalysis} playerNames={playerNames} led={graph.lead?.played}>
             {linesHost?.bring && <BringListEntry host={linesHost.bring} playerNames={playerNames} leads={leadAnalysis} />}
           </EvalLeadAnalysis>
         )}
@@ -204,18 +205,28 @@ export interface GameGraphSectionProps extends TurnViewProps {
 
 const graphShares = ({ faintedShares, graph }: GameGraphSectionProps) => faintedShares ?? graph.faintedFractions;
 
-function GraphMarksLegend({ marks, playerNames }: { marks: ReturnType<typeof reviewMarks>; playerNames: [string, string] }) {
+const GLYPH = { fontSize: 14, lineHeight: 1 } as const;
+
+function GraphMarksLegend({ marks, playerNames, leadScore }: {
+  marks: ReturnType<typeof reviewMarks>; playerNames: [string, string]; leadScore: number | null;
+}) {
   const sides = (['p1', 'p2'] as const).filter(side => marks.some(mark => mark.side === side));
-  if (sides.length === 0) return null;
+  if (sides.length === 0 && leadScore === null) return null;
   return (
     <div data-testid="graph-marks-legend" style={{ fontSize: 10, color: '#778', marginTop: 2 }}>
       {sides.map((side, index) => (
         <span key={side}>
           {index > 0 ? ' · ' : ''}
-          <span aria-hidden style={{ color: REVIEW_COLORS[side] }}>{side === 'p1' ? '○' : '□'}</span> {playerNames[side === 'p1' ? 0 : 1]}
+          <span aria-hidden style={{ ...GLYPH, color: REVIEW_COLORS[side] }}>{side === 'p1' ? '○' : '□'}</span> {playerNames[side === 'p1' ? 0 : 1]}
         </span>
       ))}
-      : graded turns (an inaccuracy, a mistake or a blunder), listed in the Game review
+      {sides.length > 0 && ': graded turns (an inaccuracy, a mistake or a blunder), listed in the Game review'}
+      {leadScore !== null && (
+        <span>
+          {sides.length > 0 ? ' · ' : ''}
+          <span aria-hidden style={{ ...GLYPH, color: leadScore >= 0 ? '#8ac' : '#c8a' }}>◆</span> turn 0: the leads
+        </span>
+      )}
     </div>
   );
 }
@@ -240,7 +251,7 @@ function GraphView(props: GameGraphSectionProps) {
         maxTurn={graphMaxTurn}
         reviewMarks={marks}
       />
-      <GraphMarksLegend marks={marks} playerNames={playerNames} />
+      <GraphMarksLegend marks={marks} playerNames={playerNames} leadScore={graph.lead?.result.score ?? null} />
     </>
   );
 }

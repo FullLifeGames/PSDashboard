@@ -1,12 +1,13 @@
 import { useCallback, useRef, useState } from 'react';
 import { autoTurnSettings, searchBudget, type EvalPreferences, type EvalSettings } from '@fulllifegames/eval-engine';
+import { readStored, writeStored } from '../../lib/browser-storage';
 
 const PREFS_KEY = 'ps-replay-interceptor:eval-prefs';
 const DEFAULT_PREFS: EvalPreferences = { depth: 2, samples: 3, mode: 'auto', autoAnalyze: false, tera: 'auto' };
 
 function loadPrefs(): EvalPreferences {
   try {
-    const raw = localStorage.getItem(PREFS_KEY);
+    const raw = readStored(PREFS_KEY);
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<EvalPreferences>;
     return {
@@ -33,11 +34,7 @@ export function usePrefsState() {
       next.tera !== prefsRef.current.tera;
     prefsRef.current = next;
     setPrefsState(next);
-    try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
-    } catch {
-      // Storage full or blocked: the prefs still apply for this session.
-    }
+    writeStored(PREFS_KEY, JSON.stringify(next));
     return changed;
   }, []);
   return { prefs, prefsRef, persistPrefs };

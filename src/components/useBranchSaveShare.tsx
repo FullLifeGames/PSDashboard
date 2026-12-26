@@ -53,11 +53,12 @@ const GAME_SAVE_TITLE = "Stores this game's branch in this browser.";
 const GAME_SHARE_TITLE = 'Copies a link that opens this game and its open branch at this turn.';
 const SAVED_NOTICE = 'Saved. The saved branches are listed under Variation moves.';
 
+const REFUSED_NOTICE = 'Not saved: this browser refused to store the branch.';
 const buttonStyle = { padding: '3px 8px', fontSize: 10 };
 
 export function useBranchSaveShare({ replayData, branchTurn, history, finalLog, game = null }: Props): BranchHistorySlots {
   const [saved, setSaved] = useState<SavedBranch[]>(() => loadSavedBranches(replayData.id));
-  const [justSaved, setJustSaved] = useState(false);
+  const [saveState, setSaveState] = useState<'saved' | 'refused' | null>(null);
 
   // `game` is a fresh object each render, so the build depends on its fields.
   const gameRecord = game?.record ?? null;
@@ -74,8 +75,9 @@ export function useBranchSaveShare({ replayData, branchTurn, history, finalLog, 
   const { link, copied, createLink } = useShareLink(build);
 
   const saveBranch = () => {
-    setSaved(saveBranchPayload(build()));
-    setJustSaved(true);
+    const rows = saveBranchPayload(build());
+    if (rows) setSaved(rows);
+    setSaveState(rows ? 'saved' : 'refused');
   };
 
   // Setting the hash triggers the app's hashchange handler: the share-link flow.
@@ -98,10 +100,11 @@ export function useBranchSaveShare({ replayData, branchTurn, history, finalLog, 
       <>
         {link && <ShareLinkField link={link} />}
         {copied && <div style={{ marginTop: 4, fontSize: 10, color: '#8fd19e' }}>Copied to clipboard.</div>}
-        {justSaved && !open && <div style={{ marginTop: 4, fontSize: 10, color: '#8fd19e' }}>{SAVED_NOTICE}</div>}
+        {saveState === 'saved' && !open && <div style={{ marginTop: 4, fontSize: 10, color: '#8fd19e' }}>{SAVED_NOTICE}</div>}
+        {saveState === 'refused' && <div role="alert" style={{ marginTop: 4, fontSize: 10, color: '#f3a6a6' }}>{REFUSED_NOTICE}</div>}
       </>
     ),
     saved: <SavedList saved={saved} onOpen={openSaved} onRemove={removeSaved} />,
-    onOpenChange: open => { if (open) setJustSaved(false); },
+    onOpenChange: open => { if (open) setSaveState(null); },
   };
 }

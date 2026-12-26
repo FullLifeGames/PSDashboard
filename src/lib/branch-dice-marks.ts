@@ -1,4 +1,4 @@
-import { notationDice, type DiceReport, type DieName, type DieReport, type DieWords } from '@fulllifegames/eval-engine';
+import { notationDice, type DiceReport, type DieReport, type DieWords, type ForcedDie } from '@fulllifegames/eval-engine';
 import { foldHitReports } from './branch-dice';
 import { isInterlude } from './variation-turns';
 
@@ -18,7 +18,7 @@ type Side = keyof DiceMarks;
 const byLog = (a: DieReport, b: DieReport): number => (a.logIndex ?? Number.MAX_SAFE_INTEGER) - (b.logIndex ?? Number.MAX_SAFE_INTEGER);
 
 export function diceMarksOf(
-  report: DiceReport | undefined, words: DieWords, aimed: (name: DieName) => string | undefined = () => undefined,
+  report: DiceReport | undefined, words: DieWords, named: (entry: DieReport) => { die: ForcedDie; words: DieWords } = ({ die }) => ({ die, words }),
 ): DiceMarks | undefined {
   if (!report || report.forced.length === 0) return undefined;
   const marks: DiceMarks = { p1: [], p2: [] };
@@ -27,10 +27,8 @@ export function diceMarksOf(
   const counted = (entry: DieReport) => entry.took === 'applied' && entry.die.name.kind === 'accuracy' && entry.die.name.hit === undefined && 'happens' in entry.die.result && entry.die.result.happens
     && folded.some(other => other.die.name.kind === 'hit-count' && other.die.name.slot === entry.die.name.slot && other.die.name.moveId === entry.die.name.moveId && (other.die.name.targetSlot === undefined || other.die.name.targetSlot === entry.die.name.targetSlot));
   for (const entry of folded.filter(held => !counted(held)).sort(byLog)) {
-    const { name } = entry.die;
-    const foe = aimed(name);
-    const own = foe === undefined ? words : { ...words, move: (id: string) => (id === name.moveId ? `${words.move(id)} → ${foe}` : words.move(id)) };
-    const label = notationDice([entry.die], own)[0];
+    const shown = named(entry);
+    const label = notationDice([shown.die], shown.words)[0];
     marks[entry.die.name.slot.slice(0, 2) === 'p2' ? 'p2' : 'p1'].push(entry.took === 'applied' ? { label } : { label, noEffect: entry.reason ?? '', ...(entry.landed === undefined ? {} : { played: entry.landed }) });
   }
   return marks;

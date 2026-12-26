@@ -6,14 +6,11 @@ import { lineHistory } from '../lib/line-history';
 import { snapshotAt } from '../lib/eval-acquire';
 import type { BringListHost } from '../lib/bring-list-host';
 import { lineAnchor, type LineConfirm, type LinePlace, type LinesHost } from '../lib/line-view';
+import { replaceVariationMessage } from './useAskReplace';
 import { useWinPaths } from './useWinPaths';
 import { useBringRanking } from './useBringRanking';
 import { bringListAllowed } from '../lib/bring-list-view';
 import { picksFor } from '../lib/engine-leads';
-
-const replaceMessage = (turn: number, span: { startTurn: number; length: number }) =>
-  `Play this line from turn ${turn}: replace the existing variation from turn ${span.startTurn} ` +
-  `(${span.length} ${span.length === 1 ? 'turn' : 'turns'})?`;
 
 interface AskedReplace { line: EvalLine; turn: number; place: LinePlace; span: { startTurn: number; length: number } }
 
@@ -46,7 +43,7 @@ export function usePlayLine(app: AppController): { onPlay: (line: EvalLine, turn
     : null;
   const confirm = useMemo((): LineConfirm | null => current && {
     anchor: lineAnchor(current.line, current.turn, current.place),
-    message: replaceMessage(current.turn, current.span),
+    message: replaceVariationMessage(`Play this line from turn ${current.turn}`, current.span),
     proceed: () => run(current.line, current.turn),
     cancel: () => setAsked(null),
   }, [current, run]);

@@ -1,6 +1,7 @@
 import {
   configureSimFast, parseSimFastSwitch, perfCount, SIM_FAST_DEFAULT, type SimFastLever, type SimFastReport,
 } from '@fulllifegames/eval-engine';
+import { readStored } from '../browser-storage';
 
 /** The speed layer's override: '0' off, '1' all, or rules, clone, dispatch; missing: default; unknown: off. */
 // Workers have no localStorage: the main thread stamps the override on every worker message.
@@ -18,12 +19,7 @@ function warnUnknownOnce(): void {
 }
 
 export function readSimFastLevers(): readonly SimFastLever[] {
-  let raw: string | null;
-  try {
-    raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SIM_FAST_STORAGE_KEY) : null;
-  } catch {
-    return SIM_FAST_DEFAULT;
-  }
+  const raw = readStored(SIM_FAST_STORAGE_KEY);
   try {
     return parseSimFastSwitch(raw) ?? SIM_FAST_DEFAULT;
   } catch {

@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { DIE_KINDS, winPctText, type EvalLine, type ForcedDie, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
 import type { TurnSnapshot } from '@fulllifegames/replay-core';
-import { activeNamesAt, LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, RANK_TITLE, REPLY_OFF_TOP_TITLE, STOP_HELP, differsSentences, lineBlocks, lineHelp, type LineViewContext } from '../../../src/lib/line-view';
+import { activeNamesAt, LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE, RANK_TITLE, REPLY_OFF_TOP_TITLE, differsSentences, lineBlocks, lineHelp, type LineViewContext } from '../../../src/lib/line-view';
+import { REVIVAL_HELP, STOP_HELP } from '../../../src/lib/line-stop';
 import { bothRolesLine, doublesLine, DOUBLES_NAMES, playedLine, singlesLine, SINGLES_NAMES } from '../fixtures/lines';
 
 const singles: LineViewContext = { turn: 20, playerNames: SINGLES_NAMES, doubles: false, rules: { gen: 9, mod: undefined } };
@@ -46,16 +47,23 @@ describe('lineBlocks', () => {
   test.each([
     ['fell', 'Incineroar was knocked out before it moved, so the log shows no choice'],
     ['ended', 'Incineroar was cut off by the end of the game, so the log shows no choice'],
-  ] as const)('the first step of a doubles played line with a slot that showed no choice (%s) names the slot that moved only', (reason, words) => {
+  ] as const)('the first step of a doubles played line names the click that moved, why the other slot shows none (%s), and what the line plays for it', (reason, words) => {
     const standIn = { ...doublesLine, label: 'Fake Out → Rillaboom + Spore → Zamazenta', for: ['played'] } as EvalLine;
     const ctx = { ...doubles, noChoice: { p1: { slots: [{ slot: 0, reason }], words } } } as LineViewContext;
     const first = (line: EvalLine, at: LineViewContext) => lineBlocks([line], at)[0].rows[0].sides.map(side => side.text);
-    expect(first(standIn, ctx)).toEqual(['Spore → Zamazenta']);
-    expect(first({ ...standIn, for: ['engine', 'played'] }, ctx)).toEqual(['Spore → Zamazenta']);
+    const shown = `Spore → Zamazenta · ${words} · the line plays Fake Out → Rillaboom`;
+    expect(first(standIn, ctx)).toEqual([shown]);
+    expect(first({ ...standIn, for: ['engine', 'played'] }, ctx)).toEqual([shown]);
     expect(first({ ...standIn, for: ['engine'] }, ctx)).toEqual(['Fake Out → Rillaboom + Spore → Zamazenta']);
     expect(lineBlocks([standIn], ctx)[0].rows[1].sides[0].text).toBe('Sucker Punch → Terapagos + Protect');
     expect(first(standIn, doubles)).toEqual(['Fake Out → Rillaboom + Spore → Zamazenta']);
     expect(first({ ...standIn, side: 'p2' }, ctx)).toEqual(['Fake Out → Rillaboom + Spore → Zamazenta']);
+  });
+
+  test('a singles played line says why the log shows no choice and names what the line plays, never as a click of the player', () => {
+    const words = 'Urshifu was cut off by the end of the game, so the log shows no choice';
+    const ctx: LineViewContext = { ...singles, noChoice: { p2: { slots: [{ slot: 0, reason: 'ended' }], words } } };
+    expect(lineBlocks([playedLine], ctx)[0].rows[0].sides.map(side => side.text)).toEqual(['Draining Kiss', `${words} · the line plays Hyper Voice`]);
   });
 
   test('chips name the dice that could have gone the other way and nothing quiet (3a)', () => {
@@ -283,6 +291,58 @@ describe('the note under a line names what the click cannot force', () => {
   });
 });
 
+describe('the names a line\'s dice give a body that came in during the line', () => {
+  const clicked = (label: string, ...slots: LineStep['p1']['slots']) => ({ choice: label, label, slots });
+  const into = (pokemonName: string, species: string) => ({ kind: 'switch' as const, speciesId: species.toLowerCase().replace(/[^a-z]/g, ''), pokemonName });
+  const used = (moveId: string, moveName: string, ...dice: ForcedDie[]) => ({ kind: 'move' as const, moveId, moveName, dice });
+  const miss = (slot: string, moveId: string, targetSlot: string): ForcedDie => ({ name: { slot, moveId, targetSlot, kind: 'accuracy' }, result: { happens: false } });
+  const tie: ForcedDie = { name: { slot: 'p2a', moveId: '', targetSlot: 'p1a', kind: 'speed-tie' }, result: { first: 'p1a' } };
+  const stepOf = (p1: LineStep['p1'], p2: LineStep['p2'], ...dice: ForcedDie[]): LineStep => ({ p1, p2, dice: dice.map(die => ({ die, shown: true })) });
+  const tooltip = (ctx: LineViewContext, ...steps: LineStep[]) => lineBlocks([{ ...singlesLine, steps }], ctx)[0].tooltip.split('\n').slice(1);
+
+  test('singles: a nicknamed body that came in is named as the row that brought it in names it', () => {
+    const steps = [
+      stepOf(clicked('→ Urshifu-Rapid-Strike', into('Fists', 'Urshifu-Rapid-Strike')), clicked('Splash', used('splash', 'Splash'))),
+      stepOf(clicked('Splash', used('splash', 'Splash')), clicked('Splash', used('splash', 'Splash', tie)), tie),
+    ];
+    expect(tooltip({ ...singles, actives: { p1: ['Snorlax'], p2: ['Slowbro'] } }, ...steps)).toEqual(['T21: Speed tie: Urshifu-Rapid-Strike first']);
+  });
+
+  test.each([
+    ['singles', singles, ['Farigiraf'], ['Farigiraf'], 'Tzon'],
+    ['doubles', doubles, ['Farigiraf', 'Amoonguss'], ['Urshifu', 'Farigiraf'], 'pixelfrost'],
+  ] as const)('%s: a speed tie between two Pokémon of one name says whose goes first, in the row\'s chip and the tooltip', (_type, ctx, p1, p2, player) => {
+    const between: ForcedDie = { name: { slot: 'p1a', moveId: '', targetSlot: p2.length > 1 ? 'p2b' : 'p2a', kind: 'speed-tie' }, result: { first: 'p1a' } };
+    const click = clicked('Splash', used('splash', 'Splash', between));
+    const step = stepOf(click, clicked('Splash', used('splash', 'Splash')), between);
+    const at = { ...ctx, actives: { p1: [...p1], p2: [...p2] } };
+    const [block] = lineBlocks([{ ...singlesLine, side: 'p1', steps: [step] }], at);
+    const named = `Speed tie: ${player}'s Farigiraf first`;
+    expect(block.rows[0].sides[0].chips).toEqual([named]);
+    expect(block.tooltip.split('\n').slice(1)).toEqual([`T${ctx.turn}: ${named}`]);
+  });
+
+  const spread = [miss('p2a', 'rockslide', 'p1a'), miss('p2a', 'rockslide', 'p1b')];
+  const slide = clicked('Rock Slide + Splash', used('rockslide', 'Rock Slide', ...spread), used('splash', 'Splash'));
+  const idle = clicked('Splash + Splash', used('splash', 'Splash'), used('splash', 'Splash'));
+  const actives = { p1: ['Snorlax', 'Amoonguss'], p2: ['Urshifu', 'Rillaboom'] };
+
+  test('doubles: a body hit on a later turn, or on the turn it came in, is named by the species it came in with', () => {
+    const arrive = stepOf(clicked('Splash + → Mamoswine', used('splash', 'Splash'), into('Big', 'Mamoswine')), idle);
+    const named = ['Rock Slide → Snorlax: misses', 'Rock Slide → Mamoswine: misses'];
+    expect(tooltip({ ...doubles, actives }, arrive, stepOf(idle, slide, ...spread))).toEqual(named.map(text => `T5: ${text}`));
+    expect(tooltip({ ...doubles, actives }, stepOf(arrive.p1, slide, ...spread))).toEqual(named.map(text => `T4: ${text}`));
+  });
+
+  test('doubles: a replacement brings a body in too, and a partner that reads as a foe reads "ally"', () => {
+    const replaced: LineStep = { p1: clicked('→ Rillaboom', null, into('Drum', 'Rillaboom')), p2: clicked('(waiting)', null, null), dice: [], replacement: 'p1' };
+    const hits = [miss('p1a', 'earthquake', 'p1b'), miss('p1a', 'earthquake', 'p2b')];
+    const quake = clicked('Earthquake + Splash', used('earthquake', 'Earthquake', ...hits), used('splash', 'Splash'));
+    expect(tooltip({ ...doubles, actives }, stepOf(idle, idle), replaced, stepOf(quake, idle, ...hits)))
+      .toEqual(['T5: Earthquake → ally Rillaboom: misses', 'T5: Earthquake → Rillaboom: misses']);
+  });
+});
+
 describe('why a line ends', () => {
   test.each([['singles', singlesLine, singles, 1], ['doubles', doublesLine, doubles, 2]] as const)('%s: a line whose last step is a replacement names the body in its turn and shows no stop', (_type, line, ctx, slots) => {
     const step: LineStep = {
@@ -300,6 +360,19 @@ describe('why a line ends', () => {
     const [pair] = lineBlocks([{ ...doublesLine, awaits: 'p2' }], doubles);
     expect(pair.endNote).toBe(`The line stops before ${DOUBLES_NAMES[1]} sends in a replacement. Its end is the board before the switch-in.`);
     expect(lineBlocks([{ ...singlesLine, awaits: 'both' }], singles)[0].endNote).toBe(`The line stops before ${SINGLES_NAMES[0]} and ${SINGLES_NAMES[1]} send in their replacements. Its end is the board before the switch-in.`);
+  });
+
+  test.each([['singles', singlesLine, singles], ['doubles', doublesLine, doubles]] as const)('%s: a line that ends at a revival says who revives a Pokémon, in the note, the short row and the help', (_type, line, ctx) => {
+    const [first, second] = ctx.playerNames;
+    const [block] = lineBlocks([{ ...line, awaits: 'p1', revives: 'p1' }], ctx);
+    expect(block.endNote).toBe(`The line stops before ${first} revives a Pokémon. Its end is the board before the revival.`);
+    expect([block.stop, block.stopTitle]).toEqual([`stops before ${first} revives a Pokémon`, 'Its end is the board before the revival.']);
+    expect(lineHelp([block])).toContain(REVIVAL_HELP);
+    expect(lineHelp([block])).not.toContain(STOP_HELP);
+    const [mixed] = lineBlocks([{ ...line, awaits: 'both', revives: 'p2' }], ctx);
+    expect(mixed.stop).toBe(`stops before ${first}'s replacement and ${second} revives a Pokémon`);
+    expect(mixed.endNote).toBe(`The line stops before ${first} sends in a replacement and ${second} revives a Pokémon. Its end is the board before either.`);
+    expect(lineHelp([mixed])).toEqual(expect.arrayContaining([STOP_HELP, REVIVAL_HELP]));
   });
 
   test('a line that ends for another reason has no such note', () => {

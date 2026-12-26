@@ -18,6 +18,21 @@ export function turnEntryCount(history: readonly Partial<TurnEntry>[]): number {
   return count;
 }
 
+/** The turns a player sees as played: the lead pick that opens a variation from turn 0 is an entry, no turn. */
+export function playedTurnCount(history: readonly (Partial<TurnEntry> & Pick<BranchHistoryEntry, 'leadChoices'>)[]): number {
+  return turnEntryCount(history) - (history[0]?.leadChoices ? 1 : 0);
+}
+
+export const spanPlayedTurns = (span: { startTurn: number; length: number }): number => Math.max(0, span.length - (span.startTurn === 0 ? 1 : 0));
+
+export const turnsText = (turns: number): string => (turns === 0 ? 'no turn played' : `${turns} ${turns === 1 ? 'turn' : 'turns'}`);
+
+const variationName = (startTurn: number, turns: number): string => `variation from turn ${startTurn} (${turnsText(turns)})`;
+
+export const spanName = (span: { startTurn: number; length: number }): string => variationName(span.startTurn, spanPlayedTurns(span));
+
+export const endedSentence = (startTurn: number, turns: number): string => `The ${variationName(startTurn, turns)} ended:`;
+
 export function turnEntryAt<T extends Partial<TurnEntry>>(history: readonly T[], turnIndex: number): T | null {
   let count = 0;
   for (let index = 0; index < history.length; index += 1) {

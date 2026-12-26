@@ -1,7 +1,9 @@
+import { useCallback } from 'react';
 import { replayRules, type ReplayData } from '@fulllifegames/replay-core';
 import type { AppController } from '../hooks/useAppController';
 import type { FrameSide } from '../hooks/useReplayFrame';
 import { engineLeadsControl } from '../lib/engine-leads';
+import { useTeamPreview } from '../lib/replay-rules';
 import { ConfirmBanner } from './ConfirmBanner';
 import { LeadPanel } from './LeadPanel';
 
@@ -16,13 +18,15 @@ function LeadRegion({ app, replayData, nearSide }: Props) {
   const { executing, history } = app.ctx.branch;
   const { branchPreparing, leadOptions, startLeadVariation } = app.board.deviation;
   const { replayGameType, bringCount } = app.ctx.meta;
+  const teamPreview = useTeamPreview();
   const { setLeadPicks, leadFill, fillLeads } = app.transients;
   const { bringOnlyLists } = app.ctx.meta;
   const engineLeads = engineLeadsControl({
     log: replayData.log, result: app.ctx.evaluation.graph.lead?.result ?? null, leads: app.analysis.leadAnalysisData,
     options: leadOptions, bringOnlyLists, maxPicks: bringCount ?? (replayGameType === 'doubles' ? 2 : 1), rules: replayRules(replayData), onFill: fillLeads,
   });
-  const withBring = (leads: { p1: string[]; p2: string[] }) => (bringCount !== null ? { ...leads, bring: true } : leads);
+  const withBring = useCallback((leads: { p1: string[]; p2: string[] }) => (bringCount !== null ? { ...leads, bring: true } : leads), [bringCount]);
+  const publishPicks = useCallback((picks: { p1: string[]; p2: string[] } | null) => setLeadPicks(picks && withBring(picks)), [setLeadPicks, withBring]);
   return (
     <LeadPanel
       key={`${replayData.id}:${leadOptions.p1.length}`}
@@ -34,9 +38,9 @@ function LeadRegion({ app, replayData, nearSide }: Props) {
       pickedLeads={variationSpan?.startTurn === 0 ? history[0]?.leadChoices ?? null : null}
       executing={executing || branchPreparing}
       onStart={leads => startLeadVariation(withBring(leads))}
-      onPicksChange={picks => setLeadPicks(picks && withBring(picks))}
+      onPicksChange={publishPicks}
       nearSide={nearSide}
-      teamPreview={app.ctx.newGame.record?.teamPreview}
+      teamPreview={teamPreview}
       fill={leadFill}
       engineLeads={engineLeads}
     />

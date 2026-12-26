@@ -71,9 +71,16 @@ describe('the support state file', () => {
     const inVariation = buildSupportState(inputs({ view: { turn: 7, line: 'variation', t0: false, viewingVariation: true, liveTip: true } }));
     expect(positionLabel(inVariation)).toBe('T7 in the variation from turn 5 (1 turn)');
     expect(positionLabel(buildSupportState(inputs({ view: { turn: 1, line: 'main', t0: true, viewingVariation: false, liveTip: false } }))))
+      .toBe('T0, the leads (variation from turn 5, 1 turn)');
+    const replay = { ...inputs().replay!, log: '|gametype|singles\n|teampreview\n|turn|1' };
+    expect(positionLabel(buildSupportState(inputs({ replay, view: { turn: 1, line: 'main', t0: true, viewingVariation: false, liveTip: false } }))))
       .toBe('T0, the team preview (variation from turn 5, 1 turn)');
     expect(positionLabel(buildSupportState(inputs({ variation: { startTurn: null, branching: false, history: [] } }))))
       .toBe('T28 on the main line');
+    const { history } = inputs().variation;
+    const fromLeads = [{ ...history[0], turnNumber: 0, leadChoices: { p1: ['Snorlax'], p2: ['Gengar'] } }, ...history];
+    expect(positionLabel(buildSupportState(inputs({ variation: { startTurn: 0, branching: true, history: fromLeads } }))))
+      .toBe('T28 on the main line (variation from turn 0, 1 turn)');
     expect(screenMessage(state)).toBe('PBA S 2 3 & 5 (Kyurem) no longer knows Brave Bird.');
     expect(screenMessage(buildSupportState(inputs({ messages: { executeError: null, branchDivergence: '  ' } })))).toBeNull();
     expect(supportFileName(state)).toBe('ps-dashboard-state-gen9draft-2058494320-2026-10-28T12-34-56Z.json');

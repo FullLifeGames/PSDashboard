@@ -4,6 +4,9 @@ import { Dex } from '@pkmn/sim';
 import { inferOpponentTeam, parseReplayLogWithObservations, type ReplayData } from '@fulllifegames/replay-core';
 import { bankTeamsFor } from './bank-build';
 import { loadReplayMods } from '../../src/lib/replay-mods';
+import { infosOfGame } from '../../src/hooks/useNewGame';
+import { newGameRecord } from '../../src/lib/new-game/record';
+import { readTeamPaste } from '../../src/lib/new-game/start';
 
 // A Champions game reads the registered Champions Dex, which loads on demand; without it the inference throws.
 const fixture = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as ReplayData;
@@ -18,6 +21,14 @@ describe('the load order', () => {
     expect(Dex.dexes.champions).toBeUndefined();
     expect(inferOpponentTeam(STANDARD.log, 'p2').pokemon.length).toBeGreaterThan(0);
     expect(Dex.dexes.champions).toBeUndefined();
+  });
+
+  test.each(['gen9championsou', 'gen9championsvgc2026regmc'])('a saved game of %s opens before the load, as after a reload of the page', format => {
+    expect(Dex.dexes.champions).toBeUndefined();
+    const { sets } = readTeamPaste('Garchomp\n- Earthquake');
+    const start = { format, header: ['|gen|9'], body: [], teams: { p1: sets, p2: sets }, teamPreview: true, bringCount: null } as unknown as Parameters<typeof newGameRecord>[0]['start'];
+    const infos = infosOfGame(newGameRecord({ start, formatName: format, players: ['Ann', 'Bo'] }));
+    expect([infos.p1, infos.p2].map(info => info.pokemon[0].nature?.value)).toEqual(['Serious', 'Serious']);
   });
 
   test('a Champions replay (singles or doubles) throws before the load and infers after it', async () => {

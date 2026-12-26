@@ -1,15 +1,14 @@
-import { actedLabel, dieKey, dieLabel, replacesText, winPctText, type DieWords, type ForcedDie, type EvalLine, type EvalResult, type LineChoice, type LineDie, type LineStep, type NoChoiceSlot } from '@fulllifegames/eval-engine';
-import { rulesDex, type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
-import { wordsOf } from './branch-dice';
+import { actedLabel, dieKey, replacesText, splitCombinedLabel, winPctText, type ForcedDie, type EvalLine, type EvalResult, type LineChoice, type LineStep, type NoChoiceSlot } from '@fulllifegames/eval-engine';
+import { type GameRules, type TurnSnapshot } from '@fulllifegames/replay-core';
+import { chipText, tooltipText, wordsFor, wordsOfDie, type Actives } from './line-die-words';
 import type { WinPathsHost } from './win-paths-host';
 import type { BringListHost } from './bring-list-host';
 import { unforcedNote, unforcedParts } from './line-draws';
 import { sameAnswer, type WorstLookup } from './worst-reply';
+import { endBoard, endNote, stopHelp, stopRow } from './line-stop';
 
 
 type Side = 'p1' | 'p2';
-type Battle = Parameters<typeof wordsOf>[0];
-type Actives = { p1: string[]; p2: string[] };
 
 export interface LineSideView { side: Side; player: string; text: string; chips: string[] }
 export interface LineRowView { key: string; turn: string; sides: LineSideView[]; first: boolean }
@@ -89,19 +88,25 @@ export function differsSentences(blocks: readonly Pick<LineBlockView, 'differs' 
   return differing.some(block => block.row === '100%' || block.row === '0%') ? [LINE_DIFFERS_SENTENCE, LINE_PROVEN_SENTENCE] : [LINE_DIFFERS_SENTENCE];
 }
 
-export const STOP_HELP = 'A line that stops before a replacement ends on the board before the switch-in.';
-
 export const READS_FOLD_LABEL = 'Lines if the opponent reads the move';
 
 export const READS_FOLD_SENTENCE = 'Each line meets the reply that hurts its choice most, with each die at its likeliest result.';
 
-export function lineHelp(blocks: readonly Pick<LineBlockView, 'differs' | 'row' | 'stop' | 'note'>[]): string[] {
+export function lineHelp(blocks: readonly Pick<LineBlockView, 'differs' | 'row' | 'note' | 'line'>[]): string[] {
   const notes = [...new Set(blocks.flatMap(block => (block.note ? [block.note] : [])))];
-  return [LINE_DIFFERS_SENTENCE, ...differsSentences(blocks).filter(sentence => sentence !== LINE_DIFFERS_SENTENCE), ...(blocks.some(block => block.stop) ? [STOP_HELP] : []), ...notes];
+  return [LINE_DIFFERS_SENTENCE, ...differsSentences(blocks).filter(sentence => sentence !== LINE_DIFFERS_SENTENCE), ...stopHelp(blocks.map(block => block.line)), ...notes];
 }
 
 /** The slots of a side without a choice and the words that say why. */
 export interface LineNoChoice { slots: readonly NoChoiceSlot[]; words: string }
+
+export function firstClicks(label: string, noChoice: LineNoChoice): string {
+  const parts = splitCombinedLabel(label);
+  const standIn = (_: string, slot: number) => noChoice.slots.some(entry => entry.slot === slot);
+  const planned = parts.filter(standIn);
+  if (planned.length === 0) return label;
+  return [parts.filter((part, slot) => !standIn(part, slot)).join(' + '), noChoice.words, `the line plays ${planned.join(' + ')}`].filter(Boolean).join(' · ');
+}
 
 export interface LineViewContext {
   turn: number;
@@ -129,72 +134,17 @@ export function activeNamesAt(snapshot: TurnSnapshot | null | undefined): Active
   return { p1: read('p1'), p2: read('p2') };
 }
 
-function wordsFor(rules: GameRules, actives: Actives): DieWords {
-  let dex: unknown;
-  try {
-    dex = rulesDex(rules.gen, rules.mod);
-  } catch {
-    return { move: id => id, effect: id => id, slot: slot => slot };
-  }
-  const stand = { dex, sides: (['p1', 'p2'] as const).map(side => ({ active: actives[side].map(name => ({ name })) })) };
-  return wordsOf(stand as unknown as Battle);
-}
-
-export function dieText(entry: LineDie, words: DieWords): string {
-  const base = dieLabel(entry.die, words);
-  return entry.chance !== undefined && entry.chance < 1 ? `${base} (${Math.round(entry.chance * 100)}%)` : base;
-}
-
-// Read against the boundary the simulator found (`ko`), not the die's class: a roll below it does not knock out.
-function rollOutcome(entry: LineDie): { text: string; rolls: number } | null {
-  const { die, ko } = entry;
-  if (die.name.kind !== 'damage-roll' || !ko || !('step' in die.result)) return null;
-  const knocks = die.result.step >= ko.of - ko.rolls;
-  return { text: knocks ? 'KO' : 'no KO', rolls: knocks ? ko.rolls : ko.of - ko.rolls };
-}
-
-export function chipText(entry: LineDie, words: DieWords): string {
-  const outcome = rollOutcome(entry);
-  if (outcome && entry.die.name.kind === 'damage-roll') return `${words.move(entry.die.name.moveId)}: ${outcome.text} (${outcome.rolls} of ${entry.ko!.of} rolls)`;
-  return dieText(entry, words);
-}
-
-const tooltipText = (entry: LineDie, words: DieWords): string => {
-  const outcome = rollOutcome(entry);
-  return outcome ? `${dieLabel(entry.die, words)} (${outcome.text} in ${outcome.rolls} of ${entry.ko!.of} rolls)` : dieText(entry, words);
-};
-
-function wordsOfDie(entry: LineDie, step: LineStep, words: DieWords): DieWords {
-  const { name } = entry.die;
-  if (!name.targetSlot || !name.moveId) return words;
-  const sameDie = (other: LineDie) => other.die.name.slot === name.slot && other.die.name.moveId === name.moveId
-    && other.die.name.kind === name.kind && other.die.name.effectId === name.effectId && other.die.name.hit === name.hit;
-  const targets = new Set(step.dice.filter(sameDie).map(other => other.die.name.targetSlot));
-  if (targets.size < 2) return words;
-  return { ...words, move: id => (id === name.moveId ? `${words.move(id)} → ${words.slot(name.targetSlot!)}` : words.move(id)) };
-}
-
 function actAfter(actives: Actives, step: LineStep): Actives {
   const next: Actives = { p1: [...actives.p1], p2: [...actives.p2] };
   for (const side of ['p1', 'p2'] as const) {
-    (side === 'p1' ? step.p1 : step.p2).slots.forEach((slot, index) => {
-      if (slot?.kind === 'switch') next[side][index] = slot.pokemonName;
+    const { label, slots } = side === 'p1' ? step.p1 : step.p2;
+    const named = splitCombinedLabel(label).filter(part => part.startsWith('→ '));
+    let came = 0;
+    slots.forEach((slot, index) => {
+      if (slot?.kind === 'switch') next[side][index] = named[came++]?.slice(2) ?? slot.pokemonName;
     });
   }
   return next;
-}
-
-function endNote(line: EvalLine, playerNames: [string, string]): string | null {
-  if (!line.awaits) return null;
-  const who = line.awaits === 'both' ? `${playerNames[0]} and ${playerNames[1]} send in their replacements` : `${playerNames[SIDE_INDEX[line.awaits]]} sends in a replacement`;
-  return `The line stops before ${who}. Its end is the board before the switch-in.`;
-}
-
-export const STOP_TITLE = 'Its end is the board before the switch-in.';
-
-function stopRow(line: EvalLine, playerNames: [string, string]): string | null {
-  if (!line.awaits) return null;
-  return line.awaits === 'both' ? `stops before ${playerNames[0]}'s and ${playerNames[1]}'s replacements` : `stops before ${playerNames[SIDE_INDEX[line.awaits]]}'s replacement`;
 }
 
 const roleShortText = (line: EvalLine, neverActed = false): string => {
@@ -229,6 +179,7 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
     return mover?.choice.slots.some(slot => slot?.kind === 'move' && slot.moveId === die.name.moveId) ? mover.view : null;
   };
   line.steps.forEach((step, index) => {
+    actives = actAfter(actives, step);
     const words = wordsFor(ctx.rules, actives);
     const label = !step.replacement || index === 0 ? `T${turn++}` : '';
     const sides = (step.replacement === 'p1' ? ['p1'] : step.replacement === 'p2' ? ['p2'] : ['p1', 'p2']) as Side[];
@@ -237,18 +188,17 @@ function stepViews(line: EvalLine, ctx: LineViewContext): { rows: LineRowView[];
       const chips: string[] = [];
       for (const die of choice.slots.flatMap(slot => slot?.dice ?? [])) {
         const entry = step.dice.find(candidate => dieKey(candidate.die.name) === dieKey(die.name));
-        if (entry?.shown) ((step.replacement && rowOf(die)?.chips) || chips).push(chipText(entry, wordsOfDie(entry, step, words)));
+        if (entry?.shown) ((step.replacement && rowOf(die)?.chips) || chips).push(chipText(entry, wordsOfDie(entry, step, actives, words, ctx.playerNames)));
       }
       const noChoice = index === 0 && side === line.side && line.for.includes('played') ? ctx.noChoice?.[side] : undefined;
-      const shown = noChoice ? actedLabel(choice.label, noChoice.slots) : choice.label;
+      const shown = noChoice ? firstClicks(choice.label, noChoice) : choice.label;
       return { side, player: ctx.playerNames[SIDE_INDEX[side]], text: `${step.replacement ? replacesText([choice.label]) : shown}${onlyChoiceNote(choice)}`, chips };
     });
     if (!step.replacement) clicked = Object.fromEntries(views.map(view => [view.side, { view, choice: step[view.side] }]));
     // A replacement inside a turn plays on in the turn before it: its dice belong to that turn's number.
-    for (const entry of step.dice) every.push(`${label || `T${turn - 1}`}: ${tooltipText(entry, wordsOfDie(entry, step, words))}`);
+    for (const entry of step.dice) every.push(`${label || `T${turn - 1}`}: ${tooltipText(entry, wordsOfDie(entry, step, actives, words, ctx.playerNames))}`);
     if (ctx.doubles) views.forEach((view, at) => rows.push({ key: `${index}-${view.side}`, turn: at === 0 ? label : '', sides: [view], first: index === 0 }));
     else rows.push({ key: String(index), turn: label, sides: views, first: index === 0 });
-    actives = actAfter(actives, step);
   });
   return { rows, every };
 }
@@ -328,7 +278,7 @@ function shortHead(line: EvalLine, parts: ReplyParts | null, row: string | null,
   const draws = unforcedParts(line);
   const read = readRowOf(line, parts, ctx);
   return {
-    roleShort: roleShortText(line, ctx.neverActed?.[line.side]), tag: tagOf(parts), stop: stopRow(line, ctx.playerNames), stopTitle: STOP_TITLE,
+    roleShort: roleShortText(line, ctx.neverActed?.[line.side]), tag: tagOf(parts), stop: stopRow(line, ctx.playerNames), stopTitle: endBoard(line),
     seed: draws && `seed decides: ${draws.words}`, readRow: read?.text ?? null, readTitle: read?.title ?? null,
     numbers: cell ? `at worst ${cell} · line ends ${endPct}` : row === null ? `line ends ${endPct}` : `row ${row} · line ends ${endPct}`,
     numbersTitle: cell ? READ_NUMBERS_TITLE : LINE_DIFFERS_SENTENCE,

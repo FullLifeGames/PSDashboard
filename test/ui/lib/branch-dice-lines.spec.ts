@@ -4,7 +4,10 @@ import { branchFrameLog } from '../../../src/lib/branch-log';
 import { DIE_LINE, dieLines, dieText, entryDice, withDieLines, type TurnWindow } from '../../../src/lib/branch-dice-lines';
 import { wordsOf } from '../../../src/lib/branch-dice';
 import { diceMarksOf } from '../../../src/lib/branch-dice-marks';
-import { diceBattle, setOf } from '../fixtures/dice-battle';
+import { loadSimMods } from '@fulllifegames/eval-engine';
+import { diceBattle, setOf, type DiceBoard } from '../fixtures/dice-battle';
+
+await loadSimMods('gen9championscustomgame');
 
 // The report's index counts the battle's log (a `|split|` line, both versions of a line); the shown log has one.
 const words = wordsOf(diceBattle({ p1: [setOf('Noivern', ['airslash', 'splash'])], p2: [setOf('Snorlax', ['splash'])] }));
@@ -132,6 +135,67 @@ describe('the dice part of a history entry', () => {
       diceMarks: marksOf(turnReport(never)),
       dieLines: [{ at: 6, text: 'Forced burn had no effect: Air Slash drew no secondary this turn' }],
     });
+  });
+});
+
+const publicLines = (log: readonly string[]): string[] => log.filter((line, index, all) => !all[index - 1]?.startsWith('|split|') && !line.startsWith('|t:|'))
+  .map((line, index, all) => (line.startsWith('|split|') ? all[index + 1] : line));
+
+function markedTurn(board: DiceBoard, p1: string, p2: string, ...forced: DieReport[]) {
+  const battle = diceBattle(board);
+  const start = { battleStart: battle.log.length, shownStart: publicLines(battle.log).length, words: wordsOf(battle) };
+  battle.choose('p1', p1);
+  battle.choose('p2', p2);
+  const marks = entryDice(turnReport(...forced), start, battle, publicLines(battle.log), false).diceMarks!;
+  return [...marks.p1, ...marks.p2].map(mark => mark.label);
+}
+
+const forcedMiss = (moveId: string, targetSlot: string): DieReport => ({ die: { name: { slot: 'p1a', moveId, targetSlot, kind: 'accuracy' }, result: { happens: false } }, took: 'applied' });
+
+describe('the names in the marks of a turn', () => {
+  test('singles: a speed tie names the species with its forme, not the nickname', () => {
+    const tie: DieReport = { die: { name: { slot: 'p1a', moveId: '', targetSlot: 'p2a', kind: 'speed-tie' }, result: { first: 'p2a' } }, took: 'applied' };
+    const board = { p1: [setOf('Snorlax', ['splash'])], p2: [setOf('Calyrex-Shadow', ['splash'], { name: 'Rider' })] };
+    expect(markedTurn(board, 'move splash', 'move splash', tie)).toEqual(['Speed tie: Calyrex-Shadow first']);
+  });
+
+  test('singles: the body a drag brings out is named by species', () => {
+    const drag: DieReport = { die: { name: { slot: 'p2a', moveId: '', kind: 'drag' }, result: { option: 'Big' } }, took: 'applied' };
+    const board = { p1: [setOf('Skarmory', ['whirlwind'])], p2: [setOf('Snorlax', ['splash']), setOf('Mamoswine', ['splash'], { name: 'Big' })] };
+    expect(markedTurn(board, 'move whirlwind', 'move splash', drag)).toEqual(['Snorlax: dragged out for Mamoswine']);
+  });
+
+  test('Doubles OU: the target of a spread move is named with its forme, not as its base species', () => {
+    const board = {
+      format: 'gen9doublescustomgame',
+      p1: [setOf('Calyrex-Ice', ['glaciallance']), setOf('Snorlax', ['splash'])],
+      p2: [setOf('Calyrex-Shadow', ['splash'], { name: 'Calyrex' }), setOf('Snorlax', ['splash'])],
+    };
+    expect(markedTurn(board, 'move glaciallance, move splash', 'move splash, move splash', forcedMiss('glaciallance', 'p2a')))
+      .toEqual(['Glacial Lance → Calyrex-Shadow: misses']);
+  });
+
+  test('VGC: a nicknamed target is named by species, and a partner that shows a foe\'s name reads "ally"', () => {
+    const level = { level: 50 };
+    const board = {
+      format: 'gen9doublescustomgame',
+      p1: [setOf('Sylveon', ['earthquake', 'dazzlinggleam'], level), setOf('Snorlax', ['splash'], level)],
+      p2: [setOf('Snorlax', ['splash'], level), setOf('Mamoswine', ['splash'], { ...level, name: 'JOHN MAMMAL' })],
+    };
+    expect(markedTurn(board, 'move dazzlinggleam, move splash', 'move splash, move splash', forcedMiss('dazzlinggleam', 'p2b')))
+      .toEqual(['Dazzling Gleam → Mamoswine: misses']);
+    expect(markedTurn(board, 'move earthquake, move splash', 'move splash, move splash', forcedMiss('earthquake', 'p1b'), forcedMiss('earthquake', 'p2a')))
+      .toEqual(['Earthquake → ally Snorlax: misses', 'Earthquake → Snorlax: misses']);
+  });
+
+  test('Champions VGC: a body that Mega Evolved is named with its Mega forme', () => {
+    const board = {
+      format: 'gen9championsdoublescustomgame',
+      p1: [setOf('Garchomp', ['rockslide']), setOf('Snorlax', ['protect'])],
+      p2: [setOf('Charizard', ['protect'], { name: 'Zard', item: 'Charizardite Y' }), setOf('Snorlax', ['protect'])],
+    };
+    expect(markedTurn(board, 'move rockslide, move protect', 'move protect mega, move protect', forcedMiss('rockslide', 'p2a')))
+      .toEqual(['Rock Slide → Charizard-Mega-Y: misses']);
   });
 });
 

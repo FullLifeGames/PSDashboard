@@ -177,8 +177,7 @@ describe('gameReview, singles', () => {
     const result: EvalResult = { ...evalResult('doubles'), lines: [{ ...doublesLine, label: 'Quiver Dance + Aqua Jet', for: ['played'] }] };
     const [row] = gameReview({ analyses: [turnAnalysis(1, { p1: side })], results: [result], playerNames: DOUBLES_NAMES, doubles: true, host: slotted })[0].rows;
     expect(row.lines[0].block.role).toBe('played: Aqua Jet · Volcarona was cut off by the end of the game, so the log shows no choice');
-    expect(row.lines[0].text).toContain('pixelfrost: Spore → Zamazenta; Mstr_Hawk: Sucker Punch → Terapagos + Protect');
-    expect(row.lines[0].text).not.toContain('Fake Out → Rillaboom + Spore');
+    expect(row.lines[0].text).toContain('pixelfrost: Spore → Zamazenta · Volcarona was cut off by the end of the game, so the log shows no choice · the line plays Fake Out → Rillaboom; Mstr_Hawk: Sucker Punch → Terapagos + Protect');
   });
 
   test('the lines of the row: the engine\'s line and the played line, each with its own text and block', () => {

@@ -10,7 +10,7 @@ function props(overrides: Partial<Props> = {}): Props {
   return {
     replayData: { format: '[Gen 9] OU', players: ['Alice', 'Bob'] },
     usageStats: { loading: false, error: null }, setAssumptions: { loading: false, error: null },
-    branchPreparing: false, branchProgress: null, showBranch: false, viewed: { turn: 1, variation: false }, animateBranchTurns: true,
+    branchPreparing: false, branchProgress: null, showBranch: false, viewed: { turn: 1, line: 'main line' }, animateBranchTurns: true,
     branchDivergence: null, onCancelPreparation: vi.fn(), onAnimateChange: vi.fn(), onEditSide: vi.fn(), onOpenSets: vi.fn(),
     embed: false, onReportIssue: vi.fn(),
     ...overrides,
@@ -145,18 +145,20 @@ describe('AppTopBar', () => {
   });
 
   test('with a branch the status names the viewed turn and its line, and a preparing branch keeps its progress words', () => {
-    const { rerender } = render(<AppTopBar {...props({ showBranch: true, viewed: { turn: 33, variation: true } })} />);
+    const { rerender } = render(<AppTopBar {...props({ showBranch: true, viewed: { turn: 33, line: 'variation' } })} />);
     expect(screen.getByText('Turn 33 · Variation')).toBeInTheDocument();
     expect(screen.queryByText(/Branching/)).toBeNull();
-    rerender(<AppTopBar {...props({ showBranch: true, viewed: { turn: 0, variation: false } })} />);
+    rerender(<AppTopBar {...props({ showBranch: true, viewed: { turn: 0, line: 'main line' } })} />);
     expect(screen.getByText('Turn 0 · Main line')).toBeInTheDocument();
-    rerender(<AppTopBar {...props({ showBranch: true, branchPreparing: true, branchProgress: { turn: 3, target: 12 }, viewed: { turn: 33, variation: true } })} />);
+    rerender(<AppTopBar {...props({ showBranch: true, viewed: { turn: 3, line: 'what if' } })} />);
+    expect(screen.getByText('Turn 3 · What if')).toBeInTheDocument();
+    rerender(<AppTopBar {...props({ showBranch: true, branchPreparing: true, branchProgress: { turn: 3, target: 12 }, viewed: { turn: 33, line: 'variation' } })} />);
     expect(screen.getByText('Preparing branch... (turn 3/12)')).toBeInTheDocument();
     expect(screen.queryByText(/ · (Variation|Main line)/)).toBeNull();
   });
 
   test('a live branch shows the viewed turn and the divergence notice; the animate toggle sits in the Setup menu', async () => {
-    const wired = props({ showBranch: true, viewed: { turn: 7, variation: true }, branchDivergence: 'The simulated replay diverged' });
+    const wired = props({ showBranch: true, viewed: { turn: 7, line: 'variation' }, branchDivergence: 'The simulated replay diverged' });
     render(<AppTopBar {...wired} />);
     expect(screen.getByText('Turn 7 · Variation')).toBeInTheDocument();
     expect(screen.getByTitle('The simulated replay diverged')).toHaveTextContent('⚠ The simulated replay diverged');

@@ -19,6 +19,7 @@ import type { EvalLine, LineDie, LineRequest, LinesInput, LineStep, TreeLineStep
 import { battleFaintedFraction, leafValue } from './leaf.ts';
 import type { ReplacementPicker } from './line-replacement.ts';
 import { legalList, searchOptions } from './options.ts';
+import { isReviving } from '../forward/request-reviving.ts';
 
 const REPLAY_SEED = '1,2,3,4';
 
@@ -158,16 +159,19 @@ export function lineDie(battle: Battle, play: (b: Battle) => void, forced: reado
   };
 }
 
+const sidesOf = ([p1, p2]: boolean[]): 'p1' | 'p2' | 'both' | undefined => (p1 && p2 ? 'both' : p1 ? 'p1' : p2 ? 'p2' : undefined);
+
 function awaitsOf(battle: Battle): 'p1' | 'p2' | 'both' | undefined {
-  if (battle.ended) return undefined;
-  const asked = battle.sides.map(side => side.requestState === 'switch');
-  return asked[0] && asked[1] ? 'both' : asked[0] ? 'p1' : asked[1] ? 'p2' : undefined;
+  return battle.ended ? undefined : sidesOf(battle.sides.map(side => side.requestState === 'switch'));
 }
+
+const revivesOf = (battle: Battle): 'p1' | 'p2' | 'both' | undefined => sidesOf(battle.sides.map(side => side.requestState === 'switch' && isReviving(side)));
 
 function lineOf(request: LineRequest, replay: Replay, perspective: 1 | -1, matchupCache: MatchupCache): EvalLine {
   const first = replay.steps[0];
   const own = request.side === 'p1' ? first.p1 : first.p2;
   const awaits = awaitsOf(replay.battle);
+  const revives = awaits && revivesOf(replay.battle);
   return {
     side: request.side,
     label: request.label,
@@ -180,6 +184,7 @@ function lineOf(request: LineRequest, replay: Replay, perspective: 1 | -1, match
     ...(request.versus ? { versus: request.versus } : {}),
     ...(replay.cut ? { cut: replay.cut } : {}),
     ...(awaits ? { awaits } : {}),
+    ...(revives ? { revives } : {}),
     ...seedFields(replay.played),
   };
 }

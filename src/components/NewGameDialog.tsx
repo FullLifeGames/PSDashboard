@@ -146,7 +146,7 @@ export function NewGameDialog(props: Props) {
           ))}
         </div>
         {error && <div className="ps-newgame-error" role="alert">{error}</div>}
-        {question && <ConfirmBanner message={question.message} proceedLabel="Discard variation" onProceed={question.proceed} onCancel={question.cancel} />}
+        {question && <ConfirmBanner message={question.message} proceedLabel="Discard variation" cancelLabel="Keep the variation" onProceed={question.proceed} onCancel={question.cancel} />}
         <div className="ps-newgame-actions">
           <button type="button" className="ps-btn ps-btn-red" disabled={!selected || blocked || busy} onClick={draft.start}>
             {busy ? 'Starting…' : 'Start'}

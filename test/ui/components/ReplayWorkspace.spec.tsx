@@ -67,6 +67,22 @@ const reportSide = (source: object, side: string) => {
   act(() => { window.dispatchEvent(event); });
 };
 
+describe('ReplayWorkspace: Turn 0 of a replay without Team Preview', () => {
+  test.each(['singles', 'doubles'] as const)('%s: the T0 button, its title and the lead picker name the leads', async kind => {
+    const replay = replayData(kind);
+    replay.log = replay.log.split('\n').filter(line => !/^\|(poke|clearpoke|teampreview)/.test(line)).join('\n');
+    stubReplayFetch([replay]);
+    const latest = { current: null as AppController | null };
+    render(<Workspace latestRef={latest} />);
+    await act(async () => { await latest.current!.ctx.replay.loadReplay(replay.id); });
+    const t0 = screen.getByRole('button', { name: 'T0' });
+    expect(t0).toHaveAttribute('title', 'Turn 0: the leads. Pick different leads and play the game from the start.');
+    await userEvent.click(t0);
+    expect(await screen.findByText(/^Turn 0 · this format has no team preview/, {}, { timeout: 60_000 })).toBeInTheDocument();
+    expect(screen.queryByText(/^Turn 0 · team preview/)).toBeNull();
+  }, 120_000);
+});
+
 describe('ReplayWorkspace: the kept variation', () => {
   const move = (moveName: string) => ({ kind: 'move' as const, moveId: toId(moveName), moveName });
   const turn = (turnNumber: number) => ({
@@ -83,7 +99,7 @@ describe('ReplayWorkspace: the kept variation', () => {
   test.each([[1, '1 turn'], [2, '2 turns']] as const)('a kept variation of %s is offered; Restore plays it and the bar goes', async (turns, words) => {
     keep(turns);
     const { app } = await mountLoaded('singles');
-    expect(bar()).toHaveTextContent(`Your variation from turn 2 (${words}), played on 21 December, is still here.`);
+    expect(bar()).toHaveTextContent(`Your variation from turn 2 (${words}), played on 21 Dec 2026, 12:00, is still here.`);
     expect(app().ctx.branch.history).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Restore variation' }));
     await waitFor(() => expect(app().ctx.branch.history).toHaveLength(turns), { timeout: 60_000 });
@@ -124,6 +140,22 @@ describe('ReplayWorkspace: the kept variation', () => {
     expect(app().board.timeline.variationSpan).toMatchObject({ startTurn: start, length: 1 });
     await waitFor(() => expect(bar()).toBeNull());
   }, 180_000);
+
+  test.each([['singles', 2], ['doubles', 1]] as const)('%s: a kept variation whose first turn no set can play ends on Restore, and its own bar says so', async (kind, start) => {
+    const replay = replayData(kind);
+    const unknown = Array.from({ length: kind === 'doubles' ? 2 : 1 }, () => move('Sacred Sword'));
+    keepVariation(replay.id, {
+      version: 1, startTurn: start, entries: [{ turnNumber: start, kind: 'turn', p1SlotChoices: unknown, p2SlotChoices: unknown }],
+      turns: 1, updatedAt: 0, logLength: replay.log.length, tipHp: '',
+    });
+    await mountLoaded(kind);
+    await userEvent.click(screen.getByRole('button', { name: 'Restore variation' }));
+    await waitFor(() => expect(bar()).toHaveTextContent(`The variation from turn ${start} (1 turn) ended:`), { timeout: 60_000 });
+    expect(bar()).toHaveTextContent('With other sets, Restore variation plays it again.');
+    expect(screen.getAllByText(/The variation from turn/)).toHaveLength(1);
+    expect(document.body).not.toHaveTextContent('is still here');
+    expect(loadKeptVariation(replay.id)).not.toBeNull();
+  }, 120_000);
 
   test('Discard on the bar asks first, then deletes', async () => {
     keep(2);
@@ -291,9 +323,9 @@ describe('ReplayWorkspace', () => {
 
   test.each([['singles', 1], ['doubles', 2]] as const)('%s: the lead picker publishes its selection while the turn 0 view is open', async (kind, leads) => {
     const { app } = await mountLoaded(kind);
-    expect(app().transients.leadPicksRef.current).toBeNull();
+    expect(app().transients.leadPicks).toBeNull();
     act(() => app().board.timeline.handleGraphSelect(0));
-    const published = () => app().transients.leadPicksRef.current;
+    const published = () => app().transients.leadPicks;
     await waitFor(() => expect(published()).not.toBeNull());
     expect(published()!.p1).toHaveLength(leads);
     const before = published()!.p1;

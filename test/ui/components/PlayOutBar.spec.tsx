@@ -1,5 +1,5 @@
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PlayOutBar } from '../../../src/components/PlayOutBar';
 
@@ -7,7 +7,7 @@ type Props = Parameters<typeof PlayOutBar>[0];
 
 function props(overrides: Partial<Props> = {}): Props {
   return {
-    playOut: null, playOutNotice: null, hasVariation: false, viewTurn: 4, startDisabled: false, fastPlayOut: false,
+    playOut: null, playOutNotice: null, hasVariation: false, viewTurn: 4, leadsPicked: true, startDisabled: false, fastPlayOut: false,
     onStartPlayOut: vi.fn(), onStopPlayOut: vi.fn(), onWatchFrom: vi.fn(), onFastPlayOutChange: vi.fn(), ...overrides,
   };
 }
@@ -26,8 +26,15 @@ describe('PlayOutBar', () => {
 
   test('in the turn 0 view the hint names turn 0 and the picked leads, not the turn the pointer left behind', () => {
     render(<PlayOutBar {...props({ viewTurn: 3, atTurnZero: true })} />);
-    expect(screen.getByText('engine plays the game from turn 0 with the leads picked above')).toBeInTheDocument();
+    expect(screen.getByText('engine plays the game from turn 0 with the picked leads')).toBeInTheDocument();
     expect(screen.queryByText(/from turn 3/)).toBeNull();
+  });
+
+  test('in the turn 0 view an unfinished picker disables the start button, and the bar says what is missing', () => {
+    render(<PlayOutBar {...props({ atTurnZero: true, leadsPicked: false })} />);
+    expect(screen.getByRole('button', { name: /Let it play out/ })).toBeDisabled();
+    expect(screen.getByText('Finish the lead picks before the engine plays from turn 0.')).toBeInTheDocument();
+    expect(screen.queryByText(/with the picked leads/)).toBeNull();
   });
 
   test('the title says what exists after the run: a variation to watch, or turns that joined a new game', () => {
@@ -57,6 +64,17 @@ describe('PlayOutBar', () => {
     expect(wired.onStopPlayOut).toHaveBeenCalledTimes(1);
   });
 
+  test.each([[/^Stop$/, { playOut: { active: true } }, 'onStopPlayOut'], [/Let it play out/, {}, 'onStartPlayOut'], [/Watch from turn 4/, { hasVariation: true, playOutNotice: { text: 'done', watchTurn: 4 } }, 'onWatchFrom']] as const)(
+    'the second click of a double click answers nothing on %s', (name, state, handler) => {
+      const wired = props(state);
+      render(<PlayOutBar {...wired} />);
+      const button = screen.getByRole('button', { name });
+      fireEvent.click(button, { detail: 2 });
+      expect(wired[handler]).not.toHaveBeenCalled();
+      fireEvent.click(button, { detail: 1 });
+      expect(wired[handler]).toHaveBeenCalledTimes(1);
+    });
+
   test('after Stop with a turn in flight the bar says the engine ends the run after that turn and offers no second Stop', () => {
     const wired = props({ playOut: { active: true, stopping: { text: 'Play-out stopped' } }, fastPlayOut: true });
     render(<PlayOutBar {...wired} />);
@@ -77,6 +95,12 @@ describe('PlayOutBar', () => {
     const without = props({ playOutNotice: notice, hasVariation: false });
     render(<PlayOutBar {...without} />);
     expect(screen.getAllByRole('button', { name: /Watch from turn/ })).toHaveLength(1);
+  });
+
+  test('a run that played nothing offers no watch button, also inside an open variation', () => {
+    render(<PlayOutBar {...props({ playOutNotice: { text: 'Play-out stopped before its first turn.', watchTurn: null }, hasVariation: true })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Play-out stopped before its first turn.');
+    expect(screen.queryByRole('button', { name: /Watch from turn/ })).toBeNull();
   });
 
   test('the fast option is a checkbox beside the start button; a running fast play-out says so', async () => {

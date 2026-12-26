@@ -1,5 +1,5 @@
 import {
-  branchSideChoicesReady, requiredChoicesForActiveSlots, switchChoiceKey,
+  branchSideChoicesReady, displayName, requiredChoicesForActiveSlots, switchChoiceKey,
   type BranchMoveOption, type BranchSimState, type BranchSlotChoice, type BranchSlotModifiers, type BranchSwitchOption,
   type SimPokemonInfo,
 } from '@fulllifegames/eval-engine';
@@ -40,8 +40,9 @@ export function slotIdentity(side: 'p1' | 'p2', slot: number, activeSlots: (SimP
   const prefix = side === 'p1' ? 'P1' : 'P2';
   return {
     label: activeSlots.length > 1 ? `${prefix}${String.fromCharCode(65 + slot)}` : prefix,
-    activeName: active?.name || '???',
+    activeName: active ? displayName(active.name, active.species) || '???' : '???',
     activeSpecies: active?.species || '',
+    head: active?.species || active?.name || '???',
     activeFainted: active?.fainted ?? true,
   };
 }

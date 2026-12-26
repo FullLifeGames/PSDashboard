@@ -1,4 +1,5 @@
 import type { OpponentTeamInfo } from '@fulllifegames/replay-core';
+import { readStored, removeStored, writeStored } from './browser-storage';
 
 // The record leaves the page's memory, so it carries a version: another version's record stays in storage, ignored.
 // The import text of a replay keeps its own key (`ps-replay-interceptor:sets:<id>`).
@@ -29,11 +30,7 @@ function fits(saved: OpponentTeamInfo | null, shown: OpponentTeamInfo): boolean 
 }
 
 export function saveTeamEdits(replayId: string, edits: TeamEdits): void {
-  try {
-    localStorage.setItem(teamEditsKey(replayId), JSON.stringify({ version: TEAM_EDITS_VERSION, ...edits }));
-  } catch {
-    // Storage full or blocked: the edit still applies for this session.
-  }
+  writeStored(teamEditsKey(replayId), JSON.stringify({ version: TEAM_EDITS_VERSION, ...edits }));
 }
 
 export function sessionSets(replayId: string, edited: TeamEdits): { sets: TeamEdits; setsOver: string } | null {
@@ -52,11 +49,7 @@ function parsedRecord(raw: string | null): Partial<TeamEdits> {
 }
 
 function readRecord(replayId: string): string | null {
-  try {
-    return localStorage.getItem(teamEditsKey(replayId));
-  } catch {
-    return null;
-  }
+  return readStored(teamEditsKey(replayId));
 }
 
 export function storedSetsMark(replayId: string): string {
@@ -68,7 +61,7 @@ export function storedSetsMark(replayId: string): string {
 /** Nothing is deleted: a record this version cannot read stays for the version that wrote it. */
 export function loadTeamEdits(replayId: string, inferred: { p1: OpponentTeamInfo; p2: OpponentTeamInfo }): TeamEdits | null {
   try {
-    const raw = localStorage.getItem(teamEditsKey(replayId));
+    const raw = readRecord(replayId);
     if (!raw) return null;
     const record = JSON.parse(raw) as { version?: unknown; p1?: unknown; p2?: unknown } | null;
     if (!record || record.version !== TEAM_EDITS_VERSION) return null;
@@ -81,17 +74,18 @@ export function loadTeamEdits(replayId: string, inferred: { p1: OpponentTeamInfo
 }
 
 export function readImportText(replayId: string): string | null {
-  try {
-    return localStorage.getItem(importKey(replayId));
-  } catch {
-    return null;
-  }
+  return readStored(importKey(replayId));
+}
+
+export function saveImportText(replayId: string, text: string): void {
+  writeStored(importKey(replayId), text);
 }
 
 export function forgetImportText(replayId: string): void {
-  try {
-    localStorage.removeItem(importKey(replayId));
-  } catch {
-    // Blocked store: the text stays and applies again on the next load, over the saved edit.
-  }
+  removeStored(importKey(replayId));
+}
+
+export function deleteTeamEdits(replayId: string): void {
+  removeStored(teamEditsKey(replayId));
+  forgetImportText(replayId);
 }

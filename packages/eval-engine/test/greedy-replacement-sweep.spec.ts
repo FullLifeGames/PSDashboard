@@ -157,8 +157,14 @@ async function lineEnd({ battle, tries }: Scene): Promise<string | null> {
   const [p1, p2] = SIDES.map(side => labelIn(root, side, choices[side]));
   if (!p1 || !p2) return `no option for ${choices.p1} or ${choices.p2}`;
   const [line] = await createLocalExecutor(root.serialized).lines!({ requests: [{ side: 'p1', label: p1, for: ['engine'], donors: [[{ p1, p2, visits: 9 }]], visits: 9 }], tera: false });
-  return `${line.steps.slice(1).map(step => step.replacement).join(' ')}${line.awaits ? ` stops before ${line.awaits}` : ''}${line.cut ?? ''}`;
+  return `${line.steps.slice(1).map(step => step.replacement).join(' ')}${line.awaits ? ` stops before ${line.awaits}` : ''}${line.revives ? `, ${line.revives} revives` : ''}${line.cut ?? ''}`;
 }
+
+test.each(GAME_TYPES)('$type: a line that Revival Blessing ends says which side revives', async ({ doubles }) => {
+  const scene = sceneOf(`gen9${doubles ? 'doubles' : ''}customgame`, { kind: 'pivot', name: 'Revival Blessing', id: 'revivalblessing' }, doubles, false);
+  for (const side of scene.battle.sides) Object.assign(side.pokemon.at(-1)!, { hp: 0, fainted: true });
+  expect(await lineEnd(scene)).toBe(' stops before p1, p1 revives');
+}, 60_000);
 
 describe.each(RULES)('$name: the static pick names every replacement the simulator asks for', rules => {
   const entries = entriesOf(rulesDex(rules.gen));
@@ -220,7 +226,7 @@ describe.each(RULES)('$name: the static pick names every replacement the simulat
           if (doubles) for (const side of scene.battle.sides) Object.assign(side.pokemon.at(-1)!, { hp: 0, fainted: true });
           const end = await lineEnd(scene);
           if (end) replaced += 1;
-          if (end && end !== (doubles && entry.id === 'revivalblessing' ? ' stops before p1' : end.match(/^(p1|p2|both)( (p1|p2|both))*$/)?.[0])) wrong.push(`${entry.name}${lethal ? ' (low)' : ''}: ${end}`);
+          if (end && end !== (doubles && entry.id === 'revivalblessing' ? ' stops before p1, p1 revives' : end.match(/^(p1|p2|both)( (p1|p2|both))*$/)?.[0])) wrong.push(`${entry.name}${lethal ? ' (low)' : ''}: ${end}`);
         }
       }
       expect(wrong).toEqual([]);

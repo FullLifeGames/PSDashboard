@@ -1,9 +1,9 @@
 import type { PokemonSet } from '@pkmn/sim';
-import type { OpponentTeamInfo, ReplayData } from '@fulllifegames/replay-core';
+import { hasTeamPreview, type OpponentTeamInfo, type ReplayData } from '@fulllifegames/replay-core';
 import type { BranchSlotChoice, EvalPreferences } from '@fulllifegames/eval-engine';
 import type { BranchHistoryEntry } from './branch-history';
 import type { ViewLine } from './timeline';
-import { turnEntryCount } from './variation-turns';
+import { playedTurnCount, turnEntryCount, turnsText } from './variation-turns';
 import { isGameId, type NewGameRecord } from './new-game/record';
 
 export const SUPPORT_STATE_KIND = 'ps-dashboard-state';
@@ -86,15 +86,14 @@ export function supportStateProblem(value: unknown): string | null {
   return NOT_A_STATE;
 }
 
-export function positionLabel(state: Pick<SupportState, 'view' | 'variation' | 'game'>): string {
+export function positionLabel(state: Pick<SupportState, 'view' | 'variation' | 'game' | 'replay'>): string {
   const { view, variation } = state;
-  const turns = turnEntryCount(variation.history);
-  const length = `${turns} ${turns === 1 ? 'turn' : 'turns'}`;
-  const hasVariation = variation.startTurn !== null && turns > 0;
+  const length = turnsText(playedTurnCount(variation.history));
+  const hasVariation = variation.startTurn !== null && turnEntryCount(variation.history) > 0;
   if (!view.t0 && view.viewingVariation && hasVariation) return `T${view.turn} in the variation from turn ${variation.startTurn} (${length})`;
   // a finished game's last position is the timeline's End, not one more turn (the record's turns are the finished ones)
   const atEnd = !!state.game && view.turn > state.game.turns && state.game.body.some(line => line.startsWith('|win|'));
-  const where = view.t0 ? 'T0, the team preview' : atEnd ? 'the End of the main line' : `T${view.turn} on the main line`;
+  const where = view.t0 ? `T0, ${state.replay && !hasTeamPreview(state.replay.log) ? 'the leads' : 'the team preview'}` : atEnd ? 'the End of the main line' : `T${view.turn} on the main line`;
   return hasVariation ? `${where} (variation from turn ${variation.startTurn}, ${length})` : where;
 }
 

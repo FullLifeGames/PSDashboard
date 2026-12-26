@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import type { EvalSettings } from '@fulllifegames/eval-engine';
 import type { AppController } from '../../../src/hooks/useAppController';
 import { evalResult } from '../fixtures/eval-result';
-import { singlesReplay } from '../fixtures/replay';
+import { doublesReplay, singlesReplay } from '../fixtures/replay';
 import { stubReplayFetch } from '../fixtures/network';
 import { realReplayWorkerClient } from '../fixtures/worker';
 
@@ -48,10 +48,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function mountLoaded() {
+async function mountLoaded(source = singlesReplay) {
   const latest = { current: null as AppController | null };
   render(<Column latestRef={latest} />);
-  await act(async () => { await latest.current!.ctx.replay.loadReplay(singlesReplay().id); });
+  await act(async () => { await latest.current!.ctx.replay.loadReplay(source().id); });
   await waitFor(() => expect(latest.current!.engine.smogonPending).toBe(false));
   return () => latest.current!;
 }
@@ -72,11 +72,27 @@ describe('WorkspaceEvalColumn', () => {
 
   test('at turn 0 the play-out hint names the picked leads, not a turn', async () => {
     const app = await mountLoaded();
-    act(() => app().board.timeline.handleGraphSelectLine(0));
+    act(() => {
+      app().board.timeline.handleGraphSelectLine(0);
+      app().transients.setLeadPicks(app().board.deviation.defaultLeadSelection());
+    });
     await waitFor(() => expect(app().board.timeline.viewT0).toBe(true));
-    expect(screen.getByText('engine plays the game from turn 0 with the leads picked above')).toBeInTheDocument();
+    expect(screen.getByText('engine plays the game from turn 0 with the picked leads')).toBeInTheDocument();
     expect(screen.queryByText(/engine finishes the game from turn/)).toBeNull();
   }, 60_000);
+
+  test.each([['singles', singlesReplay, 2], ['doubles', doublesReplay, 1]] as const)('%s: a main-line position that holds a move loaded as a what-if is headed "what if", not "main line"', async (_kind, source, turn) => {
+    stubReplayFetch([source()]);
+    const app = await mountLoaded(source);
+    act(() => app().board.timeline.navigateTo({ turn, line: 'main' }));
+    const active = app().ctx.replay.snapshots.find(snapshot => snapshot.turn === turn)!.p1.pokemon.find(body => body.isActive)!.speciesForme;
+    act(() => app().handleHypotheticalMove('p1', 0, { species: active, move: 'Splash', replace: null }));
+    await waitFor(() => expect(app().ctx.branch.simState?.p1Choices[0]).toMatchObject({ moveId: 'splash' }), { timeout: 60_000 });
+    await act(async () => { app().engine.evalView.handleEvaluate(); });
+    await waitFor(() => expect(screen.getByText(`Turn ${turn} · what if`)).toBeInTheDocument(), { timeout: 60_000 });
+    act(() => app().ctx.branch.recordChoice('p1', { kind: 'move', moveId: 'protect', moveName: 'Protect' }, 0));
+    await waitFor(() => expect(screen.getByText(`Turn ${turn} · main line`)).toBeInTheDocument());
+  }, 180_000);
 
   test('a sweep fills the graph and the report; the selected turn shows its analysis, T0 the leads; a variation hands the panel to the live view', async () => {
     const app = await mountLoaded();

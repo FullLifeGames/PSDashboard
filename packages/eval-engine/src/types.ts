@@ -212,8 +212,9 @@ export interface EvalLine {
   versus?: 'worst';
   /** Why the line stops short of the tree's own: a step no longer legal after the likeliest dice. */
   cut?: string;
-  /** The side (or both) that must send a body in after the last step, where the engine named none. */
+  /** The side (or both) with a switch request open after the last step; `revives` names who picks a fainted one. */
   awaits?: 'p1' | 'p2' | 'both';
+  revives?: 'p1' | 'p2' | 'both';
   /** What the seed decides (a die or draw without a name, a random target); a target's `slot` counts from 0. */
   unforced?: string[];
   unforcedTargets?: { side: 'p1' | 'p2'; slot: number; move: string }[];

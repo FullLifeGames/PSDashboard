@@ -1,4 +1,4 @@
-import { dieLabel, type DiceReport, type DieName, type DieReport, type DieWords, type LiveHit } from '@fulllifegames/eval-engine';
+import { dieLabel, shownTarget, type DiceReport, type DieName, type DieReport, type DieWords, type ForcedDie, type LiveHit } from '@fulllifegames/eval-engine';
 import { foldHitReports, resultWord, wordsOf } from './branch-dice';
 import { diceMarksOf, type DiceMarks } from './branch-dice-marks';
 
@@ -122,22 +122,62 @@ export function withDieLines(log: readonly string[], lines: readonly DieLine[]):
 
 type Battle = LiveHit['battle'];
 
-function bodyAtMove(shown: readonly string[], move: number, slot: string): string | undefined {
-  for (let index = move - 1; index >= 0; index--) {
-    const [, type, ident] = shown[index].split('|');
-    if ((type === 'switch' || type === 'drag' || type === 'replace') && ident.startsWith(`${slot}: `)) return ident.slice(slot.length + 2);
+type Standing = Map<string, { species: string; fainted: boolean }>;
+
+function standingAt(shown: readonly string[], end: number): Standing {
+  const standing: Standing = new Map();
+  for (const line of shown.slice(0, end)) {
+    const [, type, ident, detail] = line.split('|');
+    const slot = ident?.split(':')[0];
+    if (!slot) continue;
+    const body = standing.get(slot);
+    if (type === 'switch' || type === 'drag' || type === 'replace') standing.set(slot, { species: detail.split(',')[0], fainted: false });
+    else if (body && (type === 'detailschange' || type === '-formechange')) body.species = detail.split(',')[0];
+    else if (body && type === 'faint') body.fainted = true;
+    // Ally Switch: `|swap|p1a: X|1` moves X to the position of that index
+    else if (body && type === 'swap') {
+      const other = `${slot.slice(0, 2)}${'abc'[Number(detail)]}`;
+      const moved = standing.get(other);
+      standing.set(other, body);
+      if (moved) standing.set(slot, moved);
+      else standing.delete(slot);
+    }
   }
-  return undefined;
+  return standing;
 }
 
-function aimedIn(battle: Battle, shown: readonly string[], shownStart: number, words: DieWords): (name: DieName) => string | undefined {
-  return name => {
-    const { slot, moveId, targetSlot } = name;
-    if (!targetSlot || targetSlot === slot || !moveId || battle.sides[0].active.length < 2) return undefined;
-    const move = shown.findIndex((line, index) => index >= shownStart && isMoveOf(line, name));
+const sideOf = (slot: string): string => slot.slice(0, 2);
+
+function slotWordAt(standing: Standing, own: string, words: DieWords): (slot: string) => string {
+  const foes = [...standing].flatMap(([slot, body]) => (sideOf(slot) === sideOf(own) || body.fainted ? [] : [body.species]));
+  return slot => {
+    const species = standing.get(slot)?.species;
+    if (!species) return words.slot(slot);
+    return slot !== own && sideOf(slot) === sideOf(own) ? shownTarget(species, -1, foes) : species;
+  };
+}
+
+function withDraggedSpecies(battle: Battle, die: ForcedDie): ForcedDie {
+  if (die.name.kind !== 'drag' || !('option' in die.result)) return die;
+  const { option } = die.result;
+  const dragged = battle.sides[die.name.slot[1] === '1' ? 0 : 1].pokemon?.find(body => body.name === option);
+  return dragged ? { ...die, result: { option: dragged.species.name } } : die;
+}
+
+function namedIn(battle: Battle, shown: readonly string[], start: TurnStart): (entry: DieReport) => { die: ForcedDie; words: DieWords } {
+  const turnFrom = shown.slice(0, start.shownStart).findLastIndex(line => line.startsWith('|turn|')) + 1;
+  const window = { battleLog: battle.log, battleStart: start.battleStart, shownLog: shown, shownStart: start.shownStart, complete: true };
+  return ({ die, logIndex }) => {
+    const { slot: own, moveId, targetSlot } = die.name;
+    const move = shown.findIndex((line, index) => index >= turnFrom && isMoveOf(line, die.name));
+    const drawnAt = logIndex !== undefined && logIndex >= start.battleStart ? shownIndex(window, logIndex) : start.shownStart;
+    const slotWord = slotWordAt(standingAt(shown, move < 0 ? drawnAt : move), own, start.words);
+    const named = { die: withDraggedSpecies(battle, die), words: { ...start.words, slot: slotWord } };
+    if (!targetSlot || targetSlot === own || !moveId || battle.sides[0].active.length < 2) return named;
     const spread = battle.dex.moves.get(moveId).target.startsWith('allAdjacent') || (move >= 0 && shown[move].includes('|[spread]'));
-    if (!spread) return undefined;
-    return bodyAtMove(shown, move < 0 ? shownStart : move, targetSlot) ?? words.slot(targetSlot);
+    if (!spread) return named;
+    const arrow = (id: string) => (id === moveId ? `${start.words.move(id)} → ${slotWord(targetSlot)}` : start.words.move(id));
+    return { ...named, words: { ...named.words, move: arrow } };
   };
 }
 
@@ -153,6 +193,6 @@ export function entryDice(
   if (!report) return {};
   const complete = !waiting || shown.some((line, index) => index >= start.shownStart && line.startsWith('|upkeep'));
   const lines = dieLines(report, { battleLog: battle.log, battleStart: start.battleStart, shownLog: shown, shownStart: start.shownStart, complete }, start.words);
-  const marks = diceMarksOf(report, start.words, aimedIn(battle, shown, start.shownStart, start.words));
+  const marks = diceMarksOf(report, start.words, namedIn(battle, shown, start));
   return { diceReport: report, ...(lines.length > 0 ? { dieLines: lines } : {}), ...(marks ? { diceMarks: marks } : {}) };
 }

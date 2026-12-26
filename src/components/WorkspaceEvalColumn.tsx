@@ -8,7 +8,7 @@ import { resultPositionLabel } from './eval/turn-copy';
 import { BattleStatsPanel } from './BattleStatsPanel';
 import type { AppController } from '../hooks/useAppController';
 import { gameTipTurn } from '../hooks/useNewGame';
-import { idleTip, variationPanelOpen } from './game-tip';
+import { idleTip, variationPanelOpen, whatIfTurn } from './game-tip';
 import { variationBoardShares } from '../lib/variation-shares';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import { useLinesHost } from '../hooks/usePlayLine';
@@ -50,6 +50,11 @@ function stoppedDepth(stopped: StoppedRun | null, shown: { live: boolean; status
   return stopped && shown.live && shown.status === 'stale' && shown.matches ? result?.depthCompleted ?? 1 : null;
 }
 
+function cancelSearch(app: AppController): void {
+  app.ctx.evaluation.stop();
+  if (app.transients.playOut?.active) app.engine.playOutControls.stopPlayOut();
+}
+
 function EvalSection({ app, replayData }: WorkspaceColumnProps) {
   const { evaluation } = app.ctx;
   const { replayGameType } = app.ctx.meta;
@@ -87,7 +92,7 @@ function EvalSection({ app, replayData }: WorkspaceColumnProps) {
       engines={app.ctx.engines}
       onPrefsChange={evaluation.setPrefs}
       onEvaluate={liveEvalView ? handleEvaluate : undefined}
-      onCancel={evaluation.stop}
+      onCancel={() => cancelSearch(app)}
       stoppedEmpty={stoppedEmptyHere(evaluation.stopped, { live: liveEvalView, status: liveEvalStatus, key: app.board.timeline.evalViewKey })}
       stoppedAt={stoppedDepth(evaluation.stopped, { live: liveEvalView, status: liveEvalStatus, matches: evalResultMatchesView }, analyzedResult)}
       onPickChoice={clickable ? handleExploreChoice : undefined}
@@ -95,7 +100,7 @@ function EvalSection({ app, replayData }: WorkspaceColumnProps) {
       graph={evaluation.graph}
       onAnalyzeGame={handleAnalyzeGame}
       ended={endedFor(atVariationEnd, app.ctx.branch.simState)}
-      positionLabel={liveEvalView ? resultPositionLabel(reads.resultTag, { viewTurn, viewingVariation: reads.viewingVariation }, evaluation.resultReplacement) : null}
+      positionLabel={liveEvalView ? resultPositionLabel(reads.resultTag, { viewTurn, viewingVariation: reads.viewingVariation, whatIfTurn: whatIfTurn(app) }, evaluation.resultReplacement) : null}
       playOutProgress={playOut?.active ? { startTurn: playOut.startTurn, turns: playOut.turns, atTurn: liveSimTurn, fast: fastPlayOut, stopping: !!playOut.stopping, game: app.ctx.newGame.record !== null } : null}
       graphMaxTurn={analyzableTurns}
       analysisTurn={analysisTurn}

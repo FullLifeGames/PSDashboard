@@ -43,7 +43,7 @@ function wiring(overrides: Partial<Wiring> = {}): Wiring {
     executeTurn: vi.fn(async () => {}), executeError: null, handleEvaluate: vi.fn(), applyEvalChoice: vi.fn(() => true),
     requestDeviation: vi.fn(),
     startLeadVariation: vi.fn((_leads, opts) => opts?.onStart?.()),
-    leadPicksRef: { current: null }, setVariationNotice: vi.fn(),
+    leadPicks: null, dropEmptyVariation: () => {},
     ...overrides,
   };
 }
@@ -99,7 +99,7 @@ describe('usePlayOut', () => {
 
     const onStart = (wired.requestDeviation as ReturnType<typeof vi.fn>).mock.calls[0][1].onStart as () => void;
     act(() => onStart());
-    expect(result.current.transients.playOut).toEqual({ active: true, executed: 0, turns: 0, startTurn: 3 });
+    expect(result.current.transients.playOut).toEqual({ active: true, executed: 0, turns: 0, startTurn: 3, opened: true });
     expect(setPrefs).not.toHaveBeenCalled();
     expect(wired.handleEvaluate).not.toHaveBeenCalled();
 
@@ -136,7 +136,7 @@ describe('usePlayOut', () => {
     const { evaluation } = evaluationOf({ status: 'done', result: evalResult(kind), resultTag: 'variation:3' });
     rerender({ evaluation, wiring: wired, stopBeforeEffects: true });
     expect(result.current.transients.playOut).toBeNull();
-    expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped: 0 turns played (they stay in the variation).');
+    expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped before its first turn.');
     expect(wired.executeTurn).not.toHaveBeenCalled();
   });
 
@@ -203,6 +203,18 @@ describe('usePlayOut', () => {
     expect(wired.navigateTo).not.toHaveBeenCalled();
   });
 
+  test.each<FormatKind>(['singles', 'doubles'])('%s: a run that stops at once inside an open variation has nothing to watch; one with a turn does', kind => {
+    const { result, rerender, wired } = setup(evaluationOf({}).evaluation);
+    act(() => result.current.playOut.startPlayOut());
+    act(() => result.current.playOut.stopPlayOut());
+    expect(result.current.transients.playOutNotice).toEqual({ text: 'Play-out stopped before its first turn.', watchTurn: null });
+
+    act(() => result.current.playOut.startPlayOut());
+    rerender({ evaluation: evaluationOf({ status: 'done', result: evalResult(kind), resultTag: 'variation:3' }).evaluation, wiring: wired });
+    act(() => result.current.playOut.stopPlayOut());
+    expect(result.current.transients.playOutNotice).toMatchObject({ watchTurn: 3 });
+  });
+
   test('a run that played no turn leaves the pointer alone', () => {
     const { evaluation } = evaluationOf({});
     const { result, wired } = setup(evaluation);
@@ -233,7 +245,7 @@ describe('usePlayOut', () => {
     act(() => result.current.playOut.startPlayOut());
     act(() => result.current.transients.stopPlayOutRef.current?.());
     expect(result.current.transients.playOut).toBeNull();
-    expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped: 0 turns played (they stay in the variation).');
+    expect(result.current.transients.playOutNotice?.text).toBe('Play-out stopped before its first turn.');
 
     act(() => result.current.playOut.watchFrom(2));
     expect(wired.navigateTo).toHaveBeenCalledWith({ turn: 2, line: 'variation' }, { seek: false, internal: true, toFrame: 2 });
@@ -355,7 +367,7 @@ describe('usePlayOut', () => {
     ])('%s: the picker selection starts a lead variation and the run arms after the start', (_name, picks) => {
       const { evaluation } = evaluationOf({});
       const wired = wiring({
-        viewT0: true, liveTip: false, viewingVariation: false, leadPicksRef: { current: picks },
+        viewT0: true, liveTip: false, viewingVariation: false, leadPicks: picks,
         startLeadVariation: vi.fn(),
       });
       const { result } = setup(evaluation, wired);
@@ -373,11 +385,12 @@ describe('usePlayOut', () => {
     ])('%s: the finish notice offers Watch from turn 0 and Watch seeks the frame to turn 0', (_name, picks) => {
       vi.useFakeTimers();
       const { evaluation } = evaluationOf({});
-      const wired = wiring({ viewT0: true, liveTip: false, viewingVariation: false, leadPicksRef: { current: picks } });
+      const wired = wiring({ viewT0: true, liveTip: false, viewingVariation: false, leadPicks: picks });
       const { result, rerender } = setup(evaluation, wired);
       act(() => result.current.playOut.startPlayOut());
+      rerender({ evaluation: evaluationOf({ status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation, wiring: wired });
       act(() => result.current.transients.stopPlayOutRef.current?.());
-      expect(result.current.transients.playOutNotice).toEqual({ text: 'Play-out stopped: 0 turns played (they stay in the variation).', watchTurn: 0 });
+      expect(result.current.transients.playOutNotice).toEqual({ text: 'Play-out stopped: 1 turn played (it stays in the variation).', watchTurn: 0 });
       rerender({ evaluation, wiring: wired });
       act(() => result.current.playOut.watchFrom(result.current.transients.playOutNotice?.watchTurn ?? -1));
       expect(wired.navigateTo).toHaveBeenCalledWith({ turn: 0, line: 'variation' }, { seek: false, internal: true, toFrame: 0 });
@@ -386,13 +399,12 @@ describe('usePlayOut', () => {
       expect(updater(null)).toEqual({ turn: 0, seq: 1, play: true });
     });
 
-    test('an unfinished picker starts nothing and says why', () => {
+    test('an unfinished picker starts nothing', () => {
       const { evaluation, setPrefs } = evaluationOf({});
-      const wired = wiring({ viewT0: true, liveTip: false, viewingVariation: false, leadPicksRef: { current: null } });
+      const wired = wiring({ viewT0: true, liveTip: false, viewingVariation: false, leadPicks: null });
       const { result } = setup(evaluation, wired);
       act(() => result.current.playOut.startPlayOut());
       expect(wired.startLeadVariation).not.toHaveBeenCalled();
-      expect(wired.setVariationNotice).toHaveBeenCalledWith('Finish the lead picks above before the engine plays from turn 0.');
       expect(result.current.transients.playOut).toBeNull();
       expect(setPrefs).not.toHaveBeenCalled();
     });
@@ -523,7 +535,7 @@ function useRunHarness(kind: FormatKind, forcedAt: number[], endAfterTurns: numb
     executeTurn: async () => { land('turn'); await Promise.resolve(); return null; },
     handleEvaluate,
     applyEvalChoice: () => { if (forcedAt.includes(entries) && !executing) land('forced'); return true; },
-    requestDeviation: vi.fn(), startLeadVariation: vi.fn(), leadPicksRef: { current: null }, setVariationNotice: vi.fn(),
+    requestDeviation: vi.fn(), startLeadVariation: vi.fn(), leadPicks: null, dropEmptyVariation: () => {},
   });
   const deliver = () => {
     const oneSided = forcedAt.includes(entries);

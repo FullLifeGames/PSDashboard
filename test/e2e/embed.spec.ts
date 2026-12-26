@@ -67,6 +67,7 @@ test.describe('PS Dashboard', () => {
     await expect(page.getByText('Shared Branch')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('iframe[title="Shared Branch Replay"]')).toBeVisible({ timeout: 10000 });
     await expect(page.getByText('Turn 2: P1 move 1 / P2 move 2')).toBeVisible();
+    await expect(page.locator('.ps-shared-choice-row').first()).toHaveCSS('font-family', /Verdana/);
 
     await page.locator('button', { hasText: 'Load Original Replay' }).click();
     await expect(page.locator('iframe[title="PS Replay"]')).toBeVisible({ timeout: 10000 });

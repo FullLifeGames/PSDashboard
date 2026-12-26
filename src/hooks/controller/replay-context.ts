@@ -33,6 +33,8 @@ interface PendingBranchRefresh {
   history: BranchHistoryEntry[];
   p1Choices: (BranchSlotChoice | null)[];
   p2Choices: (BranchSlotChoice | null)[];
+  edited?: boolean;
+  reset?: boolean;
 }
 
 function useReplaySurface() {
@@ -67,7 +69,7 @@ function useTeamRefreshQueue(
   branchWindowOpenRef: React.RefObject<boolean>,
 ) {
   const [pendingBranchRefresh, setPendingBranchRefresh] = useState<PendingBranchRefresh | null>(null);
-  const handleTeamsEdited = useCallback((next: { p1: OpponentTeamInfo; p2: OpponentTeamInfo }) => {
+  const handleTeamsEdited = useCallback((next: { p1: OpponentTeamInfo; p2: OpponentTeamInfo }, reset = false) => {
     if (branchWindowOpenRef.current || simState) {
       setPendingBranchRefresh({
         p1Info: next.p1,
@@ -75,6 +77,7 @@ function useTeamRefreshQueue(
         history: [...history],
         p1Choices: [...(simState?.p1Choices ?? [])],
         p2Choices: [...(simState?.p2Choices ?? [])],
+        edited: true, reset,
       });
     }
   }, [history, simState, branchWindowOpenRef]);

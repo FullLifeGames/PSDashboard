@@ -131,7 +131,10 @@ describe('LeadPanel', () => {
       expect(screen.getByRole('button', { name: 'Preparing…' })).toBeDisabled();
 
       render(<LeadPanel {...props({ p1Options: [] })} />);
-      expect(screen.getByText(/The teams are still loading/)).toBeInTheDocument();
+      expect(screen.getByText('Turn 0 · team preview. The teams are still loading.')).toBeInTheDocument();
+
+      render(<LeadPanel {...props({ p1Options: [], teamPreview: false })} />);
+      expect(screen.getByText('Turn 0 · the leads. The teams are still loading.')).toBeInTheDocument();
     });
 
     test.each([
