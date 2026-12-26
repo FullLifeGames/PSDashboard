@@ -71,18 +71,29 @@ for (const [name, id] of [['singles', fixtureReplay.id], ['doubles', 'gen9double
     await startVariationAt(page, 2);
     await page.locator('.ps-branch-bar button[title^="Turn 0"]').click();
     await expect(page.locator('.ps-lead')).toBeVisible({ timeout: 30_000 });
+    // A frame that grows between the press and the release would take the button away from the pointer.
+    const iframe = page.locator('.ps-iframe-wrap iframe').first();
+    await expect(page.frameLocator('.ps-iframe-wrap iframe').first().locator('.replay-controls button').first()).toBeVisible({ timeout: 60_000 });
+    let height = -1;
+    await expect.poll(async () => {
+      const before = height;
+      height = (await iframe.boundingBox())!.height;
+      return height === before;
+    }, { intervals: [500], timeout: 30_000 }).toBe(true);
     await page.getByRole('button', { name: /Let it play out/ }).click();
     const question = page.getByRole('alertdialog');
     await expect(question).toContainText('replace the existing variation from turn 2 (1 turn)?');
     await expect(question).toBeInViewport({ ratio: 1 });
-    const facts = await question.evaluate(banner => ({
-      questionEnd: banner.getBoundingClientRect().bottom,
-      pickerTop: document.querySelector('.ps-lead')!.getBoundingClientRect().top,
-      told: getComputedStyle(document.documentElement).getPropertyValue('--ps-dock-h'),
-      height: document.querySelector('.ps-lead')!.getBoundingClientRect().height,
-      windowHeight: innerHeight, scrollY, pageEnd: document.documentElement.scrollHeight,
-    }));
-    expect(facts.questionEnd, `the question ends above the picker ${JSON.stringify(facts)}`).toBeLessThanOrEqual(facts.pickerTop);
+    const expectClear = async (when: string) => {
+      const facts = await question.evaluate(banner => ({
+        questionEnd: banner.getBoundingClientRect().bottom, pickerTop: document.querySelector('.ps-lead')!.getBoundingClientRect().top,
+      }));
+      expect(facts.questionEnd, when).toBeLessThanOrEqual(facts.pickerTop);
+    };
+    await expectClear('after the tap');
+    await iframe.evaluate(frame => { frame.style.minHeight = `${frame.getBoundingClientRect().height + 180}px`; });
+    await page.waitForTimeout(500);
+    await expectClear('after the battle frame above it grew');
     await question.getByRole('button', { name: 'Cancel' }).click();
     await expect(question).toHaveCount(0);
   });
