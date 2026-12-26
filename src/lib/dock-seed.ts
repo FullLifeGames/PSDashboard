@@ -43,6 +43,12 @@ export function stillOffered(choice: BranchSlotChoice, state: OfferedState, side
   return switches.some(option => !option.fainted && switchOptionKey(option) === wanted);
 }
 
+/** The choices a rebuilt position still offers; the others leave their slots empty. */
+export function offeredChoices(choices: SideChoices, state: OfferedState): SideChoices {
+  const side = (key: Side) => choices[key].map((choice, slot) => (choice && stillOffered(choice, state, key, slot) ? choice : null));
+  return { p1: side('p1'), p2: side('p2') };
+}
+
 const EMPTY_SLOT: SeedSlot = { choice: null, played: null };
 
 function playedSlots(played: PlayedAtPosition, side: Side): (PlayedPick | null)[] {

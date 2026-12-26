@@ -72,11 +72,20 @@ export function useKeptVariation(inputs: KeptInputs) {
     if (replayId) dropKeptVariation(replayId);
     setState(current => ({ ...current, record: null, own: false, write: null }));
   }, [replayId]);
+  const forgetSets = useCallback(() => {
+    setState(current => {
+      if (!current.record?.sets) return current;
+      const record = { ...current.record };
+      delete record.sets;
+      delete record.setsOver;
+      return { ...current, record, write: record };
+    });
+  }, []);
   const forget = useCallback(() => { if (own) drop(); }, [own, drop]);
   const release = useCallback(() => {
     setState(current => (current.replayId === replayId ? { ...current, own: true } : current));
   }, [replayId]);
-  return useMemo(() => ({ offer, drop, forget, release }), [offer, drop, forget, release]);
+  return useMemo(() => ({ offer, drop, forget, forgetSets, release }), [offer, drop, forget, forgetSets, release]);
 }
 
 export type KeptVariations = ReturnType<typeof useKeptVariation>;
@@ -86,7 +95,8 @@ interface RestoreInputs {
   replayId: string | null;
   history: BranchHistoryEntry[];
   getHistory: () => BranchHistoryEntry[];
-  restoreVariation: (saved: SavedVariation) => Promise<unknown>;
+  restoreVariation: (saved: SavedVariation, reportEnded: (notice: string) => void) => Promise<unknown>;
+  reportEnded: (notice: string) => void;
   edited: TeamEdits;
   setEdited: { p1: (info: TeamEdits['p1']) => void; p2: (info: TeamEdits['p2']) => void };
   clearView: () => void;
@@ -100,7 +110,7 @@ function restoreNote(record: KeptVariation, rebuilt: BranchHistoryEntry[]): stri
 }
 
 export function useKeptRestore(inputs: RestoreInputs) {
-  const { kept, replayId, history, getHistory, restoreVariation, edited, setEdited, clearView } = inputs;
+  const { kept, replayId, history, getHistory, restoreVariation, reportEnded, edited, setEdited, clearView } = inputs;
   const [note, setNote] = useState<{ text: string; history: BranchHistoryEntry[] } | null>(null);
   const waiting = useRef<KeptVariation | null>(null);
   const run = useCallback(async (record: KeptVariation) => {
@@ -108,13 +118,13 @@ export function useKeptRestore(inputs: RestoreInputs) {
     clearView();
     await restoreVariation({
       startTurn: record.startTurn, history: historyOfKept(record.entries), prefill: { p1Choices: [], p2Choices: [] }, pinnedTeams: null,
-    });
+    }, reportEnded);
     const rebuilt = getHistory();
     if (rebuilt === before || rebuilt.length === 0) return;
     kept.release();
     const text = restoreNote(record, rebuilt);
     setNote(text ? { text, history: rebuilt } : null);
-  }, [getHistory, clearView, restoreVariation, kept]);
+  }, [getHistory, clearView, restoreVariation, reportEnded, kept]);
 
   useEffect(() => {
     const record = waiting.current;

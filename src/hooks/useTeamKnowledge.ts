@@ -28,7 +28,8 @@ export interface TeamKnowledgeInputs {
   hpEvidence: HiddenPowerEvidence[];
   usageStats: ReturnType<typeof useSmogonUsageStats>;
   setAssumptions: ReturnType<typeof useSmogonSetAssumptions>;
-  onTeamsEdited: (next: { p1: OpponentTeamInfo; p2: OpponentTeamInfo }) => void;
+  /** `reset`: the edits were deleted, not replaced. */
+  onTeamsEdited: (next: { p1: OpponentTeamInfo; p2: OpponentTeamInfo }, reset?: boolean) => void;
   replayWorker: ReplayWorkerClient;
 }
 
@@ -206,13 +207,14 @@ function useResetTeams(args: {
   onTeamsEdited: TeamKnowledgeInputs['onTeamsEdited'];
 }) {
   const { replayId, enriched, pastedSets, edits, onTeamsEdited } = args;
-  return useCallback(() => {
+  /** Without `rebuild` no branch follows the teams: the caller closed the one that stood on the edits. */
+  return useCallback(({ rebuild = true }: { rebuild?: boolean } = {}) => {
     if (!replayId) return;
     deleteTeamEdits(replayId);
     edits.setEditedP1Info(null);
     edits.setEditedP2Info(null);
     const p1 = withPaste(enriched.p1, pastedSets);
-    if (p1 && enriched.p2) onTeamsEdited({ p1, p2: enriched.p2 });
+    if (rebuild && p1 && enriched.p2) onTeamsEdited({ p1, p2: enriched.p2 }, true);
   }, [replayId, enriched, pastedSets, edits, onTeamsEdited]);
 }
 

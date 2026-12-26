@@ -144,6 +144,10 @@ export function rowValueTexts(analysis: Pick<TurnAnalysis, 'p1' | 'p2'> | null |
   return { p1: of(analysis.p1), p2: of(analysis.p2) };
 }
 
+/** The one word for the line a position stands on; `whatIf`: a slot holds a move the What-if loader put there. */
+export const lineWord = ({ variation, whatIf }: { variation: boolean; whatIf: boolean }): string =>
+  (variation ? 'variation' : whatIf ? 'what if' : 'main line');
+
 /** Names the run's position, never the pointer's; on an open replacement it names the turn the frame shows. */
 export function resultPositionLabel(
   resultTag: string | null, screen: { viewTurn: number; viewingVariation: boolean; whatIfTurn?: number | null }, replacement = false,
@@ -151,7 +155,7 @@ export function resultPositionLabel(
   const match = resultTag === null ? null : /^(main|variation):(\d+)$/.exec(resultTag);
   const turn = match ? Number(match[2]) : screen.viewTurn;
   const variation = match ? match[1] === 'variation' : screen.viewingVariation;
-  const line = variation ? 'variation' : turn === screen.whatIfTurn ? 'what if' : 'main line';
+  const line = lineWord({ variation, whatIf: turn === screen.whatIfTurn });
   return match && replacement ? `Replacement after turn ${turn - 1} · ${line}` : `Turn ${turn} · ${line}`;
 }
 

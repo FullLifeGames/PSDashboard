@@ -73,7 +73,7 @@ function AppModals({ app }: { app: AppController }) {
   const { replayData } = app.ctx.replay;
   const {
     setsPanelOpen, setSetsPanelOpen, applySetsText, statsP1Info, statsP2Info,
-    editorSide, setEditorSide, saveTeam, missingMoves, hasEdits, resetTeams,
+    editorSide, setEditorSide, saveTeam, missingMoves, hasEdits,
   } = app.ctx.knowledge;
   const { replayGen } = app.ctx.meta;
   const { record, editTeams, planTeams } = app.ctx.newGame;
@@ -112,7 +112,7 @@ function AppModals({ app }: { app: AppController }) {
           format={replayFormatId(replayData)}
           onSave={(info) => onSave(editorSide, info)}
           onClose={() => setEditorSide(null)}
-          onReset={!record && hasEdits ? () => { resetTeams(); setEditorSide(null); } : undefined}
+          onReset={!record && hasEdits ? () => { app.board.resetTeams(); setEditorSide(null); } : undefined}
           missingMoves={missingMoves ? entry => missingMoves(editorSide, entry) : undefined}
         />
       )}

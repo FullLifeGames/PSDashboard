@@ -27,7 +27,11 @@ export const spanPlayedTurns = (span: { startTurn: number; length: number }): nu
 
 export const turnsText = (turns: number): string => (turns === 0 ? 'no turn played' : `${turns} ${turns === 1 ? 'turn' : 'turns'}`);
 
-export const spanTurnsText = (span: { startTurn: number; length: number }): string => turnsText(spanPlayedTurns(span));
+const variationName = (startTurn: number, turns: number): string => `variation from turn ${startTurn} (${turnsText(turns)})`;
+
+export const spanName = (span: { startTurn: number; length: number }): string => variationName(span.startTurn, spanPlayedTurns(span));
+
+export const endedSentence = (startTurn: number, turns: number): string => `The ${variationName(startTurn, turns)} ended:`;
 
 export function turnEntryAt<T extends Partial<TurnEntry>>(history: readonly T[], turnIndex: number): T | null {
   let count = 0;

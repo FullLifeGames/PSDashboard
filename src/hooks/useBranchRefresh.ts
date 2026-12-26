@@ -17,6 +17,9 @@ export interface BranchRefreshRequest {
   history: BranchHistoryEntry[];
   p1Choices: (BranchSlotChoice | null)[];
   p2Choices: (BranchSlotChoice | null)[];
+  /** A saved, imported or reset team, whose moves the pending choices may lack. */
+  edited?: boolean;
+  reset?: boolean;
 }
 
 interface RefreshContext {
@@ -32,7 +35,8 @@ interface RefreshContext {
   branchWindowOpenRef: MutableRefObject<boolean>;
   isCancelled: () => boolean;
   clearRequest: () => void;
-  reportEnded: (notice: string) => void;
+  reportEnded: (notice: string, reset: boolean) => void;
+  dropEmptyVariation: () => void;
   seed?: string;
 }
 
@@ -49,6 +53,7 @@ async function runRefresh(ctx: RefreshContext, request: BranchRefreshRequest) {
         replayHistory: request.history,
         p1Choices: request.p1Choices,
         p2Choices: request.p2Choices,
+        dropUnoffered: request.edited,
         playerNames: [ctx.replayData.players[0], ctx.replayData.players[1]],
         onProgress: ctx.session.reportProgress,
         abort: abortController.signal,
@@ -60,7 +65,9 @@ async function runRefresh(ctx: RefreshContext, request: BranchRefreshRequest) {
       });
       if (outcome?.endedNotice) {
         ctx.branchWindowOpenRef.current = false;
-        ctx.reportEnded(outcome.endedNotice);
+        ctx.reportEnded(outcome.endedNotice, !!request.reset);
+      } else if (outcome?.dropped && request.history.length === 0) {
+        ctx.dropEmptyVariation();
       } else if (!abortController.signal.aborted) {
         ctx.branchWindowOpenRef.current = true;
       }
@@ -90,13 +97,14 @@ export function useBranchRefresh(args: {
   branchWindowOpenRef: MutableRefObject<boolean>;
   request: BranchRefreshRequest | null;
   clearRequest: () => void;
-  reportEnded: (notice: string) => void;
+  reportEnded: (notice: string, reset: boolean) => void;
+  dropEmptyVariation: () => void;
   /** A new game's dice seed; a replay passes none. */
   gameSeed?: string;
 }) {
   const {
     replayData, snapshots, observations, sources, bringOnlyLists, branching, variationStartTurn,
-    startBranch, acquireRuntime, viewTurn, session, branchWindowOpenRef, request, clearRequest, reportEnded, gameSeed,
+    startBranch, acquireRuntime, viewTurn, session, branchWindowOpenRef, request, clearRequest, reportEnded, dropEmptyVariation, gameSeed,
   } = args;
   useEffect(() => {
     if (!request || !replayData) return;
@@ -107,13 +115,13 @@ export function useBranchRefresh(args: {
       bringOnly: refreshTurn > 0 ? bringOnlyLists ?? undefined : undefined,
       session, startBranch, acquireRuntime, branchWindowOpenRef,
       isCancelled: () => cancelled,
-      clearRequest, reportEnded, seed: gameSeed,
+      clearRequest, reportEnded, dropEmptyVariation, seed: gameSeed,
     }, request);
     return () => {
       cancelled = true;
     };
   }, [
     request, replayData, snapshots, observations, sources, bringOnlyLists, branching,
-    variationStartTurn, startBranch, acquireRuntime, viewTurn, session, branchWindowOpenRef, clearRequest, reportEnded, gameSeed,
+    variationStartTurn, startBranch, acquireRuntime, viewTurn, session, branchWindowOpenRef, clearRequest, reportEnded, dropEmptyVariation, gameSeed,
   ]);
 }

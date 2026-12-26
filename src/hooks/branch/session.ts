@@ -2,7 +2,8 @@ import { useCallback } from 'react';
 import type { PokemonSet } from '@pkmn/sim';
 import type { TurnSnapshot } from '@fulllifegames/replay-core';
 import type { ChoiceLockContext, BranchRuntime, BranchSlotChoice, ReconstructParams } from '@fulllifegames/eval-engine';
-import { turnEntryCount, turnsText } from '../../lib/variation-turns';
+import { offeredChoices, type SideChoices } from '../../lib/dock-seed';
+import { endedSentence, playedTurnCount, turnEntryCount } from '../../lib/variation-turns';
 import { replayHistoryEntry, leadHistoryEntry } from './replay-entry';
 import type { BranchEngineModule, BranchHistoryEntry, BranchRefs, BranchSetters, BattleStream } from './shared';
 
@@ -14,6 +15,8 @@ interface StartBranchOptions {
   replayHistory?: BranchHistoryEntry[];
   p1Choices?: (BranchSlotChoice | null)[];
   p2Choices?: (BranchSlotChoice | null)[];
+  /** The teams changed under the choices: one that the rebuilt position does not offer leaves its slot. */
+  dropUnoffered?: boolean;
   playerNames?: [string, string];
   onProgress?: (turn: number, targetTurn: number) => void;
   abort?: AbortSignal;
@@ -110,11 +113,14 @@ async function replayKeptHistory(
   return null;
 }
 
-export interface StartOutcome { endedNotice: string | null }
+export interface StartOutcome {
+  endedNotice: string | null;
+  dropped?: boolean;
+}
 
 
 function endedNoticeFor(startTurn: number, recorded: BranchHistoryEntry[], reason: string): string {
-  return `The variation from turn ${startTurn} (${turnsText(turnEntryCount(recorded))}) ended: ${reason}`;
+  return `${endedSentence(startTurn, turnEntryCount(recorded))} ${reason}`;
 }
 
 async function replayStartHistory(
@@ -129,7 +135,7 @@ async function replayStartHistory(
   }
   const failure = await replayKeptHistory(runtime, branchEngine, historyToReplay, replayedHistory);
   if (!failure) return { replayedHistory, branchError: null, endedNotice: null };
-  if (turnEntryCount(replayedHistory) === 0 && turnEntryCount(historyToReplay) > 0) {
+  if (playedTurnCount(replayedHistory) === 0 && turnEntryCount(historyToReplay) > 0) {
     return { replayedHistory, branchError: null, endedNotice: endedNoticeFor(targetTurn, historyToReplay, failure.error) };
   }
   return {
@@ -143,6 +149,8 @@ interface SessionSetters extends BranchSetters {
   setVariationStartTurn: React.Dispatch<React.SetStateAction<number | null>>;
   setStartSerialized: React.Dispatch<React.SetStateAction<string | null>>;
 }
+
+const choiceCount = (choices: SideChoices): number => [...choices.p1, ...choices.p2].filter(Boolean).length;
 
 function useStartBranch(
   refs: BranchRefs, setters: SessionSetters, clearChoices: () => void,
@@ -183,15 +191,17 @@ function useStartBranch(
       return { endedNotice };
     }
 
-    p1ChoicesRef.current = branchError ? [] : [...(options?.p1Choices ?? [])];
-    p2ChoicesRef.current = branchError ? [] : [...(options?.p2Choices ?? [])];
+    const wanted = { p1: branchError ? [] : [...(options?.p1Choices ?? [])], p2: branchError ? [] : [...(options?.p2Choices ?? [])] };
+    const kept = options?.dropUnoffered ? offeredChoices(wanted, branchEngine.createBranchState(runtime.battleStream, runtime.log, { p1Choices: [], p2Choices: [] })) : wanted;
+    p1ChoicesRef.current = kept.p1;
+    p2ChoicesRef.current = kept.p2;
     setBranching(true);
     setHistory(replayedHistory);
     setVariationStartTurn(targetTurn);
     setStartSerialized(startPosition);
     setExecuteError(branchError);
     updateState(runtime.battleStream);
-    return { endedNotice: null };
+    return { endedNotice: null, dropped: choiceCount(kept) < choiceCount(wanted) };
   }, [clearChoices, loadBranchEngine, updateState, stopBranch, logRef, battleStreamRef, streamsRef, choiceErrorsRef,
     p1ChoicesRef, p2ChoicesRef, startLogLengthRef, setExecuteError, setBranching, setHistory, setVariationStartTurn, setStartSerialized]);
 }

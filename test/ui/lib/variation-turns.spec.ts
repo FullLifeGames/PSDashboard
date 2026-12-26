@@ -8,7 +8,7 @@ import { turnDiceMarks } from '../../../src/lib/branch-dice-marks';
 import { makeBranchSharePayload } from '../../../src/lib/branch-share';
 import { playedFromHistory } from '../../../src/hooks/usePositionPicker';
 import {
-  entriesOfTurns, interludesAfter, isInterlude, playedTurnCount, settledEntryAfterTurns, spanTurnsText, turnEntryAt, turnEntryCount,
+  entriesOfTurns, interludesAfter, isInterlude, playedTurnCount, settledEntryAfterTurns, spanName, turnEntryAt, turnEntryCount,
 } from '../../../src/lib/variation-turns';
 import { replaceVariationMessage } from '../../../src/hooks/useAskReplace';
 import { INTERLUDE_CASES } from '../fixtures/variation-interludes';
@@ -130,8 +130,8 @@ describe('the played turns of a variation', () => {
   });
 
   test('the span of a variation counts alike, and no question or bar says "0 turns"', () => {
-    expect([0, 1, 3].map(length => spanTurnsText({ startTurn: 0, length: length + 1 }))).toEqual(['no turn played', '1 turn', '3 turns']);
-    expect(spanTurnsText({ startTurn: 4, length: 2 })).toBe('2 turns');
+    expect([0, 1, 3].map(length => spanName({ startTurn: 0, length: length + 1 }))).toEqual(['variation from turn 0 (no turn played)', 'variation from turn 0 (1 turn)', 'variation from turn 0 (3 turns)']);
+    expect(spanName({ startTurn: 4, length: 2 })).toBe('variation from turn 4 (2 turns)');
     expect(replaceVariationMessage('Start a new game from turn 0', { startTurn: 0, length: 3 })).toBe('Start a new game from turn 0: replace the existing variation from turn 0 (2 turns)?');
   });
 });

@@ -509,7 +509,7 @@ describe.each(['singles', 'doubles'] as const)('reset to inferred sets, %s', kin
     expect(result.current.effectiveP2Info).toEqual(inferred.p2);
     expect(localStorage.getItem(teamEditsKey(fixture.replayData.id))).toBeNull();
     expect(localStorage.getItem(`ps-replay-interceptor:sets:${fixture.replayData.id}`)).toBeNull();
-    expect(wired.onTeamsEdited).toHaveBeenLastCalledWith({ p1: inferred.p1, p2: inferred.p2 });
+    expect(wired.onTeamsEdited).toHaveBeenLastCalledWith({ p1: inferred.p1, p2: inferred.p2 }, true);
   });
 });
 

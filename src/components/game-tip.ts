@@ -17,6 +17,14 @@ export function idleTip(app: AppController): boolean {
   });
 }
 
+/** The viewed turn while a slot still holds the move the What-if loader put there. */
+export function whatIfTurn(app: AppController): number | null {
+  const pick = app.transients.whatIf;
+  if (!pick || pick.turn !== app.board.timeline.viewTurn) return null;
+  const held = app.ctx.branch.simState?.[`${pick.side}Choices`][pick.slot];
+  return held?.kind === 'move' && held.moveId === pick.moveId ? pick.turn : null;
+}
+
 export function variationPanelOpen(app: AppController): boolean {
   return (app.ctx.branch.branching || app.board.timeline.variationSpan !== null) && !idleTip(app);
 }

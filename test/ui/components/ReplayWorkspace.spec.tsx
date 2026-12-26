@@ -141,6 +141,22 @@ describe('ReplayWorkspace: the kept variation', () => {
     await waitFor(() => expect(bar()).toBeNull());
   }, 180_000);
 
+  test.each([['singles', 2], ['doubles', 1]] as const)('%s: a kept variation whose first turn no set can play ends on Restore, and its own bar says so', async (kind, start) => {
+    const replay = replayData(kind);
+    const unknown = Array.from({ length: kind === 'doubles' ? 2 : 1 }, () => move('Sacred Sword'));
+    keepVariation(replay.id, {
+      version: 1, startTurn: start, entries: [{ turnNumber: start, kind: 'turn', p1SlotChoices: unknown, p2SlotChoices: unknown }],
+      turns: 1, updatedAt: 0, logLength: replay.log.length, tipHp: '',
+    });
+    await mountLoaded(kind);
+    await userEvent.click(screen.getByRole('button', { name: 'Restore variation' }));
+    await waitFor(() => expect(bar()).toHaveTextContent(`The variation from turn ${start} (1 turn) ended:`), { timeout: 60_000 });
+    expect(bar()).toHaveTextContent('With other sets, Restore variation plays it again.');
+    expect(screen.getAllByText(/The variation from turn/)).toHaveLength(1);
+    expect(document.body).not.toHaveTextContent('is still here');
+    expect(loadKeptVariation(replay.id)).not.toBeNull();
+  }, 120_000);
+
   test('Discard on the bar asks first, then deletes', async () => {
     keep(2);
     const { replay } = await mountLoaded('singles');
