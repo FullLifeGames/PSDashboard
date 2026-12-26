@@ -95,6 +95,6 @@ export async function startNewGame(params: StartParams): Promise<NewGameRecord> 
   const players: [string, string] = [params.names[0].trim() || 'Player 1', params.names[1].trim() || 'Player 2'];
   const engine = await import('../lazy/branch-engine');
   await engine.loadSimMods(params.format);
-  const start = await engine.startGameLog({ format: params.format, p1Team: p1.sets, p2Team: p2.sets, playerNames: players, seed, fillAbilities: true });
+  const start = await engine.startGameLog({ format: params.format, p1Team: p1.sets, p2Team: p2.sets, playerNames: players, seed, fillBlanks: true });
   return newGameRecord({ start, formatName: params.formatName, players, seed });
 }

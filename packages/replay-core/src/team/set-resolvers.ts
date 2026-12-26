@@ -82,10 +82,12 @@ function fallbackSpreadFor(usageSet: SpeciesUsageSet | null, smogonSet: SmogonSe
 // A sheet that shows no EVs leaves them unknown, not zero: a solved spread comes before the usage fallback;
 // the sheet's nature and IVs stay.
 function sheetSpread(
-  userMatch: PokemonSet, edited: EditedFields, fallbackSpread: FallbackSpread, pinnedNature: string, inferred?: SpreadCandidate,
+  userMatch: PokemonSet, edited: EditedFields, fallbackSpread: FallbackSpread, pinnedNature: string, inferred: SpreadCandidate | undefined, budget: EvBudget,
 ): { nature: PokemonSet['nature']; evs: PokemonSet['evs']; ivs: PokemonSet['ivs'] } {
   const solvedEvs = inferred && inferred.origin !== 'prior' && spreadOfNature(inferred, pinnedNature) ? inferred.evs : undefined;
-  const matchEvs = hasNonZeroEvs(userMatch.evs) ? userMatch.evs : solvedEvs || fallbackSpread?.evs || userMatch.evs;
+  // A set without EVs starts where the server starts it (Gens 1 and 2: 252 in every stat).
+  const unnamed = userMatch.evs ?? (budget.start > 0 ? evsOfSet(undefined, budget) : undefined);
+  const matchEvs = hasNonZeroEvs(userMatch.evs) ? userMatch.evs : solvedEvs || fallbackSpread?.evs || unnamed;
   return {
     nature: (edited.editedNature || userMatch.nature || fallbackSpread?.nature || 'Hardy') as PokemonSet['nature'],
     evs: edited.editedEvs || matchEvs,
@@ -101,6 +103,7 @@ export function buildSheetSet(
   usageSet: SpeciesUsageSet | null,
   smogonSet: SmogonSet,
   inferred?: SpreadCandidate,
+  budget: EvBudget = evBudget(''),
 ): PokemonSet {
   const hasManualMoves = info.moves.some(move => move.source === 'manual');
   const infoMoveNames = info.moves.map(move => move.name);
@@ -108,7 +111,7 @@ export function buildSheetSet(
     ? mergeMoveLists(userMatch.moves, infoMoveNames)
     : mergeMoveLists(infoMoveNames, userMatch.moves);
   const pinned = edited.editedNature || userMatch.nature;
-  const spread = sheetSpread(userMatch, edited, fallbackSpreadFor(usageSet, smogonSet, pinned), pinned, inferred);
+  const spread = sheetSpread(userMatch, edited, fallbackSpreadFor(usageSet, smogonSet, pinned), pinned, inferred, budget);
   return {
     ...userMatch,
     moves: moves.length > 0 ? moves : userMatch.moves,
