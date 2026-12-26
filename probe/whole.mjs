@@ -1,0 +1,28 @@
+// node whole.mjs <minutes> <family:id:form,form,...> ... : whole Analyze games in the app, the forms of a game in turn on one runner; the first base run keeps its line jobs.
+import { appendFileSync, copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { spawn } from 'node:child_process'; import { createRequire } from 'node:module'; import { createHash } from 'node:crypto'; import { gzipSync } from 'node:zlib';
+const C = process.cwd(), O = `${import.meta.dirname}/out`, PORT = { base: 5953, d: 5954 }; const { chromium } = createRequire(`${C}/package.json`)('@playwright/test'); const { installHermeticRoutes } = await import(`${C}/test/e2e-feedback/hermetic.ts`);
+const [minutes, ...plan] = process.argv.slice(2); const stop = Date.now() + 60_000 * Number(minutes); const TREES = { base: process.env.BASE, d: C };
+const cacheName = url => url.replace(/[^a-z0-9]+/gi, '-').slice(0, 80) + '-' + createHash('sha1').update(url).digest('hex').slice(0, 12) + '.json';
+const cpu = () => { let ticks = 0; for (const p of readdirSync('/proc').filter(n => /^\d+$/.test(n))) try { const cmd = readFileSync(`/proc/${p}/cmdline`, 'utf8'); if (!/chrom|headless/i.test(cmd)) continue; const s = readFileSync(`/proc/${p}/stat`, 'utf8'); const f = s.slice(s.lastIndexOf(')') + 2).split(' '); ticks += Number(f[11]) + Number(f[12]); } catch { /* gone */ } return ticks / 100; };
+const servers = Object.entries(TREES).map(([form, cwd]) => spawn('node', [`${cwd}/node_modules/vite/bin/vite.js`, '--port', String(PORT[form]), '--strictPort', '--host', '127.0.0.1'], { cwd, stdio: 'ignore' })); let code = 0;
+for (const port of Object.values(PORT)) for (let i = 0; ; i++) { try { await fetch(`http://127.0.0.1:${port}/`); break; } catch { if (i > 120) throw new Error('no server'); await new Promise(r => setTimeout(r, 500)); } }
+for (const item of plan) { const [family, id, forms] = item.split(':'); const own = existsSync(`${C}/test/e2e-feedback/fixtures/${id}.json`); if (!own) copyFileSync(`${C}/.fit-corpus/${id}.json`, `${C}/test/e2e-feedback/fixtures/${id}.json`);
+  let run = 0; for (const form of forms.split(',')) { if (Date.now() > stop) break; run += 1; const notes = []; let browser; try {
+    browser = await chromium.launch({ headless: true }); const page = await (await browser.newContext({ baseURL: `http://127.0.0.1:${PORT[form]}` })).newPage(); page.on('pageerror', e => notes.push(String(e).slice(0, 300)));
+    const log = await installHermeticRoutes(page, id);
+    if (!own || process.env.CORPUS) for (const host of ['https://data.pkmn.cc', 'https://pkmn.github.io/smogon/data']) await page.route(`${host}/**`, route => { const path = `${C}/.smogon-cache/${cacheName(route.request().url())}`; if (!existsSync(path)) return route.fallback(); const e = JSON.parse(readFileSync(path, 'utf8')); return 'payload' in e ? route.fulfill({ status: e.status, contentType: 'application/json', body: JSON.stringify(e.payload) }) : route.fulfill({ status: 404, body: '' }); });
+    await page.addInitScript(() => localStorage.setItem('ps-replay-interceptor:perf', '1'));
+    await page.goto(`/?replay=${id}`); await page.locator('.ps-main-right .ps-eval-panel button', { hasText: 'Analyze game' }).click({ timeout: 120_000 });
+    const t = Date.now(), c0 = cpu(); let sweep = 0, since = 0, at1 = 0;
+    for (;;) { await new Promise(r => setTimeout(r, 200)); const s = await page.evaluate(() => ({ running: window.__psDebug?.graph?.running, analyses: !!window.__psDebug?.analyses, early: window.__psEarlyLines, now: performance.now(), perf: !!window.__EVAL_PERF__ }));
+      if (!sweep && s.running === false && s.perf) { sweep = (Date.now() - t) / 1000; at1 = s.now; since = Date.now(); }
+      if (sweep && s.analyses && s.early && !s.early.active && (s.early.total === s.early.done) && Date.now() - since > 1500) break;
+      if (sweep && s.analyses && s.early && !s.early.active && Date.now() - since > 60_000) { notes.push(`stage ended at ${s.early.done} of ${s.early.total}`); break; }
+      if (Date.now() - t > 4_800_000) throw new Error('timeout'); }
+    const wall = (Date.now() - t) / 1000, used = cpu() - c0; const dump = await page.evaluate(() => ({ perf: window.__EVAL_PERF__, analyses: window.__psDebug.analyses, results: window.__psDebug.graph.results, lines: window.__lines ?? [], early: window.__psEarlyLines }));
+    const plain = JSON.stringify(dump.results.map(r => r && { ...r, lines: undefined, staticPicks: undefined })); const jobs = dump.lines;
+    const row = { family, id, form, run, wall, sweep, cpu: used, turns: dump.results.length, early: dump.early, jobs: jobs.length, jobMs: Math.round(jobs.reduce((s, j) => s + j.ms, 0)), passJobs: jobs.filter(j => j.at > at1).length, passMs: Math.round(jobs.filter(j => j.at > at1).reduce((s, j) => s + j.ms, 0)), hash: createHash('sha1').update(plain).digest('hex').slice(0, 12), lineHash: createHash('sha1').update(JSON.stringify(jobs.map(j => j.lines))).digest('hex').slice(0, 12), misses: log.smogonMisses.length, violations: log.violations.length, notes };
+    appendFileSync(`${O}/whole.jsonl`, JSON.stringify(row) + '\n'); console.log(JSON.stringify(row));
+    if (form === "base" && !existsSync(`${O}/jobs-${family}-${id}.json.gz`)) writeFileSync(`${O}/jobs-${family}-${id}.json.gz`, gzipSync(JSON.stringify({ family, id, analyses: dump.analyses, at1, jobs: jobs.map(j => ({ ...j, pass: j.at > at1 })) })));
+  } catch (e) { console.log(id, form, String(e).slice(0, 400), notes.slice(0, 5)); appendFileSync(`${O}/fail.jsonl`, JSON.stringify({ id, form, error: String(e).slice(0, 400), notes }) + '\n'); code = 1; } finally { await browser?.close(); } } }
+servers.forEach(server => server.kill()); process.exit(code);
