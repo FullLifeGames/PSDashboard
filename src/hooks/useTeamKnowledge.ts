@@ -5,6 +5,7 @@ import {
   type SpeedOrderObservation, type SpreadCandidate, applyPastedTeam, applyInferredSpreads, enrichTeamInfos,
   applyTeamSheetToInfo, enrichPokemonInfo, inferReplayFormatId, withStandIns, type PastedSet,
 } from '@fulllifegames/replay-core';
+import { isGameId } from '../lib/new-game/record';
 import { loadImportPools, parseSetsImport, validateSetsImport, type ImportGame } from '../lib/sets-io';
 import type { EditorPools } from '../lib/team-editor';
 import { buildSensitivityTargets, fingerprintWithSets, guessedSetsDigest } from '../lib/team-knowledge';
@@ -147,8 +148,10 @@ export function useTeamKnowledge(inputs: TeamKnowledgeInputs) {
   const edits = useTeamEdits(replayData?.id, p1Info, opponentInfo);
   const { hpResolverFor, replayGenNumber } = useHpResolver(replayData, hpEvidence, usageStats);
   const sheetTeams = useSheetTeams(replayData);
+  const game = !!replayData && isGameId(replayData.id);
 
   const enriched = useMemo(() => {
+    if (game) return { p1: p1Info, p2: opponentInfo };
     const empty = { pokemon: [] };
     const inferred = { p1: p1Info ?? empty, p2: opponentInfo ?? empty };
     const randomSets = setAssumptions.assumptions?.randomSets;
@@ -156,9 +159,9 @@ export function useTeamKnowledge(inputs: TeamKnowledgeInputs) {
     const both = enrichTeamInfos(sized, usageStats.stats, setAssumptions.assumptions,
       { p1: hpResolverFor('p1'), p2: hpResolverFor('p2') }, itemJudge ?? undefined);
     return { p1: p1Info ? both.p1 : null, p2: opponentInfo ? both.p2 : null };
-  }, [replayData, p1Info, opponentInfo, usageStats.stats, setAssumptions.assumptions, paste.pastedSets, hpResolverFor, itemJudge]);
+  }, [replayData, p1Info, opponentInfo, usageStats.stats, setAssumptions.assumptions, paste.pastedSets, hpResolverFor, itemJudge, game]);
 
-  const effectiveP1Info = useMemo(() => edits.editedP1Info ?? withPaste(enriched.p1, paste.pastedSets), [edits.editedP1Info, enriched, paste.pastedSets]);
+  const effectiveP1Info = useMemo(() => edits.editedP1Info ?? withPaste(enriched.p1, game ? null : paste.pastedSets), [edits.editedP1Info, enriched, paste.pastedSets, game]);
 
   const effectiveP2Info = useMemo(() => edits.editedP2Info ?? enriched.p2, [edits.editedP2Info, enriched]);
 
@@ -167,7 +170,7 @@ export function useTeamKnowledge(inputs: TeamKnowledgeInputs) {
     effectiveP1Info, effectiveP2Info, usageStats, setAssumptions, replayWorker,
   });
 
-  const stats = useTeamStats({ replayData, effectiveP1Info, effectiveP2Info, sheetTeams, solvedSpreads, getInferredSpreads, usageStats, setAssumptions, hpResolverFor });
+  const stats = useTeamStats({ game, replayData, effectiveP1Info, effectiveP2Info, sheetTeams, solvedSpreads, getInferredSpreads, usageStats, setAssumptions, hpResolverFor });
   const { applySetsText, loadPools } = useSetsIO({
     replayData, p1Info, opponentInfo, effectiveP1Info, effectiveP2Info, replayGenNumber,
     shownP1Info: stats.statsP1Info, shownP2Info: stats.statsP2Info,
@@ -247,6 +250,7 @@ function settleMovesUnderSolvedItem(
 }
 
 function useTeamStats(args: {
+  game: boolean;
   replayData: ReplayData | null;
   effectiveP1Info: OpponentTeamInfo | null;
   effectiveP2Info: OpponentTeamInfo | null;
@@ -257,18 +261,18 @@ function useTeamStats(args: {
   setAssumptions: ReturnType<typeof useSmogonSetAssumptions>;
   hpResolverFor: ReturnType<typeof useHpResolver>['hpResolverFor'];
 }) {
-  const { replayData, effectiveP1Info, effectiveP2Info, sheetTeams, solvedSpreads, getInferredSpreads, usageStats, setAssumptions, hpResolverFor } = args;
+  const { game, replayData, effectiveP1Info, effectiveP2Info, sheetTeams, solvedSpreads, getInferredSpreads, usageStats, setAssumptions, hpResolverFor } = args;
   const statsInfoOf = useCallback((
     side: 'p1' | 'p2', effective: OpponentTeamInfo | null, sheet: PokemonSet[] | null,
     spreads: Map<string, SpreadCandidate> | null,
   ) => {
-    if (!effective) return null;
+    if (!effective || game) return effective;
     const withSheet = applyTeamSheetToInfo(effective, sheet);
     const shown = applyInferredSpreads(withSheet, side, spreads);
     const hpResolver = hpResolverFor(side);
     return settleMovesUnderSolvedItem(shown, withSheet,
       pokemon => enrichPokemonInfo(pokemon, usageStats.stats, setAssumptions.assumptions, hpResolver));
-  }, [usageStats.stats, setAssumptions.assumptions, hpResolverFor]);
+  }, [usageStats.stats, setAssumptions.assumptions, hpResolverFor, game]);
   const statsP1Info = useMemo(() => statsInfoOf('p1', effectiveP1Info, sheetTeams.p1, solvedSpreads), [statsInfoOf, effectiveP1Info, sheetTeams, solvedSpreads]);
   const statsP2Info = useMemo(() => statsInfoOf('p2', effectiveP2Info, sheetTeams.p2, solvedSpreads), [statsInfoOf, effectiveP2Info, sheetTeams, solvedSpreads]);
   const sensitivityTargetsFor = useCallback(async (side: 'p1' | 'p2'): Promise<SensitivityTarget[]> => {
