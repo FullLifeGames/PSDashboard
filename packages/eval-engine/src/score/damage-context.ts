@@ -20,6 +20,7 @@ export interface Body extends Muted {
   beside: Body[] | null;
   factKeys: Map<number, string>;
   halves: { user?: string; foe?: string };
+  priorities?: Map<string, number>;
   aims?: string;
   raisesFirst?: boolean;
   meetsFirst?: boolean;
