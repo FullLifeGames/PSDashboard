@@ -48,7 +48,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, auto: false, autoAnalyze: false, tera: 'auto' as const };
+const matrixPrefs = { depth: 1 as const, samples: 1 as const, mode: 'matrix' as const, autoAnalyze: false, tera: 'auto' as const };
 
 describe('useEvaluation preferences', () => {
   test('defaults, sanitized restore from storage (an old Follow flag is dropped), and persistence', () => {
