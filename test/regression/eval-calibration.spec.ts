@@ -1238,8 +1238,19 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * (release/time2/, 10 other runs of 10 games in eight states, geometric mean,
  * each against 1.2.3): before the damage work -1 %, with #373 +12, #377 and
  * #379 +12, #383 +15, #390 to #393 +21, #394 +25, the release +29. The
- * simulator does the same work as before; the static evaluation is slower. The
- * speed step that follows this reading: TODO-S22.
+ * simulator does the same work as before; the static evaluation is slower.
+ * The speed step after this reading (#405, r94-speed, 80e73763 to ffea9c2b)
+ * asks each question of the damage rules once per board or seat instead of once
+ * per pair, lists the options of a tree node when the tree steps into it, skips
+ * sweep cells no table weighs and keeps the static of a forced switch's trial
+ * for the leaf behind it. The same 30 games again (release/time3/), 1.2.3
+ * against the release branch with it: singles +16.6 % (76 s a game), Doubles OU
+ * +14.4 (215), VGC +18.4 (158), Champions OU +2.8 (56), Champions VGC +21.5
+ * (108); all games together +15.7 % where they read +29.3. Lossless (D4): 40,000
+ * positions of 2,888 boards and 142 whole searches equal to the last bit; the
+ * 838 rows of the main bank equal r94-g, holdout-championsvgcmc and
+ * holdout-doublesou2 equal r94-k, and the 12 dumps of three feedback runs equal
+ * those of r94-g (r94-fast, ffea9c2b).
  *
  * MEASURED, NOT TAKEN.
  * #387, the average hit (0.925 of the top roll, 7bdb982c, branch r94-mean): on
