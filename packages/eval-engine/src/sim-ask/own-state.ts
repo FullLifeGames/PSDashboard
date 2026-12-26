@@ -1,5 +1,5 @@
 import type { Battle, Pokemon } from '@pkmn/sim';
-import { onCopy, queuePlace } from './action-order.ts';
+import { onCopy, queuePlaces } from './action-order.ts';
 import { copyOf, FixedDice } from './copy.ts';
 import { guarded } from './guard.ts';
 import { callHandler } from './handler.ts';
@@ -46,8 +46,9 @@ function putsToSleep(dex: Dex, moveId: string): boolean {
 }
 
 export function queuesAhead(battle: Battle, foe: Pokemon, foeMove: string, body: Pokemon, moveId: string): boolean {
+  const [aheadAt, behindAt] = [queuePlaces(battle, foe, foeMove), queuePlaces(battle, body, moveId)];
   return [false, true].some(chance => {
-    const [ahead, behind] = [queuePlace(battle, foe, foeMove, chance), queuePlace(battle, body, moveId, chance)];
+    const [ahead, behind] = [aheadAt(chance), behindAt(chance)];
     return ahead.priority > behind.priority || (ahead.priority === behind.priority && ahead.speed >= behind.speed);
   });
 }
