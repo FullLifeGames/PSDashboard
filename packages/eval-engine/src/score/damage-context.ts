@@ -1,4 +1,4 @@
-import type { Battle, ID, Pokemon, StatIDExceptHP } from '@pkmn/sim';
+import type { Battle, ID, Pokemon, Side, StatIDExceptHP } from '@pkmn/sim';
 import { damageHooks, FACT, SPEAKS, type DamageHooks, type DamageModifiers, type Hook, type Seat, type Speaker } from './damage-hooks.ts';
 import { goesWithHit, isGrounded, mutedOf, type Muted } from './grounding.ts';
 import type { ExpectedHit, PairThreat } from './threat.ts';
@@ -12,18 +12,28 @@ interface Part { speaks: number; marks: Voice[]; hooks: { voice: Voice; hook: Ho
 /** Grounded with its item, and against a hit once a first one has taken it: plain, and with the ability silenced. */
 export interface Grounded { plain: boolean; silenced: boolean; struck: boolean; struckSilenced: boolean }
 
+interface Stand { beside: Body[]; user: Part | undefined; foe: Part | undefined }
+
+interface Said { own: Part; beside: Part; hooked: boolean; speaks: number; user: number; foe: number; tails: string[] }
+
 export interface Body extends Muted {
   tera: string | undefined;
-  grounded?: Grounded;
+  index: number;
+  id: string | undefined;
+  pairs: (Pair | undefined)[];
+  grounded: Grounded | undefined;
   voices: Voice[];
-  parts: Partial<Record<Seat, Part>>;
-  beside: Body[] | null;
-  factKeys: Map<number, string>;
-  halves: { user?: string; foe?: string };
-  priorities?: Map<string, number>;
-  aims?: string;
-  raisesFirst?: boolean;
-  meetsFirst?: boolean;
+  stand: Stand | undefined;
+  user: Said | undefined;
+  foe: Said | undefined;
+  asUser: string | undefined;
+  asFoe: string | undefined;
+  slots: Pokemon['moveSlots'] | undefined;
+  plain: boolean | undefined;
+  priorities: Map<string, number> | undefined;
+  aims: string | undefined;
+  raisesFirst: boolean | undefined;
+  meetsFirst: boolean | undefined;
 }
 
 export interface FirstAnswer { share: number; guards: boolean; toll: number }
@@ -31,18 +41,23 @@ export interface FirstAnswer { share: number; guards: boolean; toll: number }
 export interface Pair {
   user: Body;
   foe: Body;
-  parts: Part[];
   speaks: number;
   suffix: string;
-  id?: string;
-  question?: object;
-  answers?: Map<string, DamageModifiers>;
-  typeMods?: Map<string, number | null>;
-  threat?: PairThreat;
-  expected?: ExpectedHit;
-  now?: Map<string, number>;
-  firsts?: Map<string, FirstAnswer | null>;
+  parts: Part[] | undefined;
+  id: string | undefined;
+  question: object | undefined;
+  answers: Map<string, DamageModifiers> | undefined;
+  typeMods: Map<string, number | null> | undefined;
+  threat: PairThreat | undefined;
+  expected: ExpectedHit | undefined;
+  now: Map<string, number> | undefined;
+  firsts: Map<string, FirstAnswer | null> | undefined;
 }
+
+const pairOf = (user: Body, foe: Body, speaks: number, suffix: string, parts?: Part[]): Pair => ({
+  user, foe, speaks, suffix, parts, id: undefined, question: undefined, answers: undefined, typeMods: undefined, threat: undefined,
+  expected: undefined, now: undefined, firsts: undefined,
+});
 
 const SILENT: Part = { speaks: 0, marks: [], hooks: [], modifiers: [], user: 0, foe: 0, key: '' };
 
@@ -80,7 +95,8 @@ export class DamageContext {
   private readonly swapped = new Map<string, StatIDExceptHP>();
   private version = -1;
   private readonly bodies = new Map<Pokemon, Body>();
-  private readonly pairs = new Map<Pokemon, Map<Pokemon, Pair>>();
+  private readonly benches = new Map<Side, Stand>();
+  private read = 0;
 
   constructor(battle: Battle) {
     this.battle = battle;
@@ -119,7 +135,12 @@ export class DamageContext {
     const known = this.bodies.get(mon);
     if (known && known.tera === mon.terastallized) return known;
     const { dex } = this.battle;
-    const body: Body = { ...mutedOf(mon), tera: mon.terastallized, voices: [], parts: {}, beside: null, factKeys: new Map(), halves: {} };
+    const { abilityMuted, itemMuted } = mutedOf(mon);
+    const body: Body = {
+      mon, abilityMuted, itemMuted, tera: mon.terastallized, index: this.read++, id: undefined, pairs: [], grounded: undefined, voices: [], stand: undefined,
+      user: undefined, foe: undefined, asUser: undefined, asFoe: undefined, slots: undefined, plain: undefined, priorities: undefined, aims: undefined,
+      raisesFirst: undefined, meetsFirst: undefined,
+    };
     const add = (entry: object, state: object): void => {
       const speaker = this.hooks.speakerOf(entry);
       if (speaker) body.voices.push({ speaker, holder: body, state: state as State });
@@ -133,11 +154,19 @@ export class DamageContext {
 
   /** The living bodies beside one; a benched body takes the first free slot of its side, else the first. */
   beside(body: Body): Body[] {
-    if (body.beside) return body.beside;
-    const { active } = body.mon.side;
-    const free = active.findIndex(other => !stands(other));
-    const slot = body.mon.isActive ? active.indexOf(body.mon) : Math.max(free, 0);
-    return body.beside = active.filter((other, index) => index !== slot && stands(other)).map(other => this.body(other));
+    return this.stand(body).beside;
+  }
+
+  private stand(body: Body): Stand {
+    if (body.stand) return body.stand;
+    const { isActive, side } = body.mon;
+    const bench = isActive ? undefined : this.benches.get(side);
+    if (bench) return body.stand = bench;
+    const { active } = side;
+    const slot = isActive ? active.indexOf(body.mon) : Math.max(active.findIndex(other => !stands(other)), 0);
+    body.stand = { beside: active.filter((other, index) => index !== slot && stands(other)).map(other => this.body(other)), user: undefined, foe: undefined };
+    if (!isActive) this.benches.set(side, body.stand);
+    return body.stand;
   }
 
   private partOf(voices: readonly Voice[], seat: Seat): Part {
@@ -160,74 +189,62 @@ export class DamageContext {
       if (holder && (seat === 'userAlly' || seat === 'foeAlly')) key += `@${holder.mon.item}@${holder.mon.baseSpecies.id}`;
       for (const name of speaker.state) key += `,${name}=${String(state[name])}`;
     }
-    if (part !== SILENT) part.key = this.hooks.shortOf(key);
+    if (part !== SILENT) part.key = key;
     return part;
   }
 
-  private part(body: Body, seat: 'user' | 'foe'): Part {
-    return body.parts[seat] ??= this.partOf(body.voices, seat);
-  }
-
-  private besidePart(body: Body, seat: 'userAlly' | 'foeAlly'): Part {
-    return body.parts[seat] ??= this.partOf(this.beside(body).flatMap(ally => ally.voices), seat);
+  private said(body: Body, seat: 'user' | 'foe'): Said {
+    if (body[seat]) return body[seat];
+    const stand = this.stand(body);
+    const own = this.partOf(body.voices, seat);
+    const beside = stand[seat] ??= stand.beside.length === 0 ? SILENT : this.partOf(stand.beside.flatMap(ally => ally.voices), `${seat}Ally`);
+    return body[seat] = {
+      own, beside, hooked: own.hooks.length + beside.hooks.length > 0, speaks: own.speaks | beside.speaks, user: own.user | beside.user, foe: own.foe | beside.foe,
+      tails: [],
+    };
   }
 
   private refresh(): void {
     this.version = this.hooks.version;
-    this.pairs.clear();
     for (const body of this.bodies.values()) {
-      body.parts = {};
-      body.factKeys.clear();
+      body.pairs = [];
+      body.user = body.foe = undefined;
+      if (body.stand) body.stand.user = body.stand.foe = undefined;
     }
     const rooms = this.rooms && this.hooks.rooms.filter(id => id in this.battle.field.pseudoWeather).join();
-    this.sky = this.weather || this.terrain || rooms ? this.hooks.shortOf(`${this.weather}/${this.terrain}/${rooms}`) : '';
+    this.sky = this.weather || this.terrain || rooms ? `${this.weather}/${this.terrain}/${rooms}` : '';
     this.field = this.fieldVoices.length ? this.partOf(this.fieldVoices, 'field') : SILENT;
   }
 
   pair(attacker: Pokemon, defender: Pokemon): Pair {
     if (this.version !== this.hooks.version) this.refresh();
-    let row = this.pairs.get(attacker);
-    if (!row) this.pairs.set(attacker, row = new Map());
-    const known = row.get(defender);
-    if (known && known.user.tera === attacker.terastallized && known.foe.tera === defender.terastallized) return known;
-    const pair = this.readPair(this.body(attacker), this.body(defender));
-    row.set(defender, pair);
-    return pair;
+    const [user, foe] = [this.body(attacker), this.body(defender)];
+    return user.pairs[foe.index] ??= this.readPair(user, foe);
   }
 
   withVolatile(pair: Pair, id: ID): Pair {
     const speaker = this.hooks.speakerOf(this.battle.dex.conditions.getByID(id));
     if (!speaker) return pair;
     const { user, foe } = pair;
-    return { user, foe, speaks: pair.speaks | SPEAKS.damage, suffix: '', parts: [...pair.parts, this.partOf([{ speaker, holder: user, state: {} }], 'user')] };
+    return pairOf(user, foe, pair.speaks | SPEAKS.damage, '', [...this.partsOf(pair), this.partOf([{ speaker, holder: user, state: {} }], 'user')]);
   }
 
-  half(mon: Pokemon, seat: 'user' | 'foe', print: () => string): string {
-    return this.body(mon).halves[seat] ??= this.hooks.shortOf(print());
-  }
-
-  suffix(attacker: Pokemon, defender: Pokemon): string {
-    return this.pair(attacker, defender).suffix;
+  partsOf(pair: Pair): Part[] {
+    if (pair.parts) return pair.parts;
+    const [user, foe] = [this.said(pair.user, 'user'), this.said(pair.foe, 'foe')];
+    return pair.parts = [user.own, foe.own, user.beside, foe.beside, this.field];
   }
 
   private readPair(user: Body, foe: Body): Pair {
-    const parts = [this.part(user, 'user'), this.part(foe, 'foe'), this.besidePart(user, 'userAlly'), this.besidePart(foe, 'foeAlly'), this.field];
-    const pair: Pair = { user, foe, parts, speaks: parts.reduce((all, part) => all | part.speaks, 0), suffix: '' };
-    if (!parts.some(part => part.hooks.length)) return pair;
-    let [key, userReads, foeReads] = [`#${this.sky}`, 0, 0];
-    for (const part of parts) {
-      key += `.${part.key}`;
-      userReads |= part.user;
-      foeReads |= part.foe;
-    }
-    pair.suffix = `${key}.${this.bodyKey(user, userReads)}.${this.bodyKey(foe, foeReads)}`;
-    return pair;
+    const { field } = this;
+    const [by, on] = [this.said(user, 'user'), this.said(foe, 'foe')];
+    const suffix = by.hooked || on.hooked || field.hooks.length > 0
+      ? `#${this.tail(user, 'user', by, by.user | on.user | field.user)}.${this.tail(foe, 'foe', on, by.foe | on.foe | field.foe)}` : '';
+    return pairOf(user, foe, by.speaks | on.speaks | field.speaks, suffix);
   }
 
-  private bodyKey(body: Body, facts: number): string {
-    let key = body.factKeys.get(facts);
-    if (key === undefined) body.factKeys.set(facts, key = this.hooks.shortOf(this.printBody(body, facts)));
-    return key;
+  private tail(body: Body, seat: 'user' | 'foe', { own, beside, tails }: Said, facts: number): string {
+    return tails[facts] ??= this.hooks.shortOf(`${seat === 'user' ? `${this.sky}|${this.field.key}` : ''}|${own.key}|${beside.key}|${this.printBody(body, facts)}`);
   }
 
   private printBody(body: Body, facts: number): string {
