@@ -45,6 +45,40 @@ export interface Node {
   children: Map<number, Node>;
 }
 
+type Lists = Pick<Node, 'p1Options' | 'p2Options' | 'p1N' | 'p1W' | 'p2N' | 'p2W' | 'p1Order' | 'p2Order'>;
+
+class DecisionNode implements Node {
+  readonly kind = 'decision';
+  readonly position: SimPosition;
+  readonly boundary: boolean;
+  readonly ended: boolean;
+  readonly value: number;
+  visits = 0;
+  readonly children = new Map<number, Node>();
+  private readonly read: () => Lists;
+  private lists: Lists | null = null;
+
+  constructor(position: SimPosition, value: number, boundary: boolean, read: () => Lists) {
+    this.position = position;
+    this.boundary = boundary;
+    this.ended = positionBattle(position).ended;
+    this.value = value;
+    this.read = read;
+  }
+
+  private open(): Lists { return this.lists ??= this.read(); }
+  get p1Options() { return this.open().p1Options; }
+  get p2Options() { return this.open().p2Options; }
+  get p1N() { return this.open().p1N; }
+  get p1W() { return this.open().p1W; }
+  get p2N() { return this.open().p2N; }
+  get p2W() { return this.open().p2W; }
+  get p1Order() { return this.open().p1Order; }
+  get p2Order() { return this.open().p2Order; }
+}
+
+const zeros = ({ length }: { length: number }): number[] => new Array<number>(length).fill(0);
+
 export function makeNode(
   position: SimPosition,
   tera: TeraAllowance,
@@ -56,27 +90,17 @@ export function makeNode(
   given?: RootList,
 ): Node {
   const battle = positionBattle(position);
-  const ended = battle.ended;
-  const shared = { tera, sleepClause, played: keepPlayed, root, cache: matchupCache };
-  const p1Options = ended ? [] : searchOptions(position, 'p1', { ...shared, keep: keepPlayed?.p1Slots, given: given?.p1 });
-  const p2Options = ended ? [] : searchOptions(position, 'p2', { ...shared, keep: keepPlayed?.p2Slots, given: given?.p2 });
-  return {
-    kind: 'decision',
-    position,
-    ended,
-    boundary,
-    value: leafValue(battle, matchupCache),
-    p1Options,
-    p2Options,
-    p1N: new Array(p1Options.length).fill(0),
-    p1W: new Array(p1Options.length).fill(0),
-    p2N: new Array(p2Options.length).fill(0),
-    p2W: new Array(p2Options.length).fill(0),
-    p1Order: hintOrder(ended || p1Options.length === 0 ? [] : optionHints(position, 'p1', p1Options)),
-    p2Order: hintOrder(ended || p2Options.length === 0 ? [] : optionHints(position, 'p2', p2Options)),
-    visits: 0,
-    children: new Map(),
-  };
+  const list = (side: 'p1' | 'p2'): ChoiceOption[] => (battle.ended ? [] : searchOptions(position, side, {
+    tera, sleepClause, played: keepPlayed, root, cache: matchupCache, keep: keepPlayed?.[`${side}Slots`], given: given?.[side],
+  }));
+  const order = (side: 'p1' | 'p2', options: ChoiceOption[]): number[] => hintOrder(options.length === 0 ? [] : optionHints(position, side, options));
+  return new DecisionNode(position, leafValue(battle, matchupCache), boundary, () => {
+    const [p1Options, p2Options] = [list('p1'), list('p2')];
+    return {
+      p1Options, p2Options, p1N: zeros(p1Options), p1W: zeros(p1Options), p2N: zeros(p2Options), p2W: zeros(p2Options),
+      p1Order: order('p1', p1Options), p2Order: order('p2', p2Options),
+    };
+  });
 }
 
 export function pick(n: number[], w: number[], visits: number, maximize: boolean, order: number[]): number {
