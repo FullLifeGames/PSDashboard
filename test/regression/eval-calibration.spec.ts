@@ -935,15 +935,17 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * the healer race on the average hit, each engine with its own Champions OU
  * table, +33 [+10, +55] on both holdouts.
  *
- * ROUND 94 2026-12-21 to 2026-12-25 (improvement round 94, the wave of 1.3.0:
- * 61 issues of milestone 1.3.0 after its moves, 58 closed before the last pull
- * request; branches from master c920fd5e, merged pull request by pull request
- * into master, 25 of them from #347 to #396, and #401 as the last one; 244
- * commits without merges from c920fd5e to the measured head 3330e407, 614
- * files, 34,773 lines added and 7,568 removed, the recorded client and the
- * saved results among them; probes docs/perf/probes/2026-12-21-r94/). The
- * merge of #401 and the release commit (version 1.3.0) are not in the head:
- * TODO-RULING-12.
+ * ROUND 94 2026-12-21 to 2026-12-26 (improvement round 94, the wave of 1.3.0:
+ * 60 issues of milestone 1.3.0 after its moves, all closed, the last two
+ * (#176, #397) by the last pull request; branches from master c920fd5e
+ * (v1.2.3), merged pull request by pull request into master, 25 of them from
+ * #347 to #396, and #401 as the last one, merged on 26.12. as 614aae1a with
+ * the tree of its head 02e3b0f0; probes docs/perf/probes/2026-12-21-r94/).
+ * From v1.2.3 to 02e3b0f0: 275 commits without merges, 637 files, 35,483 lines
+ * added and 7,405 removed, the recorded client and the saved results among
+ * them. As of the release branch at 4d2f04ae: 281 commits, 642 files, 35,927
+ * added and 7,422 removed (TODO-FINAL: the counts of the release head). The
+ * release commit (version 1.3.0) is not in these numbers.
  *
  * Score-touching (D3) for lanes S, R, Z, P1, B2 (Turn 0 only) and W, lossless
  * (D4) for lanes A, H, B1, L and B3. EVAL_ENGINE_CACHE_VERSION 84 to 97, once
@@ -982,8 +984,12 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * average hit is built (#387), the usage of a Mega counts with its species
  * (#386). Ruling 11, 25.12.: #388 to #396 merge with the moved results below,
  * #387, #155, #320 and the rest of #185 go to 1.4.0, #151, #208, #340 and #341
- * close with their numbers, #397 and #398 join. Ruling 12: TODO-RULING-12
- * (#401, the click part of #398, two finds).
+ * close with their numbers, #397 and #398 join. Ruling 12, 26.12.: #401 merges
+ * at 02e3b0f0 with its four changed test rows, the click part of #398 stays
+ * out of 1.3.0 and moves to 1.4.0 with a direction, two finds (#402, #403) and
+ * the list of the testers' smaller faults (#404) are filed for 1.4.0, the
+ * split of the building agents stays and the next round records the cost per
+ * step.
  *
  * DELIVERED, static damage and races (lane S, #373 and #377). #328 the
  * multipliers of weather, terrain, abilities and items come from the
@@ -1073,6 +1079,37 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * reset to inferred sets and an acquire that outlived its page (#401, e52761bf
  * to 9ae05913, 8d947090 to 87f9fb4b).
  *
+ * DELIVERED, the last fixes of #401, after the tester passes (lanes A and L).
+ * A double click on Stop ends the run (80f220e0, src/lib/first-click.ts),
+ * Cancel ends a play-out as Stop does (c7fc3772) and leaves its place in the
+ * row (bc411985), Watch shows only after a run that played something
+ * (dd417378), a new game ranks its leads without a false warning (5cf80eca), a
+ * reset takes a What-if move away and one bar reports it (f380cc47), one count of
+ * turns (3b318b72), the tray names a Pokémon as its tile does (17e75b05), the
+ * engine plays from Turn 0 only with complete lead picks (07bd643b), Stop and
+ * the question stay in view on a phone (56676cc4, b95d17d6, d77f5eff). A new
+ * game gives a set without EVs what the team validator gives, 252 in
+ * Generations 1 and 2 and in Custom Games (f1fa3958, fb6dc311), and a
+ * Champions set without Stat Points starts at 0 (a5d247ec); the row of a
+ * played line names the click the line plays for a Pokémon without a choice
+ * (02884b58), a speed tie names the owner (517e5190), Battle Statistics shows
+ * a new game's sets as the battle plays them (361e415f), and a saved Champions
+ * game opens after a reload (31b9c3bc; a browser row on af00a1c8 found it).
+ * The recorded Showdown client followed twice (3330e407, 02e3b0f0). Cache
+ * version 97 stays.
+ *
+ * TESTERS AND DOCUMENTS. The last tester pass on the merged app (3330e407)
+ * found 16 faults (3 broken, 9 wrong texts, 4 looks) and 7 questions. 13
+ * faults are fixed in #401; the other three (the graph marks turn 1 at Turn 0,
+ * a card names a nickname, the order of a pair) and the questions went into
+ * #404. The second pass (4449be83) saw all 13 fixed and found six new ones:
+ * four are fixed (a double click on Cancel started a game analysis, guessed
+ * EVs in a new game, the sentence about the lead picks, a label off centre on
+ * a phone), two went into #404, its three questions did not. The reviewer of
+ * the documents found on 3330e407 11 wrong lines, 1 stale number, 2 missing
+ * and 8 unclear ones; 0418ebb0, cf99c39e (which removes EvalPreferences.auto)
+ * and bbafa02a correct them on the release branch.
+ *
  * DELIVERED, harness and holdouts (lane H, #347, #350, #384, #392; agents
  * #348, #355, #360). #172 the slow CI jobs run in parts behind six required
  * checks instead of nine (426f3ef4, 25b702c8, a158d90d; longest job 31.7 and
@@ -1135,7 +1172,12 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * and no holdout holds such a game. The head 3330e407 on the main bank
  * (r94-f): the 838 rows equal r94-k byte for byte, and the 12 dumps of its
  * three feedback runs equal those of r94-n. The commit after it, e741fde8,
- * changes two test rows alone.
+ * changes two test rows alone. The final state: r94-g (4449be83, with the last
+ * fixes) reads the 838 rows equal to r94-f and so to r94-k, and its 12 dumps
+ * equal those of r94-f. The commits after 4449be83 touch no package source, so
+ * r94-g stands for 02e3b0f0, which was green in 27 of 27 checks. The final
+ * suite in the main checkout with CORPUS_SWEEP=full and the last Tests run:
+ * TODO-FINAL.
  *
  * MEASUREMENT, BY PULL REQUEST, against the state before it. #349: bank and 12
  * of 12 dumps byte-identical. #356: bank and dumps byte-identical,
@@ -1188,6 +1230,17 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * a whole game 0.96 to 1.05. #396: singles +1.8 %, Doubles OU +5.3 % (limit 5
  * %, accepted in Ruling 11), VGC +2.0, Champions OU +2.1, Champions VGC +0.9.
  *
+ * COST OF A WHOLE GAME, Analyze game in the app, 1.2.3 against the release
+ * branch in CI (release/time/, 30 games, six per format, each twice on each
+ * side in turn on one runner; summed wall time): singles +31.5 % (66 to 87 s a
+ * game), Doubles OU +30.5 % (187 to 243), VGC +29.5 % (130 to 168), Champions
+ * OU +16.3 % (54 to 63), Champions VGC +32.1 % (98 to 130). By step
+ * (release/time2/, 10 other runs of 10 games in eight states, geometric mean,
+ * each against 1.2.3): before the damage work -1 %, with #373 +12, #377 and
+ * #379 +12, #383 +15, #390 to #393 +21, #394 +25, the release +29. The
+ * simulator does the same work as before; the static evaluation is slower. The
+ * speed step that follows this reading: TODO-S22.
+ *
  * MEASURED, NOT TAKEN.
  * #387, the average hit (0.925 of the top roll, 7bdb982c, branch r94-mean): on
  * top of the healer races, each state with weights of its own, Champions OU
@@ -1213,7 +1266,9 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * limit missed in M-B, with three turns too (5,620 and 24,609); championsvgc
  * +1 [-4, +7] with HARM on hq, +12 [0, +34]; M-D +17 [0, +43], HARM, one
  * position carries 10 of the 16 bp; M-C -3 [-23, +18]; championsou2 0 [0, +1].
- * The head does not hold it; its place: TODO-RULING-12.
+ * The head does not hold it. It moves to 1.4.0 with a direction (user,
+ * 26.12.2026): weigh the evidence by how often the species plays without its
+ * stone at all (Champions VGC: Lopunny in 3 % of its teams, Garchomp in 54 %).
  * #340, the cut of the bring list: a set outside the best seven beats the best
  * played one by more than one point in 0 of 20 lists in VGC, 2 in Champions
  * VGC and 3 in Battle Stadium, by more than five in 0, 1 and 0, against limits
@@ -1252,9 +1307,13 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * prover 2661746817 t8, a win in one turn over sampled rolls (three turns,
  * middle roll), 2694460841 t16 mass 1 (0.9975); #396, a line after a U-turn
  * has two steps and ends with the replacement (one step that waits), three
- * step counts of tree-orchestrator leave replacements out. With #401: the
- * Groudon row of app-team-build lets Xerneas lead, its expectations stay
- * (TODO-RULING-12). Rows whose board or click changed and whose claim stayed:
+ * step counts of tree-orchestrator leave replacements out. Ruling 12, #401,
+ * four rows: the Groudon row of app-team-build lets Xerneas lead, its
+ * expectations stay; a row of line-view and one of game-review expect the line
+ * to name the click it plays for a Pokémon without a choice (Spore →
+ * Zamazenta, then the line plays Fake Out → Rillaboom); new-game-edit-team
+ * gets a blank nature back as Serious. Rows whose board or click changed and
+ * whose claim stayed:
  * 14 healer rows (1fae71f8, 315104cc), answers and sampler (05fc2e34), the
  * dock chip's padding (884a6c0b). Records without a verdict:
  * fork-identity.json (18701b87, e155199b), the budget search (05fc2e34),
@@ -1283,14 +1342,17 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * small budget can hide a fault: the class plan's lost 0.085 at 2688023429 t8
  * was a wrong inheritance that 400 cells repaired. (6) A probe script in CI
  * (measure/ci-probe.mjs) frees the one heavy slot of devbox; 20 jobs run at a
- * time, so banks can keep a Tests run waiting for hours.
+ * time, so banks can keep a Tests run waiting for hours. (7) The cost of each
+ * step was read apart; the sum for a whole game was read only before the
+ * release.
  *
  * RESTS: milestone 1.4.0 holds the 15 issues of the finer grading (#177, #180,
  * #186, #201, #247, #251, #258, #261, #262, #268, #269, #270, #292, #321,
  * #324), #155, #185 (rest), #320 and #387 from this milestone, and the new
- * #371, #372, #375, #376, #381, #382, #399 and #400. #398's click part, the
- * prover's order for fixed damage from Generation 2 on, and the hooks that can
- * still set state after their page is gone: TODO-RULING-12.
+ * #371, #372, #375, #376, #381, #382, #399 and #400. #398 (the click part),
+ * #402 (the order of the forced-win search for fixed damage), #403 (six hooks
+ * that can set state after their page part is gone) and #404 (the testers'
+ * smaller faults).
  *
  * ROUND 93 2026-12-15 to 2026-12-21 (improvement round 93, the wave of 1.2.3:
  * the 36 issues of milestone 1.2.3 are built or settled, and the pull request
