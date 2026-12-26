@@ -100,7 +100,6 @@ export function lineHelp(blocks: readonly Pick<LineBlockView, 'differs' | 'row' 
 /** The slots of a side without a choice and the words that say why. */
 export interface LineNoChoice { slots: readonly NoChoiceSlot[]; words: string }
 
-/** A played line's first clicks: those the player made, why a slot shows none, and what the line plays there. */
 export function firstClicks(label: string, noChoice: LineNoChoice): string {
   const parts = splitCombinedLabel(label);
   const standIn = (_: string, slot: number) => noChoice.slots.some(entry => entry.slot === slot);

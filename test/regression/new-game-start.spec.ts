@@ -192,7 +192,6 @@ describe('Start', () => {
     }, 60_000);
   }
 
-  // No Generation 1 or 2 format is a doubles format.
   for (const [format, formatName] of [['gen1ou', '[Gen 1] OU'], ['gen2ou', '[Gen 2] OU']] as const) {
     test(`${formatName}: a paste without EVs starts at 252 in every stat, as the server plays it`, async () => {
       const team = 'Starmie\n- Surf\n\nSnorlax\n- Body Slam';

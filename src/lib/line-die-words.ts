@@ -1,4 +1,3 @@
-/** The words of a line's dice: the chip, the tooltip line and the names they read. */
 import { dieLabel, shownTarget, type DieWords, type LineDie, type LineStep } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules } from '@fulllifegames/replay-core';
 import { wordsOf } from './branch-dice';
@@ -47,7 +46,6 @@ function alliedWords(words: DieWords, actives: Actives, own: string): DieWords {
   return { ...words, slot: slot => (slot !== own && slot.slice(0, 2) === own.slice(0, 2) ? shownTarget(words.slot(slot), -1, foes) : words.slot(slot)) };
 }
 
-// A speed tie has no side whose view the label takes, so a name both sides show carries its player's.
 function ownedWords(words: DieWords, actives: Actives, players: [string, string]): DieWords {
   return {
     ...words,

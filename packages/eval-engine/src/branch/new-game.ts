@@ -114,7 +114,6 @@ function blankAbilityFill(dex: ReturnType<typeof dexOfFormat>, validator: TeamVa
   return firstAllowedAbility(dex, species.name, refused, ['0', '1', 'H', 'S']) || null;
 }
 
-// The server validates a team before the battle, and `validateSet` gives a set without EVs its start (no EV limit: 252).
 function serverEvFill(dex: ReturnType<typeof dexOfFormat>, validator: TeamValidator, set: PokemonSet): PokemonSet {
   if (set.evs || dex.gen > 2) return set;
   const validated = structuredClone(set);

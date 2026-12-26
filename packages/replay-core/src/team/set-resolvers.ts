@@ -79,15 +79,16 @@ function fallbackSpreadFor(usageSet: SpeciesUsageSet | null, smogonSet: SmogonSe
   return usageSpreadOfNature(usageSet, nature) || spreadOfNature(smogonSet?.spread, nature) || null;
 }
 
-// A sheet that shows no EVs leaves them unknown, not zero: a solved spread comes before the usage fallback;
-// the sheet's nature and IVs stay.
+// A set without EVs starts where the server starts it (Gens 1 and 2: 252 in every stat).
+const unnamedEvs = (userMatch: PokemonSet, budget: EvBudget): PokemonSet['evs'] =>
+  userMatch.evs || (budget.start > 0 ? evsOfSet(undefined, budget) : userMatch.evs);
+
+// A sheet that shows no EVs leaves them unknown, not zero: a solved spread comes before the usage fallback.
 function sheetSpread(
   userMatch: PokemonSet, edited: EditedFields, fallbackSpread: FallbackSpread, pinnedNature: string, inferred: SpreadCandidate | undefined, budget: EvBudget,
 ): { nature: PokemonSet['nature']; evs: PokemonSet['evs']; ivs: PokemonSet['ivs'] } {
   const solvedEvs = inferred && inferred.origin !== 'prior' && spreadOfNature(inferred, pinnedNature) ? inferred.evs : undefined;
-  // A set without EVs starts where the server starts it (Gens 1 and 2: 252 in every stat).
-  const unnamed = userMatch.evs ?? (budget.start > 0 ? evsOfSet(undefined, budget) : undefined);
-  const matchEvs = hasNonZeroEvs(userMatch.evs) ? userMatch.evs : solvedEvs || fallbackSpread?.evs || unnamed;
+  const matchEvs = hasNonZeroEvs(userMatch.evs) ? userMatch.evs : solvedEvs || fallbackSpread?.evs || unnamedEvs(userMatch, budget);
   return {
     nature: (edited.editedNature || userMatch.nature || fallbackSpread?.nature || 'Hardy') as PokemonSet['nature'],
     evs: edited.editedEvs || matchEvs,

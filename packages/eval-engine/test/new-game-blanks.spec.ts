@@ -71,7 +71,6 @@ describe('a pasted set without an ability', () => {
   }, 600_000);
 });
 
-// Oracle: the server validates the team first, which fills a set without EVs; the battle gets the validated set.
 function serverBodies(formatid: string, team: PokemonSet[]) {
   const validated = structuredClone(team);
   const validator = TeamValidator.get(formatid);
@@ -80,7 +79,6 @@ function serverBodies(formatid: string, team: PokemonSet[]) {
   return battle.p1.pokemon.map(body => ({ maxHp: body.maxhp, stats: { ...body.storedStats } }));
 }
 
-// A paste without an EVs line, read as the app reads one.
 const withoutEvs = (team: PokemonSet[]): PokemonSet[] => Teams.import(Teams.export(team.map(set => ({ ...set, evs: undefined as never }))))!;
 
 describe('a pasted set without EVs', () => {
@@ -99,7 +97,6 @@ describe('a pasted set without EVs', () => {
         if (start.teams.p1.some(set => set.evs)) failures.push(`${id}: the saved team holds EVs the paste did not name`);
         continue;
       }
-      // The simulator's preview order is the team's.
       const server = serverBodies(id, start.teams.p1.map(set => ({ ...set, evs: undefined as never })));
       start.bodies.p1.forEach((body, index) => {
         const { hp, ...rest } = server[index].stats as Record<string, number>;
