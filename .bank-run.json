@@ -1,0 +1,6 @@
+{
+  "name": "r94-fast",
+  "jobs": 16,
+  "slicesPerJob": 4,
+  "env": {}
+}
