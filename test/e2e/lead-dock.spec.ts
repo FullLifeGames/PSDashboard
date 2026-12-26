@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { installReplayEmbedCache, routeOfflineFixtures } from './helpers';
+import { fixtureReplay, installReplayEmbedCache, routeOfflineFixtures, startVariationAt } from './helpers';
 import { lightEngine, loadDockReplay } from './dock-helpers';
 
 test.beforeAll(installReplayEmbedCache);
@@ -61,3 +61,26 @@ test('on a phone the fixed bar scrolls inside, the page does not scroll sideways
   await start.filter({ hasText: 'Play from turn 0' }).click();
   await expect(page.locator('.ps-dock-chip').first()).toBeVisible({ timeout: 60_000 });
 });
+
+for (const [name, id] of [['singles', fixtureReplay.id], ['doubles', 'gen9doublesou-2693620934']] as const) {
+  test(`${name}: on a phone the question before a play-out from turn 0 stands on screen, clear of the picker`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await loadDockReplay(page, id, 2);
+    await startVariationAt(page, 2);
+    await page.locator('.ps-branch-bar button[title^="Turn 0"]').click();
+    await expect(page.locator('.ps-lead')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: /Let it play out/ }).click();
+    const question = page.getByRole('alertdialog');
+    await expect(question).toContainText('replace the existing variation from turn 2 (1 turn)?');
+    await expect(question).toBeInViewport({ ratio: 1 });
+    const covered = await question.evaluate(banner => {
+      const box = banner.getBoundingClientRect();
+      return [box.top + 4, box.bottom - 4].some(y => !banner.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+    });
+    expect(covered, 'the picker covers the question').toBe(false);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question).toHaveCount(0);
+  });
+}
