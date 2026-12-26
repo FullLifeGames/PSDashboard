@@ -71,7 +71,6 @@ for (const [name, id] of [['singles', fixtureReplay.id], ['doubles', 'gen9double
     await startVariationAt(page, 2);
     await page.locator('.ps-branch-bar button[title^="Turn 0"]').click();
     await expect(page.locator('.ps-lead')).toBeVisible({ timeout: 30_000 });
-    // A frame that grows between the press and the release would take the button away from the pointer.
     const iframe = page.locator('.ps-iframe-wrap iframe').first();
     await expect(page.frameLocator('.ps-iframe-wrap iframe').first().locator('.replay-controls button').first()).toBeVisible({ timeout: 60_000 });
     let height = -1;
