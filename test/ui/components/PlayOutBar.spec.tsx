@@ -97,6 +97,12 @@ describe('PlayOutBar', () => {
     expect(screen.getAllByRole('button', { name: /Watch from turn/ })).toHaveLength(1);
   });
 
+  test('a run that played nothing offers no watch button, also inside an open variation', () => {
+    render(<PlayOutBar {...props({ playOutNotice: { text: 'Play-out stopped before its first turn.', watchTurn: null }, hasVariation: true })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Play-out stopped before its first turn.');
+    expect(screen.queryByRole('button', { name: /Watch from turn/ })).toBeNull();
+  });
+
   test('the fast option is a checkbox beside the start button; a running fast play-out says so', async () => {
     const wired = props();
     const { rerender } = render(<PlayOutBar {...wired} />);

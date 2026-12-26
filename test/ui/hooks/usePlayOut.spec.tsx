@@ -203,6 +203,18 @@ describe('usePlayOut', () => {
     expect(wired.navigateTo).not.toHaveBeenCalled();
   });
 
+  test.each<FormatKind>(['singles', 'doubles'])('%s: a run that stops at once inside an open variation has nothing to watch; one with a turn does', kind => {
+    const { result, rerender, wired } = setup(evaluationOf({}).evaluation);
+    act(() => result.current.playOut.startPlayOut());
+    act(() => result.current.playOut.stopPlayOut());
+    expect(result.current.transients.playOutNotice).toEqual({ text: 'Play-out stopped before its first turn.', watchTurn: null });
+
+    act(() => result.current.playOut.startPlayOut());
+    rerender({ evaluation: evaluationOf({ status: 'done', result: evalResult(kind), resultTag: 'variation:3' }).evaluation, wiring: wired });
+    act(() => result.current.playOut.stopPlayOut());
+    expect(result.current.transients.playOutNotice).toMatchObject({ watchTurn: 3 });
+  });
+
   test('a run that played no turn leaves the pointer alone', () => {
     const { evaluation } = evaluationOf({});
     const { result, wired } = setup(evaluation);
@@ -376,8 +388,9 @@ describe('usePlayOut', () => {
       const wired = wiring({ viewT0: true, liveTip: false, viewingVariation: false, leadPicks: picks });
       const { result, rerender } = setup(evaluation, wired);
       act(() => result.current.playOut.startPlayOut());
+      rerender({ evaluation: evaluationOf({ status: 'done', result: evalResult(), resultTag: 'variation:3' }).evaluation, wiring: wired });
       act(() => result.current.transients.stopPlayOutRef.current?.());
-      expect(result.current.transients.playOutNotice).toEqual({ text: 'Play-out stopped before its first turn.', watchTurn: 0 });
+      expect(result.current.transients.playOutNotice).toEqual({ text: 'Play-out stopped: 1 turn played (it stays in the variation).', watchTurn: 0 });
       rerender({ evaluation, wiring: wired });
       act(() => result.current.playOut.watchFrom(result.current.transients.playOutNotice?.watchTurn ?? -1));
       expect(wired.navigateTo).toHaveBeenCalledWith({ turn: 0, line: 'variation' }, { seek: false, internal: true, toFrame: 0 });

@@ -22,7 +22,7 @@ interface PlayOutState {
 export interface PlayOutInputs {
   playOut: PlayOutState | null;
   setPlayOut: Dispatch<SetStateAction<PlayOutState | null>>;
-  setPlayOutNotice: (notice: { text: string; watchTurn: number } | null) => void;
+  setPlayOutNotice: (notice: { text: string; watchTurn: number | null } | null) => void;
   playOutProcessedRef: MutableRefObject<EvalResult | null>;
   playOutRef: MutableRefObject<{ active: boolean } | null>;
   stopPlayOutRef: MutableRefObject<(() => void) | null>;
@@ -64,7 +64,7 @@ function usePlayOutFinish(args: PlayOutInputs) {
     evaluation.setEngineOverride(null);
     playOutRef.current = null;
     setPlayOut(null);
-    setPlayOutNotice({ text, watchTurn: current.startTurn });
+    setPlayOutNotice({ text, watchTurn: current.executed > 0 ? current.startTurn : null });
     if (current.opened && !current.joinsGame) dropEmptyVariation();
   }, [evaluation, setPlayOut, setPlayOutNotice, playOutRef, dropEmptyVariation]);
 
