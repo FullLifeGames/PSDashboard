@@ -250,6 +250,7 @@ test.describe('Stop', () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await load(page, file);
       await page.locator('.ps-branch-bar input[type="range"]').fill('2');
+      await startButton(page).evaluate(button => button.scrollIntoView({ block: 'start' }));
       await startButton(page).click();
       const run = page.locator('.ps-variation-panel').getByText(/^Engine play-out running/);
       await expect(run).toBeVisible({ timeout: 60_000 });
