@@ -109,7 +109,6 @@ export function parseShowteamSheet(log: string, side: 'p1' | 'p2'): SheetPokemon
   return pokemon.length > 0 ? pokemon : null;
 }
 
-// A sheet is public: its moves, items, abilities and natures count as revealed, not as Smogon guesses.
 function applyTeamSheet(pokemonMap: Map<string, RevealedPokemonInfo>, sheet: SheetPokemon[]) {
   const infoFor = sheetMatcher(pokemonMap);
 
@@ -226,7 +225,6 @@ function entrantOf(line: LogLine, side: string): string | null {
   return ident && ident.side === side && ident.slot ? ident.name.trim() : null;
 }
 
-// Asked of the simulator as the build asks it: the panel never shows a guess the build refuses.
 function canGuessBoots(pokemon: RevealedPokemonInfo, state: InferrerState): boolean {
   if (pokemon.item.value && pokemon.item.value !== '(has item)') return false;
   if (pokemon.ruledOut?.items.includes('heavydutyboots')) return false;

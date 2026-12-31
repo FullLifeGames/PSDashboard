@@ -25,6 +25,7 @@ export interface InferrerState {
   identSpecies: Map<string, string>;
   // The first plain move each body ran since it entered: the move a Choice item would hold it to.
   locks: Map<string, string>;
+  entrants: Set<string>;
   nicknameSpecies: Map<string, string>;
   // Idents whose item came by a swap (Trick & co): later reveals show the acquired item. The value is the swap's
   // resolving-move action (object identity): in that action the counterpart line may credit the giver, later none.
@@ -58,6 +59,7 @@ export function createInferrerState(lines: readonly LogLine[], opponentSide: 'p1
     pendingMove: null,
     identSpecies: new Map<string, string>(),
     locks: new Map<string, string>(),
+    entrants: new Set<string>(),
     nicknameSpecies: new Map<string, string>(),
     swappedIdents: new Map<string, object | null>(),
   };

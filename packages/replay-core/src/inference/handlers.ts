@@ -3,6 +3,7 @@ import { revealedField, unknownEvs, unknownField } from '../team-info.ts';
 import { findPokemon, ruleOut, type InferrerState } from './inferrer-state.ts';
 import { revealMarkerForme, teamSpecies, unknownFormeMarkerFor } from './lookup.ts';
 import { noteClick } from './click-evidence.ts';
+import { hazardActs, watchEntrants } from './hazard-evidence.ts';
 import { abilityHolderIdent } from './ability-holder.ts';
 import { ATTACKER_PUNISH_ITEMS, bookingIdent, ownMove } from './client-facts.ts';
 import { arg, detailsOf, fromEffect, hasKw, identOf, keyOf, kwText, ofIdent, type LogLine } from './log-line.ts';
@@ -64,19 +65,17 @@ export function noteEntry(state: InferrerState, line: LogLine) {
   state.locks.delete(keyOf(ident));
 }
 
-// Damage from hazards, status, weather or recoil disproves Magic Guard; rocks chip disproves Heavy-Duty Boots.
-const HAZARDS = new Set(['Stealth Rock', 'Spikes']);
 const INDIRECT = new Set(['psn', 'tox', 'brn', 'Sandstorm', 'Hail']);
 
 export function ruleOutFromDamage(state: InferrerState, line: LogLine) {
-  if (line.cmd !== '-damage') return;
+  watchEntrants(state, line);
   const nickname = sideSubject(line, state.opponentSide)?.trim();
   if (!nickname) return;
+  const hazard = hazardActs(state, line);
+  if (hazard) ruleOut(state, nickname, 'items', 'heavydutyboots');
+  if (line.cmd !== '-damage') return;
   const from = fromEffect(line);
-  if (!from.type && HAZARDS.has(from.name)) {
-    ruleOut(state, nickname, 'abilities', 'magicguard');
-    ruleOut(state, nickname, 'items', 'heavydutyboots');
-  } else if ((!from.type && INDIRECT.has(from.name)) || (from.type === 'item' && from.name === 'Life Orb')) {
+  if (hazard || (!from.type && INDIRECT.has(from.name)) || (from.type === 'item' && from.name === 'Life Orb')) {
     ruleOut(state, nickname, 'abilities', 'magicguard');
   }
 }
@@ -150,7 +149,6 @@ function swapGiverIdent(state: InferrerState, line: LogLine, ident: string): str
     : null);
 }
 
-// The same line reveals the giver's set item: whatever arrived came off the other party of the swap.
 function creditSwapGiver(state: InferrerState, line: LogLine, ident: string, itemName: string) {
   const giver = swapGiverIdent(state, line, ident);
   const priorSwap = giver !== null && state.swappedIdents.has(giver) && state.swappedIdents.get(giver) !== state.pendingMove;

@@ -290,8 +290,7 @@ const BOARD: Record<string, (context: LineContext) => void> = {
   faint: onFaint, '-start': onCondition, '-end': onCondition, '-fieldstart': onField, '-fieldend': onField,
 };
 
-// Doubt: the attacker's own item moved (Magician, Eject Pack), or another Pokémon's item acted on it without a move of
-// its own (Red Card, Pickpocket); the hit then proves nothing about the attacker's item.
+// Doubt: an item moved (Magician, Eject Pack) or acted on the attacker (Red Card, Pickpocket) without its own move.
 function noteItemLine(action: ActionWatch, { line, key }: LineContext) {
   const of = ofIdent(line);
   const shown = fromItem(line);
