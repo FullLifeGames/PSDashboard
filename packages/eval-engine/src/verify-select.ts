@@ -20,7 +20,7 @@ export const VERIFY_SAMPLES = 3;
 /** At most this many cell jobs per search, doubles boundary cells included. */
 export const VERIFY_CELL_CAP = 12;
 /** The later verify rounds: how far behind a played choice must read, and their cells; null shares VERIFY_CELL_CAP. */
-export const DECIDING_CHECK: { behind: number; cells: number | null } = { behind: TIER_THRESHOLDS.inaccuracy, cells: null };
+export const DECIDING_CHECK: { behind: number; cells: number | null } = { behind: TIER_THRESHOLDS.inaccuracy / 2, cells: 6 };
 const ROW_RICH_VISITS = 50;
 const SUPPORT_MIX = 0.05;
 

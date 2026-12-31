@@ -205,6 +205,22 @@ describe('later verify rounds price the cells that decide a played choice behind
       expect(new Set(all).size).toBe(all.length);
     });
 
+    test(`a full first round leaves the played row its own cells (${shape})`, async () => {
+      const { calls, verified } = await run(shape, steps.slice(0, 5), { answers: 5, played: 4, rich: [4] });
+      expect(calls[0].length).toBe(VERIFY_CELL_CAP);
+      expect(rowsOf(calls[0])).not.toContain(4);
+      expect(calls[1].length).toBeLessThanOrEqual(6);
+      expect(verified(4)).toEqual([true, true, true, true, true]);
+      expect(calls.slice(1).flat().length).toBeLessThanOrEqual(6);
+    });
+
+    test(`a played choice 0.07 behind gets its cells priced, one 0.04 behind does not (${shape})`, async () => {
+      const behind = await run(shape, [0.4, 0.33, 0.2, 0.1], { played: 1, rich: [0, 1, 2, 3] });
+      expect(behind.verified(1)).toEqual([true, true]);
+      const close = await run(shape, [0.4, 0.36, 0.2, 0.1], { played: 1, rich: [0, 1, 2, 3] });
+      expect(close.calls).toEqual([]);
+    });
+
     test(`a later round that throws or stops keeps the first round's result (${shape})`, async () => {
       const thrown = await run(shape, steps.slice(0, 5), { played: 2, rich: [2], throwAt: 2 });
       expect(thrown.calls.length).toBe(2);
