@@ -27,11 +27,13 @@ interface Expected {
 
 const SLOT = /^(p[12])([ab]): /;
 
+const isMoveOfAnAbility = (line: string): boolean => /^\|move\|.*\[from\] ?ability: /.test(line);
+
 function expectedPick(lines: string[], side: 'p1' | 'p2', slot: number): Expected | null {
   const ref = `${side}${'ab'[slot]}`;
   let modifier: Expected['modifier'];
   let aMoveRan = false;
-  for (const line of lines) {
+  for (const line of lines.filter(entry => !isMoveOfAnAbility(entry))) {
     const parts = line.split('|');
     const tag = parts[1];
     const blockedAnotherSlot = tag === 'cant' && parts.some(part => part.startsWith('[of] '));
