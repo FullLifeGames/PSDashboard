@@ -1,4 +1,4 @@
-import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
+import type { Battle, ID, Pokemon, PokemonSet } from '@pkmn/sim';
 import { isChampionsSimFormat } from '../forward/sim-mods.ts';
 import { twinBattle, twinFormat } from '../sim-ask/index.ts';
 import { firstBlow, type FirstHit } from './first-hit.ts';
@@ -115,7 +115,7 @@ export function healProfile(pokemon: Pokemon, battle: Battle): HealProfile {
   let rate = 0;
   let absorb = 0;
   for (const slot of usableSlots(pokemon)) {
-    const move = battle.dex.moves.get(slot.id);
+    const move = battle.dex.moves.getByID(slot.id as ID);
     // Drain moves carry the heal flag too (Heal Block stops them) but heal as part of an attack: no turn spent healing.
     if (!move.flags['heal'] || move.drain) continue;
     const fraction = move.heal ? move.heal[0] / move.heal[1] : playedRate(pokemon, battle, slot.id);

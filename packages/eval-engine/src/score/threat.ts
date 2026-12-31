@@ -1,7 +1,7 @@
 import type { Battle, BoostsTable, ID, Pokemon, Side, StatIDExceptHP } from '@pkmn/sim';
 import { stageMultiplier } from '../stat-stages.ts';
 import { shiftsPriority } from '../sim-ask/index.ts';
-import { DamageContext, groundedIn } from './damage-context.ts';
+import { DamageContext, groundedIn, type Body } from './damage-context.ts';
 import { landingChance } from './move-accuracy.ts';
 import { damageModifiers } from './damage-modifiers.ts';
 import { damageStep, secondStrike, stepKey } from './damage-step.ts';
@@ -63,6 +63,11 @@ export function usableSlots(pokemon: Pokemon): Pokemon['moveSlots'] {
 // oracle: packages/eval-engine/test/halving-moves-oracle.spec.ts
 export const HALVING_MOVES: ReadonlySet<string> = new Set(['superfang', 'naturesmadness', 'ruination']);
 
+const readsPair = (battle: Battle, { id }: { id: string }): boolean => {
+  const { keyed, offAxis } = traitsOf(battle);
+  return keyed.has(id) || offAxis.has(id) || HALVING_MOVES.has(id);
+};
+
 function pairKey(
   attacker: Pokemon,
   defender: Pokemon,
@@ -71,11 +76,14 @@ function pairKey(
   context: DamageContext,
 ): string {
   // Every read of pairThreat and singleMoveFraction needs its key term: each worker of the pool keeps its own cache.
-  const user = context.half(attacker, 'user', () => `${userKey(attacker, slots)}:${context.body(attacker).abilityMuted}`);
-  const foe = context.half(defender, 'foe', () => foeKey(defender, context) + landingKey(context, defender));
+  const { hooks } = context;
+  const { user, foe, suffix } = context.pair(attacker, defender);
+  const userHalf = user.asUser ??= hooks.shortOf(`${userKey(attacker, slots)}:${user.abilityMuted}`);
+  const foeHalf = foe.asFoe ??= hooks.shortOf(foeKey(defender, context) + landingKey(foe));
   // A halving move prices off the defender's current HP: the pair keys on it, or the first position to ask freezes it.
-  const liveHp = slots.some(slot => HALVING_MOVES.has(slot.id)) ? `:${defender.hp}` : '';
-  return `${attacker.side.id}:${user}>${foe}${liveHp}${axisKey(context, attacker, defender, slots)}${landedKey(answers)}${stepKey(context, attacker, defender, slots)}${context.suffix(attacker, defender)}`;
+  const own = user.plain ? ''
+    : `${slots.some(slot => HALVING_MOVES.has(slot.id)) ? `:${defender.hp}` : ''}${axisKey(context, attacker, defender, slots)}${landedKey(answers)}`;
+  return `${attacker.side.id}:${userHalf}>${foeHalf}${own}${stepKey(context, attacker, defender, slots)}${suffix}`;
 }
 
 function userKey(attacker: Pokemon, slots: Pokemon['moveSlots']): string {
@@ -91,8 +99,7 @@ function foeKey(defender: Pokemon, context: DamageContext): string {
   return `${defender.side.id}:${defender.name}:${defender.species.id}:${defender.level}:${defender.item}:${defender.ability}:${defense}`;
 }
 
-function landingKey(context: DamageContext, defender: Pokemon): string {
-  const body = context.body(defender);
+function landingKey(body: Body): string {
   const { struck, struckSilenced } = groundedIn(body);
   return `:${body.abilityMuted}/${body.itemMuted}/${struck}/${struckSilenced}`;
 }
@@ -242,6 +249,13 @@ function axisThreat(move: DexMove, use: Landed, fraction: number, staged: boolea
 }
 
 export function moveFractionNow(attacker: Pokemon, defender: Pokemon, moveId: string, context: DamageContext): number {
+  const now = context.pair(attacker, defender).now ??= new Map<string, number>();
+  let fraction = now.get(moveId);
+  if (fraction === undefined) now.set(moveId, fraction = fractionNow(attacker, defender, moveId, context));
+  return fraction;
+}
+
+function fractionNow(attacker: Pokemon, defender: Pokemon, moveId: string, context: DamageContext): number {
   const move = context.battle.dex.moves.getByID(moveId as ID);
   if (!move.exists || move.category === 'Status') return 0;
   const hit = hitOf(attacker, defender, move, threatUse(attacker, defender, move, context.battle), context, readsStages(context, attacker, defender));
@@ -317,9 +331,11 @@ export interface ThreatGetter { (attacker: Pokemon, defender: Pokemon): PairThre
 /** Memoizing accessor over one search's MatchupCache; with a `reading` the board must stand still while it lives. */
 export function threatGetter(battle: Battle, cache?: MatchupCache, reading?: DamageContext): ThreatGetter {
   const look = (attacker: Pokemon, defender: Pokemon, context: DamageContext): PairThreat => {
-    const slots = usableSlots(attacker);
+    const user = context.body(attacker);
+    const slots = user.slots ??= usableSlots(attacker);
     if (!cache) return pairThreat(attacker, defender, battle, null, slots, context);
-    const answers = keyedAnswers(attacker, defender, slots, battle);
+    user.plain ??= !slots.some(slot => readsPair(battle, slot));
+    const answers = user.plain ? null : keyedAnswers(attacker, defender, slots, battle);
     const { version } = context.hooks;
     const key = pairKey(attacker, defender, slots, answers, context);
     let value = cache.get(key);

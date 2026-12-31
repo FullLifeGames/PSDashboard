@@ -99,15 +99,24 @@ function hasCustapEvent(battle: Battle, pokemon: Pokemon): boolean {
   return item.exists && item.onCustap !== undefined;
 }
 
-export function queuePlace(battle: Battle, pokemon: Pokemon, moveId: string, chance: boolean): QueuePlace {
+function plainPlace(battle: Battle, pokemon: Pokemon, moveId: string): QueuePlace | null {
+  const priority = plainPriority(battle, moveId);
+  return priority !== null && battle.gen > 3 && readFreeOfPriorityHandlers(battle, pokemon) ? { priority, speed: pokemon.getActionSpeed() } : null;
+}
+
+export function queuePlaces(battle: Battle, pokemon: Pokemon, moveId: string): (chance: boolean) => QueuePlace {
+  const plain = guarded(battle, [], () => plainPlace(battle, pokemon, moveId));
+  return chance => queuePlace(battle, pokemon, moveId, chance, plain);
+}
+
+export function queuePlace(
+  battle: Battle, pokemon: Pokemon, moveId: string, chance: boolean, plain = guarded(battle, [], () => plainPlace(battle, pokemon, moveId)),
+): QueuePlace {
   return guarded(battle, [], () => {
     // Generation 3's Quick Claw sits in `getActionSpeed` (`quickClawRoll`, set on the copy); from Generation 4 on,
     // Quick Claw and Custap Berry queue an event at the action's priority plus 0.1 (`onBeforeTurn`).
     const gain = chance && hasCustapEvent(battle, pokemon) ? CUSTAP_EVENT_GAIN : 0;
-    const plain = plainPriority(battle, moveId);
-    if (plain !== null && battle.gen > 3 && readFreeOfPriorityHandlers(battle, pokemon)) {
-      return { priority: plain + gain, speed: pokemon.getActionSpeed() };
-    }
+    if (plain) return { priority: plain.priority + gain, speed: plain.speed };
     const copy = copyOf(battle);
     copy.prng = new FixedDice({ chance });
     if (copy.gen === 3) copy.quickClawRoll = chance;

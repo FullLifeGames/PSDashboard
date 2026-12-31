@@ -28,13 +28,13 @@ function onChart({ battle: { dex } }: DamageContext, { foe }: Pair, type: string
   return type === 'Stellar' && foe.mon.terastallized ? 1 : dex.getEffectiveness(type, types);
 }
 
-const mayLand = ({ parts }: Pair, move: DexMove): boolean => parts[0].modifiers.length > 0 || !!move.ignoreImmunity || !!move.ignoreAbility;
+const mayLand = (context: DamageContext, pair: Pair, move: DexMove): boolean => context.partsOf(pair)[0].modifiers.length > 0 || !!move.ignoreImmunity || !!move.ignoreAbility;
 
 export function typeModOf(context: DamageContext, attacker: Pokemon, defender: Pokemon, move: DexMove, use: Landed): number | null {
   const pair = context.pair(attacker, defender);
   if (!(pair.speaks & SPEAKS.type) && !(move as { onEffectiveness?: unknown }).onEffectiveness) {
     const plain = onChart(context, pair, use.type);
-    if (plain !== null || !mayLand(pair, move)) return plain;
+    if (plain !== null || !mayLand(context, pair, move)) return plain;
   }
   const held = pair.typeMods ??= heldOf(context, pair);
   const key = `${move.id}/${use.type}/${use.category}`;

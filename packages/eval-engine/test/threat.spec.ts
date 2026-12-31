@@ -10,7 +10,8 @@ import { doublesRoot } from './pair-battles';
 import { hazardEntryFraction } from '../src/score/hazards';
 import { evalFeatures } from '../src/score/features';
 import { evaluatePosition } from '../src/eval-function';
-import { resolveForcedSwitches } from '../src/forward/switches';
+import { resolveForcedSwitches, settledStatic } from '../src/forward/switches';
+import { leafValue } from '../src/search/leaf';
 
 const makeSet = (species: string, moves: string[]): PokemonSet => ({
   name: species, species, item: '', ability: 'No Ability', moves,
@@ -151,6 +152,28 @@ describe('the memo of the greedy replacement', () => {
       resolveForcedSwitches(battle, '1,2,3,4');
       return battle.sides[0].active[0].name;
     })).toEqual(fresh);
+  });
+
+  test.each([['singles', ''], ['doubles', 'doubles']])('%s: the static the trial read stands for the board it leads to, until the board plays on', (_name, kind) => {
+    const battle = fallen(`gen9${kind}customgame`, BENCHES.dex, 255);
+    resolveForcedSwitches(battle, '1,2,3,4');
+    const readAnew = () => evaluatePosition(State.deserializeBattle(State.serializeBattle(battle)), createMatchupCache());
+    expect(settledStatic(battle, 'standard')).toBe(readAnew());
+    expect(settledStatic(battle, 'vgc')).toBeUndefined();
+    const before = leafValue(battle, createMatchupCache());
+    battle.makeChoices(kind ? 'move 1 1, move 1' : 'move 1', kind ? 'move 2 1, move 2' : 'move 2');
+    expect(settledStatic(battle, 'standard')).toBeUndefined();
+    expect(leafValue(battle, createMatchupCache())).not.toBe(before);
+  });
+
+  test('both sides open: the trial of one stands before the other has switched, and no static is kept', () => {
+    const battle = battleOf('gen9customgame', [makeSet('Pikachu', ['explosion']), makeSet('Golbat', ['splash']), makeSet('Snorlax', ['splash'])],
+      [makeSet('Magikarp', ['splash']), makeSet('Umbreon', ['splash']), makeSet('Blissey', ['splash'])]);
+    battle.sides[1].active[0].hp = 1;
+    battle.makeChoices('move 1', 'move 1');
+    expect(battle.sides.map(side => side.requestState)).toEqual(['switch', 'switch']);
+    resolveForcedSwitches(battle, '1,2,3,4');
+    expect(settledStatic(battle, 'standard')).toBeUndefined();
   });
 });
 

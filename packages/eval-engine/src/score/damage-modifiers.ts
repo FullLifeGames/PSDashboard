@@ -49,14 +49,18 @@ export class Question {
     this.foe = this.standIn(pair.foe);
   }
 
+  private get parts() {
+    return this.context.partsOf(this.pair);
+  }
+
   get active(): ActiveMove {
     return this.move;
   }
 
   about(move: DexMove, use: Landed, typeMod: number): this {
     this.typeMod = typeMod;
-    this.move = this.moveOf(move, use, this.pair.parts[0].modifiers);
-    for (const part of this.pair.parts) {
+    this.move = this.moveOf(move, use, this.parts[0].modifiers);
+    for (const part of this.parts) {
       for (const voice of part.marks) this.ask(voice, voice.speaker.marksMove!, null, [this.foe, this.user, this.move]);
     }
     return this;
@@ -200,7 +204,7 @@ export class Question {
   }
 
   private relayed(event: HitEvent, start: unknown, argsOf: (relay: unknown) => unknown[], frame: { modifier: number } = { modifier: 1 }, of?: Body): unknown {
-    const asked = this.pair.parts.flatMap(part => part.hooks.filter(({ voice, hook }) => hook.event === event && (!of || hook.any || voice.holder === of)));
+    const asked = this.parts.flatMap(part => part.hooks.filter(({ voice, hook }) => hook.event === event && (!of || hook.any || voice.holder === of)));
     if (asked.length > 1) asked.sort((a, b) => b.hook.priority - a.hook.priority);
     let relay = start;
     for (const { voice, hook } of asked) {
@@ -277,9 +281,12 @@ export class Question {
   }
 }
 
-const bodyId = ({ species, types, terastallized, ability, item }: Pokemon): string => `${species.id}:${types.join('/')}:${terastallized ?? ''}:${ability}:${item}`;
+const bodyId = (body: Body): string => {
+  const { species, types, terastallized, ability, item } = body.mon;
+  return body.id ??= `${species.id}:${types.join('/')}:${terastallized ?? ''}:${ability}:${item}`;
+};
 
-export const pairId = (pair: Pair): string => pair.id ??= `${bodyId(pair.user.mon)}>${bodyId(pair.foe.mon)}${pair.suffix}`;
+export const pairId = (pair: Pair): string => pair.id ??= `${bodyId(pair.user)}>${bodyId(pair.foe)}${pair.suffix}`;
 
 function answersOf(context: DamageContext, pair: Pair): Map<string, DamageModifiers> {
   const { answers } = context.hooks;

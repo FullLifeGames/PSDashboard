@@ -146,8 +146,15 @@ function finishersOf(threat: ThreatGetter, strike: Strike): PriorityMove[] {
   const hits = threat(user, foe).priorityHits;
   if (!hits || strike.blow.hp === Infinity) return [];
   const context = threat.reading ?? new DamageContext(user.battle);
-  return hits.filter(hit => finishes(context, strike, hit)).map(({ id }) => ({ id, priority: priorityAtUse(user.battle, user, id) }))
+  return hits.filter(hit => finishes(context, strike, hit)).map(({ id }) => ({ id, priority: priorityOf(context, user, id) }))
     .filter(({ id, priority }) => priority > 0 && !stopped(context, user, foe, id, priority));
+}
+
+function priorityOf(context: DamageContext, user: Pokemon, id: string): number {
+  const priorities = context.body(user).priorities ??= new Map<string, number>();
+  let priority = priorities.get(id);
+  if (priority === undefined) priorities.set(id, priority = priorityAtUse(user.battle, user, id));
+  return priority;
 }
 
 interface Reach { sure: number; waiting: number }

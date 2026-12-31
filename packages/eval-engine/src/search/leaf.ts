@@ -3,7 +3,8 @@ import { evaluatePosition, type MatchupCache } from '../eval-function.ts';
 import type { positionBattle } from '../forward-model.ts';
 import { randomCallMoves } from '../ko-odds.ts';
 import { lastPairRace, lastPairValue } from '../score/last-pair.ts';
-import { actionsTie } from '../sim-ask/index.ts';
+import { actionsTie, askCheckOn, AskLeak } from '../sim-ask/index.ts';
+import { settledStatic } from '../forward/switches.ts';
 import type { RollScripts } from '../forward/scripted-prng.ts';
 import { wpUnits } from '../winprob.ts';
 
@@ -69,9 +70,16 @@ export function battleFaintedFraction(battle: ReturnType<typeof positionBattle>)
   return total > 0 ? fainted / total : 0;
 }
 
+function staticOf(battle: ReturnType<typeof positionBattle>, cache: MatchupCache): number {
+  const known = settledStatic(battle, cache.ruleset);
+  if (known === undefined) return evaluatePosition(battle, cache);
+  if (askCheckOn() && evaluatePosition(battle, cache) !== known) throw new AskLeak('a battle changed after its last forced switch was tried');
+  return known;
+}
+
 /** The one place the sigmoid applies: every leaf becomes win-prob units (2p-1); ended battles clamp to exact +-1. */
 export function leafValue(battle: ReturnType<typeof positionBattle>, matchupCache: MatchupCache): number {
-  const raw = evaluatePosition(battle, matchupCache);
+  const raw = staticOf(battle, matchupCache);
   if (battle.ended) return raw > 0 ? 1 : raw < 0 ? -1 : 0;
   const race = lastPairRace(battle, matchupCache);
   if (race) return lastPairValue(race);

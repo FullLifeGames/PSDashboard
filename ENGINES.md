@@ -37,7 +37,7 @@ Each option has an `id`, a `label` for the screen and a `command`, the choice as
 [
   { "id": "move psychicnoise terastallize", "label": "Tera Psychic Noise", "command": "move psychicnoise terastallize" },
   { "id": "move uturn > switch 3", "label": "U-turn → Kyurem", "command": "move uturn", "then": "switch 3" },
-  { "id": "move 1 1 terastallize, move 2 -1", "label": "Tera Heat Wave → Rillaboom + Protect", "command": "move 1 1 terastallize, move 2 -1" }
+  { "id": "move 1 1 terastallize, move 2", "label": "Tera Flare Blitz→Rillaboom + Protect", "command": "move 1 1 terastallize, move 2" }
 ]
 ```
 

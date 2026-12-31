@@ -1,6 +1,6 @@
 import type { PokemonSet } from '@pkmn/sim';
 import type { PokemonFieldInfo, PokemonMoveInfo, RevealedPokemonInfo } from '../types.ts';
-import type { PokemonUsageStats, SmogonUsageStats, SpeciesUsageSet, UsageProbability } from './stats-types.ts';
+import type { PokemonUsageStats, SmogonUsageStats, SpeciesUsageSet, UsageProbability, UsageSpread } from './stats-types.ts';
 import { dexOf, formatRules, type RulesDex } from '../rules-dex.ts';
 import { toId } from '../ids.ts';
 import { usageWithItem } from './forme-usage.ts';
@@ -59,6 +59,12 @@ export function getItemUsageStats(
   return stats && usageWithItem(stats, toId(item), ruledOut?.items);
 }
 
+function withOtherNatures(spreads: UsageSpread[], all: UsageSpread[]): UsageSpread[] {
+  if (spreads === all) return spreads;
+  const natures = new Set(spreads.map(spread => toId(spread.nature)));
+  return [...spreads, ...all.filter(spread => !natures.has(toId(spread.nature)))];
+}
+
 /** The top usage pick per slot for a species, skipping what protocol evidence ruled out; null without a usage entry. */
 export function getSpeciesUsageSet(
   usageStats: SmogonUsageStats | null | undefined,
@@ -67,8 +73,9 @@ export function getSpeciesUsageSet(
   moveCount = 4,
   item = '',
 ): SpeciesUsageSet | null {
-  const stats = getItemUsageStats(species, usageStats, item, ruledOut);
-  if (!stats || !usageStats) return null;
+  const whole = getSpeciesUsageStats(species, usageStats);
+  if (!whole || !usageStats) return null;
+  const stats = usageWithItem(whole, toId(item), ruledOut?.items);
 
   // Protocol evidence can disprove the top pick (Stealth Rock damage rules out Magic Guard): fall to the next.
   const firstAllowed = (entries: UsageProbability[], excluded?: string[]) =>
@@ -79,7 +86,7 @@ export function getSpeciesUsageSet(
     item: firstAllowed(stats.items, ruledOut?.items),
     moves: stats.moves.slice(0, moveCount),
     spread: stats.spreads[0],
-    spreads: stats.spreads,
+    spreads: withOtherNatures(stats.spreads, whole.spreads),
     sourceDetail: sourceDetail(usageStats.format, usageStats.month),
   };
 }

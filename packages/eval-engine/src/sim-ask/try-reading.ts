@@ -31,6 +31,24 @@ export const abilityShifts = (dex: Dex, body: Pokemon): boolean => shiftsPriorit
 
 interface Place { priority: number; fixed: boolean }
 
+function asEntered<T>(body: Pokemon, ask: () => T): T {
+  if (body.isActive) return ask();
+  body.isActive = true;
+  try {
+    return ask();
+  } finally {
+    body.isActive = false;
+  }
+}
+
+function placeReads(battle: Battle, body: Pokemon, read: () => void): [self: object, user: object] {
+  const told = <T>(answer: T): T => { read(); return answer; };
+  return [
+    only({ field: only({ isTerrain: (ids: string | string[]) => told(battle.field.isTerrain(ids)) }) }),
+    only({ get hp() { return told(body.hp); }, get maxhp() { return told(body.maxhp); }, isGrounded: () => told(asEntered(body, () => body.isGrounded())) }),
+  ];
+}
+
 // Only the body's own ability or item and the move itself carry a ModifyPriority handler in the Dex.
 function placeOf(battle: Battle, body: Pokemon, moveId: string): Place | null {
   const { dex } = battle;
@@ -39,7 +57,8 @@ function placeOf(battle: Battle, body: Pokemon, moveId: string): Place | null {
   for (const entry of entries) {
     const handler = (entry as { onModifyPriority?: Handler }).onModifyPriority;
     if (typeof handler !== 'function') continue;
-    let answer = callHandler(handler, only({}), [place.priority, only({}), only({}), overDex(dex, moveId)]);
+    const [self, user] = placeReads(battle, body, () => { place.fixed = false; });
+    let answer = guarded(battle, [], () => callHandler(handler, self, [place.priority, user, only({}), overDex(dex, moveId)]));
     if (!answer.ok) {
       place.fixed = false;
       const view = isolated(battle);

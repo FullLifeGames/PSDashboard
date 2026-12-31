@@ -1,3 +1,4 @@
+import type { Battle } from '@pkmn/sim';
 import { createMatchupCache, unansweredMons } from './eval-function.ts';
 import { advancePositionWithLog, createRootPosition, legalChoices, positionBattle } from './forward-model.ts';
 import { foldClassWeights, koOddsForOptions, observeOrder, planCellEvents, type CellEvent } from './cell-blend.ts';
@@ -62,7 +63,6 @@ function toResult(
     const line = principalVariation(root);
     if (line.length > 1) result.perSide.p1[0].line = line.slice(1);
   }
-  // Rows are ranked (reordered), so the odds match by choice string and only real events attach.
   if (koOdds) attachKoOdds(result, koOddsMapsFor(root.p1Options, root.p2Options, koOdds));
   if (unanswered && hasUnansweredContent(unanswered)) result.unanswered = unanswered;
   if (playedBounds) result.playedBounds = playedBounds;
@@ -74,7 +74,7 @@ function reportIteration(
   root: Node,
   progress: { done: number; total: number },
   maxDepth: number,
-  koOdds: RootKoOdds,
+  koOdds: RootKoOdds | undefined,
   unanswered: UnansweredProfile,
   playedBounds: PlayedBounds | undefined,
 ): void {
@@ -90,6 +90,14 @@ function treeQuantiles(serializedBattle: string, seedOffset: number, trees: numb
   if (trees === undefined || trees < 2 || seedOffset < 0 || seedOffset >= trees) return undefined;
   return { salt: positionSalt(serializedBattle), offset: seedOffset, trees };
 }
+
+const rootKoOdds = (battle: Battle, root: Node): RootKoOdds => ({
+  p1: koOddsForOptions(battle, 'p1', root.p1Options.map(option => option.choice)),
+  p2: koOddsForOptions(battle, 'p2', root.p2Options.map(option => option.choice)),
+});
+
+// Only the merge reads the classes, but in doubles the book picks the drawn child as well (`keyedAdvance`).
+const needsBook = (battle: Battle, trees: number | undefined): boolean => trees !== undefined || battle.gameType === 'doubles';
 
 function runMcts(
   serializedBattle: string,
@@ -113,10 +121,7 @@ function runMcts(
   }
 
   const rootBattle = positionBattle(root.position);
-  const koOdds: RootKoOdds = {
-    p1: koOddsForOptions(rootBattle, 'p1', root.p1Options.map(option => option.choice)),
-    p2: koOddsForOptions(rootBattle, 'p2', root.p2Options.map(option => option.choice)),
-  };
+  const koOdds = settings.koOdds === false ? undefined : rootKoOdds(rootBattle, root);
   const unanswered = unansweredMons(rootBattle, matchupCache);
   const playedBounds = playedBoundsOf(rootBattle, settings.keepPlayed);
   const ctx: ExpansionContext = {
@@ -128,7 +133,7 @@ function runMcts(
   let maxDepth = 1;
   for (let iteration = 0; iteration < iterations; iteration++) {
     if (callbacks?.shouldStop?.()) break;
-    const { path, leaf, depth } = selectAndExpand(root, iteration, seedOffset, ctx, book);
+    const { path, leaf, depth } = selectAndExpand(root, iteration, seedOffset, ctx, needsBook(rootBattle, trees) ? book : undefined);
     maxDepth = Math.max(maxDepth, depth);
     backpropagate(path, leaf);
     reportIteration(callbacks, root, { done: iteration + 1, total: iterations }, maxDepth, koOdds, unanswered, playedBounds);

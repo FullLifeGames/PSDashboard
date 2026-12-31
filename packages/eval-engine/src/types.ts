@@ -37,6 +37,8 @@ export interface EvalSettings {
   } | null;
   /** false skips the forced-win prover after the root search (the graph sweep's sketch pass). */
   prove?: boolean;
+  /** false leaves `RankedChoice.koOdds` out, for a caller that shows no odds and no report; no score moves. */
+  koOdds?: false;
   /** A matrix search that takes the root list the hints alone give (the graph's sketch pass); no small game. */
   hintList?: true;
   /** Trees of one search only: the root list the search made; absent, a tree makes it from the position. */
@@ -63,8 +65,6 @@ export interface EvalPreferences {
    * Resolved before dispatch: EvalSettings and stored per-turn results only carry 'matrix' or 'mcts'.
    */
   mode: 'matrix' | 'mcts' | 'auto';
-  /** Ignored: the Follow switch is gone; the field leaves in 1.3.0. */
-  auto?: boolean;
   /** Analyze game starts when a replay loads, and fresh variation positions evaluate without the Evaluate button. */
   autoAnalyze: boolean;
   /**
