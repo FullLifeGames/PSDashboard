@@ -41,6 +41,14 @@ describe('the saved games list', () => {
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
   }, 60_000);
 
+  test('a damaged row in the stored list leaves the good games on the page', async () => {
+    await savedRecord(['Ann', 'Ben'], 1);
+    localStorage.setItem(GAMES_INDEX_KEY, JSON.stringify([null, {}, ...listGames()]));
+    render(<SavedGamesList {...props()} />);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent('Ann');
+  }, 60_000);
+
   test('up to three games show no "Show all"', async () => {
     await savedRecord(['Ann', 'Ben'], 1);
     await savedRecord(['Cleo', 'Dan'], 2);

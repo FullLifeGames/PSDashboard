@@ -4,6 +4,7 @@ import type { PokemonSet } from '@pkmn/sim';
 import { useGameTeamEdit } from '../../../src/hooks/useGameTeamEdit';
 import { infoOfTeam } from '../../../src/hooks/useNewGame';
 import { SIX, startedRecord } from '../fixtures/new-game';
+import { QUIET, deferred, settleAfterUnmount } from '../fixtures/after-unmount';
 
 describe('useGameTeamEdit', () => {
   type Inputs = Parameters<typeof useGameTeamEdit>[0];
@@ -27,6 +28,28 @@ describe('useGameTeamEdit', () => {
     expect(teams.p1.map((set: { species: string }) => set.species)).toEqual(SIX.map(set => set.species));
     expect(teams.p2).toBe(record.teams.p2);
     expect(result.current.notice).toBeNull();
+  });
+
+  test.each(['resolves', 'rejects'] as const)('a plan that %s after the page is gone plays no edit, closes nothing and drops no variation', async outcome => {
+    const record = await startedRecord('gen9ou');
+    const plan = deferred<{ kept: number; error: null }>();
+    const [editTeams, dropKept, stopBranch, close] = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
+    const { result, unmount } = renderHook(() => useGameTeamEdit({ record, planTeams: () => plan.promise, editTeams, variationOpen: false, dropKept, stopBranch, close }), { reactStrictMode: true });
+    act(() => { result.current.edit('p1', edited(0, 'Outrage')); });
+    unmount();
+    expect(await settleAfterUnmount(() => plan.settle(outcome, { kept: record.turns, error: null }))).toEqual(QUIET);
+    for (const untouched of [editTeams, dropKept, stopBranch, close]) expect(untouched).not.toHaveBeenCalled();
+  });
+
+  test.each(['resolves', 'rejects'] as const)('an edit that %s after the page is gone sets no notice', async outcome => {
+    const record = await startedRecord('gen9ou');
+    const edit = deferred<{ kept: number; error: string }>();
+    const editTeams = vi.fn(() => edit.promise);
+    const { result, unmount } = renderHook(() => useGameTeamEdit({ record, planTeams: keepAll(record), editTeams, variationOpen: false, dropKept: vi.fn(), stopBranch: vi.fn(), close: vi.fn() }), { reactStrictMode: true });
+    act(() => { result.current.edit('p1', edited(0, 'Outrage')); });
+    await waitFor(() => expect(editTeams).toHaveBeenCalled());
+    unmount();
+    expect(await settleAfterUnmount(() => edit.settle(outcome, { kept: 0, error: 'late' }))).toEqual(QUIET);
   });
 
   test('Edit Opp replaces side two only and keeps each set\'s gender', async () => {

@@ -8,6 +8,7 @@ import { turnCacheKey } from '../../../src/hooks/useEvalView';
 import { winPathsStoreKey, type StoredWinPaths } from '../../../src/lib/eval-cache-store';
 import { evalResult, rankedChoice } from '../fixtures/eval-result';
 import { misplayedSide, turnAnalysis } from '../fixtures/analysis';
+import { QUIET, settleAfterUnmount } from '../fixtures/after-unmount';
 
 interface Call { position: string; request: WinPathsRequest; ruleset: string; signal: AbortSignal; onStep: (step: WinStep) => void; onMeter: (meter: WinPathsMeter) => void; finish: (paths: WinPaths) => void; fail: (error: Error) => void }
 const calls: Call[] = [];
@@ -424,5 +425,20 @@ describe('useWinPaths keeps a finished answer', () => {
     expect(other.result.current.run?.status).toBe('searching');
     expect(loaded).toContain(keyOf('g23', calls[0].request, 'fp2'));
     expect(loaded.at(-1)).not.toBe(key);
+  });
+
+  test.each(['resolves', 'rejects'] as const)('a search that %s after the page is gone sets no state', async outcome => {
+    const { result: hook, unmount } = renderHook(() => useWinPaths(app(), REPLAY('g-gone')), { reactStrictMode: true });
+    act(() => hook.current.show(3, 'card'));
+    await flush();
+    unmount();
+    const paths = { steps: [step('forced')] } as unknown as WinPaths;
+    expect(await settleAfterUnmount(() => {
+      calls[0].onMeter({ step: 'forced', percent: 50 } as unknown as WinPathsMeter);
+      calls[0].onStep(step('forced'));
+      if (outcome === 'resolves') calls[0].finish(paths);
+      else calls[0].fail(new Error('late'));
+    })).toEqual(QUIET);
+    expect(saved.map(entry => entry.paths)).toEqual(outcome === 'resolves' ? [paths] : []);
   });
 });

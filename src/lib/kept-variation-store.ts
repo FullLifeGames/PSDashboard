@@ -50,10 +50,16 @@ export function loadKeptVariation(replayId: string): KeptVariation | null {
 
 interface IndexRow { id: string; at: number }
 
+function isIndexRow(value: unknown): value is IndexRow {
+  if (typeof value !== 'object' || value === null) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === 'string' && typeof row.at === 'number';
+}
+
 function readIndex(): IndexRow[] {
   try {
     const parsed = JSON.parse(readStored(KEPT_INDEX_KEY) ?? '[]') as unknown;
-    return Array.isArray(parsed) ? (parsed as IndexRow[]) : [];
+    return Array.isArray(parsed) ? parsed.filter(isIndexRow) : [];
   } catch {
     return [];
   }

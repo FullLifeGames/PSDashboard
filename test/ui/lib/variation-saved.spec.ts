@@ -10,8 +10,8 @@ const replayBranch = (moves: string[], replayId = 'gen9ou-1'): BranchSharePayloa
 } as unknown as BranchSharePayload);
 const gameBranch = (moves: string[], startTurn = 2, gameId = 'newgame-1'): GameSharePayload => ({
   version: 2, kind: 'game', gameId, format: 'gen9ou', formatName: '[Gen 9] OU', players: ['A', 'B'], teams: { p1: '', p2: '' }, seed: '1,2,3,4',
-  entries: [], variation: { startTurn, entries: moves.map(move => ({ p1: move, p2: 'protect' })) }, branchTurn: startTurn, createdAt: '2026-11-13T10:00:00Z',
-} as unknown as GameSharePayload);
+  entries: [], variation: { startTurn, entries: moves.map(move => [[move], ['protect']]) }, branchTurn: startTurn, createdAt: '2026-11-13T10:00:00Z',
+});
 
 beforeEach(() => localStorage.clear());
 

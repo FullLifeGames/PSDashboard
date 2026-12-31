@@ -4,6 +4,7 @@ import { findGame, saveGame } from '../lib/new-game/store';
 import { historyOfShare, sameGameAsShare, shareEntry, type GameSharePayload } from '../lib/new-game/share';
 import type { ViewLine } from '../lib/timeline';
 import type { SavedVariation } from './useRestoreVariation';
+import { useMountedRef } from './useMountedRef';
 
 /** Opens a shared game as a saved copy with a new id, or its branch in the held game when the link names it. */
 
@@ -29,9 +30,9 @@ export function holdsMainLine(payload: GameSharePayload, record: NewGameRecord |
 
 const tick = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
 
-/** Waits until the game's data is on screen and no branch is being prepared; false after a minute. */
-export async function waitForGame(latest: React.RefObject<SharedGameApp>, id: string): Promise<boolean> {
-  for (let waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+/** Waits until the game's data is on screen and no branch is being prepared; false after a minute or once `gone`. */
+export async function waitForGame(latest: React.RefObject<SharedGameApp>, id: string, gone?: () => boolean): Promise<boolean> {
+  for (let waited = 0; waited < WAIT_MS && !gone?.(); waited += POLL_MS) {
     const { ctx, board } = latest.current;
     if (ctx.replay.replayData?.id === id && !board.deviation.branchPreparing) return true;
     await tick(POLL_MS);
@@ -39,10 +40,11 @@ export async function waitForGame(latest: React.RefObject<SharedGameApp>, id: st
   return false;
 }
 
-async function restoreView(latest: React.RefObject<SharedGameApp>, payload: GameSharePayload): Promise<void> {
+async function restoreView(latest: React.RefObject<SharedGameApp>, payload: GameSharePayload, gone: () => boolean): Promise<void> {
   const { variation, view } = payload;
   // one more render after the game's data: the restore reads the snapshots and sources of the latest render
   await tick(0);
+  if (gone()) return;
   if (variation && variation.entries.length > 0) {
     await latest.current.board.deviation.restoreVariation({
       startTurn: variation.startTurn, history: historyOfShare(variation.entries, variation.startTurn + 1),
@@ -50,13 +52,13 @@ async function restoreView(latest: React.RefObject<SharedGameApp>, payload: Game
     });
     await tick(0);
   }
-  if (!view) return;
+  if (!view || gone()) return;
   const { timeline } = latest.current.board;
   if (view.t0) timeline.handleGraphSelectLine(0);
   else timeline.navigateTo({ turn: view.turn, line: view.line });
 }
 
-async function openShared(latest: React.RefObject<SharedGameApp>, payload: GameSharePayload): Promise<string | null> {
+async function openShared(latest: React.RefObject<SharedGameApp>, payload: GameSharePayload, gone: () => boolean): Promise<string | null> {
   const { ctx } = latest.current;
   let game = holdsMainLine(payload, ctx.newGame.record) ? ctx.newGame.record : null;
   const held = game ? null : findGame(record => sameGameAsShare(record, payload), payload.seed);
@@ -68,6 +70,7 @@ async function openShared(latest: React.RefObject<SharedGameApp>, payload: GameS
     const { recordOfShare } = await import('./branch/share-open');
     const engine = await import('../lib/lazy/branch-engine');
     const made = await recordOfShare(engine, payload);
+    if (gone()) return null;
     if ('error' in made) {
       ctx.shared.clearSharedBranch();
       return made.error;
@@ -79,8 +82,8 @@ async function openShared(latest: React.RefObject<SharedGameApp>, payload: GameS
   } else {
     ctx.shared.clearSharedBranch();
   }
-  if (!(await waitForGame(latest, game.id))) return 'The shared game took too long to open.';
-  await restoreView(latest, payload);
+  if (!(await waitForGame(latest, game.id, gone))) return 'The shared game took too long to open.';
+  await restoreView(latest, payload, gone);
   return null;
 }
 
@@ -91,15 +94,20 @@ export function useOpenSharedGame(app: SharedGameApp): { opening: boolean; error
   });
   const [state, setState] = useState<{ opening: boolean; error: string | null }>({ opening: false, error: null });
   const handled = useRef<GameSharePayload | null>(null);
+  const mountedRef = useMountedRef();
   const link = app.ctx.shared.sharedGame;
   useEffect(() => {
     if (!link || handled.current === link) return;
     handled.current = link;
     setState({ opening: true, error: null });
-    void openShared(latest, link).then(
-      error => setState({ opening: false, error }),
-      (failure: unknown) => setState({ opening: false, error: failure instanceof Error ? failure.message : String(failure) }),
+    const gone = () => !mountedRef.current;
+    const settle = (error: string | null) => {
+      if (!gone()) setState({ opening: false, error });
+    };
+    void openShared(latest, link, gone).then(
+      settle,
+      (failure: unknown) => settle(failure instanceof Error ? failure.message : String(failure)),
     );
-  }, [link]);
+  }, [link, mountedRef]);
   return state;
 }

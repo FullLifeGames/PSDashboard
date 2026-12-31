@@ -128,6 +128,15 @@ describe('branch save/share payloads', () => {
       expect(loadSavedBranches(replay.id)[0].createdAt).toBe(rows[1].createdAt);
     }));
 
+    test('a damaged row is dropped and the good rows list, save and delete', () => withStore(() => {
+      const payload = makeBranchSharePayload({ replay, branchTurn: 3, history, finalLog: '|turn|3' });
+      const damaged = [null, {}, 7, 'x', [], { ...payload, choices: null }, { version: 2, createdAt: payload.createdAt, branchTurn: 1 }];
+      localStorage.setItem(savedBranchKey(replay.id), JSON.stringify([...damaged, payload]));
+      expect(loadSavedBranches(replay.id)).toEqual([payload]);
+      expect(saveBranchPayload(payload)).toHaveLength(2);
+      expect(deleteSavedBranch(payload)).toHaveLength(1);
+    }));
+
     test('a store that already holds two rows with one key loses one row per delete', () => withStore(() => {
       const payload = makeBranchSharePayload({ replay, branchTurn: 3, history, finalLog: '|turn|3' });
       localStorage.setItem(savedBranchKey(replay.id), JSON.stringify([payload, payload]));

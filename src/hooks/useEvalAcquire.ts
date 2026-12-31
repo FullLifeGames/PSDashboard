@@ -3,6 +3,7 @@ import type { ReplacementPoint } from '@fulllifegames/eval-engine';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import type { useBranch } from './useBranch';
 import type { PositionSource } from './usePositionSource';
+import { useMountedRef } from './useMountedRef';
 
 type GetBattle = ReturnType<typeof useBranch>['getBattle'];
 type Report = (turn: number, target: number) => void;
@@ -18,11 +19,7 @@ function useDwellReconstruction(args: {
   const { exactKeyFor, hasStored, hasFailed, markFailed, acquireExact } = source;
   const [exactAcquiringTurn, setExactAcquiringTurn] = useState<number | null>(null);
   const exactAcquireBusyRef = useRef(false);
-  const mountedRef = useRef(false);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => { mountedRef.current = false; };
-  }, []);
+  const mountedRef = useMountedRef();
   useEffect(() => {
     if (!replayData || !dwellEnabled || smogonPending) return;
     const key = exactKeyFor(viewTurn);
@@ -45,7 +42,7 @@ function useDwellReconstruction(args: {
         });
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [replayData, dwellEnabled, smogonPending, viewTurn, exactAcquiringTurn, exactKeyFor, hasStored, hasFailed, markFailed, acquireExact]);
+  }, [mountedRef, replayData, dwellEnabled, smogonPending, viewTurn, exactAcquiringTurn, exactKeyFor, hasStored, hasFailed, markFailed, acquireExact]);
   return exactAcquiringTurn;
 }
 
