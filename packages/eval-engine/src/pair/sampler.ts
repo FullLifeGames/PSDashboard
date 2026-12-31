@@ -179,19 +179,43 @@ function poolStates(cell: Cell, found: Map<string, Found>, natural: number): Map
   return states;
 }
 
-function classWeights(found: Map<string, Found>, candidates: Map<string, Candidate>, tried: Set<string>, cover: number): Map<string, number> {
-  const open = new Map<string, number>();
-  let carried = 0;
-  for (const candidate of candidates.values()) {
-    if (tried.has(candidate.id)) continue;
-    open.set(candidate.parent, (open.get(candidate.parent) ?? 0) + candidate.prior);
-    carried += candidate.prior;
+interface Outcome { event?: PairEvent; chance: number; owed: number; under: Found[] }
+
+const branchName = (key: string, outcome: PairOutcome, tokens: readonly string[] = []): string => `${key}=${outcome}+${tokens.join('+')}`;
+
+const likeliest = (branches: readonly Outcome[]): Outcome => branches.reduce((best, branch) => (branch.chance > best.chance ? branch : best));
+
+function oweUndrawn(branches: ReadonlyMap<string, Outcome>): number {
+  const list = [...branches.values()];
+  const undrawn = new Map(list.flatMap(({ event }) => (event?.alternatives ?? []).map(other =>
+    [branchName(event!.key, other.outcome, other.tokens), { key: event!.key, ...other }] as const)).filter(([name]) => !branches.has(name)));
+  let owed = 0;
+  for (const other of undrawn.values()) {
+    const near = list.filter(({ event }) => event?.key === other.key && event.outcome === other.outcome);
+    likeliest(near.length > 0 ? near : list).owed += other.probability;
+    owed += other.probability;
   }
-  const unseen = Math.max(0, 1 - cover);
-  return new Map([...found.values()].map(entry => {
-    const share = carried > 0 ? (open.get(entry.key) ?? 0) / carried : entry.weight / cover;
-    return [entry.key, (entry.weight + unseen * share) / Math.max(1, cover)];
-  }));
+  return owed;
+}
+
+function classWeights(classes: readonly Found[], depth = 0, mass = 1, out = new Map<string, number>()): Map<string, number> {
+  const branches = new Map<string, Outcome>();
+  for (const entry of classes) {
+    const event = entry.events[depth];
+    const name = event ? branchName(event.key, event.outcome, event.tokens) : '';
+    const branch = branches.get(name);
+    if (branch) branch.under.push(entry);
+    else branches.set(name, { event, chance: event?.probability ?? 1, owed: 0, under: [entry] });
+  }
+  const drawn = [...branches.values()].reduce((sum, branch) => sum + branch.chance, 0);
+  const owed = oweUndrawn(branches);
+  const [rest, whole] = owed > 0 ? [Math.max(0, 1 - drawn), Math.max(1, drawn)] : [0, drawn];
+  for (const [name, branch] of branches) {
+    const share = mass * (branch.chance + (owed > 0 ? rest * branch.owed / owed : 0)) / whole;
+    if (name) classWeights(branch.under, depth + 1, share, out);
+    else out.set(branch.under[0].key, share);
+  }
+  return out;
 }
 
 function blended(found: Map<string, Found>, first: PairDraw, weights: Map<string, number>, classGroups?: Map<string, StateGroup[]>): CellSample {
@@ -234,7 +258,7 @@ function plan(cell: Cell, first: PairDraw, firstPattern: Pattern): PairCell {
   const cover = coverage(found);
   if (cover < COVER_MIN || cover > COVER_MAX) return fallbackCell(cell, first, cover < COVER_MIN ? 'low-cover' : 'over-cover', draws);
   const states = cell.plainDraws ? poolStates(cell, found, base) : undefined;
-  return { kind: 'sample', sample: blended(found, first, classWeights(found, candidates, tried, cover), states), via: 'plan', reason: null, draws };
+  return { kind: 'sample', sample: blended(found, first, classWeights([...found.values()]), states), via: 'plan', reason: null, draws };
 }
 
 export function pairCellSample(

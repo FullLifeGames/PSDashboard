@@ -19,6 +19,7 @@ import { sampleCell, type CellSample } from '../src/search/cell-sampler';
 import { cellSeeds } from '../src/search/root-quantile';
 import { tieName } from '../src/dice/types';
 import { loadSimMods } from '../src/forward/sim-mods';
+import { searchOptions } from '../src/search/options';
 import { battleOf } from './power-oracle';
 import { critLeaf, dieOf, forcedLeaf, frozenMachampRoot, happens } from './tree-cell-support';
 
@@ -312,6 +313,45 @@ describe('the pair plan at the root', () => {
 });
 
 await loadSimMods('gen9championsou');
+
+describe('the class weights of a pair plan are the chances of its events', () => {
+  interface Fixture { serialized: string; tera: EvalSettings['tera']; sleepClause: boolean; ruleset: StaticRuleset }
+
+  async function heatWaveCells(name: string, p1Pick: (choice: string) => boolean) {
+    const fixture = JSON.parse(readFileSync(new URL(`./fixtures/positions/${name}.json`, import.meta.url), 'utf-8')) as Fixture;
+    await loadSimMods(['champions']);
+    const root = createRootPosition(fixture.serialized, fixture.ruleset);
+    const cache = createMatchupCache(fixture.ruleset);
+    const options = { tera: fixture.tera, sleepClause: fixture.sleepClause } as EvalSettings;
+    const columns = searchOptions(root, 'p2', options).filter(option => option.choice.includes('move heatwave'));
+    const rows = searchOptions(root, 'p1', options).filter(option => p1Pick(option.choice));
+    const miss = 1 - (positionBattle(root).dex.moves.get('heatwave').accuracy as number) / 100;
+    const plans = rows.flatMap(row => columns.flatMap(column => {
+      const cell = pairCellSample(root, row.choice, column.choice, 1, cache);
+      return cell.kind === 'sample' && cell.via === 'plan' ? [{ cell: `${row.choice} / ${column.choice}`, classes: cell.sample.blend!.classes }] : [];
+    }));
+    const wrong = plans
+      .filter(plan => plan.classes.every(cls => cls.key.includes('p2a:heatwave>p1a=')))
+      .map(plan => ({ cell: plan.cell, miss: plan.classes.filter(cls => cls.key.includes('p2a:heatwave>p1a=miss')).reduce((sum, cls) => sum + cls.weight, 0) }))
+      .filter(plan => Math.abs(plan.miss - miss) > 1e-9);
+    return { plans, wrong, miss };
+  }
+
+  test('Champions VGC 2695803506 turn 5: in every cell Heat Wave misses the left foe at its Dex chance, 0.1', { timeout: 60_000 }, async () => {
+    const { plans, wrong, miss } = await heatWaveCells('gen9championsvgc2026regmc-2695803506-t5', () => true);
+    expect(miss).toBeCloseTo(0.1, 12);
+    expect(plans.length).toBeGreaterThan(40);
+    expect(wrong).toEqual([]);
+    for (const plan of plans) expect(plan.classes.reduce((sum, cls) => sum + cls.weight, 0), plan.cell).toBeCloseTo(1, 9);
+  });
+
+  test('Doubles OU 912045 turn 6: the same chance in every cell behind Blood Moon, and each plan sums to 1', { timeout: 60_000 }, async () => {
+    const { plans, wrong } = await heatWaveCells('smogtours-gen9doublesou-912045-t6', choice => choice.startsWith('move bloodmoon 1'));
+    expect(plans.length).toBeGreaterThan(10);
+    expect(wrong).toEqual([]);
+    for (const plan of plans) expect(plan.classes.reduce((sum, cls) => sum + cls.weight, 0), plan.cell).toBeCloseTo(1, 9);
+  });
+});
 
 describe('the eight-seed cells read their dice, doubles', () => {
   const cache = createMatchupCache();
