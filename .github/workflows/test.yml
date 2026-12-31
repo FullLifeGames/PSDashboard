@@ -553,6 +553,7 @@ jobs:
               packages/eval-engine/test/secondary-classes.spec.ts
               packages/eval-engine/test/secondary-records.spec.ts
               packages/eval-engine/test/stratified-root-sweep.spec.ts
+              packages/replay-core/test/blocked-effects-sweep-3.spec.ts
           - part: 2
             files: >-
               packages/eval-engine/test/cell-tree-sweep.spec.ts
