@@ -255,7 +255,7 @@ export function broughtSpeciesFor(snapshots: TurnSnapshot[], side: 'p1' | 'p2', 
     // A snapshot shows the bodies on the field at the turn's end: one that entered and left in the turn is in the log.
     for (const line of turn.log ?? []) {
       const [, tag, ident, details] = line.split('|');
-      if ((tag === 'switch' || tag === 'drag') && ident.startsWith(side)) add(details.split(',')[0].trim());
+      if ((tag === 'switch' || tag === 'drag') && details && ident.startsWith(side)) add(details.split(',')[0].trim());
     }
   }
   return ordered;

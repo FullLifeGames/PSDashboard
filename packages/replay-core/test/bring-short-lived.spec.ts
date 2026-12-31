@@ -84,6 +84,22 @@ describe('a body no snapshot shows under its own name is fielded', () => {
   }
 });
 
+describe('a log that breaks off inside a switch line lists the bodies it names', () => {
+  for (const game of ['singles', 'doubles'] as const) {
+    test.each([
+      ['switch', '|switch', []], ['drag', '|drag', []], ['switch', '|switch|p1a: Jolteon', ['Jolteon']], ['drag', '|drag|p1a: Jolteon', ['Jolteon']],
+    ] as const)(`${game}: %s, cut at "%s"`, (kind, end, named) => {
+      const { replay } = scene(kind, game);
+      const log = `${replay.log.slice(0, replay.log.indexOf('|turn|2'))}|turn|2\n${end}`;
+      const source = { ...replay, log }, snapshots = parseReplayLog(log);
+      const fielded = [...(game === 'doubles' ? ['Pikachu', 'Eevee', 'Raichu'] : ['Pikachu', 'Raichu']), ...named];
+      expect(broughtSpeciesFor(snapshots, 'p1', replayRules(source))).toEqual(fielded);
+      expect(replayBringList(source, snapshots)!.p1.fielded).toEqual(fielded);
+      expect(replayBringOnly(source, snapshots)).toBeNull();
+    });
+  }
+});
+
 const FIXTURE = join(__dirname, '../../eval-engine/test/fixtures/gen9vgc2026regi-2630452654.json');
 
 describe('VGC 2630452654 (the A.3c gate game)', () => {
