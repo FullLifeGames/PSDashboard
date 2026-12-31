@@ -259,6 +259,25 @@ export function matchClickedColumn(
   return matchPlayedChoice(result, side, played[side]);
 }
 
+// A KO before acting proves a MOVE was chosen; a cant gets no rows.
+function stayInRows(
+  result: EvalResult,
+  side: 'p1' | 'p2',
+  played: PlayedTurn | null | undefined,
+  rules: GameRules | undefined,
+  bound?: SlotBound | null,
+): RankedChoice[] {
+  if (!played || played[side] !== null || !rules) return [];
+  const dex = dexOf(rules);
+  if (played.p1Slots || played.p2Slots) return [];
+  if (played.prevented?.[side] !== 'faint') return [];
+  const moves = result.perSide[side].filter(candidate => candidate.choice.startsWith('move '));
+  const idOf = (candidate: RankedChoice): string => candidate.choice.split(' ')[1] ?? '';
+  const open = bound ? moves.filter(candidate => !bound.moves.includes(idOf(candidate))) : [];
+  // Dex priority misses Prankster and Grassy Glide (ModifyPriority), so a bound, when there is one, picks the moves.
+  return open.length > 0 ? open : moves.filter(candidate => (dex.moves.get(idOf(candidate)).priority ?? 0) === 0);
+}
+
 /** The stay-in phantom: the ranked move that stands for a side KO'd before it acted, or null. */
 export function phantomStayIn(
   result: EvalResult,
@@ -267,17 +286,21 @@ export function phantomStayIn(
   rules: GameRules | undefined,
   bound?: SlotBound | null,
 ): RankedChoice | null {
-  // A KO before acting proves a MOVE was chosen: the best-ranked priority-0 move stands in; a cant gets no phantom.
-  if (!played || played[side] !== null || !rules) return null;
-  const dex = dexOf(rules);
-  if (played.p1Slots || played.p2Slots) return null;
-  if (played.prevented?.[side] !== 'faint') return null;
-  const moves = result.perSide[side].filter(candidate => candidate.choice.startsWith('move '));
-  const idOf = (candidate: RankedChoice): string => candidate.choice.split(' ')[1] ?? '';
-  const open = bound ? moves.filter(candidate => !bound.moves.includes(idOf(candidate))) : [];
-  // Dex priority misses Prankster and Grassy Glide (ModifyPriority), so a bound, when there is one, picks the move.
-  const option = open[0] ?? moves.find(candidate => (dex.moves.get(idOf(candidate)).priority ?? 0) === 0);
+  const [option] = stayInRows(result, side, played, rules, bound);
   return option ? { ...option, label: 'stayed in (KO’d before acting)' } : null;
+}
+
+/** The rows a click the log hides may have been, every logged slot as in `standIn`; none for a logged click. */
+export function hiddenClickRows(
+  result: EvalResult, side: 'p1' | 'p2', played: PlayedTurn | null, standIn: RankedChoice, rules: GameRules | undefined,
+): RankedChoice[] {
+  const slots = side === 'p1' ? played?.p1Slots : played?.p2Slots;
+  const bounds = result.playedBounds?.[side];
+  if (!slots) return stayInRows(result, side, played, rules, bounds?.[0]);
+  if (!slots.some(action => action === null || action.caughtBy)) return [];
+  const logged = slots.flatMap((action, slot) => (action && !action.caughtBy ? [{ slot }] : []));
+  return withinBounds(findConsistentOptions(result.perSide[side], slots), slots, bounds)
+    .filter(row => holdsStandIn(row.choice, standIn.choice, logged));
 }
 
 export function matchPlayedChoice(

@@ -1,6 +1,6 @@
 import {
   REGRET_THRESHOLD, type SensitivityProbe, type TurnSensitivity, type TurnVerification, patchSerializedItem,
-  selectProbeCombos, referenceForSide, rowBehindTie, tiedReferenceRows, TIER_THRESHOLDS, type PlayedTurn, type EvalResult, type RankedChoice,
+  selectProbeCombos, referenceForSide, rowBehindTie, tiedReferenceRows, tiedReplyRows, TIER_THRESHOLDS, type PlayedTurn, type EvalResult, type RankedChoice,
 } from '@fulllifegames/eval-engine';
 import { EvalWorkerClient, type AppEvalSettings } from '../../lib/eval/worker-client';
 import { registerPatchedWorlds } from '../../lib/eval/world-positions';
@@ -15,8 +15,16 @@ export function verificationDeepSettings(settings: AppEvalSettings): AppEvalSett
   return { ...settings, depth: (settings.depth + 1) as 2 | 3, mode: 'matrix', keepPlayed: undefined };
 }
 
-const bestValue = async (sign: number, rows: RankedChoice[], price: (row: RankedChoice) => Promise<number>): Promise<number> =>
-  Math.max(...(await Promise.all(rows.map(async row => sign * await price(row)))));
+type PricePair = (own: RankedChoice, reply: RankedChoice) => Promise<number>;
+
+// The log hides which of the tied replies was clicked: the one that leaves the played row the least regret counts.
+async function kindestLook(chosen: RankedChoice, best: RankedChoice[], replies: RankedChoice[], price: PricePair): Promise<{ played: number; best: number }> {
+  const looks = await Promise.all(replies.map(async reply => {
+    const [played, ...values] = await Promise.all([chosen, ...best].map(own => price(own, reply)));
+    return { played, best: Math.max(...values) };
+  }));
+  return looks.reduce((a, b) => (b.best - b.played < a.best - a.played ? b : a));
+}
 
 /** Deep re-search before a misplay verdict sticks; the position is acquired only when a flag needs it. */
 export async function verifyFlagged(
@@ -39,17 +47,24 @@ export async function verifyFlagged(
   const p2Best = flaggedBest('p2', p2Choice);
   if (!p1Best && !p2Best) return null;
   const serialized = await getSerialized();
-  env.clientRef.current ??= new EvalWorkerClient();
-  const playedDeep = await env.clientRef.current.evalPair(serialized, p1Choice.choice, p2Choice.choice, deep);
+  const client = env.clientRef.current ??= new EvalWorkerClient();
+  const cells = new Map<string, Promise<number>>();
+  const price = (p1: RankedChoice, p2: RankedChoice): Promise<number> => {
+    const key = `${p1.choice}|${p2.choice}`;
+    const cell = cells.get(key) ?? client.evalPair(serialized, p1.choice, p2.choice, deep);
+    cells.set(key, cell);
+    return cell;
+  };
   const verification: TurnVerification = {};
-  const client = env.clientRef.current;
   if (p1Best) {
-    const value = await bestValue(1, p1Best, row => client.evalPair(serialized, row.choice, p2Choice.choice, deep));
-    verification.p1 = { playedDeep, bestDeep: value };
+    const replies = tiedReplyRows(result, 'p2', turnPlayed, p2Choice, env.params.rules);
+    const look = await kindestLook(p1Choice, p1Best, replies, price);
+    verification.p1 = { playedDeep: look.played, bestDeep: look.best };
   }
   if (p2Best) {
-    const value = await bestValue(-1, p2Best, row => client.evalPair(serialized, p1Choice.choice, row.choice, deep));
-    verification.p2 = { playedDeep, bestDeep: -value };
+    const replies = tiedReplyRows(result, 'p1', turnPlayed, p1Choice, env.params.rules);
+    const look = await kindestLook(p2Choice, p2Best, replies, async (own, reply) => -await price(reply, own));
+    verification.p2 = { playedDeep: -look.played, bestDeep: -look.best };
   }
   return verification;
 }

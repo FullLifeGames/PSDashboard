@@ -243,3 +243,40 @@ describe('an item takes a grade only by what it changes', () => {
     expect(graded[side].sensitivity?.species).toBe(tier ? undefined : species);
   });
 });
+
+describe('the second look at a reply the log hides', () => {
+  test('singles: of two tied replies the one kinder to the graded player sets the grade', { timeout: 120_000 }, async () => {
+    played.index = null;
+    const scene = sceneOf('smogtours-gen8ou-573756-t76');
+    const { env: probed, evalPair } = await sceneEnv(scene, 'Landorus-Therian', 'Leftovers');
+    const verified = await verifyFlagged(probed, async () => scene.serialized, scene.result, scene.played, scene.settings);
+    expect(evalPair.mock.calls.map(([, p1, p2]) => `${p1} | ${p2}`).sort()).toEqual([
+      'move dragondance | move earthquake', 'move dragondance | move uturn', 'move freezedry | move earthquake', 'move freezedry | move uturn',
+    ]);
+    const graded = analyzeTurn({ turn: 1, result: scene.result, played: scene.played, playedOutcome: null, scoreBefore: 0, scoreAfter: null, verified });
+    expect(graded.p1.tier).toBe('inaccuracy');
+  });
+
+  test.each(['p1', 'p2'] as const)('doubles: a look at %s asks the replies that differ in the hidden slot alone', async side => {
+    played.index = null;
+    const foe = side === 'p1' ? 'p2' : 'p1';
+    const click = (name: string) => ({ kind: 'move', name, tera: false, targetLoc: null });
+    const turn = {
+      p1: null, p2: null, [`${side}Slots`]: [click('Splash'), click('Protect')], [`${foe}Slots`]: [click('Protect'), null],
+      fell: { [foe]: [null, { before: [], speedMoved: false, activations: [] }] },
+    } as unknown as PlayedTurn;
+    const own = [row('move surf, move protect', 0.5), row('move splash, move protect', 0.1)];
+    const replies = [
+      row('move protect, move surf', 0.1), row('move snarl, move recover', 0.1), row('move protect, move recover terastallize', 0.1),
+      row('move protect, move recover', 0.09), row('move protect, move toxic', 0.02),
+    ];
+    const hidden = { score: 0, interval: 0, depthCompleted: 1, perSide: { [side]: own, [foe]: replies } } as unknown as EvalResult;
+    const sign = side === 'p1' ? 1 : -1;
+    const verified = await verifyFlagged(env((_, p1, p2) => {
+      const [chosen, reply] = side === 'p1' ? [p1, p2] : [p2, p1];
+      return chosen === 'move splash, move protect' ? 0 : sign * (reply === 'move protect, move surf' ? 0.5 : 0.1);
+    }), async () => 'serialized', hidden, turn, { depth: 1, samples: 1, tera: false, ruleset: 'vgc' });
+    expect(new Set(pairs.map(pair => pair[side === 'p1' ? 2 : 1]))).toEqual(new Set(['move protect, move surf', 'move protect, move recover']));
+    expect(verified).toEqual({ [side]: { playedDeep: 0, bestDeep: sign * 0.1 } });
+  });
+});

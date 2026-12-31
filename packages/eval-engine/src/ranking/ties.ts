@@ -1,7 +1,7 @@
 import type { GameRules } from '@fulllifegames/replay-core';
 import type { EvalResult, EvalSettings, RankedChoice } from '../types.ts';
 import type { PlayedTurn } from '../played.ts';
-import { holdsStandIn, matchPlayedChoice, noChoiceSlots, phantomStayIn, referenceForSide } from '../turn-analysis/played-match.ts';
+import { hiddenClickRows, holdsStandIn, matchPlayedChoice, noChoiceSlots, phantomStayIn, referenceForSide } from '../turn-analysis/played-match.ts';
 import { cellKey, type ValueMatrix } from './matrix.ts';
 
 export const TIE_EPSILON = 0.02;
@@ -58,6 +58,19 @@ export function rowBehindTie(
 ): RankedChoice | null {
   const rows = gradedRows(result, side, played, playedChoice);
   return rows?.eligible.find(option => rows.best - option.ev > TIE_EPSILON && option.ev > playedChoice.ev) ?? null;
+}
+
+const gimmicksOf = (choice: string): string => choice.split(/[ ,]+/).filter(token => GIMMICK_TOKENS.has(token)).join();
+
+/** The replies a foe with a hidden click may have made, within `TIE_EPSILON` of its best one; `standIn` comes first. */
+export function tiedReplyRows(
+  result: EvalResult, side: 'p1' | 'p2', played: PlayedTurn | null, standIn: RankedChoice, rules: GameRules,
+): RankedChoice[] {
+  // The simulator logs a Tera, a Mega Evolution or an Ultra Burst before the first move, so no reply adds one.
+  const open = hiddenClickRows(result, side, played, standIn, rules)
+    .filter(row => row.choice !== standIn.choice && gimmicksOf(row.choice) === gimmicksOf(standIn.choice));
+  const best = Math.max(standIn.ev, ...open.map(row => row.ev));
+  return [standIn, ...open.filter(row => best - row.ev <= TIE_EPSILON)];
 }
 
 export interface TieGroup {
