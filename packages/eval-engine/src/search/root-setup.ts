@@ -45,7 +45,7 @@ export function rootPayload(
   restrictCandidates: boolean,
   settings: EvalSettings,
 ): RootPayload {
-  const koOddsMaps = restrictCandidates ? null : koOddsMapsFor(p1Options, p2Options, {
+  const koOddsMaps = restrictCandidates || settings.koOdds === false ? null : koOddsMapsFor(p1Options, p2Options, {
     p1: koOddsForOptions(battle, 'p1', p1Options.map(option => option.choice)),
     p2: koOddsForOptions(battle, 'p2', p2Options.map(option => option.choice)),
   });

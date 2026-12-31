@@ -1,13 +1,13 @@
-import { test, expect, describe } from 'vitest';
+import { afterEach, test, expect, describe } from 'vitest';
 import { Battle, State, Teams, toID } from '@pkmn/sim';
 import type { PokemonSet } from '@pkmn/sim';
 import { analyzeTurn, matchPlayedChoice } from '../src/analysis';
 import { mctsSearch, mctsTreeSearch, MCTS_ITERATIONS, mctsRoot } from '../src/mcts';
 import { mergeMctsTrees, starvedSupportCells } from '../src/mcts-merge';
-import { searchBudget } from '../src/search/budget';
+import { configureSearchBudget, parseSearchBudget, searchBudget } from '../src/search/budget';
 import { createLocalExecutor, searchPosition } from '../src/search';
 import { cellKey } from '../src/rank';
-import type { EvalResult, SearchProgress } from '../src/types';
+import type { EvalResult, EvalSettings, SearchProgress } from '../src/types';
 import { advancePositionWithLog, createRootPosition, legalChoices, positionBattle } from '../src/forward-model';
 import type { Node } from '../src/search/mcts-node';
 import { readFileSync } from 'node:fs';
@@ -72,6 +72,32 @@ const mutualRoot = () => {
   return serialize(battle);
 };
 
+const pairsRoot = () => {
+  const battle = new Battle({
+    formatid: toID('gen9doublescustomgame'),
+    seed: '1,2,3,4',
+    p1: {
+      name: 'Alpha',
+      team: Teams.pack([
+        makeSet('Machamp', 'Machamp', ['Rock Slide', 'Karate Chop']),
+        makeSet('Snorlax', 'Snorlax', ['Tackle', 'Protect']),
+      ]),
+    },
+    p2: {
+      name: 'Beta',
+      team: Teams.pack([
+        makeSet('Pikachu', 'Pikachu', ['Tackle', 'Growl'], 30),
+        makeSet('Eevee', 'Eevee', ['Tackle', 'Growl'], 30),
+      ]),
+    },
+  });
+  if (battle.sides.some(side => side.requestState === 'teampreview')) {
+    battle.choose('p1', 'team 12');
+    battle.choose('p2', 'team 12');
+  }
+  return serialize(battle);
+};
+
 describe('DUCT-MCTS search', () => {
   test('finds the winning line and prefers it', () => {
     const result = mctsSearch(threeTurnWin(), { depth: 1, samples: 1, tera: false, mode: 'mcts' });
@@ -120,29 +146,7 @@ describe('DUCT-MCTS search', () => {
   });
 
   test('runs on a doubles position over restricted combined choices', () => {
-    const battle = new Battle({
-      formatid: toID('gen9doublescustomgame'),
-      seed: '1,2,3,4',
-      p1: {
-        name: 'Alpha',
-        team: Teams.pack([
-          makeSet('Machamp', 'Machamp', ['Rock Slide', 'Karate Chop']),
-          makeSet('Snorlax', 'Snorlax', ['Tackle', 'Protect']),
-        ]),
-      },
-      p2: {
-        name: 'Beta',
-        team: Teams.pack([
-          makeSet('Pikachu', 'Pikachu', ['Tackle', 'Growl'], 30),
-          makeSet('Eevee', 'Eevee', ['Tackle', 'Growl'], 30),
-        ]),
-      },
-    });
-    if (battle.sides.some(side => side.requestState === 'teampreview')) {
-      battle.choose('p1', 'team 12');
-      battle.choose('p2', 'team 12');
-    }
-    const root = serialize(battle);
+    const root = pairsRoot();
     const result = mctsSearch(root, { depth: 1, samples: 1, tera: false, mode: 'mcts' });
     expect(result.perSide.p1.length).toBeGreaterThan(0);
     expect(result.perSide.p1.length).toBeLessThanOrEqual(12);
@@ -195,6 +199,7 @@ describe('DUCT-MCTS search', () => {
 });
 
 describe('MCTS koOdds payload', () => {
+  afterEach(() => configureSearchBudget(null));
   const settings = { depth: 1, samples: 1, tera: false, mode: 'mcts' } as const;
 
   test('sync results carry analytic koOdds on boundary rows only', () => {
@@ -206,6 +211,30 @@ describe('MCTS koOdds payload', () => {
     const bench = result.perSide.p2.find(row => row.choice.startsWith('switch'));
     expect(bench).toBeTruthy();
     expect(bench!.koOdds).toBeUndefined();
+  });
+
+  const searches = {
+    'one tree': (root: string, asked: EvalSettings) => mctsSearch(root, asked, undefined, 60),
+    'merged trees': (root: string, asked: EvalSettings) => mergeMctsTrees([0, 1].map(offset => mctsTreeSearch(root, asked, offset))),
+    'the matrix': (root: string, asked: EvalSettings) => searchPosition(root, { ...asked, mode: 'matrix' }),
+  };
+  test.each(Object.keys(searches).flatMap(name => [[name, 'singles', gambleRoot], [name, 'doubles', pairsRoot]] as const))(
+    '%s, %s: `koOdds: false` leaves the odds out and moves nothing else', (name, _type, root) => {
+      const search = searches[name as keyof typeof searches];
+      configureSearchBudget(parseSearchBudget('iterations=60'));
+      const full = JSON.stringify(search(root(), settings));
+      expect(full).toContain('"koOdds"');
+      const plain = JSON.parse(full, (key, value: unknown) => (key === 'koOdds' ? undefined : value)) as EvalResult;
+      expect(JSON.parse(JSON.stringify(search(root(), { ...settings, koOdds: false })))).toEqual(plain);
+    });
+
+  test('singles: a lone search, which books no outcome classes, ranks as the one tree of a budget that does', () => {
+    configureSearchBudget(parseSearchBudget('trees=1,iterations=200'));
+    const tree = mctsTreeSearch(gambleRoot(), settings, 0);
+    expect(tree.cells.some(cell => cell.classKey)).toBe(true);
+    const lone = mctsSearch(gambleRoot(), { ...settings, prove: false }, undefined, 200);
+    expect(lone.perSide).toEqual(tree.result.perSide);
+    expect(lone.score).toBe(tree.result.score);
   });
 
   test('merged parallel trees carry the same koOdds (partials path)', () => {
@@ -245,29 +274,7 @@ describe('MCTS koOdds payload', () => {
   });
 
   test('doubles rows carry labeled koOdds on uncertain kills only (fail-closed before)', () => {
-    const battle = new Battle({
-      formatid: toID('gen9doublescustomgame'),
-      seed: '1,2,3,4',
-      p1: {
-        name: 'Alpha',
-        team: Teams.pack([
-          makeSet('Machamp', 'Machamp', ['Rock Slide', 'Karate Chop']),
-          makeSet('Snorlax', 'Snorlax', ['Tackle', 'Protect']),
-        ]),
-      },
-      p2: {
-        name: 'Beta',
-        team: Teams.pack([
-          makeSet('Pikachu', 'Pikachu', ['Tackle', 'Growl'], 30),
-          makeSet('Eevee', 'Eevee', ['Tackle', 'Growl'], 30),
-        ]),
-      },
-    });
-    if (battle.sides.some(side => side.requestState === 'teampreview')) {
-      battle.choose('p1', 'team 12');
-      battle.choose('p2', 'team 12');
-    }
-    const result = mctsSearch(serialize(battle), settings);
+    const result = mctsSearch(pairsRoot(), settings);
     const odds = (choice: string) => result.perSide.p1.find(row => row.choice === choice)!.koOdds;
     expect(odds('move rockslide, move protect')).toEqual({ accuracy: 0.9, killFraction: 1, label: 'Rock Slide→Pikachu', attacker: expect.any(Object) });
     expect(odds('move karatechop 1, move tackle 2')).toEqual({ accuracy: 1, killFraction: expect.closeTo(1 / 24, 12), label: 'Tackle→Eevee', attacker: expect.any(Object) });

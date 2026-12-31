@@ -86,8 +86,8 @@ function collectCells(
   diagnostics.sort((a, b) => a.i - b.i || a.j - b.j);
 }
 
-function orchestratedPayload(info: ChoicesInfo, diagnostics: KoOddsMismatch[]): RootPayload {
-  const koOddsMaps = info.koOdds ? koOddsMapsFor(info.p1, info.p2, info.koOdds) : null;
+function orchestratedPayload(info: ChoicesInfo, diagnostics: KoOddsMismatch[], settings: EvalSettings): RootPayload {
+  const koOddsMaps = info.koOdds && settings.koOdds !== false ? koOddsMapsFor(info.p1, info.p2, info.koOdds) : null;
   return { diagnostics, koOddsMaps, unanswered: info.unanswered, playedBounds: info.playedBounds };
 }
 
@@ -249,7 +249,7 @@ export async function searchOrchestrated(
   const cellValues = await executor.evalCells(jobs, completed =>
     callbacks?.onProgress?.({ done: Math.min(completed, total), total, depth: 1 }));
   collectCells(cellValues, matrix, blends, baseDraws, diagnostics);
-  const payload = orchestratedPayload(info, diagnostics);
+  const payload = orchestratedPayload(info, diagnostics, settings);
   const state: Orchestration = {
     matrix, blends, staticValues: values.map(row => [...row]), trendMap: new Map<number, number>(),
     pvByCell: new Map<number, PvStep[]>(), executor, settings, callbacks, rootValue, rules: info.rules, p1, p2, baseDraws,
