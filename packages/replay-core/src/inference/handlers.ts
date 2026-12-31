@@ -1,13 +1,13 @@
 import { dexOf } from '../rules-dex.ts';
 import { revealedField, unknownEvs, unknownField } from '../team-info.ts';
-import { canHaveDancer, findPokemon, ruleOut, type InferrerState } from './inferrer-state.ts';
+import { findPokemon, ruleOut, type InferrerState } from './inferrer-state.ts';
 import { revealMarkerForme, teamSpecies, unknownFormeMarkerFor } from './lookup.ts';
+import { noteClick } from './click-evidence.ts';
 import { abilityHolderIdent } from './ability-holder.ts';
 import { ATTACKER_PUNISH_ITEMS, bookingIdent, ownMove } from './client-facts.ts';
-import { arg, detailsOf, fromEffect, hasKw, identOf, kwText, ofIdent, type LogLine } from './log-line.ts';
+import { arg, detailsOf, fromEffect, hasKw, identOf, keyOf, kwText, ofIdent, type LogLine } from './log-line.ts';
 import { bookPowerMove, readPowerMove } from './power-moves.ts';
-import { isStruggle, toId } from '../ids.ts';
-import { choiceItems } from '../dex-facts/index.ts';
+import { toId } from '../ids.ts';
 import type { PokemonFieldInfo } from '../types.ts';
 
 /** `|-item|` sources that mean the holder acquired the item mid-game, not its set item. */
@@ -24,7 +24,6 @@ export const ITEM_HANDOVER_ACTIVATIONS: Record<string, Set<string>> = { ability:
 // Swap moves emit no [of]: the resolving move pairs giver and receiver.
 const SWAP_PAIR_MOVES = new Set(['trick', 'switcheroo', 'thief', 'covet']);
 
-// Open: nothing shown, or only the team preview's flag that the Pokémon holds something.
 function itemOpen(pokemon: { item: PokemonFieldInfo }): boolean {
   return !pokemon.item.value || pokemon.item.value === '(has item)';
 }
@@ -36,25 +35,8 @@ function sideSubject(line: LogLine, side: string): string | null {
   return ident?.side === side ? ident.name : null;
 }
 
-// Two plain moves disprove a Choice lock, a plain Status move Assault Vest; a Z or Max move is no plain move
-// (a Dynamaxed body picks any Max move whatever it holds; Max Guard still disproves Assault Vest).
-function recordPlainMove(state: InferrerState, ident: string, moveName: string, powered: boolean) {
-  const nickname = identOf(ident)?.name.trim();
-  if (!nickname) return;
-  const used = state.plainMovesSince.get(ident) ?? new Set<string>();
-  if (!powered) used.add(toId(moveName));
-  state.plainMovesSince.set(ident, used);
-  if (used.size >= 2 && !canHaveDancer(state, ident)) {
-    for (const item of choiceItems(dexOf(state))) {
-      ruleOut(state, nickname, 'items', item);
-    }
-  }
-  if (dexOf(state).moves.get(moveName).category === 'Status') {
-    ruleOut(state, nickname, 'items', 'assaultvest');
-  }
-}
-
 export function noteMoveOrBoundary(state: InferrerState, line: LogLine) {
+  noteClick(state, line);
   if (line.cmd === 'move') {
     const attacker = arg(line, 1);
     if (!attacker) return;
@@ -62,9 +44,6 @@ export function noteMoveOrBoundary(state: InferrerState, line: LogLine) {
     state.pendingMove = { attacker, moveName, called: hasKw(line, 'from') };
     const target = identOf(arg(line, 3));
     if (target && (target.side === 'p1' || target.side === 'p2')) state.lastMoveTarget.set(attacker, arg(line, 3));
-    if (identOf(attacker)?.side === state.opponentSide && !hasKw(line, 'from') && moveName && !isStruggle(moveName)) {
-      recordPlainMove(state, attacker, moveName, !!readPowerMove(dexOf(state), line));
-    }
   } else if (MOVE_BOUNDARIES.has(line.cmd) || (line.cmd === '-activate' && arg(line, 2) === 'confusion')) {
     state.pendingMove = null;
   }
@@ -82,7 +61,7 @@ export function noteEntry(state: InferrerState, line: LogLine) {
     const nickname = sideSubject(line, state.opponentSide)?.trim();
     if (nickname) state.nicknameSpecies.set(nickname, species);
   }
-  state.plainMovesSince.delete(ident);
+  state.locks.delete(keyOf(ident));
 }
 
 // Damage from hazards, status, weather or recoil disproves Magic Guard; rocks chip disproves Heavy-Duty Boots.
@@ -154,7 +133,6 @@ export function recordMove(state: InferrerState, line: LogLine) {
 
   const pokemon = findPokemon(state, nickname);
   if (!pokemon) return;
-  // A Z-move or Max move books its base move, or an open slot for it, never its own name.
   const power = moveName === arg(moveLine, 2) ? readPowerMove(dexOf(state), moveLine) : null;
   if (power) bookPowerMove(pokemon, power);
   else if (!pokemon.moves.some(move => move.name === moveName)) pokemon.moves.push({ name: moveName, source: 'revealed' });

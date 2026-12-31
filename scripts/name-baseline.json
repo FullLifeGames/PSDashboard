@@ -322,7 +322,6 @@
       "splash"
     ],
     "packages/eval-engine/src/score/threat.ts": [
-      "assaultvest",
       "choiceband",
       "choicespecs",
       "dragonrage",
