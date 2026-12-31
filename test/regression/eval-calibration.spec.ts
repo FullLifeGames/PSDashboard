@@ -1110,6 +1110,26 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * and 8 unclear ones; 0418ebb0, cf99c39e (which removes EvalPreferences.auto)
  * and bbafa02a correct them on the release branch.
  *
+ * THE LAST CHECK (31.12.). An independent comparison of v1.2.3 with the booked
+ * head baaf1aa3 (the old specs on the new source, 8,748 saved games, 880 cut
+ * logs, the app in both versions) found five points. Two are fixed on the
+ * release branch: a log cut off inside a switch line threw in
+ * `broughtSpeciesFor` and emptied the page (def769ea), and a benched holder of a
+ * Mega Stone whose nature the Mega's own usage list lacks got a set without a
+ * point (4d1a27b1; 20 of 8,748 games change, all of Regulation M-B with open
+ * sheets, every changed set had 0 points). The covered controls of a variation
+ * in a low window are entry 10 of #404; the changed types and the old labels of
+ * a stored result stand in the release text. Two lossless steps joined for
+ * callers with small budgets: `solveMatrixGame` over fixed arrays (a4194340,
+ * 3,362 random matrices bit by bit, a fifth of the time) and
+ * `EvalSettings.koOdds: false` with no class book in a lone singles search
+ * (4c53068b). MEASURED: 4d1a27b1 on holdout-championsvgc against 0bd93473: 9 of
+ * 1,449 rows in 3 games, full 0 [0, +1], no harm; against 1.2.3 -30 [-71, +11]
+ * instead of -31 [-71, +10]; holdout-championsvgcmc 300 of 300 rows equal.
+ * PROOF of the two steps on 4c53068b: the 838 rows of the main bank equal
+ * r94-g, the 600 of holdout-championsvgcmd equal r94-k, and the 12 dumps of
+ * three feedback runs equal those of r94-g, all byte for byte.
+ *
  * DELIVERED, harness and holdouts (lane H, #347, #350, #384, #392; agents
  * #348, #355, #360). #172 the slow CI jobs run in parts behind six required
  * checks instead of nine (426f3ef4, 25b702c8, a158d90d; longest job 31.7 and
@@ -1158,7 +1178,13 @@ import { takeSimFastReport } from '../../packages/eval-engine/src/forward/sim-fa
  * late, +72 [+4, +163]. Unresolved.
  * Champions VGC M-D, holdout-championsvgcmd, 600 rows of 200 games: full -11
  * [-84, +65], own K -12 [-78, +58]; luck-adjusted +13 [-57, +87]. Unresolved.
- * No pooled row reads harm on any set. Standard singles on the 1,441 fit games
+ * No pooled row of the standard tables reads harm on any set. The tables over
+ * the strong players alone (`--quality hq`) hold one: holdout-championsvgc, 107
+ * games, luck-adjusted with own K +102 [+12, +206], most of it in the middle of
+ * the game (+244 [+80, +429], 69 positions); the outcomes of the same games
+ * read +8 [-81, +90]. M-C leans the same way on 17 games (+125 [-18, +288]),
+ * M-D does not (-13 [-19, 0], 4 games). Open: a fresh draw has to repeat it
+ * before a refit. Standard singles on the 1,441 fit games
  * with search, 1.2.3 (r94-ws-old) against the healer state without the average
  * hit and without #391 and #374 (r94-ws-h): -17 [-29, -5], hq -19 [-32, -6],
  * luck-adjusted -14 [-30, +3]; the +24 of the 83 bank games does not repeat
