@@ -19,6 +19,7 @@ import { syncClientFacts } from './inference/client-facts.ts';
 import { watchBlockedEffects } from './inference/blocked-effects.ts';
 import { watchSilentItems } from './inference/silent-items.ts';
 import { rocksMayMiss } from './inference/rocks-tell.ts';
+import { settleKlutzDoubts } from './inference/item-off.ts';
 import { watchPrimalEntries } from './inference/primal-entry.ts';
 import { applyItemTells, noteItemTell } from './inference/contact-tell.ts';
 import { arg, fromEffect, identOf, readLine, type LogLine } from './inference/log-line.ts';
@@ -174,6 +175,7 @@ export function inferOpponentTeam(rawLog: string, opponentSide: 'p1' | 'p2' = 'p
     watchBlockedEffects(state, line);
     watchSilentItems(state, line);
   }
+  settleKlutzDoubts(state);
   attachHits(state);
   // A disguise shows a member of the team, though the member never entered.
   if (lines !== shownLines) for (const line of shownLines) addFromSwitch(state, line);

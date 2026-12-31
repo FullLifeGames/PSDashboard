@@ -24,7 +24,7 @@ const CLICKS = ['Harden', 'Recover', 'Fly', 'Me First', 'Focus Punch', 'Tackle']
 const FREE = 'Swift';
 
 type Turn = [foe: string, subject: string];
-interface Scene { label: string; turns: Turn[]; subject?: Partial<PokemonSet>; moves?: string[]; foe?: Partial<PokemonSet> }
+interface Scene { label: string; turns: Turn[]; subject?: Partial<PokemonSet>; moves?: string[]; foe?: Partial<PokemonSet>; conservative?: string }
 
 function scenesOf(stopper: string, click: string): Scene[] {
   return [
@@ -68,7 +68,11 @@ function played(view: View, scene: Scene, item: string): string | null {
   return shown(battle);
 }
 
-const out = (log: string): string[] => inferOpponentTeam(log, 'p2').pokemon.find(entry => entry.nickname === 'Subject')?.ruledOut?.items ?? [];
+const disproved = (log: string, nickname: string): string[] => {
+  const { items = [], unlessKlutz = [] } = inferOpponentTeam(log, 'p2').pokemon.find(entry => entry.nickname === nickname)?.ruledOut ?? {};
+  return items.filter(id => !unlessKlutz.includes(id));
+};
+const out = (log: string): string[] => disproved(log, 'Subject');
 
 function misread(view: View, scene: Scene): string[] {
   const plain = played(view, scene, '');
@@ -76,8 +80,50 @@ function misread(view: View, scene: Scene): string[] {
   return refusers(view.dex).flatMap(item => {
     const log = played(view, scene, item);
     if (log !== null) return out(log).includes(toId(item)) ? [`${scene.label}: ${item} held and ruled out`] : [];
-    return out(plain).includes(toId(item)) ? [] : [`${scene.label}: ${item} stays possible`];
+    return out(plain).includes(toId(item)) || scene.conservative ? [] : [`${scene.label}: ${item} stays possible`];
   });
+}
+
+const V = 'Harden';
+const wait = (turns: number, own: string): Turn[] => Array.from({ length: turns }, () => [idle, own]);
+const REPEATED = 'a move run while the item was off may come back through Encore or Instruct, so it proves nothing later';
+
+const offScenes = (effect: string): Scene[] => [
+  { label: 'off, then two moves', turns: [[effect, FREE], [idle, V], [idle, FREE]] },
+  { label: 'a move, off after the click', turns: [[idle, FREE], [effect, V]] },
+  { label: 'a move, off, then another', turns: [[idle, FREE], [effect, FREE], [idle, V]] },
+  { label: 'off and over, then two new moves', turns: [[effect, FREE], ...wait(5, FREE), [idle, V], [idle, 'Tackle']] },
+  { label: 'locked, off, another move, over, the same again', turns: [[idle, FREE], [effect, FREE], ...wait(5, V)], conservative: REPEATED },
+  { label: 'locked, off, another move, over, Encore on it', turns: [[idle, FREE], [effect, FREE], ...wait(4, V), ['Encore', FREE]] },
+  { label: 'off, away and back, two moves', turns: [[effect, FREE], [idle, 'switch'], ...wait(4, 'switch'), [idle, FREE], [idle, V]] },
+];
+
+const klutzScenes = (dex: RulesDex): Scene[] => [
+  { label: 'a Klutz holder', subject: { species: 'Lopunny', ability: 'Klutz' }, turns: [[idle, FREE], [idle, V]] },
+  { label: 'Golurk hands Trick around', subject: { species: 'Golurk', ability: 'Klutz' }, foe: { ability: 'Klutz' }, turns: [[idle, 'Trick'], [idle, 'Stealth Rock'], [idle, 'Rock Polish']] },
+  { label: 'a possible Klutz that proves Limber later', subject: { species: 'Lopunny', ability: 'Limber' }, turns: [[idle, FREE], [idle, V], ['Thunder Wave', V], ['Thunder Wave', V]] },
+  { label: 'a possible Klutz that proves nothing', subject: { species: 'Lopunny', ability: 'Limber' }, turns: [[idle, FREE], [idle, V]], conservative: 'the item may be a Klutz body\'s' },
+  ...[...(dex.gen > 4 ? ['Skill Swap'] : []), 'Entrainment'].map((move): Scene => ({ label: `Klutz by ${move}`, foe: { ability: 'Klutz' }, turns: [[move, FREE], [idle, V]] })),
+  { label: 'Klutz by Role Play', foe: { ability: 'Klutz' }, turns: [[idle, 'Role Play'], [idle, V]] },
+].filter(scene => scene.turns.flat().every(name => inGen(dex, dex.moves.get(name))) && (!scene.subject || (Object.values(dex.species.get(scene.subject.species!).abilities) as string[]).includes(scene.subject.ability!)));
+
+function switchesOff(view: View): string[] {
+  const battle = battleIn({ ...view, dex: view.dex as never }, [mon('Chansey', [idle]), mon('Chansey', [idle])], [mon('Snorlax', [idle], { item: 'Leftovers' }), mon('Chansey', [idle])]);
+  const holder = battle.p2.active[0];
+  const found = view.dex.abilities.all().filter(ability => {
+    holder.ability = ability.id;
+    return inGen(view.dex, ability) && holder.ignoringItem();
+  }).map(ability => ability.id as string);
+  holder.ability = '' as never;
+  const conditions = new Set([...Object.keys(view.dex.data.Conditions), ...view.dex.moves.all().filter(move => inGen(view.dex, move) && !!move.condition).map(move => move.id as string)]);
+  for (const id of conditions) {
+    for (const place of [holder.volatiles, battle.field.pseudoWeather] as Record<string, object>[]) {
+      place[id] = { id };
+      if (holder.ignoringItem()) found.push(id);
+      delete place[id];
+    }
+  }
+  return found;
 }
 
 const namedStop = (log: string) => /\|cant\|p2a: Subject\|(?:move: )?([^|\n]+)\|(?!\[)[^|\n]+/.exec(log)?.[1];
@@ -99,6 +145,16 @@ describe.each(VIEWS.map(view => [view.name, view] as const))('the clicks a held 
     expect(wrong).toEqual([]);
     const expected: [number, string][] = [[1, 'disable'], [3, 'taunt'], [3, 'imprison'], [3, 'focuspunch'], [4, 'healblock'], [4, 'gravity']];
     expect(stops).toEqual(new Set(expected.filter(([gen]) => gen <= dex.gen).map(([, id]) => id)));
+  });
+
+  test('every effect that switches the item off', () => {
+    const known: [number, string][] = [[4, 'klutz'], [4, 'embargo'], [5, 'magicroom']];
+    const effects = known.filter(([gen]) => gen <= dex.gen).map(([, id]) => id);
+    expect(new Set(switchesOff(view))).toEqual(new Set(effects));
+    const cast = effects.filter(id => id !== 'klutz').map(id => dex.moves.get(id).name);
+    const klutz = effects.includes('klutz') ? klutzScenes(dex) : [];
+    const wrong = [...cast.flatMap(effect => offScenes(effect).map(scene => ({ ...scene, label: `${effect}, ${scene.label}` }))), ...klutz].flatMap(scene => misread(view, scene));
+    expect(wrong).toEqual([]);
   });
 
   test('Clefable uses Follow Me, then Taunt stops its Spore', () => {

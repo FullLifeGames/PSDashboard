@@ -39,7 +39,10 @@ function parade(view: View, hazard: string, layers: number, bodies: PokemonSet[]
 
 const ruledOut = (log: string) => {
   const team = inferOpponentTeam(log, 'p2').pokemon;
-  return (name: string) => !!team.find(entry => entry.nickname === name)?.ruledOut?.items.includes(toId(BOOTS));
+  return (name: string) => {
+    const { items = [], unlessKlutz = [] } = team.find(entry => entry.nickname === name)?.ruledOut ?? {};
+    return items.includes(toId(BOOTS)) && !unlessKlutz.includes(toId(BOOTS));
+  };
 };
 const entryOf = (log: string, name: string) => {
   const text = log.slice(log.search(new RegExp(`^\\|(switch|drag)\\|p2a: ${name}\\|`, 'm')));
@@ -85,8 +88,9 @@ describe.each(VIEWS.map(view => [view.name, view] as const))('Heavy-Duty Boots a
     const owners = new Map(dex.species.all().filter(entry => inGen(dex, entry) && !entry.battleOnly && !entry.isMega && !['Blissey', 'Chansey'].includes(entry.name) && !entry.types.includes('Flying'))
       .flatMap(entry => Object.values(entry.abilities).map((ability): [string, string] => [ability, entry.name])));
     const klutz = (species: string) => Object.values(dex.species.get(species).abilities).includes('Klutz');
-    const bodies = [...owners].filter(([ability, species]) => inGen(dex, dex.abilities.get(ability)) && !klutz(species))
+    const bodies = [...owners].filter(([ability, species]) => inGen(dex, dex.abilities.get(ability)) && (ability === 'Klutz' || !klutz(species)))
       .map(([ability, species], index) => entrant(index, species, { ability }));
+    expect(bodies.some(body => body.ability === 'Klutz')).toBe(true);
     const wrong = hazards(dex).flatMap(hazard => squads(dex, bodies).flatMap(some => misread(view, hazard, 1, some)));
     expect(wrong).toEqual([]);
   });
@@ -113,6 +117,40 @@ describe.each(VIEWS.map(view => [view.name, view] as const))('every way into the
       const [bare, booted] = [play(hazard, ''), play(hazard, BOOTS)];
       if (!/^\|(switch|drag)\|p2a: E0\|/m.test(bare)) return [`${hazard}: no entry`];
       return [...(ruledOut(bare)('E0') ? [] : [`${hazard}: stays possible`]), ...(ruledOut(booted)('E0') ? [`${hazard}: held and ruled out`] : [])];
+    });
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe.each(VIEWS.map(view => [view.name, view] as const))('boots that are switched off, %s', (_name, view) => {
+  const SCENES: Record<string, [string, string][]> = {
+    'Magic Room': [['Magic Room', 'Splash'], ['Splash', 'E0']],
+    'Embargo handed on by Baton Pass': [['Embargo', 'Splash'], ['Splash', 'Baton Pass']],
+    'Embargo that ended with the stay': [['Embargo', 'Splash'], ['Splash', 'E0'], ['Splash', 'LEAD']],
+  };
+
+  test.each(Object.keys(SCENES))('%s', scene => {
+    const partner = view.doubles ? [mon('Chansey', ['Splash'], { name: 'Partner' })] : [];
+    const play = (hazard: string, item: string): string => {
+      const battle = battleIn({ ...view, dex: view.dex as never }, [mon('Ninjask', ['Splash', 'Magic Room', 'Embargo']), ...partner],
+        [mon('Blissey', ['Splash', 'Baton Pass'], { name: 'LEAD', item }), ...partner, entrant(0, 'Snorlax', { item })]);
+      battle.p2.addSideCondition(hazard, battle.p1.active[0]);
+      const rest = view.doubles ? ', move 1' : '';
+      const click = (name: string) => `move ${toId(name)}${view.doubles && battle.actions.targetTypeChoices(battle.dex.moves.get(name).target) ? ' 1' : ''}`;
+      for (const [foe, own] of SCENES[scene]) {
+        if (!battle.choose('p1', `${click(foe)}${rest}`)) throw new Error(battle.p1.choice.error);
+        if (!battle.choose('p2', `${/^[A-Z0-9]+$/.test(own) ? `switch ${own}` : click(own)}${rest}`)) throw new Error(battle.p2.choice.error);
+        if (battle.p2.requestState === 'switch') battle.choose('p2', `switch E0${view.doubles ? ', pass' : ''}`);
+      }
+      return shown(battle);
+    };
+    const last = (log: string, name: string) => entryOf(log.slice(Math.max(0, log.lastIndexOf(`|switch|p2a: ${name}|`))), name);
+    const wrong = hazards(view.dex).flatMap(hazard => {
+      const [bare, booted] = [play(hazard, ''), play(hazard, BOOTS)];
+      const name = scene.startsWith('Embargo that') ? 'LEAD' : 'E0';
+      const works = last(bare, name) !== last(booted, name);
+      if (ruledOut(booted)(name)) return [`${hazard}: held and ruled out`];
+      return ruledOut(bare)(name) || !works ? [] : [`${hazard}: stays possible`];
     });
     expect(wrong).toEqual([]);
   });

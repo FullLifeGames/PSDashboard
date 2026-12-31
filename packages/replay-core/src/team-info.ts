@@ -11,6 +11,7 @@ import { withPlaceholder } from './team/placeholder-move.ts';
 import { lockItemFor, strugglingPool } from './team/struggle-fills.ts';
 import { settleOpenMoves, unfilledOpenMoves } from './team/open-moves.ts';
 import type { OpenMove, OpponentTeamInfo, PokemonEvs, PokemonEvsInfo, PokemonFieldInfo, PokemonMoveInfo, RevealedPokemonInfo } from './types.ts';
+import { settleKlutzItems } from './team/klutz-items.ts';
 import { claimOf, knownItem, settleItems, usageItem, withoutItems } from './team/item-clause.ts';
 import { toId } from './ids.ts';
 import { dexOfSources, type RulesDex } from './rules-dex.ts';
@@ -151,11 +152,7 @@ function allowedSetFallback(setFallback: SetAssumption | undefined, ruledOut?: s
 
 // preferSet: the winning curated set beats the usage marginal as in the simulator's team builder; a first set loses.
 function normalizeItemField(
-  item: PokemonFieldInfo,
-  fallback: UsageProbability | undefined,
-  setFallback?: SetAssumption,
-  ruledOut?: string[],
-  preferSet = false,
+  item: PokemonFieldInfo, fallback: UsageProbability | undefined, setFallback?: SetAssumption, ruledOut?: string[], preferSet = false,
 ): PokemonFieldInfo {
   const allowedSet = allowedSetFallback(setFallback, ruledOut);
   if (item.value && item.value !== '(has item)') return item;
@@ -224,7 +221,6 @@ function curatedSetFor(
   return smogonSet ? selectCuratedSet([smogonSet, ...(smogonSet.alternatives ?? [])], {
     dex, revealedMoves: known.map(move => toId(move.name)),
     openMoves: unfilledOpenMoves(dex, pokemon.openMoves, known.map(move => move.name)),
-    // A consumed or knocked-off item is still the set's item.
     revealedItem: proven({ ...pokemon.item, value: itemSetValue(pokemon.item.value) }),
     revealedAbility: proven(pokemon.ability),
     ruledOutItems: pokemon.ruledOut?.items ?? [],
@@ -308,10 +304,13 @@ function ivsField(
 
 /** Fills what a revealed Pokemon leaves open from the chosen published set and the usage stats, as the build does. */
 export function enrichPokemonInfo(
-  pokemon: RevealedPokemonInfo,
-  usageStats?: SmogonUsageStats | null,
-  setAssumptions?: SmogonSetAssumptions | null,
-  hpTypeResolver?: (species: string) => string | null,
+  pokemon: RevealedPokemonInfo, usageStats?: SmogonUsageStats | null, setAssumptions?: SmogonSetAssumptions | null, hpTypeResolver?: (species: string) => string | null,
+): RevealedPokemonInfo {
+  return settleKlutzItems(pokemon, info => enrichedOnce(info, usageStats, setAssumptions, hpTypeResolver), shown => shown.ability.value);
+}
+
+function enrichedOnce(
+  pokemon: RevealedPokemonInfo, usageStats?: SmogonUsageStats | null, setAssumptions?: SmogonSetAssumptions | null, hpTypeResolver?: (species: string) => string | null,
 ): RevealedPokemonInfo {
   const dex = dexOfSources(setAssumptions?.format, usageStats?.format);
   const usageGiven = (item: string) => getSpeciesUsageSet(usageStats, pokemon.species, pokemon.ruledOut, GUESS_MOVE_POOL, item);
@@ -321,7 +320,6 @@ export function enrichPokemonInfo(
   const fallback = setFallbacks(curated, smogonSet);
   const pinned = editedNatureOf(pokemon);
 
-  // The item resolves BEFORE the moves: the Choice/AV veto rows read it.
   const listed = normalizeItemField(pokemon.item, open?.item, fallback.item, pokemon.ruledOut?.items, !!curated);
   const lock = itemSetValue(listed.value) ? '' : lockItemFor(dex, pokemon);
   const item = lock ? guessedField(lock) : listed;

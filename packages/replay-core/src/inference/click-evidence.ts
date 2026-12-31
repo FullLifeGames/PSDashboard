@@ -3,7 +3,8 @@ import { choiceItems } from '../dex-facts/index.ts';
 import { isStruggle, toId } from '../ids.ts';
 import { dexOf, type RulesDex } from '../rules-dex.ts';
 import { blockedMoves } from '../sim-ask/blocked-moves.ts';
-import { canHaveDancer, ruleOut, type InferrerState } from './inferrer-state.ts';
+import { canHaveDancer, type InferrerState } from './inferrer-state.ts';
+import { itemOff, ruleOutUnlessKlutz } from './item-off.ts';
 import { arg, hasKw, identOf, keyOf, type LogLine } from './log-line.ts';
 import { readPowerMove } from './power-moves.ts';
 
@@ -32,19 +33,33 @@ function refusedBy(dex: RulesDex, item: string, move: string): boolean {
   return isMax && category === 'Status' ? refused.size > free.size : refused.has(id) && !free.has(id);
 }
 
+function judgeClick(state: InferrerState, { ident, move, powered }: Click, held: string | undefined) {
+  const dex = dexOf(state);
+  // A Dynamaxed body picks any Max Move whatever it holds.
+  if (!powered && held && held !== toId(move) && !canHaveDancer(state, ident)) ruleOutUnlessKlutz(state, ident, choiceItems(dex));
+  ruleOutUnlessKlutz(state, ident, [...idsOf(dex, 'clickBars', scanBars)].filter(item => refusedBy(dex, item, move)));
+}
+
+// The simulator bars moves at the turn's request, so the item must work there.
+function noteRequest(state: InferrerState) {
+  const bodies = [...state.itemWatch?.slots ?? []].filter(([position, key]) => itemOff(state, `${position}: ${key.slice(4)}`));
+  state.offAtRequest = new Set(bodies.map(([, key]) => key));
+}
+
 /** Reads the clicks a held item would have refused: a stopped move was clicked too, but locks its user into nothing. */
 export function noteClick(state: InferrerState, line: LogLine) {
+  if (line.cmd === 'turn') noteRequest(state);
   const click = clickOf(state, line);
   if (!click) return;
-  const dex = dexOf(state);
   const key = keyOf(click.ident);
-  const nickname = key.slice(4);
   const id = toId(click.move);
-  const lock = state.locks.get(key);
-  // A Dynamaxed body picks any Max Move whatever it holds.
-  if (!click.powered && lock && lock !== id && !canHaveDancer(state, click.ident)) {
-    for (const item of choiceItems(dex)) ruleOut(state, nickname, 'items', item);
-  }
-  if (click.ran && !click.powered && !lock) state.locks.set(key, id);
-  for (const item of idsOf(dex, 'clickBars', scanBars)) if (refusedBy(dex, item, click.move)) ruleOut(state, nickname, 'items', item);
+  const lock = state.locks.get(key) ?? { free: new Set<string>() };
+  const offAtRequest = state.offAtRequest.has(key);
+  // Encore and Instruct can repeat a move that ran while no item worked: it is no click.
+  if (!offAtRequest && !lock.free.has(id)) judgeClick(state, click, lock.move);
+  if (!click.ran || click.powered) return;
+  const off = itemOff(state, click.ident);
+  if (off || offAtRequest) lock.free.add(id);
+  if (!off) lock.move ??= id;
+  state.locks.set(key, lock);
 }

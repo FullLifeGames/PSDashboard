@@ -11,6 +11,7 @@ import type { SpreadCandidate } from '../spread-inference.ts';
 import type { KnowledgeSource, PokemonEvs, RevealedPokemonInfo } from '../types.ts';
 import { toId } from '../ids.ts';
 import { evBudget, evsOfSet, type EvBudget } from '../spreads/ev-budget.ts';
+import { withItemsBarred } from './klutz-items.ts';
 import { firstAllowedAbility } from './dex-legal.ts';
 import { slotMoveKey } from './move-slots.ts';
 import { lockItemFor, strugglingPool } from './struggle-fills.ts';
@@ -135,7 +136,6 @@ export function selectCuratedFor(
     dex,
     revealedMoves: seen.map(move => toId(move.name)),
     openMoves: unfilledOpenMoves(dex, info.openMoves, seen.map(move => move.name)),
-    // A consumed or knocked-off item is still the set's item.
     revealedItem: toId(itemSetValue(known(info.item))),
     revealedAbility: toId(known(info.ability)),
     ruledOutItems: info.ruledOut?.items ?? [],
@@ -165,7 +165,7 @@ export function resolveItemWithout(
   dex: RulesDex, info: RevealedPokemonInfo, usageStats: SmogonUsageStats | null | undefined, setAssumptions: SmogonSetAssumptions | null | undefined,
   excludedItemIds: string | readonly string[],
 ): string {
-  const ruledOut = { abilities: info.ruledOut?.abilities ?? [], items: [...(info.ruledOut?.items ?? []), ...[excludedItemIds].flat()] };
+  const ruledOut = withItemsBarred(info, [excludedItemIds].flat());
   const stripped: RevealedPokemonInfo = {
     ...info, ruledOut,
     item: known(info.item) ? info.item : { value: '', source: 'unknown' },
@@ -266,7 +266,6 @@ function revealedOffense(dex: RulesDex, revealedMoves: string[]): 'atk' | 'spa' 
 }
 
 // Species-shaped last resort: max the HIGHER base offense, plus Speed on fast species else HP; revealed attacks lead.
-// Where the server gives a set without EVs a start (Gens 1 and 2: 252 in every stat), that start is the default.
 function defaultEvsFor(dex: RulesDex, species: string, revealedMoves: string[], budget: EvBudget): PokemonSet['evs'] {
   if (budget.start > 0) return evsOfSet(undefined, budget);
   const data = dex.species.get(species);

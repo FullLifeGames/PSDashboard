@@ -4,6 +4,7 @@ import { getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
 import { enrichTeamInfo, itemSetValue, unknownField } from '../team-info.ts';
 import type { OpponentTeamInfo, RevealedPokemonInfo } from '../types.ts';
 import { toId } from '../ids.ts';
+import { withItemsBarred } from './klutz-items.ts';
 
 type SideInfos = { p1: OpponentTeamInfo; p2: OpponentTeamInfo };
 type HpTypeResolver = (species: string) => string | null;
@@ -48,7 +49,7 @@ function judged(raw: RevealedPokemonInfo, enriched: RevealedPokemonInfo, ctx: Ju
   const refuted = [...new Set([...dealt, ...ctx.judge(raw, candidates, ctx.first, role)])].filter(id => !known.includes(id) && id !== told);
   if (refuted.length === 0) return raw;
   const item = refuted.includes(toId(itemSetValue(raw.item.value))) ? unknownField() : raw.item;
-  return { ...raw, item, ruledOut: { abilities: raw.ruledOut?.abilities ?? [], items: [...known, ...refuted] } };
+  return { ...raw, item, ruledOut: withItemsBarred(raw, refuted) };
 }
 
 /** Both sides enriched as `enrichTeamInfo` does; a judge rules out open items against the other side's first pass. */

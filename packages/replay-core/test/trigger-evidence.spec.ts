@@ -243,3 +243,15 @@ describe('a pivot move leaves the items that wait for the end of a move their tu
     expect(ruledOut(pivotLog(kind, []), 'Sneasler')).toContain('whiteherb');
   });
 });
+
+test('doubles: after Ally Switch and a knockout the next holder of the slot keeps its spent Throat Spray', () => {
+  const log = play([set('Blissey', '', 'Natural Cure', ['Boomburst', 'Splash']), set('Chansey', '', 'Natural Cure', ['Splash'])], [
+    set('Pikachu', '', 'Static', ['Splash'], 1), set('Cresselia', '', 'Levitate', ['Ally Switch', 'Splash']), set('Ursaluna-Bloodmoon', 'Throat Spray', "Mind's Eye", ['Hyper Voice', 'Splash']),
+  ], [
+    ['move splash, move splash', 'move splash, move allyswitch'], ['move boomburst, move splash', 'move splash, move splash'], ['', 'pass, switch 3'],
+    ['move splash, move splash', 'move allyswitch, move hypervoice'],
+  ], { doubles: true, format: 'customgame' });
+  expect(log).toMatch(/\|-enditem\|p2a: Ursaluna\|Throat Spray/);
+  const items = inferOpponentTeam(log, 'p2').pokemon.map(mon => [mon.species, mon.item.value]);
+  expect(items).toEqual([['Pikachu', ''], ['Cresselia', ''], ['Ursaluna-Bloodmoon', 'Throat Spray (consumed)']]);
+});

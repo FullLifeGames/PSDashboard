@@ -2,7 +2,8 @@ import { dexOf } from '../rules-dex.ts';
 import { changesHit, moveTypeMayShift, readable, type LandedHit } from './blocked-effects.ts';
 import type { InferrerState } from './inferrer-state.ts';
 import { partyMayHideIllusion, possibleAbilities, ruleOutUnknown, unknownItemHolder } from './item-evidence.ts';
-import { foeStopsBerry, ignoresItem } from './item-triggers.ts';
+import { itemMayBeOff } from './item-off.ts';
+import { foeStopsBerry } from './item-triggers.ts';
 import { arg, hasKw, keyOf, type LogLine } from './log-line.ts';
 import { hitAnswerers, mayAnswerHit, typesUnder } from './spent-items.ts';
 
@@ -31,7 +32,7 @@ function hitOf(state: InferrerState, line: LogLine): LandedHit | null {
 export function watchSilentItems(state: InferrerState, line: LogLine) {
   const key = keyOf(arg(line, 1));
   if (line.cmd !== '-damage' || hasKw(line, 'from') || !key.startsWith(state.opponentSide) || !readable(state)) return;
-  if (partyMayHideIllusion(state) || !state.triggerWatch || ignoresItem(state, state.triggerWatch, { holder: key, ident: arg(line, 1) })) return;
+  if (partyMayHideIllusion(state) || !state.triggerWatch || itemMayBeOff(state, arg(line, 1))) return;
   const info = unknownItemHolder(state, key);
   const hit = info && hitOf(state, line);
   if (!hit) return;

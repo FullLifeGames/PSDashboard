@@ -9,11 +9,9 @@ import { terrainConditions } from '../dex-facts/index.ts';
 import { newFieldItemWatch, watchFieldItems, type FieldItemWatch } from './field-item-triggers.ts';
 import { newStatWatch, watchStatItems, type StatWatch } from './stat-item-triggers.ts';
 
-// Design: EVALUATION.md "Rule-outs".
 
 type ItemHandler = (this: never, ...args: never[]) => unknown;
 
-// Air Balloon shows as its holder enters, unless Gravity is up or the item is ignored.
 interface EntryCheck {
   ident: string;
   balloon: boolean;
@@ -28,7 +26,7 @@ export interface TriggerWatch {
   slots: Map<string, string>;
   fainted: Set<string>;
   teamSize: number;
-  embargoed: Set<string>;
+  embargoed: ReadonlySet<string>;
   commanding: Set<string>;
   /** Neutralizing Gas anywhere in the log: abilities may be off, so no Booster Energy is judged. */
   neutralized: boolean;
@@ -43,7 +41,7 @@ export interface TriggerWatch {
 function newWatch(state: InferrerState): TriggerWatch {
   return {
     gravity: false, magicRoom: false, weather: '', terrain: '', slots: new Map(), fainted: new Set(), teamSize: teamSizeOf(state, state.opponentSide),
-    embargoed: new Set(), commanding: new Set(), neutralized: state.lines.some(line => namesEffect(line, 'Neutralizing Gas')),
+    embargoed: state.itemWatch?.embargoed ?? new Set(), commanding: new Set(), neutralized: state.lines.some(line => namesEffect(line, 'Neutralizing Gas')),
     entries: new Map(), drops: new Map(), items: newItemTriggerWatch(state), field: newFieldItemWatch(), stats: newStatWatch(),
   };
 }
@@ -155,10 +153,6 @@ function onSwap(watch: TriggerWatch, line: LogLine) {
   else watch.slots.delete(from);
 }
 
-function onCondition(watch: TriggerWatch, line: LogLine, key: string) {
-  if (Protocol.parseEffect(arg(line, 2)).name === 'Embargo') watch.embargoed[line.cmd === '-start' ? 'add' : 'delete'](key);
-}
-
 function onFaint(watch: TriggerWatch, key: string) {
   watch.fainted.add(key);
   watch.entries.delete(key);
@@ -173,7 +167,6 @@ function onOpponentLine(state: InferrerState, watch: TriggerWatch, line: LogLine
   else if (tag === '-item' || tag === '-enditem') onItemLine(watch, line, key);
   else if (tag === 'faint') onFaint(watch, key);
   else if (tag === 'swap') onSwap(watch, line);
-  else if (tag === '-start' || tag === '-end') onCondition(watch, line, key);
 }
 
 function notePhase(state: InferrerState, watch: TriggerWatch, tag: string) {
@@ -197,6 +190,6 @@ export function watchTriggerEvidence(state: InferrerState, line: LogLine) {
   const key = keyOf(arg(line, 1));
   if (key.startsWith(state.opponentSide)) onOpponentLine(state, watch, line, key);
   watchItemTriggers(state, watch.items, watch, line);
-  watchStatItems(state, watch.stats, watch, line);
+  watchStatItems(state, watch.stats, line);
   watchFieldItems(state, watch, line);
 }

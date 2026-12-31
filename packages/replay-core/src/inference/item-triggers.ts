@@ -3,6 +3,7 @@ import { dexOf, isChampionsMod, type RulesDex } from '../rules-dex.ts';
 import { Protocol } from '@pkmn/protocol';
 import { type InferrerState } from './inferrer-state.ts';
 import { possibleAbilities, ruleOutUnknown } from './item-evidence.ts';
+import { itemMayBeOff } from './item-off.ts';
 import { arg, hasKw, identOf, keyOf, namesEffect, type LogLine } from './log-line.ts';
 import { toId } from '../ids.ts';
 import { teamSizes } from '../replay-format.ts';
@@ -10,7 +11,6 @@ import { spentToMax } from './pp-trigger.ts';
 import { moveTypeMayShift } from './blocked-effects.ts';
 import { kindShifters, spendsOnHit, spentByHit, type HitFacts } from './spent-items.ts';
 
-// Design: EVALUATION.md "Rule-outs".
 
 type ItemHandler = (this: never, ...args: never[]) => unknown;
 type Rule = 'lumberry' | 'sitrusberry' | 'ejectbutton' | 'redcard' | 'pp' | 'spent';
@@ -41,8 +41,6 @@ export interface ItemTriggerWatch {
 }
 
 export interface TriggerGates {
-  magicRoom: boolean;
-  embargoed: ReadonlySet<string>;
   commanding: ReadonlySet<string>;
 }
 
@@ -52,7 +50,6 @@ export const SENDERS = new Set(['ejectbutton', 'redcard', 'ejectpack']);
 
 const stoppersByDex = new WeakMap<RulesDex, { ids: Set<string>; names: string[] }>();
 
-// Abilities that stop a foe's berry: those with `onFoeTryEatItem` (Unnerve, As One).
 function stoppersOf(dex: RulesDex) {
   let found = stoppersByDex.get(dex);
   if (!found) {
@@ -202,10 +199,6 @@ export function foeStopsBerry(state: InferrerState, watch: ItemTriggerWatch, hol
   });
 }
 
-export function ignoresItem(state: InferrerState, gates: TriggerGates, trigger: Pick<Trigger, 'holder' | 'ident'>): boolean {
-  return gates.magicRoom || gates.embargoed.has(trigger.holder) || possibleAbilities(state, trigger.ident)?.has('klutz') !== false;
-}
-
 function wouldShow(state: InferrerState, watch: ItemTriggerWatch, gates: TriggerGates, trigger: Trigger): boolean {
   if (trigger.rule === 'lumberry') {
     const holder = trigger.kind === 'confusion' ? { status: '', volatiles: { confusion: {} } } : { status: 'psn', volatiles: {} };
@@ -254,7 +247,7 @@ function judge(state: InferrerState, watch: ItemTriggerWatch, gates: TriggerGate
   watch.doubt = false;
   const active = activeKeys(watch);
   for (const trigger of pending) {
-    if (!active.has(trigger.holder) || (doubt && trigger.hit) || ignoresItem(state, gates, trigger)) continue;
+    if (!active.has(trigger.holder) || (doubt && trigger.hit) || itemMayBeOff(state, trigger.ident)) continue;
     if (trigger.rule === 'pp') for (const item of ppItemsOut(state, watch, trigger)) ruleOutUnknown(state, trigger.holder, item);
     else if (trigger.rule === 'spent') for (const item of spentOut(state, watch, trigger)) ruleOutUnknown(state, trigger.holder, item);
     else if (wouldShow(state, watch, gates, trigger)) ruleOutUnknown(state, trigger.holder, trigger.rule);
@@ -303,7 +296,6 @@ function onOpponentLine(state: InferrerState, watch: ItemTriggerWatch, line: Log
   else if (tag === 'move' && !hasKw(line, 'from')) open(watch, { rule: 'pp', holder: key, ident: arg(line, 1), move: arg(line, 2) });
 }
 
-// An item that sent a Pokémon out spent the switch the others would need.
 function noteDoubt(watch: ItemTriggerWatch, line: LogLine, key: string) {
   const tag = line.cmd;
   if (tag === '-enditem' && SENDERS.has(toId(arg(line, 2)))) watch.doubt = true;

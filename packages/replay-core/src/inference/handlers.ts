@@ -4,6 +4,7 @@ import { findPokemon, ruleOut, type InferrerState } from './inferrer-state.ts';
 import { revealMarkerForme, teamSpecies, unknownFormeMarkerFor } from './lookup.ts';
 import { noteClick } from './click-evidence.ts';
 import { hazardActs, watchEntrants } from './hazard-evidence.ts';
+import { itemOff, ruleOutUnlessKlutz } from './item-off.ts';
 import { abilityHolderIdent } from './ability-holder.ts';
 import { ATTACKER_PUNISH_ITEMS, bookingIdent, ownMove } from './client-facts.ts';
 import { arg, detailsOf, fromEffect, hasKw, identOf, keyOf, kwText, ofIdent, type LogLine } from './log-line.ts';
@@ -72,7 +73,7 @@ export function ruleOutFromDamage(state: InferrerState, line: LogLine) {
   const nickname = sideSubject(line, state.opponentSide)?.trim();
   if (!nickname) return;
   const hazard = hazardActs(state, line);
-  if (hazard) ruleOut(state, nickname, 'items', 'heavydutyboots');
+  if (hazard && !itemOff(state, arg(line, 1))) ruleOutUnlessKlutz(state, arg(line, 1), ['heavydutyboots']);
   if (line.cmd !== '-damage') return;
   const from = fromEffect(line);
   if (hazard || (!from.type && INDIRECT.has(from.name)) || (from.type === 'item' && from.name === 'Life Orb')) {

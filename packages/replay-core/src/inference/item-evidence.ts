@@ -9,7 +9,6 @@ import { onEntry, onHp, onSwap, healthOf } from './board-watch.ts';
 import { contactLands, noteContactTell } from './contact-tell.ts';
 import { newGuardHits, newGuardWatch, noteGuardHit, silentGuards, watchGuards, type GuardHits, type GuardWatch } from './guard-evidence.ts';
 
-// Design: EVALUATION.md "Rule-outs".
 
 interface ActionWatch {
   ident: string;
@@ -144,7 +143,6 @@ function lifeOrbWouldShow(state: InferrerState, watch: ItemWatch, action: Action
   return possibleAbilities(state, action.ident)?.has('magicguard') === false && ownItemActs(state, watch, action, move);
 }
 
-// The simulator heals an eighth of the damage after the move (`onAfterMoveSecondarySelf`, Gens 3 to 9).
 function shellBellWouldShow(state: InferrerState, watch: ItemWatch, action: ActionWatch): boolean {
   const dex = dexOf(state);
   const bell = dex.items.get('shellbell');
@@ -269,6 +267,16 @@ function onCondition({ watch, line, key }: LineContext) {
   if (effect === 'Embargo') watch.embargoed[add ? 'add' : 'delete'](key);
 }
 
+// Embargo ends with its body's stay; a move that passes volatiles on (Baton Pass) hands it to the next one.
+function onFreshEntry(context: LineContext) {
+  const { state, watch, line, key } = context;
+  onEntry(context);
+  const passer = state.pendingMove;
+  const passed = !!passer && passer.attacker.slice(0, 3) === arg(line, 1).slice(0, 3) && watch.embargoed.has(keyOf(passer.attacker)) &&
+    dexOf(state).moves.get(passer.moveName).selfSwitch === 'copyvolatile';
+  watch.embargoed[passed ? 'add' : 'delete'](key);
+}
+
 function onField({ watch, line }: LineContext) {
   if (Protocol.parseEffect(arg(line, 1)).name === 'Magic Room') watch.magicRoom = line.cmd === '-fieldstart';
 }
@@ -285,7 +293,7 @@ function noteHeldItem(watch: ItemWatch, { line, key }: LineContext) {
 }
 
 const BOARD: Record<string, (context: LineContext) => void> = {
-  switch: onEntry, drag: onEntry, replace: onEntry, swap: onSwap,
+  switch: onFreshEntry, drag: onFreshEntry, replace: onEntry, swap: onSwap,
   '-damage': onHp, '-heal': onHp, '-sethp': onHp,
   faint: onFaint, '-start': onCondition, '-end': onCondition, '-fieldstart': onField, '-fieldend': onField,
 };

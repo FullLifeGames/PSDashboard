@@ -3,7 +3,7 @@ import { type InferrerState } from './inferrer-state.ts';
 import { ruleOutUnknown } from './item-evidence.ts';
 import { arg, fromEffect, hasKw, keyOf, type LogLine } from './log-line.ts';
 import { boostAnswers, foeBoostItems, spendsAfterBoost, spendsAfterFoeBoosts, spendsStanding, standingItems, type FoeBoost } from './stat-items.ts';
-import { ignoresItem, type TriggerGates } from './item-triggers.ts';
+import { itemMayBeOff } from './item-off.ts';
 
 type Stages = Record<string, number>;
 
@@ -25,28 +25,26 @@ const MID_ACTION = new Set(['move', 'switch']);
 const sideOf = (key: string) => key.slice(0, 2);
 const clean = (): Stages => ({});
 
-const ignored = (state: InferrerState, gates: TriggerGates, holder: string, ident: string) => ignoresItem(state, gates, { holder, ident });
-
 const holders = (state: InferrerState, watch: StatWatch) => [...watch.slots.values()].filter(ident => keyOf(ident).startsWith(state.opponentSide));
 
-function judge(state: InferrerState, watch: StatWatch, gates: TriggerGates) {
+function judge(state: InferrerState, watch: StatWatch) {
   const dex = dexOf(state);
   const out = (ident: string, ids: Iterable<string>) => { for (const id of ids) ruleOutUnknown(state, keyOf(ident), id); };
   for (const ident of holders(state, watch)) {
     const stages = watch.stages.get(keyOf(ident));
-    if (!stages || ignored(state, gates, keyOf(ident), ident) || !Object.values(stages).some(stage => stage < 0)) continue;
+    if (!stages || itemMayBeOff(state, ident) || !Object.values(stages).some(stage => stage < 0)) continue;
     out(ident, standingItems(dex).filter(id => spendsStanding(dex, id, stages)));
   }
   const answers = boostAnswers(dex);
   for (const event of watch.landed) {
-    if (event.ignored || !event.stages || ignored(state, gates, event.holder, event.ident)) continue;
+    if (event.ignored || !event.stages || itemMayBeOff(state, event.ident)) continue;
     const stages = event.stages;
     out(event.ident, [...answers].filter(([id]) => spendsAfterBoost(dex, id, event.boost, event.effect, stages)).map(([id]) => id));
   }
   for (const [key, events] of watch.heard) {
     const ident = holders(state, watch).find(known => keyOf(known) === key);
     const heard = events.filter(event => !event.ignored);
-    if (!ident || heard.length === 0 || ignored(state, gates, key, ident)) continue;
+    if (!ident || heard.length === 0 || itemMayBeOff(state, ident)) continue;
     out(ident, foeBoostItems(dex).filter(id => spendsAfterFoeBoosts(dex, id, heard)));
   }
   watch.landed = [];
@@ -61,7 +59,7 @@ function addStage(watch: StatWatch, key: string, stat: string, by: number, set =
   return stages[stat] - before;
 }
 
-function onBoost(state: InferrerState, watch: StatWatch, gates: TriggerGates, line: LogLine, key: string) {
+function onBoost(state: InferrerState, watch: StatWatch, line: LogLine, key: string) {
   const stat = arg(line, 2);
   const change = Number(arg(line, 3));
   if (!stat || Number.isNaN(change)) return;
@@ -71,14 +69,14 @@ function onBoost(state: InferrerState, watch: StatWatch, gates: TriggerGates, li
   const effect = fromEffect(line).name || watch.effect;
   const ident = arg(line, 1);
   if (keyOf(ident).startsWith(state.opponentSide)) {
-    if (!set) watch.landed.push({ holder: key, ident, boost: { [stat]: signed }, effect, stages: copyOf(watch.stages.get(key)), ignored: ignored(state, gates, key, ident) });
+    if (!set) watch.landed.push({ holder: key, ident, boost: { [stat]: signed }, effect, stages: copyOf(watch.stages.get(key)), ignored: itemMayBeOff(state, ident) });
     return;
   }
   const raised = set ? delta ?? 0 : signed;
   if (raised <= 0) return;
   for (const holder of holders(state, watch)) {
     const heard = watch.heard.get(keyOf(holder)) ?? [];
-    heard.push({ boost: { [stat]: raised }, effect, ignored: ignored(state, gates, keyOf(holder), holder) });
+    heard.push({ boost: { [stat]: raised }, effect, ignored: itemMayBeOff(state, holder) });
     watch.heard.set(keyOf(holder), heard);
   }
 }
@@ -140,16 +138,16 @@ function onOther(state: InferrerState, watch: StatWatch, line: LogLine, key: str
   else onStages(watch, line, key);
 }
 
-export function watchStatItems(state: InferrerState, watch: StatWatch, gates: TriggerGates, line: LogLine) {
+export function watchStatItems(state: InferrerState, watch: StatWatch, line: LogLine) {
   const tag = line.cmd;
   const key = keyOf(arg(line, 1));
   if (BOUNDARIES.has(tag) && !(MID_ACTION.has(tag) && hasKw(line, 'from'))) {
-    judge(state, watch, gates);
+    judge(state, watch);
     watch.effect = '';
   }
   if (tag === 'switch' || tag === 'drag' || tag === 'replace') onEntry(watch, line, key);
   else if (tag === 'faint') onFaint(watch, key);
   else if (tag === 'swap') onSwap(watch, line);
-  else if (tag === '-boost' || tag === '-unboost' || tag === '-setboost') onBoost(state, watch, gates, line, key);
+  else if (tag === '-boost' || tag === '-unboost' || tag === '-setboost') onBoost(state, watch, line, key);
   else onOther(state, watch, line, key);
 }
