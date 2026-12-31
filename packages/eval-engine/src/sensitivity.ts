@@ -3,10 +3,9 @@
 import { choiceItems, dexOf, formatRules, sideIndex, toId } from '@fulllifegames/replay-core';
 import { replacementSpeciesOf } from './replacements.ts';
 
-/** A guessed-item mon and the usage-plausible items to probe it with. */
+/** A guessed-item mon and its usage-plausible alternative items, rule-outs already applied. */
 export interface SensitivityTarget {
   species: string;
-  /** Usage-plausible alternatives, rule-outs already applied. */
   items: string[];
 }
 
@@ -19,7 +18,6 @@ interface SerializedMon {
 }
 
 interface SerializedBattleShape {
-  /** The format the position was serialized under: its generation and mod pick the Dex. */
   formatid?: string;
   sides?: { pokemon?: SerializedMon[] }[];
 }

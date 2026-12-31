@@ -15,7 +15,6 @@ export function setupMoveClicked(side: Pick<SideAnalysis, 'playedSlots' | 'playe
   return setup?.name ?? null;
 }
 
-/** The setup move this side actually clicked, if any (display name), as the record carries it. */
 export const playedSetupMove = (side: Pick<SideAnalysis, 'setupMove'>): string | null => side.setupMove ?? null;
 
 export const splitCombinedLabel = (label: string): string[] => label.split(' + ');
@@ -290,7 +289,6 @@ export function phantomStayIn(
   return option ? { ...option, label: 'stayed in (KO’d before acting)' } : null;
 }
 
-/** The rows a click the log hides may have been, every logged slot as in `standIn`; none for a logged click. */
 export function hiddenClickRows(
   result: EvalResult, side: 'p1' | 'p2', played: PlayedTurn | null, standIn: RankedChoice, rules: GameRules | undefined,
 ): RankedChoice[] {

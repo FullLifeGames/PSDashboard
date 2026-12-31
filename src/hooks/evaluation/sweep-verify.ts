@@ -17,7 +17,6 @@ export function verificationDeepSettings(settings: AppEvalSettings): AppEvalSett
 
 type PricePair = (own: RankedChoice, reply: RankedChoice) => Promise<number>;
 
-// The log hides which of the tied replies was clicked: the one that leaves the played row the least regret counts.
 async function kindestLook(chosen: RankedChoice, best: RankedChoice[], replies: RankedChoice[], price: PricePair): Promise<{ played: number; best: number }> {
   const looks = await Promise.all(replies.map(async reply => {
     const [played, ...values] = await Promise.all([chosen, ...best].map(own => price(own, reply)));

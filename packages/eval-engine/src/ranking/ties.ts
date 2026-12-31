@@ -62,11 +62,10 @@ export function rowBehindTie(
 
 const gimmicksOf = (choice: string): string => choice.split(/[ ,]+/).filter(token => GIMMICK_TOKENS.has(token)).join();
 
-/** The replies a foe with a hidden click may have made, within `TIE_EPSILON` of its best one; `standIn` comes first. */
+/** The replies tied with `standIn` for a click the log hides; the log shows a Tera or a Mega, so no reply adds one. */
 export function tiedReplyRows(
   result: EvalResult, side: 'p1' | 'p2', played: PlayedTurn | null, standIn: RankedChoice, rules: GameRules,
 ): RankedChoice[] {
-  // The simulator logs a Tera, a Mega Evolution or an Ultra Burst before the first move, so no reply adds one.
   const open = hiddenClickRows(result, side, played, standIn, rules)
     .filter(row => row.choice !== standIn.choice && gimmicksOf(row.choice) === gimmicksOf(standIn.choice));
   const best = Math.max(standIn.ev, ...open.map(row => row.ev));
