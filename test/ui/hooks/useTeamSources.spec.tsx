@@ -63,6 +63,20 @@ describe('useTeamPaste', () => {
   });
 });
 
+describe('a damaged saved paste', () => {
+  test.each([
+    ['a null set', '[null]'],
+    ['a number as item', '[{"species":"Garchomp","moves":["Tackle"],"item":1}]'],
+    ['text as move list', '[{"species":"Garchomp","moves":"Tackle"}]'],
+    ['a set without a species', '[{"moves":["Tackle"]}]'],
+    ['a number as move', '[{"species":"Garchomp","moves":[1]}]'],
+  ])('with %s counts as none', (_, saved) => {
+    localStorage.setItem(PASTE_KEY, saved);
+    const { result } = renderHook(() => useTeamPaste());
+    expect(result.current).toMatchObject({ teamText: '', pastedSets: null, teamPasteParseError: null });
+  });
+});
+
 describe('useHpResolver', () => {
   const manectric: SmogonUsageStats = {
     format: 'gen6ou', month: 'test', source: 'test',

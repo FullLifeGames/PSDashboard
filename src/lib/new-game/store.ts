@@ -25,10 +25,18 @@ function rowOf(record: NewGameRecord): SavedGameRow {
   return { id: record.id, formatName: record.formatName, players: record.players, turns: record.turns, updatedAt: record.updatedAt, seed: record.seed };
 }
 
+function isRow(value: unknown): value is SavedGameRow {
+  if (typeof value !== 'object' || value === null) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === 'string' && typeof row.formatName === 'string' && typeof row.turns === 'number'
+    && typeof row.updatedAt === 'string' && (row.seed === undefined || typeof row.seed === 'string')
+    && Array.isArray(row.players) && row.players.length === 2 && row.players.every(name => typeof name === 'string');
+}
+
 export function listGames(): SavedGameRow[] {
   try {
     const parsed = JSON.parse(readStored(GAMES_INDEX_KEY) ?? '[]') as unknown;
-    return Array.isArray(parsed) ? (parsed as SavedGameRow[]) : [];
+    return Array.isArray(parsed) ? parsed.filter(isRow) : [];
   } catch {
     return [];
   }

@@ -16,8 +16,14 @@ const TEAM_PASTE_STORAGE_KEY = 'ps-replay-interceptor:team-paste';
 function restoreTeamPaste(): { text: string; sets: PastedSet[] } | null {
   const saved = readStored(TEAM_PASTE_STORAGE_KEY);
   if (!saved?.trim()) return null;
-  const sets = parsePastedTeam(saved);
-  return sets.length > 0 ? { text: saved, sets } : null;
+  try {
+    const sets = parsePastedTeam(saved);
+    // `Teams.import` hands a JSON paste through unchecked.
+    const readable = sets.every(set => typeof set.species === 'string' && Array.isArray(set.moves) && set.moves.every(move => typeof move === 'string'));
+    return readable && sets.length > 0 ? { text: saved, sets } : null;
+  } catch {
+    return null;
+  }
 }
 
 export function useTeamPaste() {
