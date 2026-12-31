@@ -2,7 +2,7 @@ import './champions-mod';
 import { describe, expect, test } from 'vitest';
 import { TeamValidator, type PokemonSet } from '@pkmn/sim';
 import {
-  battleOrigins, dexOf, formatRules, getItemUsageStats, getSpeciesUsageStats, simFormats, toId, usageForGame, withStandIns,
+  battleOrigins, dexOf, formatRules, getItemUsageStats, getSpeciesUsageSet, getSpeciesUsageStats, simFormats, toId, usageForGame, withStandIns,
 } from '../src/index';
 import { inferOpponentTeam } from '../src/opponent-inferrer';
 import type { PokemonUsageStats, SmogonUsageStats } from '../src/smogon/stats-types';
@@ -112,6 +112,15 @@ describe('a species counts with the formes its item makes of it', () => {
     expect(moves('')).toEqual({ 'Weather Ball': 0.5, 'Air Slash': 0.25, 'Dragon Dance': 0.25 });
     expect(moves('', ['charizarditey'])).toEqual({ 'Air Slash': 0.5, 'Dragon Dance': 0.5 });
     expect(shares(getItemUsageStats('Charizard', stats, 'Charizardite X')?.abilities)).toEqual({ Blaze: 1 });
+  });
+
+  test.each(['gen9championsou', 'gen9championsvgc2026regmc'])('%s: a nature the forme\'s list lacks comes from the species\' own list, behind the forme\'s spreads', formatId => {
+    const spread = (nature: string, atk: number, probability: number) => ({ value: `${nature}:0/${atk}/0/0/0/0`, nature, evs: { hp: 0, atk, def: 0, spa: 0, spd: 0, spe: 0 }, probability, sourceDetail: 'u' });
+    const file = fileOf({ Dragonite: { count: 100, items: { Leftovers: 1 } }, 'Dragonite-Mega': { count: 300, items: { Dragoninite: 1 } } });
+    file.pokemon.dragonite.spreads = [spread('Adamant', 1, 0.6), spread('Jolly', 2, 0.4)];
+    file.pokemon.dragonitemega.spreads = [spread('Modest', 3, 0.7), spread('Adamant', 4, 0.3)];
+    const set = getSpeciesUsageSet(usageForGame([file], formatId), 'Dragonite', undefined, 4, 'Dragoninite')!;
+    expect([set.spread!.evs.atk, set.spreads.map(({ nature, evs }) => [nature, evs.atk])]).toEqual([3, [['Modest', 3], ['Adamant', 4], ['Jolly', 2]]]);
   });
 
   test('the next file gives a species its ability, its missing entries and what it plays without the stone, not another share', () => {
