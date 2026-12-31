@@ -5,7 +5,7 @@ import { mergeMctsTrees, rowCompletedCells, starvedSupportCells } from '../src/m
 import { boundaryCheckCells, playedIndices, VERIFY_CELL_CAP } from '../src/verify-select';
 import { cellKey } from '../src/rank';
 import { createLocalTreeExecutor, searchTreesOrchestrated, type TreeExecutor } from '../src/tree-orchestrator';
-import type { EvalCellJob, EvalSettings, MctsTreeStats } from '../src/types';
+import type { EvalCellJob, EvalCellValue, EvalSettings, MctsTreeStats } from '../src/types';
 import type { PlayedAction } from '../src/played';
 
 
@@ -124,4 +124,93 @@ describe('doubles boundary cells come from the pair plan', () => {
     const singles = await rounds('smogtours-gen8ou-573756-t73');
     expect(singles.calls.length).toBe(1);
   });
+});
+
+describe('later verify rounds price the cells that decide a played choice behind the best', () => {
+  const emptyResult = { score: 0, interval: 0, depthCompleted: 2, perSide: { p1: [], p2: [] } };
+  const steps = [0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2];
+  const WELL_VISITED = 50;
+  const cell = (i: number, j: number, mean: number, visits: number) =>
+    ({ key: cellKey(i, j), visits, total: mean * visits, value: mean, ended: false });
+  const treeOf = (rows: number[], p1: (i: number) => string, p2: string[], rich: number[]): MctsTreeStats => ({
+    p1Options: rows.map((_, i) => ({ choice: p1(i), label: p1(i) })), p2Options: p2.map(choice => ({ choice, label: choice })),
+    p1N: rows.map(() => 10), p1W: rows.map(value => value * 10), p2N: p2.map(() => 10), p2W: p2.map(() => 0),
+    visits: 60, depth: 2, rootValue: 0, result: emptyResult, boundaryCells: [],
+    cells: rows.flatMap((mean, i) => p2.map((_, j) => cell(i, j, mean, rich.includes(i) ? WELL_VISITED : 1))),
+  });
+  const shapes = {
+    singles: { p1: (i: number) => `move ${'abcdefg'[i]}`, p2: (j: number) => `move ${'vwxyz'[j]}` },
+    doubles: { p1: (i: number) => `move ${'abcdefg'[i]} 1, move h 2`, p2: (j: number) => `move ${'vwxyz'[j]} 1, move k 2` },
+  };
+  const move = (name: string, targetLoc?: number): PlayedAction => ({ kind: 'move', name, targetLoc }) as PlayedAction;
+  const keepPlayedOf = (shape: keyof typeof shapes, row: number): EvalSettings['keepPlayed'] =>
+    shape === 'singles' ? { p1: move('abcdefg'[row]) } : { p1Slots: [move('abcdefg'[row], 1), move('h', 2)] };
+
+  interface Hooks { answers?: number; lowered?: number[]; played?: number; rich?: number[]; throwAt?: number; stopAfter?: number }
+  const run = async (shape: keyof typeof shapes, rows: number[], hooks: Hooks = {}) => {
+    const { p1, p2 } = shapes[shape];
+    const answers = Array.from({ length: hooks.answers ?? 2 }, (_, j) => p2(j));
+    const trees = [0, 1, 2].map(() => treeOf(rows, p1, answers, hooks.rich ?? []));
+    const calls: EvalCellJob[][] = [];
+    const executor: TreeExecutor = {
+      ...createLocalTreeExecutor('unused'),
+      rootPools: undefined, rootList: undefined,
+      tree: async (_s, offset) => trees[offset % trees.length],
+      evalCells: async jobs => {
+        calls.push(jobs);
+        if (calls.length === hooks.throwAt) throw new Error('replay failed');
+        return jobs.map((job): EvalCellValue => ({ i: job.i, j: job.j, value: hooks.lowered?.includes(job.i) ? -0.9 : rows[job.i], ended: false }));
+      },
+    };
+    const callbacks = hooks.stopAfter === undefined ? undefined : { shouldStop: () => calls.length >= hooks.stopAfter! };
+    const keepPlayed = hooks.played === undefined ? undefined : keepPlayedOf(shape, hooks.played);
+    const result = await searchTreesOrchestrated(executor, { depth: 1, samples: 1, mode: 'mcts', tera: false, prove: false, keepPlayed }, callbacks);
+    return { calls, verified: (row: number) => result.matrix!.cells![row].map(entry => entry.verified) };
+  };
+  const keys = (jobs: EvalCellJob[]) => jobs.map(job => cellKey(job.i, job.j));
+  const rowsOf = (jobs: EvalCellJob[]) => new Set(jobs.map(job => job.i));
+
+  for (const shape of ['singles', 'doubles'] as const) {
+    test(`a played row behind the best gets its well-visited cells priced (${shape})`, async () => {
+      const { calls, verified } = await run(shape, steps.slice(0, 5), { played: 2, rich: [2] });
+      expect(calls.length).toBe(2);
+      expect(rowsOf(calls[0])).not.toContain(2);
+      expect(keys(calls[1])).toEqual([cellKey(2, 0), cellKey(2, 1)]);
+      expect(verified(2)).toEqual([true, true]);
+    });
+
+    test(`a board without a suspect cell still prices the played row and the best row (${shape})`, async () => {
+      const { calls, verified } = await run(shape, steps.slice(0, 5), { played: 2, rich: [0, 1, 2, 3, 4] });
+      expect(calls.length).toBe(1);
+      expect(keys(calls[0]).toSorted((a, b) => a - b)).toEqual([cellKey(0, 0), cellKey(0, 1), cellKey(2, 0), cellKey(2, 1)]);
+      expect(verified(1)).toEqual([false, false]);
+    });
+
+    test(`a played choice that ends level with the best starts no second round (${shape})`, async () => {
+      const { calls } = await run(shape, steps.slice(0, 5), { lowered: [0, 1, 2], played: 3 });
+      expect(calls.length).toBe(1);
+      expect(rowsOf(calls[0])).not.toContain(4);
+    });
+
+    test(`no played choice starts one round (${shape})`, async () => {
+      const { calls } = await run(shape, steps.slice(0, 5), { lowered: [0, 1, 2] });
+      expect(calls.length).toBe(1);
+    });
+
+    test(`all rounds together price at most the cap, no cell twice (${shape})`, async () => {
+      const { calls } = await run(shape, steps, { played: 6, rich: [6] });
+      const all = keys(calls.flat());
+      expect(calls.length).toBeGreaterThan(1);
+      expect(all.length).toBeLessThanOrEqual(VERIFY_CELL_CAP);
+      expect(new Set(all).size).toBe(all.length);
+    });
+
+    test(`a later round that throws or stops keeps the first round's result (${shape})`, async () => {
+      const thrown = await run(shape, steps.slice(0, 5), { played: 2, rich: [2], throwAt: 2 });
+      expect(thrown.calls.length).toBe(2);
+      expect([thrown.verified(0), thrown.verified(2)]).toEqual([[true, true], [false, false]]);
+      const stopped = await run(shape, steps.slice(0, 5), { played: 2, rich: [2], stopAfter: 1 });
+      expect(stopped.calls.length).toBe(1);
+    });
+  }
 });

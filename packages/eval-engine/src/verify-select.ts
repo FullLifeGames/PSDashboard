@@ -1,5 +1,6 @@
 import { cellKey } from './rank.ts';
 import { matchPlayedSide } from './turn-analysis/played-match.ts';
+import { TIER_THRESHOLDS } from './turn-analysis/types.ts';
 import type { EvalCellJob, EvalResult, EvalSettings, MctsTreeStats, RankedChoice } from './types.ts';
 
 export const VERIFY_MIN_VISITS = 8;
@@ -18,6 +19,8 @@ export function weightedDisagreement(entries: { mean: number; weight: number }[]
 export const VERIFY_SAMPLES = 3;
 /** At most this many cell jobs per search, doubles boundary cells included. */
 export const VERIFY_CELL_CAP = 12;
+/** The later verify rounds: how far behind a played choice must read, and their cells; null shares VERIFY_CELL_CAP. */
+export const DECIDING_CHECK: { behind: number; cells: number | null } = { behind: TIER_THRESHOLDS.inaccuracy, cells: null };
 const ROW_RICH_VISITS = 50;
 const SUPPORT_MIX = 0.05;
 
@@ -28,7 +31,6 @@ export interface VerifyFocus {
 }
 
 interface PoolStats {
-  /** key → prior-blended mean and weight (visits + 1) per expanding tree. */
   perTree: Map<number, { mean: number; weight: number }[]>;
   pooledVisits: Map<number, number>;
   endedCells: Set<number>;
@@ -81,7 +83,6 @@ function supportMass(
 }
 
 // Each top entry's floor is a single cell: a starved one makes the floor (and punishedBy) a coin flip too.
-// `key` maps (own index, opponent index) onto the cell key for the entry's side.
 function addPunisherCells(
   candidates: Map<number, number>,
   entries: RankedChoice[],
@@ -147,6 +148,32 @@ export function starvedSupportCells(trees: MctsTreeStats[], merged: EvalResult, 
     .sort((a, b) => b[1] - a[1])
     .slice(0, VERIFY_CELL_CAP)
     .map(([key]) => cellJob(trees[0], key));
+}
+
+/** The cells of the played row and the best rows against the likely answers, for each side that reads behind. */
+export function decidingCells(trees: MctsTreeStats[], current: EvalResult, focus: VerifyFocus): EvalCellJob[] {
+  const mixes = current.matrix?.mixes;
+  if (!mixes) return [];
+  const { endedCells } = poolStats(trees);
+  const mass = new Map<number, number>();
+  for (const side of ['p1', 'p2'] as const) {
+    const played = focus.played?.[side];
+    if (played === undefined) continue;
+    const options = side === 'p1' ? trees[0].p1Options : trees[0].p2Options;
+    const ranked = current.perSide[side];
+    const row = ranked.find(entry => entry.choice === options[played].choice);
+    if (!row || ranked[0].ev - row.ev < DECIDING_CHECK.behind) continue;
+    const answers = mixes[side === 'p1' ? 'p2' : 'p1'];
+    mixes[side].forEach((weight, own) => {
+      if (own !== played && weight < SUPPORT_MIX) return;
+      answers.forEach((answerWeight, answer) => {
+        const key = side === 'p1' ? cellKey(own, answer) : cellKey(answer, own);
+        if (answerWeight < SUPPORT_MIX || endedCells.has(key)) return;
+        mass.set(key, Math.max(mass.get(key) ?? 0, answerWeight * (own === played ? 1 : weight)));
+      });
+    });
+  }
+  return [...mass.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([key]) => cellJob(trees[0], key));
 }
 
 /** Doubles: the support and played cells the visit stats leave ineligible, for the pair plan; empty for singles. */

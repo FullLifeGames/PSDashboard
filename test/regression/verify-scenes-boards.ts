@@ -24,6 +24,7 @@ export interface SceneBoard {
 export const SCENE_BOARDS: SceneBoard[] = [
   { id: 'smogtours-gen6ou-648453', turn: 13 },
   { id: 'smogtours-gen8ou-573756', turn: 73 },
+  { id: 'smogtours-gen9doublesou-912045', turn: 1 },
   { id: 'smogtours-gen9doublesou-912045', turn: 8 },
 ];
 

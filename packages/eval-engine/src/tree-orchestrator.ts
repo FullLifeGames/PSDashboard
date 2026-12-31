@@ -9,7 +9,9 @@ import { lineRequests } from './search/line-donors.ts';
 import { createLocalExecutor } from './search/position.ts';
 import type { EvalCellJob, EvalCellValue, EvalResult, EvalSettings, MctsTreeStats, SearchProgress } from './types.ts';
 import type { StaticRuleset } from './score/weights.ts';
-import { boundaryCheckCells, playedIndices, rowCompletedCells, starvedSupportCells, type VerifyFocus } from './verify-select.ts';
+import {
+  boundaryCheckCells, decidingCells, DECIDING_CHECK, playedIndices, rowCompletedCells, starvedSupportCells, VERIFY_CELL_CAP, type VerifyFocus,
+} from './verify-select.ts';
 import {
   addedAnswers, answerSides, answersMode, confirmedAnswers, confirmedCells, confirmJobs, deepRows, detectionJobs, extensionJobs, gradedRanking, refutations, siblingJobs,
   type AnswerSide, type AnswersMode,
@@ -102,18 +104,30 @@ async function verifiedMerge(
   const merged = perfSync('main:mcts-merge', () => mergeMctsTrees(trees));
   const unverified: Verified = { result: merged, values: new Map(), focus: {} };
   if (stopped(callbacks)) return unverified;
+  let latest = unverified;
   try {
     const played = playedIndices(trees, merged, settings.keepPlayed);
     const focus: VerifyFocus = { played, boundary: await pairPlanBoundary(executor, trees, merged, played) };
     if (stopped(callbacks)) return unverified;
-    const jobs = perfSync('main:starved-cells', () => rowCompletedCells(trees, merged, starvedSupportCells(trees, merged, focus), focus));
+    const suspects = perfSync('main:starved-cells', () => rowCompletedCells(trees, merged, starvedSupportCells(trees, merged, focus), focus));
+    const cap = DECIDING_CHECK.cells === null ? VERIFY_CELL_CAP : suspects.length + DECIDING_CHECK.cells;
+    const asked = new Set<number>();
+    const deciding = (result: EvalResult) => decidingCells(trees, result, focus)
+      .filter(job => !asked.has(cellKey(job.i, job.j))).slice(0, cap - asked.size);
+    let jobs = suspects.length > 0 ? suspects : deciding(merged);
     if (jobs.length === 0) return { ...unverified, focus };
     callbacks?.onPartial?.(merged);
-    const values = new Map((await verifyCells(executor, jobs, settings)).map(value => [cellKey(value.i, value.j), value]));
-    if (stopped(callbacks)) return unverified;
-    return { result: perfSync('main:mcts-merge', () => mergeMctsTrees(trees, values)), values, focus };
+    while (jobs.length > 0) {
+      for (const job of jobs) asked.add(cellKey(job.i, job.j));
+      const values = new Map(latest.values);
+      for (const value of await verifyCells(executor, jobs, settings)) values.set(cellKey(value.i, value.j), value);
+      if (stopped(callbacks)) return latest;
+      latest = { result: perfSync('main:mcts-merge', () => mergeMctsTrees(trees, values)), values, focus };
+      jobs = deciding(latest.result);
+    }
+    return latest;
   } catch {
-    return unverified;
+    return latest;
   }
 }
 
