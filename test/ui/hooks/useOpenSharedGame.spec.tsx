@@ -5,6 +5,7 @@ import type { GameSharePayload } from '../../../src/lib/new-game/share';
 import { useOpenSharedGame, type SharedGameApp } from '../../../src/hooks/useOpenSharedGame';
 import { loadGame } from '../../../src/lib/new-game/store';
 import { savedRecord } from '../fixtures/saved-game';
+import { QUIET, deferred, settleAfterUnmount } from '../fixtures/after-unmount';
 
 const opened = vi.hoisted(() => ({ result: null as unknown }));
 vi.mock('../../../src/hooks/branch/share-open', () => ({ recordOfShare: vi.fn(async () => opened.result) }));
@@ -110,4 +111,55 @@ describe('a game link opens in the app', () => {
     expect(calls).toEqual([]);
     expect(result.current).toEqual({ opening: false, error: null });
   });
+});
+
+describe('a link still opening when the page goes', () => {
+  const outcomes = ['resolves', 'rejects'] as const;
+
+  test.each(outcomes)('the game open that %s late restores nothing and sets no state', async outcome => {
+    const copy = await savedRecord(['Alice', 'Bob'], 1);
+    localStorage.clear();
+    opened.result = copy;
+    const { app, calls, setData } = stubApp(payload());
+    const open = deferred<void>();
+    app.ctx.newGame.openRecord = vi.fn(() => open.promise);
+    const { unmount } = renderHook(() => useOpenSharedGame(app), { reactStrictMode: true });
+    await waitFor(() => expect(app.ctx.newGame.openRecord).toHaveBeenCalled(), { timeout: 10_000 });
+    unmount();
+    setData(copy.id);
+    expect(await settleAfterUnmount(() => open.settle(outcome, undefined))).toEqual(QUIET);
+    expect(calls).toEqual(['clear']);
+  }, 60_000);
+
+  test.each(outcomes)('a copy whose build %s late is neither saved nor opened', async outcome => {
+    const copy = await savedRecord(['Alice', 'Bob'], 1);
+    localStorage.clear();
+    const build = deferred<unknown>();
+    opened.result = build.promise;
+    const { app, calls } = stubApp(payload());
+    const { recordOfShare } = await import('../../../src/hooks/branch/share-open');
+    vi.mocked(recordOfShare).mockClear();
+    const { unmount } = renderHook(() => useOpenSharedGame(app), { reactStrictMode: true });
+    await waitFor(() => expect(recordOfShare).toHaveBeenCalled());
+    unmount();
+    expect(await settleAfterUnmount(() => build.settle(outcome, copy))).toEqual(QUIET);
+    expect(calls).toEqual([]);
+    expect(loadGame(copy.id)).toBeNull();
+  }, 60_000);
+
+  test('the wait for the game ends: its data is not asked for again', async () => {
+    const copy = await savedRecord(['Alice', 'Bob'], 1);
+    localStorage.clear();
+    opened.result = copy;
+    const { app } = stubApp(payload());
+    let asked = 0;
+    app.ctx.newGame.openRecord = vi.fn(async () => {});
+    app.ctx.replay = { get replayData() { asked += 1; return null; } };
+    const { unmount } = renderHook(() => useOpenSharedGame(app));
+    await waitFor(() => expect(asked).toBeGreaterThan(1), { timeout: 10_000 });
+    unmount();
+    const before = asked;
+    await new Promise(resolve => setTimeout(resolve, 150));
+    expect(asked).toBe(before);
+  }, 60_000);
 });

@@ -8,6 +8,7 @@ import {
 import { GAME_RECORD_VERSION } from '../lib/new-game/record';
 import { saveGame } from '../lib/new-game/store';
 import { waitForGame } from './useOpenSharedGame';
+import { useMountedRef } from './useMountedRef';
 import type { ReplayContext } from './controller/replay-context';
 import type { Transients } from './controller/transients';
 import type { BoardController } from './controller/board-controller';
@@ -126,6 +127,7 @@ export function useSupport(app: SupportApp) {
   });
   const [report, setReport] = useState<IssueReport | null>(null);
   const captureRef = useRef<Promise<SupportState> | null>(null);
+  const mountedRef = useMountedRef();
   const reportIssue = useCallback(() => {
     const createdAt = new Date().toISOString();
     const quick = buildSupportState({ ...gatherInputs(latest.current, createdAt), builtSets: null });
@@ -136,10 +138,16 @@ export function useSupport(app: SupportApp) {
   const downloadState = useCallback(async () => {
     const capture = captureRef.current;
     if (!capture) return;
-    const state = await capture;
+    let state: SupportState;
+    try {
+      state = await capture;
+    } catch (failure) {
+      if (mountedRef.current) throw failure;
+      return;
+    }
     downloadJson(state, supportFileName(state));
-    setReport(current => current && { ...current, downloaded: true });
-  }, []);
+    if (mountedRef.current) setReport(current => current && { ...current, downloaded: true });
+  }, [mountedRef]);
   const closeReport = useCallback(() => {
     captureRef.current = null;
     setReport(null);

@@ -10,6 +10,7 @@ import type { TeamBuildOptions } from '../lib/eval-acquire';
 import type { ReplayWorkerClient } from '../lib/replay-jobs/client';
 import type { MissingMovesReader } from '../lib/logged-moves';
 import { readStored, removeStored, writeStored } from '../lib/browser-storage';
+import { useMountedRef } from './useMountedRef';
 
 const TEAM_PASTE_STORAGE_KEY = 'ps-replay-interceptor:team-paste';
 
@@ -18,7 +19,6 @@ function restoreTeamPaste(): { text: string; sets: PastedSet[] } | null {
   if (!saved?.trim()) return null;
   try {
     const sets = parsePastedTeam(saved);
-    // `Teams.import` hands a JSON paste through unchecked.
     const readable = sets.every(set => typeof set.species === 'string' && Array.isArray(set.moves) && set.moves.every(move => typeof move === 'string'));
     return readable && sets.length > 0 ? { text: saved, sets } : null;
   } catch {
@@ -107,6 +107,7 @@ export function useSpreadSolve(inputs: {
 }) {
   const { replayData, observations, speedOrders, teamText, effectiveP1Info, effectiveP2Info, usageStats, setAssumptions, replayWorker } = inputs;
   const spreadSolveRef = useRef<SpreadSolveEntry | null>(null);
+  const mountedRef = useMountedRef();
   const [solved, setSolved] = useState<{ replay: ReplayData | null; spreads: Map<string, SpreadCandidate> | null }>({ replay: replayData, spreads: null });
   if (solved.replay !== replayData) setSolved({ replay: replayData, spreads: null });
   useEffect(() => {
@@ -142,7 +143,7 @@ export function useSpreadSolve(inputs: {
     spreadSolveRef.current = entry;
     value
       .then(spreads => {
-        if (spreadSolveRef.current === entry) setSolved({ replay: replayData, spreads });
+        if (mountedRef.current && spreadSolveRef.current === entry) setSolved({ replay: replayData, spreads });
       })
       .catch(() => {
         if (spreadSolveRef.current === entry) spreadSolveRef.current = null;
@@ -150,7 +151,7 @@ export function useSpreadSolve(inputs: {
     return value;
   }, [
     replayData, observations, speedOrders, teamText, effectiveP1Info, effectiveP2Info,
-    usageStats.stats, usageStats.loading, setAssumptions.assumptions, setAssumptions.loading, replayWorker,
+    usageStats.stats, usageStats.loading, setAssumptions.assumptions, setAssumptions.loading, replayWorker, mountedRef,
   ]);
 
   return { solvedSpreads: solved.spreads, getInferredSpreads };

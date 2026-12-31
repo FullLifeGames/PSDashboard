@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { OpponentTeamInfo } from '@fulllifegames/replay-core';
 import { teamOfInfo } from '../lib/new-game/edit-team';
 import type { NewGameRecord } from '../lib/new-game/record';
-
+import { useMountedRef } from './useMountedRef';
 
 type Teams = { p1: ReturnType<typeof teamOfInfo>; p2: ReturnType<typeof teamOfInfo> };
 
@@ -35,6 +35,7 @@ export function useGameTeamEdit({ record, planTeams, editTeams, variationOpen, s
   const [asked, setAsked] = useState<{ teams: Teams; message: string; close: () => void } | null>(null);
   /** True from the click until the edit applies, fails or is cancelled: the editor stays open but hidden. */
   const [hold, setHold] = useState(false);
+  const mountedRef = useMountedRef();
   const apply = useCallback((teams: Teams, closeEditor: () => void) => {
     setHold(false);
     closeEditor();
@@ -42,11 +43,13 @@ export function useGameTeamEdit({ record, planTeams, editTeams, variationOpen, s
     dropKept();
     setNotice(null);
     void editTeams(teams).then(outcome => {
-      if (outcome?.error) {
+      if (mountedRef.current && outcome?.error) {
         setNotice(`The edited team cannot play every turn. The game keeps ${keptTurns(outcome.kept)}: ${outcome.error}`);
       }
-    }, (failure: unknown) => setNotice(`The edit could not be applied: ${failure instanceof Error ? failure.message : String(failure)}`));
-  }, [editTeams, stopBranch, dropKept]);
+    }, (failure: unknown) => {
+      if (mountedRef.current) setNotice(`The edit could not be applied: ${failure instanceof Error ? failure.message : String(failure)}`);
+    });
+  }, [editTeams, stopBranch, dropKept, mountedRef]);
   /** A null side keeps the record's own sets; false when no game is open; an edit that cuts played turns asks first. */
   const editSides = useCallback((next: { p1: OpponentTeamInfo | null; p2: OpponentTeamInfo | null }, closeEditor: () => void = close): boolean => {
     if (!record) return false;
@@ -58,16 +61,18 @@ export function useGameTeamEdit({ record, planTeams, editTeams, variationOpen, s
     setAsked(null);
     setHold(true);
     void planTeams(teams).then(plan => {
+      if (!mountedRef.current) return;
       const falling = plan ? record.turns - plan.kept : 0;
       if (plan && falling > 0) setAsked({ teams, message: cutQuestion(falling, plan.kept, variationOpen), close: closeEditor });
       else apply(teams, closeEditor);
     }, (failure: unknown) => {
+      if (!mountedRef.current) return;
       setHold(false);
       closeEditor();
       setNotice(`The edit could not be applied: ${failure instanceof Error ? failure.message : String(failure)}`);
     });
     return true;
-  }, [record, planTeams, apply, close, variationOpen]);
+  }, [record, planTeams, apply, close, variationOpen, mountedRef]);
   const edit = useCallback((side: 'p1' | 'p2', info: OpponentTeamInfo): boolean => editSides({ p1: null, p2: null, [side]: info }), [editSides]);
   const confirm: TeamEditConfirm | null = asked && {
     message: asked.message,

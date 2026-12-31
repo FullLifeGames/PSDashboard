@@ -17,6 +17,7 @@ import { deleteTeamEdits, forgetImportText, readImportText, saveTeamEdits, saveI
 import { useRestoredTeamEdits } from './useRestoredTeamEdits';
 import { useLoggedMoves } from './useLoggedMoves';
 import { sheetsOfLog, useHpResolver, useSheetTeams, useSpreadSolve, useTeamPaste, useTeamStatus } from './useTeamSources';
+import { useMountedRef } from './useMountedRef';
 
 export interface TeamKnowledgeInputs {
   replayData: ReplayData | null;
@@ -131,9 +132,14 @@ function useSetsIO(args: {
 
 // Panels open after the solve: before it the infos carry usage guesses, which an import would take as the user's input.
 function useOpenAfterSolve(getInferredSpreads: ReturnType<typeof useSpreadSolve>['getInferredSpreads']) {
-  return useCallback((open: () => void) => {
-    void getInferredSpreads().then(() => undefined, () => undefined).then(open);
-  }, [getInferredSpreads]);
+  const mountedRef = useMountedRef();
+  return useCallback((open: () => void, load?: () => Promise<unknown>) => {
+    void getInferredSpreads().then(() => undefined, () => undefined)
+      .then(() => (mountedRef.current ? load?.() : undefined))
+      .then(() => {
+        if (mountedRef.current) open();
+      });
+  }, [getInferredSpreads, mountedRef]);
 }
 
 const withPaste = (base: OpponentTeamInfo | null, pasted: PastedSet[] | null) =>
@@ -194,7 +200,7 @@ export function useTeamKnowledge(inputs: TeamKnowledgeInputs) {
     setEditorSide: (side: 'p1' | 'p2' | null) => (side ? openAfterSolve(() => edits.setEditorSide(side)) : edits.setEditorSide(null)),
     setsPanelOpen: edits.setsPanelOpen,
     setSetsPanelOpen: (open: boolean) => (open
-      ? openAfterSolve(() => void loadPools().then(() => edits.setSetsPanelOpen(true)))
+      ? openAfterSolve(() => edits.setSetsPanelOpen(true), loadPools)
       : edits.setSetsPanelOpen(false)),
     effectiveP1Info, effectiveP2Info, solvedSpreads, getInferredSpreads, replayGenNumber,
     applySetsText, saveTeam, resetTeams, hasEdits: edits.editedP1Info !== null || edits.editedP2Info !== null, editsFingerprint, setsFingerprint, missingMoves,
