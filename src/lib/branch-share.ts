@@ -132,12 +132,20 @@ export function readShare(encoded: string): ReadShare {
   return { kind: 'branch', payload: branch };
 }
 
+function isSavedBranch(value: unknown): value is SavedBranch {
+  if (typeof value !== 'object' || value === null) return false;
+  const row = value as Record<string, unknown>;
+  if (typeof row.branchTurn !== 'number') return false;
+  if (row.version !== 1) return isGameSharePayload(value);
+  return typeof row.replayId === 'string' && typeof row.createdAt === 'string' && Array.isArray(row.choices);
+}
+
 export function loadSavedBranches(replayId: string): SavedBranch[] {
   try {
     const raw = readStored(savedBranchKey(replayId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.filter(isSavedBranch) : [];
   } catch {
     return [];
   }
