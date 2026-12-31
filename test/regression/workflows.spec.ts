@@ -472,7 +472,7 @@ describe('the two CI jobs that run the specs with DICE_SWEEPS=full', () => {
     for (const part of ['sweep', 'crit-doubles-a', 'crit-doubles-b', 'crit-singles', 'secondary']) {
       expect(readers).toContain(part === 'sweep' ? 'packages/eval-engine/test/dice-logged-sweep.spec.ts' : `packages/eval-engine/test/dice-logged-${part}.spec.ts`);
     }
-    for (const part of ['landed-hit-sweep', 'landed-hit-sweep-2', 'landed-hit-sweep-3', 'blocked-effects-sweep', 'blocked-effects-sweep-2']) {
+    for (const part of ['landed-hit-sweep', 'landed-hit-sweep-2', 'landed-hit-sweep-3', 'blocked-effects-sweep', 'blocked-effects-sweep-2', 'blocked-effects-sweep-3']) {
       expect(readers).toContain(`packages/replay-core/test/${part}.spec.ts`);
     }
     expect(readers).not.toContain('test/regression/upgrade-checks-dice.spec.ts');
