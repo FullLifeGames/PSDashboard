@@ -6,6 +6,29 @@ export interface MatrixSolution {
   p2Mix: number[];
 }
 
+function mixFromRegret(regret: number[], mix: Float64Array): void {
+  let total = 0;
+  for (const r of regret) total += Math.max(0, r);
+  for (let i = 0; i < mix.length; i++) mix[i] = total <= 0 ? 1 / mix.length : Math.max(0, regret[i]) / total;
+}
+
+function fillEvs(values: number[][], mix1: Float64Array, mix2: Float64Array, rowEv: Float64Array, colEv: Float64Array): number {
+  colEv.fill(0);
+  let v = 0;
+  for (let i = 0; i < mix1.length; i++) {
+    const row = values[i];
+    const own = mix1[i];
+    let ev = 0;
+    for (let j = 0; j < mix2.length; j++) {
+      ev += row[j] * mix2[j];
+      colEv[j] += row[j] * own;
+    }
+    rowEv[i] = ev;
+    v += ev * own;
+  }
+  return v;
+}
+
 /** Regret matching (Hart & Mas-Colell): only the average strategies converge to Nash, so only they return. */
 export function solveMatrixGame(values: number[][]): MatrixSolution {
   const rows = values.length;
@@ -17,25 +40,18 @@ export function solveMatrixGame(values: number[][]): MatrixSolution {
   const sum1 = new Array<number>(rows).fill(0);
   const sum2 = new Array<number>(cols).fill(0);
 
-  const mixFromRegret = (regret: number[]): number[] => {
-    let total = 0;
-    for (const r of regret) total += Math.max(0, r);
-    if (total <= 0) return regret.map(() => 1 / regret.length);
-    return regret.map(r => Math.max(0, r) / total);
-  };
+  const mix1 = new Float64Array(rows);
+  const mix2 = new Float64Array(cols);
+  const rowEv = new Float64Array(rows);
+  const colEv = new Float64Array(cols);
 
   for (let t = 0; t < EQUILIBRIUM_ITERATIONS; t++) {
-    const mix1 = mixFromRegret(regret1);
-    const mix2 = mixFromRegret(regret2);
+    mixFromRegret(regret1, mix1);
+    mixFromRegret(regret2, mix2);
     for (let i = 0; i < rows; i++) sum1[i] += mix1[i];
     for (let j = 0; j < cols; j++) sum2[j] += mix2[j];
 
-    const rowEv = values.map(row => row.reduce((sum, cell, j) => sum + cell * mix2[j], 0));
-    const colEv = new Array<number>(cols).fill(0);
-    for (let i = 0; i < rows; i++) {
-      for (let j = 0; j < cols; j++) colEv[j] += values[i][j] * mix1[i];
-    }
-    const v = rowEv.reduce((sum, ev, i) => sum + ev * mix1[i], 0);
+    const v = fillEvs(values, mix1, mix2, rowEv, colEv);
     for (let i = 0; i < rows; i++) regret1[i] += rowEv[i] - v;
     for (let j = 0; j < cols; j++) regret2[j] += v - colEv[j];
   }
