@@ -80,7 +80,8 @@ function recordingExecutor(serialized: string, lastFirst = false, ruleset: Stati
 }
 
 // The verify round is the first cells round whose jobs all deepen.
-const verifyRound = (record: Recording) => record.rounds.find(round => round.jobs.length > 0 && round.jobs.every(job => job.deepen !== undefined && !job.plain));
+const isVerify = (round: Recording['rounds'][number]) => round.jobs.length > 0 && round.jobs.every(job => job.deepen !== undefined && !job.plain);
+const verifyRound = (record: Recording) => record.rounds.find(isVerify);
 
 async function withAnswers<T>(mode: 'off' | 'protect' | 'full', run: () => Promise<T>): Promise<T> {
   const saved = process.env.EVAL_DOUBLES_ANSWERS;
@@ -126,7 +127,7 @@ describe('tree orchestration through the executor', () => {
     const { executor, record } = recordingExecutor(position(name), false, 'vgc');
     const result = await withAnswers('protect', () => searchTreesOrchestrated(executor, settings));
     const verifyAt = record.rounds.indexOf(verifyRound(record)!);
-    const answers = record.rounds.slice(verifyAt + 1);
+    const answers = record.rounds.slice(record.rounds.findIndex((round, at) => at > verifyAt && !isVerify(round)));
     expect(answers.length).toBeGreaterThan(0);
     expect(answers[0].jobs.every(job => job.plain && job.deepen === undefined)).toBe(true);
     expect(answers.every(round => round.jobs.every(job => job.plain || job.deepen !== undefined))).toBe(true);
