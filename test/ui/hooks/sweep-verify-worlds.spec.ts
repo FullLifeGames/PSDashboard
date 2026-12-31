@@ -1,13 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { EvalResult, PlayedTurn } from '@fulllifegames/eval-engine';
+import { analyzeTurn, createLocalExecutor, type EvalResult, type PlayedTurn } from '@fulllifegames/eval-engine';
+import { formatRules } from '@fulllifegames/replay-core';
+import { playedOutcomeSettings, type AppEvalSettings } from '../../../src/lib/eval/worker-client';
+import { loadReplayMods } from '../../../src/lib/replay-mods';
 import { clearWorldPositions, registerWorldPositions, worldPositionsOf } from '../../../src/lib/eval/world-positions';
 
 // The position strings are real serialized shapes: `patchSerializedItem` reads them.
-const played = vi.hoisted(() => ({ index: 1 }));
-vi.mock('../../../src/hooks/evaluation/sweep-types', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../../src/hooks/evaluation/sweep-types')>()),
-  matchOrPhantom: (result: EvalResult, side: 'p1' | 'p2') => result.perSide[side][played.index],
-}));
+const played = vi.hoisted(() => ({ index: 1 as number | null }));
+vi.mock('../../../src/hooks/evaluation/sweep-types', async importOriginal => {
+  const original = await importOriginal<typeof import('../../../src/hooks/evaluation/sweep-types')>();
+  const matchOrPhantom: typeof original.matchOrPhantom = (result, side, ...turn) =>
+    (played.index === null ? original.matchOrPhantom(result, side, ...turn) : result.perSide[side][played.index]);
+  return { ...original, matchOrPhantom };
+});
 const { probeSensitivity, verifyFlagged } = await import('../../../src/hooks/evaluation/sweep-verify');
 
 const mon = (species: string, item: string) => ({ set: { species, item }, item: item.toLowerCase(), isActive: true });
@@ -161,6 +167,19 @@ describe('every tied best row is priced, the highest value per world kept', () =
     expect(pairs.map(([, p1]) => p1)).not.toContain('switch 3, move 1');
   });
 
+  test.each([
+    ['holds the grade when the item sinks the tied rows', 0.2, 0.5],
+    ['stays out when it led against this reply without the item too', 1, -0.2],
+  ])('doubles: the row behind the tie %s', async (_title, before, bestEv) => {
+    played.index = 4;
+    const [best, tied, ...others] = doubles.perSide.p1.slice(1);
+    const behind: EvalResult = { ...doubles, perSide: { p1: [doubles.perSide.p1[0], best, tied, row('move 2, move 5', 0.4), ...others], p2: [...doubles.perSide.p2, row('move 1, move 5', 0)] } };
+    const values: Record<string, number> = { 'move 2, move 3': -0.2, 'move 2, move 4': -0.3, 'move 2, move 5': 0.5, 'move 2, move 1': 0 };
+    const out = await probeSensitivity(env((serialized, p1) => (itemOf(serialized, 'Heatran') === 'Air Balloon' ? values[p1] : p1 === 'move 2, move 5' ? before : 0.2)),
+      async () => position('Heatran'), behind, standInTurn, settings, null);
+    expect(out?.p1?.map(probe => probe.bestEv)).toEqual([bestEv]);
+  });
+
   test('singles: the verify round keeps the highest deep value of the tied rows', async () => {
     played.index = 2;
     const verification = await verifyFlagged(env((_, p1) => (p1 === 'move 1' ? -0.1 : p1 === 'move 2' ? 0.4 : 0)), async () => 'serialized', singles, null, settings);
@@ -178,5 +197,49 @@ describe('every tied best row is priced, the highest value per world kept', () =
     const flipped: EvalResult = { ...singles, perSide: { p1: singles.perSide.p2, p2: singles.perSide.p1 } };
     const verification = await verifyFlagged(env((_, __, p2) => (p2 === 'move 1' ? 0.1 : p2 === 'move 2' ? -0.4 : 0)), async () => 'serialized', flipped, null, settings);
     expect(verification?.p2?.bestDeep).toBe(-0.4);
+  });
+});
+
+interface Scene { serialized: string; settings: AppEvalSettings; played: PlayedTurn; result: EvalResult }
+const sceneOf = (name: string) => JSON.parse(readFileSync(`packages/eval-engine/test/fixtures/positions/${name}.json`, 'utf-8')) as Scene;
+
+async function enginePrice(serialized: string, p1Choice: string, p2Choice: string, settings: AppEvalSettings): Promise<number> {
+  const executor = createLocalExecutor(serialized, settings.ruleset);
+  const job = { i: 0, j: 0, p1Choice, p2Choice };
+  const deeper = playedOutcomeSettings(settings);
+  return deeper
+    ? (await executor.subSearch!({ ...job, settings: deeper })).score
+    : (await executor.evalCells([{ ...job, samples: 1 }]))[0].value;
+}
+
+async function sceneEnv(scene: Scene, species: string, item: string) {
+  const { formatid } = JSON.parse(scene.serialized) as { formatid: string };
+  await loadReplayMods({ log: '', formatid });
+  const evalPair = vi.fn(enginePrice);
+  return {
+    evalPair,
+    env: { params: { rules: formatRules(formatid), sensitivityTargetsFor: async () => [{ species, items: [item] }] }, clientRef: { current: { evalPair } } } as never,
+  };
+}
+
+describe('an item takes a grade only by what it changes', () => {
+  const singles = ['smogtours-gen6ou-655336-t9', 'p2', 'Dragonite'] as const;
+  const doubles = ['gen9championsvgc2026regmc-2695803506-t3', 'p1', 'Kingambit'] as const;
+
+  test.each([
+    ['singles: the row behind the tie holds the grade once the item sinks the best row', ...singles, 'Weakness Policy', 'mistake'],
+    ['singles: an item that lifts the played row removes the grade', ...singles, 'Eject Button', undefined],
+    ['doubles: a resist berry nobody touches keeps the grade', ...doubles, 'Chople Berry', 'mistake'],
+    ['doubles: an item that sinks every better row removes the grade', ...doubles, 'Lum Berry', undefined],
+  ] as const)('%s', { timeout: 120_000 }, async (_title, name, side, species, item, tier) => {
+    played.index = null;
+    const scene = sceneOf(name);
+    const { env: probed } = await sceneEnv(scene, species, item);
+    const sensitivity = await probeSensitivity(probed, async () => scene.serialized, scene.result, scene.played, scene.settings, null);
+    const probe = sensitivity?.[side]?.[0];
+    expect(probe?.item).toBe(item);
+    const graded = analyzeTurn({ turn: 1, result: scene.result, played: scene.played, playedOutcome: null, scoreBefore: 0, scoreAfter: null, sensitivity });
+    expect(graded[side].tier).toBe(tier);
+    expect(graded[side].sensitivity?.species).toBe(tier ? undefined : species);
   });
 });

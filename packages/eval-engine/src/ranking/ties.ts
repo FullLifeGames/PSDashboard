@@ -29,19 +29,35 @@ export function playedChoicesOf(
   return played;
 }
 
-/** The rows within `TIE_EPSILON` of the best row a side is graded against, the reference row first. */
-export function tiedReferenceRows(
+function gradedRows(
   result: EvalResult, side: 'p1' | 'p2', played: PlayedTurn | null, playedChoice: RankedChoice | null,
-): RankedChoice[] {
+): { reference: RankedChoice; eligible: RankedChoice[]; best: number } | null {
   const reference = referenceForSide(result, side, played, playedChoice);
-  if (!reference) return [];
+  if (!reference) return null;
   const options = result.perSide[side];
   const noChoice = noChoiceSlots(played, side, options[0]?.choice.split(',').length ?? 0);
   const eligible = playedChoice && noChoice.length > 0
     ? options.filter(option => holdsStandIn(option.choice, playedChoice.choice, noChoice))
     : options;
-  const best = Math.max(reference.ev, ...eligible.map(option => option.ev));
+  return { reference, eligible, best: Math.max(reference.ev, ...eligible.map(option => option.ev)) };
+}
+
+/** The rows within `TIE_EPSILON` of the best row a side is graded against, the reference row first. */
+export function tiedReferenceRows(
+  result: EvalResult, side: 'p1' | 'p2', played: PlayedTurn | null, playedChoice: RankedChoice | null,
+): RankedChoice[] {
+  const rows = gradedRows(result, side, played, playedChoice);
+  if (!rows) return [];
+  const { reference, eligible, best } = rows;
   return [reference, ...eligible.filter(option => option !== reference && best - option.ev <= TIE_EPSILON)];
+}
+
+/** The best row behind the tie of `tiedReferenceRows` that still beats the played row, or null. */
+export function rowBehindTie(
+  result: EvalResult, side: 'p1' | 'p2', played: PlayedTurn | null, playedChoice: RankedChoice,
+): RankedChoice | null {
+  const rows = gradedRows(result, side, played, playedChoice);
+  return rows?.eligible.find(option => rows.best - option.ev > TIE_EPSILON && option.ev > playedChoice.ev) ?? null;
 }
 
 export interface TieGroup {

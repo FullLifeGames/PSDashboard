@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { advancePositionWithLog, positionBattle } from '../src/forward-model';
+import { advancePosition, advancePositionWithLog, createRootPosition, positionBattle } from '../src/forward-model';
 import { QuantileSink } from '../src/forward/scripted-prng';
 import { loadSimMods } from '../src/forward/sim-mods';
 import type { DieName, Draw } from '../src/dice/types';
@@ -7,7 +7,8 @@ import { createMatchupCache } from '../src/eval-function';
 import { drawKeyed } from '../src/pair/draw';
 import { expandCell, type RootClassBook } from '../src/search/expansion';
 import { makeNode } from '../src/search/mcts-node';
-import { cellHash, positionSalt, RootQuantiles, rootSalt, type DieQuantiles } from '../src/search/root-quantile';
+import { cellHash, cellSeeds, positionSalt, RootQuantiles, rootSalt, type DieQuantiles } from '../src/search/root-quantile';
+import { patchSerializedItem } from '../src/sensitivity';
 import { mon, RULES } from './dice-fixtures';
 import { sweepBoard } from './dice-sweep-support';
 import { battleOf } from './power-oracle';
@@ -239,6 +240,34 @@ function lastPair(kind: 'singles' | 'doubles', slot: 0 | 1) {
   battle.makeRequest('move');
   return battle;
 }
+
+describe('a probed item draws the dice of the position it probes', () => {
+  const positionWith = (kind: 'singles' | 'doubles', item: string) => {
+    const foes = [{ ...mon(GEN9, { species: 'Vaporeon', moves: ['splash'] }), item }, mon(GEN9, { species: 'Blissey', moves: ['splash'] })];
+    const battle = battleOf(GEN9[kind]!, [mon(GEN9, { species: 'Machamp', moves: ['karatechop'] }), mon(GEN9, { species: 'Blissey', moves: ['splash'] })], foes);
+    return rootOf(battle);
+  };
+  const clicks = { singles: ['move karatechop', 'move splash'], doubles: ['move karatechop 1, move splash', 'move splash, move splash'] } as const;
+
+  test.each(['singles', 'doubles'] as const)('%s: the root and the turns below keep their seeds until the item is gone', kind => {
+    const [p1, p2] = clicks[kind];
+    const root = positionWith(kind, 'Leftovers');
+    const seeds = cellSeeds(root, p1, p2);
+    const probed = createRootPosition(patchSerializedItem(root.serialized, 'p2', 'Vaporeon', 'Chople Berry')!);
+    expect(cellSeeds(probed, p1, p2)).toEqual(seeds);
+    expect(cellSeeds(positionWith(kind, 'Chople Berry'), p1, p2)).not.toEqual(seeds);
+
+    const next = advancePosition(probed, 'default', 'default', seeds[0]);
+    const holder = (item: string, set: object) => {
+      const state = JSON.parse(next.serialized) as { sides: { pokemon: { item: string; set: { species: string } }[] }[] };
+      const body = state.sides[1].pokemon.find(entry => entry.set.species === 'Vaporeon')!;
+      Object.assign(body, { item, set: { ...body.set, ...set } });
+      return positionSalt(JSON.stringify(state));
+    };
+    expect(positionSalt(next.serialized)).toBe(holder('leftovers', { saltItem: undefined }));
+    expect(holder('', {})).toBe(holder('', { saltItem: undefined }));
+  });
+});
 
 describe('(a7) the four trees spread the dice of a last pair', () => {
   test.each<['singles' | 'doubles', 0 | 1]>([['singles', 0], ['doubles', 0], ['doubles', 1]])('%s, slot index %s: a move of 50 percent hits in two of the four trees, whatever the root', (kind, slot) => {

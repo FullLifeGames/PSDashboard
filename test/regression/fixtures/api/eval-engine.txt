@@ -317,6 +317,7 @@ value resolveTeraPreference
 value rollText
 value rollToCopy
 value rolledCopy
+value rowBehindTie
 value rowCompletedCells
 value runOnRequestJob
 value searchBudget

@@ -1,6 +1,6 @@
 import {
   REGRET_THRESHOLD, type SensitivityProbe, type TurnSensitivity, type TurnVerification, patchSerializedItem,
-  selectProbeCombos, referenceForSide, tiedReferenceRows, type PlayedTurn, type EvalResult, type RankedChoice,
+  selectProbeCombos, referenceForSide, rowBehindTie, tiedReferenceRows, TIER_THRESHOLDS, type PlayedTurn, type EvalResult, type RankedChoice,
 } from '@fulllifegames/eval-engine';
 import { EvalWorkerClient, type AppEvalSettings } from '../../lib/eval/worker-client';
 import { registerPatchedWorlds } from '../../lib/eval/world-positions';
@@ -54,6 +54,9 @@ export async function verifyFlagged(
   return verification;
 }
 
+const dropsTier = (from: number, to: number): boolean =>
+  Object.values(TIER_THRESHOLDS).some(limit => from >= limit && to < limit);
+
 async function runProbeCombos(env: SweepEnv, args: {
   combos: ReturnType<typeof selectProbeCombos>;
   serialized: string;
@@ -62,9 +65,11 @@ async function runProbeCombos(env: SweepEnv, args: {
   p1Choice: RankedChoice;
   p2Choice: RankedChoice;
   best: RankedChoice[];
+  next: RankedChoice | null;
+  regret: number;
   probeSettings: AppEvalSettings;
 }): Promise<SensitivityProbe[]> {
-  const { combos, serialized, side, sign, p1Choice, p2Choice, best, probeSettings } = args;
+  const { combos, serialized, side, sign, p1Choice, p2Choice, best, next, regret, probeSettings } = args;
   const opposing = side === 'p1' ? 'p2' : 'p1';
   const probes: SensitivityProbe[] = [];
   for (const combo of combos) {
@@ -73,11 +78,19 @@ async function runProbeCombos(env: SweepEnv, args: {
     // The edited item is valued in every world of a short-side position; a world without the body leaves the blend.
     registerPatchedWorlds(serialized, patched, world => patchSerializedItem(world, opposing, combo.species, combo.item));
     const client = env.clientRef.current ??= new EvalWorkerClient();
-    const playedEv = await client.evalPair(patched, p1Choice.choice, p2Choice.choice, probeSettings);
-    const bestEv = await bestValue(sign, best, row => side === 'p1'
-      ? client.evalPair(patched, row.choice, p2Choice.choice, probeSettings)
-      : client.evalPair(patched, p1Choice.choice, row.choice, probeSettings));
-    probes.push({ species: combo.species, item: combo.item, playedEv: sign * playedEv, bestEv });
+    const price = async (position: string, row: RankedChoice): Promise<number> => sign * await (side === 'p1'
+      ? client.evalPair(position, row.choice, p2Choice.choice, probeSettings)
+      : client.evalPair(position, p1Choice.choice, row.choice, probeSettings));
+    const playedEv = await price(patched, side === 'p1' ? p1Choice : p2Choice);
+    const tied = await Promise.all(best.map(row => price(patched, row)));
+    let bestEv = Math.max(...tied);
+    if (next && dropsTier(regret, bestEv - playedEv)) {
+      const nextEv = await price(patched, next);
+      const [nextBefore, ...tiedBefore] = await Promise.all([next, ...best].map(row => price(serialized, row)));
+      const lead = Math.max(...best.map((row, index) => row.ev + tied[index] - tiedBefore[index]));
+      if (next.ev + nextEv - nextBefore > lead) bestEv = Math.max(bestEv, nextEv);
+    }
+    probes.push({ species: combo.species, item: combo.item, playedEv, bestEv });
   }
   return probes;
 }
@@ -108,7 +121,10 @@ async function probeSide(env: SweepEnv, args: {
   const opposingBest = referenceForSide(result, opposing, turnPlayed, opposingPlayed);
   const opposingLabels = [opposingPlayed.label, ...(opposingBest ? [opposingBest.label] : [])];
   const combos = selectProbeCombos(serialized, opposing, targets, opposingLabels);
-  const probes = await runProbeCombos(env, { combos, serialized, side, sign, p1Choice, p2Choice, best, probeSettings });
+  const probes = await runProbeCombos(env, {
+    combos, serialized, side, sign, p1Choice, p2Choice, best, probeSettings,
+    next: rowBehindTie(result, side, turnPlayed, chosen), regret: reference.ev - chosen.ev,
+  });
   return probes.length > 0 ? probes : null;
 }
 

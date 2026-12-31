@@ -1,6 +1,7 @@
 import type { SimPosition } from '../forward/position.ts';
 import { dieKey, type DieName, type Draw } from '../dice/types.ts';
 import type { PRNGSeed } from '@pkmn/sim';
+import { toId } from '@fulllifegames/replay-core';
 import { cellSeedList, hash32, hashText } from './leaf.ts';
 
 /** Root quantiles (EVALUATION.md, "How the search prices chance"): tree k of T answers each die with a quantile. */
@@ -11,15 +12,19 @@ export interface DieQuantiles {
 
 export const rootSalt = (text: string): number => hash32(hashText(text));
 
-interface SaltBody { details?: string; hp?: number; status?: string; fainted?: boolean; item?: string; ability?: string; boosts?: unknown; moveSlots?: { id: string; pp: number }[] }
+interface SaltBody { set?: { item?: string; saltItem?: string }; details?: string; hp?: number; status?: string; fainted?: boolean; item?: string; ability?: string; boosts?: unknown; moveSlots?: { id: string; pp: number }[] }
 interface SaltState { turn?: number; gameType?: string; formatid?: string; sides?: { pokemon?: SaltBody[] }[] }
+
+// Every child of the position keeps the set, so a probed body rolls the dice of its own item until the item is gone.
+const saltItem = ({ item, set }: SaltBody): string | undefined =>
+  set?.saltItem !== undefined && item === toId(set.item ?? '') ? set.saltItem : item;
 
 /** The salt of a serialized battle from the game state alone: the text also carries the input log and counters. */
 export function positionSalt(serialized: string): number {
   const state = JSON.parse(serialized) as SaltState;
   const bodies = (state.sides ?? []).map(side => (side.pokemon ?? []).map(body => [
     // the shiny flag is no part of the game state: a shiny and a plain body draw the same dice (identity-blind.spec.ts)
-    body.details?.replace(/, shiny\b/, ''), body.hp, body.status, body.fainted, body.item, body.ability, JSON.stringify(body.boosts ?? null),
+    body.details?.replace(/, shiny\b/, ''), body.hp, body.status, body.fainted, saltItem(body), body.ability, JSON.stringify(body.boosts ?? null),
     (body.moveSlots ?? []).map(slot => `${slot.id}:${slot.pp}`).join(','),
   ].join('~')).join('/'));
   return rootSalt([state.formatid, state.gameType, state.turn, ...bodies].join('|'));

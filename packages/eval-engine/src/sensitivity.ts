@@ -11,7 +11,7 @@ export interface SensitivityTarget {
 }
 
 interface SerializedMon {
-  set?: { species?: string; item?: string };
+  set?: { species?: string; item?: string; saltItem?: string };
   item?: string;
   itemState?: { id?: string };
   volatiles?: Record<string, unknown>;
@@ -83,8 +83,11 @@ export function patchSerializedItem(
   const mon = pokemon.find(entry => toId(monSpecies(entry)) === toId(species));
   if (!mon) return null;
   const itemId = toId(item);
+  if (mon.set) {
+    mon.set.saltItem ??= mon.item ?? '';
+    mon.set.item = item;
+  }
   mon.item = itemId;
-  if (mon.set) mon.set.item = item;
   if (mon.itemState && typeof mon.itemState === 'object') mon.itemState.id = itemId;
   if (!choiceItems(dexOf(formatRules(parsed.formatid ?? ''))).has(itemId) && mon.volatiles && 'choicelock' in mon.volatiles) {
     delete mon.volatiles['choicelock'];

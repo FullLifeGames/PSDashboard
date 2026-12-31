@@ -21,7 +21,7 @@ export {
   hiddenSlots, phantomStayIn, playedSetupMove, referenceForSide, splitCombinedLabel, standInSlots, standsIn, swingStandsIn,
 } from './turn-analysis/played-match.ts';
 export { caughtWords, heldWords } from './prose/held-words.ts';
-export { tiedReferenceRows } from './ranking/ties.ts';
+export { rowBehindTie, tiedReferenceRows } from './ranking/ties.ts';
 
 function analyzeSide(params: AnalyzeTurnParams, key: Side): SideAnalysis {
   const grading = gradeSide(params, key);
