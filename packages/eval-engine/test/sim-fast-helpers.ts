@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import type { Battle } from '@pkmn/sim';
+import { loadSimMods } from '../src/forward/sim-mods';
 import { configureSimFast, resetSimFastForTests, type SimFastLever } from '../src/forward/sim-fast/state';
+
+await loadSimMods('gen9championsou');
 
 export interface FixturePosition {
   id: string;
