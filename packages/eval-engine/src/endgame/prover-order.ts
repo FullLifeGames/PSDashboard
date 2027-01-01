@@ -1,11 +1,12 @@
-import type { Battle } from '@pkmn/sim';
+import type { Battle, Pokemon } from '@pkmn/sim';
 import { sideIndex } from '@fulllifegames/replay-core';
 import { planCellEvents, type CellEvent } from '../cell-blend.ts';
 import { standingBody } from '../cell-defender.ts';
 import type { MatchupCache } from '../eval-function.ts';
 import { positionBattle, type ChoiceOption } from '../forward-model.ts';
-import { boundaryEvent } from '../ko-odds.ts';
+import { boundaryEvent, moveAccuracy } from '../ko-odds.ts';
 import { leafValue } from '../search/leaf.ts';
+import { singleMoveFraction } from '../score/threat.ts';
 import type { ForcedWinCaveat, ForcedWinOpen, ForcedWinProof } from '../types.ts';
 import { percentBelowSure } from '../prose/phrases.ts';
 import type { EndgameChildren } from './children.ts';
@@ -77,17 +78,32 @@ export function orderByRanking(options: ChoiceOption[], rootOrder: string[]): Ch
   return [...options].sort((a, b) => (rank.get(a.choice) ?? rootOrder.length) - (rank.get(b.choice) ?? rootOrder.length));
 }
 
-/** Inner nodes: kill odds first (certain kills top), then damaging moves by base power, status, switches. */
+/** A move's place in the prover's order: kill odds, else damage, else the rest; `rivals` are the side's other moves. */
+export function moveScore(battle: Battle, attacker: Pokemon, defender: Pokemon, id: string, rivals: readonly string[]): number {
+  const event = boundaryEvent(battle, attacker, defender, id);
+  if (event) return 3 + event.pKill;
+  const move = battle.dex.moves.get(id);
+  const share = ownDamage(move) ? singleMoveFraction(attacker, defender, id, battle) : 0;
+  if (!share) return powerScore(move);
+  if (Math.round(share * defender.maxhp) >= defender.hp) return 3 + moveAccuracy(battle, move, attacker, defender);
+  const weaker = rivals.map(rival => battle.dex.moves.get(rival))
+    .filter(rival => !ownDamage(rival) && rival.basePower > 0 && singleMoveFraction(attacker, defender, rival.id, battle) < share);
+  return Math.max(2, ...weaker.map(powerScore)) + share / 1e4;
+}
+
+type DexMove = ReturnType<Battle['dex']['moves']['get']>;
+const ownDamage = (move: DexMove): boolean => !!move.damage || !!move.damageCallback;
+const powerScore = (move: DexMove): number => (move.exists && move.basePower > 0 ? 2 + move.basePower / 1000 : 1);
+
+/** Inner nodes: moves by `moveScore` of the first slot, switches last. */
 export function orderByOdds(battle: Battle, side: Side, options: ChoiceOption[]): ChoiceOption[] {
   const attacker = standingBody(battle.sides[sideIndex(side)]);
   const defender = standingBody(battle.sides[sideIndex(other(side))]);
+  const rivals = [...new Set(options.flatMap(option => firstMoveId(option.choice) ?? []))];
   const score = (option: ChoiceOption): number => {
     const id = firstMoveId(option.choice);
     if (!id) return 0;
-    const move = battle.dex.moves.get(id);
-    const event = attacker && defender ? boundaryEvent(battle, attacker, defender, id) : null;
-    if (event) return 3 + event.pKill;
-    return move.exists && move.basePower > 0 ? 2 + move.basePower / 1000 : 1;
+    return attacker && defender ? moveScore(battle, attacker, defender, id, rivals) : powerScore(battle.dex.moves.get(id));
   };
   return options.map(option => ({ option, score: score(option) })).sort((a, b) => b.score - a.score).map(entry => entry.option);
 }

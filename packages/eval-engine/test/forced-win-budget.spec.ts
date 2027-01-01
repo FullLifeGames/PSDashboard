@@ -169,3 +169,34 @@ describe('the lazy pass is a lower bound of the full proof (candidate by candida
     expect(leftAside).toBe(0);
   });
 });
+
+describe('a move with its own damage is tried at the damage it deals', () => {
+  const ATTACKS = ['pound', 'scratch', 'tackle'];
+  test.each([
+    ['singles', 'gen9customgame', 'standard', false],
+    ['singles, Generation 1', 'gen1customgame', 'standard', false],
+    ['doubles', 'gen9doublescustomgame', 'standard', true],
+    ['Champions doubles', 'gen9championsdoublescustomgame', 'champions', true],
+  ] as const)('%s: Seismic Toss, the fourth move of Chansey, ends the last pair in one turn', async (_title, format, ruleset, doubles) => {
+    await loadSimMods('gen9championsou');
+    const foe = set('Snorlax', ['recover'], { item: 'scopelens' });
+    const battle = battleOf(
+      format,
+      [set('Chansey', [...ATTACKS, 'seismictoss']), ...(doubles ? [set('Blissey', ['splash'])] : [])],
+      [foe, ...(doubles ? [set('Chansey', ['splash'])] : [])],
+    );
+    battle.sides[1].active[0]!.hp = 100;
+    if (doubles) {
+      const partner = battle.sides[1].pokemon[1];
+      partner.hp = 0;
+      partner.fainted = true;
+      partner.faint();
+      battle.sides[1].pokemonLeft--;
+      battle.sides[1].faintedThisTurn = null;
+    }
+    const proof = proveForcedWin(JSON.stringify(State.serializeBattle(battle)), { side: 'p1', rootOrder: [], tera: false, ruleset });
+    expect(proof.turns).toBe(1);
+    expect(proof.mass).toBeGreaterThan(1 - 2 / 256);
+    expect(proof.rootChoice).toMatch(/^move seismictoss/);
+  });
+});
