@@ -228,13 +228,31 @@ describe('MCTS koOdds payload', () => {
       expect(JSON.parse(JSON.stringify(search(root(), { ...settings, koOdds: false })))).toEqual(plain);
     });
 
-  test('singles: a lone search, which books no outcome classes, ranks as the one tree of a budget that does', () => {
-    configureSearchBudget(parseSearchBudget('trees=1,iterations=200'));
-    const tree = mctsTreeSearch(gambleRoot(), settings, 0);
-    expect(tree.cells.some(cell => cell.classKey)).toBe(true);
+  const treeOfBudget = (trees: number, root: string, offset: number) => {
+    configureSearchBudget(parseSearchBudget(`trees=${trees},iterations=200`));
+    return mctsTreeSearch(root, settings, offset);
+  };
+  const booksOf = (tree: ReturnType<typeof mctsTreeSearch>) => tree.cells.filter(cell => 'classKey' in cell || 'classWeight' in cell);
+
+  test('singles: the tree of a one-tree budget books no outcome class and ranks as a lone search', () => {
+    const tree = treeOfBudget(1, gambleRoot(), 0);
+    expect(booksOf(tree)).toEqual([]);
     const lone = mctsSearch(gambleRoot(), { ...settings, prove: false }, undefined, 200);
     expect(lone.perSide).toEqual(tree.result.perSide);
     expect(lone.score).toBe(tree.result.score);
+  });
+
+  test('singles: a tree past both tree counts loses only the class book under a one-tree budget', () => {
+    const booked = treeOfBudget(2, gambleRoot(), 2);
+    expect(booksOf(booked).length).toBeGreaterThan(0);
+    const unbooked = booked.cells.map(cell => Object.fromEntries(Object.entries(cell).filter(([field]) => !field.startsWith('class'))));
+    expect(JSON.stringify(treeOfBudget(1, gambleRoot(), 2))).toBe(JSON.stringify({ ...booked, cells: unbooked }));
+  });
+
+  test('doubles: a one-tree budget keeps the class book, which picks the drawn child', () => {
+    const booked = treeOfBudget(2, pairsRoot(), 2);
+    expect(booksOf(booked).length).toBeGreaterThan(0);
+    expect(JSON.stringify(treeOfBudget(1, pairsRoot(), 2))).toBe(JSON.stringify(booked));
   });
 
   test('merged parallel trees carry the same koOdds (partials path)', () => {
