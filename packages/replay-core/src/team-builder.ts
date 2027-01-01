@@ -14,7 +14,8 @@ import {
   selectCuratedFor, USAGE_MOVE_POOL, usageMoveTail,
 } from './team/set-resolvers.ts';
 import { settleKlutzItems } from './team/klutz-items.ts';
-import { claimOf, knownItem, settleItems, usageItem, withoutIdleStones, withoutLost } from './team/item-clause.ts';
+import { claimOf, knownItem, settleItems, usageItem, withoutLost } from './team/item-clause.ts';
+import { withoutIdleStones } from './team/idle-stones.ts';
 import { itemSetValue } from './team-info.ts';
 import { lockItemFor } from './team/struggle-fills.ts';
 import { placeholderMove } from './team/placeholder-move.ts';
@@ -77,7 +78,7 @@ function infosFor(log: string, options: BuildOptions): SideInfos {
   const given = (side: 'p1' | 'p2') => options?.[`${side}Info`] || null;
   const inferred = { p1: given('p1') || inferOpponentTeam(log, 'p1'), p2: given('p2') || inferOpponentTeam(log, 'p2') };
   const filled = given('p1') && given('p2') ? inferred : withStandIns(inferred, log, options?.usageStats, { p1: importedUserTeam(options?.userTeamText) ?? [] }, options?.randomSets);
-  const pick = (side: 'p1' | 'p2') => ({ ...inferred[side], pokemon: withoutIdleStones((given(side) ? inferred : filled)[side].pokemon, options?.usageStats) });
+  const pick = (side: 'p1' | 'p2') => withoutIdleStones((given(side) ? inferred : filled)[side], options?.usageStats, options?.setAssumptions);
   return { p1: pick('p1'), p2: pick('p2') };
 }
 

@@ -11,10 +11,8 @@ export interface ItemClaim { item: string; rank: 0 | 1 | 2 | 3; share: number; s
 /** How many bodies of a team may hold one item (the Item Clause) and any Mega Stone (`stoneLimit`). */
 export interface ItemLimits { item?: number; stone?: number }
 type Loss = 'item-clause' | 'stone-limit';
-type WeighedInfo = RevealedPokemonInfo & { gaveUp?: string[] };
-
-// How often a sheet's holder clicked a move without the change its stone offered: EVALUATION-DETAILS.md.
-const WAITS = 0.234;
+/** A body, with the stones its idle turns took from its guess. */
+export type WeighedInfo = RevealedPokemonInfo & { gaveUp?: string[] };
 
 /** The item the log, the user or a sheet names, consumed or not; '' while it is open or a guess. */
 export function knownItem({ item }: Pick<RevealedPokemonInfo, 'item'>, sheet?: { item: string }): string {
@@ -27,21 +25,6 @@ export function usageItem(info: RevealedPokemonInfo, usageStats: SmogonUsageStat
   const stone = getSpeciesUsageStats(info.species, usageStats)?.parts?.some(part => part.item && part.item === toId(guess));
   return knownItem(info, sheet) || (stone ? '' : guess);
 }
-
-function weighed(info: WeighedInfo, usageStats: SmogonUsageStats | null | undefined): WeighedInfo {
-  const idle = info.idleStones;
-  if (!idle || info.gaveUp || knownItem(info)) return info;
-  const parts = getSpeciesUsageStats(info.species, usageStats)?.parts?.filter(({ item }) => !info.ruledOut?.items.includes(item)) ?? [];
-  const stones = parts.filter(({ item }) => idle[item]);
-  const held = stones.reduce((sum, { item, count }) => sum + count * WAITS ** idle[item], 0);
-  const others = parts.reduce((sum, { item, count }) => sum + (idle[item] ? 0 : count), 0);
-  const gaveUp = stones.map(({ item }) => item);
-  return gaveUp.length > 0 && held < others ? { ...withoutItems(info, gaveUp), gaveUp } : info;
-}
-
-/** The bodies, each without the stones that a holder who waited this often holds less likely than not. */
-export const withoutIdleStones = (pokemon: readonly RevealedPokemonInfo[], usageStats: SmogonUsageStats | null | undefined): WeighedInfo[] =>
-  pokemon.map(info => weighed(info, usageStats));
 
 // The share among the items still open to the body; a species without usage has its published set alone and goes first.
 function itemShare(usageStats: SmogonUsageStats | null | undefined, info: RevealedPokemonInfo, item: string): number {

@@ -12,7 +12,8 @@ import { lockItemFor, strugglingPool } from './team/struggle-fills.ts';
 import { settleOpenMoves, unfilledOpenMoves } from './team/open-moves.ts';
 import type { OpenMove, OpponentTeamInfo, PokemonEvs, PokemonEvsInfo, PokemonFieldInfo, PokemonMoveInfo, RevealedPokemonInfo } from './types.ts';
 import { settleKlutzItems } from './team/klutz-items.ts';
-import { claimOf, knownItem, settleItems, usageItem, withoutIdleStones, withoutLost } from './team/item-clause.ts';
+import { knownItem, usageItem } from './team/item-clause.ts';
+import { settleGuesses } from './team/idle-stones.ts';
 import { toId } from './ids.ts';
 import { dexOfSources, type RulesDex } from './rules-dex.ts';
 
@@ -344,10 +345,7 @@ function enrichedOnce(
 export function enrichTeamInfo(
   teamInfo: OpponentTeamInfo, usageStats?: SmogonUsageStats | null, setAssumptions?: SmogonSetAssumptions | null, hpTypeResolver?: (species: string) => string | null,
 ): OpponentTeamInfo {
-  const raw = withoutIdleStones(teamInfo.pokemon, usageStats);
-  const settled = settleItems({ item: teamInfo.itemLimit, stone: usageStats?.stoneLimit }, raw.length,
-    (index, lost) => enrichPokemonInfo(withoutLost(raw[index], lost, usageStats), usageStats, setAssumptions, hpTypeResolver),
-    (shown, index, lost) => claimOf(withoutLost(raw[index], lost, usageStats), itemSetValue(shown.item.value), usageStats, { proven: raw[index].item.source === 'guessed' ? [raw[index].item.value] : [] }));
+  const { settled, raw } = settleGuesses(teamInfo, usageStats, setAssumptions, hpTypeResolver);
   // What a teammate holds is no evidence about this body: its rule-outs stay the log's.
   return { ...teamInfo, pokemon: settled.map(({ played, loss }, index) => (!loss && !raw[index].gaveUp ? played
     : { ...played, item: loss ? { ...played.item, sourceDetail: ITEM_DETAIL[loss] } : played.item, ruledOut: teamInfo.pokemon[index].ruledOut, gaveUp: undefined })) };

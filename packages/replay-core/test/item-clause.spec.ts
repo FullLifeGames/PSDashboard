@@ -202,6 +202,18 @@ describe('a body that gives up its Mega Stone takes what its teammates leave', (
       expect(both({ ...game, ...IDLE }, usageFor(format, [['Life Orb', 1]], [['Leftovers', 1]]))).toEqual({ Garchomp: 'Life Orb', Weavile: 'Leftovers' });
     });
 
+  test.each(GAMES.slice(1))('%s: a body whose guess was no stone keeps it against its teammate', (_, game) => {
+    const format = game.doubles ? 'gen9championsvgc2026regmc' : 'gen9championsou';
+    const sashes = usageFor(format, [['Focus Sash', 1]], [['Focus Sash', 0.5], ['Life Orb', 0.4]]);
+    for (const lines of [[], IDLE.lines]) expect(both({ ...game, ...IDLE, tier: game.tier.replace('M-A', 'M-C'), lines }, sashes)).toEqual({ Garchomp: 'Focus Sash', Weavile: 'Life Orb' });
+  });
+
+  test('an enriched team reads the same again', () => {
+    const usage = usageFor('gen9championsou', [['Life Orb', 1]], [['Leftovers', 1]]);
+    const once = enrichTeamInfo(inferOpponentTeam(logOf({ tier: '[Gen 9 Champions] OU', doubles: false, rules: [CLAUSE], ...IDLE }), 'p2'), usage);
+    expect(enrichTeamInfo(once, usage)).toEqual(once);
+  });
+
   test('the panel keeps the stone among the items the log leaves open', () => {
     const game = { tier: '[Gen 9 Champions] OU', doubles: false, rules: [CLAUSE], ...IDLE };
     const logged = inferOpponentTeam(logOf(game), 'p2');
