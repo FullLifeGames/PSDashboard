@@ -101,3 +101,31 @@ describe('useGameAnalysis', () => {
     expect(result.current.gameReport).toBeNull();
   });
 });
+
+const click = (name: string) => ({ kind: 'move' as const, name, tera: false });
+
+describe('a grade that rests on a guessed move', () => {
+  test.each([
+    ['singles', { p1: click('Swords Dance'), p2: null }, 'earthquake', 'Earthquake', 'inaccuracy'],
+    ['vgc', { p1: null, p2: null, p1Slots: [click('Flare Blitz'), click('Rage Powder')], p2Slots: [null, null] }, 'fakeout', 'Fake Out', 'inaccuracy'],
+  ] as const)('%s: the card and the report analyses take it back', (kind, played, guessed, move, tier) => {
+    const fixture = replayFixture(kind);
+    const last = finalPlayedTurn(fixture.snapshots);
+    const full = evalGraph(kind === 'singles' ? 'singles' : 'doubles');
+    const cut = <T,>(list: T[]) => list.slice(0, last);
+    const graph = {
+      ...full, scores: cut(full.scores), results: cut(full.results), settings: cut(full.settings), faintedFractions: cut(full.faintedFractions),
+      played: cut(full.played).map((_, index) => (index === 0 ? structuredClone(played) as Evaluation['graph']['played'][number] : null)),
+      playedOutcome: cut(full.playedOutcome), verified: cut(full.verified), sensitivity: cut(full.sensitivity), evalErrors: cut(full.evalErrors),
+    };
+    const { speciesForme: species } = fixture.snapshots[0].p1.pokemon.find(body => body.isActive && body.slot === 0)!;
+    const props = inputs({ replayData: fixture.replayData, snapshots: fixture.snapshots, evaluation: evaluationWith(graph), analysisTurn: 1 });
+    const { result, rerender } = renderHook((next: Inputs) => useGameAnalysis(next), { initialProps: props });
+    expect(result.current.turnAnalysis?.p1.tier).toBe(tier);
+    rerender({ ...props, guessedMoves: { p1: [{ species, moves: [guessed] }], p2: [] } });
+    const guess = { tier, moves: [{ species, move }] };
+    expect(result.current.turnAnalysis?.p1).toMatchObject({ regret: 0, guess });
+    expect(result.current.turnAnalysis?.p1.tier).toBeUndefined();
+    expect(result.current.gameAnalyses?.[0]?.p1.guess).toEqual(guess);
+  });
+});

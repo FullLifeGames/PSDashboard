@@ -1,10 +1,15 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getBranchSimulatorFormat, logRules } from '@fulllifegames/replay-core';
-import type { BiggestRoll } from '@fulllifegames/eval-engine';
+import { analyzeTurn, type BiggestRoll } from '@fulllifegames/eval-engine';
 import { evalGraph, evalResult } from '../fixtures/eval-result';
 import { replayFixture } from '../fixtures/replay';
 import { rolledCopyParams } from '../../../src/lib/rolled-copy-stage';
 import type { RolledCopyJob, RolledCopyOutcome } from '../../../src/lib/replay-jobs/types';
+
+vi.mock('@fulllifegames/eval-engine', async importOriginal => {
+  const engine = await importOriginal<typeof import('@fulllifegames/eval-engine')>();
+  return { ...engine, analyzeTurn: vi.fn(engine.analyzeTurn) };
+});
 
 const { replayData, snapshots } = replayFixture('singles');
 const FORMAT = getBranchSimulatorFormat(replayData);
@@ -65,15 +70,30 @@ describe('the app\'s half of the biggest-roll stage', () => {
     expect(stageOf().keyFor(2)).not.toBe(stageOf().keyFor(3));
   });
 
-  test('the roll is the report\'s: a graph of plain turns names none', () => {
-    const scores = evalGraph('singles').scores.slice(0, snapshots.length);
-    const graph = {
-      scores, results: scores.map(score => evalResult('singles', { score })), turnSettings: scores.map(() => null),
+  const plainGraph = (kind: 'singles' | 'doubles', turns: number) => {
+    const scores = evalGraph(kind).scores.slice(0, turns);
+    return {
+      scores, results: scores.map(score => evalResult(kind, { score })), turnSettings: scores.map(() => null),
       faintedFractions: scores.map(() => null), played: scores.map(() => null), playedOutcome: scores.map(() => null),
       verified: scores.map(() => null), sensitivity: scores.map(() => null), evalErrors: scores.map(() => null),
       lead: null, replacements: scores.map(() => null), rollFlip: null, notice: null,
     };
-    expect(stageOf().namedRoll(graph)).toBeNull();
+  };
+
+  test('the roll is the report\'s: a graph of plain turns names none', () => {
+    expect(stageOf().namedRoll(plainGraph('singles', snapshots.length))).toBeNull();
+  });
+
+  test.each(['singles', 'doubles'] as const)('%s: the roll is named from analyses that know the guessed moves, as the report\'s are', kind => {
+    const fixture = replayFixture(kind);
+    const log = `${fixture.replayData.log}\n|win|${fixture.replayData.players[0]}`;
+    const { speciesForme: species } = fixture.snapshots[0].p1.pokemon.find(body => body.isActive && body.slot === 0)!;
+    vi.mocked(analyzeTurn).mockClear();
+    rolledCopyParams({
+      replayData: { ...fixture.replayData, log }, snapshots: fixture.snapshots, rules: logRules(log), setsFingerprint: 'fp1',
+      guessed: { p1: [{ species, moves: ['protect'] }], p2: [] }, makeClient: () => client,
+    }).namedRoll(plainGraph(kind, fixture.snapshots.length));
+    expect(vi.mocked(analyzeTurn).mock.calls[0][0]).toMatchObject({ turn: 1, guessedMoves: { p1: [{ slot: 0, species, moves: ['protect'] }], p2: [] } });
   });
 });
 
