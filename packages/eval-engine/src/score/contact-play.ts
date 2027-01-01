@@ -68,7 +68,6 @@ interface Run {
 const SPREAD = new Set(['allAdjacentFoes', 'allAdjacent']);
 
 // The hit is sure and the move's own precondition is off (Sucker Punch, Fake Out, Poltergeist): races price these.
-// A spread move hits the one foe of the pair (a 1v1 race).
 function strike({ copy, attacker, defender }: Setup, moveId: string): void {
   const move = copy.dex.getActiveMove(moveId);
   move.accuracy = true;

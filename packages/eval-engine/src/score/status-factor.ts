@@ -184,6 +184,12 @@ function formatOf(dex: Battle['dex']): string {
   return format;
 }
 
+/** False where the ability gives the cost of its status back in full or gains by it (Guts, Poison Heal). */
+export function statusCosts(pokemon: Pokemon): boolean {
+  const ability = abilitySuppressed(pokemon) ? '' : pokemon.ability;
+  return statusRight(formatOf(pokemon.battle.dex), ability, pokemon.status, 0, true) < 1;
+}
+
 const shares = new Map<string, number>();
 
 function playedShare(format: string, ability: string, status: string): number {

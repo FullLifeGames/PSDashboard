@@ -258,11 +258,16 @@ export function idleHolders(battle: Battle, threat: ThreatOf): ReadonlySet<Pokem
   return idle;
 }
 
+/** The side a stage helps wins the held race within the horizon and acts in it: no stage bites without that. */
+export function winsHeld(held: Race, drop: boolean): boolean {
+  const now = frameOf(held, drop ? 'foe' : 'mine');
+  return wins(now) && now.acts && now.own <= BITE_TURNS;
+}
+
 /** The stage moves the race for the side it helps: it wins within the horizon, acts, and won less without it. */
 export function stageBites(held: Race, without: Race, drop: boolean, full: Race = held): boolean {
+  if (!winsHeld(held, drop)) return false;
   const helped = drop ? 'foe' : 'mine';
-  const now = frameOf(held, helped);
-  if (!wins(now) || !now.acts || now.own > BITE_TURNS) return false;
   const [fresh, before] = [frameOf(full, helped), frameOf(without, helped)];
   return fresh.own < before.own || fresh.other > before.other || (fresh.first && !before.first);
 }

@@ -5,7 +5,6 @@ export const EVAL_WEIGHTS = {
   status: { brn: 0.85, par: 0.85, psn: 0.9, tox: 0.7, slp: 0.8, frz: 0.75 } as Record<string, number>,
   /** Points per stage, offensive 2:1 over defensive; singles prices stages through boostsBiting, `boosts` reads 0. */
   boostStage: { offensive: 12, defensive: 6 },
-  /** Cumulative stage multipliers, indexed by |stage|. */
   boostSchedule: [0, 1.0, 2.0, 2.5, 3.0, 3.15, 3.3],
   boostStatusDiscount: { tox: 0.5, psn: 0.8, brn: 0.8 } as Record<string, number>,
   hazardEntries: 0.75,
@@ -18,7 +17,6 @@ export const EVAL_WEIGHTS = {
   activePair: 1.5,
   coverage: 40,
   choiceMismatch: 40,
-  /** 1.0 = off. */
   matchupEarlyDamp: 1.0,
   hazardRemovalDiscount: 0.5,
   strandedAlive: 0.5,
@@ -36,7 +34,6 @@ export interface EvalFeatures {
   matchup: number;
   coverage: number;
   choiceMismatch: number;
-  /** Weight 0 in every table. */
   sweepFastKo: number;
   sweepFastChip: number;
   sweepSlowKo: number;

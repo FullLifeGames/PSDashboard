@@ -21,7 +21,6 @@ export function ppBudget(pokemon: Pokemon): number {
 export interface RaceSide {
   /** Starting HP fraction (the matchup term passes hazard-adjusted entry HP). */
   hp: number;
-  /** Best per-turn damage fraction onto the opponent (boost-adjusted). */
   frac: number;
   residual: number;
   healRate: number;
@@ -197,7 +196,6 @@ export const lostToFirst = (side: RaceSide, frac: number): number => frac - firs
 const absorbed = ({ healRate, healAbsorb }: RaceSide, incoming: number): number =>
   (healRate > 0 && incoming > healRate ? healAbsorb * (healRate / incoming) : healAbsorb);
 
-// The heal after a weakened first hit stops at full HP.
 const healedStart = ({ hp, healRate }: RaceSide, pressure: number, lost: number): number => hp + Math.min(lost, 1 - hp + pressure - healRate);
 
 function clock(attacker: RaceSide, effFrac: number, defender: RaceSide): number {

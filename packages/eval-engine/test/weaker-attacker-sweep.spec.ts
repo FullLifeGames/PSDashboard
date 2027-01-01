@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Battle, Dex, PokemonSet } from '@pkmn/sim';
+import type { Battle, Dex, Pokemon, PokemonSet } from '@pkmn/sim';
 import { createMatchupCache, evaluatePosition } from '../src/eval-function';
 import { lastPairRace, lastPairValue } from '../src/score/last-pair';
 import { matchupTerms } from '../src/score/matchup';
@@ -70,8 +70,8 @@ function* boardsOf(view: SimView): Generator<Board> {
 
 const sideOf = (sweep: { side: string } | undefined): number => (sweep ? (sweep.side === 'p1' ? 1 : -1) : 0);
 
-function readingsOf(battle: Battle): Record<string, number> {
-  const cache = createMatchupCache(/champions/.test(battle.format.id) ? 'champions' : 'standard');
+function readingsOf(battle: Battle, ruleset: Ruleset): Record<string, number> {
+  const cache = createMatchupCache(ruleset);
   const [race, profile] = [lastPairRace(battle, cache), unansweredMons(battle, cache)];
   return {
     ...matchupTerms(battle, cache), value: evaluatePosition(battle, cache),
@@ -79,37 +79,52 @@ function readingsOf(battle: Battle): Record<string, number> {
   };
 }
 
-function risesOn({ title, battle }: Board): string[] {
+const STAGES = { atk: 0, def: 0, spa: 0, spd: 0 };
+interface Weakness { name: string; terms: string[]; weaken: (mine: Pokemon, foe: Pokemon) => void }
+const EVERY = ['matchup', 'coverage', 'race', 'verdict', 'value'];
+const without = (...left: string[]) => EVERY.filter(term => !left.includes(term));
+const ill = (status: string, terms: string[]): Weakness => ({ name: status, terms, weaken: (mine, foe) => { mine.setStatus(status, foe, null, true); } });
+const lower = (stat: 'def' | 'spd'): Weakness => ({ name: `${stat} one stage down`, terms: without('verdict'), weaken: mine => { mine.boosts[stat] = -1; } });
+const WEAKNESSES = [ill('brn', EVERY), ill('psn', without('verdict', 'coverage')), lower('def'), lower('spd')];
+
+function risesOn({ title, battle }: Board, ruleset: Ruleset): string[] {
   const mine = battle.sides[0].active[0]!;
   const rises: string[] = [];
-  const compare = (stronger: Record<string, number>, weaker: Record<string, number>, step: string, terms: string[]) => {
+  const compare = (stronger: Record<string, number>, weaker: Record<string, number>, step: string, terms = EVERY) => {
     for (const term of terms) if (weaker[term] > stronger[term] + 1e-9) rises.push(`${title}, ${step}: ${term} ${stronger[term].toFixed(3)} to ${weaker[term].toFixed(3)}`);
   };
-  const at = (stage: number, burned = false) => {
-    mine.boosts.atk = stage;
+  const at = (stage: number, weaken?: Weakness['weaken']) => {
+    Object.assign(mine.boosts, STAGES, { atk: stage });
     mine.status = '' as never;
-    if (burned) mine.setStatus('brn', battle.sides[1].active[0]!, null, true);
-    return readingsOf(battle);
+    weaken?.(mine, battle.sides[1].active[0]!);
+    return readingsOf(battle, ruleset);
   };
-  const every = ['matchup', 'coverage', 'race', 'verdict', 'value'];
   let stronger = at(6);
   for (let stage = 5; stage >= -6; stage--) {
     const weaker = at(stage);
-    compare(stronger, weaker, `Attack ${stage + 1} to ${stage}`, every);
+    compare(stronger, weaker, `Attack ${stage + 1} to ${stage}`);
     stronger = weaker;
   }
-  const races = every.filter(term => term !== 'value');
-  for (const stage of [2, 0, -2]) compare(at(stage), at(stage, true), `a burn at Attack ${stage}`, stage ? races : every);
+  for (const stage of [2, 0, -2]) {
+    const healthy = at(stage);
+    for (const { name, terms, weaken } of WEAKNESSES) compare(healthy, at(stage, weaken), `${name} at Attack ${stage}`, terms);
+  }
   return rises;
 }
 
+type Ruleset = Parameters<typeof createMatchupCache>[0];
+const ROWS: [string, SimView, Ruleset][] = ALL_VIEWS.flatMap(view => {
+  const rules: Ruleset[] = /champions/.test(view.format) ? ['champions'] : view.doubles ? ['standard', 'vgc'] : ['standard'];
+  return rules.map((ruleset): [string, SimView, Ruleset] => [ruleset === 'vgc' ? `${view.name}, VGC` : view.name, view, ruleset]);
+});
+
 describe('a weaker attacker never raises its own side against a body that heals', () => {
-  test.each(ALL_VIEWS.map(view => [view.name, view] as const))('%s: every heal of the Dex, Attack +6 to -6 and a burn', (_, view) => {
+  test.each(ROWS)('%s: every heal of the Dex, Attack +6 to -6, a burn, a poison and a lowered defence', (_, view, ruleset) => {
     const rises: string[] = [];
     let boards = 0;
     for (const board of boardsOf(view)) {
       boards++;
-      rises.push(...risesOn(board));
+      rises.push(...risesOn(board, ruleset));
     }
     expect(boards).toBeGreaterThan(5);
     expect(rises).toEqual([]);
