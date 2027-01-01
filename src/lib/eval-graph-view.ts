@@ -1,4 +1,4 @@
-import { computeBlunders, winPercent, type LeadAnalysis } from '@fulllifegames/eval-engine';
+import { computeBlunders, winPercent, type LeadAnalysis, type TurnAnalysis } from '@fulllifegames/eval-engine';
 import { sideIndex } from '@fulllifegames/replay-core';
 
 export const GRAPH_HEIGHT = 72;
@@ -135,16 +135,21 @@ export function decidedSpans(
   return spans;
 }
 
+export const takenBackTurns = (analyses: (TurnAnalysis | null)[] | null | undefined): Set<number> => new Set((analyses ?? []).flatMap(analysis => {
+  const sides = analysis ? [analysis.p1, analysis.p2] : [];
+  return sides.some(side => side.guess) && !sides.some(side => side.tier === 'blunder') ? [analysis!.turn] : [];
+}));
+
 const pct = (score: number, faintedFraction?: number | null) => winPercent(score, faintedFraction);
 
 // A node is the estimate before its turn: clicks stay on its own turn, the tooltip names the producing turn.
 function nodeLabel(args: {
-  turn: number; score: number; blunders: Set<number>; first: number;
+  turn: number; score: number; blunders: Set<number>; takenBack: Set<number>; first: number;
   decided: DecidedSignal[] | undefined; playerNames: [string, string]; faintedFractions?: (number | null)[];
 }): string {
   const { turn, score, blunders, first, decided, playerNames } = args;
   const share = args.faintedFractions?.[turn - 1];
-  const swing = blunders.has(turn) ? ' · blunder swing' : '';
+  const swing = blunders.has(turn) ? ` · ${args.takenBack.has(turn) ? 'big' : 'blunder'} swing` : '';
   const producer = turn - 1 >= first ? (turn - 1 === 0 ? 'the lead decision' : `turn ${turn - 1}`) : null;
   const arrival = producer ? ` (what ${producer} produced)` : '';
   const state = decided?.[turn - 1];
@@ -154,7 +159,7 @@ function nodeLabel(args: {
 
 export function hitTitle(args: {
   index: number; score: number | null; evalErrors: (string | null)[] | undefined;
-  blunders: Set<number>; first: number; decided: DecidedSignal[] | undefined; playerNames: [string, string];
+  blunders: Set<number>; takenBack: Set<number>; first: number; decided: DecidedSignal[] | undefined; playerNames: [string, string];
   faintedFractions?: (number | null)[];
 }): string {
   const { index, score, evalErrors } = args;

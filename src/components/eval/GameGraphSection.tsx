@@ -250,6 +250,7 @@ function GraphView(props: GameGraphSectionProps) {
         variation={variation}
         maxTurn={graphMaxTurn}
         reviewMarks={marks}
+        analyses={reviewAnalyses}
       />
       <GraphMarksLegend marks={marks} playerNames={playerNames} leadScore={graph.lead?.result.score ?? null} />
     </>

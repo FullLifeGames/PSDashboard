@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { BLUNDER_SWING, winPercent } from '@fulllifegames/eval-engine';
 import { EvalGraph } from '../../../src/components/EvalGraph';
 import { GRAPH_HEIGHT } from '../../../src/lib/eval-graph-view';
-import { leadAnalysis } from '../fixtures/analysis';
+import { leadAnalysis, sideAnalysis, turnAnalysis } from '../fixtures/analysis';
 
 const names: [string, string] = ['Alice', 'Bob'];
 const pctPair = (score: number) => `Alice ${winPercent(score)}% · Bob ${100 - winPercent(score)}%`;
@@ -52,6 +52,15 @@ describe('EvalGraph', () => {
     expect(error.mock.calls.filter(call => /NaN/.test(String(call[0]) + String(call[1])))).toEqual([]);
     error.mockRestore();
   });
+
+  test.each([['a grade was taken back', undefined, 'big swing'], ['the other side keeps a blunder', 'blunder' as const, 'blunder swing']] as const)(
+    'where %s, the ringed node reads %s', (_name, tier, words) => {
+      const guess = { tier: 'blunder' as const, regret: 0.4, moves: [{ species: 'Tornadus-Therian', move: 'Hurricane' }] };
+      const analysis = turnAnalysis(1, { p1: sideAnalysis({ guess }), p2: sideAnalysis({ tier }) });
+      render(<EvalGraph scores={[0.3, 0.3 - BLUNDER_SWING - 0.05]} playerNames={names} currentTurn={1} analyses={[analysis]} />);
+      expect(screen.getByRole('img').querySelectorAll('circle[r="3.4"]')).toHaveLength(1);
+      expect(hit(1).querySelector('title')).toHaveTextContent(`· ${words}`);
+    });
 
   test('a blunder swing rings the node whose play caused it and names it in the tooltip; without a handler nothing is clickable', () => {
     render(<EvalGraph scores={[0.3, 0.3 - BLUNDER_SWING - 0.05]} playerNames={names} currentTurn={1} />);

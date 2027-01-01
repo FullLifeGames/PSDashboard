@@ -1,4 +1,4 @@
-import { actedLabel, clickText, caughtWords, shownTarget, chanceGapText, heldWords, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
+import { actedLabel, splitCombinedLabel, clickText, caughtWords, shownTarget, chanceGapText, heldWords, REGRET_SPAN_MIN, regretText, standInSlots, TIER_THRESHOLDS, type EvalLine, type EvalResult, type HeldSlot, type LeadSideAnalysis, type NoChoiceSlot, type SideAnalysis, type TurnAnalysis, type RankedChoice, winDeltaText, winPctText } from '@fulllifegames/eval-engine';
 import { rulesDex, type GameRules } from '@fulllifegames/replay-core';
 import type { LineNoChoice, RowValues } from '../../lib/line-view';
 import { linesForMode, worstReply, type WorstReply } from '../../lib/worst-reply';
@@ -193,6 +193,19 @@ export function readsWorstLabel(reads: WorstReply | null, row: RankedChoice): { 
     title: reads.basis === 'cell'
       ? `${lead}. The lowest cell of the row, ${row.punishedBy}, rests on a thinly searched cell.`
       : `${lead}: its best choice, because the row's lowest cell, ${row.punishedBy}, matches no ranked reply.`,
+  };
+}
+
+const LOWER_WORDS = { inaccuracy: 'only an inaccuracy', mistake: 'only a mistake', blunder: 'only a blunder' } as const;
+
+export function guessView(side: SideAnalysis): { text: string; title: string } | null {
+  if (!side.guess) return null;
+  const [{ species, move }] = side.guess.moves;
+  const pair = splitCombinedLabel(side.played?.label ?? '').length > 1;
+  return {
+    text: `rests on a guess: ${pair ? `${species}'s ${move}` : move}`,
+    title: `Without the moves the replay never shows, this is ${side.tier ? LOWER_WORDS[side.tier] : 'no mistake'}. ` +
+      'If you know the real set, enter it in the team editor.',
   };
 }
 

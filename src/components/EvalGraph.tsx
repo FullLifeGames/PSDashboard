@@ -1,10 +1,10 @@
 import { useTeamPreview } from '../lib/replay-rules';
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { LeadAnalysis } from '@fulllifegames/eval-engine';
+import type { LeadAnalysis, TurnAnalysis } from '@fulllifegames/eval-engine';
 import {
   decidedSpans, graphBlunders, graphScales, GRAPH_HEIGHT as HEIGHT, GRAPH_PAD_X as PAD_X, highlightEdge, hitTitle, REVIEW_COLORS,
   lastVariationTurnOf, leadTooltip, mainLinePaths, ringScore, sharedHitBands, variationHitTitle, variationOverlay,
-  type DecidedSignal, type DecidedSpan, type GapLink, type GraphScales, type HitBand, type VariationPoint, type VariationSeries,
+  takenBackTurns, type DecidedSignal, type DecidedSpan, type GapLink, type GraphScales, type HitBand, type VariationPoint, type VariationSeries,
 } from '../lib/eval-graph-view';
 import type { ReviewMark } from './eval/game-review';
 
@@ -27,6 +27,7 @@ interface EvalGraphProps {
   /** Full main-line length: without it a lone variation collapses the x-axis to its few turns. */
   maxTurn?: number;
   reviewMarks?: ReviewMark[];
+  analyses?: (TurnAnalysis | null)[] | null;
 }
 
 const MAIN_COLOR = '#7cb7e8';
@@ -204,7 +205,7 @@ function MainHits({ scores, hitWidth, x, bands, onSelectTurn, titleArgs }: {
   scores: (number | null)[]; hitWidth: number; x: GraphScales['x']; onSelectTurn: SelectTurn;
   bands: Map<number, HitBand>;
   titleArgs: {
-    evalErrors: (string | null)[] | undefined; blunders: Set<number>; first: number; decided: DecidedSignal[] | undefined;
+    evalErrors: (string | null)[] | undefined; blunders: Set<number>; takenBack: Set<number>; first: number; decided: DecidedSignal[] | undefined;
     playerNames: [string, string]; faintedFractions: (number | null)[] | undefined;
   };
 }) {
@@ -256,7 +257,7 @@ function VariationHits({ points, hitWidth, playerNames, bands, onSelectTurn }: {
 }
 
 /** Evaluation line over the game; blunder markers add a shape ring and tooltip text, never colour alone. */
-export function EvalGraph({ scores, playerNames, currentTurn, currentLine, onSelectTurn, leadScore, leadDetail, evalErrors, faintedFractions, decided, variation, maxTurn, reviewMarks }: EvalGraphProps) {
+export function EvalGraph({ scores, playerNames, currentTurn, currentLine, onSelectTurn, leadScore, leadDetail, evalErrors, faintedFractions, decided, variation, maxTurn, reviewMarks, analyses }: EvalGraphProps) {
   const { svgRef, width } = useMeasuredWidth();
 
   const turns = scores.length;
@@ -275,7 +276,7 @@ export function EvalGraph({ scores, playerNames, currentTurn, currentLine, onSel
   const bands = sharedHitBands(overlay.points, scores, y);
   const highlight = highlightEdge({ currentTurn, scores, hasLead, leadScore, first, scales });
   const ring = ringScore({ currentLine, variation, scores, currentTurn, hasLead, leadScore, first });
-  const titleArgs = { evalErrors, blunders, first, decided, playerNames, faintedFractions };
+  const titleArgs = { evalErrors, blunders, takenBack: takenBackTurns(analyses), first, decided, playerNames, faintedFractions };
 
   return (
     <svg

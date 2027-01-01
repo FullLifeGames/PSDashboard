@@ -6,7 +6,7 @@ import { gradedTier } from './game-review';
 import { rowLineTail } from '../../lib/row-line';
 import { ExplorableLabel, KoSuffix, MiniBar } from './analysis-bits';
 import {
-  comparisonTarget, ENGINE_EQUIVALENT_EPSILON, engineChoice, evTitle, inaccuracyView, playedTextFor, readsReply, readsWorstLabel, regretView, RISK_DISPLAY_GAP,
+  comparisonTarget, ENGINE_EQUIVALENT_EPSILON, engineChoice, evTitle, guessView, inaccuracyView, playedTextFor, readsReply, readsWorstLabel, regretView, RISK_DISPLAY_GAP,
 } from './turn-copy';
 
 type Explore = ((choice: RankedChoice) => void) | undefined;
@@ -155,6 +155,11 @@ function InaccuracyCell({ side }: Pick<RowProps, 'side'>) {
   return <span style={{ color: '#b6a46a' }} title={view.title}>· inaccuracy ({view.text})</span>;
 }
 
+function GuessCell({ side }: Pick<RowProps, 'side'>) {
+  const view = guessView(side);
+  return view && <span style={{ color: '#9aa5b1' }} title={view.title}>· {view.text}</span>;
+}
+
 function VerdictCell({ name, side, regretful, setupMove, lostGround }: Pick<RowProps, 'name' | 'side' | 'lostGround'> & { regretful: boolean; setupMove: string | null }) {
   return (
     <>
@@ -178,6 +183,7 @@ function VerdictCell({ name, side, regretful, setupMove, lostGround }: Pick<RowP
       {side.riskPaidOff && !side.sacrifice && !lostGround && <ReadPaidOffCell side={side} />}
       {regretful && !side.sacrifice && !side.riskPaidOff && <RegretCell name={name} side={side} setupMove={setupMove} />}
       {gradedTier(side, lostGround) === 'inaccuracy' && side.best && <InaccuracyCell side={side} />}
+      <GuessCell side={side} />
       {side.sensitivity && (
         <span
           style={{ color: '#b6a46a' }}

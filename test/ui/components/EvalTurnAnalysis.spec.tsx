@@ -137,6 +137,27 @@ describe('EvalTurnAnalysis', () => {
   });
 });
 
+describe('EvalTurnAnalysis, a grade that rests on a guess', () => {
+  const guess = (tier: 'mistake' | 'blunder') => ({ tier, regret: 0.5, moves: [{ species: 'Tornadus-Therian', move: 'Hurricane' }] });
+  const pair = rankedChoice('move rockslide, move shadowball 1', 'Rock Slide + Shadow Ball', 0.1);
+
+  test.each([
+    ['singles', sideAnalysis({ regret: 0, guess: guess('blunder') }), 'rests on a guess: Hurricane'],
+    ['doubles', sideAnalysis({ played: pair, best: pair, safe: pair, guess: guess('mistake') }), "rests on a guess: Tornadus-Therian's Hurricane"],
+  ] as const)('%s: the side row names the move and says in its hover what to do, with no grade', (_name, p1, text) => {
+    render(<EvalTurnAnalysis analysis={turnAnalysis(4, { p1 })} playerNames={names} />);
+    expect(screen.getByText(`· ${text}`)).toHaveAttribute('title',
+      'Without the moves the replay never shows, this is no mistake. If you know the real set, enter it in the team editor.');
+    expect(document.body.textContent).not.toMatch(/mistake ·|blunder ·|inaccuracy \(/);
+  });
+
+  test('a fall by one step keeps the lower grade, and the hover names it', () => {
+    render(<EvalTurnAnalysis analysis={turnAnalysis(4, { p1: misplayedSide('mistake', { guess: guess('blunder') }) })} playerNames={names} />);
+    expect(screen.getByText(`mistake · ${chanceGap(0.35, 0.1)}`)).toBeInTheDocument();
+    expect(screen.getByText('· rests on a guess: Hurricane').title).toContain('this is only a mistake.');
+  });
+});
+
 describe('EvalLeadAnalysis', () => {
   test.each(['singles', 'doubles'] as const)('%s: the card offers Open matrix beside the turn header only with a matrix, on a played turn and on an open tip', async kind => {
     const analysis = turnAnalysis(4);
