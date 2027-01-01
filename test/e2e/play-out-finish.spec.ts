@@ -298,9 +298,9 @@ for (const [name, file] of REPLAYS) {
     expect(await dockTop(), 'the dock stands below the clicked point').toBeGreaterThan(box.y + box.height / 2);
     await page.locator('.ps-branch-bar button', { hasText: '▶' }).click();
     await expect(page.getByText('T3/')).toBeVisible();
-    await expect.poll(async () => {
-      const timeline = (await page.locator('.ps-branch-bar').boundingBox())!;
-      return (await page.locator('.ps-dock-log, .ps-dock').first().boundingBox())!.y - (timeline.y + timeline.height);
-    }, { message: 'on another turn the dock follows the timeline again' }).toBeLessThanOrEqual(16);
+    await expect.poll(() => page.evaluate(() => {
+      const [timeline, dock] = ['.ps-branch-bar', '.ps-dock-log, .ps-dock'].map(part => document.querySelector(part)?.getBoundingClientRect());
+      return timeline && dock ? dock.top - timeline.bottom : Infinity;
+    }), { message: 'on another turn the dock follows the timeline again' }).toBeLessThanOrEqual(16);
   });
 }
