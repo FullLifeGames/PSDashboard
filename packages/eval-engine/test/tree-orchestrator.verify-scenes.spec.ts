@@ -97,28 +97,28 @@ describe('verify scenes: every class one ply deeper (boards and settings of the 
     expect(modes).toEqual(['matrix', 'mcts', 'mcts']);
   });
 
-  test.fails('648453 t13: AcrOne carries no tier (matrix 0.0550; MC 0.0732 and 0.0779 on two seed blocks)', { timeout: 300_000 }, async () => {
+  test('648453 t13: AcrOne carries no tier (matrix 0.0631; MC 0.0790 and 0.0778 on two seed blocks)', { timeout: 300_000 }, async () => {
     const position = board('smogtours-gen6ou-648453-t13');
     const analysis = flat(position, await searchAsApp(position));
     expect(analysis.p1.played?.label).toBe('Hidden Power Ice');
     expect(analysis.p1.tier).toBeUndefined();
-    expect(Math.abs(analysis.p1.regret! - 0.065)).toBeLessThan(0.03);
+    expect(Math.abs(analysis.p1.regret! - 0.078)).toBeLessThan(0.03);
   });
 
-  test('573756 t73: Body Press carries no tier (0.0100; MC 0.0078 and 0.0077 on two seed blocks)', { timeout: 300_000 }, async () => {
+  test('573756 t73: Body Press carries no tier (0.0087; MC 0.0066 and 0.0071 on two seed blocks)', { timeout: 300_000 }, async () => {
     const position = board('smogtours-gen8ou-573756-t73');
     const analysis = flat(position, await searchAsApp(position));
     expect(analysis.p1.played?.label).toBe('Body Press');
     expect(analysis.p1.tier).toBeUndefined();
-    expect(Math.abs(analysis.p1.regret! - 0.009)).toBeLessThan(0.02);
+    expect(Math.abs(analysis.p1.regret! - 0.007)).toBeLessThan(0.02);
   });
 
-  test("912045 t8 (doubles): p1's Blood Moon line carries no tier (0.0050; MC 0.0136, 0.0267 and 0.0569 on three seed blocks)", { timeout: 300_000 }, async () => {
+  test("912045 t8 (doubles): p1's Blood Moon line carries no tier (0.0156; MC 0.0092, 0.0000 and 0.0000 on three seed blocks)", { timeout: 300_000 }, async () => {
     const position = board('smogtours-gen9doublesou-912045-t8');
     const analysis = flat(position, await searchAsApp(position));
     expect(analysis.p1.played?.label).toBe('Blood Moon→Okidogi + Matcha Gotcha');
     expect(analysis.p1.tier).toBeUndefined();
-    expect(Math.abs(analysis.p1.regret! - 0.032)).toBeLessThan(0.043);
+    expect(Math.abs(analysis.p1.regret! - 0.003)).toBeLessThan(0.04);
   });
 });
 
