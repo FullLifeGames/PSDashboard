@@ -2,10 +2,10 @@ import type { Battle } from '@pkmn/sim';
 import { set } from './move-oracle';
 import { battleOf } from './power-oracle';
 
-export interface Fighter { hit: number; hp?: number; heal?: string; pp?: number; status?: 'brn' }
+export interface Fighter { hit: number; hp?: number; heal?: string; pp?: number; status?: 'brn'; ability?: string; item?: string }
 export interface Played { p: number; turns: number; attacks: [number, number] }
 
-interface Held { hp: number; pp: number; status: string; sleep?: { time: number; startTime: number }; wish: boolean }
+interface Held { hp: number; pp: number; status: string; item: string; sleep?: { time: number; startTime: number }; wish: boolean }
 type Board = [Held, Held];
 
 const SOONER = 1e-5;
@@ -14,7 +14,7 @@ const evs = { hp: 252, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
 /** Each attack takes `hit` of the foe's max HP; both sides play for the win, the winner fast and the loser slow. */
 export function playDuel(format: string, fighters: [Fighter, Fighter], first: 0 | 1): Played {
   const doubles = format.includes('doubles');
-  const teamOf = ({ heal }: Fighter) => [set('Chansey', ['tackle', heal ?? 'splash'], { evs }), ...(doubles ? [set('Magikarp', ['splash'])] : [])];
+  const teamOf = ({ heal, ability, item }: Fighter) => [set('Chansey', ['tackle', heal ?? 'splash'], { evs, ...(ability && { ability }), ...(item && { item }) }), ...(doubles ? [set('Magikarp', ['splash'])] : [])];
   const battle: Battle = battleOf(format, teamOf(fighters[0]), teamOf(fighters[1]));
   const bodies = battle.sides.map(side => side.active[0]!);
   bodies.forEach((body, index) => { body.getActionSpeed = () => (index === first ? 200 : 100); });
@@ -29,14 +29,16 @@ export function playDuel(format: string, fighters: [Fighter, Fighter], first: 0 
     battle.queue.clear();
     battle.sides.forEach((side, index) => {
       const [body, held] = [bodies[index], board[index]];
-      Object.assign(body, { hp: held.hp, fainted: false, faintQueued: false, isActive: true, isStarted: true, volatiles: {}, status: held.status });
+      Object.assign(body, { hp: held.hp, fainted: false, faintQueued: false, isActive: true, isStarted: true, volatiles: {}, status: held.status, item: held.item });
       body.statusState = battle.initEffectState({ id: held.status, target: body, ...held.sleep });
       side.pokemonLeft = 1;
       body.moveSlots.forEach((slot, at) => Object.assign(slot, { pp: at ? held.pp : 60, disabled: false }));
       side.slotConditions[0] = {};
       if (held.wish) {
         side.addSlotCondition(body, 'wish', body);
-        side.slotConditions[0].wish.startingTurn = battle.turn - 2;
+        const { wish } = side.slotConditions[0];
+        wish.startingTurn = battle.turn - 2;
+        if (wish.duration) wish.duration = 1;
       }
       if (doubles) Object.assign(side.active[1]!, { hp: 0, fainted: true });
     });
@@ -44,7 +46,7 @@ export function playDuel(format: string, fighters: [Fighter, Fighter], first: 0 
     battle.makeRequest('move');
   };
   const read = (): Board => bodies.map((body, index) => ({
-    hp: body.hp, pp: body.moveSlots[1].pp, status: body.status, wish: !!battle.sides[index].slotConditions[0]?.wish,
+    hp: body.hp, pp: body.moveSlots[1].pp, status: body.status, item: body.item, wish: !!battle.sides[index].slotConditions[0]?.wish,
     ...(body.status === 'slp' ? { sleep: { time: body.statusState.time!, startTime: body.statusState.startTime as number } } : {}),
   })) as Board;
   const play = (board: Board, clicks: [number, number]): Board | number => {
@@ -53,9 +55,9 @@ export function playDuel(format: string, fighters: [Fighter, Fighter], first: 0 
     if (bodies[0].hp > 0 && bodies[1].hp > 0) return read();
     return bodies[0].hp > 0 ? 1 : bodies[1].hp > 0 ? 0 : 0.5;
   };
-  const clicksOf = ({ hp, pp, status, wish }: Held, index: number): number[] => {
+  const clicksOf = ({ hp, pp, sleep, wish }: Held, index: number): number[] => {
     const { heal } = fighters[index];
-    const idle = !heal || pp <= 0 || wish || status === 'slp' || (hp >= bodies[index].maxhp && index === first && heal !== 'wish');
+    const idle = !heal || pp <= 0 || wish || (sleep && sleep.time > 1) || (hp >= bodies[index].maxhp && index === first && heal !== 'wish');
     return idle ? [0] : [0, 1];
   };
 
@@ -87,7 +89,7 @@ export function playDuel(format: string, fighters: [Fighter, Fighter], first: 0 
     return { worth: mixed('worth'), p: mixed('p'), turns: mixed('turns'), mine: mixed('mine'), theirs: mixed('theirs') };
   };
 
-  const start = fighters.map(({ hp = 1, pp = 8, status = '' }, index) => ({ hp: Math.max(1, Math.round(hp * bodies[index].maxhp)), pp, status, wish: false })) as Board;
+  const start = fighters.map(({ hp = 1, pp = 8, status = '' }, index) => ({ hp: Math.max(1, Math.round(hp * bodies[index].maxhp)), pp, status, item: bodies[index].item, wish: false })) as Board;
   const { p, turns, mine, theirs } = valueOf(start);
   return { p, turns, attacks: [mine, theirs] };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Battle } from '@pkmn/sim';
-import { healProfile, raceClocks, raceSide, type RaceClocks, type RaceSide } from '../src/score/races';
+import { healProfile, type HealLump } from '../src/score/heal-profile';
+import { raceClocks, raceSide, type RaceClocks, type RaceSide } from '../src/score/races';
 import { boostedFraction, pairThreat } from '../src/score/threat';
 import { matchupTerms } from '../src/eval-function';
 import { set } from './move-oracle';
@@ -180,12 +181,16 @@ describe('raceClocks: a pinned healer attacks when attacking wins it the race', 
 });
 
 describe('raceClocks: a weaker hit never helps the side that hits', () => {
-  const HEALS = { 'no heal': [0, 0], 'eight half heals': [1 / 2, 8], 'two half heals': [1 / 2, 2], Rest: [0.2504, 8] } as const;
-  type Heal = keyof typeof HEALS;
-  const heals = Object.keys(HEALS) as Heal[];
+  const asleep = (first: number): HealLump => ({ size: 1, delay: 0, spent: [first, 3] });
+  const HEALS: Record<string, Pick<RaceSide, 'healRate' | 'healAbsorb' | 'lump'>> = {
+    'no heal': { healRate: 0, healAbsorb: 0 }, 'eight half heals': { healRate: 1 / 2, healAbsorb: 4 }, 'two half heals': { healRate: 1 / 2, healAbsorb: 1 },
+    Rest: { healRate: 1 / 3, healAbsorb: 8, lump: asleep(3) }, 'two Rests with a Chesto Berry': { healRate: 1 / 3, healAbsorb: 2, lump: asleep(1) },
+    Wish: { healRate: 1 / 2, healAbsorb: 4, lump: { size: 1 / 2, delay: 1, spent: [1, 1] } },
+  };
+  const heals = Object.keys(HEALS);
   const HITS = Array.from({ length: 25 }, (_, index) => index * 0.05);
-  const bodyOf = (hp: number, frac: number, residual: number, heal: Heal): RaceSide =>
-    ({ hp, frac, residual, healRate: HEALS[heal][0], healAbsorb: HEALS[heal][0] * HEALS[heal][1], ppBudget: 24 });
+  const bodyOf = (hp: number, frac: number, residual: number, heal: string): RaceSide =>
+    ({ hp, frac, residual, ...HEALS[heal], ppBudget: 24 });
   const signOf = ({ turnsA, turnsB }: RaceClocks, first: boolean): number => (turnsA === turnsB ? (turnsA === Infinity ? 0 : first ? 1 : -1) : turnsA < turnsB ? 1 : -1);
   const readings = (clocks: RaceClocks, first: boolean) => {
     const [sign, apart] = [signOf(clocks, first), clocks.turnsA === clocks.turnsB ? 0 : Math.abs(clocks.turnsA - clocks.turnsB)];
@@ -195,10 +200,10 @@ describe('raceClocks: a weaker hit never helps the side that hits', () => {
 
   test.each(pairs)('$mine against $theirs: sign, margin and lead, and the two seats agree', ({ mine, theirs }) => {
     const rises = { sign: 0, margin: 0, lead: 0, seat: 0 };
-    for (const hpA of [1, 0.55, 0.2]) for (const hpB of [1, 0.55, 0.2]) for (const back of [0, 0.1, 0.24, 0.35, 0.49, 0.6, 0.9]) for (const burn of [0, 1 / 16]) for (const first of [true, false]) {
+    for (const hpA of [1, 0.55, 0.2]) for (const hpB of [1, 0.55, 0.2]) for (const back of [0, 0.1, 0.24, 0.35, 0.49, 0.6, 0.9]) for (const [burn, theirBurn] of [[0, 0], [1 / 16, 1 / 8]]) for (const first of [true, false]) {
       let weaker: ReturnType<typeof readings> | null = null;
       for (const hit of HITS) {
-        const [a, b] = [bodyOf(hpA, hit, burn, mine), bodyOf(hpB, back, 0, theirs)];
+        const [a, b] = [bodyOf(hpA, hit, burn, mine), bodyOf(hpB, back, theirBurn, theirs)];
         const [clocks, mirrored] = [raceClocks(a, b), raceClocks(b, a)];
         if (mirrored.turnsA !== clocks.turnsB || mirrored.turnsB !== clocks.turnsA || mirrored.effFracA !== clocks.effFracB) rises.seat++;
         const now = readings(clocks, first);

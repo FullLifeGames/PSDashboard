@@ -7,7 +7,8 @@ import { DamageContext } from './damage-context.ts';
 import { firstBlow, firstOf, type FirstHit } from './first-hit.ts';
 import { bestMoveId, boostedFraction, livingMons, threatGetter, type MatchupCache, type PairThreat, type ThreatGetter } from './threat.ts';
 import { idleHolders, withoutRaises } from './boost-race.ts';
-import { healProfile, lastBlows, ppBudget, raceClocks, raceSide, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
+import { healProfile } from './heal-profile.ts';
+import { lastBlows, ppBudget, raceClocks, raceSide, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
 
 interface Pairing { a: Pokemon; b: Pokemon; threat: ThreatGetter; threatA: PairThreat; threatB: PairThreat }
 
@@ -66,7 +67,7 @@ export function sweepCells(
   return cells;
 }
 
-interface Racer extends Pick<RaceSide, 'residual' | 'healRate' | 'healAbsorb' | 'ppBudget'> {
+interface Racer extends Pick<RaceSide, 'residual' | 'healRate' | 'healAbsorb' | 'lump' | 'ppBudget'> {
   effHp: number;
   arrival: number;
 }
@@ -80,15 +81,15 @@ function racersOf(battle: Battle): (pokemon: Pokemon) => Racer {
       const heal = healProfile(pokemon, battle);
       racers.set(pokemon, racer = {
         effHp: pokemon.isActive ? hp : Math.max(0, hp - hazardEntryFraction(pokemon, pokemon.side, battle)), arrival: arrivalHp(pokemon, battle),
-        residual: statusResidual(pokemon), healRate: heal.rate, healAbsorb: heal.absorb, ppBudget: ppBudget(pokemon),
+        residual: statusResidual(pokemon), healRate: heal.rate, healAbsorb: heal.absorb, lump: heal.lump, ppBudget: ppBudget(pokemon),
       });
     }
     return racer;
   };
 }
 
-const sideOf = ({ effHp, residual, healRate, healAbsorb, ppBudget }: Racer, frac: number, first: FirstHit | undefined): RaceSide =>
-  ({ hp: effHp, frac, residual, healRate, healAbsorb, ppBudget, first });
+const sideOf = ({ effHp, residual, healRate, healAbsorb, lump, ppBudget }: Racer, frac: number, first: FirstHit | undefined): RaceSide =>
+  ({ hp: effHp, frac, residual, healRate, healAbsorb, lump, ppBudget, first });
 
 function pairSign(duel: Duel, sideA: RaceSide, sideB: RaceSide, clocks: RaceClocks, battle: Battle): number {
   const { a, b } = duel;
@@ -163,7 +164,7 @@ export function matchupTerms(
       const whileAlive = raceClocks(livingA, livingB);
       const sideA = unhealedIfBeaten(livingA, fracB, () => { const edge = opening(); return movesFirst(b, a, edge.b, edge.a, battle); });
       const sideB = unhealedIfBeaten(livingB, fracA, () => { const edge = opening(); return movesFirst(a, b, edge.a, edge.b, battle); });
-      const clocks = raceClocks(sideA, sideB);
+      const clocks = sideA === livingA && sideB === livingB ? whileAlive : raceClocks(sideA, sideB);
       bestAnswerToP2.set(b, Math.max(bestAnswerToP2.get(b) ?? -Infinity, whileAlive.effFracA - whileAlive.effFracB));
       bestAnswerToP1.set(a, Math.max(bestAnswerToP1.get(a) ?? -Infinity, whileAlive.effFracB - whileAlive.effFracA));
       const sign = pairSign(duel, sideA, sideB, clocks, battle);
