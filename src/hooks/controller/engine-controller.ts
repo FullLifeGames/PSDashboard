@@ -80,7 +80,7 @@ function useEvalViewLayer(
   const { branching, executing, history, simState } = ctx.branch;
   const { evaluation, teamSources } = ctx;
   const { replayGameType, evalIsDoubles, bringOnlyLists, bringWorlds } = ctx.meta;
-  const { setsFingerprint, sensitivityTargetsFor, editedP1Info, editedP2Info } = ctx.knowledge;
+  const { setsFingerprint, sensitivityTargetsFor, guessedMoves, editedP1Info, editedP2Info } = ctx.knowledge;
   const { playOut } = transients;
   const {
     viewTurn, viewLine, viewingVariation, liveTip, liveEvalView, evalViewKey, tip,
@@ -100,7 +100,7 @@ function useEvalViewLayer(
       makeReplayAcquire: acquire.makeReplayAcquire,
       makeSweepAcquireAll: acquire.makeSweepAcquireAll,
     },
-    sources: teamSources, bringOnlyLists, bringWorlds, setsFingerprint, sensitivityTargetsFor,
+    sources: teamSources, bringOnlyLists, bringWorlds, setsFingerprint, guessed: guessedMoves, sensitivityTargetsFor,
     editedP1Info, editedP2Info, historyLength: history.length, setVariationScores,
   });
 }

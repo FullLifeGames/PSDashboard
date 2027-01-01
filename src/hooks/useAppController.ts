@@ -109,7 +109,7 @@ function useAnalysisSurface(ctx: ReplayContext, board: BoardController, engine: 
   const { branchSession } = board.deviation;
 
   const { turnReads, turnAnalysis, faintedShares, leadAnalysisData, gameReport, gameAnalyses } = useGameAnalysis({
-    replayData, snapshots, evaluation, analysisTurn, sweepAlignment, replayGen,
+    replayData, snapshots, evaluation, analysisTurn, sweepAlignment, replayGen, guessedMoves: ctx.knowledge.guessedMoves,
   });
 
   const { progress: earlyLines, lineComing } = useEarlyLinesStage(ctx, engine, gameAnalyses);

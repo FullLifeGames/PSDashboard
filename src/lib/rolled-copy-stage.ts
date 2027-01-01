@@ -23,9 +23,10 @@ export function rolledCopyParams(args: {
   snapshots: TurnSnapshot[];
   rules: GameRules;
   setsFingerprint: string;
+  guessed: Parameters<typeof buildAnalysisContext>[0]['guessed'];
   makeClient?: () => Pick<ReplayWorkerClient, 'rolledCopy' | 'dispose'>;
 }): RolledCopyParams {
-  const { replayData, snapshots, rules, setsFingerprint, makeClient = () => new ReplayWorkerClient() } = args;
+  const { replayData, snapshots, rules, setsFingerprint, guessed, makeClient = () => new ReplayWorkerClient() } = args;
   let replay: Pick<Parameters<typeof namedRollOf>[0], 'tendencies'> & { turnEventsIndex: string[][] } | null = null;
   const replayOnce = () => (replay ??= {
     turnEventsIndex: allTurnEvents(replayData.log),
@@ -35,7 +36,7 @@ export function rolledCopyParams(args: {
     namedRoll: graph => {
       const { turnEventsIndex, tendencies } = replayOnce();
       const context = buildAnalysisContext({
-        snapshots, turnEventsIndex, graphPlayed: graph.played, replayGen: getReplayGeneration(replayData), mod: rules.mod,
+        snapshots, turnEventsIndex, graphPlayed: graph.played, replayGen: getReplayGeneration(replayData), mod: rules.mod, guessed,
       });
       return namedRollOf({ replayData, graph, context, tendencies });
     },

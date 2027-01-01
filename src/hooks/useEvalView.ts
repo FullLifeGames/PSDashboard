@@ -28,7 +28,7 @@ const playedOn = (snapshots: TurnSnapshot[], turn: number, doubles: boolean, rul
   ? parsePlayedActionsDoubles(snapshots[turn]?.log ?? [], rules)
   : parsePlayedActions(snapshots[turn]?.log ?? [], rules));
 
-export interface EvalViewInputs {
+export interface EvalViewInputs extends Pick<Parameters<typeof rolledCopyParams>[0], 'guessed'> {
   replayData: ReplayData | null;
   snapshots: TurnSnapshot[];
   evaluation: Evaluation;
@@ -153,7 +153,7 @@ function useEvaluateAction(inputs: EvalViewInputs, format: EvalFormat) {
 }
 
 function useSweepRuns(inputs: EvalViewInputs, format: EvalFormat) {
-  const { replayData, snapshots, evaluation, analyzableTurns, evalIsDoubles, acquire, sources, bringOnlyLists, bringWorlds = null, setsFingerprint, sensitivityTargetsFor, smogonPending } = inputs;
+  const { replayData, snapshots, evaluation, analyzableTurns, evalIsDoubles, acquire, sources, bringOnlyLists, bringWorlds = null, setsFingerprint, sensitivityTargetsFor, guessed, smogonPending } = inputs;
   const { effectiveTera, effectiveSleepClause, effectiveRuleset, evalAvailable } = format;
 
   const rules = useMemo(() => logRules(replayData?.log ?? ''), [replayData]);
@@ -177,9 +177,9 @@ function useSweepRuns(inputs: EvalViewInputs, format: EvalFormat) {
       playedFor,
       acquirePreview: makePreviewAcquire(replayData, sources, bringOnlyLists, bringWorlds),
       playedLeads: parseLeadSpecies(replayData.log),
-      sensitivityTargetsFor, rolledCopy: rolledCopyParams({ replayData, snapshots, rules, setsFingerprint }),
+      sensitivityTargetsFor, rolledCopy: rolledCopyParams({ replayData, snapshots, rules, setsFingerprint, guessed }),
     });
-  }, [replayData, snapshots, evaluation, analyzableTurns, effectiveTera, effectiveSleepClause, effectiveRuleset, evalIsDoubles, setsFingerprint, acquire, playedFor, rules, sources, bringOnlyLists, bringWorlds, sensitivityTargetsFor]);
+  }, [replayData, snapshots, evaluation, analyzableTurns, effectiveTera, effectiveSleepClause, effectiveRuleset, evalIsDoubles, setsFingerprint, acquire, playedFor, rules, sources, bringOnlyLists, bringWorlds, sensitivityTargetsFor, guessed]);
 
   const analyzeTurnNow = useCallback((turn: number) => {
     if (!replayData) return;

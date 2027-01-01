@@ -29,7 +29,7 @@ class FakeClient {
 
 let client: FakeClient;
 const stageOf = () => rolledCopyParams({
-  replayData, snapshots, rules: logRules(replayData.log), setsFingerprint: 'fp1', makeClient: () => client,
+  replayData, snapshots, rules: logRules(replayData.log), setsFingerprint: 'fp1', guessed: { p1: [], p2: [] }, makeClient: () => client,
 });
 
 beforeEach(() => {

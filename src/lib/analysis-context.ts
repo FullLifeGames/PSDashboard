@@ -1,10 +1,13 @@
 import { toID } from '@pkmn/dex';
-import { teamSizes, type ReplayData, type RulesMod, type TurnSnapshot } from '@fulllifegames/replay-core';
+import {
+  speciesBaseId, teamSizes, type GameRules, type PokemonSnapshot, type ReplayData, type RulesMod, type TurnSnapshot,
+} from '@fulllifegames/replay-core';
 import {
   analyzeTurn, decidedSeenKey, diceEventTurns, forcedWinSeenKey, forcedWinSpeaks, PAYOFF_WINDOW, unansweredSeenKey, type TurnAnalysis, detectSacks,
   type PlayedTurn, type StreakHistoryEntry, buildGameReport, type GameReport, computeRead, type EvalResult, noteSpokenClaim, releaseBrokenClaims,
   detectRolls, rollToCopy, type BiggestRoll, type RollFlip,
 } from '@fulllifegames/eval-engine';
+import type { GuessedMoves } from './team-knowledge';
 
 export interface AnalysisGraphData {
   results: (EvalResult | null)[];
@@ -41,6 +44,7 @@ export function graphFaintedFractions(graph: AnalysisGraphData, snapshots: TurnS
 }
 
 export interface TurnAnalysisContext {
+  guessedMovesAt?: (turn: number) => Parameters<typeof analyzeTurn>[0]['guessedMoves'];
   snapshots: TurnSnapshot[];
   turnEventsIndex: string[][];
   activesForTurn: (turn: number) => Parameters<typeof analyzeTurn>[0]['actives'];
@@ -101,6 +105,7 @@ export function analyzeTurnAt(args: {
     ...(args.reads ? { reads: args.reads } : {}),
     ...(args.tendencies ? { tendencies: args.tendencies } : {}),
     actives: context.activesForTurn(turn),
+    guessedMoves: context.guessedMovesAt?.(turn) ?? null,
     playedHistory: context.playedHistory,
     faintedFraction: turnFaintedFraction(graph, context.snapshots, turn),
     faintedFractionAfter: turnFaintedFraction(graph, context.snapshots, turn + 1),
@@ -174,14 +179,27 @@ export function replayWinnerOf(replayData: ReplayData): 'p1' | 'p2' | null {
   return null;
 }
 
+function guessedBySlot(team: PokemonSnapshot[], guessed: GuessedMoves[], rules: GameRules): string[][] {
+  const bySlot: string[][] = [];
+  for (const body of team) {
+    if (!body.isActive || body.fainted || body.slot === undefined) continue;
+    const entry = body.baseSpeciesForme ? undefined
+      : guessed.find(mon => mon.species === body.speciesForme) ??
+        guessed.find(mon => speciesBaseId(mon.species, rules) === speciesBaseId(body.speciesForme, rules));
+    bySlot[body.slot] = entry?.moves ?? [];
+  }
+  return Array.from(bySlot, moves => moves ?? []);
+}
+
 export function buildAnalysisContext(args: {
   snapshots: TurnSnapshot[];
   turnEventsIndex: string[][];
   graphPlayed: AnalysisGraphData['played'];
   replayGen: number;
   mod: RulesMod | undefined;
+  guessed: Record<'p1' | 'p2', GuessedMoves[]>;
 }): TurnAnalysisContext {
-  const { turnEventsIndex, graphPlayed, replayGen, mod } = args;
+  const { turnEventsIndex, graphPlayed, replayGen, mod, guessed } = args;
   const snapshots = args.snapshots.map(snapshot => ({ ...snapshot, ...snapshot.standing }));
   return {
     snapshots,
@@ -201,6 +219,12 @@ export function buildAnalysisContext(args: {
       };
     },
     playedHistory: buildPlayedHistory(graphPlayed, snapshots, turnEventsIndex),
+    guessedMovesAt: (turn: number) => {
+      const snapshot = snapshots[turn - 1];
+      if (!snapshot) return null;
+      const rules = { gen: replayGen, mod };
+      return { p1: guessedBySlot(snapshot.p1.pokemon, guessed.p1, rules), p2: guessedBySlot(snapshot.p2.pokemon, guessed.p2, rules) };
+    },
   };
 }
 

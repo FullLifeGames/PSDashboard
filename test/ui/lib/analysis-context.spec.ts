@@ -10,7 +10,10 @@ import {
   type TurnAnalysisContext,
 } from '../../../src/lib/analysis-context';
 import { evalGraph, evalResult } from '../fixtures/eval-result';
-import { parseReplayLog } from '@fulllifegames/replay-core';
+import {
+  applyTeamSheetToInfo, enrichTeamInfos, inferOpponentTeam, manualMove, parseReplayLog, type OpponentTeamInfo, type SmogonUsageStats, usageForGame,
+} from '@fulllifegames/replay-core';
+import { guessedMovesOf } from '../../../src/lib/team-knowledge';
 import { replayData as replayOf, replayFixture, type ReplayKind } from '../fixtures/replay';
 
 describe('analysis-context', () => {
@@ -118,7 +121,7 @@ describe('analysis-context', () => {
     ].join('\n');
     const played = [{ p1: { kind: 'move' as const, name: 'Hyper Voice' }, p2: { kind: 'move' as const, name: 'Tackle' } }];
     const turnEventsIndex = allTurnEvents(log);
-    const context = buildAnalysisContext({ snapshots: parseReplayLog(log), turnEventsIndex, graphPlayed: played, replayGen: 9, mod: undefined });
+    const context = buildAnalysisContext({ snapshots: parseReplayLog(log), turnEventsIndex, graphPlayed: played, replayGen: 9, mod: undefined, guessed: { p1: [], p2: [] } });
     expect(context.activesForTurn(1)).toMatchObject({ p1: 'Zoroark-Hisui', p2: 'Snorlax' });
     expect(context.playedHistory.p1[0]).toMatchObject({ attacker: 'Zoroark-Hisui', moveId: 'hypervoice', defender: 'Snorlax' });
     expect(context.playedHistory.p2[0]).toMatchObject({ attacker: 'Snorlax', defender: 'Zoroark-Hisui' });
@@ -272,5 +275,90 @@ describe.each(['singles', 'doubles', 'vgc'] as const)('%s: the delay clause on t
     expect(count(summary, `a repeated ${stall} only delayed it`)).toBe(1);
     expect(summary).toContain(`every reply lost within 2 turns on the sampled rolls; a repeated ${stall} only delayed it.`);
     expect(count(summary, 'The winning line was Aqua Jet, which struck first, with Heat Wave beside it.')).toBe(forcedWin.choiceNames ? 1 : 0);
+  });
+});
+
+const usageOf = (moves: Record<string, Record<string, number>>, format = 'gen9ou'): SmogonUsageStats => ({
+  format, month: '2026-01', source: '',
+  pokemon: Object.fromEntries(Object.entries(moves).map(([species, shares]) => [species.toLowerCase().replace(/[^a-z0-9]/g, ''), {
+    species, rawCount: 1000, abilities: [], items: [], spreads: [],
+    moves: Object.entries(shares).map(([value, probability]) => ({ value, probability, sourceDetail: 'usage' })),
+  }])),
+});
+
+const teamsOf = (log: string, usage: SmogonUsageStats) =>
+  enrichTeamInfos({ p1: inferOpponentTeam(log, 'p1'), p2: inferOpponentTeam(log, 'p2') }, usage, null, {});
+
+function guessedAt(log: string, usage: SmogonUsageStats | null, teams: { p1: OpponentTeamInfo; p2: OpponentTeamInfo }, turn = 1) {
+  const context = buildAnalysisContext({
+    snapshots: parseReplayLog(log), turnEventsIndex: allTurnEvents(log), graphPlayed: [], replayGen: 9, mod: undefined,
+    guessed: { p1: guessedMovesOf(teams.p1, usage), p2: guessedMovesOf(teams.p2, usage) },
+  });
+  return context.guessedMovesAt?.(turn);
+}
+
+const SINGLES_LOG = [
+  '|gametype|singles', '|player|p1|Alice|', '|player|p2|Bob|', '|gen|9', '|poke|p1|Tornadus-Therian, M|', '|poke|p2|Snorlax, M|', '|teampreview', '|start',
+  '|switch|p1a: Tornadus|Tornadus-Therian, M|100/100', '|switch|p2a: Snorlax|Snorlax, M|100/100', '|turn|1',
+  '|move|p1a: Tornadus|U-turn|p2a: Snorlax', '|turn|2', '|move|p1a: Tornadus|Taunt|p2a: Snorlax', '|turn|3',
+].join('\n');
+
+const SINGLES_USAGE = usageOf({
+  'Tornadus-Therian': { Hurricane: 0.95, 'Hidden Power Ice': 0.949, Taunt: 0.6, 'U-turn': 0.5, 'Heat Wave': 0.4 },
+  Snorlax: { 'Body Slam': 0.8, Rest: 0.7, Curse: 0.6, Crunch: 0.5 },
+});
+
+describe('the moves the app guessed, by turn and slot', () => {
+  test('singles: a move at 95 % of players counts as known, one just under it stays a guess, with the Hidden Power type', () => {
+    const teams = teamsOf(SINGLES_LOG, SINGLES_USAGE);
+    expect(guessedAt(SINGLES_LOG, SINGLES_USAGE, teams)).toEqual({ p1: [['hiddenpowerice']], p2: [['bodyslam', 'rest', 'curse', 'crunch']] });
+  });
+
+  test('a move the log shows only on a later turn is known on the first', () => {
+    const teams = teamsOf(SINGLES_LOG, SINGLES_USAGE);
+    expect(teams.p1.pokemon[0].moves.map(move => [move.name, move.source])).toContainEqual(['Taunt', 'revealed']);
+    expect(guessedAt(SINGLES_LOG, SINGLES_USAGE, teams)?.p1[0]).not.toContain('taunt');
+  });
+
+  test('a team sheet and an edit make their moves known; without usage data every guess stays', () => {
+    const teams = teamsOf(SINGLES_LOG, SINGLES_USAGE);
+    const sheet = applyTeamSheetToInfo(teams.p2, [{ species: 'Snorlax', name: 'Snorlax', moves: ['Body Slam', 'Rest', 'Curse', 'Crunch'] } as never]);
+    const edited = { ...teams.p1, pokemon: teams.p1.pokemon.map(mon => ({ ...mon, moves: mon.moves.map(move => (move.name === 'Hidden Power Ice' ? manualMove(move.name) : move)) })) };
+    expect(guessedAt(SINGLES_LOG, SINGLES_USAGE, { p1: edited, p2: sheet })).toEqual({ p1: [[]], p2: [[]] });
+    expect(guessedAt(SINGLES_LOG, null, teams)?.p1[0]).toEqual(['hurricane', 'hiddenpowerice']);
+  });
+
+  test('doubles: the list follows the slot, not the order of the team, and a fainted slot keeps its partner in place', () => {
+    const log = [
+      '|gametype|doubles', '|player|p1|Alice|', '|player|p2|Bob|', '|gen|9', '|poke|p1|Incineroar, M|', '|poke|p1|Rillaboom, M|', '|poke|p2|Amoonguss, M|', '|poke|p2|Snorlax, M|', '|teampreview', '|start',
+      '|switch|p1a: Rillaboom|Rillaboom, M|100/100', '|switch|p1b: Incineroar|Incineroar, M|100/100', '|switch|p2a: Amoonguss|Amoonguss, M|100/100', '|switch|p2b: Snorlax|Snorlax, M|100/100', '|turn|1',
+      '|move|p1a: Rillaboom|Fake Out|p2a: Amoonguss', '|faint|p2a: Amoonguss', '|upkeep', '|turn|2',
+    ].join('\n');
+    const usage = usageOf({ Incineroar: { 'Knock Off': 0.9 }, Rillaboom: { 'Wood Hammer': 0.9 }, Amoonguss: { Spore: 0.9 }, Snorlax: { Curse: 0.9 } }, 'gen9doublesou');
+    const teams = teamsOf(log, usage);
+    expect(guessedAt(log, usage, teams, 1)).toEqual({ p1: [['woodhammer'], ['knockoff']], p2: [['spore'], ['curse']] });
+    expect(guessedAt(log, usage, teams, 2)?.p2).toEqual([[], ['curse']]);
+  });
+
+  test('a Transform copy holds no guessed move, its opponent keeps its own', () => {
+    const log = [
+      '|gametype|singles', '|player|p1|Alice|', '|player|p2|Bob|', '|gen|9', '|poke|p1|Ditto|', '|poke|p2|Snorlax, M|', '|teampreview', '|start',
+      '|switch|p1a: Ditto|Ditto|100/100', '|switch|p2a: Snorlax|Snorlax, M|100/100', '|-transform|p1a: Ditto|p2a: Snorlax|[from] ability: Imposter', '|turn|1',
+    ].join('\n');
+    const usage = usageOf({ Ditto: { Transform: 0.9 }, Snorlax: { Curse: 0.9 } });
+    const teams = teamsOf(log, usage);
+    expect(guessedMovesOf(teams.p1, usage)).toEqual([{ species: 'Ditto', moves: ['transform'] }]);
+    expect(guessedAt(log, usage, teams)).toEqual({ p1: [[]], p2: [['curse']] });
+  });
+
+  test('a held stone reads the share of the forme it makes, no stone the species alone', () => {
+    const usage = usageForGame([usageOf({ Latias: { Roost: 0.5 }, 'Latias-Mega': { Roost: 0.99 } }, 'gen6ou')], 'gen6ou')!;
+    const latias = (item: string): OpponentTeamInfo => {
+      const team = inferOpponentTeam(SINGLES_LOG, 'p1');
+      const moves = [{ name: 'Roost', source: 'guessed' as const }];
+      return { ...team, pokemon: [{ ...team.pokemon[0], species: 'Latias', item: { value: item, source: item ? 'revealed' : 'unknown' }, moves }] };
+    };
+    expect(guessedMovesOf(latias('Latiasite'), usage)).toEqual([]);
+    expect(guessedMovesOf(latias('Leftovers'), usage)).toEqual([{ species: 'Latias', moves: ['roost'] }]);
   });
 });

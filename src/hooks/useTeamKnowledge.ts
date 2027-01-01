@@ -8,7 +8,7 @@ import {
 import { isGameId } from '../lib/new-game/record';
 import { loadImportPools, parseSetsImport, validateSetsImport, type ImportGame } from '../lib/sets-io';
 import type { EditorPools } from '../lib/team-editor';
-import { buildSensitivityTargets, fingerprintWithSets, guessedSetsDigest } from '../lib/team-knowledge';
+import { buildSensitivityTargets, fingerprintWithSets, guessedMovesOf, guessedSetsDigest } from '../lib/team-knowledge';
 import type { ReplayWorkerClient } from '../lib/replay-jobs/client';
 import type { SensitivityTarget } from '@fulllifegames/eval-engine';
 import type { useSmogonUsageStats } from './useSmogonUsageStats';
@@ -280,7 +280,11 @@ function useTeamStats(args: {
     const info = statsInfoOf(side, side === 'p1' ? effectiveP1Info : effectiveP2Info, sheets?.[side] ?? null, spreads ?? null);
     return buildSensitivityTargets(info, usageStats.stats);
   }, [getInferredSpreads, replayData, statsInfoOf, effectiveP1Info, effectiveP2Info, usageStats.stats]);
-  return { statsP1Info, statsP2Info, sensitivityTargetsFor };
+  const guessedMoves = useMemo(
+    () => ({ p1: guessedMovesOf(statsP1Info, usageStats.stats), p2: guessedMovesOf(statsP2Info, usageStats.stats) }),
+    [statsP1Info, statsP2Info, usageStats.stats],
+  );
+  return { statsP1Info, statsP2Info, sensitivityTargetsFor, guessedMoves };
 }
 
 function useSaveTeam(args: {

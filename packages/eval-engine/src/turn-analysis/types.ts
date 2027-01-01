@@ -286,6 +286,7 @@ export interface AnalyzeTurnParams {
   } | null;
   /** Per-side played-move history for the whole game (index t−1 = turn t, current turn included); render-time only. */
   playedHistory?: { p1: (StreakHistoryEntry | null)[]; p2: (StreakHistoryEntry | null)[] } | null;
+  guessedMoves?: Record<Side, string[][]> | null;
   /** Entry sentences the game report has already spoken, keyed by unansweredSeenKey; the per-turn card omits it. */
   unansweredSeen?: ReadonlySet<string> | null;
   /** Announcements the game report has already spoken, keyed by decidedSeenKey; only `announce` flips off. */

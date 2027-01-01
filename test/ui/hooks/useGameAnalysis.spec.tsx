@@ -8,6 +8,7 @@ import { replayFixture } from '../fixtures/replay';
 
 type Evaluation = ReturnType<typeof useEvaluation>;
 type Inputs = Parameters<typeof useGameAnalysis>[0];
+const NO_GUESSES: Inputs['guessedMoves'] = { p1: [], p2: [] };
 
 const { replayData, snapshots } = replayFixture('singles');
 const turns = finalPlayedTurn(snapshots);
@@ -27,7 +28,7 @@ function sweptGraph(overrides: Partial<Evaluation['graph']> = {}): Evaluation['g
 const evaluationWith = (graph: Evaluation['graph']) => ({ graph }) as unknown as Evaluation;
 
 function inputs(overrides: Partial<Inputs> = {}): Inputs {
-  return { replayData, snapshots, evaluation: evaluationWith(sweptGraph()), analysisTurn: null, sweepAlignment: null, replayGen: 9, ...overrides };
+  return { replayData, snapshots, evaluation: evaluationWith(sweptGraph()), analysisTurn: null, sweepAlignment: null, replayGen: 9, guessedMoves: NO_GUESSES, ...overrides };
 }
 
 describe('the graph shares (the graph and the card read one map in every engine mode)', () => {
@@ -40,7 +41,7 @@ describe('the graph shares (the graph and the card read one map in every engine 
       faintedFractions: full.scores.slice(0, last).map(() => null),
     });
     const graph = { ...unrecorded, played: unrecorded.scores.map(() => null) };
-    const base = { replayData: fixture.replayData, snapshots: fixture.snapshots, evaluation: evaluationWith(graph), sweepAlignment: null, replayGen: 9 };
+    const base = { replayData: fixture.replayData, snapshots: fixture.snapshots, evaluation: evaluationWith(graph), sweepAlignment: null, replayGen: 9, guessedMoves: NO_GUESSES };
     const { result: overview } = renderHook(() => useGameAnalysis({ ...base, analysisTurn: null }));
     const shares = overview.current.faintedShares;
     expect(shares).toHaveLength(last);

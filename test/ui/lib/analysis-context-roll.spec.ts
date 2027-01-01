@@ -36,7 +36,7 @@ const graph = {
   verified: scores.map(() => null), sensitivity: scores.map(() => null),
 };
 const context = buildAnalysisContext({
-  snapshots, turnEventsIndex: allTurnEvents(replayData.log), graphPlayed: graph.played, replayGen: 9, mod: undefined,
+  snapshots, turnEventsIndex: allTurnEvents(replayData.log), graphPlayed: graph.played, replayGen: 9, mod: undefined, guessed: { p1: [], p2: [] },
 });
 const roll: BiggestRoll = { turn: 2, side: 'p1', winner: 'p2', amount: 0.3, move: 'Fire Fang', accuracy: 0.95, after: { score: -0.6 } };
 

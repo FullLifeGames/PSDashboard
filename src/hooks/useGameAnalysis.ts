@@ -17,8 +17,9 @@ function useAnalysisContext(args: {
   snapshots: TurnSnapshot[];
   graphPlayed: Evaluation['graph']['played'];
   replayGen: number;
+  guessed: Parameters<typeof buildAnalysisContext>[0]['guessed'];
 }) {
-  const { replayData, snapshots, graphPlayed, replayGen } = args;
+  const { replayData, snapshots, graphPlayed, replayGen, guessed } = args;
   const mod = useMemo(() => (replayData ? logRules(replayData.log).mod : undefined), [replayData]);
   const tendencies = useMemo(() => (replayData
     ? { p1: parseTendencies(replayData.log, 'p1'), p2: parseTendencies(replayData.log, 'p2') }
@@ -28,8 +29,8 @@ function useAnalysisContext(args: {
     [replayData],
   );
   const context = useMemo<TurnAnalysisContext>(
-    () => buildAnalysisContext({ snapshots, turnEventsIndex, graphPlayed, replayGen, mod }),
-    [snapshots, turnEventsIndex, graphPlayed, replayGen, mod],
+    () => buildAnalysisContext({ snapshots, turnEventsIndex, graphPlayed, replayGen, mod, guessed }),
+    [snapshots, turnEventsIndex, graphPlayed, replayGen, mod, guessed],
   );
   return { tendencies, context };
 }
@@ -61,10 +62,11 @@ export function useGameAnalysis(inputs: {
   analysisTurn: number | null;
   sweepAlignment: TurnAlignmentRecord[] | null;
   replayGen: number;
+  guessedMoves: Parameters<typeof buildAnalysisContext>[0]['guessed'];
 }) {
-  const { replayData, snapshots, evaluation, analysisTurn, sweepAlignment, replayGen } = inputs;
+  const { replayData, snapshots, evaluation, analysisTurn, sweepAlignment, replayGen, guessedMoves } = inputs;
   const { tendencies, context } = useAnalysisContext({
-    replayData, snapshots, graphPlayed: evaluation.graph.played, replayGen,
+    replayData, snapshots, graphPlayed: evaluation.graph.played, replayGen, guessed: guessedMoves,
   });
 
   const turnReads = useMemo(
