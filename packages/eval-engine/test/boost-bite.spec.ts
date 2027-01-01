@@ -1,8 +1,8 @@
 import { afterEach, test, expect, describe } from 'vitest';
 import type { Battle, Pokemon, PokemonSet } from '@pkmn/sim';
 import { createMatchupCache, evalFeatures, evaluatePosition, featureWeights, EVAL_WEIGHTS, type EvalFeatures } from '../src/eval-function';
-import { pairThreat } from '../src/score/threat';
-import { removalFormat, removesStages, stageValue } from '../src/score/boost-bite';
+import { pairThreat, threatGetter } from '../src/score/threat';
+import { boostBiteValue, removalFormat, removesStages, stageValue } from '../src/score/boost-bite';
 import { setStaticForm } from '../src/score/phase-form';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { set } from './move-oracle';
@@ -321,6 +321,101 @@ describe('the twin battle runs in the mode of the battle it answers for (user 12
     const features = evalFeatures(battle);
     expect(features.boosts).toBeGreaterThan(0);
     expect(features.boostsBiting).toBe(0);
+  });
+});
+
+describe('a burn or a lowered stat never raises its own side through the credit', () => {
+  const ALONE = { ability: 'No Ability' };
+  const CHAMPION = { ...ALONE, level: 50, evs: { hp: 32, atk: 32, def: 0, spa: 0, spd: 0, spe: 2 } };
+  const BOARDS = [[SINGLES, ALONE], [DOUBLES, ALONE], [CHAMPIONS, CHAMPION], [CHAMPIONS_DOUBLES, CHAMPION]] as const;
+  const MOVES: Record<string, string[]> = { Kingambit: ['ironhead', 'kowtowcleave'], Garchomp: ['earthquake', 'dragonclaw'], Snorlax: ['bodyslam', 'earthquake'] };
+  const credit = (battle: Battle) => evalFeatures(battle).boostsBiting;
+  const sick = (pokemon: Pokemon, status = 'brn') => { expect(pokemon.setStatus(status, null, null, true)).toBe(true); };
+
+  function pair(format: string, extra: Partial<PokemonSet>, names: [string, string], hp: [number, number], stage: number): [Battle, Pokemon, Pokemon] {
+    const doubles = format === DOUBLES || format === CHAMPIONS_DOUBLES;
+    const team = (name: string) => [set(name, MOVES[name], extra), ...(doubles ? [splash('Magikarp', extra)] : [])];
+    const battle = battleOf(format, team(names[0]), team(names[1]));
+    if (doubles) for (const side of battle.sides) side.active[1]!.faint();
+    battle.resolveFaints();
+    const [mine, foe] = battle.sides.map(side => side.active[0]!);
+    mine.sethp(Math.round(hp[0] * mine.maxhp));
+    foe.sethp(Math.round(hp[1] * foe.maxhp));
+    mine.boosts.atk = stage;
+    return [battle, mine, foe];
+  }
+
+  test('a burned Great Tusk takes nothing from the +2 of the Kingambit in front of it', () => {
+    const tusk = set('Great Tusk', ['headlongrush', 'icespinner', 'rapidspin'],
+      { item: 'Rocky Helmet', ability: 'Protosynthesis', nature: 'Jolly', evs: { hp: 252, atk: 4, def: 0, spa: 0, spd: 0, spe: 252 } });
+    const gambit = set('Kingambit', ['suckerpunch', 'ironhead', 'kowtowcleave'],
+      { item: 'Choice Scarf', ability: 'Supreme Overlord', nature: 'Jolly', evs: { hp: 0, atk: 252, def: 4, spa: 0, spd: 0, spe: 252 } });
+    const battle = battleOf(SINGLES, [tusk], [gambit]);
+    const [burned, holder] = battle.sides.map(side => side.active[0]!);
+    burned.sethp(63);
+    holder.sethp(49);
+    holder.boosts.atk = 2;
+    holder.terastallized = 'Ghost';
+    (holder.abilityState as { fallen?: number }).fallen = 5;
+    expect(credit(battle)).toBe(-2);
+    sick(burned);
+    expect(credit(battle)).toBe(-2);
+  });
+
+  const WEAKER: [string, [string, string], (foe: Pokemon) => void][] = [
+    ['burned', ['Kingambit', 'Snorlax'], foe => sick(foe)], ['poisoned', ['Kingambit', 'Snorlax'], foe => sick(foe, 'tox')],
+    ['at Defense -1', ['Garchomp', 'Kingambit'], foe => { foe.boosts.def = -1; }],
+  ];
+  test.each(BOARDS.flatMap(board => WEAKER.map(([name, names, weaken]) => [name, ...board, names, weaken] as const)))('a foe %s leaves the boost in front of it its credit (%s)', (_name, format, extra, names, weaken) => {
+    const [battle, , foe] = pair(format, extra, names, [0.25, 0.25], 1);
+    const holder = () => boostBiteValue(battle.sides[0], 0, battle, threatGetter(battle, createMatchupCache('standard')));
+    expect(holder()).toBe(1);
+    weaken(foe);
+    expect(holder()).toBe(1);
+  });
+
+  test.each(BOARDS)('a holder that needs its boost only when it is burned gets no credit for it (%s)', (format, extra) => {
+    const [battle, mine] = pair(format, extra, ['Garchomp', 'Snorlax'], [0.5, 0.25], 1);
+    expect(credit(battle)).toBe(0);
+    sick(mine);
+    expect(credit(battle)).toBe(0);
+  });
+
+  test.each(BOARDS)('a burned body at Attack -2 pays the full drop, and its raise keeps the discount (%s)', (format, extra) => {
+    const [battle, mine] = pair(format, extra, ['Garchomp', 'Garchomp'], [0.25, 0.5], -2);
+    expect(credit(battle)).toBe(-2);
+    sick(mine);
+    expect(credit(battle)).toBe(-2);
+    expect(stageValue(mine, 'atk', 2)).toBeLessThan(2);
+  });
+
+  test.each(BOARDS)('Guts gains by the burn: the boost that needs it counts, with the discount (%s)', (format, extra) => {
+    const [battle, mine] = pair(format, { ...extra, ability: 'Guts' }, ['Kingambit', 'Kingambit'], [0.25, 0.5], 2);
+    expect(credit(battle)).toBe(0);
+    sick(mine);
+    expect(credit(battle)).toBe(stageValue(mine, 'atk', 2));
+  });
+
+  test.each(BOARDS)('the slower body moves first under Trick Room: a lowered Speed still earns its boost the credit (%s)', (format, extra) => {
+    const [battle, mine] = pair(format, extra, ['Kingambit', 'Kingambit'], [0.25, 0.5], 1);
+    battle.field.addPseudoWeather('trickroom', mine);
+    expect(credit(battle)).toBe(0);
+    mine.boosts.spe = -1;
+    expect(credit(battle)).toBe(1);
+  });
+
+  test.each(BOARDS)('the live battle stands as it was after a reading with a weak holder and a weak foe (%s)', (format, extra) => {
+    const [battle, mine, foe] = pair(format, extra, ['Garchomp', 'Snorlax'], [0.5, 0.25], 2);
+    for (const body of [mine, foe]) {
+      sick(body);
+      body.boosts.def = -1;
+    }
+    const mons = battle.sides.flatMap(side => side.pokemon);
+    const states = () => [fingerprint(battle, mons, 'earthquake'), JSON.stringify(mons.map(({ status, statusState: { id, target } }) => [status, id, target === undefined]))];
+    const [before, boosts] = [states(), mons.map(body => body.boosts)];
+    credit(battle);
+    expect(states()).toEqual(before);
+    mons.forEach((body, index) => expect(body.boosts).toBe(boosts[index]));
   });
 });
 

@@ -62,7 +62,6 @@ function choiceMismatchOf(pokemon: Pokemon, battle: Battle): number {
   return statusMoves / pokemon.moveSlots.length;
 }
 
-// A body that never acts (`idle`) gets no value for raised stages; its drops stay, so losing HP never gains by a drop.
 function activeBoostValue(side: Side, idle: ReadonlySet<Pokemon>, battle: Battle): number {
   let boosts = 0;
   for (const active of side.active) {
@@ -143,7 +142,7 @@ export function evalFeatures(battle: Battle, cache?: MatchupCache, weights?: Rea
   return {
     bodies: p1.bodies - p2.bodies,
     boosts: p1.boosts - p2.boosts,
-    hazards: p2.hazards - p1.hazards, // hazards on THEIR side favor p1
+    hazards: p2.hazards - p1.hazards,
     screens: p1.screens - p2.screens,
     tailwind: p1.tailwind - p2.tailwind,
     trickRoom,
@@ -157,7 +156,7 @@ export function evalFeatures(battle: Battle, cache?: MatchupCache, weights?: Rea
     pairFocus: p1Pair.focus - p2Pair.focus,
     pairRedirect: p1Pair.redirect - p2Pair.redirect,
     boostsBiting: wants('boostsBiting')
-      ? boostBiteValue(battle.sides[0], 0, battle, threat, residuals, hits, idle) - boostBiteValue(battle.sides[1], 1, battle, threat, residuals, hits, idle)
+      ? boostBiteValue(battle.sides[0], 0, battle, threat, residuals, hits, idle, cache) - boostBiteValue(battle.sides[1], 1, battle, threat, residuals, hits, idle, cache)
       : 0,
     statusFix: p1.statusFix - p2.statusFix,
   };
