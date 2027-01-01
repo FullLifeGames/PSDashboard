@@ -35,13 +35,16 @@ interface HintBoard {
   threat: ThreatGetter;
 }
 
-function clickedHit(damage: DamageContext, attacker: Pokemon, defender: Pokemon, moveId: string): { hit: number; blow: number } {
+interface Clicked { hit: number; blow: number; capped?: true }
+
+function clickedHit(damage: DamageContext, attacker: Pokemon, defender: Pokemon, moveId: string): Clicked {
   return asFirst(damage, attacker, defender, moveId, moveFractionNow(attacker, defender, moveId, damage));
 }
 
-function asFirst(damage: DamageContext, attacker: Pokemon, defender: Pokemon, moveId: string | null, hit: number): { hit: number; blow: number } {
+function asFirst(damage: DamageContext, attacker: Pokemon, defender: Pokemon, moveId: string | null, hit: number): Clicked {
   const hp = defender.hp / defender.maxhp;
-  return { hit, blow: hit > 0 && moveId ? firstBlow(hit, hp, firstHit(damage, attacker, defender, moveId, hp)) : hit };
+  const first = hit > 0 && moveId ? firstHit(damage, attacker, defender, moveId, hp) : undefined;
+  return { hit, blow: firstBlow(hit, hp, first), capped: first?.capped };
 }
 
 const clickedDamage = (damage: DamageContext, attacker: Pokemon, defender: Pokemon, moveId: string): number => clickedHit(damage, attacker, defender, moveId).blow;
@@ -185,6 +188,7 @@ interface PartRead {
   foeHp: number;
   damage: number;
   second: number;
+  capped?: true;
   attack: number;
   redirect: boolean;
   tempo: number;
@@ -240,8 +244,8 @@ function aimedRead(board: HintBoard, tokens: string[], attacker: Pokemon, target
     if (!foe) return hitRead(battle, attacker, moveId, 0);
   }
   if (!foe) return hitRead(battle, attacker, moveId, Math.max(...foes.map(each => clickedDamage(board.damage, attacker, each, moveId))));
-  const { hit, blow } = clickedHit(board.damage, attacker, foe, moveId);
-  return { ...hitRead(battle, attacker, moveId, blow), foeSlot: foeActives.indexOf(foe) + 1, foeHp: foe.hp / foe.maxhp, damage: blow, second: hit };
+  const { hit, blow, capped } = clickedHit(board.damage, attacker, foe, moveId);
+  return { ...hitRead(battle, attacker, moveId, blow), foeSlot: foeActives.indexOf(foe) + 1, foeHp: foe.hp / foe.maxhp, damage: blow, second: hit, capped };
 }
 
 function hitRead(battle: HintBoard['battle'], attacker: Pokemon, moveId: string, damage: number): PartRead {
@@ -265,7 +269,7 @@ function pairTerms(reads: PartRead[]): number {
   if (b.redirect) extra += Math.max(0, a.attack - b.hint);
   if (a.foeSlot > 0 && a.foeSlot === b.foeSlot && a.damage > 0 && b.damage > 0) {
     const hp = a.foeHp;
-    if (a.damage < hp && b.damage < hp && takenTogether([a, b].map(({ second, damage }) => ({ hit: second, blow: damage }))) >= hp) extra += PAIR_KO_BONUS;
+    if (a.damage < hp && b.damage < hp && takenTogether([a, b].map(({ second, damage, capped }) => ({ hit: second, blow: damage, capped }))) >= hp) extra += PAIR_KO_BONUS;
   }
   return extra;
 }

@@ -7,6 +7,7 @@ import { calcMove, protectBlocks } from './calc/move.ts';
 import { strengthMix, strongerPower } from './calc/fickle.ts';
 import { stellarFirstUse } from './calc/stellar.ts';
 import { simHitRange, type LiveHit } from './calc/sim-hit.ts';
+import { holdsBack } from './score/first-hit.ts';
 import { teraClicked } from './calc/tera-click.ts';
 
 type CalcMoveOptions = NonNullable<ConstructorParameters<typeof Move>[2]>;
@@ -255,6 +256,7 @@ export function calcSingleDamageRange(
     const minDamage = Math.min(...priced.map(({ result }) => result.range()[0]));
     const maxDamage = Math.max(...priced.map(({ result }) => result.range()[1]));
     const maxhp = bodyFor(gen, defender).maxhp;
+    const capped = holdsBack(dexOfCalc(gen).moves.get(moveOption.name));
     const minPct = percentOfMaxHp(minDamage, maxhp);
     const maxPct = percentOfMaxHp(maxDamage, maxhp);
 
@@ -263,23 +265,23 @@ export function calcSingleDamageRange(
       minPercent: minPct,
       maxPercent: maxPct,
       range: `${minPct}% - ${maxPct}%`,
-      koChance: koChanceOf(priced, maxDamage),
+      koChance: capped ? '' : koChanceOf(priced, maxDamage),
       ...(counts && counts.length > 1 ? { hitShares: hitSharesOf(counts, priced, maxhp) } : {}),
-      ...(context.rolls ? rollsOf(priced, counts, context.hits, { hp: defender.hp, maxhp }) : {}),
+      ...(context.rolls ? rollsOf(priced, counts, context.hits, { hp: defender.hp, maxhp }, capped ? Math.max(0, defender.hp - 1) : Infinity) : {}),
     };
   } catch (error) {
     return error instanceof UnpricedByCalc ? priceOnCopy(context, moveOption.name) : emptyDamageResult(moveOption.name);
   }
 }
 
-function rollsOf(priced: PricedCount[], counts: HitCount[] | null, hits: number | undefined, defender: { hp: number; maxhp: number }): { rolls: DamageRolls } | Record<string, never> {
+function rollsOf(priced: PricedCount[], counts: HitCount[] | null, hits: number | undefined, defender: { hp: number; maxhp: number }, most: number): { rolls: DamageRolls } | Record<string, never> {
   const index = Math.max(0, counts?.findIndex(count => count.hits === hits) ?? 0);
   const damage = priced[index]?.result.damage;
   if (!Array.isArray(damage) || damage.length === 0) return {};
   const perHit: number[][] = typeof damage[0] === 'number' ? [damage as number[]] : (damage as number[][]);
   const steps = perHit[0].length;
   if (steps !== 16 && steps !== 39) return {};
-  const total = Array.from({ length: steps }, (_, step) => perHit.reduce((sum, hit) => sum + hit[step], 0));
+  const total = Array.from({ length: steps }, (_, step) => Math.min(most, perHit.reduce((sum, hit) => sum + hit[step], 0)));
   return { rolls: { damage: total, hp: defender.hp, maxhp: defender.maxhp, hits: counts ? counts[index].hits : perHit.length } };
 }
 

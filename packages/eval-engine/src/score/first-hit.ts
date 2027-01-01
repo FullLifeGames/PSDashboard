@@ -5,7 +5,7 @@ import type { Handler } from './damage-hooks.ts';
 import { effectivenessOn, modifiersOf, pairId, Question } from './damage-modifiers.ts';
 import { secondStrike } from './damage-step.ts';
 import { hitsFactor, landedOrCatalog, type Landed } from './move-facts.ts';
-import { axisFraction, defenseStat, fixedStrikes, type AxisThreat, type ThreatGetter } from './threat.ts';
+import { axisFraction, defenseStat, fixedStrikes, lockedMoveId, moveFractionNow, usableSlots, type AxisThreat, type ThreatGetter } from './threat.ts';
 import { typeModOf } from './type-hit.ts';
 
 type DexMove = ReturnType<Battle['dex']['moves']['get']>;
@@ -15,6 +15,8 @@ export interface FirstHit {
   share: number;
   leaves: number;
   toll: number;
+  capped?: true;
+  never?: true;
 }
 
 const MAX_KEPT = 50_000;
@@ -29,6 +31,13 @@ const calls = (entry: Entry, name: keyof Entry): boolean => typeof entry[name] =
 
 const guards = (entry: Entry | null): boolean => !!entry && (calls(entry, 'onDamage') || calls(entry, 'onTryHit'));
 const cuts = (entry: Entry | null): boolean => !!entry && calls(entry, 'onSourceModifyDamage');
+
+export function holdsBack(move: object): boolean {
+  const { onDamage } = move as Entry;
+  if (typeof onDamage !== 'function') return false;
+  const answer = { value: undefined, ...callHandler(onDamage, only({}), [FULL * FULL, only({ hp: HURT }), only({}), move]) };
+  return answer.ok && typeof answer.value === 'number' && answer.value < HURT;
+}
 
 const NEUTRAL = { id: '', type: '???', flags: {}, effectType: 'Move' };
 const bySpecies = new WeakMap<object, Map<string, { shield: boolean; shifts: boolean }>>();
@@ -53,9 +62,12 @@ function meetsFirst(foe: Body): boolean {
   return shield || shifts || cuts(abilityOf(foe)) || cuts(itemOf(foe)) || heldUp(foe);
 }
 
+const itsOwn = (user: Body): boolean => (!!itemOf(user) && calls(itemOf(user)!, 'onSourceTryPrimaryHit')) ||
+  user.mon.moveSlots.some(slot => holdsBack(user.mon.battle.dex.moves.getByID(slot.id as ID)));
+
 function mayDiffer(user: Body, foe: Body): boolean {
-  user.raisesFirst ??= !!itemOf(user) && calls(itemOf(user)!, 'onSourceTryPrimaryHit');
-  return user.raisesFirst || (foe.meetsFirst ??= meetsFirst(foe));
+  user.differsFirst ??= itsOwn(user);
+  return user.differsFirst || (foe.meetsFirst ??= meetsFirst(foe));
 }
 
 interface Guarding { id: string; blocks: boolean; stands: (hp: number) => boolean; toll: () => number }
@@ -89,7 +101,7 @@ function guardIn(entry: Entry, foe: Body, move: ActiveMove, full: boolean): Guar
   return { id: entry.id, blocks: left === 0, stands: hp => answer(hp) !== null, toll };
 }
 
-function guardOf(foe: Body, question: Question, full: boolean): Guarding | null {
+function guardOf(foe: Body, move: DexMove | ActiveMove, question: Question, full: boolean): Guarding | null {
   const ability = abilityOf(foe);
   let found: Guarding | null = null;
   for (const entry of [question.silences(ability, foe) ? null : ability, itemOf(foe)]) {
@@ -98,7 +110,7 @@ function guardOf(foe: Body, question: Question, full: boolean): Guarding | null 
     if (guard?.blocks) return guard;
     found ??= guard;
   }
-  return found;
+  return holdsBack(move) ? { id: move.id, blocks: false, stands: () => true, toll: () => 0 } : found;
 }
 
 function gemOf(user: Body, move: ActiveMove): ID | null {
@@ -148,7 +160,7 @@ function askFirst(asked: Asked): FirstAnswer | null {
   const { context, pair, move, use, full, hits } = asked;
   const question = new Question(context, pair).about(move, use, 0);
   if (heldUp(pair.foe) && !new Question(context, pair, { full, eats: asked.eats }).about(move, use, 0).lands()) return MISSED;
-  const guard = guardOf(pair.foe, question, full);
+  const guard = guardOf(pair.foe, move, question, full);
   const again = hits > 1;
   const told = shareOf(asked, question, !!guard?.blocks);
   const share = Math.abs(told - 1) < 1e-9 ? 1 : told;
@@ -185,7 +197,8 @@ function hitsOf(context: DamageContext, attacker: Pokemon, defender: Pokemon, mo
 
 /** The first use of the move as its target meets it at the HP fraction `hp`; undefined where it is a hit like any. */
 export function firstHit(context: DamageContext, attacker: Pokemon, defender: Pokemon, moveId: string, hp: number): FirstHit | undefined {
-  if (!mayDiffer(context.body(attacker), context.body(defender))) return undefined;
+  const capped = holdsBack(context.battle.dex.moves.getByID(moveId as ID));
+  if (!capped && !mayDiffer(context.body(attacker), context.body(defender))) return undefined;
   const pair = context.pair(attacker, defender);
   const full = hp >= 1;
   const name = `${moveId}|${full}`;
@@ -201,7 +214,16 @@ export function firstHit(context: DamageContext, attacker: Pokemon, defender: Po
     });
     (pair.firsts ??= new Map()).set(name, answer);
   }
-  return answer ? { share: answer.share, leaves: answer.guards ? 1 / defender.maxhp : 0, toll: answer.toll } : undefined;
+  if (!answer) return undefined;
+  const first: FirstHit = { share: answer.share, leaves: answer.guards ? 1 / defender.maxhp : 0, toll: answer.toll };
+  if (!capped) return first;
+  return { ...first, capped, ...(anyFinishes(context, attacker, defender) ? {} : { never: true as const }) };
+}
+
+function anyFinishes(context: DamageContext, attacker: Pokemon, defender: Pokemon): boolean {
+  const locked = lockedMoveId(attacker);
+  return usableSlots(attacker).some(({ id }) => (!locked || id === locked) &&
+    !holdsBack(context.battle.dex.moves.getByID(id as ID)) && moveFractionNow(attacker, defender, id, context) > 0);
 }
 
 export function firstOf(threat: ThreatGetter, attacker: Pokemon, defender: Pokemon, hp: number, bestMove: () => string | null): FirstHit | undefined {
@@ -210,11 +232,20 @@ export function firstOf(threat: ThreatGetter, attacker: Pokemon, defender: Pokem
   if (!mayDiffer(context.body(attacker), context.body(defender))) return undefined;
   const move = bestMove();
   const first = move ? firstHit(context, attacker, defender, move, hp) : undefined;
-  return first?.share === 0 && heldUp(context.body(defender)) ? insteadOf(context, threat(attacker, defender).hits ?? [], move!, attacker, defender, hp) ?? first : first;
+  const hits = () => threat(attacker, defender).hits ?? [];
+  const steady = () => hits().find(hit => hit.id === move);
+  if (first?.share === 0 && heldUp(context.body(defender))) return insteadOf(context, hits(), steady(), attacker, defender, hp) ?? first;
+  if (!first?.capped || first.never) return first;
+  return finisherOf(context, hits(), steady(), attacker, defender, hp) ?? first;
 }
 
-function insteadOf(context: DamageContext, hits: readonly AxisThreat[], best: string, attacker: Pokemon, defender: Pokemon, hp: number): FirstHit | undefined {
-  const steady = hits.find(hit => hit.id === best);
+function finisherOf(context: DamageContext, hits: readonly AxisThreat[], steady: AxisThreat | undefined, attacker: Pokemon, defender: Pokemon, hp: number): FirstHit | undefined {
+  const others = hits.filter(hit => !holdsBack(context.battle.dex.moves.getByID(hit.id as ID)));
+  const other = insteadOf(context, others, steady, attacker, defender, hp);
+  return other && steady && firstBlow(axisFraction(steady, attacker, defender), hp, other) >= hp ? other : undefined;
+}
+
+function insteadOf(context: DamageContext, hits: readonly AxisThreat[], steady: AxisThreat | undefined, attacker: Pokemon, defender: Pokemon, hp: number): FirstHit | undefined {
   if (!steady) return undefined;
   let opening: FirstHit | undefined;
   for (const hit of hits) {
@@ -231,15 +262,15 @@ export function firstBlow(frac: number, hp: number, first: FirstHit | undefined)
   return first.leaves && blow >= hp ? hp - first.leaves : blow;
 }
 
-/** The id of the ability or item that keeps one hit of the move from finishing its target now, null without one. */
+/** The id of the ability, item or move that keeps one hit from finishing its target now, null without one. */
 export function standingGuard(battle: Battle, attacker: Pokemon, defender: Pokemon, move: DexMove | ActiveMove): string | null {
   const { dex } = battle;
   if (move.category === 'Status') return null;
   const held = [dex.abilities.getByID(defender.ability), dex.items.getByID(defender.item)] as unknown as Entry[];
-  if (!held.some(guards)) return null;
+  if (!holdsBack(move) && !held.some(guards)) return null;
   const context = new DamageContext(battle);
   const pair = context.pair(attacker, defender);
   const category = move !== battle.activeMove && picksItsCategory(dex, move.id) ? categoryAtUse(battle, attacker, defender, move.id) as DexMove['category'] : move.category;
   const question = new Question(context, pair).about(move as DexMove, { type: move.type, category, basePower: move.basePower }, 0);
-  return guardOf(pair.foe, question, defender.hp >= defender.maxhp)?.id ?? null;
+  return guardOf(pair.foe, move, question, defender.hp >= defender.maxhp)?.id ?? null;
 }

@@ -32,7 +32,7 @@ export interface Body extends Muted {
   plain: boolean | undefined;
   priorities: Map<string, number> | undefined;
   aims: string | undefined;
-  raisesFirst: boolean | undefined;
+  differsFirst: boolean | undefined;
   meetsFirst: boolean | undefined;
 }
 
@@ -139,7 +139,7 @@ export class DamageContext {
     const body: Body = {
       mon, abilityMuted, itemMuted, tera: mon.terastallized, index: this.read++, id: undefined, pairs: [], grounded: undefined, voices: [], stand: undefined,
       user: undefined, foe: undefined, asUser: undefined, asFoe: undefined, slots: undefined, plain: undefined, priorities: undefined, aims: undefined,
-      raisesFirst: undefined, meetsFirst: undefined,
+      differsFirst: undefined, meetsFirst: undefined,
     };
     const add = (entry: object, state: object): void => {
       const speaker = this.hooks.speakerOf(entry);

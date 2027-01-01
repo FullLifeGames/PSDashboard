@@ -7,6 +7,7 @@ import { calcMove } from './calc/move.ts';
 import { stellarFirstUse } from './calc/stellar.ts';
 import { bodyAsClicked } from './calc/tera-click.ts';
 import { DamageContext } from './score/damage-context.ts';
+import { holdsBack } from './score/first-hit.ts';
 import { accuracyAtUse } from './score/move-accuracy.ts';
 import { stagesInHit } from './score/stages.ts';
 
@@ -184,7 +185,7 @@ export function boundaryEvent(
   };
   // A click that clears the weather (Teraform Zero) comes before every move of the turn, the accuracy roll included.
   const accuracy = moveAccuracy(battle, move, attacker, defender, bodies.attacker.abilityOn || bodies.defender.abilityOn ? '' : undefined);
-  const rolls = damageKillFraction(genNum, battle, move, bodies, defender);
+  const rolls = holdsBack(move) ? { killFraction: 0, normalKillRolls: 0, critKillRolls: 0 } : damageKillFraction(genNum, battle, move, bodies, defender);
   if (rolls === null) return null;
   return { accuracy, ...rolls, pKill: accuracy * rolls.killFraction };
 }

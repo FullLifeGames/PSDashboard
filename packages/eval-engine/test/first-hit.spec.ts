@@ -1,14 +1,22 @@
 import { describe, expect, test } from 'vitest';
-import { toID, type Battle, type Pokemon, type PokemonSet } from '@pkmn/sim';
+import { State, toID, type Battle, type Pokemon, type PokemonSet } from '@pkmn/sim';
+import { koOddsForOptions } from '../src/cell-blend';
+import { calcSingleDamageRange } from '../src/damage-calc';
+import { moveScore } from '../src/endgame/prover-order';
+import { sureStrike } from '../src/endgame/prover-strike';
+import { createRootPosition, legalChoices } from '../src/forward-model';
 import { loadSimMods } from '../src/forward/sim-mods';
+import { boundaryEvent } from '../src/ko-odds';
 import { DamageContext } from '../src/score/damage-context';
-import { firstBlow, firstHit } from '../src/score/first-hit';
+import { fieldPairCells } from '../src/score/field-pair';
+import { firstBlow, firstHit, standingGuard } from '../src/score/first-hit';
 import { lastPairRace } from '../src/score/last-pair';
 import { matchupTerms } from '../src/score/matchup';
-import { singleMoveFraction } from '../src/score/threat';
+import { singleMoveFraction, threatGetter } from '../src/score/threat';
 import { unansweredMons } from '../src/score/unanswered';
 import { copyOf, FixedDice } from '../src/sim-ask';
 import { inGame } from './dice-sweep-support';
+import { createBranchStateFromBattle } from '../src/branch/state';
 import { set } from './move-oracle';
 import { battleOf, fingerprint } from './power-oracle';
 
@@ -43,6 +51,7 @@ const SCENES: Scene[] = [
   { title: 'Mimikyu hides behind its Disguise', holder: body('Mimikyu', ['playrough'], { ability: 'Disguise' }), foe: body('Kingambit', ['ironhead']), deals: 1.8, answers: true, hp: 0.5 },
   { title: 'a Yache Berry halves one Ice Punch', holder: body('Garchomp', ['earthquake'], { item: 'Yache Berry' }), foe: body('Weavile', ['icepunch']), deals: 1.5, answers: true },
   { title: 'an Air Balloon holds Heatran above one Earthquake', holder: body('Heatran', ['flashcannon'], { item: 'Air Balloon', ability: 'Flame Body' }), foe: body('Garchomp', ['earthquake']), deals: 1.4, answers: true },
+  { title: 'False Swipe leaves Gardevoir standing', holder: body('Gardevoir', ['moonblast']), foe: body('Scizor', ['falseswipe']), deals: 1.5, answers: true },
   { title: 'Unnerve holds the Yache Berry back', holder: body('Garchomp', ['earthquake'], { item: 'Yache Berry' }), foe: body('Weavile', ['icepunch'], { ability: 'Unnerve' }), deals: 1.5, answers: false },
 ];
 
@@ -344,5 +353,117 @@ describe('the first hit of the Dex, against the simulator', { timeout: 600_000 }
     const tarred: Way = { name: 'with Tar Shot', foe: (mon, battle) => { mon.volatiles['tarshot'] = battle.initEffectState({ id: 'tarshot', target: mon }); } };
     compare(board, { kind: 'ability', id: 'terashell', seat: 'foe', species: 'Terapagos-Terastal' }, tarred, movesOf(board.battle).get('Fire')!, found);
     expect([found.wrong, [...found.spoke], found.plays]).toEqual([[], ['terashell'], 1]);
+  });
+});
+
+function swipeBoard(format: string, moves = ['falseswipe'], foeMoves = ['calmmind']): Battle {
+  const spare = [1, 2, 3].map(() => body('Blissey', ['softboiled']));
+  const battle = battleOf(format, [body('Scizor', moves), ...spare], [body('Gardevoir', foeMoves), ...spare]);
+  clear(battle, 1);
+  plainDice(battle);
+  lead(battle, 1).hp = Math.floor(0.37 * lead(battle, 1).maxhp);
+  lead(battle, 0).storedStats.atk = 900;
+  return battle;
+}
+
+describe.each(FORMATS)('a move that never takes the last HP, $name', ({ format }) => {
+  const doubles = () => swipeBoard(format).gameType === 'doubles';
+  const click = () => (doubles() ? 'move falseswipe 1, pass' : 'move falseswipe');
+
+  test('no knockout is read: no odds, no race won, no bench swept', () => {
+    const battle = swipeBoard(format);
+    const [user, foe] = [lead(battle, 0), lead(battle, 1)];
+    expect(koOddsForOptions(battle, 'p1', [click()])).toEqual([null]);
+    expect(boundaryEvent(battle, user, foe, 'falseswipe')).toMatchObject({ killFraction: 0, pKill: 0, normalKillRolls: 0, critKillRolls: 0 });
+    expect(lastPairRace(battle)).toBeNull();
+    expect(unansweredMons(battle).p1).toEqual([]);
+    expect(matchupTerms(battle).matchup).toBe(0);
+  });
+
+  test('a weaker move that finishes wins the race in one turn', () => {
+    const battle = swipeBoard(format, ['falseswipe', 'peck'], ['moonblast']);
+    const [user, foe] = [lead(battle, 0), lead(battle, 1)];
+    foe.storedStats.spe = 999;
+    user.storedStats.atk = 2000;
+    foe.storedStats.spa = Math.round(foe.storedStats.spa * 0.7 / singleMoveFraction(foe, user, 'moonblast', battle));
+    expect(singleMoveFraction(user, foe, 'peck', battle)).toBeGreaterThan(foe.hp / foe.maxhp);
+    expect(singleMoveFraction(user, foe, 'peck', battle)).toBeLessThan(singleMoveFraction(user, foe, 'falseswipe', battle));
+    expect(lastPairRace(battle)?.winner).toBe(0);
+  });
+
+  test('a burn takes the last HP, so the race is still won', () => {
+    const battle = swipeBoard(format);
+    lead(battle, 1).status = 'brn' as never;
+    expect(lastPairRace(battle)?.winner).toBe(0);
+  });
+
+  test('the damage preview names no knockout and no roll reaches the HP left', () => {
+    const battle = swipeBoard(format);
+    lead(battle, 1).hp = 9;
+    const state = createBranchStateFromBattle(battle, [], {});
+    const [mine, theirs] = [state.p1ActiveSlots[0]!, state.p2ActiveSlots[0]!];
+    const move = { name: 'False Swipe', id: 'falseswipe', type: 'Normal', category: 'Physical', basePower: 40, targetType: 'normal' };
+    const result = calcSingleDamageRange(mine, theirs, move as never, { gen: battle.gen, gameType: doubles() ? 'Doubles' : 'Singles', rolls: true });
+    expect([result.koChance, Math.max(...result.rolls!.damage)]).toEqual(['', theirs.hp - 1]);
+  });
+
+  test('the prover ranks it below a move that kills and takes it for no sure strike', () => {
+    const battle = swipeBoard(format, ['falseswipe', 'xscissor']);
+    const [user, foe] = [lead(battle, 0), lead(battle, 1)];
+    const moves = ['falseswipe', 'xscissor'];
+    expect(moveScore(battle, user, foe, 'falseswipe', moves)).toBeLessThan(moveScore(battle, user, foe, 'xscissor', moves));
+    const position = createRootPosition(JSON.stringify(State.serializeBattle(swipeBoard(format))));
+    expect(sureStrike(position, 'p1', legalChoices(position, 'p1', { tera: false }), false)).toBeNull();
+  });
+});
+
+test.each(['gen9doublesou', 'gen9vgc2025regi', 'gen9championsvgc2026regmb'])('two such hits on one body do not add up to a knockout, %s', format => {
+  const team = [body('Scizor', ['falseswipe']), body('Gallade', ['falseswipe'])];
+  const battle = battleOf(format, team, [body('Gardevoir', ['calmmind']), body('Blissey', ['softboiled'])]);
+  const foe = battle.sides[1].active[0];
+  foe.hp = Math.floor(0.05 * foe.maxhp);
+  expect(fieldPairCells(0, battle, threatGetter(battle)).focus).toBe(0);
+});
+
+describe('every move that holds back, against the simulator', () => {
+  const TARGETS: { name: string; entry: Entry; user?: string; since: number; takes: 'all but one' | 'the shield' }[] = [
+    { name: 'a plain target', entry: { kind: 'item', id: '', seat: 'foe', species: PLAIN }, since: 1, takes: 'all but one' },
+    { name: 'a Focus Sash', entry: { kind: 'item', id: 'focussash', seat: 'foe', species: PLAIN }, since: 4, takes: 'all but one' },
+    { name: 'Sturdy', entry: { kind: 'ability', id: 'sturdy', seat: 'foe', species: PLAIN }, since: 5, takes: 'all but one' },
+    { name: 'a Disguise', entry: { kind: 'ability', id: 'disguise', seat: 'foe', species: 'Mimikyu' }, since: 7, takes: 'the shield' },
+    { name: 'Parental Bond', entry: { kind: 'ability', id: 'parentalbond', seat: 'user', species: PLAIN }, since: 6, takes: 'all but one' },
+    { name: 'a Mold Breaker', entry: { kind: 'item', id: '', seat: 'foe', species: PLAIN }, user: 'moldbreaker', since: 4, takes: 'all but one' },
+  ];
+  const HP = 40;
+
+  test.each(VIEWS)('$name', ({ format }) => {
+    const board = boardOf(format);
+    const { battle, user, foe } = board;
+    const { dex } = battle;
+    const moves = dex.moves.all().filter(move => inGame(dex, move) && 'onDamage' in move);
+    const wrong: string[] = [];
+    for (const move of moves) {
+      for (const target of TARGETS.filter(({ since }) => battle.gen >= since)) {
+        for (const hp of [HP, HP / 2, 1]) {
+          const name = `${move.id} | ${target.name} | ${hp} HP`;
+          const way: Way = { name: target.name, user: target.user };
+          const ready = () => {
+            setUp(board, target.entry, way, move, HP);
+            foe.hp = hp;
+          };
+          ready();
+          const taken = strike(board, move.id);
+          ready();
+          const blow = firstBlow(6, hp / HP, firstHit(new DamageContext(battle), user, foe, move.id, hp / HP)) * HP;
+          const odds = boundaryEvent(battle, user, foe, move.id);
+          const want = target.takes === 'the shield' ? Math.min(hp, Math.round(blow)) : hp - 1;
+          if (taken !== want || Math.min(hp, Math.round(blow)) !== want) wrong.push(`${name}: game ${taken}, clocks ${blow}, want ${want}`);
+          if (!standingGuard(battle, user, foe, move)) wrong.push(`${name}: no guard`);
+          if (odds && (odds.killFraction || odds.pKill)) wrong.push(`${name}: kill odds ${odds.killFraction}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(moves.map(move => move.id)).toEqual(expect.arrayContaining(['falseswipe']));
   });
 });

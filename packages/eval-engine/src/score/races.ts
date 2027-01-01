@@ -161,8 +161,11 @@ export interface RaceClocks {
 
 export interface LastBlow { hp: number; unmet: boolean; opening: boolean; pace: number }
 
+const harmless = (side: RaceSide, foe: RaceSide): RaceSide => (foe.first?.never && foe.residual <= 0 ? { ...side, frac: 0 } : side);
+
 /** KO-race clocks for one pair: a healer attacks as often as its KO needs and heals just as often as that takes. */
-export function raceClocks(a: RaceSide, b: RaceSide): RaceClocks {
+export function raceClocks(left: RaceSide, right: RaceSide): RaceClocks {
+  const [a, b] = [harmless(left, right), harmless(right, left)];
   const long: Runs = [runOf(a, sparePace(a, b), b), runOf(b, sparePace(b, a), a)];
   if (a.healRate <= 0 && b.healRate <= 0) return clocksOf(long, long[0].pace, long[1].pace);
   const [chargeA, chargeB] = [runOf(a, a.frac, b), runOf(b, b.frac, a)];
