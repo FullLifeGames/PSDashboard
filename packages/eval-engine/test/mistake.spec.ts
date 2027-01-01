@@ -156,12 +156,10 @@ describe('a mistake by the opponent, doubles (2 v 2 bodies: the engine fixture b
     const [ownHp, foeHp] = [own[8] + own[0], foe[12]];
     const sized: Board = { ...board, prepare: battle => { board.prepare!(battle); battle.sides[1].pokemon[0].hp = ownHp; battle.sides[0].pokemon[0].hp = foeHp; } };
     const { serialized } = await serializedBoard(sized);
-    // Corviknight's own choice is Roost, which no two hits outrun; the slip is Drill Peck.
     const first = { p1: 'move vacuumwave 1, move splash', p2: 'move roost, move splash' };
     const step = mistakeStep(serialized, REQUEST('p1', { turn: 3, turns: 2, first, foeRanking: [{ choice: first.p2, ev: 0.5 }, { choice: 'move drillpeck 1, move splash', ev: 0.4 }] }));
     expect(step.status).toBe('found');
     const share = (own.flatMap(a => own.map(b => a + b)).filter(dealt => dealt >= ownHp).length / 256) * (foe.filter(taken => taken < foeHp).length / 16);
-    // The second turn's rolls are read on 192 points.
     expect(Math.abs(step.chance! - (23 / 24) ** 2 * share)).toBeLessThan(0.02);
   }, 200_000);
 
@@ -204,7 +202,6 @@ describe('the mistake step on the corpus', () => {
   test('655336 t24 (singles): a line of three hits is priced over the rolls of all three', async () => {
     const replay = fixture('smogtours-gen6ou-655336');
     const { snapshots, observations } = parseReplayLogWithObservations(replay.log);
-    // The sets the app builds for this game from its usage statistics.
     const p1Team = Teams.unpack(APP_TEAMS_655336.p1)!;
     const p2Team = Teams.unpack(APP_TEAMS_655336.p2)!;
     const runtime = await reconstructBranchRuntime({
@@ -217,7 +214,6 @@ describe('the mistake step on the corpus', () => {
     ];
     const step = mistakeStep(serializeLiveBattle(runtime.battleStream.battle!), REQUEST('p2', { turn: 24, first: { p1: 'move dragondance', p2: 'move return' }, foeRanking, sleepClause: true, ruleset: 'standard' }));
     expect(step.deviation).toMatchObject({ turn: 25, label: 'Dragon Dance' });
-    // 3,088 turns count every combination of the line's rolls: 48.1 %.
     expect(Math.abs(step.chance! - 0.481)).toBeLessThan(0.02);
   }, 300_000);
   test.each(SCENES)('$id', async scene => {

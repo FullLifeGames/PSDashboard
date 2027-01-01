@@ -198,7 +198,6 @@ describe('the win-path words', () => {
     expect(noSlip.headline).toBe('This sequence: 50 %.');
   });
 
-  // A sequence's number belongs to one line; the stronger play's share adds every winning sequence.
   test('a luck or mistake step that found a path carries the note on what its number counts; the other steps do not', () => {
     const found = (kind: WinStep['kind']) => winStepViews([step(kind, 'found', { chance: 0.5, line: line() })], ctx());
     expect(sequenceNote(found('luck'))).toBe('A sequence\'s chance is the chance that every hit, miss, critical hit and effect falls as in the line and that the choices then win, over all damage rolls. Other sequences that also win are not added.');

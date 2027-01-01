@@ -281,7 +281,6 @@ describe('the luck step prices a damage roll that decides a later turn', () => {
   const liveOf = async (board: Board) => (await serializedBoard(board)).runtime.battleStream.battle!;
   const seatOf = (battle: Battle, slot: string) => battle.sides[Number(slot[1]) - 1].pokemon['ab'.indexOf(slot[2])];
 
-  /** What each of the sixteen rolls of `slot` takes from `target` in one turn, the other dice at their likeliest. */
   function table(live: Battle, choices: Choices, slot: string, target: string): number[] {
     const roll = playTurnWith(live, playsOf(choices), []).dice.find(entry => entry.die.name.kind === 'damage-roll' && entry.die.name.slot === slot && entry.die.name.targetSlot === target)!;
     return Array.from({ length: 16 }, (_, step) => {
@@ -307,7 +306,6 @@ describe('the luck step prices a damage roll that decides a later turn', () => {
     const hits = table(await liveOf(base), ['move 1', 'move 1'], 'p2a', 'p1a');
     const hp = hits[8] + hits[15] + 1;
     const step = await pathOf({ ...base, prepare: battle => { base.prepare!(battle); battle.sides[0].pokemon[0].hp = hp; } }, 2);
-    // The foe's two hits without a crit (23 in 24 each) and no full paralysis on the turn between them (9 in 10).
     expect(step.chance).toBeCloseTo((23 / 24) ** 2 * 0.9 * shareOf(sums(hits, hits), taken => taken < hp), 12);
   }, 120_000);
 
@@ -326,7 +324,6 @@ describe('the luck step prices a damage roll that decides a later turn', () => {
     const foeHp = foe[8] + foe[15] + 1;
     const step = await pathOf({ ...board, prepare: battle => { board.prepare!(battle); seatOf(battle, 'p2a').hp = ownHp; seatOf(battle, 'p1a').hp = foeHp; } }, 2);
     const share = shareOf(sums(own, own), dealt => dealt >= ownHp) * shareOf(sums(foe), taken => taken < foeHp);
-    // The foe's Drill Peck without a crit on both turns.
     expect(step.chance).toBeCloseTo((23 / 24) ** 2 * share, 12);
   }, 120_000);
 
@@ -341,11 +338,9 @@ describe('the luck step prices a damage roll that decides a later turn', () => {
     const live = await liveOf(board);
     const [first, second] = [table(live, choices, 'p2a', 'p1a'), table(live, choices, 'p2b', 'p1a')];
     const [quake, other] = [table(live, choices, 'p1a', 'p2a'), table(live, choices, 'p1a', 'p2b')];
-    // Each table holds the turn's whole loss, so the other foe's middle hit comes off once.
     const turn = first.flatMap(a => second.map(b => a + b - first[8]));
     const hp = first[8] + Math.max(first[15], second[15]) + 1;
     const step = await pathOf({ ...board, prepare: battle => { board.prepare!(battle); seatOf(battle, 'p1a').hp = hp; seatOf(battle, 'p2a').hp = quake[15] + 1; seatOf(battle, 'p2b').hp = other[15] + 1; } }, 2);
-    // Six hits without a crit (23 in 24 each) change who faints.
     expect(Math.abs(step.chance! - (23 / 24) ** 6 * shareOf(sums(turn, turn), taken => taken < hp))).toBeLessThan(0.01);
   }, 200_000);
 
@@ -369,7 +364,6 @@ describe('the luck step prices a damage roll that decides a later turn', () => {
     const choices: Choices = ['move 1 1, move 1 1', 'move 1, move 1'];
     const live = await liveOf(board);
     const [left, right] = [table(live, choices, 'p1a', 'p2a'), table(live, choices, 'p1b', 'p2a')];
-    // Each table holds the other ally's middle hit, so one turn of middle hits comes off each pair.
     const both = left.flatMap(a => right.map(b => a + b - right[8]));
     const hp = both[3 * 16 + 3] + 1;
     expect(Math.min(left[0], right[0])).toBeGreaterThanOrEqual(hp);
@@ -384,7 +378,6 @@ describe('the luck step prices a damage roll that decides a later turn', () => {
     const live = await liveOf(base);
     const burn = Math.floor(live.sides[1].pokemon[0].maxhp / 16);
     const hits = table(live, choices, 'p1a', 'p2a').map(taken => taken - burn);
-    // The foe falls to its burn after a high enough hit; Double-Edge's recoil fells the striker above that first.
     const board: Board = { ...base, prepare: battle => { base.prepare!(battle); battle.sides[1].pokemon[0].hp = hits[15] + 1; battle.sides[0].pokemon[0].hp = Math.round(hits[12] * 0.33); } };
     const sized = await liveOf(board);
     const roll = playTurnWith(sized, playsOf(choices), []).dice.find(entry => entry.die.name.kind === 'damage-roll')!;
@@ -396,13 +389,11 @@ describe('the luck step prices a damage roll that decides a later turn', () => {
 });
 
 describe('the luck step takes the winning paths in the order of their counted chances', () => {
-  // p1 moves first on a tied turn at its likeliest; Seismic Toss takes 50 and Tackle's rolls decide the rest.
   const GAMES = [
     { game: 'singles', format: 'gen9customgame', partners: [], choices: ['move 1', 'move 1'] },
     { game: 'doubles', format: 'gen9doublescustomgame', partners: ['Pidgeot'], choices: ['move 1 1, move 1', 'move 1 1, move 1'] },
   ] as const;
 
-  /** `p2` needs `hits` Seismic Tosses; its HP outlasts `hits` Tackles at all rolls but the highest ones. */
   async function tied(game: typeof GAMES[number], hits: number) {
     const board: Board = {
       format: game.format,
@@ -428,7 +419,6 @@ describe('the luck step takes the winning paths in the order of their counted ch
     return { board: sized, share: sums.filter(dealt => dealt < hp).length / sums.length, serialized: (await serializedBoard(sized)).serialized };
   }
 
-  /** Who moves first on each turn of the line. */
   const order = (line: EvalLine) => named(line, 'speed-tie').filter(entry => entry.die.name.slot.endsWith('a')).map(entry => 'first' in entry.die.result && entry.die.result.first);
 
   test.each(GAMES)('$game: a path that reads lower once its rolls are counted gives way to the sure one behind it', async game => {
@@ -436,14 +426,12 @@ describe('the luck step takes the winning paths in the order of their counted ch
     expect(share).toBeLessThan(1);
     const step = luckPath(serialized, REQUEST('p2', { turns: 2 }));
     expect(step.status).toBe('found');
-    // Only the last turn's tie changes who faints; with p2 first there no roll matters.
     expect(step.chance).toBeCloseTo(0.5, 12);
     expect(order(step.line!)[1]).toBe('p2a');
   }, 120_000);
 
   test.each(GAMES)('$game: a budget that ends with a winning path in the queue finds it at its counted chance', async game => {
     const { serialized, share } = await tied(game, 2);
-    // The root's turn takes three of the four turns: the second turn is played, nothing behind it.
     const step = luckPath(serialized, REQUEST('p2', { turns: 2 }), new WinMeter({ turns: 4 }));
     expect(step.status).toBe('found');
     expect(step.chance).toBeCloseTo(0.5 * share, 12);
@@ -455,7 +443,6 @@ describe('the luck step takes the winning paths in the order of their counted ch
     const step = luckPath(serialized, REQUEST('p2'), meter);
     expect(step.status).toBe('found');
     expect(order(step.line!)[2]).toBe('p1a');
-    // Two ties matter; the sure path behind it, worth a quarter, is not counted any more.
     expect(Math.abs(step.chance! - 0.25 * share)).toBeLessThan(0.005);
     expect(step.spent.turns).toBeGreaterThanOrEqual(170);
     expect(step.spent.turns).toBeLessThan(1_000);

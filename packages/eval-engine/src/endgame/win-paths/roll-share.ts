@@ -3,16 +3,12 @@ import { playTurnWith, type LikeliestDie } from '../../dice/likeliest.ts';
 import { genShape } from '../../dice/recognize.ts';
 import { boardKey, playOf, wonBy, type PathStep } from './luck-path.ts';
 
-// The share of a path's damage rolls, all of its turns together, with which its choices win.
-
-// Boards carried from turn to turn, and plays of the last turn where two or more rolls matter.
 const BOARDS = 48;
 const LAST_PLAYS = 192;
 // Per number of points, a multiplier coprime to it: its powers give each roll every value equally often.
 const GRID: Record<number, number> = { [BOARDS]: 5, [LAST_PLAYS]: 29 };
 
 interface Board { battle: Battle; weight: number; key: string }
-// `null` is a path that did not win: lost, or off the line's turn and requests.
 type After = Battle | 'won' | null;
 type Take = (board: Board, weight: number, values: number[]) => void;
 
@@ -98,7 +94,6 @@ class RollShare {
     return state === 'won';
   }
 
-  // A roll whose two ends leave the same HP, on the boards furthest apart, is left at its likeliest result.
   private liveRolls(turn: number, boards: readonly Board[]): number[] {
     const rolls = this.rollsOf(turn);
     if (rolls.length < 2) return rolls;
@@ -122,7 +117,6 @@ class RollShare {
     for (const board of boards) this.share += board.weight * (rolls.length === 0 ? wins(board, []) : this.edge(value => wins(board, [value])));
   }
 
-  // Every combination on every board where that fits in `points`, else even points over the boards by weight.
   private spread(boards: readonly Board[], rolls: number, points: number, take: Take): void {
     const combos = this.steps ** rolls;
     if (boards.length * combos <= points) {

@@ -16,7 +16,6 @@ import { rollShare } from './roll-share.ts';
 
 const requestStates = (battle: Battle): string => battle.sides.slice(0, 2).map(side => side.requestState).join('/');
 
-/** The board as a turn leaves it, without the record of the last hits. */
 export const boardKey = (battle: Battle): string =>
   JSON.stringify(JSON.parse(endgameKey(battle)), (name, value: unknown) => (name === 'moveHitData' ? undefined : value));
 
@@ -50,7 +49,6 @@ export function inDrawOrder(turn: PinnedTurn): LikeliestDie[] {
 
 function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, count: (plays: number) => void, last: boolean): number {
   const entry = dice[at];
-  // Damage rolls are counted together over the whole path.
   if (entry.die.name.kind === 'damage-roll') return 1;
   const alternatives = otherResults(entry, step.turn.draws.get(dieKey(entry.die.name)));
   if (alternatives.length === 0) return entry.chance ?? 1;
@@ -64,7 +62,6 @@ function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, 
   return Math.min(1, share);
 }
 
-/** The chance of every die of the path but the damage rolls: a bound on the path's own. */
 export function otherChance(path: readonly PathStep[], count: (plays: number) => void): number {
   let chance = 1;
   path.forEach((step, index) => {

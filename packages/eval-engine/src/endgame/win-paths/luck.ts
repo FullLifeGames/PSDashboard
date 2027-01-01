@@ -11,15 +11,12 @@ import { FirstChoice, positionKey } from './first-choice.ts';
 import { awaitsReplacement, inDrawOrder, lineOfPath, otherChance, playOf, wonBy, type PathStep } from './luck-path.ts';
 import { rollShare } from './roll-share.ts';
 
-// Best-first search over the dice: a node's priority bounds its path's chance (rolls and ties count as certain);
-// chances only shrink, so the first win popped once no bound in the queue beats it is the likeliest.
 
 interface Entry {
   /** Upper bound of the path's chance (exact for a `priced` entry). */
   bound: number;
   seq: number;
   final: boolean;
-  /** A `final` entry whose damage rolls are counted. */
   priced?: boolean;
   path: readonly PathStep[];
   next?: { start: Battle; turnsDone: number; pinned: readonly LikeliestDie[]; before: number; key?: string };
@@ -119,7 +116,6 @@ class LuckSearch {
   private readonly root: SimPosition;
   private readonly chooser: Chooser;
   private readonly queue = new Queue();
-  /** The best bound a turn boundary was reached with, by turns taken and position; a worse arrival is dropped. */
   private readonly arrived = new Map<string, number>();
   private counted = 0;
   private best: Entry | undefined;
@@ -145,7 +141,6 @@ class LuckSearch {
         this.price(entry);
         continue;
       }
-      // A spent budget still counts the winning paths that wait in the queue.
       if (this.meter.exhausted) {
         cut = true;
         continue;
@@ -212,7 +207,6 @@ class LuckSearch {
     this.queue.push({ bound, final: false, path, next: { start: after, turnsDone, pinned: [], before: bound, key } });
   }
 
-  /** The same step with one more die turned: only dice after the last pinned one, so each set of pins arises once. */
   private queueTurned(entry: Entry, play: (battle: Battle) => void, turn: PinnedTurn, dice: LikeliestDie[]): void {
     const node = entry.next!;
     const pinnedKeys = new Set(node.pinned.map(item => dieKey(item.die.name)));
