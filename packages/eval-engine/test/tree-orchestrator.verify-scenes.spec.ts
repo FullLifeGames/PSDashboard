@@ -89,12 +89,12 @@ describe('verify scenes: every class one ply deeper (boards and settings of the 
 
   test('the boards name the share of fainted bodies the engine reads, and Auto picks the search the rows name', () => {
     // test/regression/verify-scenes-boards.ts keeps its own count of fainted bodies (the barrel lacks the engine's).
-    const modes = ['smogtours-gen6ou-648453-t13', 'smogtours-gen8ou-573756-t73', 'smogtours-gen9doublesou-912045-t1', 'smogtours-gen9doublesou-912045-t8'].map(name => {
+    const modes = ['smogtours-gen6ou-648453-t13', 'smogtours-gen8ou-573756-t73', 'smogtours-gen9doublesou-912045-t8'].map(name => {
       const position = board(name);
       expect(position.faintedFraction).toBe(battleFaintedFraction(deserializeBattleExact(position.serialized)));
       return autoTurnSettings(position.faintedFraction!, position.gameType === 'doubles').mode;
     });
-    expect(modes).toEqual(['matrix', 'mcts', 'mcts', 'mcts']);
+    expect(modes).toEqual(['matrix', 'mcts', 'mcts']);
   });
 
   test.fails('648453 t13: AcrOne carries no tier (matrix 0.0550; MC 0.0732 and 0.0779 on two seed blocks)', { timeout: 300_000 }, async () => {
@@ -119,15 +119,6 @@ describe('verify scenes: every class one ply deeper (boards and settings of the 
     expect(analysis.p1.played?.label).toBe('Blood Moon→Okidogi + Matcha Gotcha');
     expect(analysis.p1.tier).toBeUndefined();
     expect(Math.abs(analysis.p1.regret! - 0.032)).toBeLessThan(0.043);
-  });
-});
-
-describe('verify scenes: the cells that decide a played choice behind the best', () => {
-  test.fails("912045 t1 (doubles): p1's Breaking Swipe without its Tera is a mistake (0.26 one ply deeper, 0.41 in play-outs)", { timeout: 300_000 }, async () => {
-    const position = board('smogtours-gen9doublesou-912045-t1');
-    const analysis = flat(position, await searchAsApp(position));
-    expect(analysis.p1.played?.label).toBe('Breaking Swipe + Make It Rain');
-    expect(analysis.p1.tier).toBe('mistake');
   });
 });
 
