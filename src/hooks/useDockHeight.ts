@@ -4,7 +4,6 @@ import { appliedUiScale } from '../lib/ui-scale-store';
 const PROPERTY = '--ps-dock-h';
 const KEEP_CLEAR = '[data-dock-clear]';
 
-// A sticky dock moves down past the column's edge instead of lying over a marked row.
 function writeClearance(dock: HTMLElement): void {
   const column = dock.parentElement;
   const kept = column?.querySelectorAll(KEEP_CLEAR);
@@ -18,7 +17,6 @@ function writeClearance(dock: HTMLElement): void {
   dock.style.bottom = over > 0 ? `${-over}px` : '';
 }
 
-// Anything that changes the height of the column or of a part of it can move a marked row.
 function watchColumn(dock: HTMLElement): () => void {
   const column = dock.parentElement;
   const write = () => writeClearance(dock);
@@ -66,7 +64,6 @@ function scrollClearOfFixedDock(dock: HTMLElement): void {
   if (under.length > 0) window.scrollBy(0, Math.max(...under.map(box => box.bottom)) - top);
 }
 
-/** Below 1050 px the page scrolls a marked row that a fixed dock opens over to just above the dock. */
 export function useScrollClear(): (element: HTMLElement | null) => void {
   const observer = useRef<ResizeObserver | null>(null);
   return useCallback((dock: HTMLElement | null) => {
@@ -76,7 +73,6 @@ export function useScrollClear(): (element: HTMLElement | null) => void {
     const scroll = () => scrollClearOfFixedDock(dock);
     scroll();
     if (typeof ResizeObserver === 'undefined' || !dock.parentElement) return;
-    // On a phone the battle frame grows once it has loaded and pushes the row back under the dock.
     observer.current = new ResizeObserver(scroll);
     observer.current.observe(dock.parentElement);
   }, []);

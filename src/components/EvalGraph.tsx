@@ -12,7 +12,6 @@ interface EvalGraphProps {
   /** scores[t-1] = score at turn t (p1 perspective, [-1,1]); null = gap. */
   scores: (number | null)[];
   playerNames: [string, string];
-  /** Null marks none: turn 0 is no turn of the graph. */
   currentTurn: number | null;
   currentLine?: 'main' | 'variation';
   onSelectTurn?: (turn: number, line?: 'main' | 'variation') => void;

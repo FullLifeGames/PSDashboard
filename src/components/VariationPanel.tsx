@@ -63,7 +63,6 @@ function Controls({ playOut, slots }: VariationPanelProps) {
   );
 }
 
-/** Holds the panel's height, until another turn, once a play-out that played nothing takes the panel away. */
 export function VariationPlace({ running, position, children }: { running: boolean; position: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const last = useRef<{ height: number; running: boolean; heldAt?: string } | null>(null);

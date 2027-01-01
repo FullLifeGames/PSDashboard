@@ -13,7 +13,6 @@ export function buildLeadOptions(snapshots: TurnSnapshot[], rules: GameRules): {
   if (!snapshot) return { p1: [], p2: [] };
   // Base-species matching: the preview lists "Zamazenta-*" while the active reveals "Zamazenta-Crowned".
   const base = (species: string) => speciesBaseId(species, rules);
-  // Without Team Preview (Gens 1 to 4) the first position holds the leads alone.
   const optionsOf = (sideKey: 'p1' | 'p2', broughtBases: Set<string>): LeadOption[] => {
     const first = snapshot[sideKey].pokemon;
     const known = new Set(first.map(pokemon => base(pokemon.speciesForme)));

@@ -109,7 +109,6 @@ function variationControls(page: Page): Locator[] {
   ];
 }
 
-// Scrolls only for a control outside the window, as a player does who sees no reason to scroll to a covered one.
 async function expectClearOfDock(page: Page, controls: Locator[], when: string): Promise<void> {
   const at = await page.evaluate(() => ({ column: document.querySelector('.ps-main-left')!.scrollTop, window: window.scrollY }));
   const covered: string[] = [];
@@ -140,7 +139,6 @@ async function playOutFromTurnZero(page: Page): Promise<void> {
   await pickLeads(page);
   await page.getByRole('button', { name: /Let it play out/ }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Replace' }).click();
-  // The replaced variation has one turn: two name the play-out's own.
   await expect(page.getByRole('button', { name: /Variation moves · ([2-9]|\d\d+) turns/ })).toBeVisible({ timeout: 120_000 });
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.locator('.ps-playout-notice')).toBeVisible({ timeout: 120_000 });
