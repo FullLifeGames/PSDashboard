@@ -8,13 +8,12 @@ import {
 import { heldSlots, matchPlayedChoice, matchPlayedSlots, noChoiceSlots, phantomStayIn, referenceRow, setupMoveClicked } from './played-match.ts';
 import { rulesOfActives } from './rules.ts';
 import { turnRolledFor } from './luck.ts';
+import { regretWithoutGuesses } from './unseen.ts';
 import { praisedSack, sackGate, type SackGate, type SackGrade } from './sack-gates.ts';
 
 interface PlayedMatch {
   played: RankedChoice | null;
-  /** A slot's choice stayed hidden: `played` is the charitable consistent combo. */
   playedPartial: boolean;
-  /** The side was KO'd before it acted: `played` is the stay-in phantom. */
   neverActed: boolean;
   noChoice: NoChoiceSlot[];
 }
@@ -112,6 +111,8 @@ function sideVerdict(
   return { sacrificed: praised, feedVerified: praised, tier: undefined };
 }
 
+const TIER_RANK: Record<VerdictTier | 'none', number> = { none: 0, inaccuracy: 1, mistake: 2, blunder: 3 };
+
 // A verdict that changes band under a plausible alternative item of a guessed-item mon hinges: take the kindest band.
 function sensitivityAcquittal(
   tier: VerdictTier | undefined,
@@ -120,13 +121,12 @@ function sensitivityAcquittal(
   let softened = tier;
   let sensitivity: SideAnalysis['sensitivity'];
   if (tier && probes && probes.length > 0) {
-    const rank: Record<VerdictTier | 'none', number> = { none: 0, inaccuracy: 1, mistake: 2, blunder: 3 };
     const probed = probes.map(probe => ({
       probe,
       tier: tierOf(Math.max(0, probe.bestEv - probe.playedEv)) ?? 'none' as const,
     }));
-    const charitable = probed.reduce((a, b) => (rank[b.tier] < rank[a.tier] ? b : a));
-    if (rank[charitable.tier] < rank[tier]) {
+    const charitable = probed.reduce((a, b) => (TIER_RANK[b.tier] < TIER_RANK[a.tier] ? b : a));
+    if (TIER_RANK[charitable.tier] < TIER_RANK[tier]) {
       sensitivity = {
         species: charitable.probe.species,
         alternatives: probed
@@ -148,16 +148,15 @@ export interface SideGrading {
   noChoice: NoChoiceSlot[];
   options: RankedChoice[];
   best: RankedChoice | null;
-  /** The max-floor choice, the engine's safe line. */
   safe: RankedChoice | null;
   regret: number | null;
   verifiedAtDepth: boolean;
-  /** The verdict band after every leniency; absent for clean play. */
   tier: VerdictTier | undefined;
   sack: SackInfo | undefined;
   sacrificed: boolean;
   feedVerified: boolean;
   sensitivity: SideAnalysis['sensitivity'];
+  guess: SideAnalysis['guess'];
 }
 
 function rolledForTurn(params: AnalyzeTurnParams, key: Side, played: RankedChoice | null): { p1: boolean; p2: boolean } | undefined {
@@ -167,6 +166,19 @@ function rolledForTurn(params: AnalyzeTurnParams, key: Side, played: RankedChoic
   const own = { played };
   const other = { played: foePlayed };
   return turnRolledFor(params, key === 'p1' ? own : other, key === 'p1' ? other : own);
+}
+
+type Grade = Pick<SideGrading, 'regret' | 'tier' | 'sacrificed' | 'feedVerified' | 'sensitivity'>;
+
+function withoutGuesses(
+  params: AnalyzeTurnParams, key: Side, rows: Parameters<typeof regretWithoutGuesses>[2], grade: Grade, gradeAt: (regret: number) => Grade,
+): Grade & Pick<SideGrading, 'guess'> {
+  const stays = { ...grade, guess: undefined };
+  if (!grade.tier || grade.regret === null) return stays;
+  const recheck = regretWithoutGuesses(params, key, rows);
+  if (!recheck) return stays;
+  const lower = gradeAt(Math.min(grade.regret, recheck.regret));
+  return TIER_RANK[lower.tier ?? 'none'] < TIER_RANK[grade.tier] ? { ...lower, guess: { moves: recheck.moves, tier: grade.tier } } : stays;
 }
 
 export function gradeSide(params: AnalyzeTurnParams, key: Side): SideGrading {
@@ -180,14 +192,14 @@ export function gradeSide(params: AnalyzeTurnParams, key: Side): SideGrading {
     : null;
   const { regret, verifiedAtDepth } = verifiedRegret(params, key, played, best);
   const sack = params.sacks?.[key];
-  const verdict = sideVerdict(params, key, {
-    sack, played, safe, regret, neverActed: neverActed || noChoice.length > 0, rolledFor: rolledForTurn(params, key, played),
-  });
-  const acquittal = sensitivityAcquittal(verdict.tier, params.sensitivity?.[key]);
+  const rolledFor = rolledForTurn(params, key, played);
+  const gradeAt = (at: number | null) => {
+    const verdict = sideVerdict(params, key, { sack, played, safe, regret: at, neverActed: neverActed || noChoice.length > 0, rolledFor });
+    return { regret: at, sacrificed: verdict.sacrificed, feedVerified: verdict.feedVerified, ...sensitivityAcquittal(verdict.tier, params.sensitivity?.[key]) };
+  };
   return {
-    playedRaw, playedSlots, played, playedPartial, neverActed, noChoice, options, best, safe, regret, verifiedAtDepth,
-    tier: acquittal.tier, sack, sacrificed: verdict.sacrificed, feedVerified: verdict.feedVerified,
-    sensitivity: acquittal.sensitivity,
+    playedRaw, playedSlots, played, playedPartial, neverActed, noChoice, options, best, safe, verifiedAtDepth, sack,
+    ...withoutGuesses(params, key, { options, played, best, noChoice }, gradeAt(regret), gradeAt),
   };
 }
 
@@ -222,5 +234,6 @@ export function gradingFields(params: AnalyzeTurnParams, key: Side, g: SideGradi
     ...(g.tier ? { tier: g.tier } : {}),
     ...(g.sacrificed && g.sack ? { sacrifice: g.feedVerified ? { ...g.sack, verified: true } : g.sack } : {}),
     ...(g.sensitivity ? { sensitivity: g.sensitivity } : {}),
+    ...(g.guess ? { guess: g.guess } : {}),
   };
 }

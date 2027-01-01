@@ -150,6 +150,8 @@ export interface SideAnalysis {
   choiceCount?: number;
   /** The verdict hinges on a guessed item: with another the regret lands softer; `tier` is that band. */
   sensitivity?: { species: string; alternatives: { item: string; tier: VerdictTier | 'none' }[] };
+  /** The grade `tier` taken back: it falls without these guessed moves, the one it rests on most first. */
+  guess?: { moves: { species: string; move: string }[]; tier: VerdictTier };
   /** Ranked options within an inaccuracy of best (both sides at BREADTH_MIN_OPTIONS make an open turn). */
   viableCount?: number;
   /**

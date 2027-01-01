@@ -204,6 +204,10 @@ The pairs of moves a doubles search reads for each side at the turn it analyzes:
 
 ### Turn verdicts
 
+**Unseen move**:
+A move of the graded side that the app guessed and the log never shows (`guessedMoves`). A move the log shows on a later turn, a team sheet or an edit is known, and so is a move that at least 95 % of the species' players run. A grade that falls without the unseen moves is taken back, and the record names it (`guess` on `SideAnalysis`).
+_Avoid_: hidden move, unknown move
+
 **Safe line**:
 The choice with the best worst case on a turn (`side.safe`). The card calls its worst case the guarantee and compares the played choice with it; "safe" does not mean "better". The worst case is the lowest cell of the choice's row in the matrix dialog; in doubles it can sit below the table, when the floor names an added answer that the dialog says it does not list.
 
