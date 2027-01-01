@@ -171,7 +171,7 @@ class LuckSearch {
     const after = path[path.length - 1].turn.battle;
     if (after.ended) {
       if (!wonBy(after, this.request.side)) return;
-      const exact = exactChance(path, plays => { this.meter.turns += plays; });
+      const exact = exactChance(path, this.request.side, plays => { this.meter.turns += plays; });
       if (exact >= this.floor) this.queue.push({ bound: exact, final: true, path });
       return;
     }

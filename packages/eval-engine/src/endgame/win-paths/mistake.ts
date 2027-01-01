@@ -156,7 +156,7 @@ class MistakeSearch {
       }
     }
     if (!wonBy(path[path.length - 1].turn.battle, this.side)) return null;
-    return { path, chance: exactChance(path, plays => { this.meter.turns += plays; }) };
+    return { path, chance: exactChance(path, this.side, plays => { this.meter.turns += plays; }) };
   }
 }
 
