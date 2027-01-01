@@ -1,6 +1,7 @@
 import type { RulesDex } from './rules-dex.ts';
 import type { PokemonSetAssumption } from './smogon/sets-lookup.ts';
-import { filledSlots, slotMoveKey, slotOrderedMoves } from './team/move-slots.ts';
+import type { UsageProbability } from './smogon/stats-types.ts';
+import { filledSlots, playedOptions, slotMoveKey, slotOrderedMoves } from './team/move-slots.ts';
 import { fillsOpenMove } from './team/open-moves.ts';
 import type { OpenMove } from './types.ts';
 
@@ -153,7 +154,7 @@ function bestCandidate(
   return best;
 }
 
-/** The coherent-set pick: the best-fitting curated set, or null below the floor (fit under the revealed-move count). */
+/** The best-fitting curated set, its move slots as listed, or null below the floor (fit under the revealed moves). */
 export function selectCuratedSet(
   candidates: PokemonSetAssumption[],
   evidence: CuratedEvidence,
@@ -161,10 +162,10 @@ export function selectCuratedSet(
   const best = bestCandidate(candidates, evidence, true);
   const unruled = bestCandidate(candidates, evidence, false);
   if (!best) {
-    const replaced = unruled ? withItemAfterRuleOut(withSlotsResolved(unruled, evidence), unruled, evidence) : null;
+    const replaced = unruled ? withItemAfterRuleOut(unruled, unruled, evidence) : null;
     return replaced?.itemReplaced ? replaced : null;
   }
-  const resolved = withItemSlotResolved(withSlotsResolved(best, evidence), evidence);
+  const resolved = withItemSlotResolved(best, evidence);
   return unruled && unruled !== best ? withItemAfterRuleOut(resolved, unruled, evidence) : resolved;
 }
 
@@ -179,6 +180,18 @@ function withItemAfterRuleOut(
   const why = replacement === evidence.guessedItem ? `${replacement} guessed from the log` : 'most used other item';
   const listed = (unruled.item?.options ?? [unruled.item?.value]).join(' and ');
   return { ...set, item: { value: replacement, sourceDetail: `${listed} ruled out, ${why}` }, itemReplaced: true };
+}
+
+/** The published moves a body is offered: the chosen set's in offer order, or, with none, the first set's slots. */
+export function publishedOffers(
+  dex: RulesDex, curated: CuratedSetAssumption | null, first: PokemonSetAssumption | undefined, seen: readonly string[],
+  usageSet: { moves: UsageProbability[] } | null, usageTail: readonly UsageProbability[],
+): { chosen: PokemonSetAssumption['moves']; fallback: PokemonSetAssumption['moves'] } {
+  const seenKeys = new Set(seen.map(name => slotMoveKey(dex, name)));
+  const usage = [...(usageSet?.moves ?? []), ...usageTail];
+  return curated
+    ? { chosen: slotOrderedMoves(dex, curated.moves, seenKeys, usage), fallback: [] }
+    : { chosen: [], fallback: playedOptions(dex, first?.moves ?? [], seenKeys, usage) };
 }
 
 /** The IVs the build plays from the published sets: the chosen set's, else the marginal set's; one rule for both. */
@@ -202,11 +215,6 @@ function withItemSlotResolved(set: PokemonSetAssumption, evidence: CuratedEviden
   const played = options.find(option => itemId(option) === evidence.revealedItem)
     ?? options.find(option => !evidence.ruledOutItems.includes(itemId(option)));
   return !played || played === set.item.value ? set : { ...set, item: { ...set.item, value: played } };
-}
-
-function withSlotsResolved(set: PokemonSetAssumption, evidence: CuratedEvidence): PokemonSetAssumption {
-  const moves = slotOrderedMoves(evidence.dex, set.moves, new Set(evidence.revealedMoves.map(name => slotMoveKey(evidence.dex, name))));
-  return moves === set.moves ? set : { ...set, moves };
 }
 
 interface DamagingKeeps {

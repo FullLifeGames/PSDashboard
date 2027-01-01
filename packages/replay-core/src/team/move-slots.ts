@@ -1,8 +1,7 @@
 import type { RulesDex } from '../rules-dex.ts';
 import type { SetAssumption } from '../smogon/sets-lookup.ts';
+import type { UsageProbability } from '../smogon/stats-types.ts';
 import { toId } from '../ids.ts';
-
-// A Smogon set lists a slot as one move or as its options ("Heat Wave / Hidden Power Ice"); a slot holds one move.
 
 /** The key a move fills a slot with: every typed Hidden Power answers a typeless one (logs before gen 8 show none). */
 export function slotMoveKey(dex: RulesDex, name: string): string {
@@ -34,21 +33,57 @@ export function filledSlots(dex: RulesDex, moves: SetAssumption[], revealedKeys:
   return new Set(holder.keys());
 }
 
-// A filled slot with options drops out: the seen move already heads the pool.
-/** The set's moves in the build's offer order: fixed moves, open slots' first unseen options, then their others. */
-export function slotOrderedMoves(dex: RulesDex, moves: SetAssumption[], revealedKeys: ReadonlySet<string>): SetAssumption[] {
-  if (!moves.some(move => (move.options?.length ?? 0) > 1)) return moves;
+function keyShares(dex: RulesDex, usage: readonly UsageProbability[]): Map<string, number> {
+  const shares = new Map<string, number>();
+  for (const move of usage) {
+    const key = slotMoveKey(dex, move.value);
+    shares.set(key, (shares.get(key) ?? 0) + move.probability);
+  }
+  return shares;
+}
+
+function openOptions(
+  dex: RulesDex, moves: SetAssumption[], revealedKeys: ReadonlySet<string>, usage: readonly UsageProbability[],
+): Map<number, string[]> {
+  const open = new Map<number, string[]>();
+  if (!moves.some(move => (move.options?.length ?? 0) > 1)) return open;
   const filled = filledSlots(dex, moves, revealedKeys);
-  const fixed: SetAssumption[] = [];
-  const open: SetAssumption[][] = [];
+  const shares = keyShares(dex, usage);
+  const share = (name: string) => shares.get(slotMoveKey(dex, name)) ?? 0;
+  const taken = new Set(moves.filter(move => (move.options?.length ?? 0) <= 1).map(move => slotMoveKey(dex, move.value)));
   moves.forEach((move, index) => {
-    const options = move.options ?? [move.value];
-    if (options.length <= 1) fixed.push(move);
-    else if (!filled.has(index)) {
-      open.push(options.filter(option => !revealedKeys.has(slotMoveKey(dex, option)))
-        .map(value => ({ value, sourceDetail: move.sourceDetail })));
+    if ((move.options?.length ?? 0) <= 1 || filled.has(index)) return;
+    const ranked = move.options!.filter(option => !revealedKeys.has(slotMoveKey(dex, option))).sort((a, b) => share(b) - share(a));
+    const head = usage.length > 0 ? ranked.find(option => !taken.has(slotMoveKey(dex, option))) : undefined;
+    if (head) {
+      ranked.splice(ranked.indexOf(head), 1);
+      ranked.unshift(head);
+      taken.add(slotMoveKey(dex, head));
     }
+    open.set(index, ranked);
   });
-  return [...fixed, ...open.map(options => options[0]), ...open.flatMap(options => options.slice(1))]
+  return open;
+}
+
+/** The set's slots in place, each open one holding the option the species plays most. */
+export function playedOptions(
+  dex: RulesDex, moves: SetAssumption[], revealedKeys: ReadonlySet<string>, usage: readonly UsageProbability[],
+): SetAssumption[] {
+  const open = openOptions(dex, moves, revealedKeys, usage);
+  return moves.map((move, index) => {
+    const value = open.get(index)?.[0];
+    return value === undefined ? move : { ...move, value };
+  });
+}
+
+/** The build's offer order: fixed moves, each open slot's most played unseen option (`usage`), then their others. */
+export function slotOrderedMoves(
+  dex: RulesDex, moves: SetAssumption[], revealedKeys: ReadonlySet<string>, usage: readonly UsageProbability[] = [],
+): SetAssumption[] {
+  if (!moves.some(move => (move.options?.length ?? 0) > 1)) return moves;
+  const open = openOptions(dex, moves, revealedKeys, usage);
+  const fixed = moves.filter(move => (move.options?.length ?? 0) <= 1);
+  const slots = [...open].map(([index, options]) => options.map(value => ({ value, sourceDetail: moves[index].sourceDetail })));
+  return [...fixed, ...slots.map(options => options[0]), ...slots.flatMap(options => options.slice(1))]
     .filter((move): move is SetAssumption => move !== undefined);
 }

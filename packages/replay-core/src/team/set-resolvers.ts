@@ -5,7 +5,7 @@ import { getSpeciesSetAssumption, type SmogonSetAssumptions } from '../smogon/se
 import {
   editedNatureOf, getItemUsageStats, getSpeciesUsageSet, spreadOfNature, usageSpreadOfNature,
 } from '../smogon/usage-lookup.ts';
-import { applyCoherenceVetoes, itemFromChosenSet, publishedIvs, selectCuratedSet, type MoveCandidate } from '../set-coherence.ts';
+import { applyCoherenceVetoes, itemFromChosenSet, publishedIvs, publishedOffers, selectCuratedSet, type MoveCandidate } from '../set-coherence.ts';
 import { itemSetValue } from '../team-info.ts';
 import type { SpreadCandidate } from '../spread-inference.ts';
 import type { KnowledgeSource, PokemonEvs, RevealedPokemonInfo } from '../types.ts';
@@ -189,10 +189,11 @@ export function assembleMoves(
   };
   const known = info.moves.filter(move => move.source === 'revealed' || move.source === 'manual');
   for (const move of known) offer(move.name, { guessed: false });
+  const published = publishedOffers(dex, curated, smogonSet, known.map(move => move.name), usageSet, usageTail);
   const tailKeys = new Set(usageTail.map(fill => slotMoveKey(dex, fill.value)));
-  for (const fill of curated?.moves ?? []) offer(fill.value, { guessed: true, fromSet: true });
+  for (const fill of published.chosen) offer(fill.value, { guessed: true, fromSet: true });
   for (const move of info.moves) offer(move.name, { guessed: true, tail: tailKeys.has(slotMoveKey(dex, move.name)) || undefined });
-  const fills = [...(usageSet?.moves ?? []), ...(curated ? [] : (smogonSet?.moves ?? []))];
+  const fills = [...(usageSet?.moves ?? []), ...published.fallback];
   for (const fill of fills) offer(fill.value, { guessed: true });
   for (const fill of usageTail) offer(fill.value, { guessed: true, tail: true });
   const assemble = (candidates: MoveCandidate[]) =>

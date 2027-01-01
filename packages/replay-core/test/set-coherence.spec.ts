@@ -1,3 +1,4 @@
+import './champions-mod';
 import { test, expect, describe } from 'vitest';
 import { applyCoherenceVetoes, selectCuratedSet, type CuratedEvidence, type MoveCandidate } from '../src/set-coherence';
 import type { PokemonSetAssumption, SmogonSetAssumptions } from '../src/smogon/sets-lookup';
@@ -7,6 +8,7 @@ import { enrichTeamInfo } from '../src/team-info';
 import { buildTeamsFromReplay } from '../src/team-builder';
 import type { PokemonUsageStats, SmogonUsageStats } from '../src/smogon/stats-types';
 import { toId } from '../src/ids';
+import { slotMoveKey, slotOrderedMoves } from '../src/team/move-slots';
 
 const guessed = (name: string): MoveCandidate => ({ name, guessed: true });
 const revealed = (name: string): MoveCandidate => ({ name, guessed: false });
@@ -226,11 +228,12 @@ describe('coherent-set selection', () => {
     ...(item ? { item: { value: item, sourceDetail: 't' } } : {}),
   });
   const pivot = () => slotted(['Hurricane', ['Heat Wave', 'Hidden Power Ice'], 'Knock Off', 'U-turn'], 'Assault Vest');
-  const values = (picked: PokemonSetAssumption | null) => picked?.moves.map(move => move.value);
+  const values = (picked: PokemonSetAssumption | null, seen: string[]) =>
+    slotOrderedMoves(rulesDex(9), picked!.moves, new Set(seen.map(name => slotMoveKey(rulesDex(9), name)))).map(move => move.value);
 
   test('a revealed option fills its slot: the fixed Knock Off stays, Heat Wave goes', () => {
     const picked = selectCuratedSet([pivot()], evidence({ revealedMoves: ['uturn', 'hiddenpowerice', 'hurricane'] }));
-    expect(values(picked)).toEqual(['Hurricane', 'Knock Off', 'U-turn']);
+    expect(values(picked, ['uturn', 'hiddenpowerice', 'hurricane'])).toEqual(['Hurricane', 'Knock Off', 'U-turn']);
   });
 
   test('a revealed second option counts toward the fit like a first option', () => {
@@ -242,12 +245,12 @@ describe('coherent-set selection', () => {
   test('a revealed typeless Hidden Power fills a typed Hidden Power option', () => {
     // Logs before gen 8 show "Hidden Power" without its type.
     const picked = selectCuratedSet([pivot()], evidence({ revealedMoves: ['hiddenpower'] }));
-    expect(values(picked)).toEqual(['Hurricane', 'Knock Off', 'U-turn']);
+    expect(values(picked, ['hiddenpower'])).toEqual(['Hurricane', 'Knock Off', 'U-turn']);
   });
 
   test('fixed moves come before the open slots, first options before the others', () => {
     const picked = selectCuratedSet([pivot()], evidence({ revealedMoves: ['hurricane'] }));
-    expect(values(picked)).toEqual(['Hurricane', 'Knock Off', 'U-turn', 'Heat Wave', 'Hidden Power Ice']);
+    expect(values(picked, ['hurricane'])).toEqual(['Hurricane', 'Knock Off', 'U-turn', 'Heat Wave', 'Hidden Power Ice']);
   });
 
   test('two revealed options of one slot fill it once (573756 Toxapex: "The Pex" cannot hold both Toxic and Haze)', () => {
@@ -256,8 +259,8 @@ describe('coherent-set selection', () => {
     const spdef = toxapex([['Knock Off', 'Scald', 'Poison Jab'], ['Toxic', 'Knock Off'], ['Haze', 'Light Screen'], 'Recover'], 'Black Sludge');
     const picked = selectCuratedSet([pex, spdef], evidence({ revealedMoves: ['toxic', 'knockoff', 'haze', 'recover'] }));
     expect(picked?.item?.value).toBe('Black Sludge');
-    expect(values(picked)).toEqual(['Recover']);
-    expect(values(selectCuratedSet([pex], evidence({ revealedMoves: ['knockoff'] }))))
+    expect(values(picked, ['toxic', 'knockoff', 'haze', 'recover'])).toEqual(['Recover']);
+    expect(values(selectCuratedSet([pex], evidence({ revealedMoves: ['knockoff'] })), ['knockoff']))
       .toEqual(['Recover', 'Scald', 'Toxic', 'Poison Jab', 'Haze']);
   });
 
@@ -447,5 +450,90 @@ describe('set-provenance', () => {
       const built = buildTeamsFromReplay(log, { p2Info, usageStats: jirachiStats, setAssumptions: sets('Choice Scarf') }).p2Team;
       expect(built.find(set => set.species === 'Jirachi')!.moves).toContain('Healing Wish');
     });
+  });
+});
+
+describe('a slot with options takes the one the species plays most', () => {
+  type Slot = string | string[];
+  const usageFor = (species: string, moves: [string, number][], format: string): SmogonUsageStats => ({
+    format, month: 'm', source: 's', pokemon: moves.length === 0 ? {} : { [toId(species)]: {
+      species, rawCount: 1000, abilities: [], spreads: [], items: [],
+      moves: moves.map(([value, probability]) => ({ value, probability, sourceDetail: 'u' })),
+    } },
+  });
+  const publishedFor = (species: string, moves: Slot[], format: string, item = 'Choice Specs'): SmogonSetAssumptions => ({
+    format, source: 's', pokemon: { [toId(species)]: {
+      species, sourceDetail: 's', item: { value: item, sourceDetail: 's' },
+      moves: moves.map(slot => Array.isArray(slot) ? { value: slot[0], sourceDetail: 's', options: slot } : { value: slot, sourceDetail: 's' }),
+    } },
+  });
+  const game = (species: string, seen: string[], { doubles: two = false, tier = 'test' } = {}) => [
+    '|player|p1|Alice|', '|player|p2|Bob|', ...(two ? ['|gametype|doubles'] : []), '|gen|9', `|tier|${tier}`,
+    '|poke|p1|Skarmory|item', ...(two ? ['|poke|p1|Blissey|item'] : []), `|poke|p2|${species}|item`,
+    ...(two ? ['|poke|p2|Incineroar|item'] : []), '|start',
+    '|switch|p1a: Skarmory|Skarmory|100/100', ...(two ? ['|switch|p1b: Blissey|Blissey|100/100'] : []),
+    `|switch|p2a: Mon|${species}|100/100`, ...(two ? ['|switch|p2b: Cat|Incineroar|100/100'] : []),
+    ...seen.flatMap((move, index) => [`|turn|${index + 1}`, `|switch|p2a: Mon|${species}|100/100`, `|move|p2a: Mon|${move}|p1a: Skarmory`]),
+  ].join('\n');
+  function moves(log: string, species: string, usageStats: SmogonUsageStats, setAssumptions: SmogonSetAssumptions) {
+    const p2Info = enrichTeamInfo(inferOpponentTeam(log, 'p2'), usageStats, setAssumptions);
+    const sorted = (list: string[]) => [...list].sort();
+    const built = (info?: typeof p2Info) => sorted(buildTeamsFromReplay(log, { p2Info: info, usageStats, setAssumptions })
+      .p2Team.find(set => set.species === species)!.moves);
+    const app = built(p2Info);
+    expect(built()).toEqual(app);
+    expect(sorted(p2Info.pokemon.find(mon => mon.species === species)!.moves.map(move => move.name))).toEqual(app);
+    return app;
+  }
+
+  const valiant: Slot[] = ['Moonblast', 'Shadow Ball', ['Trick', 'Vacuum Wave'], 'Thunderbolt'];
+  const played: [string, number][] = [['Moonblast', 0.9], ['Shadow Ball', 0.5], ['Thunderbolt', 0.4], ['Vacuum Wave', 0.23], ['Trick', 0.05]];
+  const singlesValiant = (seen: string[], usage: [string, number][], slots = valiant) => moves(
+    game('Iron Valiant', seen), 'Iron Valiant', usageFor('Iron Valiant', usage, 'gen9ou'), publishedFor('Iron Valiant', slots, 'gen9ou'));
+  const withFourth = (move: string) => ['Moonblast', 'Shadow Ball', 'Thunderbolt', move].sort();
+
+  test('singles: Iron Valiant\'s published "Trick / Vacuum Wave" builds Vacuum Wave', () => {
+    expect(singlesValiant(['Thunderbolt', 'Moonblast'], played)).toEqual(withFourth('Vacuum Wave'));
+  });
+
+  test('a tie and a species without usage keep the published order; a revealed option still wins', () => {
+    const tie: [string, number][] = [['Moonblast', 0.9], ['Vacuum Wave', 0.2], ['Trick', 0.2]];
+    expect(singlesValiant(['Thunderbolt', 'Moonblast'], tie)).toEqual(withFourth('Trick'));
+    expect(singlesValiant(['Thunderbolt', 'Moonblast'], [])).toEqual(withFourth('Trick'));
+    expect(singlesValiant(['Thunderbolt', 'Trick'], played)).toEqual(withFourth('Trick'));
+  });
+
+  test('a slot whose most played option another slot holds takes its own next', () => {
+    const shared: Slot[] = ['Moonblast', ['Shadow Ball', 'Trick'], ['Shadow Ball', 'Vacuum Wave'], 'Thunderbolt'];
+    expect(singlesValiant(['Thunderbolt', 'Moonblast'], played, shared)).toEqual(withFourth('Vacuum Wave'));
+  });
+
+  test('a typed Hidden Power option counts the share of every Hidden Power', () => {
+    const slots: Slot[] = ['Moonblast', 'Shadow Ball', ['Vacuum Wave', 'Hidden Power Ice'], 'Thunderbolt'];
+    const usage: [string, number][] = [['Moonblast', 0.9], ['Vacuum Wave', 0.23], ['Hidden Power Ice', 0.15], ['Hidden Power Fire', 0.15]];
+    expect(singlesValiant(['Thunderbolt', 'Moonblast'], usage, slots)).toEqual(withFourth('Hidden Power Ice'));
+  });
+
+  test('a set that fits no shown move offers the most played option past the first ten usage moves', () => {
+    const struck = ['Agility', 'Calm Mind', 'Encore', 'Protect', 'Reflect', 'Substitute', 'Swords Dance', 'Taunt'];
+    const usage: [string, number][] = [['Psyshock', 0.9], ['Dazzling Gleam', 0.8], ...struck.map((name): [string, number] => [name, 0.5]),
+      ['Vacuum Wave', 0.23], ['Trick', 0.05]];
+    const slots: Slot[] = [['Trick', 'Vacuum Wave'], 'Moonblast', 'Shadow Ball', 'Thunderbolt'];
+    expect(singlesValiant(['Psyshock', 'Dazzling Gleam'], usage, slots))
+      .toEqual(['Dazzling Gleam', 'Psyshock', 'Shadow Ball', 'Vacuum Wave']);
+  });
+
+  test('doubles: Tornadus\' "Taunt / Rain Dance" builds the more played Rain Dance', () => {
+    const slots: Slot[] = ['Bleakwind Storm', 'Tailwind', ['Taunt', 'Rain Dance'], 'Protect'];
+    const usage = usageFor('Tornadus', [['Bleakwind Storm', 0.9], ['Tailwind', 0.8], ['Protect', 0.6], ['Rain Dance', 0.5], ['Taunt', 0.2]], 'gen9doublesou');
+    expect(moves(game('Tornadus', ['Bleakwind Storm'], { doubles: true }), 'Tornadus', usage,
+      publishedFor('Tornadus', slots, 'gen9doublesou', 'Covert Cloak'))).toEqual(['Bleakwind Storm', 'Protect', 'Rain Dance', 'Tailwind']);
+  });
+
+  test('Champions: Garchomp\'s "Stone Edge / Rock Slide" builds the more played Rock Slide', () => {
+    const slots: Slot[] = ['Earthquake', 'Dragon Claw', ['Stone Edge', 'Rock Slide'], 'Protect'];
+    const usage = usageFor('Garchomp', [['Earthquake', 0.9], ['Dragon Claw', 0.8], ['Protect', 0.6], ['Rock Slide', 0.5], ['Stone Edge', 0.1]], 'gen9championsou');
+    expect(moves(game('Garchomp', ['Earthquake'], { tier: '[Gen 9 Champions] OU' }), 'Garchomp', usage,
+      publishedFor('Garchomp', slots, 'gen9championsou', 'Life Orb'))).toEqual(['Dragon Claw', 'Earthquake', 'Protect', 'Rock Slide']);
   });
 });
