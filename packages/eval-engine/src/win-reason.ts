@@ -244,6 +244,7 @@ function factorCandidates(
   args: WinPathArgs,
   punished: { p1: number; p2: number },
   readsSize: number,
+  fullDecisions: number,
   grind: Grind | null,
 ): { factor: WinPath['factor']; size: number }[] {
   const { winner, playedTracking } = args;
@@ -254,7 +255,7 @@ function factorCandidates(
   if (playedTracking && punished[loser] - punished[winner] >= WIN_PATH_FLOOR) {
     candidates.push({ factor: 'decisions', size: punished[loser] - punished[winner] });
   }
-  if (playedTracking && readsSize >= WIN_PATH_FLOOR) candidates.push({ factor: 'reads', size: readsSize });
+  if (playedTracking && readsSize >= Math.max(WIN_PATH_FLOOR, fullDecisions)) candidates.push({ factor: 'reads', size: readsSize });
   if (luck >= LUCK_TOTAL_THRESHOLD && rollsBehind(args.chanceTotal, args.diceAnchor, args.chanceSplit)) {
     candidates.push({ factor: 'variance', size: luck });
   }
@@ -271,11 +272,14 @@ export function winPathFor(args: WinPathArgs): WinPathResult | null {
     p1: known.reduce((sum, analysis) => sum + punishedRegret(analysis.p1), 0),
     p2: known.reduce((sum, analysis) => sum + punishedRegret(analysis.p2), 0),
   };
+  const takenBack = (side: Side) => known.reduce((sum, { [side]: record }) =>
+    sum + (record.guess ? record.guess.regret - punishedRegret(record) : 0), 0);
+  const fullDecisions = punished[loser] + takenBack(loser) - punished[winner] - takenBack(winner);
   const reads = paidReads(known, winner);
   const readsSize = reads.reduce((sum, read) => sum + read.payoff, 0);
   const grind = grindFor(known, args.series, args.boundary, winner);
 
-  const top = factorCandidates(args, punished, readsSize, grind)
+  const top = factorCandidates(args, punished, readsSize, fullDecisions, grind)
     .reduce((best, entry) => (entry.size > best.size ? entry : best),
       { factor: null as WinPath['factor'] | null, size: -Infinity });
   if (top.factor === null || (top.factor === 'decisions' && seedsSpoken)) return null;

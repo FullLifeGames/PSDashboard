@@ -2,7 +2,7 @@ import type { SideAnalysis, TurnAnalysis } from '../analysis.ts';
 import { chanceRolled } from '../turn-analysis/luck.ts';
 import { lostGround } from '../turn-analysis/risk.ts';
 import {
-  forcedClause, heldRiskNote, inaccuracyClause, readCreditClause, sackClause, sensitivityClause, streakClause, unansweredClause,
+  forcedClause, guessClause, heldRiskNote, inaccuracyClause, readCreditClause, sackClause, sensitivityClause, streakClause, unansweredClause,
 } from './clauses.ts';
 
 type PlayerNames = [string, string];
@@ -41,6 +41,7 @@ export function rideAlongOf(analysis: TurnAnalysis, playerNames: PlayerNames): {
       if (note?.judged) judged.push(note.judged);
       return note?.text ?? null;
     },
+    guessClause,
     forcedClause,
     (_name, side) => unansweredClause(side),
     streakClause,

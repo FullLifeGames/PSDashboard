@@ -18,10 +18,14 @@ function isGamble(params: AnalyzeTurnParams, key: Side, side: SideAnalysis, tier
     && params.playedOutcome !== null;
 }
 
+const badGrade = (tier: SideAnalysis['tier']): boolean => tier === 'mistake' || tier === 'blunder';
+
+const fullGrade = (side: SideAnalysis) => side.guess?.tier ?? side.tier;
+
 // An inaccuracy that gave up floor, from a not-yet-lost position, can earn the paid-off credit as a gamble does.
 function isInaccuracyRisk(params: AnalyzeTurnParams, key: Side, side: SideAnalysis): boolean {
   const ownBefore = key === 'p1' ? params.scoreBefore : -params.scoreBefore;
-  return side.tier === 'inaccuracy' && side.played !== null && side.safe !== null
+  return fullGrade(side) === 'inaccuracy' && side.played !== null && side.safe !== null
     && side.played.choice !== side.safe.choice
     && side.played.worstCase < side.safe.worstCase
     && ownBefore > -DECIDED_SCORE
@@ -74,7 +78,7 @@ function quietReadShape(params: AnalyzeTurnParams, key: Side, played: RankedChoi
 
 function markQuietRead(params: AnalyzeTurnParams, key: Side, side: SideAnalysis): void {
   const { played, safe } = side;
-  if (side.tier || !played || !safe || params.playedOutcome === null || side.regret === null) return;
+  if (fullGrade(side) || !played || !safe || params.playedOutcome === null || side.regret === null) return;
   if (!quietReadShape(params, key, played, safe)) return;
   const immediate = bestWindowPayoff([params.playedOutcome], key, safe.worstCase).payoff;
   if (immediate === null || immediate < side.regret + RISK_PAYOFF_MARGIN) return;
@@ -94,7 +98,7 @@ function readMatches(read: ReadRecommendation | null | undefined, played: Ranked
 /** Marks the side's risk fields in place (riskPayoff, riskPayoffTurn, riskPaidOff, riskUnpunished, riskWasRead). */
 export function markRisk(params: AnalyzeTurnParams, key: Side, side: SideAnalysis, opponent: SideAnalysis): void {
   if (side.sacrifice || standsIn(side)) return;
-  const tiered = side.tier === 'mistake' || side.tier === 'blunder';
+  const tiered = badGrade(fullGrade(side));
   const gamble = isGamble(params, key, side, tiered) || isInaccuracyRisk(params, key, side);
   if (!tiered && !gamble) {
     markQuietRead(params, key, side);
@@ -103,12 +107,12 @@ export function markRisk(params: AnalyzeTurnParams, key: Side, side: SideAnalysi
   if (!side.played?.punishedBy || !opponent.played) return;
   if (opponent.played.label === side.played.punishedBy) return;
   if (bookRiskPayoff(params, key, side, tiered)) return;
-  if (!tiered) return;
+  if (!badTier(side) || !side.safe) return;
   side.riskUnpunished = true;
   if (readMatches(params.reads?.[key], side.played)) side.riskWasRead = true;
 }
 
-const badTier = (side: SideAnalysis): boolean => side.tier === 'mistake' || side.tier === 'blunder';
+const badTier = (side: SideAnalysis): boolean => badGrade(side.tier);
 
 // null when nothing crossed a blame threshold; an inaccuracy, softened verdict or paid-off read is no decision problem.
 function culpritAttribution(p1: SideAnalysis, p2: SideAnalysis): TurnAttribution | null {

@@ -73,10 +73,17 @@ interface GradedRows {
   noChoice: NoChoiceSlot[];
 }
 
+interface Recheck {
+  regret: number;
+  moves: GuessedMoves;
+  better: RankedChoice;
+  rows: ReadonlySet<string>;
+}
+
 /** The side's regret once every row with a guessed move leaves the turn's table; null where no row leaves. */
 export function regretWithoutGuesses(
   params: AnalyzeTurnParams, key: Side, { options, played, best, noChoice }: GradedRows,
-): { regret: number; moves: GuessedMoves } | null {
+): Recheck | null {
   const slots = params.guessedMoves?.[key] ?? [];
   const rules = rulesOfActives(params.actives);
   const matrix = params.result.matrix;
@@ -98,5 +105,8 @@ export function regretWithoutGuesses(
   const playedEv = left.find(option => option.choice === played.choice)?.ev;
   const reference = referenceRow(left, played, noChoice);
   if (playedEv === undefined || !reference) return null;
-  return { regret: Math.max(0, reference.ev - playedEv), moves: namedGuesses(guesses, removed, table, best) };
+  return {
+    regret: Math.max(0, reference.ev - playedEv), moves: namedGuesses(guesses, removed, table, best),
+    better: reference, rows: new Set(removed.map(row => table.choices[row])),
+  };
 }

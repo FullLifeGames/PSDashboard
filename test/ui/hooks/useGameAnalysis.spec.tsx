@@ -123,7 +123,7 @@ describe('a grade that rests on a guessed move', () => {
     const { result, rerender } = renderHook((next: Inputs) => useGameAnalysis(next), { initialProps: props });
     expect(result.current.turnAnalysis?.p1.tier).toBe(tier);
     rerender({ ...props, guessedMoves: { p1: [{ species, moves: [guessed] }], p2: [] } });
-    const guess = { tier, moves: [{ species, move }] };
+    const guess = { tier, regret: expect.any(Number), moves: [{ species, move }] };
     expect(result.current.turnAnalysis?.p1).toMatchObject({ regret: 0, guess });
     expect(result.current.turnAnalysis?.p1.tier).toBeUndefined();
     expect(result.current.gameAnalyses?.[0]?.p1.guess).toEqual(guess);

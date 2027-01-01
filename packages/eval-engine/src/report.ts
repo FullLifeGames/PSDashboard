@@ -95,7 +95,8 @@ function accuracyFor(
   const entries = graded.map(analysis => {
     const sideAnalysis = analysis[side];
     const toWin = (value: number) => winPercent(value) / 100;
-    const deltaWin = Math.max(0, toWin(sideAnalysis.best!.ev) - toWin(sideAnalysis.played!.ev));
+    const better = sideAnalysis.guess ? sideAnalysis.played!.ev + sideAnalysis.regret! : sideAnalysis.best!.ev;
+    const deltaWin = Math.max(0, toWin(better) - toWin(sideAnalysis.played!.ev));
     const accuracy = Math.max(0, Math.min(100,
       103.1668 * Math.exp(-0.04354 * (100 * deltaWin)) - 3.1669));
     const window = [series[analysis.turn - 1], series[analysis.turn], series[analysis.turn + 1]]

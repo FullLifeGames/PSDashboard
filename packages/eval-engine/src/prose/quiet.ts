@@ -25,6 +25,8 @@ export function hintShown(analysis: TurnAnalysis): boolean {
   return [analysis.p1, analysis.p2].some(side => side.hindsightRead?.shown === true && !!side.hindsightRead.line);
 }
 
+export const restsOnGuess = (analysis: TurnAnalysis): boolean => !!(analysis.p1.guess ?? analysis.p2.guess);
+
 const gradedMistake = (analysis: TurnAnalysis): boolean =>
   [analysis.p1, analysis.p2].some(side => side.tier === 'mistake' || side.tier === 'blunder');
 
@@ -38,8 +40,9 @@ export function quietVoiceOf(analysis: TurnAnalysis, othersSpeak: boolean, judge
 export function quietSentence(analysis: TurnAnalysis, voice: QuietVoice, playerNames: [string, string]): string | null {
   const mover = onlyMoverBest(analysis, playerNames);
   const both = playedBest(analysis.p1) && playedBest(analysis.p2) && playedWhole(analysis.p1) && playedWhole(analysis.p2);
-  if (voice === 'alone') return both ? QUIET_TURN_BEST : mover ? `A quiet turn: ${mover} played the engine's preferred line.` : QUIET_TURN;
-  if (voice === 'no-mistake') return both ? BOTH_BEST : mover ? `${mover} played the engine's preferred line.` : NEITHER_MISTAKE;
+  const guessed = restsOnGuess(analysis);
+  if (voice === 'alone') return both ? QUIET_TURN_BEST : mover ? `A quiet turn: ${mover} played the engine's preferred line.` : guessed ? null : QUIET_TURN;
+  if (voice === 'no-mistake') return both ? BOTH_BEST : mover ? `${mover} played the engine's preferred line.` : guessed ? null : NEITHER_MISTAKE;
   return null;
 }
 

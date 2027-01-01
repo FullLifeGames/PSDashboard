@@ -7,7 +7,7 @@ import { lostGround, shownAttribution, walkedInto } from './turn-analysis/risk.t
 import { caveatWords, choiceSentence, delayClause, forcedQualifier, percentBelowSure, phrase, phraseReplies, rollText } from './prose/phrases.ts';
 import { sideClause } from './prose/clauses.ts';
 import { rideAlongOf } from './prose/ride-along.ts';
-import { QUIET_TURN, hintShown, quietSentences, quietVoiceOf, type QuietVoice } from './prose/quiet.ts';
+import { QUIET_TURN, hintShown, quietSentences, restsOnGuess, quietVoiceOf, type QuietVoice } from './prose/quiet.ts';
 import type { NamedJudgement } from './prose/ride-along.ts';
 
 // Pure template composition: deterministic, sim-free, main-bundle safe.
@@ -89,14 +89,14 @@ function decisionSentences(analysis: TurnAnalysis, playerNames: PlayerNames): st
 function chanceSentences(analysis: TurnAnalysis, playerNames: PlayerNames, decided: Decided): string[] {
   const delta = analysis.chanceDelta ?? analysis.swing ?? 0;
   const toward = decided !== null && (decided.key === 'p1' ? delta > 0 : delta < 0);
+  const lead = restsOnGuess(analysis) ? 'The' : 'Both sides picked reasonable options; the';
   if (toward) {
-    return ['Both sides picked reasonable options; the swing is the decided game resolving ' +
+    return [`${lead} swing is the decided game resolving ` +
       `toward ${decided.key === 'p1' ? playerNames[0] : playerNames[1]} (${winDeltaText(delta)}).`];
   }
   const sentence = chanceRolled(analysis) === false
-    ? `Both sides picked reasonable options; the part no roll explains is ${winDeltaText(delta)}.`
-    : 'Both sides picked reasonable options; the swing came from how the turn rolled ' +
-      `(${winDeltaText(delta)}).`;
+    ? `${lead} part no roll explains is ${winDeltaText(delta)}.`
+    : `${lead} swing came from how the turn rolled (${winDeltaText(delta)}).`;
   const walked = walkedSentence(analysis, playerNames);
   return walked ? [sentence, walked] : [sentence];
 }

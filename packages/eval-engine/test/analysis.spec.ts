@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { Battle, Dex } from '@pkmn/sim';
-import { analyzeTurn, type GuessedSlot, type SideAnalysis, type AnalyzeTurnParams } from '../src/analysis';
+import { analyzeTurn, type GuessedSlot, type SideAnalysis, type AnalyzeTurnParams, type TurnAnalysis } from '../src/analysis';
+import { summarizeTurn } from '../src/summary';
 import { rankFromMatrix, toResult } from '../src/ranking/order';
 import { loadSimMods } from '../src/forward/sim-mods';
 import type { PlayedTurn } from '../src/played';
@@ -275,13 +276,17 @@ function resultOf({ side, rows, replies }: GradeTable): EvalResult {
   return result;
 }
 
-function gradeOf(table: GradeTable, guessed: GuessedSlot[] | null = table.guessed, more: Partial<AnalyzeTurnParams> = {}): SideAnalysis {
+function turnOf(table: GradeTable, guessed: GuessedSlot[] | null = table.guessed, more: Partial<AnalyzeTurnParams> = {}): TurnAnalysis {
   return analyzeTurn({
     turn: 1, result: resultOf(table), played: table.played, playedOutcome: null, scoreBefore: table.scoreBefore, scoreAfter: null,
     actives: { p1: null, p2: null, gen: table.gen, mod: table.mod },
     ...(guessed ? { guessedMoves: { p1: [], p2: [], [table.side]: guessed } } : {}), ...more,
-  })[table.side];
+  });
 }
+
+const gradeOf = (...args: Parameters<typeof turnOf>): SideAnalysis => turnOf(...args)[args[0].side];
+
+const cardOf = (...args: Parameters<typeof turnOf>): string => summarizeTurn(turnOf(...args), ['BKC', 'Foe']);
 
 const TORNADUS: GradeTable = {
   side: 'p1', gen: 6, scoreBefore: -0.019,
@@ -416,7 +421,7 @@ describe('a grade that rests on a move the app guessed', () => {
     const checked = gradeOf(table);
     expect(checked.tier).toBeUndefined();
     expect(checked.regret).toBeCloseTo(after, 2);
-    expect(checked.guess).toEqual({ tier, moves: moves.map(([species, name]) => ({ species, move: name })) });
+    expect(checked.guess).toEqual({ tier, regret: shown.regret, moves: moves.map(([species, name]) => ({ species, move: name })) });
     expect(checked.best).toEqual(shown.best);
   });
 
@@ -434,7 +439,7 @@ describe('a grade that rests on a move the app guessed', () => {
     const checked = gradeOf(VGC, [{ slot: 0, species: 'Calyrex-Shadow', moves: ['astralbarrage'] }, ...VGC.guessed]);
     expect(checked.tier).toBeUndefined();
     expect(checked.guess).toEqual({
-      tier: 'mistake', moves: [{ species: 'Calyrex-Shadow', move: 'Astral Barrage' }, { species: 'Zamazenta-Crowned', move: 'Heavy Slam' }],
+      tier: 'mistake', regret: expect.any(Number), moves: [{ species: 'Calyrex-Shadow', move: 'Astral Barrage' }, { species: 'Zamazenta-Crowned', move: 'Heavy Slam' }],
     });
   });
 
@@ -474,7 +479,7 @@ describe('a grade that rests on a move the app guessed', () => {
       guessed: [{ slot: 0, species: 'Incineroar', moves: ['throatchop'] }],
     };
     expect(gradeOf(table, null)).toMatchObject({ tier: 'mistake', noChoiceSlots: [{ slot: 1, reason: 'fell' }] });
-    expect(gradeOf(table)).toMatchObject({ regret: 0, guess: { tier: 'mistake' } });
+    expect(gradeOf(table)).toMatchObject({ regret: 0, guess: { tier: 'mistake' }, safe: gradeOf(table, null).safe });
   });
 
   test('a grade the second look already lowered falls below its regret, and never goes back above it', () => {
@@ -510,5 +515,71 @@ describe('a grade that rests on a move the app guessed', () => {
       expect(gradeOf(table, null).tier).toBe('mistake');
       expect(gradeOf(table)).toMatchObject({ regret: 0, guess: { tier: 'mistake', moves: [{ species: 'Tornadus-Therian', move: name }] } });
     }
+  });
+
+  test.each([
+    ['singles', TORNADUS, "BKC's Hidden Power Ice would be a blunder only with a move the replay never shows: Tornadus-Therian's Hurricane. That grade would rest on a guess."],
+    ['doubles', CHAMPIONS_VGC, "BKC's Flare Blitz→Indeedee-F + Protect would be a mistake only with a move the replay never shows: Sinistcha's Trick Room. That grade would rest on a guess."],
+  ] as const)('%s: the card says the grade would rest on a guess, in place of a quiet verdict', (_name, table, sentence) => {
+    const card = cardOf(table);
+    expect(card).toContain(sentence);
+    expect(card).not.toMatch(/Neither side made a mistake|A quiet turn|picked reasonable options/);
+  });
+
+  test('a chance swing beside a taken-back grade calls no option reasonable', () => {
+    const card = cardOf(TORNADUS, TORNADUS.guessed, { playedOutcome: 0, scoreAfter: -0.6 });
+    expect(card).toContain('The swing came from how the turn rolled');
+    expect(card).not.toContain('reasonable');
+  });
+
+  test.each([
+    ['singles, a pivot', 'U-turn → Heatran', "BKC's U-turn → Heatran would be"],
+    ['singles, a switch', '→ Klefki', 'BKC switching to Klefki would be'],
+    ['doubles, a pair with a switch', 'Heat Wave + → Incineroar', 'BKC playing Heat Wave and switching to Incineroar would be'],
+  ])('%s: the guess sentence names the click', (_name, label, words) => {
+    const turn = turnOf(TORNADUS);
+    const named = { ...turn, p1: { ...turn.p1, played: { ...turn.p1.played!, label } } };
+    expect(summarizeTurn(named, ['BKC', 'Foe'])).toContain(words);
+  });
+
+  test('two guessed moves: the card names the first as one of them', () => {
+    const card = cardOf(VGC, [{ slot: 0, species: 'Calyrex-Shadow', moves: ['astralbarrage'] }, ...VGC.guessed]);
+    expect(card).toContain("only with moves the replay never shows, such as Calyrex-Shadow's Astral Barrage.");
+  });
+
+  const STILL_A_MISTAKE: GradeTable = { ...PIVOT, rows: [PIVOT.rows[0], PIVOT.rows[1], ['move stoneedge', 'Stone Edge', [0.24, 0.286, 0.236]]] };
+
+  test('a fall by one step: the better choice is no guess, its value spans the new regret, and its sentence comes first', () => {
+    const checked = gradeOf(STILL_A_MISTAKE);
+    expect(checked.best?.label).toBe('U-turn → Clefable');
+    expect(checked.best!.ev - checked.played!.ev).toBeCloseTo(checked.regret!, 6);
+    const card = cardOf(STILL_A_MISTAKE);
+    expect(card).toMatch(/safer was U-turn → Clefable.*would be a blunder only with a move the replay never shows/);
+  });
+
+  test('doubles: a safe line with a guessed move is recommended nowhere', () => {
+    expect(gradeOf(CHAMPIONS_VGC, null).safe?.label).toContain('Trick Room');
+    expect(gradeOf(CHAMPIONS_VGC).safe).toBeNull();
+    expect(cardOf(CHAMPIONS_VGC, CHAMPIONS_VGC.guessed, { playedOutcome: 0.5, scoreAfter: 0.5 })).not.toMatch(/safe [^.]*Trick Room/);
+  });
+
+  test('singles: a safe line with a guessed move is recommended nowhere', () => {
+    expect(gradeOf(TORNADUS, null).safe?.label).toBe('Hurricane');
+    expect(gradeOf(TORNADUS).safe).toBeNull();
+  });
+
+  test('singles: the hindsight line of a guessed move is silent', () => {
+    expect(gradeOf(TORNADUS, null).hindsightRead?.response).toBe('Hurricane');
+    expect(gradeOf(TORNADUS).hindsightRead).toBeUndefined();
+  });
+
+  test('doubles: the forced switch beside a guessed move is silent', () => {
+    const table: GradeTable = {
+      ...CHAMPIONS_VGC,
+      rows: [['switch 4, move trickroom', '→ Delphox + Trick Room', [0.5, 0.5, 0.5, 0.5]], ...CHAMPIONS_VGC.rows.slice(1, 2)],
+    };
+    expect(gradeOf(table, null).forcedMix?.label).toBe('→ Delphox + Trick Room');
+    expect(gradeOf(table).forcedMix).toBeUndefined();
+    expect(cardOf(table)).not.toContain('all but commits');
   });
 });

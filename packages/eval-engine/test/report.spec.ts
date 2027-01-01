@@ -238,6 +238,27 @@ describe('game report (multi-turn root cause)', () => {
     expect(report.accuracy?.p2).toBeCloseTo(100, 0);
   });
 
+  test('a taken-back grade costs no accuracy, though the better choice still stands far above the played one', () => {
+    const side = () => ({
+      playedRaw: null, played: ranked('move a', 'A', -0.8), best: ranked('move b', 'B', 0.4), safe: null, regret: 0, choiceCount: 4,
+      guess: { tier: 'blunder' as const, regret: 0.6, moves: [{ species: 'Tornadus-Therian', move: 'Hurricane' }] },
+    });
+    const report = buildGameReport([1, 2, 3, 4, 5].map(turn => mk(turn, 0.1, 0.1, { p1: side(), p2: side() })), names, 'p1');
+    expect(report.accuracy?.p1).toBeCloseTo(100, 0);
+    expect(report.misplays).toEqual([]);
+  });
+
+  test('a regret that fell with a guess crowns no reads the full table ranked below the decisions', () => {
+    const side = (over: Partial<SideAnalysis>): SideAnalysis => ({ playedRaw: null, played: null, best: null, safe: null, regret: 0, ...over });
+    const report = buildGameReport([
+      mk(1, 0.1, 0.1, { p1: side({ played: ranked('move a', 'Close Combat', 0.1), riskPaidOff: true, riskPayoff: 0.85 }) }),
+      ...[2, 3, 4, 5, 6, 7, 8].map(turn => mk(turn, 0.1, 0.1, { p2: side({ regret: 0.1 }) })),
+      mk(9, 0.1, 0.1, { p2: side({ guess: { tier: 'mistake', regret: 0.3, moves: [{ species: 'Corviknight', move: 'Defog' }] } }) }),
+    ], names, 'p1');
+    expect(report.summary).toContain('gave it away in small steps');
+    expect(report.summary).not.toContain('on reads');
+  });
+
   test('one blunder drags the harmonic mean visibly', () => {
     const perfect = () => ({
       playedRaw: null, played: ranked('move a', 'A', 0.4), best: ranked('move a', 'A', 0.4),

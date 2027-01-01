@@ -265,18 +265,36 @@ export interface SideSignals {
   streakOdds: SideAnalysis['streakOdds'];
 }
 
+type Quoted = Pick<SideSignals, 'conditional' | 'forcedMix' | 'hindsightRead' | 'predictiveRead' | 'bestNull'>;
+
+function withoutUnseenRows({ sideChoices, sideLabels }: MatrixView, rows: ReadonlySet<string>, quoted: Quoted): Quoted {
+  const unseen = (label: string) => rows.has(sideChoices?.[sideLabels?.indexOf(label) ?? -1] ?? '');
+  const { conditional, forcedMix, hindsightRead, predictiveRead, bestNull } = quoted;
+  return {
+    conditional: conditional && unseen(conditional.mixLabel) ? undefined : conditional,
+    forcedMix: forcedMix && unseen(forcedMix.label) ? undefined : forcedMix,
+    hindsightRead: hindsightRead && unseen(hindsightRead.response) ? undefined : hindsightRead,
+    predictiveRead: predictiveRead && (unseen(predictiveRead.response) || unseen(predictiveRead.over)) ? undefined : predictiveRead,
+    bestNull: bestNull?.alternative && unseen(bestNull.alternative.label) ? { ...bestNull, alternative: null } : bestNull,
+  };
+}
+
 export function signalSide(params: AnalyzeTurnParams, key: Side, g: SideGrading): SideSignals {
-  const viableCount = viableCountFor(g.best, g.options);
+  const viableCount = viableCountFor(g.unseen ? g.unseen.best : g.best, g.options);
   const view = matrixView(params, key);
   const conditional = conditionalFor(g.tier, view, g.best);
   const forcedMix = forcedMixFor(view, g.options);
-  const hindsightRead = hindsightReadFor(params, key, view, g.played, g.regret, g.noChoice);
+  const hindsightRead = hindsightReadFor(params, key, view, g.played, g.guess?.regret ?? g.regret, g.noChoice);
   const unanswered = unansweredFor(params, key, g.played, g.best);
   const { decided, nearDecided, forcedWin } = decidedSignals(params, key);
   const bestNull = bestNullFor(params, key, g.best, g.options);
   const predictiveRead = predictiveReadFor(params, key, view, g.best, bestNull);
   const streakOdds = streakFor(params, key);
-  return { viableCount, conditional, forcedMix, hindsightRead, predictiveRead, unanswered, decided, nearDecided, forcedWin, bestNull, streakOdds };
+  const quoted = { conditional, forcedMix, hindsightRead, predictiveRead, bestNull };
+  return {
+    viableCount, unanswered, decided, nearDecided, forcedWin, streakOdds,
+    ...(g.unseen ? withoutUnseenRows(view, g.unseen.rows, quoted) : quoted),
+  };
 }
 
 /** The signal half of the side record, keys in the report's order. */

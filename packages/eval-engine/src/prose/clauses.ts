@@ -244,3 +244,15 @@ export function unansweredClause(side: SideAnalysis): string | null {
   return `${side.unanswered.species} has no live answer on the other side, so any turn that ` +
     'brings it in cleanly turns a profit, and the opponent can only sacrifice into it.';
 }
+
+const TIER_WORDS = { inaccuracy: 'an inaccuracy', mistake: 'a mistake', blunder: 'a blunder' } as const;
+
+export function guessClause(name: string, side: SideAnalysis): string | null {
+  if (!side.guess || !side.played) return null;
+  const { moves, tier } = side.guess;
+  const label = side.neverActed ? null : playedLabel(side);
+  const subject = label === null ? `${name}'s turn` : splitCombinedLabel(label).some(part => part.startsWith('→ ')) ? `${name} ${phrase(label)}` : `${name}'s ${label}`;
+  const first = `${moves[0].species}'s ${moves[0].move}`;
+  const unseen = moves.length === 1 ? `a move the replay never shows: ${first}` : `moves the replay never shows, such as ${first}`;
+  return `${subject} would be ${TIER_WORDS[tier]} only with ${unseen}. That grade would rest on a guess.`;
+}

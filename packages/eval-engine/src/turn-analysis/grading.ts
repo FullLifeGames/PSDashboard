@@ -157,6 +157,7 @@ export interface SideGrading {
   feedVerified: boolean;
   sensitivity: SideAnalysis['sensitivity'];
   guess: SideAnalysis['guess'];
+  unseen?: { rows: ReadonlySet<string>; best: RankedChoice | null };
 }
 
 function rolledForTurn(params: AnalyzeTurnParams, key: Side, played: RankedChoice | null): { p1: boolean; p2: boolean } | undefined {
@@ -171,14 +172,23 @@ function rolledForTurn(params: AnalyzeTurnParams, key: Side, played: RankedChoic
 type Grade = Pick<SideGrading, 'regret' | 'tier' | 'sacrificed' | 'feedVerified' | 'sensitivity'>;
 
 function withoutGuesses(
-  params: AnalyzeTurnParams, key: Side, rows: Parameters<typeof regretWithoutGuesses>[2], grade: Grade, gradeAt: (regret: number) => Grade,
-): Grade & Pick<SideGrading, 'guess'> {
-  const stays = { ...grade, guess: undefined };
+  params: AnalyzeTurnParams, key: Side, rows: Parameters<typeof regretWithoutGuesses>[2] & { safe: RankedChoice | null },
+  grade: Grade, gradeAt: (regret: number) => Grade,
+): Grade & Pick<SideGrading, 'best' | 'safe' | 'guess' | 'unseen'> {
+  const stays = { ...grade, best: rows.best, safe: rows.safe, guess: undefined };
   if (!grade.tier || grade.regret === null) return stays;
   const recheck = regretWithoutGuesses(params, key, rows);
   if (!recheck) return stays;
-  const lower = gradeAt(Math.min(grade.regret, recheck.regret));
-  return TIER_RANK[lower.tier ?? 'none'] < TIER_RANK[grade.tier] ? { ...lower, guess: { moves: recheck.moves, tier: grade.tier } } : stays;
+  const regret = Math.min(grade.regret, recheck.regret);
+  const lower = gradeAt(regret);
+  if (TIER_RANK[lower.tier ?? 'none'] >= TIER_RANK[grade.tier]) return stays;
+  return {
+    ...lower,
+    best: lower.tier && rows.played ? { ...recheck.better, ev: rows.played.ev + regret } : rows.best,
+    safe: rows.safe && recheck.rows.has(rows.safe.choice) ? null : rows.safe,
+    guess: { moves: recheck.moves, tier: grade.tier, regret: grade.regret },
+    unseen: { rows: recheck.rows, best: rows.best },
+  };
 }
 
 export function gradeSide(params: AnalyzeTurnParams, key: Side): SideGrading {
@@ -198,8 +208,8 @@ export function gradeSide(params: AnalyzeTurnParams, key: Side): SideGrading {
     return { regret: at, sacrificed: verdict.sacrificed, feedVerified: verdict.feedVerified, ...sensitivityAcquittal(verdict.tier, params.sensitivity?.[key]) };
   };
   return {
-    playedRaw, playedSlots, played, playedPartial, neverActed, noChoice, options, best, safe, verifiedAtDepth, sack,
-    ...withoutGuesses(params, key, { options, played, best, noChoice }, gradeAt(regret), gradeAt),
+    playedRaw, playedSlots, played, playedPartial, neverActed, noChoice, options, verifiedAtDepth, sack,
+    ...withoutGuesses(params, key, { options, played, best, safe, noChoice }, gradeAt(regret), gradeAt),
   };
 }
 
