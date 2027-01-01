@@ -139,3 +139,20 @@ describe.each(SWEEP_CASES.filter(({ rules }) => rules.generation >= 3))('what st
     expect(offered(claw('1,2,3,4'), rules)).toBeNull();
   });
 });
+
+describe.each(SWEEP_CASES.filter(({ rules, mode }) => mode === 'doubles' && rules.generation >= 3))('the partner of a strike: $name', ({ rules }) => {
+  test('a partner without kill odds clicks the move whose own damage beats its attack', () => {
+    const striker = mon(rules, { species: 'Pikachu', moves: ['thunderbolt'] });
+    const partner = { ...mon(rules, { species: 'Chansey', moves: ['pound', 'seismictoss'] }), item: 'scopelens' };
+    const foes = [mon(rules, { species: 'Snorlax', moves: ['splash'] }), mon(rules, { species: 'Chansey', moves: ['splash'] })];
+    const battle = battleOf(rules.doubles!, [striker, partner], foes);
+    battle.sides[1].active[0]!.hp = 1;
+    const other = battle.sides[1].pokemon[1];
+    other.hp = 0;
+    other.fainted = true;
+    other.faint();
+    battle.sides[1].pokemonLeft--;
+    battle.sides[1].faintedThisTurn = null;
+    expect(offered(battle, rules)).toMatch(/^move thunderbolt.*, move seismictoss/);
+  });
+});

@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { Battle, Pokemon } from '@pkmn/sim';
 import { HALVING_MOVES, singleMoveFraction } from '../src/score/threat';
+import { orderByOdds } from '../src/endgame/prover-order';
+import { fingerprint } from './power-oracle';
 import { ALL_VIEWS, battleIn, mon, type SimView } from './sim-views';
 
 // The Dex gives a fixed number in `damage`; a `damageCallback` names no result, halving included.
@@ -102,6 +104,22 @@ describe('a move with its own damage reads what the simulator takes', () => {
           : view.dex.gen === 2 ? boardOf(view, id, name, 1).user.level : drawnMean(view, id, name);
         return { id, name, hp };
       }));
+    });
+
+    test('the prover tries it ahead of a weaker attack, and the read leaves the battle unchanged', () => {
+      const item = view.dex.items.get('scopelens').gen <= view.dex.gen ? 'scopelens' : '';
+      const rows = own.map(({ id }) => {
+        const team = (name: string, moves: string[], held = '') => (view.doubles ? [0, 1] : [0]).map(() => mon(name, moves, { item: held }));
+        const battle = battleIn(view, team('Chansey', [id, 'pound']), team('Snorlax', ['splash'], item));
+        const [user, target] = [battle.sides[0].active[0], battle.sides[1].active[0]];
+        const dealsMore = singleMoveFraction(user, target, id, battle) > singleMoveFraction(user, target, 'pound', battle);
+        const before = fingerprint(battle, [user, target], id);
+        const [first] = orderByOdds(battle, 'p1', ['pound', id].map(move => ({ choice: `move ${move}`, label: move })));
+        return { id, first: first.choice, dealsMore, untouched: fingerprint(battle, [user, target], id) === before };
+      });
+      expect(rows.some(row => row.dealsMore)).toBe(true);
+      expect(rows.map(({ id, first, untouched }) => ({ id, first, untouched })))
+        .toEqual(rows.map(({ id, dealsMore }) => ({ id, first: `move ${dealsMore ? id : 'pound'}`, untouched: true })));
     });
   });
 });

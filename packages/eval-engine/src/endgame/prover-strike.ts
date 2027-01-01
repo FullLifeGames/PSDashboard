@@ -8,10 +8,9 @@ import { queuePlace, type QueuePlace } from '../sim-ask/action-order.ts';
 import { searchOptions } from '../search/options.ts';
 import type { ForcedWinProof, TeraAllowance } from '../types.ts';
 import { plainDrawCount } from './children.ts';
-import { other, wonBy, type Side } from './prover-order.ts';
+import { moveScore, other, wonBy, type Side } from './prover-order.ts';
 
 // The sure strike: a move that kills the foe's last body in every roll and moves before every damaging foe move.
-// Three reads, no move list: the calculator's kill odds, the simulator's queue on a copy, the turn played on copies.
 
 interface Part { id: string; target: number | null; plain: boolean }
 
@@ -27,13 +26,6 @@ function parse(choice: string): Part[] | null {
 const damaging = (battle: Battle, reply: ChoiceOption): string[] => (parse(reply.choice) ?? []).map(part => part.id).filter(id => battle.dex.moves.get(id).category !== 'Status');
 
 const before = (own: QueuePlace, foe: QueuePlace): boolean => own.priority > foe.priority || (own.priority === foe.priority && own.speed > foe.speed);
-
-function partScore(battle: Battle, attacker: Pokemon, foeBody: Pokemon, id: string): number {
-  const event = boundaryEvent(battle, attacker, foeBody, id);
-  if (event) return 3 + event.pKill;
-  const move = battle.dex.moves.get(id);
-  return move.exists && move.basePower > 0 ? 2 + move.basePower / 1000 : 1;
-}
 
 interface Board {
   battle: Battle;
@@ -102,7 +94,8 @@ export function sureStrike(position: SimPosition, side: Side, pool: ChoiceOption
   const ranked = options.flatMap(option => {
     const parts = parse(option.choice);
     if (!parts || parts.length !== board.bodies.length || strikes(parts).length === 0) return [];
-    return [{ option, parts, score: parts.reduce((sum, part, slot) => sum + partScore(board.battle, board.bodies[slot], board.foeBody, part.id), 0) }];
+    const score = parts.reduce((sum, part, slot) => sum + moveScore(board.battle, board.bodies[slot], board.foeBody, part.id, board.bodies[slot].moves), 0);
+    return [{ option, parts, score }];
   }).sort((a, b) => b.score - a.score);
   const refused = new Set<string>();
   for (const { option, parts } of ranked) {
