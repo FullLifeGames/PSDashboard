@@ -14,7 +14,7 @@ const scanBerries = (dex: RulesDex) => dex.items.all().filter(item => item.exist
 interface Click { ident: string; move: string; ran: boolean; powered: boolean }
 
 // `[from]` marks a move the player did not click, and so does a |cant| line inside the body's own move (Sleep Talk).
-function clickOf(state: InferrerState, line: LogLine): Click | null {
+export function clickOf(state: InferrerState, line: LogLine): Click | null {
   const ran = line.cmd === 'move';
   if (!ran && line.cmd !== 'cant') return null;
   const ident = arg(line, 1);

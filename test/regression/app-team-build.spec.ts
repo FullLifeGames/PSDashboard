@@ -347,12 +347,12 @@ describe('a species the usage files list under the forme its item makes', () => 
     return new Response(JSON.stringify(file ?? {}), { status: file ? 200 : 404 });
   }) as typeof fetch;
 
-  async function guessed(formatid: string, tier: string, gen: number, team: string[]) {
+  async function guessed(formatid: string, tier: string, gen: number, team: string[], played: string[] = []) {
     const doubles = tier.includes('VGC');
     const log = [
       `|gametype|${doubles ? 'doubles' : 'singles'}`, '|player|p1|A|', '|player|p2|B|', `|gen|${gen}`, `|tier|${tier}`, '|clearpoke',
       '|poke|p1|Blissey|', ...team.map(species => `|poke|p2|${species}|`), '|teampreview', '|start', '|switch|p1a: Blissey|Blissey|100/100',
-      `|switch|p2a: ${team[0]}|${team[0]}|100/100`, ...(doubles ? [`|switch|p2b: ${team[1]}|${team[1]}|100/100`] : []), '|turn|1',
+      `|switch|p2a: ${team[0]}|${team[0]}|100/100`, ...(doubles ? [`|switch|p2b: ${team[1]}|${team[1]}|100/100`] : []), '|turn|1', ...played,
     ].join('\n');
     const usageStats = await fetchSmogonUsageStats(formatid, { fetcher });
     await loadReplayMods({ log, formatid });
@@ -382,6 +382,23 @@ describe('a species the usage files list under the forme its item makes', () => 
     expect(built.Groudon).toEqual({ item: 'Red Orb', ability: 'Drought', moves: ['Precipice Blades', 'Stealth Rock', 'Stone Edge', 'Swords Dance'] });
     expect(built.Kangaskhan.item).toBe('Kangaskhanite');
     expect(built.Xerneas.item).toBe('Power Herb');
+  });
+
+  const moves = (species: string, move: string, turns: number[]) => turns.flatMap(turn => [`|move|p2a: ${species}|${move}|p1a: Blissey`, '|upkeep', `|turn|${turn + 1}`]);
+
+  // 1 turn for 44 % and 73 % holders, 2 for 91 %, 3 for 98 %: share x 0.234 to the turns against the rest.
+  test.each([
+    ['singles, Gen 6 OU', 'gen6ou', '[Gen 6] OU', 6, ['Scizor', 'Garchomp'], 'Bullet Punch', 1, 'Scizorite', 'Choice Band'],
+    ['singles, Champions OU', 'gen9championsou', '[Gen 9 Champions] OU', 9, ['Metagross'], 'Bullet Punch', 2, 'Metagrossite', 'Metal Coat'],
+    ['doubles, Champions VGC', 'gen9championsvgc2026regmc', '[Gen 9 Champions] VGC 2026 Reg M-C', 9, ['Garchomp', 'Incineroar'], 'Dragon Claw', 1, 'Garchompite Z', 'Life Orb'],
+    ['doubles, Champions VGC', 'gen9championsvgc2026regmc', '[Gen 9 Champions] VGC 2026 Reg M-C', 9, ['Salamence', 'Incineroar'], 'Hyper Voice', 3, 'Salamencite', 'Life Orb'],
+  ])('%s: %s, %s, Gen %i, %j clicks %s on turn %i without a Mega Evolution and %s yields to %s', async (_, id, tier, gen, team, move, turn, stone, next) => {
+    const itemAfter = async (...played: string[]) => (await guessed(id, tier, gen, team, played))[team[0]].item;
+    const before = moves(team[0], move, [1, 2, 3].slice(0, turn - 1));
+    expect(await itemAfter(...before)).toBe(stone);
+    expect(await itemAfter(...before, `|move|p2a: ${team[0]}|${move}|p1a: Blissey|[from]lockedmove`)).toBe(stone);
+    expect(await itemAfter(...before, ...moves(team[0], move, [turn]))).toBe(next);
+    expect(await itemAfter(...moves(team[0], move, [1, 2, 3, 4]), `|-mega|p2a: ${team[0]}|${team[0]}|${stone}`)).toBe(stone);
   });
 
   test('singles, Gen 6 Ubers: a Groudon that entered without its Primal Reversion holds no orb', async () => {

@@ -14,7 +14,7 @@ import {
   selectCuratedFor, USAGE_MOVE_POOL, usageMoveTail,
 } from './team/set-resolvers.ts';
 import { settleKlutzItems } from './team/klutz-items.ts';
-import { claimOf, knownItem, settleItems, usageItem, withoutItems } from './team/item-clause.ts';
+import { claimOf, knownItem, settleItems, usageItem, withoutIdleStones, withoutLost } from './team/item-clause.ts';
 import { itemSetValue } from './team-info.ts';
 import { lockItemFor } from './team/struggle-fills.ts';
 import { placeholderMove } from './team/placeholder-move.ts';
@@ -76,9 +76,8 @@ function itemTells(
 function infosFor(log: string, options: BuildOptions): SideInfos {
   const given = (side: 'p1' | 'p2') => options?.[`${side}Info`] || null;
   const inferred = { p1: given('p1') || inferOpponentTeam(log, 'p1'), p2: given('p2') || inferOpponentTeam(log, 'p2') };
-  if (given('p1') && given('p2')) return inferred;
-  const filled = withStandIns(inferred, log, options?.usageStats, { p1: importedUserTeam(options?.userTeamText) ?? [] }, options?.randomSets);
-  const pick = (side: 'p1' | 'p2') => (given(side) ? inferred[side] : filled[side]);
+  const filled = given('p1') && given('p2') ? inferred : withStandIns(inferred, log, options?.usageStats, { p1: importedUserTeam(options?.userTeamText) ?? [] }, options?.randomSets);
+  const pick = (side: 'p1' | 'p2') => ({ ...inferred[side], pokemon: withoutIdleStones((given(side) ? inferred : filled)[side].pokemon, options?.usageStats) });
   return { p1: pick('p1'), p2: pick('p2') };
 }
 
@@ -112,10 +111,10 @@ function buildTeams(log: string, options: BuildOptions): { teams: BuiltTeams; in
     const solvedFor = (info: RevealedPokemonInfo) => inferred?.get(`${side}:${toId(info.species)}`);
     const tellFor = (info: RevealedPokemonInfo) => tells[side].get(toId(info.species)) ?? '';
     const settled = settleItems(limits, pokemon.length, (index, without) => {
-      const set = settleKlutzItems(withoutItems(pokemon[index], without), info => buildSet(info, knownTeams[side], options?.usageStats, options?.setAssumptions, solvedWithout(solvedFor(pokemon[index]), without),
+      const set = settleKlutzItems(withoutLost(pokemon[index], without, options?.usageStats), info => buildSet(info, knownTeams[side], options?.usageStats, options?.setAssumptions, solvedWithout(solvedFor(pokemon[index]), without),
         { hpTyped: hpTyped(side), tellItem: tellFor(pokemon[index]), rules: legality, budget }), built => built.ability);
       return withReplayIdentity(hpTyped(side)(legalize(set)), pokemon[index]);
-    }, (set, index, without) => claimOf(withoutItems(pokemon[index], [...without, ...droppedItems(dexOf(legality), solvedFor(pokemon[index]))]), set.item, options?.usageStats, {
+    }, (set, index, without) => claimOf(withoutLost(pokemon[index], [...without, ...droppedItems(dexOf(legality), solvedFor(pokemon[index]))], options?.usageStats), set.item, options?.usageStats, {
       known: !!findUserMatch(knownTeams[side], pokemon[index].species),
       proven: [provenItem(solvedFor(pokemon[index])), tellFor(pokemon[index]), ...(requiresItem(dexOf(legality), set.species, set.item) ? [set.item] : [])],
     }));

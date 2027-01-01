@@ -12,7 +12,7 @@ import { lockItemFor, strugglingPool } from './team/struggle-fills.ts';
 import { settleOpenMoves, unfilledOpenMoves } from './team/open-moves.ts';
 import type { OpenMove, OpponentTeamInfo, PokemonEvs, PokemonEvsInfo, PokemonFieldInfo, PokemonMoveInfo, RevealedPokemonInfo } from './types.ts';
 import { settleKlutzItems } from './team/klutz-items.ts';
-import { claimOf, knownItem, settleItems, usageItem, withoutItems } from './team/item-clause.ts';
+import { claimOf, knownItem, settleItems, usageItem, withoutIdleStones, withoutLost } from './team/item-clause.ts';
 import { toId } from './ids.ts';
 import { dexOfSources, type RulesDex } from './rules-dex.ts';
 
@@ -344,10 +344,12 @@ function enrichedOnce(
 export function enrichTeamInfo(
   teamInfo: OpponentTeamInfo, usageStats?: SmogonUsageStats | null, setAssumptions?: SmogonSetAssumptions | null, hpTypeResolver?: (species: string) => string | null,
 ): OpponentTeamInfo {
-  const raw = teamInfo.pokemon;
+  const raw = withoutIdleStones(teamInfo.pokemon, usageStats);
   const settled = settleItems({ item: teamInfo.itemLimit, stone: usageStats?.stoneLimit }, raw.length,
-    (index, lost) => enrichPokemonInfo(withoutItems(raw[index], lost), usageStats, setAssumptions, hpTypeResolver),
-    (shown, index, lost) => claimOf(withoutItems(raw[index], lost), itemSetValue(shown.item.value), usageStats, { proven: raw[index].item.source === 'guessed' ? [raw[index].item.value] : [] }));
+    (index, lost) => enrichPokemonInfo(withoutLost(raw[index], lost, usageStats), usageStats, setAssumptions, hpTypeResolver),
+    (shown, index, lost) => claimOf(withoutLost(raw[index], lost, usageStats), itemSetValue(shown.item.value), usageStats, { proven: raw[index].item.source === 'guessed' ? [raw[index].item.value] : [] }));
   // What a teammate holds is no evidence about this body: its rule-outs stay the log's.
-  return { ...teamInfo, pokemon: settled.map(({ played, loss }, index) => (loss ? { ...played, item: { ...played.item, sourceDetail: ITEM_DETAIL[loss] }, ruledOut: raw[index].ruledOut } : played)) };
+  return { ...teamInfo, pokemon: settled.map(({ played, loss }, index) => (!loss && !raw[index].gaveUp ? played
+    : { ...played, item: loss ? { ...played.item, sourceDetail: ITEM_DETAIL[loss] } : played.item, ruledOut: teamInfo.pokemon[index].ruledOut, gaveUp: undefined })) };
+
 }

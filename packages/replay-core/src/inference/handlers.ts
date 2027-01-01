@@ -3,6 +3,7 @@ import { revealedField, unknownEvs, unknownField } from '../team-info.ts';
 import { findPokemon, ruleOut, type InferrerState } from './inferrer-state.ts';
 import { revealMarkerForme, teamSpecies, unknownFormeMarkerFor } from './lookup.ts';
 import { noteClick } from './click-evidence.ts';
+import { watchIdleStones } from './forme-evidence.ts';
 import { hazardActs, watchEntrants } from './hazard-evidence.ts';
 import { itemOff, ruleOutUnlessKlutz } from './item-off.ts';
 import { abilityHolderIdent } from './ability-holder.ts';
@@ -39,6 +40,7 @@ function sideSubject(line: LogLine, side: string): string | null {
 
 export function noteMoveOrBoundary(state: InferrerState, line: LogLine) {
   noteClick(state, line);
+  watchIdleStones(state, line);
   if (line.cmd === 'move') {
     const attacker = arg(line, 1);
     if (!attacker) return;

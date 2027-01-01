@@ -367,6 +367,8 @@ export interface RevealedPokemonInfo {
     /** The part of `items` that only a body without Klutz disproves. */
     unlessKlutz?: string[];
   };
+  /** Per item id of a forme taken by a click: the turns the body clicked a move and left the forme. */
+  idleStones?: Record<string, number>;
   struggles?: StruggleReading[];
   hits?: LoggedHit[];
   /**

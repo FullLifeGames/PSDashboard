@@ -11,6 +11,7 @@ import type { FieldWatch } from './field-evidence.ts';
 import type { HitWalk } from './hits.ts';
 import type { BlockedWatch } from './blocked-effects.ts';
 import type { StruggleWatch } from './struggle.ts';
+import type { FormeWatch } from './forme-evidence.ts';
 import type { ItemTell } from './contact-tell.ts';
 import { arg, type LogLine } from './log-line.ts';
 
@@ -38,6 +39,7 @@ export interface InferrerState {
   /** A format that lets any species hold any ability (Balanced Hackmons; a custom game keeps the usual ones). */
   freeAbilities: boolean;
   arrived?: Set<string>;
+  formeWatch?: FormeWatch;
   itemWatch?: ItemWatch;
   triggerWatch?: TriggerWatch;
   screenWatch?: ScreenWatch;

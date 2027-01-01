@@ -178,3 +178,34 @@ describe('a team guesses one Mega Stone where the teams of the usage file carry 
     expect(built(log, usage)).toEqual({ Gyarados: 'Gyaradosite', Charizard: 'Choice Specs', Scizor: 'Choice Band' });
   });
 });
+
+describe('a body that gives up its Mega Stone takes what its teammates leave', () => {
+  const row = (rawCount: number, species: string, items: Shares) => ({ species, rawCount, abilities: [], spreads: [], items: listed(items), moves: listed([['Tackle', 0.9]]) });
+  const usageFor = (format: string, own: Shares, mate: Shares) => usageForGame([{
+    format, month: 'm', source: 's',
+    pokemon: { garchomp: row(600, 'Garchomp', own), garchompmegaz: row(400, 'Garchomp-Mega-Z', [['Garchompite Z', 1]]), weavile: row(1000, 'Weavile', mate) },
+  }], format)!;
+  const IDLE = { team: ['Garchomp', 'Weavile'], lines: ['|move|p2a: Garchomp|Dragon Claw|p1a: Blissey', '|upkeep', '|turn|2'] };
+  const both = (game: Game, usage: SmogonUsageStats) => {
+    const log = logOf(game);
+    expect(shown(log, usage)).toEqual(built(log, usage));
+    return built(log, usage);
+  };
+
+  test.each([['Champions VGC', 'gen9championsvgc2026regmc', { tier: '[Gen 9 Champions] VGC 2026 Reg M-C', doubles: true, rules: [CLAUSE] }], ['singles (Champions OU)', 'gen9championsou', { tier: '[Gen 9 Champions] OU', doubles: false, rules: [CLAUSE] }]])(
+    '%s: the teammate keeps its guess, and the stone comes back when nothing else is open', (_, format, game) => {
+      const mate: Shares = [['Life Orb', 0.3], ['Focus Sash', 0.1]];
+      const open = usageFor(format, [['Life Orb', 0.9], ['Choice Scarf', 0.1]], mate);
+      expect(both({ ...game, ...IDLE, lines: [] }, open)).toEqual({ Garchomp: 'Garchompite Z', Weavile: 'Life Orb' });
+      expect(both({ ...game, ...IDLE }, open)).toEqual({ Garchomp: 'Choice Scarf', Weavile: 'Life Orb' });
+      expect(both({ ...game, ...IDLE }, usageFor(format, [['Life Orb', 1]], mate))).toEqual({ Garchomp: 'Garchompite Z', Weavile: 'Life Orb' });
+      expect(both({ ...game, ...IDLE }, usageFor(format, [['Life Orb', 1]], [['Leftovers', 1]]))).toEqual({ Garchomp: 'Life Orb', Weavile: 'Leftovers' });
+    });
+
+  test('the panel keeps the stone among the items the log leaves open', () => {
+    const game = { tier: '[Gen 9 Champions] OU', doubles: false, rules: [CLAUSE], ...IDLE };
+    const logged = inferOpponentTeam(logOf(game), 'p2');
+    const [garchomp] = enrichTeamInfo(logged, usageFor('gen9championsou', [['Life Orb', 1]], [['Leftovers', 1]])).pokemon;
+    expect([garchomp.item.value, garchomp.ruledOut]).toEqual(['Life Orb', logged.pokemon[0].ruledOut]);
+  });
+});

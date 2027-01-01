@@ -29,6 +29,13 @@ function stoneOrigins(dex: FormeDex, forme: FormeRow): string[] {
   });
 }
 
+/** How an item changes its holder in battle: a click (Mega Evolution, Ultra Burst) or the entry (Primal Reversion). */
+export type FormeChange = 'mega' | 'burst' | 'primal';
+
+/** For the `requiredItem` of a forme with `battleOrigins`; null for one that acts before turn 1 (Rusted Sword). */
+export const formeChange = (item: { megaStone?: unknown; isPrimalOrb?: boolean; zMove?: unknown }): FormeChange | null =>
+  (item.megaStone ? 'mega' : item.isPrimalOrb ? 'primal' : item.zMove ? 'burst' : null);
+
 /** What a forme made in battle was before: the species `battleOnly` names and the one its stone turns into it. */
 export const battleOrigins = (dex: FormeDex, forme: FormeRow): string[] =>
   [...new Set([...([] as string[]).concat(forme.battleOnly ?? []), ...stoneOrigins(dex, forme)])];
