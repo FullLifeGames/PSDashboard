@@ -53,7 +53,7 @@ function Controls({ playOut, slots }: VariationPanelProps) {
   return (
     <>
       {playOut && <PlayOutStatus {...playOut} />}
-      <div className="ps-variation-row">
+      <div className="ps-variation-row" data-dock-clear>
         {playOut && <WatchButton {...playOut} />}
         {playOut && <PlayOutControl {...playOut} />}
         <span className="ps-variation-actions">{slots.actions}</span>
