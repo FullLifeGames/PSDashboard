@@ -38,7 +38,7 @@ export function subSearchDepth1(
   serializedBattle: string,
   settings: EvalSettings,
   matchupCache: MatchupCache = createMatchupCache(settings.ruleset),
-  light = false,
+  light: boolean | 'verify' = false,
   rows = true,
 ): EvalResult {
   const root = createRootPosition(serializedBattle, settings.ruleset);
@@ -49,8 +49,8 @@ export function subSearchDepth1(
   const tera = settings.tera ?? true;
   const full1 = searchOptions(root, 'p1', { tera, keep: settings.keepPlayed?.p1Slots, sleepClause: settings.sleepClause, played: settings.keepPlayed });
   const full2 = searchOptions(root, 'p2', { tera, keep: settings.keepPlayed?.p2Slots, sleepClause: settings.sleepClause, played: settings.keepPlayed });
-  const p1Options = light ? lightOptions(root, 'p1', full1) : full1;
-  const p2Options = light ? lightOptions(root, 'p2', full2) : full2;
+  const p1Options = light ? lightOptions(root, 'p1', full1, light === 'verify') : full1;
+  const p2Options = light ? lightOptions(root, 'p2', full2, light === 'verify') : full2;
   if (p1Options.length === 0 || p2Options.length === 0) {
     return searchOn(serializedBattle, settings, undefined, matchupCache);
   }
@@ -248,7 +248,7 @@ function deepenVerifyJob(
   const full = (child: SimPosition) => { perfCount('verify-sub-full'); return subSearch(child.serialized, deepen, matchupCache).score; };
   const mode = VERIFY_CHEAP[gameType];
   const cheap: CheapDeepening | undefined = mode === 'off' ? undefined : {
-    price: child => { perfCount('verify-sub-light'); return subSearchDepth1(child.serialized, deepen, matchupCache, true).score; },
+    price: child => { perfCount('verify-sub-light'); return subSearchDepth1(child.serialized, deepen, matchupCache, 'verify').score; },
     statesOnly: mode === 'states',
     minWeight: VERIFY_LIGHT.minWeight,
   };
