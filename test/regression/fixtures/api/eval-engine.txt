@@ -73,6 +73,7 @@ type ForcedWinProof
 type GameReport
 type GameSeedRead
 type GameTeamProblems
+type GuessedSlot
 type HeldSlot
 type HitResult
 type HpDisplayBody

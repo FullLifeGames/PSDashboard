@@ -85,6 +85,13 @@ export interface HeldSlot {
   name?: string;
 }
 
+/** The moves of one active body that the app guessed and the log never shows, as Dex ids. */
+export interface GuessedSlot {
+  slot: number;
+  species: string;
+  moves: string[];
+}
+
 /** One side's grading and narrative signals for one turn. */
 export interface SideAnalysis {
   /** The fainted share this record was read at (an echo of the param); percent texts print at it, no grade reads it. */
@@ -286,7 +293,7 @@ export interface AnalyzeTurnParams {
   } | null;
   /** Per-side played-move history for the whole game (index t−1 = turn t, current turn included); render-time only. */
   playedHistory?: { p1: (StreakHistoryEntry | null)[]; p2: (StreakHistoryEntry | null)[] } | null;
-  guessedMoves?: Record<Side, string[][]> | null;
+  guessedMoves?: Record<Side, GuessedSlot[]> | null;
   /** Entry sentences the game report has already spoken, keyed by unansweredSeenKey; the per-turn card omits it. */
   unansweredSeen?: ReadonlySet<string> | null;
   /** Announcements the game report has already spoken, keyed by decidedSeenKey; only `announce` flips off. */

@@ -6,7 +6,7 @@ export {
   splitCombinedLabel, rowBehindTie, tiedReferenceRows, tiedReplyRows, caughtWords, heldWords,
 } from './analysis.ts';
 export type {
-  AnalyzeTurnParams, HeldSlot, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
+  AnalyzeTurnParams, GuessedSlot, HeldSlot, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
   TurnVerification, VerdictTier,
 } from './analysis.ts';
 export {

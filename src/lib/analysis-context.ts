@@ -5,7 +5,7 @@ import {
 import {
   analyzeTurn, decidedSeenKey, diceEventTurns, forcedWinSeenKey, forcedWinSpeaks, PAYOFF_WINDOW, unansweredSeenKey, type TurnAnalysis, detectSacks,
   type PlayedTurn, type StreakHistoryEntry, buildGameReport, type GameReport, computeRead, type EvalResult, noteSpokenClaim, releaseBrokenClaims,
-  detectRolls, rollToCopy, type BiggestRoll, type RollFlip,
+  detectRolls, rollToCopy, type BiggestRoll, type RollFlip, type GuessedSlot,
 } from '@fulllifegames/eval-engine';
 import type { GuessedMoves } from './team-knowledge';
 
@@ -179,16 +179,13 @@ export function replayWinnerOf(replayData: ReplayData): 'p1' | 'p2' | null {
   return null;
 }
 
-function guessedBySlot(team: PokemonSnapshot[], guessed: GuessedMoves[], rules: GameRules): string[][] {
-  const bySlot: string[][] = [];
-  for (const body of team) {
-    if (!body.isActive || body.fainted || body.slot === undefined) continue;
-    const entry = body.baseSpeciesForme ? undefined
-      : guessed.find(mon => mon.species === body.speciesForme) ??
-        guessed.find(mon => speciesBaseId(mon.species, rules) === speciesBaseId(body.speciesForme, rules));
-    bySlot[body.slot] = entry?.moves ?? [];
-  }
-  return Array.from(bySlot, moves => moves ?? []);
+function guessedBySlot(team: PokemonSnapshot[], guessed: GuessedMoves[], rules: GameRules): GuessedSlot[] {
+  return team.flatMap(({ isActive, fainted, slot, baseSpeciesForme, speciesForme: species }) => {
+    if (!isActive || fainted || slot === undefined || baseSpeciesForme) return [];
+    const entry = guessed.find(mon => mon.species === species) ??
+      guessed.find(mon => speciesBaseId(mon.species, rules) === speciesBaseId(species, rules));
+    return entry ? [{ slot, species, moves: entry.moves }] : [];
+  }).sort((a, b) => a.slot - b.slot);
 }
 
 export function buildAnalysisContext(args: {

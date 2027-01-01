@@ -311,21 +311,23 @@ const SINGLES_USAGE = usageOf({
 describe('the moves the app guessed, by turn and slot', () => {
   test('singles: a move at 95 % of players counts as known, one just under it stays a guess, with the Hidden Power type', () => {
     const teams = teamsOf(SINGLES_LOG, SINGLES_USAGE);
-    expect(guessedAt(SINGLES_LOG, SINGLES_USAGE, teams)).toEqual({ p1: [['hiddenpowerice']], p2: [['bodyslam', 'rest', 'curse', 'crunch']] });
+    expect(guessedAt(SINGLES_LOG, SINGLES_USAGE, teams)).toEqual({
+      p1: [{ slot: 0, species: 'Tornadus-Therian', moves: ['hiddenpowerice'] }], p2: [{ slot: 0, species: 'Snorlax', moves: ['bodyslam', 'rest', 'curse', 'crunch'] }],
+    });
   });
 
   test('a move the log shows only on a later turn is known on the first', () => {
     const teams = teamsOf(SINGLES_LOG, SINGLES_USAGE);
     expect(teams.p1.pokemon[0].moves.map(move => [move.name, move.source])).toContainEqual(['Taunt', 'revealed']);
-    expect(guessedAt(SINGLES_LOG, SINGLES_USAGE, teams)?.p1[0]).not.toContain('taunt');
+    expect(guessedAt(SINGLES_LOG, SINGLES_USAGE, teams)?.p1[0].moves).not.toContain('taunt');
   });
 
   test('a team sheet and an edit make their moves known; without usage data every guess stays', () => {
     const teams = teamsOf(SINGLES_LOG, SINGLES_USAGE);
     const sheet = applyTeamSheetToInfo(teams.p2, [{ species: 'Snorlax', name: 'Snorlax', moves: ['Body Slam', 'Rest', 'Curse', 'Crunch'] } as never]);
     const edited = { ...teams.p1, pokemon: teams.p1.pokemon.map(mon => ({ ...mon, moves: mon.moves.map(move => (move.name === 'Hidden Power Ice' ? manualMove(move.name) : move)) })) };
-    expect(guessedAt(SINGLES_LOG, SINGLES_USAGE, { p1: edited, p2: sheet })).toEqual({ p1: [[]], p2: [[]] });
-    expect(guessedAt(SINGLES_LOG, null, teams)?.p1[0]).toEqual(['hurricane', 'hiddenpowerice']);
+    expect(guessedAt(SINGLES_LOG, SINGLES_USAGE, { p1: edited, p2: sheet })).toEqual({ p1: [], p2: [] });
+    expect(guessedAt(SINGLES_LOG, null, teams)?.p1[0].moves).toEqual(['hurricane', 'hiddenpowerice']);
   });
 
   test('doubles: the list follows the slot, not the order of the team, and a fainted slot keeps its partner in place', () => {
@@ -336,8 +338,11 @@ describe('the moves the app guessed, by turn and slot', () => {
     ].join('\n');
     const usage = usageOf({ Incineroar: { 'Knock Off': 0.9 }, Rillaboom: { 'Wood Hammer': 0.9 }, Amoonguss: { Spore: 0.9 }, Snorlax: { Curse: 0.9 } }, 'gen9doublesou');
     const teams = teamsOf(log, usage);
-    expect(guessedAt(log, usage, teams, 1)).toEqual({ p1: [['woodhammer'], ['knockoff']], p2: [['spore'], ['curse']] });
-    expect(guessedAt(log, usage, teams, 2)?.p2).toEqual([[], ['curse']]);
+    expect(guessedAt(log, usage, teams, 1)).toEqual({
+      p1: [{ slot: 0, species: 'Rillaboom', moves: ['woodhammer'] }, { slot: 1, species: 'Incineroar', moves: ['knockoff'] }],
+      p2: [{ slot: 0, species: 'Amoonguss', moves: ['spore'] }, { slot: 1, species: 'Snorlax', moves: ['curse'] }],
+    });
+    expect(guessedAt(log, usage, teams, 2)?.p2).toEqual([{ slot: 1, species: 'Snorlax', moves: ['curse'] }]);
   });
 
   test('a Transform copy holds no guessed move, its opponent keeps its own', () => {
@@ -348,7 +353,7 @@ describe('the moves the app guessed, by turn and slot', () => {
     const usage = usageOf({ Ditto: { Transform: 0.9 }, Snorlax: { Curse: 0.9 } });
     const teams = teamsOf(log, usage);
     expect(guessedMovesOf(teams.p1, usage)).toEqual([{ species: 'Ditto', moves: ['transform'] }]);
-    expect(guessedAt(log, usage, teams)).toEqual({ p1: [[]], p2: [['curse']] });
+    expect(guessedAt(log, usage, teams)).toEqual({ p1: [], p2: [{ slot: 0, species: 'Snorlax', moves: ['curse'] }] });
   });
 
   test('a held stone reads the share of the forme it makes, no stone the species alone', () => {

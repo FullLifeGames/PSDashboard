@@ -13,7 +13,7 @@ export {
   decidedSeenKey, forcedWinSeenKey, unansweredSeenKey,
 } from './turn-analysis/types.ts';
 export type {
-  AnalyzeTurnParams, HeldSlot, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
+  AnalyzeTurnParams, GuessedSlot, HeldSlot, NoChoiceSlot, SensitivityProbe, SideAnalysis, TurnAnalysis, TurnAttribution, TurnSensitivity,
   TurnVerification, VerdictTier,
 } from './turn-analysis/types.ts';
 export {
