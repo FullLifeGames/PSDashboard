@@ -130,4 +130,19 @@ describe('WorkspaceEvalColumn', () => {
     expect(screen.queryByRole('button', { name: /Think deeper/ })).toBeNull();
     expect(screen.queryByText(/^Turn \d$/)).toBeNull();
   }, 240_000);
+
+  test.each([['singles', singlesReplay], ['doubles', doublesReplay]] as const)('%s: at turn 0 the graph marks no turn as the current one', async (_kind, source) => {
+    stubReplayFetch([source()]);
+    const app = await mountLoaded(source);
+    await act(async () => { app().engine.evalView.handleAnalyzeGame(); });
+    await waitFor(() => expect(app().ctx.evaluation.graph.scores.filter(score => score !== null).length).toBeGreaterThan(0), { timeout: 120_000 });
+    await waitFor(() => expect(app().ctx.evaluation.graph.running).toBe(false), { timeout: 60_000 });
+    const graph = () => screen.getByRole('img', { name: /Evaluation over \d+ turns/ });
+    const currentMarks = () => graph().querySelectorAll('circle[stroke="#fff"], line[stroke="#8cf"]').length;
+    expect(currentMarks()).toBeGreaterThan(0);
+
+    act(() => app().board.timeline.handleGraphSelectLine(0));
+    await waitFor(() => expect(app().board.timeline.viewT0).toBe(true));
+    expect(currentMarks()).toBe(0);
+  }, 240_000);
 });

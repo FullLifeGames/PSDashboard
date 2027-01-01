@@ -53,12 +53,18 @@ describe('EvalGraph', () => {
     error.mockRestore();
   });
 
-  test('a blunder swing rings the node whose play caused it and names it in the tooltip; without a handler nothing is clickable', () => {
-    render(<EvalGraph scores={[0.3, 0.3 - BLUNDER_SWING - 0.05]} playerNames={names} currentTurn={1} />);
+  test('a blunder swing rings its node and names it only where the review grades the turn', () => {
+    const swing = [0.3, 0.3 - BLUNDER_SWING - 0.05];
+    const { rerender } = render(<EvalGraph scores={swing} playerNames={names} currentTurn={1} />);
     const svg = screen.getByRole('img');
-    const ringed = svg.querySelectorAll('circle[r="3.4"]');
-    expect(ringed).toHaveLength(1);
-    expect(ringed[0]).toHaveAttribute('stroke', '#f3a6a6');
+    const ringed = () => svg.querySelectorAll('circle[r="3.4"]');
+    expect(ringed(), 'no graded turn').toHaveLength(0);
+    expect(hit(1).querySelector('title')).not.toHaveTextContent('blunder');
+    rerender(<EvalGraph scores={swing} playerNames={names} currentTurn={1} reviewMarks={[{ turn: 2, side: 'p1' }]} />);
+    expect(ringed(), 'the graded turn is not the swing').toHaveLength(0);
+    rerender(<EvalGraph scores={swing} playerNames={names} currentTurn={1} reviewMarks={[{ turn: 1, side: 'p2' }]} />);
+    expect(ringed()).toHaveLength(1);
+    expect(ringed()[0]).toHaveAttribute('stroke', '#f3a6a6');
     expect(hit(1).querySelector('title')).toHaveTextContent('· blunder swing');
     expect(hit(2).querySelector('title')).not.toHaveTextContent('blunder');
     expect(hit(2)).not.toHaveStyle({ cursor: 'pointer' });

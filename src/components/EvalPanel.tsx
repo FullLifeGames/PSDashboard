@@ -40,6 +40,7 @@ interface EvalPanelProps {
   onAnalyzeGame?: () => void;
   onSelectTurn?: (turn: number, line?: 'main' | 'variation') => void;
   currentTurn: number;
+  atTurnZero?: boolean;
   analysis: TurnAnalysis | null;
   openTurn?: number | null;
   reads?: { p1?: ReadRecommendation | null; p2?: ReadRecommendation | null } | null;
