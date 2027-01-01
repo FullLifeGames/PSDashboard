@@ -63,7 +63,6 @@ function uses(handler: ItemHandler | undefined, terrain: string, pseudo: Readonl
 function open(state: InferrerState, watch: TriggerWatch, trigger: Trigger, keys: Iterable<string>) {
   const items = fieldItems(dexOf(state));
   for (const key of keys) {
-    // The gates the simulator reads at the trigger (`ignoringItem`: Magic Room, Embargo; Klutz is judged at the close).
     if (watch.magicRoom || watch.embargoed.has(key)) continue;
     for (const item of items) {
       if (!item.exists || item.gen > state.gen || !uses(item[HANDLER[trigger]], watch.terrain, watch.field.pseudo)) continue;

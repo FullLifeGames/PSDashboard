@@ -362,7 +362,11 @@ export interface RevealedPokemonInfo {
   /** The log showed no gender though the species has one: the set says `N`, or the simulator draws a gender. */
   noGender?: boolean;
   /** Values DISPROVEN by protocol evidence (toId'd); rule-outs beat guesses, never revealed, manual or sheet values. */
-  ruledOut?: { abilities: string[]; items: string[] };
+  ruledOut?: {
+    abilities: string[]; items: string[];
+    /** The part of `items` that only a body without Klutz disproves. */
+    unlessKlutz?: string[];
+  };
   struggles?: StruggleReading[];
   hits?: LoggedHit[];
   /**

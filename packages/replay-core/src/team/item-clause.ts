@@ -4,6 +4,7 @@ import { getSpeciesUsageStats } from '../smogon/usage-lookup.ts';
 import { dexOf, formatRules } from '../rules-dex.ts';
 import { itemSetValue, unknownField } from '../team-info.ts';
 import type { RevealedPokemonInfo } from '../types.ts';
+import { withItemsBarred } from './klutz-items.ts';
 
 /** Who keeps an item: known (0) before proven (1) before guessed (2), then the larger usage share, then team order. */
 export interface ItemClaim { item: string; rank: 0 | 1 | 2; share: number; stone: boolean }
@@ -42,8 +43,7 @@ export function claimOf(
 
 export function withoutItems(info: RevealedPokemonInfo, lost: readonly string[]): RevealedPokemonInfo {
   if (lost.length === 0) return info;
-  const ruledOut = { abilities: info.ruledOut?.abilities ?? [], items: [...(info.ruledOut?.items ?? []), ...lost] };
-  return { ...info, ruledOut, item: lost.includes(toId(itemSetValue(info.item.value))) ? unknownField() : info.item };
+  return { ...info, ruledOut: withItemsBarred(info, lost), item: lost.includes(toId(itemSetValue(info.item.value))) ? unknownField() : info.item };
 }
 
 function lossOf(claim: ItemClaim & { index: number }, claims: (ItemClaim & { index: number })[], limits: ItemLimits): Loss | null {

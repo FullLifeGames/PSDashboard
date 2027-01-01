@@ -5,12 +5,13 @@ import { getSpeciesSetAssumption, type SmogonSetAssumptions } from '../smogon/se
 import {
   editedNatureOf, getItemUsageStats, getSpeciesUsageSet, spreadOfNature, usageSpreadOfNature,
 } from '../smogon/usage-lookup.ts';
-import { applyCoherenceVetoes, itemFromChosenSet, publishedIvs, selectCuratedSet, type MoveCandidate } from '../set-coherence.ts';
+import { applyCoherenceVetoes, itemFromChosenSet, publishedIvs, publishedOffers, selectCuratedSet, type MoveCandidate } from '../set-coherence.ts';
 import { itemSetValue } from '../team-info.ts';
 import type { SpreadCandidate } from '../spread-inference.ts';
 import type { KnowledgeSource, PokemonEvs, RevealedPokemonInfo } from '../types.ts';
 import { toId } from '../ids.ts';
 import { evBudget, evsOfSet, type EvBudget } from '../spreads/ev-budget.ts';
+import { withItemsBarred } from './klutz-items.ts';
 import { firstAllowedAbility } from './dex-legal.ts';
 import { slotMoveKey } from './move-slots.ts';
 import { lockItemFor, strugglingPool } from './struggle-fills.ts';
@@ -135,7 +136,6 @@ export function selectCuratedFor(
     dex,
     revealedMoves: seen.map(move => toId(move.name)),
     openMoves: unfilledOpenMoves(dex, info.openMoves, seen.map(move => move.name)),
-    // A consumed or knocked-off item is still the set's item.
     revealedItem: toId(itemSetValue(known(info.item))),
     revealedAbility: toId(known(info.ability)),
     ruledOutItems: info.ruledOut?.items ?? [],
@@ -165,7 +165,7 @@ export function resolveItemWithout(
   dex: RulesDex, info: RevealedPokemonInfo, usageStats: SmogonUsageStats | null | undefined, setAssumptions: SmogonSetAssumptions | null | undefined,
   excludedItemIds: string | readonly string[],
 ): string {
-  const ruledOut = { abilities: info.ruledOut?.abilities ?? [], items: [...(info.ruledOut?.items ?? []), ...[excludedItemIds].flat()] };
+  const ruledOut = withItemsBarred(info, [excludedItemIds].flat());
   const stripped: RevealedPokemonInfo = {
     ...info, ruledOut,
     item: known(info.item) ? info.item : { value: '', source: 'unknown' },
@@ -189,10 +189,11 @@ export function assembleMoves(
   };
   const known = info.moves.filter(move => move.source === 'revealed' || move.source === 'manual');
   for (const move of known) offer(move.name, { guessed: false });
+  const published = publishedOffers(dex, curated, smogonSet, known.map(move => move.name), usageSet, usageTail, toId(item));
   const tailKeys = new Set(usageTail.map(fill => slotMoveKey(dex, fill.value)));
-  for (const fill of curated?.moves ?? []) offer(fill.value, { guessed: true, fromSet: true });
+  for (const fill of published.chosen) offer(fill.value, { guessed: true, fromSet: true });
   for (const move of info.moves) offer(move.name, { guessed: true, tail: tailKeys.has(slotMoveKey(dex, move.name)) || undefined });
-  const fills = [...(usageSet?.moves ?? []), ...(curated ? [] : (smogonSet?.moves ?? []))];
+  const fills = [...(usageSet?.moves ?? []), ...published.fallback];
   for (const fill of fills) offer(fill.value, { guessed: true });
   for (const fill of usageTail) offer(fill.value, { guessed: true, tail: true });
   const assemble = (candidates: MoveCandidate[]) =>
@@ -266,7 +267,6 @@ function revealedOffense(dex: RulesDex, revealedMoves: string[]): 'atk' | 'spa' 
 }
 
 // Species-shaped last resort: max the HIGHER base offense, plus Speed on fast species else HP; revealed attacks lead.
-// Where the server gives a set without EVs a start (Gens 1 and 2: 252 in every stat), that start is the default.
 function defaultEvsFor(dex: RulesDex, species: string, revealedMoves: string[], budget: EvBudget): PokemonSet['evs'] {
   if (budget.start > 0) return evsOfSet(undefined, budget);
   const data = dex.species.get(species);

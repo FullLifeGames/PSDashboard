@@ -19,6 +19,7 @@ import { syncClientFacts } from './inference/client-facts.ts';
 import { watchBlockedEffects } from './inference/blocked-effects.ts';
 import { watchSilentItems } from './inference/silent-items.ts';
 import { rocksMayMiss } from './inference/rocks-tell.ts';
+import { settleKlutzDoubts } from './inference/item-off.ts';
 import { watchPrimalEntries } from './inference/primal-entry.ts';
 import { applyItemTells, noteItemTell } from './inference/contact-tell.ts';
 import { arg, fromEffect, identOf, readLine, type LogLine } from './inference/log-line.ts';
@@ -109,7 +110,6 @@ export function parseShowteamSheet(log: string, side: 'p1' | 'p2'): SheetPokemon
   return pokemon.length > 0 ? pokemon : null;
 }
 
-// A sheet is public: its moves, items, abilities and natures count as revealed, not as Smogon guesses.
 function applyTeamSheet(pokemonMap: Map<string, RevealedPokemonInfo>, sheet: SheetPokemon[]) {
   const infoFor = sheetMatcher(pokemonMap);
 
@@ -175,6 +175,7 @@ export function inferOpponentTeam(rawLog: string, opponentSide: 'p1' | 'p2' = 'p
     watchBlockedEffects(state, line);
     watchSilentItems(state, line);
   }
+  settleKlutzDoubts(state);
   attachHits(state);
   // A disguise shows a member of the team, though the member never entered.
   if (lines !== shownLines) for (const line of shownLines) addFromSwitch(state, line);
@@ -226,7 +227,6 @@ function entrantOf(line: LogLine, side: string): string | null {
   return ident && ident.side === side && ident.slot ? ident.name.trim() : null;
 }
 
-// Asked of the simulator as the build asks it: the panel never shows a guess the build refuses.
 function canGuessBoots(pokemon: RevealedPokemonInfo, state: InferrerState): boolean {
   if (pokemon.item.value && pokemon.item.value !== '(has item)') return false;
   if (pokemon.ruledOut?.items.includes('heavydutyboots')) return false;

@@ -23,8 +23,11 @@ export interface InferrerState {
   // Bare `|-damage|` lines attribute to it only until an action boundary; a stale one would prove an immune move hit.
   pendingMove: { attacker: string; moveName: string; called?: boolean } | null;
   identSpecies: Map<string, string>;
-  // Plain moves per opponent ident since it entered; `[from]` lines (Sleep Talk, Dancer) never count (not its choice).
-  plainMovesSince: Map<string, Set<string>>;
+  /** Per body since it entered: the move a Choice item would hold it to, and the moves run while no item worked. */
+  locks: Map<string, { move?: string; free: Set<string> }>;
+  offAtRequest: Set<string>;
+  klutzDoubts: Map<string, Set<string>>;
+  entrants: Set<string>;
   nicknameSpecies: Map<string, string>;
   // Idents whose item came by a swap (Trick & co): later reveals show the acquired item. The value is the swap's
   // resolving-move action (object identity): in that action the counterpart line may credit the giver, later none.
@@ -57,7 +60,10 @@ export function createInferrerState(lines: readonly LogLine[], opponentSide: 'p1
     lastMoveTarget: new Map<string, string>(),
     pendingMove: null,
     identSpecies: new Map<string, string>(),
-    plainMovesSince: new Map<string, Set<string>>(),
+    locks: new Map(),
+    offAtRequest: new Set<string>(),
+    klutzDoubts: new Map<string, Set<string>>(),
+    entrants: new Set<string>(),
     nicknameSpecies: new Map<string, string>(),
     swappedIdents: new Map<string, object | null>(),
   };
