@@ -96,8 +96,8 @@ const rootKoOdds = (battle: Battle, root: Node): RootKoOdds => ({
   p2: koOddsForOptions(battle, 'p2', root.p2Options.map(option => option.choice)),
 });
 
-// Only the merge reads the classes, but in doubles the book picks the drawn child as well (`keyedAdvance`).
-const needsBook = (battle: Battle, trees: number | undefined): boolean => trees !== undefined || battle.gameType === 'doubles';
+// The merge reads classes from two trees on; in doubles the book also picks the drawn child (`keyedAdvance`).
+const needsBook = (battle: Battle, trees: number | undefined): boolean => (trees ?? 1) > 1 || battle.gameType === 'doubles';
 
 function runMcts(
   serializedBattle: string,
