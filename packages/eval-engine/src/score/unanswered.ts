@@ -12,7 +12,8 @@ import {
   expectedHit, livingMons, moveFractionNow, threatGetter, usableSlots,
   type MatchupCache, type ThreatGetter,
 } from './threat.ts';
-import { healProfile, hitFinishes, lastBlows, lostToFirst, ppBudget, raceClocks, statusResidual, type HealProfile, type RaceClocks, type RaceSide } from './races.ts';
+import { healProfile, type HealProfile } from './heal-profile.ts';
+import { hitFinishes, lastBlows, lostToFirst, ppBudget, raceClocks, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
 
 
 interface ProfileContext {
@@ -32,7 +33,7 @@ function profileSide(ctx: ProfileContext, pokemon: Pokemon, enemy: Pokemon): Rac
     hp: pokemon.isActive ? hp : Math.max(0, hp - hazardEntryFraction(pokemon, pokemon.side, ctx.battle)),
     frac: expectedHit(ctx.threat, pokemon, enemy).rate,
     residual: statusResidual(pokemon),
-    healRate: profile.rate, healAbsorb: profile.absorb, ppBudget: budget,
+    healRate: profile.rate, healAbsorb: profile.absorb, lump: profile.lump, ppBudget: budget,
   };
 }
 

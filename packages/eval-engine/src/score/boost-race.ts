@@ -3,7 +3,8 @@ import { movesFirst } from '../speed.ts';
 import { openingEdge, priorityEdge, type Duel, type PriorityEdge } from './first-move.ts';
 import { firstBlow, firstOf, type FirstHit } from './first-hit.ts';
 import { axisFraction, bestMoveId, boostedFraction, type PairThreat, type ThreatGetter } from './threat.ts';
-import { healProfile, lastBlows, ppBudget, raceClocks, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
+import { healProfile } from './heal-profile.ts';
+import { lastBlows, ppBudget, raceClocks, statusResidual, type RaceClocks, type RaceSide } from './races.ts';
 import type { Residuals } from './residuals.ts';
 import { DamageContext } from './damage-context.ts';
 import { stagesInHit } from './stages.ts';
@@ -51,7 +52,7 @@ export function raceBodies(battle: Battle, residuals: Residuals): Bodies {
       const heal = healProfile(pokemon, battle);
       body = {
         hp: pokemon.hp / pokemon.maxhp, residual: residuals(pokemon) ?? statusResidual(pokemon),
-        healRate: heal.rate, healAbsorb: heal.absorb, ppBudget: ppBudget(pokemon),
+        healRate: heal.rate, healAbsorb: heal.absorb, lump: heal.lump, ppBudget: ppBudget(pokemon),
       };
       memo.set(pokemon, body);
     }
@@ -185,7 +186,6 @@ export interface PairRace {
   without: (stat: keyof BoostsTable) => Race;
 }
 
-/** The race without a stat runs only where taking it off changes a damage or the move order; others share `held`. */
 export function pairRace(
   mine: Pokemon, foe: Pokemon, battle: Battle, threat: ThreatOf, bodies: Bodies, hits: HitReader, idleFoe = false,
 ): PairRace {
