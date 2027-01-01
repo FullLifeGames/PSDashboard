@@ -47,6 +47,16 @@ function defenseBoost(move: DexMove): boolean {
 
 const TRICK_FAMILY = new Set(['trick', 'switcheroo']);
 
+type Restriction = 'choice' | 'av' | null;
+
+function restrictionOf(dex: RulesDex, itemId: string): Restriction {
+  return dex.items.get(itemId).isChoice ? 'choice' : itemId === 'assaultvest' ? 'av' : null;
+}
+
+function itemStrikes(restriction: Restriction, move: { id: string; category: string }): boolean {
+  return move.category === 'Status' && (restriction === 'av' || (restriction === 'choice' && !TRICK_FAMILY.has(move.id)));
+}
+
 const BOOST_VETO_MIN_BP = 70;
 
 interface MoveFacts {
@@ -185,13 +195,15 @@ function withItemAfterRuleOut(
 /** The published moves a body is offered: the chosen set's in offer order, or, with none, the first set's slots. */
 export function publishedOffers(
   dex: RulesDex, curated: CuratedSetAssumption | null, first: PokemonSetAssumption | undefined, seen: readonly string[],
-  usageSet: { moves: UsageProbability[] } | null, usageTail: readonly UsageProbability[],
+  usageSet: { moves: UsageProbability[] } | null, usageTail: readonly UsageProbability[], itemId: string,
 ): { chosen: PokemonSetAssumption['moves']; fallback: PokemonSetAssumption['moves'] } {
   const seenKeys = new Set(seen.map(name => slotMoveKey(dex, name)));
   const usage = [...(usageSet?.moves ?? []), ...usageTail];
+  const restriction = restrictionOf(dex, itemId);
+  const clashes = (name: string) => itemStrikes(restriction, dex.moves.get(name));
   return curated
-    ? { chosen: slotOrderedMoves(dex, curated.moves, seenKeys, usage), fallback: [] }
-    : { chosen: [], fallback: playedOptions(dex, first?.moves ?? [], seenKeys, usage) };
+    ? { chosen: slotOrderedMoves(dex, curated.moves, seenKeys, usage, clashes), fallback: [] }
+    : { chosen: [], fallback: playedOptions(dex, first?.moves ?? [], seenKeys, usage, clashes) };
 }
 
 /** The IVs the build plays from the published sets: the chosen set's, else the marginal set's; one rule for both. */
@@ -266,7 +278,7 @@ function keepDamagingMoves(dex: RulesDex, candidates: MoveCandidate[], served: S
 }
 
 function assembleKeptMoves(
-  dex: RulesDex, candidates: MoveCandidate[], restrictiveItem: 'choice' | 'av' | null, keeps: DamagingKeeps, itemFromSet: boolean,
+  dex: RulesDex, candidates: MoveCandidate[], restrictiveItem: Restriction, keeps: DamagingKeeps, itemFromSet: boolean,
 ): MoveCandidate[] {
   const kept: MoveCandidate[] = [];
   for (const candidate of candidates) {
@@ -276,9 +288,7 @@ function assembleKeptMoves(
       continue;
     }
     if (facts.category === 'Status') {
-      const spared = !!candidate.fromSet && itemFromSet;
-      if (restrictiveItem === 'av' && !spared) continue;
-      if (restrictiveItem === 'choice' && !TRICK_FAMILY.has(facts.id) && !spared) continue;
+      if (itemStrikes(restrictiveItem, facts) && !(candidate.fromSet && itemFromSet)) continue;
       // Row 3: a defense-boost enabler without its payoff attack (Iron Defense, Body Press vetoed or never offered).
       if (!candidate.fromSet && defenseBoost(dex.moves.get(facts.id)) && !keeps.keptScalings.has('def')) continue;
       kept.push(candidate);
@@ -294,8 +304,7 @@ export function applyCoherenceVetoes(
   context: CoherenceContext,
 ): MoveCandidate[] {
   const { dex } = context;
-  const restrictiveItem = dex.items.get(context.itemId).isChoice ? 'choice'
-    : context.itemId === 'assaultvest' ? 'av' : null;
+  const restrictiveItem = restrictionOf(dex, context.itemId);
   const itemFromSet = !!context.itemFromSet;
   // A boost the item rows strike serves nothing.
   const struck = (candidate: MoveCandidate) => candidate.guessed && restrictiveItem !== null

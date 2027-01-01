@@ -242,7 +242,7 @@ function setFallbacks(curated: CuratedSet | null, smogonSet: SmogonSet) {
 
 function assembleMovePool(
   dex: RulesDex, pokemon: RevealedPokemonInfo, curated: CuratedSet | null, usageSet: SpeciesUsage, smogonSet: SmogonSet,
-  usageTail: UsageProbability[],
+  usageTail: UsageProbability[], item: string,
 ): { pool: MoveCandidate[]; infoFor: Map<string, PokemonMoveInfo> } {
   const infoFor = new Map<string, PokemonMoveInfo>();
   const pool: MoveCandidate[] = [];
@@ -256,7 +256,7 @@ function assembleMovePool(
     pool.push({ name: move.name, guessed: !known(move), ...mark });
   };
   for (const move of pokemon.moves) if (known(move)) offer(move);
-  const published = publishedOffers(dex, curated, smogonSet, pool.map(candidate => candidate.name), usageSet, usageTail);
+  const published = publishedOffers(dex, curated, smogonSet, pool.map(candidate => candidate.name), usageSet, usageTail, toId(item));
   for (const move of published.chosen) offer(guessedMoveFromSet(move), { fromSet: true });
   for (const move of pokemon.moves) offer(move);
   for (const move of usageSet?.moves ?? []) offer(guessedMove(move));
@@ -326,7 +326,7 @@ function enrichedOnce(
   const item = lock ? guessedField(lock) : listed;
   const held = usageItem(pokemon, usageStats, itemSetValue(item.value)), usageSet = usageGiven(held);
   const usageTail = getItemUsageStats(pokemon.species, usageStats, held, pokemon.ruledOut)?.moves.slice(GUESS_MOVE_POOL) ?? [];
-  const { pool, infoFor } = assembleMovePool(dex, pokemon, curated, usageSet, smogonSet, usageTail);
+  const { pool, infoFor } = assembleMovePool(dex, pokemon, curated, usageSet, smogonSet, usageTail, itemSetValue(item.value));
   const moves = vetoedMoves(dex, strugglingPool(dex, pokemon, itemSetValue(item.value), pool), infoFor, item.value, curated, pokemon.openMoves);
   const ivs = ivsField(pokemon, curated, usageSet, smogonSet, setAssumptions?.format ?? '');
 

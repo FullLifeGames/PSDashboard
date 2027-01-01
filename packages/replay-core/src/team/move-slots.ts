@@ -44,6 +44,7 @@ function keyShares(dex: RulesDex, usage: readonly UsageProbability[]): Map<strin
 
 function openOptions(
   dex: RulesDex, moves: SetAssumption[], revealedKeys: ReadonlySet<string>, usage: readonly UsageProbability[],
+  clashes: (name: string) => boolean,
 ): Map<number, string[]> {
   const open = new Map<number, string[]>();
   if (!moves.some(move => (move.options?.length ?? 0) > 1)) return open;
@@ -53,7 +54,9 @@ function openOptions(
   const taken = new Set(moves.filter(move => (move.options?.length ?? 0) <= 1).map(move => slotMoveKey(dex, move.value)));
   moves.forEach((move, index) => {
     if ((move.options?.length ?? 0) <= 1 || filled.has(index)) return;
-    const ranked = move.options!.filter(option => !revealedKeys.has(slotMoveKey(dex, option))).sort((a, b) => share(b) - share(a));
+    const behind = (name: string) => Number(usage.length > 0 && name !== move.value && clashes(name));
+    const ranked = move.options!.filter(option => !revealedKeys.has(slotMoveKey(dex, option)))
+      .sort((a, b) => behind(a) - behind(b) || share(b) - share(a));
     const head = usage.length > 0 ? ranked.find(option => !taken.has(slotMoveKey(dex, option))) : undefined;
     if (head) {
       ranked.splice(ranked.indexOf(head), 1);
@@ -68,8 +71,9 @@ function openOptions(
 /** The set's slots in place, each open one holding the option the species plays most. */
 export function playedOptions(
   dex: RulesDex, moves: SetAssumption[], revealedKeys: ReadonlySet<string>, usage: readonly UsageProbability[],
+  clashes: (name: string) => boolean = () => false,
 ): SetAssumption[] {
-  const open = openOptions(dex, moves, revealedKeys, usage);
+  const open = openOptions(dex, moves, revealedKeys, usage, clashes);
   return moves.map((move, index) => {
     const value = open.get(index)?.[0];
     return value === undefined ? move : { ...move, value };
@@ -79,9 +83,10 @@ export function playedOptions(
 /** The build's offer order: fixed moves, each open slot's most played unseen option (`usage`), then their others. */
 export function slotOrderedMoves(
   dex: RulesDex, moves: SetAssumption[], revealedKeys: ReadonlySet<string>, usage: readonly UsageProbability[] = [],
+  clashes: (name: string) => boolean = () => false,
 ): SetAssumption[] {
   if (!moves.some(move => (move.options?.length ?? 0) > 1)) return moves;
-  const open = openOptions(dex, moves, revealedKeys, usage);
+  const open = openOptions(dex, moves, revealedKeys, usage, clashes);
   const fixed = moves.filter(move => (move.options?.length ?? 0) <= 1);
   const slots = [...open].map(([index, options]) => options.map(value => ({ value, sourceDetail: moves[index].sourceDetail })));
   return [...fixed, ...slots.map(options => options[0]), ...slots.flatMap(options => options.slice(1))]

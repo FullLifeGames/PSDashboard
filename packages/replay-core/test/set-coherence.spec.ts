@@ -530,6 +530,15 @@ describe('a slot with options takes the one the species plays most', () => {
       publishedFor('Tornadus', slots, 'gen9doublesou', 'Covert Cloak'))).toEqual(['Bleakwind Storm', 'Protect', 'Rain Dance', 'Tailwind']);
   });
 
+  test.each([
+    ['singles', false, 'gen9ou'], ['doubles', true, 'gen9doublesou'],
+  ])('%s: a more played status move does not take a slot from an attack beside a Choice item', (_, two, format) => {
+    const slots: Slot[] = ['Draco Meteor', 'Muddy Water', ['Icy Wind', 'Protect'], 'Dragon Pulse'];
+    const usage = usageFor('Tatsugiri', [['Draco Meteor', 0.9], ['Protect', 0.6], ['Muddy Water', 0.5], ['Dragon Pulse', 0.4], ['Icy Wind', 0.3]], format);
+    expect(moves(game('Tatsugiri', ['Draco Meteor'], { doubles: two }), 'Tatsugiri', usage,
+      publishedFor('Tatsugiri', slots, format, 'Choice Scarf'))).toEqual(['Draco Meteor', 'Dragon Pulse', 'Icy Wind', 'Muddy Water']);
+  });
+
   test('Champions: Garchomp\'s "Stone Edge / Rock Slide" builds the more played Rock Slide', () => {
     const slots: Slot[] = ['Earthquake', 'Dragon Claw', ['Stone Edge', 'Rock Slide'], 'Protect'];
     const usage = usageFor('Garchomp', [['Earthquake', 0.9], ['Dragon Claw', 0.8], ['Protect', 0.6], ['Rock Slide', 0.5], ['Stone Edge', 0.1]], 'gen9championsou');

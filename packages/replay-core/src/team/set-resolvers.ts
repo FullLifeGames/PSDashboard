@@ -189,7 +189,7 @@ export function assembleMoves(
   };
   const known = info.moves.filter(move => move.source === 'revealed' || move.source === 'manual');
   for (const move of known) offer(move.name, { guessed: false });
-  const published = publishedOffers(dex, curated, smogonSet, known.map(move => move.name), usageSet, usageTail);
+  const published = publishedOffers(dex, curated, smogonSet, known.map(move => move.name), usageSet, usageTail, toId(item));
   const tailKeys = new Set(usageTail.map(fill => slotMoveKey(dex, fill.value)));
   for (const fill of published.chosen) offer(fill.value, { guessed: true, fromSet: true });
   for (const move of info.moves) offer(move.name, { guessed: true, tail: tailKeys.has(slotMoveKey(dex, move.name)) || undefined });
