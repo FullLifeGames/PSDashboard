@@ -23,16 +23,17 @@ export interface CheapDeepening {
   minWeight: number;
 }
 
-export function lightOptions(position: SimPosition, side: 'p1' | 'p2', options: ChoiceOption[], keep = VERIFY_LIGHT.options): ChoiceOption[] {
+export function lightOptions(position: SimPosition, side: 'p1' | 'p2', options: ChoiceOption[], tera = false): ChoiceOption[] {
+  const keep = VERIFY_LIGHT.options;
   if (options.length <= keep || !isCombined(options)) return options;
   const hints = combinedOptionHints(position, side, options);
   const scored = options.map((option, index) => ({ option, index, value: hints[index] }));
   const main = versionsByCore(scored).flatMap(group => mainVersion(group) ?? []);
-  return (main.length >= keep ? main : scored)
+  const best = (main.length >= keep ? main : scored)
     .sort((a, b) => b.value - a.value || a.index - b.index)
     .slice(0, keep)
-    .sort((a, b) => a.index - b.index)
     .map(entry => entry.option);
+  return options.filter(option => best.includes(option) || (tera && option.choice.split(/[ ,]+/).includes('terastallize')));
 }
 
 /** How an outcome that goes deeper splits its draws: `split` by every state or counters only, `span` 0 never halves. */

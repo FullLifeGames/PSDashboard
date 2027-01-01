@@ -36,6 +36,7 @@ import { anchorRoot, doublesRoot, pairSet, PLAYED } from './pair-battles';
 import { readFileSync } from 'node:fs';
 import { searchOptions } from '../src/search/options';
 import { perfReset, perfSummary } from '../src/perf-trace';
+import { loadSimModsFor } from '../src/forward/sim-mods';
 import { SEARCH_SEEDS } from './seed-streams';
 import { VERIFY_SAMPLES } from '../src/verify-select';
 
@@ -388,6 +389,37 @@ describe('verify-cover-doubles', () => {
       expect(cells(lightLists)).toBeLessThanOrEqual(cells(fullLists) / 4);
     });
 
+    const TERA = /terastallize/;
+    const lightAndVerify = (position: SimPosition, side: 'p1' | 'p2') => {
+      const full = searchOptions(position, side, { tera: true });
+      return { full, light: lightOptions(position, side, full), verify: lightOptions(position, side, full, true) };
+    };
+
+    test('912045 t6: the verify round lists every Tera option beside the five, which hold none', () => {
+      for (const side of ['p1', 'p2'] as const) {
+        const { full, light, verify } = lightAndVerify(root, side);
+        const tera = full.filter(option => TERA.test(option.choice));
+        expect(tera.length, side).toBeGreaterThan(0);
+        expect(light.filter(option => TERA.test(option.choice)), side).toEqual([]);
+        expect(verify, side).toEqual(full.filter(option => light.includes(option) || tera.includes(option)));
+      }
+    });
+
+    test('a side whose Tera is spent, and a Champions board, keep the five', async () => {
+      const board = async (name: string) => {
+        const { serialized } = JSON.parse(readFileSync(new URL(`./fixtures/positions/${name}.json`, import.meta.url), 'utf-8')) as { serialized: string };
+        await loadSimModsFor(serialized);
+        return createRootPosition(serialized);
+      };
+      const spent = await board('smogtours-gen9doublesou-912045-t8');
+      const champions = await board('gen9championsvgc2026regmc-2695803506-t3');
+      for (const [position, side] of [[spent, 'p1'], [champions, 'p1'], [champions, 'p2']] as const) {
+        const { full, light, verify } = lightAndVerify(position, side);
+        expect(full.length, side).toBeGreaterThan(VERIFY_LIGHT.options);
+        expect(verify, side).toEqual(light);
+      }
+    });
+
     test('a singles list is returned as it is', () => {
       const singles = singlesRoot();
       const options = searchOptions(singles, 'p1', { tera: false });
@@ -420,6 +452,24 @@ describe('verify-cover-doubles', () => {
       expect(on.counters['verify-sub-light']).toBeGreaterThan(0);
       expect(on.counters['verify-sub-full']).toBe(off.counters['verify-sub-full']);
       expect(on.values.map(value => value.value)).toEqual(off.values.map(value => value.value));
+    }, 120_000);
+
+    test('912045 t6: the verify round prices a light outcome with the Tera options in the lists', async () => {
+      const deepen: EvalSettings = { depth: 1, samples: 1, tera: true, sleepClause: fixture.sleepClause };
+      const root = createRootPosition(benchOrder(fixture.serialized)?.serialized ?? fixture.serialized);
+      const [p1Choice, p2Choice] = ['move bloodmoon 2, move trickroom', 'move heatwave, move gunkshot 1'];
+      const [value] = await createLocalExecutor(fixture.serialized).evalCells([{ i: 0, j: 0, p1Choice, p2Choice, samples: 1, deepen }]);
+      const cache = createMatchupCache();
+      const deepened = (light: true | 'verify') => {
+        const cell = sampleCell(root, countFainted(positionBattle(root)), p1Choice, p2Choice, 1, cache, true, VERIFY_PLAIN_DRAWS);
+        const expected: EvalCellValue = { i: 0, j: 0, value: cell.value, ended: cell.ended, ...(cell.blend ? { blend: cell.blend } : {}) };
+        deepenVerifiedCell(expected, cell, child => subSearchDepth1(child.serialized, deepen, cache).score, VERIFY_DEEPEN_COVER.doubles, {
+          price: child => subSearchDepth1(child.serialized, deepen, cache, light).score, statesOnly: false, minWeight: VERIFY_LIGHT.minWeight,
+        });
+        return expected.deepened;
+      };
+      expect(deepened('verify')).not.toBe(deepened(true));
+      expect(value.deepened).toBe(deepened('verify'));
     }, 120_000);
 
     test('singles: the verify round deepens as deepenVerifiedCell does without a cheap callback, and no light search runs', async () => {
