@@ -4,7 +4,7 @@ import { gameShareLink, idleTip, unsavedVariation, variationOpen, variationPanel
 import { lineWord } from './eval/turn-copy';
 import { DockRegion } from './dock/DockRegion';
 import { LeadSlot } from './LeadSlot';
-import { VariationPanel } from './VariationPanel';
+import { VariationPanel, VariationPlace } from './VariationPanel';
 import { playOutProps } from './play-out-props';
 import { useBranchSaveShare } from './useBranchSaveShare';
 import { AppTopBar } from './AppTopBar';
@@ -261,7 +261,9 @@ function WorkspaceLeft({ app, replayData, onNewGame }: WorkspaceProps) {
       <KeptVariationSlot app={app} />
       {branchDivergence && !app.analysis.showBranch && <WorkspaceAlert text={`⚠ ${branchDivergence}`} />}
       {variationNotice && !offerEnded(app) && <WorkspaceAlert text={variationNotice} />}
-      {variationPanelOpen(app) && <BranchSidePanels app={app} replayData={replayData} onDiscard={discard.request} />}
+      <VariationPlace running={!!app.transients.playOut?.active} position={viewedPosition(app).turn.toString()}>
+        {variationPanelOpen(app) && <BranchSidePanels app={app} replayData={replayData} onDiscard={discard.request} />}
+      </VariationPlace>
       <LeadSlot app={app} replayData={replayData} nearSide={nearSide} />
       <DockRegion app={app} replayId={replayData.id} nearSide={nearSide} />
     </div>

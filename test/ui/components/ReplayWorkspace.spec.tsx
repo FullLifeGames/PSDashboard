@@ -230,7 +230,7 @@ describe('ReplayWorkspace', () => {
       });
     });
     await waitFor(() => expect(app().ctx.branch.history).toHaveLength(2), { timeout: 60_000 });
-    expect(panel()!.previousElementSibling).toHaveClass('ps-branch-bar');
+    expect(panel()!.parentElement!.previousElementSibling).toHaveClass('ps-branch-bar');
     const held = within(panel()!);
     expect(held.getByText('Variation from turn 1 · 2 turns')).toBeInTheDocument();
     expect(held.getByRole('group', { name: 'Line selector' })).toBeInTheDocument();

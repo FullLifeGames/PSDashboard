@@ -1,6 +1,6 @@
 import { test, expect, type Frame, type Page } from '@playwright/test';
 import { readFileSync } from 'fs';
-import { fixturePath, installReplayEmbedCache, routeOfflineFixtures, startVariationAt, type ReplayWindow } from './helpers';
+import { fixturePath, installReplayEmbedCache, routeOfflineFixtures, startVariationAt, waitForExactPickers, type ReplayWindow } from './helpers';
 
 test.beforeAll(installReplayEmbedCache);
 
@@ -276,3 +276,31 @@ test.describe('Stop', () => {
     });
   }
 });
+
+for (const [name, file] of REPLAYS) {
+  test(`${name}: two clicks on Stop end a play-out from the main line and open no choices`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await load(page, file);
+    await waitForExactPickers(page, 2);
+    await page.getByRole('button', { name: /Let it play out/ }).click();
+    const stop = page.locator('.ps-variation-panel').getByRole('button', { name: 'Stop', exact: true });
+    await expect(stop).toBeVisible({ timeout: 60_000 });
+    const dockTop = async () => (await page.locator('.ps-dock').boundingBox())!.y;
+    const box = (await stop.boundingBox())!;
+    const click = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await click();
+    await page.waitForTimeout(250);
+    await click();
+    await expect(notice(page).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('.ps-dock-chip').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.ps-tray')).toHaveCount(0);
+    expect(await dockTop(), 'the dock stands below the clicked point').toBeGreaterThan(box.y + box.height / 2);
+    await page.locator('.ps-branch-bar button', { hasText: '▶' }).click();
+    await expect(page.getByText('T3/')).toBeVisible();
+    await expect.poll(async () => {
+      const timeline = (await page.locator('.ps-branch-bar').boundingBox())!;
+      return (await page.locator('.ps-dock-log, .ps-dock').first().boundingBox())!.y - (timeline.y + timeline.height);
+    }, { message: 'on another turn the dock follows the timeline again' }).toBeLessThanOrEqual(16);
+  });
+}
