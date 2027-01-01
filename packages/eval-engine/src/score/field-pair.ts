@@ -19,16 +19,20 @@ const fieldOf = (battle: Battle, sideIndex: number): Pokemon[] =>
 
 const hpFraction = (mon: Pokemon): number => mon.hp / mon.maxhp;
 
-function hitsOn(mon: Pokemon, foe: Pokemon, threat: ThreatGetter): { hit: number; blow: number } {
+interface PairHit { hit: number; blow: number; capped?: true }
+
+function hitsOn(mon: Pokemon, foe: Pokemon, threat: ThreatGetter): PairHit {
   const read = threat(mon, foe);
   const hit = boostedFraction(read, mon, foe);
   const hp = hpFraction(foe);
-  return { hit, blow: firstBlow(hit, hp, firstOf(threat, mon, foe, hp, () => bestMoveId(read, mon, foe))) };
+  const first = firstOf(threat, mon, foe, hp, () => bestMoveId(read, mon, foe));
+  return { hit, blow: firstBlow(hit, hp, first), capped: first?.capped };
 }
 
 /** What two or more hits on one body take together, whichever of them meets its guard. */
-export const takenTogether = (hits: readonly { hit: number; blow: number }[]): number =>
-  hits.reduce((sum, { hit }) => sum + hit, 0) - Math.max(...hits.map(({ hit, blow }) => hit - blow));
+export const takenTogether = (hits: readonly PairHit[]): number => (hits.every(({ capped }) => capped)
+  ? Math.max(...hits.map(({ blow }) => blow))
+  : hits.reduce((sum, { hit }) => sum + hit, 0) - Math.max(...hits.map(({ hit, blow }) => hit - blow)));
 
 function focusCell(mine: Pokemon[], foes: Pokemon[], threat: ThreatGetter): number {
   let focus = 0;
