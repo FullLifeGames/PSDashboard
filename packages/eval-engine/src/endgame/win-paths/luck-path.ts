@@ -64,7 +64,8 @@ function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, 
   return Math.min(1, share);
 }
 
-function otherChance(path: readonly PathStep[], count: (plays: number) => void): number {
+/** The chance of every die of the path but the damage rolls: a bound on the path's own. */
+export function otherChance(path: readonly PathStep[], count: (plays: number) => void): number {
   let chance = 1;
   path.forEach((step, index) => {
     const dice = step.turn.dice;

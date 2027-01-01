@@ -8,16 +8,19 @@ import { copyOf } from '../../sim-ask/copy.ts';
 import type { WinPathsRequest, WinStep } from './types.ts';
 import { LUCK_FLOOR, WinMeter } from './budget.ts';
 import { FirstChoice, positionKey } from './first-choice.ts';
-import { awaitsReplacement, exactChance, inDrawOrder, lineOfPath, playOf, wonBy, type PathStep } from './luck-path.ts';
+import { awaitsReplacement, inDrawOrder, lineOfPath, otherChance, playOf, wonBy, type PathStep } from './luck-path.ts';
+import { rollShare } from './roll-share.ts';
 
 // Best-first search over the dice: a node's priority bounds its path's chance (rolls and ties count as certain);
 // chances only shrink, so the first win popped once no bound in the queue beats it is the likeliest.
 
 interface Entry {
-  /** Upper bound of the path's chance (exact for a `final` entry). */
+  /** Upper bound of the path's chance (exact for a `priced` entry). */
   bound: number;
   seq: number;
   final: boolean;
+  /** A `final` entry whose damage rolls are counted. */
+  priced?: boolean;
   path: readonly PathStep[];
   next?: { start: Battle; turnsDone: number; pinned: readonly LikeliestDie[]; before: number; key?: string };
 }
@@ -65,6 +68,9 @@ class Queue {
     return x.bound !== y.bound ? x.bound > y.bound : x.seq < y.seq;
   }
 }
+
+// Turns the roll counts of one step may take; 5 s at 29 ms a turn, the slowest captured step.
+const COUNT_TURNS = 170;
 
 const positions = new WeakMap<Battle, SimPosition>();
 
@@ -115,6 +121,8 @@ class LuckSearch {
   private readonly queue = new Queue();
   /** The best bound a turn boundary was reached with, by turns taken and position; a worse arrival is dropped. */
   private readonly arrived = new Map<string, number>();
+  private counted = 0;
+  private best: Entry | undefined;
 
   constructor(serialized: string, request: WinPathsRequest, meter: WinMeter, chooser?: (root: SimPosition) => Chooser) {
     this.request = request;
@@ -128,20 +136,42 @@ class LuckSearch {
   }
 
   run(): WinStep {
-    const done = (step: Omit<WinStep, 'kind' | 'spent'>): WinStep => ({ kind: 'luck', ...step, spent: this.meter.spent });
+    let cut = false;
     while (this.queue.size > 0) {
       const entry = this.queue.pop()!;
       if (entry.final) {
-        const line = lineOfPath(this.request.side, entry.path, this.request.ruleset ?? 'standard');
-        return done({ status: 'found', chance: entry.bound, ...(line ? { line } : {}) });
+        if (entry.priced) return this.found(entry);
+        if (this.best && this.counted >= COUNT_TURNS) return this.found(this.best);
+        this.price(entry);
+        continue;
       }
-      if (this.meter.exhausted) return done({ status: 'stopped' });
+      // A spent budget still counts the winning paths that wait in the queue.
+      if (this.meter.exhausted) {
+        cut = true;
+        continue;
+      }
       const node = entry.next!;
       if (node.key !== undefined && (this.arrived.get(node.key) ?? 0) > entry.bound) continue;
       const choices = this.choicesAt(entry);
       if (choices) this.expand(entry, choices);
     }
-    return done({ status: 'none' });
+    return { kind: 'luck', status: cut ? 'stopped' : 'none', spent: this.meter.spent };
+  }
+
+  private found(entry: Entry): WinStep {
+    const line = lineOfPath(this.request.side, entry.path, this.request.ruleset ?? 'standard');
+    return { kind: 'luck', status: 'found', chance: entry.bound, ...(line ? { line } : {}), spent: this.meter.spent };
+  }
+
+  private price(entry: Entry): void {
+    const share = rollShare(entry.path, this.request.side, plays => {
+      this.meter.turns += plays;
+      this.counted += plays;
+    });
+    const priced = { ...entry, bound: entry.bound * share, priced: true };
+    if (priced.bound < this.floor) return;
+    this.queue.push(priced);
+    if (!this.best || priced.bound > this.best.bound) this.best = priced;
   }
 
   private choicesAt(entry: Entry): { p1: ChoiceOption; p2: ChoiceOption } | null {
@@ -171,8 +201,8 @@ class LuckSearch {
     const after = path[path.length - 1].turn.battle;
     if (after.ended) {
       if (!wonBy(after, this.request.side)) return;
-      const exact = exactChance(path, this.request.side, plays => { this.meter.turns += plays; });
-      if (exact >= this.floor) this.queue.push({ bound: exact, final: true, path });
+      const others = otherChance(path, plays => { this.meter.turns += plays; });
+      if (others >= this.floor) this.queue.push({ bound: others, final: true, path });
       return;
     }
     if (turnsDone >= this.turnsAllowed || bound < this.floor) return;

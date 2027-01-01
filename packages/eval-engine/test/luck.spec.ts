@@ -395,6 +395,73 @@ describe('the luck step prices a damage roll that decides a later turn', () => {
   }, 120_000);
 });
 
+describe('the luck step takes the winning paths in the order of their counted chances', () => {
+  // p1 moves first on a tied turn at its likeliest; Seismic Toss takes 50 and Tackle's rolls decide the rest.
+  const GAMES = [
+    { game: 'singles', format: 'gen9customgame', partners: [], choices: ['move 1', 'move 1'] },
+    { game: 'doubles', format: 'gen9doublescustomgame', partners: ['Pidgeot'], choices: ['move 1 1, move 1', 'move 1 1, move 1'] },
+  ] as const;
+
+  /** `p2` needs `hits` Seismic Tosses; its HP outlasts `hits` Tackles at all rolls but the highest ones. */
+  async function tied(game: typeof GAMES[number], hits: number) {
+    const board: Board = {
+      format: game.format,
+      p1: [mon('Pikachu', ['Tackle']), ...game.partners.map(name => mon(name, ['Splash']))],
+      p2: [mon('Pikachu', ['Seismic Toss'], { ability: 'Shell Armor' }), ...game.partners.map(name => mon(name, ['Splash']))],
+      prepare: battle => {
+        for (const side of [0, 1]) {
+          const partner = battle.sides[side].pokemon[1];
+          if (!partner) continue;
+          partner.hp = 1;
+          partner.setStatus('brn');
+        }
+      },
+    };
+    const live = (await serializedBoard(board)).runtime.battleStream.battle!;
+    const play = playOf({ choice: game.choices[0], label: 'x' }, { choice: game.choices[1], label: 'y' });
+    const roll = playTurnWith(live, play, []).dice.find(entry => entry.die.name.kind === 'damage-roll')!;
+    const taken = Array.from({ length: 16 }, (_, step) => live.sides[1].pokemon[0].hp - playTurnWith(live, play, [{ die: { name: roll.die.name, result: { step } } }]).battle.sides[1].pokemon[0].hp);
+    const hp = (hits - 1) * taken[8] + taken[15] + 1;
+    const own = 50 * (hits - 1) + 1;
+    const sized: Board = { ...board, prepare: battle => { board.prepare!(battle); battle.sides[0].pokemon[0].hp = own; battle.sides[1].pokemon[0].hp = hp; } };
+    const sums = Array.from({ length: hits }, () => taken).reduce((all, next) => all.flatMap(a => next.map(b => a + b)), [0]);
+    return { board: sized, share: sums.filter(dealt => dealt < hp).length / sums.length, serialized: (await serializedBoard(sized)).serialized };
+  }
+
+  /** Who moves first on each turn of the line. */
+  const order = (line: EvalLine) => named(line, 'speed-tie').filter(entry => entry.die.name.slot.endsWith('a')).map(entry => 'first' in entry.die.result && entry.die.result.first);
+
+  test.each(GAMES)('$game: a path that reads lower once its rolls are counted gives way to the sure one behind it', async game => {
+    const { serialized, share } = await tied(game, 2);
+    expect(share).toBeLessThan(1);
+    const step = luckPath(serialized, REQUEST('p2', { turns: 2 }));
+    expect(step.status).toBe('found');
+    // Only the last turn's tie changes who faints; with p2 first there no roll matters.
+    expect(step.chance).toBeCloseTo(0.5, 12);
+    expect(order(step.line!)[1]).toBe('p2a');
+  }, 120_000);
+
+  test.each(GAMES)('$game: a budget that ends with a winning path in the queue finds it at its counted chance', async game => {
+    const { serialized, share } = await tied(game, 2);
+    // The root's turn takes three of the four turns: the second turn is played, nothing behind it.
+    const step = luckPath(serialized, REQUEST('p2', { turns: 2 }), new WinMeter({ turns: 4 }));
+    expect(step.status).toBe('found');
+    expect(step.chance).toBeCloseTo(0.5 * share, 12);
+  }, 120_000);
+
+  test.each(GAMES)('$game: a step that has counted its turns up shows the best counted path', async game => {
+    const { serialized, share } = await tied(game, 3);
+    const meter = new WinMeter({ turns: 10_000 });
+    const step = luckPath(serialized, REQUEST('p2'), meter);
+    expect(step.status).toBe('found');
+    expect(order(step.line!)[2]).toBe('p1a');
+    // Two ties matter; the sure path behind it, worth a quarter, is not counted any more.
+    expect(Math.abs(step.chance! - 0.25 * share)).toBeLessThan(0.005);
+    expect(step.spent.turns).toBeGreaterThanOrEqual(170);
+    expect(step.spent.turns).toBeLessThan(1_000);
+  }, 200_000);
+});
+
 const DOUBLES: Board = {
   format: 'gen9doublescustomgame',
   p1: [mon('Pikachu', ['Splash', 'Earthquake']), mon('Pidgeot', ['Splash'])],
