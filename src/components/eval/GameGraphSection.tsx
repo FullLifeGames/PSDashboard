@@ -194,6 +194,7 @@ export interface GameGraphSectionProps extends TurnViewProps {
   hasGraph: boolean;
   prefs: EvalPreferences;
   currentLine?: 'main' | 'variation';
+  atTurnZero?: boolean;
   selectTurn: SelectTurn;
   reportLeads?: LeadAnalysis | null;
   variation?: VariationSeries | null;
@@ -232,14 +233,14 @@ function GraphMarksLegend({ marks, playerNames, leadScore }: {
 }
 
 function GraphView(props: GameGraphSectionProps) {
-  const { graph, playerNames, currentTurn, currentLine, selectTurn, reportLeads, variation, graphMaxTurn, reviewAnalyses } = props;
+  const { graph, playerNames, currentTurn, currentLine, atTurnZero, selectTurn, reportLeads, variation, graphMaxTurn, reviewAnalyses } = props;
   const marks = useMemo(() => reviewMarks(reviewAnalyses), [reviewAnalyses]);
   return (
     <>
       <EvalGraph
         scores={graph.scores}
         playerNames={playerNames}
-        currentTurn={currentTurn}
+        currentTurn={atTurnZero ? null : currentTurn}
         currentLine={currentLine}
         onSelectTurn={selectTurn}
         leadScore={graph.lead?.result.score ?? null}

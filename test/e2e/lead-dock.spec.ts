@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { fixtureReplay, installReplayEmbedCache, routeOfflineFixtures, startVariationAt } from './helpers';
 import { lightEngine, loadDockReplay } from './dock-helpers';
 
@@ -95,5 +95,96 @@ for (const [name, id] of [['singles', fixtureReplay.id], ['doubles', 'gen9double
     await expectClear('after the battle frame above it grew');
     await question.getByRole('button', { name: 'Cancel' }).click();
     await expect(question).toHaveCount(0);
+  });
+}
+
+const LOW_WINDOWS = [[1366, 768], [1536, 730], [1366, 650], [1280, 900], [1440, 789], [1440, 900]] as const;
+const GAMES = [['singles', fixtureReplay.id], ['Champions VGC', 'gen9championsvgc2026regma-2625939941']] as const;
+
+function variationControls(page: Page): Locator[] {
+  const panel = page.locator('.ps-variation-panel');
+  return [
+    ...['Main line', 'Variation', 'Discard variation', 'Save Branch', 'Copy Share Link'].map(name => panel.getByRole('button', { name, exact: true })),
+    panel.getByRole('button', { name: /Let it play out/ }),
+  ];
+}
+
+async function expectClearOfDock(page: Page, controls: Locator[], when: string): Promise<void> {
+  const at = await page.evaluate(() => ({ column: document.querySelector('.ps-main-left')!.scrollTop, window: window.scrollY }));
+  const covered: string[] = [];
+  for (const control of controls) {
+    await control.scrollIntoViewIfNeeded();
+    const clear = await control.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      const dock = document.querySelector('.ps-dock')?.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return (!dock || box.bottom <= dock.top + 1 || box.top >= dock.bottom - 1) && (hit === element || element.contains(hit));
+    });
+    if (!clear) covered.push((await control.textContent())!.trim().slice(0, 40));
+    await page.evaluate(({ column, window: top }) => { document.querySelector('.ps-main-left')!.scrollTop = column; window.scrollTo(0, top); }, at);
+  }
+  expect.soft(covered, when).toEqual([]);
+}
+
+async function pickLeads(page: Page): Promise<void> {
+  const start = page.locator('.ps-lead .ps-execute-btn');
+  for (const side of [0, 1]) {
+    const open = page.locator('.ps-lead-side').nth(side).locator('.ps-switchbtn:not(.ps-switchbtn-selected):enabled');
+    for (let pick = 0; pick < 4 && !(await start.isEnabled()) && (await start.textContent())!.includes('Pick'); pick++) await open.first().click();
+  }
+  await expect(start).toBeEnabled();
+}
+
+async function playOutFromTurnZero(page: Page): Promise<void> {
+  await pickLeads(page);
+  await page.getByRole('button', { name: /Let it play out/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Replace' }).click();
+  await expect(page.getByRole('button', { name: /Variation moves · ([2-9]|\d\d+) turns/ })).toBeVisible({ timeout: 120_000 });
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(page.locator('.ps-playout-notice')).toBeVisible({ timeout: 120_000 });
+}
+
+async function openVariationThenTurnZero(page: Page, id: string): Promise<void> {
+  await page.goto('/');
+  await loadDockReplay(page, id, 2);
+  await startVariationAt(page, 2);
+}
+
+const noticeControls = (page: Page): Locator[] => [page.locator('.ps-playout-notice'), page.getByRole('button', { name: /Watch from turn/ })];
+
+for (const [name, id] of GAMES) {
+  test(`${name}: in a low window the dock and the picker leave the variation's controls clear`, async ({ page }) => {
+    test.setTimeout(420_000);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await openVariationThenTurnZero(page, id);
+    const sizes = async (when: string, controls: Locator[]) => {
+      for (const [width, height] of LOW_WINDOWS) {
+        await page.setViewportSize({ width, height });
+        await page.locator('.ps-main-left').evaluate(left => { left.scrollTop = 0; });
+        await page.waitForTimeout(300);
+        await expectClearOfDock(page, controls, `${when} at ${width} x ${height}`);
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
+    };
+    await sizes('on a turn of the variation', variationControls(page));
+    await page.locator('.ps-branch-bar button[title^="Turn 0"]').click();
+    await expect(page.locator('.ps-lead')).toBeVisible({ timeout: 30_000 });
+    await sizes('at Turn 0 with a variation open', variationControls(page));
+    await playOutFromTurnZero(page);
+    await sizes('at Turn 0 after a play-out', [...variationControls(page), ...noticeControls(page)]);
+  });
+
+  test(`${name}: on a phone the fixed picker leaves the variation's controls clear`, async ({ page }) => {
+    test.setTimeout(420_000);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await openVariationThenTurnZero(page, id);
+    await page.locator('.ps-branch-bar button[title^="Turn 0"]').click();
+    await expect(page.locator('.ps-lead')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1000);
+    await expectClearOfDock(page, variationControls(page), 'at Turn 0 with a variation open');
+    await playOutFromTurnZero(page);
+    await expect(page.locator('.ps-lead')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1000);
+    await expectClearOfDock(page, [...variationControls(page), ...noticeControls(page)], 'at Turn 0 after a play-out');
   });
 }

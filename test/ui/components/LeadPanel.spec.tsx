@@ -100,6 +100,25 @@ describe('LeadPanel', () => {
       expect(disguise).toHaveAttribute('aria-pressed', 'false');
     });
 
+    test.each([
+      ['Generation 2 singles', 2, 'singles', 1],
+      ['Generation 3 doubles', 3, 'doubles', 2],
+    ] as const)('%s: Turn 0 offers every Pokémon the log shows, with the leads picked', (_name, gen, kind, leadsPerSide) => {
+      const entry = (ident: string, species: string) => `|switch|${ident}|${species}, M|100/100`;
+      const leads = { p1: ['Snorlax', 'Zapdos'].slice(0, leadsPerSide), p2: ['Cloyster', 'Raikou'].slice(0, leadsPerSide) };
+      const log = [
+        `|gametype|${kind}`, '|player|p1|Alice|', '|player|p2|Bob|', `|gen|${gen}`, '|start',
+        ...(['p1', 'p2'] as const).flatMap(side => leads[side].map((name, slot) => entry(`${side}${'ab'[slot]}: ${name}`, name))),
+        '|turn|1', entry('p1a: Chunk', 'Tyranitar'), '|upkeep', '|turn|2', entry('p2a: Suicune', 'Suicune'), '|upkeep', '|turn|3',
+      ].join('\n');
+      const options = buildLeadOptions(parseReplayLog(log), { gen, mod: undefined });
+      expect(options.p1.map(option => option.species)).toEqual([...leads.p1, 'Tyranitar']);
+      expect(options.p2.map(option => option.species)).toEqual([...leads.p2, 'Suicune']);
+      expect(options.p1.map(option => option.wasLead)).toEqual([...leads.p1.map(() => true), false]);
+      expect(options.p1.at(-1)).toMatchObject({ name: 'Chunk', wasBrought: true });
+      expect(defaultLeadSelectionFor(options, null, kind)).toEqual(leads);
+    });
+
     test('a format without Team Preview does not say "team preview", and says the pick moves the lead to the front', () => {
       const { rerender } = render(<LeadPanel {...props({ teamPreview: false })} />);
       expect(screen.queryByText(/^Turn 0 · team preview/)).toBeNull();

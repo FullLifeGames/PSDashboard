@@ -2,23 +2,79 @@ import { useCallback, useRef } from 'react';
 import { appliedUiScale } from '../lib/ui-scale-store';
 
 const PROPERTY = '--ps-dock-h';
+const KEEP_CLEAR = '[data-dock-clear]';
 
-/** Below 1050 px the dock is fixed at the bottom: its height goes to `--ps-dock-h`, divided by the root's zoom. */
+function writeClearance(dock: HTMLElement): void {
+  const column = dock.parentElement;
+  const kept = column?.querySelectorAll(KEEP_CLEAR);
+  let over = 0;
+  if (column && kept?.length && getComputedStyle(dock).position === 'sticky') {
+    const scale = appliedUiScale(document.documentElement);
+    const top = column.getBoundingClientRect().top;
+    const end = Math.max(...[...kept].map(element => (element.getBoundingClientRect().bottom - top) / scale + column.scrollTop));
+    over = Math.ceil(end + dock.getBoundingClientRect().height / scale - column.clientHeight);
+  }
+  dock.style.bottom = over > 0 ? `${-over}px` : '';
+}
+
+function watchColumn(dock: HTMLElement): () => void {
+  const column = dock.parentElement;
+  const write = () => writeClearance(dock);
+  write();
+  if (!column || typeof ResizeObserver === 'undefined') return () => {};
+  const sizes = new ResizeObserver(write);
+  const observe = () => [column, ...column.children].forEach(element => sizes.observe(element));
+  observe();
+  const parts = new MutationObserver(() => { observe(); write(); });
+  parts.observe(column, { childList: true });
+  return () => { sizes.disconnect(); parts.disconnect(); };
+}
+
+/** Keeps the rows marked `data-dock-clear` free; `--ps-dock-h` holds the dock's height divided by the root's zoom. */
 export function useDockHeight(): (element: HTMLElement | null) => void {
   const observer = useRef<ResizeObserver | null>(null);
+  const column = useRef<(() => void) | null>(null);
   return useCallback((element: HTMLElement | null) => {
     observer.current?.disconnect();
     observer.current = null;
+    column.current?.();
+    column.current = element && watchColumn(element);
     const root = document.documentElement;
     if (!element) {
       root.style.removeProperty(PROPERTY);
       return;
     }
-    const write = () => root.style.setProperty(PROPERTY, `${Math.ceil(element.getBoundingClientRect().height / appliedUiScale(root))}px`);
+    const write = () => {
+      root.style.setProperty(PROPERTY, `${Math.ceil(element.getBoundingClientRect().height / appliedUiScale(root))}px`);
+      writeClearance(element);
+    };
     write();
     if (typeof ResizeObserver === 'undefined') return;
     observer.current = new ResizeObserver(write);
     observer.current.observe(element);
+  }, []);
+}
+
+function scrollClearOfFixedDock(dock: HTMLElement): void {
+  if (getComputedStyle(dock).position !== 'fixed') return;
+  const top = dock.getBoundingClientRect().top;
+  const under = [...document.querySelectorAll(KEEP_CLEAR)]
+    .map(element => element.getBoundingClientRect())
+    .filter(box => box.top < window.innerHeight && box.bottom > top);
+  if (under.length > 0) window.scrollBy(0, Math.max(...under.map(box => box.bottom)) - top);
+}
+
+export function useScrollClear(): (element: HTMLElement | null) => void {
+  const observer = useRef<ResizeObserver | null>(null);
+  return useCallback((dock: HTMLElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!dock) return;
+    const scroll = () => scrollClearOfFixedDock(dock);
+    scroll();
+    if (typeof ResizeObserver === 'undefined' || !dock.parentElement) return;
+    observer.current = new ResizeObserver(scroll);
+    observer.current.observe(dock.parentElement);
   }, []);
 }
 

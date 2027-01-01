@@ -12,7 +12,7 @@ interface EvalGraphProps {
   /** scores[t-1] = score at turn t (p1 perspective, [-1,1]); null = gap. */
   scores: (number | null)[];
   playerNames: [string, string];
-  currentTurn: number;
+  currentTurn: number | null;
   currentLine?: 'main' | 'variation';
   onSelectTurn?: (turn: number, line?: 'main' | 'variation') => void;
   /** Gold curve indexed like `scores`, null where the variation did not play; its points print at its own `shares`. */
@@ -255,7 +255,7 @@ function VariationHits({ points, hitWidth, playerNames, bands, onSelectTurn }: {
   );
 }
 
-/** Evaluation line over the game; blunder markers add a shape ring and tooltip text, never colour alone. */
+/** Evaluation line over the game; a graded blunder swing adds a shape ring and tooltip text, never colour alone. */
 export function EvalGraph({ scores, playerNames, currentTurn, currentLine, onSelectTurn, leadScore, leadDetail, evalErrors, faintedFractions, decided, variation, maxTurn, reviewMarks }: EvalGraphProps) {
   const { svgRef, width } = useMeasuredWidth();
 
@@ -268,13 +268,15 @@ export function EvalGraph({ scores, playerNames, currentTurn, currentLine, onSel
   const scales = graphScales(width, first, lastTurn);
   const { x, y } = scales;
   const { segments, gapLinks } = mainLinePaths(scores, scales);
-  const blunders = graphBlunders(scores);
+  const graded = new Set(reviewMarks?.map(mark => mark.turn));
+  const blunders = new Set([...graphBlunders(scores)].filter(turn => graded.has(turn)));
   const hitWidth = (width - 2 * PAD_X) / Math.max(lastTurn - first, 1);
   const overlay = variationOverlay(variation, scores, scales);
   const spans = decidedSpans(decided, scores, x);
   const bands = sharedHitBands(overlay.points, scores, y);
-  const highlight = highlightEdge({ currentTurn, scores, hasLead, leadScore, first, scales });
-  const ring = ringScore({ currentLine, variation, scores, currentTurn, hasLead, leadScore, first });
+  const current = currentTurn ?? -1;
+  const highlight = highlightEdge({ currentTurn: current, scores, hasLead, leadScore, first, scales });
+  const ring = ringScore({ currentLine, variation, scores, currentTurn: current, hasLead, leadScore, first });
   const titleArgs = { evalErrors, blunders, first, decided, playerNames, faintedFractions };
 
   return (
@@ -288,8 +290,8 @@ export function EvalGraph({ scores, playerNames, currentTurn, currentLine, onSel
       <GraphFrame width={width} y={y} />
       {variation && <VariationBand variation={variation} first={first} variationEnd={overlay.end} x={x} />}
       <DecidedStrips spans={spans} />
-      {currentTurn >= 1 && currentTurn <= lastTurn && (
-        <line x1={x(currentTurn)} y1={2} x2={x(currentTurn)} y2={HEIGHT - 2} stroke="#8cf" strokeOpacity={0.3} />
+      {current >= 1 && current <= lastTurn && (
+        <line x1={x(current)} y1={2} x2={x(current)} y2={HEIGHT - 2} stroke="#8cf" strokeOpacity={0.3} />
       )}
       {highlight && (
         <line
@@ -308,7 +310,7 @@ export function EvalGraph({ scores, playerNames, currentTurn, currentLine, onSel
       <VariationHits points={overlay.points} hitWidth={hitWidth} playerNames={playerNames} bands={bands.gold} onSelectTurn={onSelectTurn} />
       {ring !== null && (
         <circle
-          cx={x(currentTurn)} cy={y(ring)} r={4.5}
+          cx={x(current)} cy={y(ring)} r={4.5}
           fill="none" stroke="#fff" strokeWidth={1.6}
           style={{ pointerEvents: 'none' }}
         />

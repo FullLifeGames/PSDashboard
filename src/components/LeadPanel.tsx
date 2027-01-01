@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { useDockHeight } from '../hooks/useDockHeight';
+import { useCallback, useEffect } from 'react';
+import { useDockHeight, useScrollClear } from '../hooks/useDockHeight';
 import { useLeadSelection } from '../hooks/useLeadSelection';
 import { LeadSide } from './LeadSide';
 import type { LeadOption } from '../lib/lead-options';
@@ -49,6 +49,11 @@ export function LeadPanel({ playerNames, p1Options, p2Options, leadsPerSide, bri
   const maxPicks = bringCount ?? leadsPerSide;
   const { p1Leads, p2Leads, toggleP1, toggleP2 } = useLeadSelection({ p1Options, p2Options, pickedLeads, maxPicks, fill });
   const reportHeight = useDockHeight();
+  const scrollClear = useScrollClear();
+  const dock = useCallback((element: HTMLDivElement | null) => {
+    reportHeight(element);
+    scrollClear(element);
+  }, [reportHeight, scrollClear]);
   const ready = p1Leads.length === maxPicks && p2Leads.length === maxPicks;
   useEffect(() => {
     onPicksChange?.(ready ? { p1: [...p1Leads], p2: [...p2Leads] } : null);
@@ -66,7 +71,7 @@ export function LeadPanel({ playerNames, p1Options, p2Options, leadsPerSide, bri
   const idle = ready && !executing;
   const sides: Side[] = nearSide === 'p2' ? ['p2', 'p1'] : ['p1', 'p2'];
   return (
-    <div className="ps-dock ps-lead" ref={reportHeight}>
+    <div className="ps-dock ps-lead" ref={dock}>
       <div className="ps-dock-status">
         <span>{panelIntro(bringCount, leadsPerSide, teamPreview)}</span>
         {engineLeads && (

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { BranchHistoryPanel, type BranchHistorySlots } from './BranchHistoryPanel';
 import { PlayOutControl, PlayOutStatus, WatchButton, type PlayOutBarProps } from './PlayOutBar';
 import { mainLineTarget } from './timeline-target';
@@ -53,13 +54,28 @@ function Controls({ playOut, slots }: VariationPanelProps) {
   return (
     <>
       {playOut && <PlayOutStatus {...playOut} />}
-      <div className="ps-variation-row">
+      <div className="ps-variation-row" data-dock-clear>
         {playOut && <WatchButton {...playOut} />}
         {playOut && <PlayOutControl {...playOut} />}
         <span className="ps-variation-actions">{slots.actions}</span>
       </div>
     </>
   );
+}
+
+export function VariationPlace({ running, position, children }: { running: boolean; position: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const last = useRef<{ height: number; heldAt?: string } | null>(null);
+  const open = !!children;
+  useLayoutEffect(() => {
+    const place = ref.current!;
+    const seen = last.current;
+    if (open) last.current = running ? { height: place.offsetHeight } : null;
+    else if (seen && !running && (seen.heldAt ??= position) !== position) last.current = null;
+    const held = !open && !running ? last.current?.height : undefined;
+    place.style.minHeight = held ? `${held}px` : '';
+  });
+  return <div ref={ref} style={{ flex: '0 0 auto' }}>{children}</div>;
 }
 
 export function VariationPanel(props: VariationPanelProps) {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { NewGameRecord } from '../../../src/lib/new-game/record';
 import { keepVariation, loadKeptVariation } from '../../../src/lib/kept-variation-store';
-import { MAX_SAVED_GAMES, deleteGame, gameKey, listGames, loadGame, onGameEvicted, saveGame, type SavedGameRow } from '../../../src/lib/new-game/store';
+import { GAMES_INDEX_KEY, MAX_SAVED_GAMES, deleteGame, findGame, gameKey, listGames, loadGame, onGameEvicted, saveGame, type SavedGameRow } from '../../../src/lib/new-game/store';
 
 const stand = (n: number, turns: number, format = '[Gen 9] OU'): NewGameRecord => ({
   recordVersion: 1, id: `newgame-${n}`, format: format === '[Gen 9] OU' ? 'gen9ou' : 'gen9doublesou', formatName: format,
@@ -51,6 +51,31 @@ describe('the 20-game store', () => {
     const off = onGameEvicted(listener);
     for (let n = 1; n <= MAX_SAVED_GAMES; n += 1) saveGame(stand(n, 2));
     saveGame(stand(7, 3));
+    off();
+    expect(listener).not.toHaveBeenCalled();
+    expect(listGames()).toHaveLength(MAX_SAVED_GAMES);
+  });
+});
+
+describe('a damaged list of saved games', () => {
+  const damaged = [null, 7, 'x', [], {}, { id: 'newgame-90' }, { id: 'newgame-91', formatName: '[Gen 9] OU', players: null, turns: 1, updatedAt: '' }];
+
+  test('keeps the good rows, singles and doubles, for the list, a find and a delete', () => {
+    saveGame(stand(1, 3));
+    saveGame(stand(2, 4, '[Gen 9] Doubles OU'));
+    const good = listGames();
+    localStorage.setItem(GAMES_INDEX_KEY, JSON.stringify([...damaged, ...good]));
+    expect(listGames()).toEqual(good);
+    expect(findGame(record => record.id === 'newgame-1')?.id).toBe('newgame-1');
+    expect(deleteGame('newgame-2').map(row => row.id)).toEqual(['newgame-1']);
+  });
+
+  test('saves the next game, and a bad row takes no place in the 20', () => {
+    for (let n = 1; n < MAX_SAVED_GAMES; n += 1) saveGame(stand(n, 4));
+    localStorage.setItem(GAMES_INDEX_KEY, JSON.stringify([...damaged, ...listGames()]));
+    const listener = vi.fn();
+    const off = onGameEvicted(listener);
+    expect(saveGame(stand(MAX_SAVED_GAMES, 4))).toBe(true);
     off();
     expect(listener).not.toHaveBeenCalled();
     expect(listGames()).toHaveLength(MAX_SAVED_GAMES);

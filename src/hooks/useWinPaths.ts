@@ -84,7 +84,7 @@ async function answer(key: string, request: WinPathsRequest, ruleset: StaticRule
     update(run => ({ ...withoutRunning(run), status: 'done' }));
     void saveStoredWinPaths({ key, kind: 'winPaths', paths, savedAt: Date.now() });
   } catch {
-    if (!controller.signal.aborted) update(run => ({ ...withoutRunning(run), status: 'failed' }));
+    update(run => ({ ...withoutRunning(run), status: 'failed' }));
   }
 }
 
@@ -154,11 +154,14 @@ export function useWinPaths(app: AppController, replayData: ReplayData): WinPath
     abortRef.current = controller;
     const call = ++calls.current;
     reading.set(0);
-    const update = (change: (run: WinPathsRun) => WinPathsRun) => setHeld(current => {
-      if (!current || current.call !== call) return current;
-      const next = change(current.run);
-      return next === current.run ? current : { ...current, run: next };
-    });
+    const update = (change: (run: WinPathsRun) => WinPathsRun) => {
+      if (controller.signal.aborted) return;
+      setHeld(current => {
+        if (!current || current.call !== call) return current;
+        const next = change(current.run);
+        return next === current.run ? current : { ...current, run: next };
+      });
+    };
     setHeld({ replayId, call, run: { turn, side, steps: [], status: 'positioning', from, question } });
     const request = winPathsRequest({
       side, turn, result: graph.results[turn - 1], analysis: analysisAt(turn),

@@ -60,7 +60,7 @@ function EvalSection({ app, replayData }: WorkspaceColumnProps) {
   const { replayGameType } = app.ctx.meta;
   const { liveEvalStatus, evalResultMatchesView } = app.board;
   const {
-    viewTurn, viewingVariation, liveEvalView, liveSimTurn, analyzableTurns, analysisTurn,
+    viewTurn, viewT0, viewingVariation, liveEvalView, liveSimTurn, analyzableTurns, analysisTurn,
     handleGraphSelectLine, variationSpan, variationScores, atVariationEnd,
   } = app.board.timeline;
   const {
@@ -106,6 +106,7 @@ function EvalSection({ app, replayData }: WorkspaceColumnProps) {
       analysisTurn={analysisTurn}
       onSelectTurn={handleGraphSelectLine}
       currentTurn={viewTurn}
+      atTurnZero={viewT0}
       currentLine={reads.viewingVariation ? 'variation' : 'main'}
       variation={variationSpan && !reads.idle ? { startTurn: variationSpan.startTurn, scores: variationScores, shares: variationShares } : null}
       {...analysisPropsFor(liveEvalView, analysisTurn, app.analysis)}

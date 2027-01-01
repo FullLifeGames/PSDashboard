@@ -32,7 +32,7 @@ describe('useDockHeight', () => {
     const observer = stubObserver();
     const { rerender, unmount } = render(<Probe height={120} />);
     expect(read()).toBe('120px');
-    expect(observer.observed).toBe(1);
+    expect(observer.observed, 'the dock, and the column with its one part').toBe(3);
 
     rerender(<Probe height={168.4} />);
     observer.callback?.();

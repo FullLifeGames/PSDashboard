@@ -3,6 +3,8 @@ import {
   KEPT_INDEX_KEY, dropKeptVariation, historyOfKept, keepVariation, keptEntry, keptVariationKey, loadKeptVariation,
   type KeptVariation,
 } from '../../../src/lib/kept-variation-store';
+import { MAX_SAVED_GAMES, deleteGame, saveGame } from '../../../src/lib/new-game/store';
+import type { NewGameRecord } from '../../../src/lib/new-game/record';
 import { turnEntryCount } from '../../../src/lib/variation-turns';
 import type { BranchHistoryEntry } from '../../../src/lib/branch-history';
 import { ISSUE4_STATE, ISSUE4C_PLAYOUT, interludeHistory } from '../fixtures/variation-interludes';
@@ -67,6 +69,20 @@ describe('the kept variation store', () => {
     expect(loadKeptVariation('r2')).toBeNull();
     expect(loadKeptVariation('r21')).not.toBeNull();
     expect(JSON.parse(localStorage.getItem(KEPT_INDEX_KEY)!)).toHaveLength(19);
+  });
+
+  test('a damaged row in the index blocks neither a save nor a delete of a game, and the good row stays', () => {
+    const game = (n: number) => ({ recordVersion: 1, id: `newgame-${n}`, formatName: '[Gen 9] Doubles OU', players: ['A', 'B'], turns: 1, updatedAt: '' } as unknown as NewGameRecord);
+    keepVariation('r1', recordOf(singles()));
+    const good = JSON.parse(localStorage.getItem(KEPT_INDEX_KEY)!) as unknown[];
+    const damaged = () => localStorage.setItem(KEPT_INDEX_KEY, JSON.stringify([null, {}, 7, { id: 'r9' }, ...good]));
+    for (let n = 1; n <= MAX_SAVED_GAMES; n += 1) saveGame(game(n));
+    damaged();
+    expect(saveGame(game(MAX_SAVED_GAMES + 1))).toBe(true);
+    expect(deleteGame(`newgame-${MAX_SAVED_GAMES + 1}`)).toHaveLength(MAX_SAVED_GAMES - 1);
+    damaged();
+    keepVariation('r2', recordOf(singles(), 2));
+    expect(JSON.parse(localStorage.getItem(KEPT_INDEX_KEY)!)).toEqual([{ id: 'r2', at: 2 }, ...good]);
   });
 
   test('a full storage throws nothing', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { useEffect } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { SmogonUsageStats, SpreadCandidate } from '@fulllifegames/replay-core';
@@ -7,6 +7,7 @@ import type { useSmogonSetAssumptions } from '../../../src/hooks/useSmogonSetAss
 import type { useSmogonUsageStats } from '../../../src/hooks/useSmogonUsageStats';
 import { replayFixture } from '../fixtures/replay';
 import { fakeReplayWorkerClient } from '../fixtures/worker';
+import { QUIET, deferred, settleAfterUnmount } from '../fixtures/after-unmount';
 
 const PASTE_KEY = 'ps-replay-interceptor:team-paste';
 
@@ -19,21 +20,6 @@ const EXPORT = [
 
 const usage = (stats: SmogonUsageStats | null = null, loading = false): ReturnType<typeof useSmogonUsageStats> => ({ stats, loading, error: null });
 const sets = (loading = false): ReturnType<typeof useSmogonSetAssumptions> => ({ assumptions: null, loading, error: null });
-
-async function rejectionsWithoutWindow(settle: () => void): Promise<unknown[]> {
-  const unhandled: unknown[] = [];
-  const collect = (reason: unknown) => { unhandled.push(reason); };
-  process.on('unhandledRejection', collect);
-  vi.stubGlobal('window', undefined);
-  try {
-    settle();
-    await new Promise(resolve => setTimeout(resolve, 100));
-  } finally {
-    vi.unstubAllGlobals();
-    process.off('unhandledRejection', collect);
-  }
-  return unhandled;
-}
 
 describe('useTeamPaste', () => {
   test('starts empty, reads a Showdown export, and remembers it for the next visit', () => {
@@ -63,6 +49,20 @@ describe('useTeamPaste', () => {
   });
 });
 
+describe('a damaged saved paste', () => {
+  test.each([
+    ['a null set', '[null]'],
+    ['a number as item', '[{"species":"Garchomp","moves":["Tackle"],"item":1}]'],
+    ['text as move list', '[{"species":"Garchomp","moves":"Tackle"}]'],
+    ['a set without a species', '[{"moves":["Tackle"]}]'],
+    ['a number as move', '[{"species":"Garchomp","moves":[1]}]'],
+  ])('with %s counts as none', (_, saved) => {
+    localStorage.setItem(PASTE_KEY, saved);
+    const { result } = renderHook(() => useTeamPaste());
+    expect(result.current).toMatchObject({ teamText: '', pastedSets: null, teamPasteParseError: null });
+  });
+});
+
 describe('useHpResolver', () => {
   const manectric: SmogonUsageStats = {
     format: 'gen6ou', month: 'test', source: 'test',
@@ -86,7 +86,7 @@ describe('useHpResolver', () => {
     await import('../../../src/lib/lazy/hidden-power');
     const { unmount } = renderHook(() => useHpResolver(gen6, [], usage(manectric)));
     unmount();
-    expect(await rejectionsWithoutWindow(() => {})).toEqual([]);
+    expect(await settleAfterUnmount(() => {})).toEqual(QUIET);
   });
 
   test('without a replay the generation defaults to 9 and nothing loads', () => {
@@ -122,6 +122,16 @@ describe('useSpreadSolve', () => {
     await result.current.getInferredSpreads();
     expect(requests).toHaveLength(1);
     await expect(result.current.getInferredSpreads(undefined, undefined, { cachedOnly: true })).resolves.toBe(solved);
+  });
+
+  test.each(['resolves', 'rejects'] as const)('a solve that %s after the page is gone sets no state', async outcome => {
+    const solve = deferred<Map<string, SpreadCandidate>>();
+    const client = { solveSpreads: () => solve.promise } as unknown as Inputs['replayWorker'];
+    const props = inputs(client);
+    const { result, unmount } = renderHook(() => useSpreadSolve(props), { reactStrictMode: true });
+    result.current.getInferredSpreads().catch(() => {});
+    unmount();
+    expect(await settleAfterUnmount(() => solve.settle(outcome, new Map([['p1:garchomp', candidate]])))).toEqual(QUIET);
   });
 
   test('never starts a solve while the Smogon data loads, with nothing to fit, or in cached-only mode without a cache', async () => {
