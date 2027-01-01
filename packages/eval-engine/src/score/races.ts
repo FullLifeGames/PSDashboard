@@ -52,12 +52,13 @@ const harmless = (side: RaceSide, foe: RaceSide): RaceSide => (foe.first?.never 
 
 export function raceClocks(left: RaceSide, right: RaceSide): RaceClocks {
   const [a, b] = [harmless(left, right), harmless(right, left)];
-  const long: Runs = [runOf(a, sparePace(a, b), b), runOf(b, sparePace(b, a), a)];
-  if (a.healRate <= 0 && b.healRate <= 0) return clocksOf(long, long[0].pace, long[1].pace);
+  const [spareA, spareB] = [sparePace(a, b), sparePace(b, a)];
+  const long: Runs = [runOf(a, longPace(a, spareA, b, spareB), b), runOf(b, longPace(b, spareB, a, spareA), a)];
+  if (a.healRate <= 0 && b.healRate <= 0) return clocksOf(long, spareA, spareB);
   const [chargeA, chargeB] = [chargeOf(a, long[0], b), chargeOf(b, long[1], a)];
   const [planA, planB] = [planOf(a, b, chargeA, chargeB), planOf(b, a, chargeB, chargeA)];
   const runs = settled(planA, planB, long, a.healRate > 0 && b.healRate > 0);
-  return clocksOf(runs, Math.max(long[0].pace, planA.pace), Math.max(long[1].pace, planB.pace));
+  return clocksOf(runs, Math.max(spareA, planA.pace), Math.max(spareB, planB.pace));
 }
 
 const clocksOf = (runs: Runs, effFracA: number, effFracB: number): RaceClocks =>
@@ -75,6 +76,11 @@ function sparePace(side: RaceSide, foe: RaceSide): number {
   const incoming = incomingOn(side, foe);
   if (side.healRate <= 0 || incoming <= 0) return side.frac;
   return side.lump && !lasts(side.lump, incoming) ? 0 : side.frac * Math.max(0, 1 - incoming / side.healRate);
+}
+
+function longPace(side: RaceSide, spare: number, foe: RaceSide, foeSpare: number): number {
+  const foeOnlyHeals = spare > 0 && foeSpare <= 0 && foe.frac > 0 && side.healRate > 0 && foe.healRate > 0;
+  return foeOnlyHeals && (side.lump ?? foe.lump) ? side.frac : spare;
 }
 
 // `even` lands the KO no later than a foe that attacks every turn, `sure` a turn before it, `through` past its heals

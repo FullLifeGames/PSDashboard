@@ -298,6 +298,14 @@ describe('raceClocks reads the duel the simulator plays with fixed damage, both 
     }
   }, 120_000);
 
+  test.each(LUMP_FORMATS.concat(CHAMPIONS))('Recover against a Wish that the full attack uses up (%s): the wisher does not attack on top of its heals, so the first to move wins', format => {
+    const fighters: [Fighter, Fighter] = [{ hit: 0.517, hp: 0.305, heal: 'recover', pp: 4 }, { hit: 0.428, heal: 'wish', pp: 8 }];
+    for (const first of [0, 1] as const) {
+      expect(playDuel(format, fighters, first).p > 0.5 ? 0 : 1, `played, ${first} first`).toBe(first);
+      expect(readWinner(format, { fighters, first }), `read, ${first} first`).toBe(first);
+    }
+  }, 120_000);
+
   test.each(['gen9customgame', 'gen9doublescustomgame', 'gen9championscustomgame'])('two bodies with five Recovers each (%s): the loser heals on, and the clock read is the length played', format => {
     const HITS_TAKEN = [[0.46, 0.54], [0.46, 0.46], [0.55, 0.3], [0.1, 0.35]];
     const apart: string[] = [];
