@@ -607,7 +607,7 @@ describe('a What-if move and "Reset to inferred sets"', () => {
   test.each(CASES)('%s: a played What-if move that the reset makes impossible ends its variation, and no bar offers it again', async (kind, turn, label) => {
     const id = await loadWhatIf(kind, turn, label);
     await playTurn(null);
-    expect(loadKeptVariation(id)).toMatchObject({ startTurn: turn, sets: expect.anything() });
+    await waitFor(() => expect(loadKeptVariation(id)).toMatchObject({ startTurn: turn, sets: expect.anything() }));
     await reset();
     await screen.findByText(new RegExp(`^The variation from turn ${turn} \\(1 turn\\) ended: .*no longer knows Dragon Claw`), {}, { timeout: 60_000 });
     expect(screen.queryByRole('status', { name: 'Kept variation' })).toBeNull();
@@ -617,10 +617,10 @@ describe('a What-if move and "Reset to inferred sets"', () => {
   test.each(CASES)('%s: a variation that plays without the move stays, and its kept record holds no deleted set', async (kind, turn, label) => {
     const id = await loadWhatIf(kind, turn, label);
     await playTurn('other');
-    expect(loadKeptVariation(id)!.sets).toBeDefined();
+    await waitFor(() => expect(loadKeptVariation(id)?.sets).toBeDefined());
     await reset();
     expect(screen.getByRole('button', { name: /Variation moves · 1 turn/ })).toBeInTheDocument();
+    await waitFor(() => expect(loadKeptVariation(id)?.sets).toBeUndefined());
     expect(loadKeptVariation(id)).toMatchObject({ startTurn: turn, turns: 1 });
-    expect(loadKeptVariation(id)!.sets).toBeUndefined();
   }, 300_000);
 });
