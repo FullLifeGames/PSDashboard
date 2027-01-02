@@ -2,9 +2,15 @@ import { describe, expect, test } from 'vitest';
 import { byMildest, mistakeStep, type Slip } from '../src/endgame/win-paths/mistake';
 import { WinMeter } from '../src/endgame/win-paths/budget';
 import { fingerprint } from './power-oracle';
+import { set } from './move-oracle';
+import { playTurnWith } from '../src/dice/likeliest';
+import { playOf } from '../src/endgame/win-paths/luck-path';
+import { Teams, type Battle } from '@pkmn/sim';
 import { mon, playLine, REQUEST, serializedBoard, won, type Board, playLineOn } from './win-paths-support';
 import { readFileSync } from 'node:fs';
-import type { ReplayData } from '@fulllifegames/replay-core';
+import { getBranchSimulatorFormat, parseReplayLogWithObservations, type ReplayData } from '@fulllifegames/replay-core';
+import { reconstructBranchRuntime } from '../src/branch-engine';
+import { buildChoiceLockContext } from '../src/choice-lock';
 import { loadSimMods } from '../src/forward/sim-mods';
 import { serializeLiveBattle } from '../src/serialize';
 import { searchPosition } from '../src/search/position';
@@ -132,6 +138,31 @@ describe('a mistake by the opponent, doubles (2 v 2 bodies: the engine fixture b
     for (const seed of ['1,2,3,4', '905,17,333,4096']) expect(won(await playLine(DOUBLES, step.line!, seed), 'p1'), seed).toBe(true);
   }, 120_000);
 
+  test('a slip whose win hangs on three rolls of two turns is priced over all of them', async () => {
+    const fallsToBurn = (battle: Battle, side: number) => { battle.sides[side].pokemon[1].hp = 1; battle.sides[side].pokemon[1].setStatus('brn'); };
+    const board: Board = {
+      format: 'gen9doublesou',
+      p1: [set('Ursaluna-Bloodmoon', ['Vacuum Wave']), set('Pidgeot', ['Splash'])],
+      p2: [set('Corviknight', ['Drill Peck', 'Roost']), set('Pidgeot', ['Splash'])],
+      prepare: battle => { fallsToBurn(battle, 0); fallsToBurn(battle, 1); },
+    };
+    const live = (await serializedBoard(board)).runtime.battleStream.battle!;
+    const play = playOf({ choice: 'move 1 1, move 1', label: 'x' }, { choice: 'move 1 1, move 1', label: 'y' });
+    const table = (slot: 'p1a' | 'p2a', target: number): number[] => {
+      const roll = playTurnWith(live, play, []).dice.find(entry => entry.die.name.kind === 'damage-roll' && entry.die.name.slot === slot)!;
+      return Array.from({ length: 16 }, (_, step) => live.sides[target].pokemon[0].hp - playTurnWith(live, play, [{ die: { name: roll.die.name, result: { step } } }]).battle.sides[target].pokemon[0].hp);
+    };
+    const [own, foe] = [table('p1a', 1), table('p2a', 0)];
+    const [ownHp, foeHp] = [own[8] + own[0], foe[12]];
+    const sized: Board = { ...board, prepare: battle => { board.prepare!(battle); battle.sides[1].pokemon[0].hp = ownHp; battle.sides[0].pokemon[0].hp = foeHp; } };
+    const { serialized } = await serializedBoard(sized);
+    const first = { p1: 'move vacuumwave 1, move splash', p2: 'move roost, move splash' };
+    const step = mistakeStep(serialized, REQUEST('p1', { turn: 3, turns: 2, first, foeRanking: [{ choice: first.p2, ev: 0.5 }, { choice: 'move drillpeck 1, move splash', ev: 0.4 }] }));
+    expect(step.status).toBe('found');
+    const share = (own.flatMap(a => own.map(b => a + b)).filter(dealt => dealt >= ownHp).length / 256) * (foe.filter(taken => taken < foeHp).length / 16);
+    expect(Math.abs(step.chance! - (23 / 24) ** 2 * share)).toBeLessThan(0.02);
+  }, 200_000);
+
   test('none: one slip is not enough when the foes stand at full HP', async () => {
     const board: Board = { ...DOUBLES, prepare: battle => { battle.sides[0].pokemon[0].hp = 1; for (const pokemon of battle.sides[1].pokemon) pokemon.hp = pokemon.maxhp; } };
     const { serialized } = await serializedBoard(board);
@@ -162,7 +193,29 @@ async function run(scene: typeof SCENES[number]) {
   return { step, rebuild, foeRanking: ranking.perSide[foe].map(row => `${row.label} ${row.ev.toFixed(3)}`) };
 }
 
+const APP_TEAMS_655336 = {
+  p1: 'Charizard||CharizarditeX|Blaze|FlareBlitz,DragonDance,DragonClaw,Roost|Jolly|72,180,4,,,252|F||S||]Landorus|LandorusTherian|RockyHelmet|Intimidate|StealthRock,Earthquake,StoneEdge,Uturn|Impish|,252,240,,8,8|M||S||]Dragonite||LumBerry|Multiscale|DragonDance,DragonClaw,FirePunch,ExtremeSpeed|Adamant|48,204,,,4,252|F||S||]Klefki||RockyHelmet|Prankster|Spikes,ThunderWave,MagnetRise,FoulPlay|Careful|252,,4,,252,|M||S||]Bisharp||LifeOrb|Defiant|KnockOff,SwordsDance,IronHead,SuckerPunch|Adamant|72,180,4,,,252|F||S||]Starmie||LifeOrb|Analytic|Thunder,RapidSpin,HydroPump,Psychic|Timid|8,,,244,4,252||29,,,,,|S||',
+  p2: 'Lopunny||Lopunnite|Limber|FakeOut,Return,HighJumpKick,QuickAttack|Adamant|,252,4,,,252|F||||]Landorus|LandorusTherian|RockyHelmet|Intimidate|StealthRock,Uturn,Earthquake,StoneEdge|Impish|248,4,240,,8,8|M||||]Heatran||Leftovers|FlashFire|MagmaStorm,Taunt,Toxic,EarthPower|Modest|240,,,16,,252|M||||]Slowbro||Leftovers|Regenerator|Scald,Protect,ThunderWave,SlackOff|Bold|248,,176,4,80,|M||||]Clefable||LifeOrb|MagicGuard|Moonblast,IceBeam,SoftBoiled,CalmMind|Hardy|252,,,252,,4|F||||]Latias||ChoiceScarf|Levitate|Trick,HealingWish,Defog,DracoMeteor|Timid|,,4,,,252|F||||',
+};
+
 describe('the mistake step on the corpus', () => {
+  test('655336 t24 (singles): a line of three hits is priced over the rolls of all three', async () => {
+    const replay = fixture('smogtours-gen6ou-655336');
+    const { snapshots, observations } = parseReplayLogWithObservations(replay.log);
+    const p1Team = Teams.unpack(APP_TEAMS_655336.p1)!;
+    const p2Team = Teams.unpack(APP_TEAMS_655336.p2)!;
+    const runtime = await reconstructBranchRuntime({
+      format: getBranchSimulatorFormat(replay), p1Team, p2Team, replayLog: replay.log, targetTurn: 24, snapshot: snapshots[23],
+      playerNames: [replay.players[0], replay.players[1]], choiceLocks: buildChoiceLockContext(replay.log, { p1Team, p2Team }, observations),
+    });
+    const foeRanking = [
+      { choice: 'move dragondance', ev: 0.2987927652156223 }, { choice: 'move roost', ev: 0.19448995421165707 },
+      { choice: 'move flareblitz', ev: 0.03809354430339627 }, { choice: 'move dragonclaw', ev: -0.1416879047507599 },
+    ];
+    const step = mistakeStep(serializeLiveBattle(runtime.battleStream.battle!), REQUEST('p2', { turn: 24, first: { p1: 'move dragondance', p2: 'move return' }, foeRanking, sleepClause: true, ruleset: 'standard' }));
+    expect(step.deviation).toMatchObject({ turn: 25, label: 'Dragon Dance' });
+    expect(Math.abs(step.chance! - 0.481)).toBeLessThan(0.02);
+  }, 300_000);
   test.each(SCENES)('$id', async scene => {
     const { step, rebuild, foeRanking } = await run(scene);
     console.info(`${scene.id}: foe ranking ${foeRanking.join(' | ')} -> ${step.status} ${JSON.stringify(step.deviation)} chance ${step.chance} spent ${JSON.stringify(step.spent)} line ${step.line?.steps.map(item => `${item.p1.label} / ${item.p2.label}`).join(' > ')}`);

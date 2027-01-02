@@ -213,7 +213,7 @@ export function searchShare(run: Pick<WinPathsRun, 'steps' | 'question'>, percen
   return Math.min(99, Math.floor((100 * Math.min(run.steps.length, count) + percent) / count));
 }
 
-export const SEQUENCE_NOTE = 'A sequence\'s chance multiplies the dice whose other result would change who faints; a die that changes nothing counts as certain, and other sequences that also win are not added.';
+export const SEQUENCE_NOTE = 'A sequence\'s chance is the chance that every hit, miss, critical hit and effect falls as in the line and that the choices then win, over all damage rolls. Other sequences that also win are not added.';
 export const sequenceNote = (views: readonly WinStepView[]): string | null =>
   views.some(view => view.kind !== 'stronger' && view.headline !== null) ? SEQUENCE_NOTE : null;
 

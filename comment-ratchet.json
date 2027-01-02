@@ -13,7 +13,7 @@
     "test:replay-core": 201,
     "test:eval-engine": 654,
     "test:replay-scout": 8,
-    "test:ui": 145,
+    "test:ui": 143,
     "test:e2e": 137,
     "test:e2e-feedback": 34,
     "test:e2e-build": 2,

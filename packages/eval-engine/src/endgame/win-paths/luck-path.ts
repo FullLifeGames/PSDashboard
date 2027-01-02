@@ -1,6 +1,6 @@
 import type { Battle } from '@pkmn/sim';
 import { sideIndex } from '@fulllifegames/replay-core';
-import { fallen, otherResults, rollDecides, playTurnWith, type LikeliestDie } from '../../dice/likeliest.ts';
+import { fallen, otherResults, playTurnWith, type LikeliestDie } from '../../dice/likeliest.ts';
 import { createMatchupCache } from '../../eval-function.ts';
 import type { ChoiceOption } from '../../forward-model.ts';
 import { replacementSides } from '../../forward/assignments.ts';
@@ -12,12 +12,14 @@ import type { EvalLine, LineStep } from '../../types.ts';
 import type { PinnedTurn } from '../../dice/likeliest.ts';
 import { dieKey } from '../../dice/types.ts';
 import { endgameKey } from '../key.ts';
+import { rollShare } from './roll-share.ts';
 
 const requestStates = (battle: Battle): string => battle.sides.slice(0, 2).map(side => side.requestState).join('/');
 
-const withoutHitData = (key: string): string => JSON.stringify(JSON.parse(key), (name, value: unknown) => (name === 'moveHitData' ? undefined : value));
+export const boardKey = (battle: Battle): string =>
+  JSON.stringify(JSON.parse(endgameKey(battle)), (name, value: unknown) => (name === 'moveHitData' ? undefined : value));
 
-const afterKey = (battle: Battle, last: boolean): string => (last ? fallen(battle) : `${fallen(battle)}|${requestStates(battle)}|${withoutHitData(endgameKey(battle))}`);
+const afterKey = (battle: Battle, last: boolean): string => (last ? fallen(battle) : `${fallen(battle)}|${requestStates(battle)}|${boardKey(battle)}`);
 
 /** A step of a luck path: a turn or a replacement with both sides' choices and the turn played with its dice. */
 export interface PathStep {
@@ -47,13 +49,7 @@ export function inDrawOrder(turn: PinnedTurn): LikeliestDie[] {
 
 function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, count: (plays: number) => void, last: boolean): number {
   const entry = dice[at];
-  const { kind } = entry.die.name;
-  const play = playOf(step.p1, step.p2);
-  if (kind === 'damage-roll') {
-    const decides = rollDecides(step.start, play, dice.map(item => item.die), at);
-    count(decides ? 2 + Math.ceil(Math.log2(decides.of)) : 2);
-    return decides ? decides.chance : 1;
-  }
+  if (entry.die.name.kind === 'damage-roll') return 1;
   const alternatives = otherResults(entry, step.turn.draws.get(dieKey(entry.die.name)));
   if (alternatives.length === 0) return entry.chance ?? 1;
   const taken = afterKey(step.turn.battle, last);
@@ -66,17 +62,19 @@ function chanceOfDie(step: PathStep, dice: readonly LikeliestDie[], at: number, 
   return Math.min(1, share);
 }
 
-/** The exact chance of a path; `count` is told the turns played to read the rolls and ties. */
-export function exactChance(path: readonly PathStep[], count: (plays: number) => void): number {
+export function otherChance(path: readonly PathStep[], count: (plays: number) => void): number {
   let chance = 1;
   path.forEach((step, index) => {
-    const dice = turnDice(step);
+    const dice = step.turn.dice;
     for (let at = 0; at < dice.length; at++) chance *= chanceOfDie(step, dice, at, count, index === path.length - 1);
   });
   return chance;
 }
 
-const turnDice = (step: PathStep): LikeliestDie[] => step.turn.dice;
+/** Every die of the path at its chance but the damage rolls, times the share of all those rolls that win. */
+export function exactChance(path: readonly PathStep[], side: 'p1' | 'p2', count: (plays: number) => void): number {
+  return otherChance(path, count) * rollShare(path, side, count);
+}
 
 export function lineOfPath(side: 'p1' | 'p2', path: readonly PathStep[], ruleset: StaticRuleset): EvalLine | null {
   const steps: LineStep[] = [];

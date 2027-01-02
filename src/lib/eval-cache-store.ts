@@ -40,7 +40,7 @@ export interface StoredBringRanking {
 // Bump when the engine's numbers change meaning: persisted results of another version never resurface.
 const EVAL_ENGINE_CACHE_VERSION = 100;
 
-const WIN_PATHS_STORE_VERSION = 1;
+const WIN_PATHS_STORE_VERSION = 2;
 
 const BRING_STORE_VERSION = 2;
 

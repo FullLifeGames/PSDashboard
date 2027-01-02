@@ -123,6 +123,13 @@ describe('a stronger play, singles', () => {
     expect(step.status).toBe('stopped');
     expect(step.spent.cells).toBeGreaterThanOrEqual(0);
   }, 120_000);
+
+  test('the witness line is there under a turn cap of 1', async () => {
+    const { serialized } = await serializedBoard(FOURTH);
+    const step = strongerStep(serialized, REQUEST('p1', { rootOrder: RANKING, budget: { turns: 1 } }));
+    expect(step.status).toBe('found');
+    expect(step.line!.choice).toBe('move seismictoss');
+  }, 120_000);
 });
 
 describe('a stronger play, doubles', () => {
@@ -133,6 +140,13 @@ describe('a stronger play, doubles', () => {
     p2: [mon('Pikachu', ['Splash', 'Growl']), mon('Pikachu', ['Splash', 'Growl'])],
     prepare: battle => { battle.sides[1].pokemon[0].hp = 1; battle.sides[1].pokemon[1].hp = 1; },
   };
+
+  test('the witness line is there under a turn cap of 1', async () => {
+    const { serialized } = await serializedBoard(DOUBLES);
+    const step = strongerStep(serialized, REQUEST('p1', { budget: { turns: 1 } }));
+    expect(step.status).toBe('found');
+    expect(step.line).toBeDefined();
+  }, 120_000);
 
   test('against every legal reply: the played pair already wins, so no stronger play is found, and a stand-in pair is named', async () => {
     const { serialized } = await serializedBoard(DOUBLES);

@@ -9,8 +9,6 @@ import { firstChoiceChooser, positionOf } from './luck.ts';
 import { awaitsReplacement, exactChance, inDrawOrder, lineOfPath, playOf, wonBy, type PathStep } from './luck-path.ts';
 import type { WinPathsRequest, WinStep } from './types.ts';
 
-// Candidates are tried mildest first; the first slip after which the side wins within N turns answers; one per line.
-
 /** A candidate slip: its turn, its rank in the opponent's ranking (the first choice is rank 1) and its loss. */
 export interface Slip { turn: number; rank: number; loss: number }
 
@@ -156,7 +154,7 @@ class MistakeSearch {
       }
     }
     if (!wonBy(path[path.length - 1].turn.battle, this.side)) return null;
-    return { path, chance: exactChance(path, plays => { this.meter.turns += plays; }) };
+    return { path, chance: exactChance(path, this.side, plays => { this.meter.turns += plays; }) };
   }
 }
 

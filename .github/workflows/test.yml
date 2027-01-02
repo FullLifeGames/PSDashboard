@@ -143,6 +143,7 @@ jobs:
               packages/eval-engine/test/relation-positions.spec.ts
               packages/eval-engine/test/relayed-move-choice.spec.ts
               packages/eval-engine/test/replacements.spec.ts
+              packages/eval-engine/test/roll-share.spec.ts
               packages/eval-engine/test/runtime.z-move-branch.spec.ts
               packages/eval-engine/test/sampler.spec.ts
               packages/eval-engine/test/scripted-prng.spec.ts
