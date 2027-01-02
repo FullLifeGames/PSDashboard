@@ -1,16 +1,16 @@
 {
   "singles": {
-    "root": "8546e3799279bc9169e885d594f8abad4a552f1ecdc3948c2041699fc3eabd6c",
+    "root": "2da903131857792c68d99c7d342d4218c6de7543340b3b7018ea98a11c589204",
     "children": [
       {
-        "p1": "move dragondarts",
-        "p2": "move powerwhip",
+        "p1": "move bodyslam",
+        "p2": "move earthquake",
         "seed": "1,2,3,4",
-        "state": "e3efb62527061290c050149cd2e09c849636ecd0e98fca432218a35f8359d70c",
+        "state": "9663b9c16f3215de2e07f9b4862a5bdb025181fc257d07543041bcaabc22e1db",
         "facts": {
           "turn": 5,
           "ended": false,
-          "prng": "25495,32001,50713,50540",
+          "prng": "62891,40560,22227,62965",
           "sides": [
             {
               "pokemonLeft": 5,
@@ -18,17 +18,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                270,
-                524,
+                32,
                 0,
+                380,
                 454,
                 400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -48,17 +48,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                288,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -76,35 +76,33 @@
         },
         "log": [
           "|",
-          "|move|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|-resisted|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|319/352",
-          "|-damage|p2a: Ferrothorn|319/352",
-          "|-anim|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|-resisted|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|288/352",
-          "|-damage|p2a: Ferrothorn|288/352",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Dragapult",
-          "|-resisted|p1a: Dragapult",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
           "|split|p1",
-          "|-damage|p1a: Dragapult|270/380",
-          "|-damage|p1a: Dragapult|270/380",
+          "|-damage|p1a: Snorlax|32/524",
+          "|-damage|p1a: Snorlax|32/524",
+          "|move|p1a: Snorlax|Body Slam|p2a: Garchomp",
+          "|split|p2",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       },
       {
-        "p1": "move dragondarts",
-        "p2": "move powerwhip",
+        "p1": "move bodyslam",
+        "p2": "move earthquake",
         "seed": "5,6,7,8",
-        "state": "352ddc7b2bcda86a9f224fb3a909fef79cd35a5d412d3b7dea86db2329197517",
+        "state": "6131e06358314203c1d7fdd672eeda8bd6352ffd9a4d63f68bb765f8d310e22b",
         "facts": {
           "turn": 5,
           "ended": false,
-          "prng": "62577,23698,53864,6384",
+          "prng": "38182,58147,23247,34089",
           "sides": [
             {
               "pokemonLeft": 5,
@@ -112,17 +110,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                281,
-                524,
+                7,
                 0,
+                380,
                 454,
                 400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -142,17 +140,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                280,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -170,35 +168,33 @@
         },
         "log": [
           "|",
-          "|move|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|-resisted|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|316/352",
-          "|-damage|p2a: Ferrothorn|316/352",
-          "|-anim|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|-resisted|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|280/352",
-          "|-damage|p2a: Ferrothorn|280/352",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Dragapult",
-          "|-resisted|p1a: Dragapult",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
           "|split|p1",
-          "|-damage|p1a: Dragapult|281/380",
-          "|-damage|p1a: Dragapult|281/380",
+          "|-damage|p1a: Snorlax|7/524",
+          "|-damage|p1a: Snorlax|7/524",
+          "|move|p1a: Snorlax|Body Slam|p2a: Garchomp",
+          "|split|p2",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       },
       {
-        "p1": "move dragondarts",
-        "p2": "move powerwhip terastallize",
+        "p1": "move bodyslam",
+        "p2": "move earthquake terastallize",
         "seed": "1,2,3,4",
-        "state": "999adfa8ee3989850dced0be5c6abd2a3732ab6ab53876048ed87c76361924bd",
+        "state": "af7df02d731ac62b947b3352eb393a07c62c84a0d669c9b14675e404bc8bf596",
         "facts": {
           "turn": 5,
           "ended": false,
-          "prng": "25495,32001,50713,50540",
+          "prng": "62891,40560,22227,62965",
           "sides": [
             {
               "pokemonLeft": 5,
@@ -206,17 +202,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                233,
-                524,
+                32,
                 0,
+                380,
                 454,
                 400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -236,17 +232,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                223,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -264,34 +260,34 @@
         },
         "log": [
           "|",
-          "|-terastallize|p2a: Ferrothorn|Grass",
-          "|move|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|286/352",
-          "|-damage|p2a: Ferrothorn|286/352",
-          "|-anim|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|223/352",
-          "|-damage|p2a: Ferrothorn|223/352",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Dragapult",
-          "|-resisted|p1a: Dragapult",
+          "|-terastallize|p2a: Garchomp|Dragon",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
           "|split|p1",
-          "|-damage|p1a: Dragapult|233/380",
-          "|-damage|p1a: Dragapult|233/380",
+          "|-damage|p1a: Snorlax|32/524",
+          "|-damage|p1a: Snorlax|32/524",
+          "|move|p1a: Snorlax|Body Slam|p2a: Garchomp",
+          "|split|p2",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       },
       {
-        "p1": "move dragondarts",
-        "p2": "move powerwhip terastallize",
+        "p1": "move bodyslam",
+        "p2": "move earthquake terastallize",
         "seed": "5,6,7,8",
-        "state": "188280d67165c0e748852aad2475f0d42261538f8a8c483f569fb8fdf98c487e",
+        "state": "3a6693672d644545ae1287913a395f07fc725f0affe551741b07c371c1dd97b3",
         "facts": {
           "turn": 5,
           "ended": false,
-          "prng": "62577,23698,53864,6384",
+          "prng": "38182,58147,23247,34089",
           "sides": [
             {
               "pokemonLeft": 5,
@@ -299,17 +295,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                247,
-                524,
+                7,
                 0,
+                380,
                 454,
                 400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -329,17 +325,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                207,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -357,34 +353,34 @@
         },
         "log": [
           "|",
-          "|-terastallize|p2a: Ferrothorn|Grass",
-          "|move|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|280/352",
-          "|-damage|p2a: Ferrothorn|280/352",
-          "|-anim|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|207/352",
-          "|-damage|p2a: Ferrothorn|207/352",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Dragapult",
-          "|-resisted|p1a: Dragapult",
+          "|-terastallize|p2a: Garchomp|Dragon",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
           "|split|p1",
-          "|-damage|p1a: Dragapult|247/380",
-          "|-damage|p1a: Dragapult|247/380",
+          "|-damage|p1a: Snorlax|7/524",
+          "|-damage|p1a: Snorlax|7/524",
+          "|move|p1a: Snorlax|Body Slam|p2a: Garchomp",
+          "|split|p2",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       },
       {
-        "p1": "move dragondarts terastallize",
-        "p2": "move powerwhip",
+        "p1": "move bodyslam terastallize",
+        "p2": "move earthquake",
         "seed": "1,2,3,4",
-        "state": "929d0f50a4cf6aceeaf16197d9b8119337826a63385901193b1ad1aade3c6b7f",
+        "state": "1771652fff7951417bc79b5ca3025d4f09e0d86879d231c020f5579db4c98e39",
         "facts": {
           "turn": 5,
           "ended": false,
-          "prng": "25495,32001,50713,50540",
+          "prng": "62891,40560,22227,62965",
           "sides": [
             {
               "pokemonLeft": 5,
@@ -392,17 +388,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                270,
-                524,
+                32,
                 0,
+                380,
                 454,
                 400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -422,17 +418,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                266,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -450,36 +446,34 @@
         },
         "log": [
           "|",
-          "|-terastallize|p1a: Dragapult|Dragon",
-          "|move|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|-resisted|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|308/352",
-          "|-damage|p2a: Ferrothorn|308/352",
-          "|-anim|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|-resisted|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|266/352",
-          "|-damage|p2a: Ferrothorn|266/352",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Dragapult",
-          "|-resisted|p1a: Dragapult",
+          "|-terastallize|p1a: Snorlax|Normal",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
           "|split|p1",
-          "|-damage|p1a: Dragapult|270/380",
-          "|-damage|p1a: Dragapult|270/380",
+          "|-damage|p1a: Snorlax|32/524",
+          "|-damage|p1a: Snorlax|32/524",
+          "|move|p1a: Snorlax|Body Slam|p2a: Garchomp",
+          "|split|p2",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       },
       {
-        "p1": "move dragondarts terastallize",
-        "p2": "move powerwhip",
+        "p1": "move bodyslam terastallize",
+        "p2": "move earthquake",
         "seed": "5,6,7,8",
-        "state": "614a8b2d0a4930bbef225f0ce4e030f22b61100d6be33d9e40d1e05c73b9b9fd",
+        "state": "8d39a7bdab77a037ed9450f56a898569222907f66f4a3d0e679c00c3a3f23cd7",
         "facts": {
           "turn": 5,
           "ended": false,
-          "prng": "62577,23698,53864,6384",
+          "prng": "38182,58147,23247,34089",
           "sides": [
             {
               "pokemonLeft": 5,
@@ -487,17 +481,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                281,
-                524,
+                7,
                 0,
+                380,
                 454,
                 400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -517,17 +511,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                255,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -545,36 +539,34 @@
         },
         "log": [
           "|",
-          "|-terastallize|p1a: Dragapult|Dragon",
-          "|move|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|-resisted|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|304/352",
-          "|-damage|p2a: Ferrothorn|304/352",
-          "|-anim|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|-resisted|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|255/352",
-          "|-damage|p2a: Ferrothorn|255/352",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Dragapult",
-          "|-resisted|p1a: Dragapult",
+          "|-terastallize|p1a: Snorlax|Normal",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
           "|split|p1",
-          "|-damage|p1a: Dragapult|281/380",
-          "|-damage|p1a: Dragapult|281/380",
+          "|-damage|p1a: Snorlax|7/524",
+          "|-damage|p1a: Snorlax|7/524",
+          "|move|p1a: Snorlax|Body Slam|p2a: Garchomp",
+          "|split|p2",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       },
       {
-        "p1": "move dragondarts terastallize",
-        "p2": "move powerwhip terastallize",
+        "p1": "move bodyslam terastallize",
+        "p2": "move earthquake terastallize",
         "seed": "1,2,3,4",
-        "state": "7f40134867d7f97ee3811477181c1369354850336386f49613e9d740ce9d6edb",
+        "state": "ef79a772316051f61fcc9900fc41b5a537ca923f0fb8dc57192e5db018cb2cf0",
         "facts": {
           "turn": 5,
           "ended": false,
-          "prng": "25495,32001,50713,50540",
+          "prng": "62891,40560,22227,62965",
           "sides": [
             {
               "pokemonLeft": 5,
@@ -582,17 +574,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                233,
-                524,
+                32,
                 0,
+                380,
                 454,
                 400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -612,17 +604,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                180,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -640,35 +632,35 @@
         },
         "log": [
           "|",
-          "|-terastallize|p1a: Dragapult|Dragon",
-          "|-terastallize|p2a: Ferrothorn|Grass",
-          "|move|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|264/352",
-          "|-damage|p2a: Ferrothorn|264/352",
-          "|-anim|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|180/352",
-          "|-damage|p2a: Ferrothorn|180/352",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Dragapult",
-          "|-resisted|p1a: Dragapult",
+          "|-terastallize|p2a: Garchomp|Dragon",
+          "|-terastallize|p1a: Snorlax|Normal",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
           "|split|p1",
-          "|-damage|p1a: Dragapult|233/380",
-          "|-damage|p1a: Dragapult|233/380",
+          "|-damage|p1a: Snorlax|32/524",
+          "|-damage|p1a: Snorlax|32/524",
+          "|move|p1a: Snorlax|Body Slam|p2a: Garchomp",
+          "|split|p2",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       },
       {
-        "p1": "move dragondarts terastallize",
-        "p2": "move powerwhip terastallize",
+        "p1": "move bodyslam terastallize",
+        "p2": "move earthquake terastallize",
         "seed": "5,6,7,8",
-        "state": "093d35312be5c9f234aa2cbddb58f4ff2a5ca38b5904b9d5baff905e79a8f319",
+        "state": "89667022c60d2ea8d8df0e802fd6b83d8c053e6e73cef623334629a5f8e81182",
         "facts": {
           "turn": 5,
           "ended": false,
-          "prng": "62577,23698,53864,6384",
+          "prng": "38182,58147,23247,34089",
           "sides": [
             {
               "pokemonLeft": 5,
@@ -676,17 +668,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                247,
-                524,
+                7,
                 0,
+                380,
                 454,
                 400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -706,17 +698,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                158,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -734,31 +726,31 @@
         },
         "log": [
           "|",
-          "|-terastallize|p1a: Dragapult|Dragon",
-          "|-terastallize|p2a: Ferrothorn|Grass",
-          "|move|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|256/352",
-          "|-damage|p2a: Ferrothorn|256/352",
-          "|-anim|p1a: Dragapult|Dragon Darts|p2a: Ferrothorn",
-          "|split|p2",
-          "|-damage|p2a: Ferrothorn|158/352",
-          "|-damage|p2a: Ferrothorn|158/352",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Dragapult",
-          "|-resisted|p1a: Dragapult",
+          "|-terastallize|p2a: Garchomp|Dragon",
+          "|-terastallize|p1a: Snorlax|Normal",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
           "|split|p1",
-          "|-damage|p1a: Dragapult|247/380",
-          "|-damage|p1a: Dragapult|247/380",
+          "|-damage|p1a: Snorlax|7/524",
+          "|-damage|p1a: Snorlax|7/524",
+          "|move|p1a: Snorlax|Body Slam|p2a: Garchomp",
+          "|split|p2",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       },
       {
-        "p1": "move uturn",
-        "p2": "move powerwhip",
+        "p1": "move earthquake",
+        "p2": "move earthquake",
         "seed": "1,2,3,4",
-        "state": "bce7e939d39f7f74413e98f8cde6ff4aa0f8b2a420898a6ced14c537e024f308",
+        "state": "1706d6f6b9022d5c6e8b9b8027551f5f4370853fa738c37a5a10ed83f277764b",
         "facts": {
           "turn": 5,
           "ended": false,
@@ -770,17 +762,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                360,
-                524,
+                32,
                 0,
-                454,
                 380,
+                454,
+                400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -800,17 +792,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                291,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -828,29 +820,29 @@
         },
         "log": [
           "|",
-          "|move|p1a: Dragapult|U-turn|p2a: Ferrothorn",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
+          "|split|p1",
+          "|-damage|p1a: Snorlax|32/524",
+          "|-damage|p1a: Snorlax|32/524",
+          "|move|p1a: Snorlax|Earthquake|p2a: Garchomp",
           "|split|p2",
-          "|-damage|p2a: Ferrothorn|291/352",
-          "|-damage|p2a: Ferrothorn|291/352",
-          "|",
-          "|split|p1",
-          "|switch|p1a: Corviknight|Corviknight, M|400/400|[from] U-turn",
-          "|switch|p1a: Corviknight|Corviknight, M|400/400|[from] U-turn",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Corviknight",
-          "|-resisted|p1a: Corviknight",
-          "|split|p1",
-          "|-damage|p1a: Corviknight|360/400",
-          "|-damage|p1a: Corviknight|360/400",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       },
       {
-        "p1": "move uturn",
-        "p2": "move powerwhip",
+        "p1": "move earthquake",
+        "p2": "move earthquake",
         "seed": "5,6,7,8",
-        "state": "3458fdc691a0591374b7e5a7ec5f1828573960867892df402b91134168a8058b",
+        "state": "930c39dd3bceb15231c390d60cfab288fe08f3c9823441cd92802867617f3e0c",
         "facts": {
           "turn": 5,
           "ended": false,
@@ -862,17 +854,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                361,
-                524,
+                7,
                 0,
-                454,
                 380,
+                454,
+                400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -892,17 +884,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                285,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -920,29 +912,29 @@
         },
         "log": [
           "|",
-          "|move|p1a: Dragapult|U-turn|p2a: Ferrothorn",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
+          "|split|p1",
+          "|-damage|p1a: Snorlax|7/524",
+          "|-damage|p1a: Snorlax|7/524",
+          "|move|p1a: Snorlax|Earthquake|p2a: Garchomp",
           "|split|p2",
-          "|-damage|p2a: Ferrothorn|285/352",
-          "|-damage|p2a: Ferrothorn|285/352",
-          "|",
-          "|split|p1",
-          "|switch|p1a: Corviknight|Corviknight, M|400/400|[from] U-turn",
-          "|switch|p1a: Corviknight|Corviknight, M|400/400|[from] U-turn",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Corviknight",
-          "|-resisted|p1a: Corviknight",
-          "|split|p1",
-          "|-damage|p1a: Corviknight|361/400",
-          "|-damage|p1a: Corviknight|361/400",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       },
       {
-        "p1": "move uturn",
-        "p2": "move powerwhip terastallize",
+        "p1": "move earthquake",
+        "p2": "move earthquake terastallize",
         "seed": "1,2,3,4",
-        "state": "c8478df1363eb0b4eef6b59b7a3186c26b1595deb2b608f373c5855144a90c4b",
+        "state": "bfc7f8b59580f8955e6922ec659c4218f0bb6af288b26d863d2ff4fea5cbaec2",
         "facts": {
           "turn": 5,
           "ended": false,
@@ -954,17 +946,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                346,
-                524,
+                32,
                 0,
-                454,
                 380,
+                454,
+                400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -984,17 +976,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                230,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -1012,31 +1004,30 @@
         },
         "log": [
           "|",
-          "|-terastallize|p2a: Ferrothorn|Grass",
-          "|move|p1a: Dragapult|U-turn|p2a: Ferrothorn",
-          "|-supereffective|p2a: Ferrothorn",
+          "|-terastallize|p2a: Garchomp|Dragon",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
+          "|split|p1",
+          "|-damage|p1a: Snorlax|32/524",
+          "|-damage|p1a: Snorlax|32/524",
+          "|move|p1a: Snorlax|Earthquake|p2a: Garchomp",
           "|split|p2",
-          "|-damage|p2a: Ferrothorn|230/352",
-          "|-damage|p2a: Ferrothorn|230/352",
-          "|",
-          "|split|p1",
-          "|switch|p1a: Corviknight|Corviknight, M|400/400|[from] U-turn",
-          "|switch|p1a: Corviknight|Corviknight, M|400/400|[from] U-turn",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Corviknight",
-          "|-resisted|p1a: Corviknight",
-          "|split|p1",
-          "|-damage|p1a: Corviknight|346/400",
-          "|-damage|p1a: Corviknight|346/400",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       },
       {
-        "p1": "move uturn",
-        "p2": "move powerwhip terastallize",
+        "p1": "move earthquake",
+        "p2": "move earthquake terastallize",
         "seed": "5,6,7,8",
-        "state": "6be4611e378accd6fc382345b5a7c42b13e05491409c13cf4a9e1c9c4134354d",
+        "state": "41b9523dcf393a78875b478aa6fc513c8324ad7262e43ec6675457aba6a00b5d",
         "facts": {
           "turn": 5,
           "ended": false,
@@ -1048,17 +1039,17 @@
                 "[Pokemon:p1a]"
               ],
               "hp": [
-                216,
-                380,
+                7,
                 0,
+                380,
                 454,
                 400,
                 704
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -1078,17 +1069,17 @@
                 "[Pokemon:p2a]"
               ],
               "hp": [
-                218,
                 304,
                 0,
+                352,
                 374,
                 304,
                 404
               ],
               "fainted": [
                 false,
-                false,
                 true,
+                false,
                 false,
                 false,
                 false
@@ -1106,654 +1097,691 @@
         },
         "log": [
           "|",
-          "|-terastallize|p2a: Ferrothorn|Grass",
-          "|move|p1a: Dragapult|U-turn|p2a: Ferrothorn",
-          "|-supereffective|p2a: Ferrothorn",
+          "|-terastallize|p2a: Garchomp|Dragon",
+          "|move|p2a: Garchomp|Earthquake|p1a: Snorlax",
+          "|split|p1",
+          "|-damage|p1a: Snorlax|7/524",
+          "|-damage|p1a: Snorlax|7/524",
+          "|move|p1a: Snorlax|Earthquake|p2a: Garchomp",
           "|split|p2",
-          "|-damage|p2a: Ferrothorn|218/352",
-          "|-damage|p2a: Ferrothorn|218/352",
-          "|",
-          "|split|p1",
-          "|switch|p1a: Snorlax|Snorlax, F|524/524|[from] U-turn",
-          "|switch|p1a: Snorlax|Snorlax, F|524/524|[from] U-turn",
-          "|move|p2a: Ferrothorn|Power Whip|p1a: Snorlax",
-          "|split|p1",
-          "|-damage|p1a: Snorlax|216/524",
-          "|-damage|p1a: Snorlax|216/524",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|-damage|p2a: Garchomp|0 fnt",
+          "|faint|p2a: Garchomp",
           "|",
           "|upkeep",
+          "|",
+          "|split|p2",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
+          "|switch|p2a: Rotom|Rotom-Wash|304/304",
           "|turn|5"
         ]
       }
     ],
     "matrix": {
-      "score": 0.056414112174391504,
+      "score": -0.1820339895573115,
       "interval": 0,
       "depthCompleted": 1,
       "p1": [
         {
-          "choice": "move willowisp",
-          "ev": 0.0564641819016941,
-          "expected": 0.1942209288487944,
-          "worstCase": 0.056414112174391504,
-          "punishedBy": "Spikes"
-        },
-        {
-          "choice": "move uturn > switch 4",
-          "ev": 0.005692755916761614,
-          "expected": 0.1583583393493963,
-          "worstCase": 0.005647190503727103,
-          "punishedBy": "Spikes"
-        },
-        {
-          "choice": "move uturn > switch 5",
-          "ev": -0.0162336347370282,
-          "expected": 0.18830159562787185,
-          "worstCase": -0.016304708080824966,
-          "punishedBy": "Spikes"
-        },
-        {
-          "choice": "move uturn > switch 2",
-          "ev": -0.024795857448186697,
-          "expected": 0.17115643352735022,
-          "worstCase": -0.024859664157238424,
-          "punishedBy": "Spikes"
-        },
-        {
-          "choice": "move dragondarts",
-          "ev": -0.026956777572733702,
-          "expected": 0.1941501897285929,
-          "worstCase": -0.02702594930746949,
-          "punishedBy": "Spikes"
-        },
-        {
-          "choice": "move uturn > switch 6",
-          "ev": -0.032901055744522296,
-          "expected": 0.12339935656194537,
-          "worstCase": -0.16675719060876593,
-          "punishedBy": "Power Whip"
-        },
-        {
-          "choice": "switch 4",
-          "ev": -0.05153929495016168,
-          "expected": 0.10782782608253974,
-          "worstCase": -0.06481454545167101,
-          "punishedBy": "Gyro Ball"
+          "choice": "move rest",
+          "ev": -0.18203117974909871,
+          "expected": -0.17427353743714397,
+          "worstCase": -0.1820339895573115,
+          "punishedBy": "Earthquake"
         },
         {
           "choice": "switch 5",
-          "ev": -0.07851476587601668,
-          "expected": 0.14176625252525138,
-          "worstCase": -0.07859096996794157,
-          "punishedBy": "Spikes"
+          "ev": -0.20594639432990894,
+          "expected": -0.22072414199105295,
+          "worstCase": -0.2803113420121031,
+          "punishedBy": "Stone Edge"
         },
         {
           "choice": "move protect",
-          "ev": -0.09072718027141241,
-          "expected": 0.14059202207859328,
-          "worstCase": -0.09080818501017496,
-          "punishedBy": "Spikes"
+          "ev": -0.2088576590056028,
+          "expected": -0.2109746290793802,
+          "worstCase": -0.21838587714961855,
+          "punishedBy": "→ Ferrothorn"
         },
         {
-          "choice": "switch 2",
-          "ev": -0.09073904468056061,
-          "expected": 0.12233623032662727,
-          "worstCase": -0.09080818501017496,
-          "punishedBy": "Spikes"
+          "choice": "move bodyslam",
+          "ev": -0.2160536370240883,
+          "expected": -0.1517218531599124,
+          "worstCase": -0.21609049366349894,
+          "punishedBy": "Earthquake"
+        },
+        {
+          "choice": "move earthquake",
+          "ev": -0.21756730315728662,
+          "expected": -0.14043639743386296,
+          "worstCase": -0.21760614416537996,
+          "punishedBy": "Earthquake"
+        },
+        {
+          "choice": "switch 3",
+          "ev": -0.34078508508036526,
+          "expected": -0.2630728929705172,
+          "worstCase": -0.4836723753476447,
+          "punishedBy": "Dragon Claw"
+        },
+        {
+          "choice": "switch 4",
+          "ev": -0.34507753488815585,
+          "expected": -0.2592736234907606,
+          "worstCase": -0.38684132277381966,
+          "punishedBy": "Dragon Claw"
         },
         {
           "choice": "switch 6",
-          "ev": -0.09077163273031165,
-          "expected": 0.07150886387972437,
-          "worstCase": -0.23252911538614865,
-          "punishedBy": "Power Whip"
+          "ev": -0.5681302144844509,
+          "expected": -0.3060367864077276,
+          "worstCase": -0.5682280254249878,
+          "punishedBy": "Earthquake"
         }
       ],
       "p2": [
         {
-          "choice": "move spikes",
-          "ev": -0.05636960522060126,
-          "expected": 0.04015155465947225,
-          "worstCase": -0.056414112174391504,
-          "punishedBy": "Will-O-Wisp"
+          "choice": "move dragonclaw",
+          "ev": 0.3304833610732917,
+          "expected": 0.2990348281668013,
+          "worstCase": 0.17496092452261544,
+          "punishedBy": "Body Slam"
         },
         {
-          "choice": "move protect",
-          "ev": -0.1655939398478972,
-          "expected": -0.16730229365477983,
-          "worstCase": -0.18439010367611153,
-          "punishedBy": "→ Corviknight"
-        },
-        {
-          "choice": "move gyroball",
-          "ev": -0.1795584638322664,
-          "expected": -0.10456032081868583,
-          "worstCase": -0.21675566634953583,
-          "punishedBy": "U-turn → Corviknight"
-        },
-        {
-          "choice": "switch 4",
-          "ev": -0.18441560524657546,
-          "expected": -0.210194734044745,
-          "worstCase": -0.32660003053133413,
-          "punishedBy": "Dragon Darts"
-        },
-        {
-          "choice": "switch 5",
-          "ev": -0.21547007702773216,
-          "expected": -0.20237492421655776,
-          "worstCase": -0.26974554408968676,
-          "punishedBy": "Dragon Darts"
-        },
-        {
-          "choice": "switch 2",
-          "ev": -0.2164485697496226,
-          "expected": -0.21681948574393728,
-          "worstCase": -0.3086578590331813,
-          "punishedBy": "Dragon Darts"
-        },
-        {
-          "choice": "move powerwhip",
-          "ev": -0.26230049615034895,
-          "expected": -0.08316501841912992,
-          "worstCase": -0.26237060304165294,
-          "punishedBy": "Will-O-Wisp"
+          "choice": "switch 3",
+          "ev": 0.2698873948438935,
+          "expected": 0.19738526561465541,
+          "worstCase": 0.15484956871318067,
+          "punishedBy": "Earthquake"
         },
         {
           "choice": "switch 6",
-          "ev": -0.27349819822431115,
-          "expected": -0.22927516942468198,
-          "worstCase": -0.2950875715589432,
-          "punishedBy": "U-turn → Corviknight"
+          "ev": 0.22012942875137445,
+          "expected": 0.18076950090619304,
+          "worstCase": 0.05299481801835663,
+          "punishedBy": "Earthquake"
+        },
+        {
+          "choice": "move earthquake",
+          "ev": 0.2108780336326035,
+          "expected": 0.2855714909683026,
+          "worstCase": 0.1820339895573115,
+          "punishedBy": "Rest"
+        },
+        {
+          "choice": "move stoneedge",
+          "ev": 0.2054999080614921,
+          "expected": 0.24582692496232705,
+          "worstCase": 0.12949422818524262,
+          "punishedBy": "Body Slam"
+        },
+        {
+          "choice": "move protect",
+          "ev": 0.20295360411678406,
+          "expected": 0.20322773867899951,
+          "worstCase": 0.16840145683941143,
+          "punishedBy": "Rest"
+        },
+        {
+          "choice": "switch 4",
+          "ev": 0.19198259492036118,
+          "expected": 0.17803765190964094,
+          "worstCase": 0.09390140139472616,
+          "punishedBy": "Body Slam"
+        },
+        {
+          "choice": "switch 2",
+          "ev": 0.1870095211324608,
+          "expected": 0.17128451985313192,
+          "worstCase": 0.041757334134102146,
+          "punishedBy": "Earthquake"
+        },
+        {
+          "choice": "switch 5",
+          "ev": 0.1789347240511455,
+          "expected": 0.1811901736566009,
+          "worstCase": 0.11758104604778097,
+          "punishedBy": "Earthquake"
         }
       ],
       "forcedWin": null
     },
     "mcts": {
-      "score": 0.05575874967396061,
+      "score": -0.2116574888685457,
       "visits": 600,
       "depth": 4,
-      "rootValue": 0.16559351265264666,
+      "rootValue": -0.20885712963074066,
       "p1N": [
-        103,
-        72,
-        142,
-        70,
-        43,
-        63,
-        44,
-        63
+        139,
+        133,
+        77,
+        80,
+        36,
+        68,
+        41,
+        26
       ],
       "p1W": [
-        10.559768472628452,
-        4.614246303907405,
-        18.882135061553928,
-        4.281797192784535,
-        -0.5335595901112774,
-        2.986917316192792,
-        -0.13868272978602914,
-        2.933479362654739
+        -21.942950879016294,
+        -21.597178764813588,
+        -16.738982728451937,
+        -17.005639125276534,
+        -11.951771091783035,
+        -15.907631817687008,
+        -12.665861981369833,
+        -10.106022441414819
       ],
       "p2N": [
-        63,
-        72,
-        277,
-        44,
-        29,
-        39,
-        39,
-        37
+        102,
+        113,
+        90,
+        70,
+        53,
+        46,
+        42,
+        42,
+        42
       ],
       "p2W": [
-        7.051658256892727,
-        7.1356987993771925,
-        -5.943113328868341,
-        7.155439824861559,
-        6.740576252074329,
-        7.153535097043102,
-        7.129380502779702,
-        7.162925985664291
+        -26.189109351913668,
+        -29.99607846034283,
+        -22.001650281044608,
+        -15.129053297098285,
+        -9.52933439992422,
+        -7.1993892744994845,
+        -6.007780512856291,
+        -5.930124912297148,
+        -5.933518339836534
       ],
       "cells": [
         [
-          50006,
+          70000,
           6,
-          1.0991511561138392,
-          0.18439010367611153,
+          -2.4548450946530704,
+          -0.33451088461135503,
           false
         ],
         [
           1,
-          12,
-          0.7146844901650334,
-          0.08224347679453592,
-          false
-        ],
-        [
-          10000,
-          10,
-          0.725279332893984,
-          0.21746275402207993,
-          false
-        ],
-        [
-          20002,
-          74,
-          5.601937807785547,
-          0.08239451755990324,
-          false
-        ],
-        [
-          10001,
-          7,
-          1.0980659377510447,
-          0.2235978519042514,
-          false
-        ],
-        [
-          50002,
-          25,
-          -2.060063554343497,
-          -0.07859096996794157,
-          false
-        ],
-        [
-          20006,
-          10,
-          1.27289292741997,
-          0.16559351265264666,
-          false
-        ],
-        [
-          0,
-          13,
-          1.4746579272832432,
-          0.14130191880713028,
-          false
-        ],
-        [
-          30003,
-          6,
-          0.9790676273332888,
-          0.16559351265264666,
+          24,
+          -4.416899354287859,
+          -0.16101479568302646,
           false
         ],
         [
           10002,
-          40,
-          -0.5133794637865686,
-          0.21658396262557722,
-          false
-        ],
-        [
-          30001,
-          11,
-          1.6595775212653103,
-          0.16559351265264666,
-          false
-        ],
-        [
-          3,
-          7,
-          1.1291483713616801,
-          0.16559351265264666,
-          false
-        ],
-        [
-          50000,
-          7,
-          0.7531840096016885,
-          0.15406283636266327,
-          false
-        ],
-        [
-          10006,
-          1,
-          0.262191154796813,
-          0.262191154796813,
-          false
-        ],
-        [
-          60005,
-          4,
-          0.8282732118033531,
-          0.18439010367611153,
-          false
-        ],
-        [
-          60002,
-          18,
-          -1.3336818484175286,
-          -0.051585592235658395,
-          false
-        ],
-        [
-          30002,
-          30,
-          -2.120590838061191,
-          -0.09080818501017496,
-          false
-        ],
-        [
-          50003,
-          10,
-          1.5011910009672222,
-          0.18439010367611153,
-          false
-        ],
-        [
-          70004,
-          5,
-          0.9920377989266209,
-          0.18439010367611153,
-          false
-        ],
-        [
-          70002,
-          27,
-          -2.449310803361187,
-          -0.09080818501017496,
-          false
-        ],
-        [
-          60006,
-          2,
-          0.4998006727515669,
-          0.18439010367611153,
-          false
-        ],
-        [
-          70005,
-          7,
-          1.0852329497596158,
-          0.18439010367611153,
-          false
-        ],
-        [
-          10004,
-          6,
-          1.5258745681210921,
-          0.24341243411454405,
-          false
-        ],
-        [
-          40007,
-          6,
-          0.9811106460587071,
-          0.18439010367611153,
-          false
-        ],
-        [
-          40001,
-          7,
-          0.6009583479547137,
-          0.029833172340233194,
-          false
-        ],
-        [
-          7,
-          7,
-          2.027356449423867,
-          0.31736013974148225,
-          false
-        ],
-        [
-          30000,
-          9,
-          1.3260992546438641,
-          0.16559351265264666,
-          false
-        ],
-        [
-          60001,
-          9,
-          -1.121754288930315,
-          -0.06297321794450561,
-          false
-        ],
-        [
-          6,
-          9,
-          2.7126211328216043,
-          0.2800650760772192,
-          false
-        ],
-        [
-          4,
-          5,
-          1.6184945285229695,
-          0.30998779146481303,
-          false
-        ],
-        [
-          70003,
-          3,
-          0.5577307224811403,
-          0.16559351265264666,
-          false
-        ],
-        [
-          40006,
-          3,
-          0.440426725090868,
-          0.16559351265264666,
-          false
-        ],
-        [
-          20000,
-          9,
-          2.5606888425923264,
-          0.2842103991135547,
-          false
-        ],
-        [
-          10003,
-          3,
-          0.4336071519016822,
-          0.16559351265264666,
-          false
-        ],
-        [
-          20004,
-          5,
-          1.2105312362464646,
-          0.22209334130786762,
-          false
-        ],
-        [
-          10005,
-          2,
-          0.4262974223256837,
-          0.21314871116284184,
-          false
-        ],
-        [
-          30006,
-          4,
-          0.42667560531604143,
-          0.16559351265264666,
-          false
-        ],
-        [
-          70007,
-          5,
-          1.1378733443428157,
-          0.18439010367611153,
-          false
-        ],
-        [
-          50001,
-          5,
-          0.5452500247518616,
-          0.1556718300133808,
-          false
-        ],
-        [
-          40002,
-          19,
-          -2.518353239547885,
-          -0.09080818501017496,
-          false
-        ],
-        [
-          5,
-          6,
-          1.4324769621860929,
-          0.26809434047070213,
-          false
-        ],
-        [
-          20007,
-          10,
-          1.2866513032442342,
-          0.18439010367611153,
-          false
-        ],
-        [
-          2,
-          44,
-          -0.5496713891360329,
-          -0.028427096372213523,
-          false
-        ],
-        [
-          60000,
-          7,
-          0.3958067640854662,
-          0.06522888510619329,
-          false
-        ],
-        [
-          20003,
-          10,
-          1.7962286792424687,
-          0.16559351265264666,
-          false
-        ],
-        [
-          70000,
-          5,
-          0.756798122816928,
-          0.16559351265264666,
-          false
-        ],
-        [
-          60003,
-          3,
-          0.40848265524531646,
-          0.16559351265264666,
+          22,
+          -4.018142338627418,
+          -0.15224128991837838,
           false
         ],
         [
           50004,
-          2,
-          0.28184395084032055,
-          0.16559351265264666,
+          8,
+          -1.9155691824601684,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          10000,
+          24,
+          -5.412639227566034,
+          -0.2035325792746101,
+          false
+        ],
+        [
+          4,
+          16,
+          -2.4117288074273953,
+          -0.12527585872357938,
+          false
+        ],
+        [
+          50001,
+          11,
+          -2.7445355013710464,
+          -0.2543597757482803,
+          false
+        ],
+        [
+          70002,
+          7,
+          -3.485977357694818,
+          -0.36358335517823726,
+          false
+        ],
+        [
+          20007,
+          9,
+          -2.07669413762071,
+          -0.18119328681130775,
+          false
+        ],
+        [
+          0,
+          24,
+          -5.121749840255519,
+          -0.20440767409266059,
           false
         ],
         [
           50007,
-          2,
-          0.24859922487366126,
-          0.18439010367611153,
-          false
-        ],
-        [
-          10007,
           3,
-          0.656310199903674,
-          0.218770066634558,
-          false
-        ],
-        [
-          70001,
-          7,
-          0.4374960992198059,
-          0.12851465641377247,
-          false
-        ],
-        [
-          40000,
-          3,
-          -0.9408559970247741,
-          -0.31034260506225664,
-          false
-        ],
-        [
-          20005,
-          10,
-          1.951783597823182,
-          0.220955174361825,
-          false
-        ],
-        [
-          70006,
-          4,
-          0.4156211284689977,
-          0.16559351265264666,
+          -0.40668408727432115,
+          -0.20592041904215053,
           false
         ],
         [
           20001,
-          14,
-          3.2014206671997387,
-          0.20288851415426623,
+          15,
+          -3.4416245007188278,
+          -0.16840145683941143,
           false
         ],
         [
-          40003,
+          30003,
+          14,
+          -3.4356021151890337,
+          -0.20885712963074066,
+          false
+        ],
+        [
+          70003,
           2,
-          0.3499836163287582,
-          0.16559351265264666,
+          -0.4291226161154359,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          50002,
+          10,
+          -2.706773526709116,
+          -0.3043601772282797,
+          false
+        ],
+        [
+          3,
+          19,
+          -4.140114539481168,
+          -0.20885712963074066,
+          false
+        ],
+        [
+          10001,
+          27,
+          -5.303651888851326,
+          -0.16101479568302646,
+          false
+        ],
+        [
+          60008,
+          9,
+          -1.860313338935741,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          60004,
+          2,
+          -0.4243062961917691,
+          -0.21838587714961855,
+          false
+        ],
+        [
+          30000,
+          10,
+          -2.0093698995454705,
+          -0.20885712963074066,
+          false
+        ],
+        [
+          40006,
+          6,
+          -1.1727779839105243,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          40002,
+          4,
+          -1.6775654990064952,
+          -0.4096362186897411,
+          false
+        ],
+        [
+          50003,
+          8,
+          -1.382686483596236,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          10006,
+          10,
+          -1.0364787795107226,
+          -0.11411572963894356,
+          false
+        ],
+        [
+          60005,
+          6,
+          -1.015162999751309,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          10005,
+          9,
+          -0.3847552606615744,
+          -0.052070788263273604,
+          false
+        ],
+        [
+          30005,
+          9,
+          -1.8273863453425119,
+          -0.20885712963074066,
+          false
+        ],
+        [
+          50005,
+          8,
+          -1.9861896555361411,
+          -0.21838587714961855,
+          false
+        ],
+        [
+          20008,
+          5,
+          -0.9315229164114612,
+          -0.16840145683941143,
+          false
+        ],
+        [
+          40001,
+          10,
+          -3.961911484473477,
+          -0.4336005412304583,
+          false
+        ],
+        [
+          2,
+          21,
+          -3.9833656019384818,
+          -0.15224128991837838,
+          false
+        ],
+        [
+          10007,
+          12,
+          -1.0459766268030193,
+          -0.05369617762536283,
+          false
+        ],
+        [
+          60000,
+          5,
+          -2.1704655078113086,
+          -0.4426724603138056,
+          false
+        ],
+        [
+          30002,
+          12,
+          -2.7696236598548003,
+          -0.20885712963074066,
+          false
+        ],
+        [
+          40008,
+          2,
+          -0.41184083808430105,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          50006,
+          5,
+          -1.1890033214700066,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          5,
+          8,
+          -0.8324307707040338,
+          -0.11647644655024669,
+          false
+        ],
+        [
+          20000,
+          18,
+          -4.164681122220323,
+          -0.16840145683941143,
           false
         ],
         [
           30007,
           3,
-          0.6406347141412192,
-          0.18439010367611153,
+          -0.5927804444515169,
+          -0.21838587714961855,
+          false
+        ],
+        [
+          60002,
+          5,
+          -1.4123777165249984,
+          -0.30030427336260934,
+          false
+        ],
+        [
+          8,
+          9,
+          -0.13594075327544297,
+          -0.05838383595374519,
+          false
+        ],
+        [
+          10003,
+          13,
+          -2.9004938114094365,
+          -0.20885712963074066,
+          false
+        ],
+        [
+          20006,
+          5,
+          -0.9008422373647889,
+          -0.16840145683941143,
+          false
+        ],
+        [
+          70001,
+          4,
+          -2.134374755808053,
+          -0.3843887372681798,
+          false
+        ],
+        [
+          7,
+          11,
+          -0.7109309581923737,
+          -0.03122598270080368,
+          false
+        ],
+        [
+          50008,
+          5,
+          -1.5677741493966302,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          6,
+          7,
+          -0.18979025345401157,
+          -0.0957857840114893,
+          false
+        ],
+        [
+          10004,
+          9,
+          -1.301161560653903,
+          -0.15410253459834133,
+          false
+        ],
+        [
+          20003,
+          9,
+          -1.9677004294171117,
+          -0.16840145683941143,
+          false
+        ],
+        [
+          50000,
+          10,
+          -2.0084159098733427,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          30001,
+          14,
+          -3.1121221792255334,
+          -0.20885712963074066,
+          false
+        ],
+        [
+          10008,
+          7,
+          -0.19387927073016265,
+          -0.0883298416108299,
+          false
+        ],
+        [
+          70004,
+          4,
+          -0.7354952944453242,
+          -0.21838587714961855,
+          false
+        ],
+        [
+          30006,
+          6,
+          -1.0435113742396562,
+          -0.20885712963074066,
+          false
+        ],
+        [
+          40000,
+          5,
+          -2.846942749988595,
+          -0.5716198384630002,
+          false
+        ],
+        [
+          20004,
+          6,
+          -1.1396913471708265,
+          -0.18119328681130775,
+          false
+        ],
+        [
+          70007,
+          2,
+          -0.6602869036559681,
+          -0.21838587714961855,
+          false
+        ],
+        [
+          30008,
+          5,
+          -0.8322470730027965,
+          -0.20885712963074066,
+          false
+        ],
+        [
+          20002,
+          9,
+          -1.9478245806884764,
+          -0.16840145683941143,
           false
         ],
         [
           40005,
-          1,
-          0.18439010367611153,
-          0.18439010367611153,
+          4,
+          -0.7791423666223545,
+          -0.20592041904215053,
           false
         ],
         [
-          40004,
-          2,
-          0.36878020735222306,
-          0.18439010367611153,
+          60001,
+          8,
+          -4.880958795606694,
+          -0.5833286728466243,
           false
         ],
         [
-          50005,
-          6,
-          0.6177615033876964,
-          0.18439010367611153,
+          40003,
+          3,
+          -0.6648184153980545,
+          -0.2130878065739109,
           false
         ],
         [
           30004,
-          4,
-          0.7430139620646372,
-          0.18439010367611153,
+          7,
+          -1.3829960344252166,
+          -0.21838587714961855,
           false
         ],
         [
-          30005,
+          20005,
+          1,
+          -0.16840145683941143,
+          -0.16840145683941143,
+          false
+        ],
+        [
+          70005,
+          1,
+          -0.20592041904215053,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          60003,
+          2,
+          -0.20851488649181782,
+          -0.20592041904215053,
+          false
+        ],
+        [
+          60006,
           3,
-          0.6273193460813649,
-          0.18439010367611153,
+          -0.4753765629065799,
+          -0.20592041904215053,
           false
         ],
         [
           60007,
           1,
-          0.18439010367611153,
-          0.18439010367611153,
+          -0.21838587714961855,
+          -0.21838587714961855,
+          false
+        ],
+        [
+          40004,
+          1,
+          -0.21838587714961855,
+          -0.21838587714961855,
+          false
+        ],
+        [
+          40007,
+          1,
+          -0.21838587714961855,
+          -0.21838587714961855,
           false
         ]
       ]
@@ -2543,25 +2571,25 @@
       "depthCompleted": 1,
       "p1": [
         {
+          "choice": "move tackle 2",
+          "ev": 0.8900024999999999,
+          "expected": 0.89,
+          "worstCase": 0.88,
+          "punishedBy": "Ember"
+        },
+        {
           "choice": "move protect",
           "ev": 0.8999999999999999,
           "expected": 0.9,
           "worstCase": 0.9,
-          "punishedBy": "Ember"
-        },
-        {
-          "choice": "move tackle 2",
-          "ev": 0.6600300000000001,
-          "expected": 0.78,
-          "worstCase": 0.6600000000000001,
           "punishedBy": "Ember"
         }
       ],
       "p2": [
         {
           "choice": "move ember 2",
-          "ev": -0.8999699999999999,
-          "expected": -0.78,
+          "ev": -0.8999975,
+          "expected": -0.89,
           "worstCase": -0.9,
           "punishedBy": "Protect"
         },
@@ -2576,52 +2604,52 @@
       "forcedWin": null
     },
     "mcts": {
-      "score": 0.8933125599232989,
+      "score": 0.9252193577566714,
       "visits": 600,
-      "depth": 8,
+      "depth": 7,
       "rootValue": 0.9,
       "p1N": [
-        447,
-        153
+        335,
+        265
       ],
       "p1W": [
-        405.9000000000002,
-        128.30000000000004
+        311.90000000000003,
+        243.0000000000004
       ],
       "p2N": [
-        222,
-        378
+        270,
+        330
       ],
       "p2W": [
-        202.1000000000001,
-        332.1000000000005
+        251.50000000000034,
+        303.4000000000001
       ],
       "cells": [
         [
           0,
-          166,
-          159.3,
-          0.8,
-          false
-        ],
-        [
-          10001,
-          97,
-          85.49999999999997,
+          141,
+          135,
           0.9,
           false
         ],
         [
-          10000,
-          56,
-          42.799999999999976,
+          10001,
+          136,
+          126.5,
           0.9,
           false
         ],
         [
           1,
-          281,
-          246.60000000000022,
+          194,
+          176.90000000000006,
+          0.9,
+          false
+        ],
+        [
+          10000,
+          129,
+          116.49999999999997,
           0.9,
           false
         ]
