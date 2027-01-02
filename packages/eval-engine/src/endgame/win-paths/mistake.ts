@@ -9,7 +9,6 @@ import { firstChoiceChooser, positionOf } from './luck.ts';
 import { awaitsReplacement, exactChance, inDrawOrder, lineOfPath, playOf, wonBy, type PathStep } from './luck-path.ts';
 import type { WinPathsRequest, WinStep } from './types.ts';
 
-
 /** A candidate slip: its turn, its rank in the opponent's ranking (the first choice is rank 1) and its loss. */
 export interface Slip { turn: number; rank: number; loss: number }
 

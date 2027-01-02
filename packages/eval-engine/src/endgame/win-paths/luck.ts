@@ -11,7 +11,6 @@ import { FirstChoice, positionKey } from './first-choice.ts';
 import { awaitsReplacement, inDrawOrder, lineOfPath, otherChance, playOf, wonBy, type PathStep } from './luck-path.ts';
 import { rollShare } from './roll-share.ts';
 
-
 interface Entry {
   /** Upper bound of the path's chance (exact for a `priced` entry). */
   bound: number;

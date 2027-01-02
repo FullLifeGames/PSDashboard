@@ -5,8 +5,11 @@ import { boardKey, playOf, wonBy, type PathStep } from './luck-path.ts';
 
 const BOARDS = 48;
 const LAST_PLAYS = 192;
-// Per number of points, a multiplier coprime to it: its powers give each roll every value equally often.
-const GRID: Record<number, number> = { [BOARDS]: 5, [LAST_PLAYS]: 29 };
+// A multiplier per roll, coprime to the points, all different: a turn names 12 rolls at most, 29 has order 16 mod 192.
+const GRID: Record<number, readonly number[]> = {
+  [BOARDS]: [5, 25, 29, 1, 7, 11, 13, 17, 19, 23, 31, 35, 37, 41, 43, 47],
+  [LAST_PLAYS]: Array.from({ length: 16 }, (_, roll) => Number(29n ** BigInt(roll + 1) % 192n)),
+};
 
 interface Board { battle: Battle; weight: number; key: string }
 type After = Battle | 'won' | null;
@@ -17,14 +20,9 @@ const isRoll = (entry: LikeliestDie): boolean => entry.die.name.kind === 'damage
 const hpLeft = (battle: Battle, side: number): number => battle.sides[side].pokemon.reduce((sum, mon) => sum + mon.hp / mon.maxhp, 0);
 const allHp = (battle: Battle): string => battle.sides.slice(0, 2).map(side => side.pokemon.map(mon => mon.hp).join()).join('|');
 
-function evenValues(point: number, points: number, rolls: number, steps: number): number[] {
-  const values: number[] = [];
-  let multiplier = GRID[points];
-  for (let roll = 0; roll < rolls; roll++) {
-    values.push(Math.floor(((((point * multiplier) % points) + 0.5) / points) * steps));
-    multiplier = (multiplier * GRID[points]) % points;
-  }
-  return values;
+export function evenValues(point: number, points: number, rolls: number, steps: number): number[] {
+  const grid = GRID[points];
+  return Array.from({ length: rolls }, (_, roll) => Math.floor(((((point * grid[roll % grid.length]) % points) + 0.5) / points) * steps));
 }
 
 class RollShare {
